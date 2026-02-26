@@ -1,0 +1,44 @@
+#ifndef PDRIVERDP_GLOBALWS_H
+#define PDRIVERDP_GLOBALWS_H
+
+#include <stdint.h>
+
+#include "Core/Workspace.h"
+
+/* PDriverDP.GlobalWS -> C */
+
+#define dp_data_dlm 12u
+
+typedef struct PDriverDPGlobalWorkspace {
+    /* Core global workspace is embedded at the start. */
+    CoreGlobalWorkspace core;
+
+    uint8_t printer_dump_depth;
+    uint8_t printer_interlace;
+    uint8_t printer_x_interlace;
+    uint8_t printer_passes_per_line;
+    uint8_t printer_strip_type;
+    uint8_t printer_output_bpp;
+    uint8_t printer_no_passes;
+    uint8_t printer_pass;
+
+    uint32_t printer_pdumper_word;
+
+    /* PDumper string information. */
+    uint8_t printer_strings[244];
+
+    uint32_t printer_configureword;
+    uint32_t printer_pdumper_pointer;
+    uint32_t printer_pdumper_number;
+    uint32_t dummy_leftmargin;
+
+    uint32_t printer_stringblocksize;
+    uint32_t printer_stringblockptr;
+
+    uint8_t pending_pdumper_command[256];
+    uint32_t pending_info_flag;
+    uint8_t pending_info_data[256];
+    uint32_t pdumper_list;
+} PDriverDPGlobalWorkspace;
+
+#endif
