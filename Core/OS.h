@@ -139,15 +139,99 @@ _kernel_oserror *XPDumper_LookupError(const _kernel_oserror *err_block,
 typedef _kernel_oserror Error;
 struct OS { // struct for Norcroft, namespace for gcc
 public:
-typedef unsigned char Action;
-struct ModeSelector;
-struct Mode {
-  Mode() { (void)this; }
-  Mode(uint32_t number) : mode((void*)number) {}
-  Mode(ModeSelector const* selector) : mode(selector) {}
-  void const* mode;
+
+// https://www.riscosopen.org/wiki/documentation/show/Sprite%20Mode%20Word
+struct ModeWord {
+    bool hasWideMask() const { return (word >> 31) != 0; }
+    uint8_t type() const { return isRO5() ? ((word >> 20) & 0x3f) : ((word >> 27) & 0xf); }
+
+    // Note that an eigen value of 3 equals either 22 or 23dpi.
+    uint16_t hDPI() const { return isRO5() ? eigToDPI(ro5EigX()) : ro3hDPI(); }
+    uint16_t vDPI() const { return isRO5() ? eigToDPI(ro5EigY()) : ro3vDPI(); }
+
+    uint8_t eigX() const { return isRO5() ? ro5EigX() : dpiToEig(ro3hDPI()); }
+    uint8_t eigY() const { return isRO5() ? ro5EigY() : dpiToEig(ro3vDPI()); }
+
+    bool isValid() const { return word > 255 && (word & 1); }
+    bool isRO5() const { return (word & 0xf) == 1 &&
+                                ((word >> 27) & 0xf) == 0xf &&
+                                ((word >> 16) & 0xf) == 0; }
+
+    uint32_t word;
+
+private:
+    uint8_t ro5EigX() const { return (word >> 4) & 3; }
+    uint8_t ro5EigY() const { return (word >> 6) & 3; }
+    uint8_t ro3hDPI() const { return (word >>  1) & 0x13; }
+    uint8_t ro3vDPI() const { return (word >> 14) & 0x13; }
+  
+    static uint16_t eigToDPI(uint8_t eig) { return 180 >> (eig & 3); }
+    static uint8_t dpiToEig(uint16_t dpi) { // use midpoints between values
+        if (dpi >= 135) return 0;  // eg. 180dpi = eig 0.
+        if (dpi >=  68) return 1;  // eg. 90dpi  = eig 1.
+        if (dpi >=  34) return 2;  // eg. 45dpi  = eig 2.
+        return 3; // eg. 22dpi or 23dpi = eig 3.
+    }
 };
 
+struct ModeSelector;
+
+// A Mode is actually a ModeSpecifier in RO3.5+, but no one calls them that.
+// https://www.riscosopen.org/wiki/documentation/show/Mode%20Specifier
+struct Mode {
+  Mode() { (void)this; }
+  Mode(uint32_t number) { u.number = number; }
+  Mode(ModeSelector* selector) { u.selector = selector; }
+
+  bool isNumber()   { return u.number > 256; }
+  bool isSelector() { return !isNumber() && (u.number & 1); }
+  bool isWord()     { return !isSelector(); }
+
+  uint32_t toNumber() const { return u.number; }
+  ModeWord toWord() const { return u.word; }
+  ModeSelector* toSelector() const { return u.selector; }
+private:
+  union {
+    uint32_t number;
+    ModeWord word;
+    ModeSelector* selector;
+  } u;
+};
+
+typedef unsigned char Action;
+
+enum Colour {
+  Colour_Black        =           0
+};
+
+struct ColourPair {
+  Colour on;
+  Colour off;
+};
+
+struct SpritePalette {
+  ColourPair entries[1];
+  // Variable-length tail (DefMod '...')
+};
+
+enum ModeVar {
+  ModeVar_ModeFlags    =   0,
+  ModeVar_NColour      =   3,
+  ModeVar_Log2BPP      =   9
+};
+
+// Reads information about a screen mode
+//
+// In:      r0 - mode
+//          r1 - var
+//
+// Out:     r2 - varVal
+//
+// Returns: PSR (non-X version only)
+//
+// Calls SWI OS_ReadModeVariable (0x35)
+
+static Error* xreadModeVariable(Mode mode, ModeVar var, int& varVal, unsigned int& psrOut);
 };
 
 enum { OS_SpriteOp_UseMask = 8 }; // Action 
@@ -188,22 +272,6 @@ private:
   void const* id;
 };
 
-// Reads sprite information
-//
-// In:      r0 - flags
-//          r1 - area
-//          r2 - id
-//
-// Out:     r3 - width
-//          r4 - height
-//          r5 - mask
-//          r6 - mode
-//
-// Calls SWI OS_SpriteOp (0x2E) with R0 = 0x28
-
-static Error* xreadSpriteInfo(Flags flags, Area const* area, Id id, 
-                              int& width, int& height, bool& mask, OS::Mode& mode);
-
 // Selects sprite
 //
 // In:      r0 - flags
@@ -230,7 +298,24 @@ static Error* xselectSprite(Flags flags, Area const* area, Id id, Header*& heade
 //
 // Calls SWI OS_SpriteOp (0x2E) with R3 = -1, R0 = 0x25
 
-//Error* xreadPaletteSize(Flags flags, Area const* area, Id id, int& size, OS::SpritePalette*& palette, OS::Mode& mode);
+static Error* xreadPaletteSize(Flags flags, Area const* area, Id id, int& size, OS::SpritePalette*& palette, OS::Mode& mode);
+
+// Reads sprite information
+//
+// In:      r0 - flags
+//          r1 - area
+//          r2 - id
+//
+// Out:     r3 - width
+//          r4 - height
+//          r5 - mask
+//          r6 - mode
+//
+// Calls SWI OS_SpriteOp (0x2E) with R0 = 0x28
+
+static Error* xreadSpriteInfo(Flags flags, Area const* area, Id id, 
+                              int& width, int& height, bool& mask, OS::Mode& mode);
+
 };
 
 #endif

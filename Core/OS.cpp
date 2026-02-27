@@ -4,6 +4,7 @@
 #include "swis.h"
 
 #include "Core/OS.h"
+#include "Core/Sprite.h"
 
 #ifndef JPEG_Info
 #define JPEG_Info 0x00049980
@@ -523,23 +524,64 @@ _kernel_oserror *XOS_SpriteOpB4(const uint32_t (&in)[4])
 
 _kernel_oserror *XOS_SpriteOpB8(const uint32_t (&in)[8], uint32_t (&out)[8])
 {
-    return _swix(OS_SpriteOp, _INR(0,3)|_OUTR(0,3),
+    return _swix(OS_SpriteOp, _INR(0,7)|_OUTR(0,7),
                  in[0], in[1], in[2], in[3],
                  in[4], in[5], in[6], in[7],
                  &out[0], &out[1], &out[2], &out[3],
                  &out[4], &out[5], &out[6], &out[7]);
 }
 
-_kernel_oserror *XOS_SpriteOpB8(const uint32_t (&in)[8]);
+_kernel_oserror *XOS_SpriteOpB8(const uint32_t (&in)[8])
 {
     return _swix(OS_SpriteOp, _INR(0,7),
                  in[0], in[1], in[2], in[3],
                  in[4], in[5], in[6], in[7]);
 }
 
-_kernel_oserror *XOS_SpriteInitArea(uint32_t *ptr);
+_kernel_oserror *XOS_SpriteInitArea(uint32_t *ptr)
 {
     return _swix(OS_SpriteOp, _INR(0,1), 9+256, ptr);
+}
+
+Error *OS_SpriteOp::xreadSpriteInfo(Flags flags, Area const* area, Id id,
+                                    int& width, int& height, bool& mask,
+                                    OS::Mode& mode)
+{
+    uint32_t r3 = 0, r4 = 0, r5 = 0, r6 = 0;
+    const void *id_ptr = ((flags & Flags_Ptr) != 0) ?
+        (const void *)id.toHeader() : (const void *)id.toName();
+    _kernel_oserror *err = _swix(OS_SpriteOp,
+                                 _INR(0,2) | _OUTR(3,6),
+                                 (uint32_t)flags | SpriteReason_ReadSpriteSize,
+                                 uint32_t(area),
+                                 uint32_t(id_ptr),
+                                 &r3, &r4, &r5, &r6);
+    if (err != NULL)
+        return err;
+
+    width = (int)r3;
+    height = (int)r4;
+    mask = r5 != 0u;
+    mode = OS::Mode(r6);
+    return NULL;
+}
+
+Error *OS_SpriteOp::xselectSprite(Flags flags, Area const* area, Id id, Header*& header)
+{
+    uint32_t r2 = 0;
+    const void *id_ptr = ((flags & Flags_Ptr) != 0) ?
+        (const void *)id.toHeader() : (const void *)id.toName();
+    _kernel_oserror *err = _swix(OS_SpriteOp,
+                                 _INR(0,2) | _OUT(2),
+                                 (uint32_t)flags | SpriteReason_SelectSprite,
+                                 uint32_t(area),
+                                 uint32_t(id_ptr),
+                                 &r2);
+    if (err != NULL)
+        return err;
+
+    header = (Header *)(uintptr_t)r2;
+    return NULL;
 }
 
 _kernel_oserror *XDraw_Fill(const void *path, uint32_t flags,

@@ -13,11 +13,6 @@ extern const uint32_t ModHandReason_Free;
 /* External helpers (system headers ignored for now). */
 _kernel_oserror *pdriver_escape_error(void);
 
-#if Medusa
-extern const uint32_t SpriteType_RISCOS5;
-extern const uint32_t SpriteType_New8bpp;
-#endif
-
 static FileHandle current_handle(PDriverPDFGlobalWorkspace *ps_ws) {
     return ps_ws->core.currenthandle;
 }
@@ -1371,7 +1366,7 @@ void arith_dpdivmod(int32_t dividend_lo, int32_t dividend_hi, uint32_t divisor,
 /* Massage a sprite mode word (in R6) into a similar DPI mode word but which
  * is 8bpp for greyscaling purposes.
  */
-uint32_t medusa_same_dpi_g256_mode(uint32_t mode_word) {
+OS::Mode medusa_same_dpi_g256_mode(OS::Mode mode) {
     uint32_t r6 = mode_word;
     uint32_t lr = r6 & (0xFu << 27);
 
