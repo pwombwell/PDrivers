@@ -486,26 +486,20 @@ void arith_dpdivmod(int32_t dividend_lo, int32_t dividend_hi, uint32_t divisor,
  * is 8bpp for greyscaling purposes.
  */
 uint32_t medusa_same_dpi_g256_mode(uint32_t mode_word) {
-    uint32_t r6 = mode_word;
-    uint32_t lr = r6 & (0xFu << 27);
+    OS::ModeWord word = OS::Mode(mode_word).toWord();
 
-    if (lr != (SpriteType_RISCOS5 << 27)) {
-        r6 &= ~(0x1Fu << 27);
-        r6 |= (SpriteType_New8bpp << 27);
-        return r6;
+    if (word.type() != SpriteType_RISCOS5) {
+        word.word &= ~(0x1Fu << 27);
+        word.word |= (SpriteType_New8bpp << 27);
+        return word.word;
     }
 
-    uint32_t base = 180;
-    uint32_t xdpi = (r6 >> 4) & 3u;
-    uint32_t ydpi = (r6 >> 6) & 3u;
-    xdpi = base >> xdpi;
-    ydpi = base >> ydpi;
-
-    r6 = (SpriteType_New8bpp << 27);
-    r6 |= (xdpi << 1);
-    r6 |= (ydpi << 14);
-    r6 |= 1;
-    return r6;
+    OS::ModeWord g256;
+    g256.word = (SpriteType_New8bpp << 27);
+    g256.word |= ((uint32_t)word.hDPI() << 1);
+    g256.word |= ((uint32_t)word.vDPI() << 14);
+    g256.word |= 1u;
+    return g256.word;
 }
 #endif
 

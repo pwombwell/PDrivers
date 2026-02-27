@@ -258,30 +258,32 @@ _kernel_oserror *sprite_make32Ktable(OS::Mode mode,
                                     const void **table_out,
                                 PDriverPDFGlobalWorkspace *ps_ws)
 {
-    // FIXME: How is this 32-bit compatible?
-    uint32_t sprite_type = (uint32_t(mode.toSelector()) >> 27;
+    OS_SpriteOp::ModeWord modeWord(mode);
+
+    OS_SpriteOp::SpriteType sprite_type = modeWord.type();
     uint32_t header_size = 0;
     if (sprite_type != SpriteType_New16bpp && sprite_type != SpriteType_New32bpp) {
         header_size = CTrans32Kplus_ExpectedSize;
     }
 
     _kernel_oserror *err;
-    uint32_t nColour;
-    if ((err = OS::readModeVariable(mode,
-                                    OS::ModeVar_NColour,
-                                    nColour, psr)) != nullptr)
+    int32_t nColour;
+    uint32_t psr;
+    if ((err = OS::xreadModeVariable(mode,
+                                     OS::ModeVar_NColour,
+                                     nColour, psr)) != nullptr)
         return err;
 
-    uint32_t modeFlags;
-    if ((err = OS::readModeVariable(mode,
-                                    OS::ModeVar_ModeFlags,
-                                    modeFlags, psrgs)) != nullptr)
+    int32_t modeFlags;
+    if ((err = OS::xreadModeVariable(mode,
+                                     OS::ModeVar_ModeFlags,
+                                     modeFlags, psr)) != nullptr)
         return err;
 
-    uint32_t log2bpp;
-    if ((err = OS::readModeVariable(mode,
-                                    OS::ModeVar_Log2BPP,
-                                    log2bpp, psr)) != nullptr)
+    int32_t log2bpp;
+    if ((err = OS::xreadModeVariable(mode,
+                                     OS::ModeVar_Log2BPP,
+                                     log2bpp, psr)) != nullptr)
         return err;
 
     nColour++; // NColour is 1 less
@@ -306,7 +308,7 @@ _kernel_oserror *sprite_make32Ktable(OS::Mode mode,
     uint32_t entries = nColour;
     uint32_t total_bytes = entries + header_size;
     void *table = NULL;
-    if ((err = rma_claim(total_bytes, table)) != nullptr)
+    if ((err = rma_alloc(total_bytes, table)) != nullptr)
         return err;
 
     uint8_t *table_bytes = (uint8_t *)table + header_size;
@@ -557,7 +559,7 @@ static _kernel_oserror *sprite_output16bpp_inline(OS_SpriteOp::Flags flags,
     } else if (nColour == 32768u) {
         map_fn = sprite_map555;
     }
-    int rgb = (mode_flags & ModeFlag_DataFormatSub_RGB) != 0u;
+    int rgb = (modeFlags & ModeFlag_DataFormatSub_RGB) != 0u;
 
     uint32_t mask_row_bytes = 0;
     if (mask) {
@@ -873,9 +875,8 @@ static _kernel_oserror *sprite_output_paletted_inline(OS_SpriteOp::Flags flags,
 static _kernel_oserror *sprite_mask_commonoutput(OS_SpriteOp::Flags flags,
                                                  const OS_SpriteOp::Area* area,
                                                  OS_SpriteOp::Id id,
-                                                 uint32_t /*spriteWidth*/,
+                                                 uint32_t spriteWidth,
                                                  uint32_t spriteHeight,
-                                                 OS::Mode spriteMode,
                                                  uint32_t maskExists,
                                                  CoreGlobalWorkspace *core_ws)
 {
@@ -982,7 +983,7 @@ _kernel_oserror *sprite_commonoutput(OS_SpriteOp::Flags flags,
                                                   OS_SpriteOp::Id id,
                                     int32_t width_pixels,
                                     int32_t height_pixels,
-                                    uint32_t sprite_mode,
+                                    OS::Mode sprite_mode,
                                     const void *trans_table,
                                     uint32_t mask_flag,
                                     uint32_t log2bpc,
@@ -1098,11 +1099,20 @@ _kernel_oserror *sprite_put(OS_SpriteOp::Flags flags,
         goto sprite_put_cleanup;
 
     if (log2bpp == 4u || log2bpp == 5u) {
+        OS_SpriteOp::ModeWord modeWord(spriteMode);
+
         if ((core_job_ws->info_features & 1u) == 0) {
-            if ((err = sprite_make32Ktable(spriteMode, &table, ps_ws)) != nullptr)
+            if ((err = sprite_make32Ktable(modeWord, &table, ps_ws)) != nullptr)
                 goto sprite_put_cleanup;
 
-            spriteMode = medusa_same_dpi_g256_mode(spriteMode);
+            // Given the sprite is 16bpp or 32bpp, the spriteMode must be a 
+            // RO3.5 or RO5 format ModeWord.
+
+            // Massage the sprite mode word into a new RO3.5 ModeWord that
+            // has a similar DPI, but which is 8bpp for greyscaling purposes.
+
+            spriteMode = OS_SpriteOp::ModeWord3(OS_SpriteOp::SpriteType_Bpp8,
+                                                modeWord.dpiH(), modeWord.dpiV());
         }
     }
 #endif
@@ -1263,7 +1273,7 @@ _kernel_oserror *sprite_mask(OS_SpriteOp::Flags flags,
     }
 
     err = sprite_mask_commonoutput(flags, area, id,
-                                   spriteWidth, spriteHeight, spriteMode,
+                                   spriteWidth, spriteHeight,
                                    maskExists, core_ws);
     if (err) {
         goto sprite_mask_cleanup;

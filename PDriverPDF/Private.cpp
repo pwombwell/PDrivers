@@ -1362,34 +1362,6 @@ void arith_dpdivmod(int32_t dividend_lo, int32_t dividend_hi, uint32_t divisor,
     }
 }
 
-#if Medusa
-/* Massage a sprite mode word (in R6) into a similar DPI mode word but which
- * is 8bpp for greyscaling purposes.
- */
-OS::Mode medusa_same_dpi_g256_mode(OS::Mode mode) {
-    uint32_t r6 = mode_word;
-    uint32_t lr = r6 & (0xFu << 27);
-
-    if (lr != (SpriteType_RISCOS5 << 27)) {
-        r6 &= ~(0x1Fu << 27);
-        r6 |= (SpriteType_New8bpp << 27);
-        return r6;
-    }
-
-    uint32_t base = 180;
-    uint32_t xdpi = (r6 >> 4) & 3u;
-    uint32_t ydpi = (r6 >> 6) & 3u;
-    xdpi = base >> xdpi;
-    ydpi = base >> ydpi;
-
-    r6 = (SpriteType_New8bpp << 27);
-    r6 |= (xdpi << 1);
-    r6 |= (ydpi << 14);
-    r6 |= 1;
-    return r6;
-}
-#endif
-
 /* ----- ascii85_begin ----
  * Set up for PostScript ASCII85 encoding.
  */
