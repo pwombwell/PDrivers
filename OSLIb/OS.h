@@ -1,0 +1,104 @@
+#pragma once
+
+typedef _kernel_oserror Error;
+struct OS { // struct for Norcroft, namespace for gcc
+public:
+
+#include "OSExtra.h"
+
+typedef unsigned char Action;
+
+enum Colour {
+  Colour_Black        =           0
+};
+
+struct ColourPair {
+  Colour on;
+  Colour off;
+};
+
+struct SpritePalette {
+  ColourPair entries[1];
+  // Variable-length tail (DefMod '...')
+};
+
+enum ModeVar {
+  ModeVar_ModeFlags    =   0,
+  ModeVar_NColour      =   3,
+  ModeVar_Log2BPP      =   9
+};
+
+enum VarType {
+  VarType_String        =    0,
+  VarType_Number        =    1,
+  VarType_Macro         =    2,
+  VarType_Expanded      =    3,
+  VarType_LiteralString =    4,
+  VarType_Code          = 0x10
+};
+
+typedef int DynamicAreaNo;
+
+// Gets size of system variable or checks for its existance (PRM 1-309, 5a-661)
+//
+// In:      r0 - var
+//          r3 - context
+//          r4 - varType
+//
+// Out:     r2 - used
+//               0 if not found or, if var_type_out != 3, then NOT the number of bytes required
+//               for the variable
+//          r3 - contextOut (X version only)
+//          r4 - varTypeOut
+//
+// Returns: r3 - contextOut (non-X version only)
+//
+// Calls SWI OS_ReadVarValSize (0x23) with R2 = 0x80000000, R1 = 0
+
+static Error* xreadVarValSize(char const* var, int context, VarType varType, int& used, int& contextOut, VarType& varTypeOut);
+
+// Writes a variable value
+//
+// In:      r0 - var
+//          r1 - value
+//          r2 - size
+//          r3 - context
+//          r4 - varType
+//
+// Out:     r3 - contextOut (X version only)
+//          r4 - varTypeOut
+//
+// Returns: r3 - contextOut (non-X version only)
+//
+// Calls SWI OS_SetVarVal (0x24)
+
+static Error* xsetVarVal(char const* var, void const* value, int size, int context, VarType varType, int& contextOut, VarType& varTypeOut);
+
+// Reads information about a screen mode
+//
+// In:      r0 - mode
+//          r1 - var
+//
+// Out:     r2 - varVal
+//
+// Returns: PSR (non-X version only)
+//
+// Calls SWI OS_ReadModeVariable (0x35)
+
+static Error* xreadModeVariable(Mode mode, ModeVar var, int& varVal, unsigned int& psrOut);
+
+// Reads the space allocation of a dynamic area
+//
+// In:      r0 - area
+//
+// Out:     r0 - areaStart (X version only)
+//          r1 - size
+//          r2 - sizeLimit
+//
+// Returns: r0 - areaStart (non-X version only)
+//
+// Calls SWI OS_ReadDynamicArea (0x5C)
+
+static Error* xreadDynamicArea(DynamicAreaNo area, void**& areaStart, int& size, int& sizeLimit);
+
+}; // namespace OS

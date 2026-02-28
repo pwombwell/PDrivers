@@ -6,6 +6,8 @@
 #include "PDriverPDF.h"
 #include "Core/Workspace.h"
 
+#include "Core/ColTrans.h"
+
 /* PDriverPDF.GlobalWS -> C */
 
 /* Fallback sprite header sizes if not supplied by target headers. */
@@ -71,7 +73,8 @@ typedef struct PDriverPDFGlobalWorkspace {
 
 #if Medusa
     uint32_t spritemskaddress;
-    uint32_t colourtrans32K[3];
+
+    ColourTrans32k colourTrans32k;
 #endif
 
     /* Temporary sprite area. */

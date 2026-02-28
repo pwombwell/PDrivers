@@ -1,0 +1,103 @@
+// Do not include directly!
+// Included by OSSpriteOp.h
+
+enum SpriteType /*: uint16_t*/ {
+    SpriteType_Old       =  0,
+    SpriteType_Bpp1      =  1,
+    SpriteType_Bpp2      =  2,
+    SpriteType_Bpp4      =  3,
+    SpriteType_Bpp8      =  4,
+    SpriteType_Bpp16     =  5, // 1:5:5:5
+    SpriteType_Bpp32     =  6,
+    SpriteType_CMYK      =  7,
+    SpriteType_Packed24  =  8,
+    SpriteType_JPEG      =  9,
+    SpriteType_Bpp16_565 = 10,
+
+    SpriteType_RISCOS5   = 15
+    // ...
+};
+
+// https://www.riscosopen.org/wiki/documentation/show/Sprite%20Mode%20Word
+// Sprites can only store a ModeWord (inc. mode number), but APIs may
+// be able to accept a ModeSpecifier.
+// NYI: pre-RO3.5 getters for dpi, etc.
+struct ModeWord3;
+struct ModeWord5;
+
+struct ModeWord {
+    ModeWord(OS::Mode mode) : m_word(mode.toNumber()) { }
+    ModeWord(uint32_t mode) : m_word(mode) { }
+
+    typedef OS::Mode OSMode; // work around a norcroft bug
+    operator OSMode() const { return OS::Mode(m_word); }
+
+    bool isModeNumber() const { return m_word > 256; }
+
+    bool hasWideMask() const { return (m_word >> 31) != 0; }
+    SpriteType type() const { return isRO5() ? to5().type() : to3().type(); }
+
+    uint16_t dpiH() const { return isRO5() ? to5().dpiH() : to3().dpiH(); }
+    uint16_t dpiV() const { return isRO5() ? to5().dpiV() : to3().dpiV(); }
+
+    // Note that an eigen value of 3 is considered equal to 22dpi and 23dpi.
+    uint8_t eigX() const { return isRO5() ? to5().eigX() : dpiToEig(to3().dpiH()); }
+    uint8_t eigY() const { return isRO5() ? to5().eigY() : dpiToEig(to3().dpiV()); }
+
+    uint16_t modeFlags() const { return isRO5() ? to5().modeFlags() : to3().modeFlags(); }
+
+    bool isRO5() const { return ((m_word >> 27) & 0x0f) == 0xf; }
+
+    // The RO3/RO5-specific APIs intentionally don't check validity.
+  
+    static uint16_t eigToDPI(uint8_t eig) { return 180 >> (eig & 3); }
+    static uint8_t dpiToEig(uint16_t dpi) { // use midpoints between values
+        if (dpi >= 135) return 0;  // eg. 180dpi = eig 0.
+        if (dpi >=  68) return 1;  // eg. 90dpi  = eig 1.
+        if (dpi >=  34) return 2;  // eg. 45dpi  = eig 2.
+        return 3; // eg. 22dpi or 23dpi = eig 3.
+    }
+
+private:
+    ModeWord3 to3() const { return ModeWord3(*this); }
+    ModeWord5 to5() const { return ModeWord5(*this); }
+
+protected:
+    uint32_t m_word;
+};
+
+struct ModeWord3 : ModeWord {
+    ModeWord3(const ModeWord& word) : ModeWord(word) {}
+    ModeWord3(const ModeWord3& word) : ModeWord(word) {}
+    ModeWord3(SpriteType type, uint16_t dpiH, uint16_t dpiV)
+        : ModeWord((uint32_t(type) << 27) | (uint32_t(dpiV) << 14) | dpiH << 1 | 1)
+    { }
+
+    SpriteType type() const { return SpriteType((m_word >> 27) & 0x0f); }
+
+    uint8_t dpiH() const { return (m_word >>  1) & 0x13; }
+    uint8_t dpiV() const { return (m_word >> 14) & 0x13; }
+
+    uint16_t modeFlags() const {
+        switch (type()) {
+            case 7:  return 0x1000; // KYMC (CYMK little-endian)
+            case 10: return 1u<<7;  // 65536 cols RGB 5:6:5 mode (not FullPalette)
+            default: return 0;
+        }
+    }
+};
+
+struct ModeWord5 : ModeWord {
+    ModeWord5(const ModeWord& word) : ModeWord(word) {}
+    ModeWord5(const ModeWord5& word) : ModeWord(word) {}
+
+    SpriteType type() const { return SpriteType((m_word >> 20) & 0x3f); }
+
+    uint8_t eigX() const { return (m_word >> 4) & 3; }
+    uint8_t eigY() const { return (m_word >> 6) & 3; }
+
+    uint16_t dpiH() const { return eigToDPI(eigX()); }
+    uint16_t dpiV() const { return eigToDPI(eigY()); }
+
+    uint16_t modeFlags() const { return m_word & 0xff00u; }
+};

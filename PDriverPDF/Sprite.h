@@ -31,6 +31,7 @@ _kernel_oserror *sprite_mask_commonoutput(uint32_t reason,
 _kernel_oserror *sprite_make32Ktable(uint32_t sprite_mode,
                                     PDriverPDFGlobalWorkspace *ps_ws,
                                     const void **table_out);
+
 void sprite_clear32Ktable(PDriverPDFGlobalWorkspace *ps_ws);
 _kernel_oserror *sprite_free32Ktable(PDriverPDFGlobalWorkspace *ps_ws);
 #endif
