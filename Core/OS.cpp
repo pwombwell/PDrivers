@@ -28,6 +28,9 @@ _kernel_oserror *os_putblock(FileHandle handle, void *buffer, uint32_t length)
 
 _kernel_oserror *rma_alloc(size_t size, void*& block)
 {
+    // No idea if this is necessary, but the string allocs in PDriver do this.
+    size = (size + 3u) & ~3u; // word align size
+
     return _swix(OS_Module, _IN(0)|_IN(3)|_OUT(2), 6, size, &block);
 }
 

@@ -408,7 +408,7 @@ _kernel_oserror *jpeg_plotscaled(const uint8_t *jpeg,
     }
 
     type_flags = info_flags & 1u;
-    if ((core_job_ws->info_features & 1u) != 0) {
+    if ((core_job_ws->info.features & PDriverInfo::Colour_Colour) != 0) {
         type_flags |= 2u;
     }
 
@@ -450,7 +450,7 @@ _kernel_oserror *jpeg_plottransformed(const uint8_t *jpeg,
     *jpeg_trans_ydpi_slot(ps_ws) = ydpi;
 
     type_flags = info_flags & 1u;
-    if ((core_job_ws->info_features & 1u) != 0) {
+    if ((core_job_ws->info.features & PDriverInfo::Colour_Colour) != 0) {
         type_flags |= 2u;
     }
 

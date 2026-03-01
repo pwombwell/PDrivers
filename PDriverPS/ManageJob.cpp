@@ -131,7 +131,7 @@ static _kernel_oserror *managejob_outputfontcomment(uint32_t supplied,
 
 _kernel_oserror *managejob_allocate(const CoreGlobalWorkspace *core_ws,
                                    CoreJobWorkspace **job_ws_out) {
-    const uint32_t colour = core_ws->info_globalfeatures & 1u;
+    bool colour = !!(core_ws->globalInfo.features & PDriverInfo::Colour_Colour);
 
     const size_t base_size = offsetof(PDriverPSJobWorkspace, pixelvalues);
     uint32_t size = (uint32_t)base_size;

@@ -5,7 +5,7 @@
 
 // Maps to SWIs.s, but that would clash with swis.h.
 
-/* SWI entry points (cmhg-style). */
+// SWI entry points (cmhg-style).
 _kernel_oserror *PDriver_Info_Handler(int number, _kernel_swi_regs *r, void *pw);
 _kernel_oserror *PDriver_SetInfo_Handler(int number, _kernel_swi_regs *r, void *pw);
 _kernel_oserror *PDriver_CheckFeatures_Handler(int number,

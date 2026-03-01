@@ -1,7 +1,7 @@
 #ifndef CORE_OS_H
 #define CORE_OS_H
 
-#include <stdint.h>
+#include <stddef.h>
 
 #include "kernel.h"
 
@@ -24,8 +24,34 @@ struct SharedMessages : MessageTransBlock {
     uint32_t count;
 };
 
+// Note no constructors are called with rma_alloc*().
 _kernel_oserror *rma_alloc(size_t size, void*& block);
 _kernel_oserror *rma_free(void* block);
+
+#if 0 // Norcroft's template matching isn't so great...
+// Allocate a single object of type T.
+template<typename T>
+_kernel_oserror* rma_alloc(T*& out) {
+    return rma_alloc_raw(sizeof(T), out);
+}
+
+// Allocate a single object of type T, or an array if count > 1.
+template<typename T>
+_kernel_oserror* rma_alloc(T*& out, size_t count = 1) {
+    return rma_alloc_raw(sizeof(T) * count, out);
+}
+
+// Allocate raw byte size and return a typed pointer.
+// Useful for allocating structures with variable-length data appended.
+template<typename T>
+_kernel_oserror* rma_alloc_variable(size_t size, T*& out) {
+    void* p;
+    _kernel_oserror* err = rma_alloc_raw(size, p);
+    if (err) return err;
+    out = (T*)p;
+    return nullptr;
+}
+#endif
 
 _kernel_oserror *os_putblock(FileHandle handle, void *buffer, uint32_t length);
 

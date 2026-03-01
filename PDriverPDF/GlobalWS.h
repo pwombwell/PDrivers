@@ -53,7 +53,7 @@ typedef struct PDriverPDFGlobalWorkspace {
     /* Core global workspace is embedded at the start. */
     CoreGlobalWorkspace core;
 
-    uint8_t expansionbuffer[256];
+    char expansionbuffer[256];
 
     /* Temporary workspace (overlaid for sprites, JPEGs, fonts, VDU 5). */
     uint8_t globaltempws[PSDRIVERPS_GLOBALTEMPWS_SIZE];
@@ -74,7 +74,7 @@ typedef struct PDriverPDFGlobalWorkspace {
 #if Medusa
     uint32_t spritemskaddress;
 
-    ColourTrans32k colourTrans32k;
+    ColourTransBlock32K colourTrans32K;
 #endif
 
     /* Temporary sprite area. */

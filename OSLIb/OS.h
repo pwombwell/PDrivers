@@ -25,6 +25,8 @@ struct SpritePalette {
 enum ModeVar {
   ModeVar_ModeFlags    =   0,
   ModeVar_NColour      =   3,
+  ModeVar_XEigFactor   =   4,
+  ModeVar_YEigFactor   =   5,
   ModeVar_Log2BPP      =   9
 };
 
@@ -56,6 +58,25 @@ typedef int DynamicAreaNo;
 // Calls SWI OS_ReadVarValSize (0x23) with R2 = 0x80000000, R1 = 0
 
 static Error* xreadVarValSize(char const* var, int context, VarType varType, int& used, int& contextOut, VarType& varTypeOut);
+
+// Reads a variable value (PRM 1-309, 5a-661) - Prefer OS_ReadVarValSize to read size of
+// variable
+//
+// In:      r0 - var
+//          r1 - value
+//          r2 - size
+//          r3 - context
+//          r4 - varType
+//
+// Out:     r2 - used
+//          r3 - contextOut (X version only)
+//          r4 - varTypeOut
+//
+// Returns: r3 - contextOut (non-X version only)
+//
+// Calls SWI OS_ReadVarValSize (0x23)
+
+static Error* xreadVarVal(char const* var, char* value, int size, int context, VarType varType, int& used, int& contextOut, VarType& varTypeOut);
 
 // Writes a variable value
 //
@@ -99,6 +120,6 @@ static Error* xreadModeVariable(Mode mode, ModeVar var, int& varVal, unsigned in
 //
 // Calls SWI OS_ReadDynamicArea (0x5C)
 
-static Error* xreadDynamicArea(DynamicAreaNo area, void**& areaStart, int& size, int& sizeLimit);
+static Error* xreadDynamicArea(DynamicAreaNo area, void*& areaStart, int& size, int& sizeLimit);
 
 }; // namespace OS

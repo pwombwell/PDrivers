@@ -901,7 +901,6 @@ _kernel_oserror *font_losefont(FontHandle font,
 #if PDF_FONT_STUB
     CoreJobWorkspace *core_job_ws = core_ws->currentws;
     PDriverPDFJobWorkspace *ps_job_ws = (PDriverPDFJobWorkspace *)core_job_ws;
-    PDriverPDFGlobalWorkspace *ps_ws = (PDriverPDFGlobalWorkspace *)core_ws;
     if (font == 0) {
         font_fontslost(core_ws);
         return NULL;
@@ -1110,14 +1109,13 @@ _kernel_oserror *font_passstart(uint32_t pass,
 
 /* The pass finalisation routine. */
 _kernel_oserror *font_passend(uint32_t pass,
-                             int32_t handle,
+                             int32_t /*handle*/,
                              CoreGlobalWorkspace *core_ws) {
 #if PDF_FONT_STUB
     if (pass != 2) {
         return NULL;
     }
 
-    CoreJobWorkspace *core_job_ws = core_ws->currentws;
     PDriverPDFGlobalWorkspace *ps_ws = (PDriverPDFGlobalWorkspace *)core_ws;
 
     uint32_t *pending = (uint32_t *)(ps_ws->globaltempws + pendingrubout_rgb);

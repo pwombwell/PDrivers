@@ -100,51 +100,29 @@ _kernel_oserror *jpeg_plotscaled(int32_t handle,
     int32_t draw_x = x;
     int32_t draw_y = y;
 
-    err = output_immstring("q\n", ps_ws);
-    if (err) {
+    if ((err = output_immstring("q\n", ps_ws)) != nullptr)
         return err;
-    }
-    err = output_numberspace(draw_w, ps_ws);
-    if (err) {
+    if ((err = output_numberspace(draw_w, ps_ws)) != nullptr)
         return err;
-    }
-    err = output_numberspace(0, ps_ws);
-    if (err) {
+    if ((err = output_numberspace(0, ps_ws)) != nullptr)
         return err;
-    }
-    err = output_numberspace(0, ps_ws);
-    if (err) {
+    if ((err = output_numberspace(0, ps_ws)) != nullptr)
         return err;
-    }
-    err = output_numberspace(draw_h, ps_ws);
-    if (err) {
+    if ((err = output_numberspace(draw_h, ps_ws)) != nullptr)
         return err;
-    }
-    err = output_numberspace(draw_x, ps_ws);
-    if (err) {
+    if ((err = output_numberspace(draw_x, ps_ws)) != nullptr)
         return err;
-    }
-    err = output_numberspace(draw_y, ps_ws);
-    if (err) {
+    if ((err = output_numberspace(draw_y, ps_ws)) != nullptr)
         return err;
-    }
-    err = output_immstring("cm\n", ps_ws);
-    if (err) {
+    if ((err = output_immstring("cm\n", ps_ws)) != nullptr)
         return err;
-    }
 
-    err = output_immstring("/Im", ps_ws);
-    if (err) {
+    if ((err = output_immstring("/Im", ps_ws)) != nullptr)
         return err;
-    }
-    err = output_number((int32_t)xobj_id, ps_ws);
-    if (err) {
+    if ((err = output_number((int32_t)xobj_id, ps_ws)) != nullptr)
         return err;
-    }
-    err = output_immstring(" Do\nQ\n", ps_ws);
-    if (err) {
+    if ((err = output_immstring(" Do\nQ\n", ps_ws)) != nullptr)
         return err;
-    }
 
     return NULL;
 }
@@ -203,60 +181,34 @@ _kernel_oserror *jpeg_plottransformed(int32_t handle,
         int32_t e = x0;
         int32_t f = y0;
 
-        err = jpeg_output_fixed24_8_space(handle, ps_ws, a);
-        if (err) {
+        if ((err = jpeg_output_fixed24_8_space(handle, ps_ws, a)) != nullptr)
             return err;
-        }
-        err = jpeg_output_fixed24_8_space(handle, ps_ws, b);
-        if (err) {
+        if ((err = jpeg_output_fixed24_8_space(handle, ps_ws, b)) != nullptr)
             return err;
-        }
-        err = jpeg_output_fixed24_8_space(handle, ps_ws, c);
-        if (err) {
+        if ((err = jpeg_output_fixed24_8_space(handle, ps_ws, c)) != nullptr)
             return err;
-        }
-        err = jpeg_output_fixed24_8_space(handle, ps_ws, d);
-        if (err) {
+        if ((err = jpeg_output_fixed24_8_space(handle, ps_ws, d)) != nullptr)
             return err;
-        }
-        err = jpeg_output_fixed24_8_space(handle, ps_ws, e);
-        if (err) {
+        if ((err = jpeg_output_fixed24_8_space(handle, ps_ws, e)) != nullptr)
             return err;
-        }
-        err = jpeg_output_fixed24_8_space(handle, ps_ws, f);
-        if (err) {
+        if ((err = jpeg_output_fixed24_8_space(handle, ps_ws, f)) != nullptr)
             return err;
-        }
     } else {
         const int32_t *p = matrix_or_coords;
-        err = jpeg_output_fixed16_16_space(handle, ps_ws, p[0]);
-        if (err) {
+        if ((err = jpeg_output_fixed16_16_space(handle, ps_ws, p[0])) != nullptr)
             return err;
-        }
-        err = jpeg_output_fixed16_16_space(handle, ps_ws, p[1]);
-        if (err) {
+        if ((err = jpeg_output_fixed16_16_space(handle, ps_ws, p[1])) != nullptr)
             return err;
-        }
-        err = jpeg_output_fixed16_16_space(handle, ps_ws, p[2]);
-        if (err) {
+        if ((err = jpeg_output_fixed16_16_space(handle, ps_ws, p[2])) != nullptr)
             return err;
-        }
-        err = jpeg_output_fixed16_16_space(handle, ps_ws, p[3]);
-        if (err) {
+        if ((err = jpeg_output_fixed16_16_space(handle, ps_ws, p[3])) != nullptr)
             return err;
-        }
-        err = jpeg_output_fixed24_8_space(handle, ps_ws, p[4]);
-        if (err) {
+        if ((err = jpeg_output_fixed24_8_space(handle, ps_ws, p[4])) != nullptr)
             return err;
-        }
-        err = jpeg_output_fixed24_8_space(handle, ps_ws, p[5]);
-        if (err) {
+        if ((err = jpeg_output_fixed24_8_space(handle, ps_ws, p[5])) != nullptr)
             return err;
-        }
-        err = output_immstring("cm\n", ps_ws);
-        if (err) {
+        if ((err = output_immstring("cm\n", ps_ws)) != nullptr)
             return err;
-        }
 
         uint32_t xdpi_scale = xdpi;
         uint32_t ydpi_scale = ydpi;
@@ -267,77 +219,43 @@ _kernel_oserror *jpeg_plottransformed(int32_t handle,
             ydpi_scale = 180u;
         }
 
-        err = jpeg_output_realspace(handle, ps_ws, 180, (int32_t)xdpi_scale);
-        if (err) {
+        if ((err = jpeg_output_realspace(handle, ps_ws, 180, (int32_t)xdpi_scale)) != nullptr)
             return err;
-        }
-        err = output_numberspace(0, ps_ws);
-        if (err) {
+        if ((err = output_numberspace(0, ps_ws)) != nullptr)
             return err;
-        }
-        err = output_numberspace(0, ps_ws);
-        if (err) {
+        if ((err = output_numberspace(0, ps_ws)) != nullptr)
             return err;
-        }
-        err = jpeg_output_realspace(handle, ps_ws, 180, (int32_t)ydpi_scale);
-        if (err) {
+        if ((err = jpeg_output_realspace(handle, ps_ws, 180, (int32_t)ydpi_scale)) != nullptr)
             return err;
-        }
-        err = output_numberspace(0, ps_ws);
-        if (err) {
+        if ((err = output_numberspace(0, ps_ws)) != nullptr)
             return err;
-        }
-        err = output_numberspace(0, ps_ws);
-        if (err) {
+        if ((err = output_numberspace(0, ps_ws)) != nullptr)
             return err;
-        }
-        err = output_immstring("cm\n", ps_ws);
-        if (err) {
+        if ((err = output_immstring("cm\n", ps_ws)) != nullptr)
             return err;
-        }
 
-        err = output_numberspace((int32_t)width, ps_ws);
-        if (err) {
+        if ((err = output_numberspace((int32_t)width, ps_ws)) != nullptr)
             return err;
-        }
-        err = output_numberspace(0, ps_ws);
-        if (err) {
+        if ((err = output_numberspace(0, ps_ws)) != nullptr)
             return err;
-        }
-        err = output_numberspace(0, ps_ws);
-        if (err) {
+        if ((err = output_numberspace(0, ps_ws)) != nullptr)
             return err;
-        }
-        err = output_numberspace((int32_t)height, ps_ws);
-        if (err) {
+        if ((err = output_numberspace((int32_t)height, ps_ws)) != nullptr)
             return err;
-        }
-        err = output_numberspace(0, ps_ws);
-        if (err) {
+        if ((err = output_numberspace(0, ps_ws)) != nullptr)
             return err;
-        }
-        err = output_numberspace(0, ps_ws);
-        if (err) {
+        if ((err = output_numberspace(0, ps_ws)) != nullptr)
             return err;
-        }
     }
 
-    err = output_immstring("cm\n", ps_ws);
-    if (err) {
+    if ((err = output_immstring("cm\n", ps_ws)) != nullptr)
         return err;
-    }
-    err = output_immstring("/Im", ps_ws);
-    if (err) {
+    if ((err = output_immstring("/Im", ps_ws)) != nullptr)
         return err;
-    }
-    err = output_number((int32_t)xobj_id, ps_ws);
-    if (err) {
+    if ((err = output_number((int32_t)xobj_id, ps_ws)) != nullptr)
         return err;
-    }
-    err = output_immstring(" Do\nQ\n", ps_ws);
-    if (err) {
+    if ((err = output_immstring(" Do\nQ\n", ps_ws)) != nullptr)
         return err;
-    }
 
     return NULL;
 }

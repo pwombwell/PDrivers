@@ -134,6 +134,11 @@ void arith_dpmult(int32_t a, int32_t b, int32_t *lo, int32_t *hi);
 void arith_dpdivmod(int32_t dividend_lo, int32_t dividend_hi, uint32_t divisor,
                     int32_t *quotient, uint32_t *remainder);
 
+#if Medusa
+/* Massage a sprite mode word into an 8bpp greyscale mode of same DPI. */
+OS_SpriteOp::ModeWord medusa_same_dpi_g256_mode(OS_SpriteOp::ModeWord modeWord);
+#endif
+
 /* PostScript Level 2 ASCII85 encoding. */
 _kernel_oserror *ascii85_begin(PDriverPDFGlobalWorkspace *pw);
 _kernel_oserror *ascii85_block(const uint8_t *data, uint32_t length,

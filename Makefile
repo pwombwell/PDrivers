@@ -13,8 +13,13 @@ SHELL := /bin/bash
 CPP = n++-riscos
 BUILD_DIR ?= build/macos
 
+INCLUDE_PATH = \
+ -I$(BUILD_DIR)/include \
+ -I. \
+ -INorcroft \
+
 # Keep flags minimal/overridable because ncc-riscos options may differ from Clang/GCC.
-CPPFLAGS_COMMON ?= -I$(BUILD_DIR)/include -I.
+CPPFLAGS_COMMON ?= $(INCLUDE_PATH)
 CFLAGS_COMMON ?=
 COMPILE_ONLY_FLAG ?= -c
 

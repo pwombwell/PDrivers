@@ -48,29 +48,26 @@ static _kernel_oserror *ensure_var_default(const char *name, const char *value) 
     return NULL;
 }
 
-static uint32_t pdriver_info_word(void) {
-    return PDriverColour_Greys
-        + PDriverInfo_TransformedSprites
-        + PDriverInfo_TransformedFonts
-        + PDriverInfo_ArbitraryTransforms
-        + PDriverInfo_MiscOp
-        + PDriverInfo_SetDevice
-        + PDriverInfo_DeclareFont
-        + PDriverInfo_DrawPageFlags;
-}
-
 _kernel_oserror *configure_init(CoreGlobalWorkspace *core_ws) {
     PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
     _kernel_oserror *err;
 
     /* Initialise data for PDriver_Info and PDriver_PageSize calls. */
-    core_ws->info_globalxpixelres = 300;
-    core_ws->info_globalypixelres = 300;
-    core_ws->info_globalfeatures = pdriver_info_word();
-    core_ws->info_globalprintername = NULL;
-    core_ws->info_globalxhtoneres = 40;
-    core_ws->info_globalyhtoneres = 40;
-    core_ws->info_globalprinter = NULL;
+    core_ws->globalInfo.pixelResX = 300;
+    core_ws->globalInfo.pixelResY = 300;
+    const int features = PDriverInfo::Colour_Colour |
+                         PDriverInfo::Plotting_TransformedSprites |
+                         PDriverInfo::Plotting_TransformedFonts |
+                         PDriverInfo::Plotting_DrawPageFlags |
+                         PDriverInfo::Features_ArbitraryTransforms |
+                         PDriverInfo::Features_MiscOp |
+                         PDriverInfo::Features_SetDevice |
+                         PDriverInfo::Features_DeclareFont;
+    core_ws->globalInfo.features = PDriverInfo::Features(features); 
+    core_ws->globalInfo.name = NULL;
+    core_ws->globalInfo.htoneResX = 40;
+    core_ws->globalInfo.htoneResY = 40;
+    core_ws->globalInfo.printer = NULL;
 
     core_ws->size_globalwidth = 594960;
     core_ws->size_globalheight = 841920;

@@ -7,6 +7,8 @@
 #include "Core/Workspace.h"
 #include "Core/Vdu5.h"
 
+struct ColourTransBlock;
+
 /* Backend-agnostic printer device entry points (see Core/Device.s). */
 
 /* Configuration routines. */
@@ -258,47 +260,45 @@ _kernel_oserror *draw_thinstroke(const uint8_t *path,
                                 CoreGlobalWorkspace *core_ws);
 
 /* Sprite handling routines. */
-_kernel_oserror *sprite_put(OS_SpriteOp::Flags spriteFlags,
+_kernel_oserror *sprite_put(uint32_t reason,
                             OS_SpriteOp::Area* spriteArea,
                             OS_SpriteOp::Id spriteId,
                            int32_t x,
                            int32_t y,
                            uint32_t gcol_action,
                            const int32_t *scale,
-                           const void *trans_table,
+                           const ColourTransBlock* table,
                            int32_t handle,
                            CoreGlobalWorkspace *core_ws);
 _kernel_oserror *sprite_mask(uint32_t reason,
-                            const void *sprite_area,
-                            const void *sprite_name_or_ptr,
+                            OS_SpriteOp::Area* spriteArea,
+                            OS_SpriteOp::Id spriteId,
                             int32_t x,
                             int32_t y,
                             uint32_t gcol_action,
                             const int32_t *scale,
-                            const void *trans_table,
+                            const ColourTransBlock* table,
                             int32_t handle,
                             CoreGlobalWorkspace *core_ws);
 
 /* Transformed sprite handling routines. */
 _kernel_oserror *sprite_plotmasktransformed(uint32_t reason,
-                                           const void *sprite_area,
-                                           const void *sprite_name_or_ptr,
+                                            OS_SpriteOp::Area* spriteArea,
+                                            OS_SpriteOp::Id spriteId,
                                            uint32_t flags,
                                            const int32_t *source_rect,
                                            uint32_t gcol_action,
                                            const int32_t *matrix_or_coords,
-                                           const void *trans_table,
-                                           int32_t handle,
+                                           const ColourTransBlock* table,
                                            CoreGlobalWorkspace *core_ws);
 _kernel_oserror *sprite_plotspritetransformed(uint32_t reason,
-                                             const void *sprite_area,
-                                             const void *sprite_name_or_ptr,
+                                             OS_SpriteOp::Area* spriteArea,
+                                             OS_SpriteOp::Id spriteId,
                                              uint32_t flags,
                                              const int32_t *source_rect,
                                              uint32_t gcol_action,
                                              const int32_t *matrix_or_coords,
-                                             const void *trans_table,
-                                             int32_t handle,
+                                             const ColourTransBlock* table,
                                              CoreGlobalWorkspace *core_ws);
 
 /* VDU 5 character handling routines. */

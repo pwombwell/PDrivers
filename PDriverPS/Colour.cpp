@@ -84,7 +84,7 @@ _kernel_oserror *colour_ensure(CoreGlobalWorkspace *core_ws)
         return NULL;
     }
 
-    if ((core_job_ws->info_features & 1u) == 0u) {
+    if ((core_job_ws->info.features & PDriverInfo::Colour_Colour) == 0u) {
         uint8_t grey = colour_rgbtogrey(rgb);
         if (*colptr == (uint32_t)grey) {
             return NULL;
@@ -109,7 +109,7 @@ _kernel_oserror *colour_ensure(CoreGlobalWorkspace *core_ws)
 uint8_t colour_rgbtopixval(uint32_t bbGGRR00, CoreGlobalWorkspace *core_ws) {
     CoreJobWorkspace *core_job_ws = core_ws->currentws;
     PDriverPSJobWorkspace *ps_job_ws = (PDriverPSJobWorkspace *)core_job_ws;
-    if ((core_job_ws->info_features & 1u) == 0u) {
+    if ((core_job_ws->info.features & PDriverInfo::Colour_Colour) == 0) {
         return colour_rgbtogrey(bbGGRR00);
     }
 

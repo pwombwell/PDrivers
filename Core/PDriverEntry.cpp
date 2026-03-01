@@ -42,19 +42,46 @@ static uint8_t lowercase_ascii(uint8_t ch) {
     return ch;
 }
 
-/* Count a control-terminated string, including the terminator byte. */
-static uint32_t count_control_terminated(const char *text) {
-    if (!text) {
+// strlen for a control-terminated string. Includes terminator.
+static size_t strlen_ctrl(const char *s) {
+    if (!s)
         return 0;
-    }
-    uint32_t len = 0;
+
+    size_t len = 0;
     for (;;) {
-        uint8_t ch = (uint8_t)text[len++];
-        if (ch < 32u) {
+        if (uint8_t(s[len++]) < 32)
             break;
-        }
     }
     return len;
+}
+
+// strdup for a control-terminated string.
+static _kernel_oserror* strdup_ctrl(const char *s, char*& dst) {
+    if (!s) {
+        dst = nullptr;
+        return nullptr;
+    }
+
+    uint32_t len = strlen_ctrl(s); // includes terminator
+
+    void *block;
+    _kernel_oserror* err = rma_alloc(len, &t)) != nullptr)
+    if (err)
+        return err;
+
+    char* t = (char*)block;
+    dst = t;
+
+    for (;;) {
+        char c = *s++;
+        if (uint8_t(c) < 32) {
+            *t++ = '\0';
+            break;
+        }
+        *t++ = c;
+    }
+
+    return nullptr;
 }
 
 /* Copy a control-terminated string, converting terminator to NUL. */
@@ -196,8 +223,8 @@ static _kernel_oserror *miscop_addfont(CoreGlobalWorkspace *core_ws,
         block = block->fontblock_next;
     }
 
-    uint32_t riscos_len = count_control_terminated(riscos_name);
-    uint32_t alien_len = count_control_terminated(alien_name);
+    uint32_t riscos_len = strlen_ctrl(riscos_name);
+    uint32_t alien_len = strlen_ctrl(alien_name);
     uint32_t total = fontblock_SIZE + riscos_len + alien_len;
     total = (total + 3u) & ~3u;
 
@@ -462,26 +489,22 @@ static _kernel_oserror *selectjob_common(_kernel_swi_regs *regs,
     core_ws->currenthandle = new_handle;
     core_ws->currentws = new_job;
 
-    new_job->info_xpixelres = core_ws->info_globalxpixelres;
-    new_job->info_ypixelres = core_ws->info_globalypixelres;
-    new_job->info_features = core_ws->info_globalfeatures;
-    new_job->info_nameat = NULL;
-    new_job->info_xhtoneres = core_ws->info_globalxhtoneres;
-    new_job->info_yhtoneres = core_ws->info_globalyhtoneres;
-    new_job->info_printer = core_ws->info_globalprinter;
+    new_job->info.pixelResX = core_ws->globalInfo.pixelResX;
+    new_job->info.pixelResY = core_ws->globalInfo.pixelResY;
+    new_job->info.features = core_ws->globalInfo.features;
+    new_job->info.name = NULL;
+    new_job->info.htoneResX = core_ws->globalInfo.htoneResX;
+    new_job->info.htoneResY = core_ws->globalInfo.htoneResY;
+    new_job->info.printer = core_ws->globalInfo.printer;
 
-    if (core_ws->info_globalprintername != NULL) {
-        void *name_block_raw = NULL;
-        err = XOS_Module(ModHandReason_Claim, NULL,
-                         core_ws->info_globalnamelength, &name_block_raw);
-        if (err)
+    if (core_ws->core_ws->globalInfo.name != nullptr) {
+        void* block;
+        if ((err = rma_alloc(core_ws->globalInfo.nameLength, block)) != nullptr)
             goto selectjob_deallocateandpreviousjob;
 
-        {
-            char *name_block = (char *)name_block_raw;
-        new_job->info_printer = name_block;
-        new_job->info_nameat = name_block;
-        strcpy(name_block, core_ws->info_globalprintername);
+        new_job->info.printer = (char*)block;
+        new_job->info.name = new_job->info.printer;
+        strcpy(new_job->info.name, core_ws->globalInfo.name);
         }
     }
 
@@ -638,21 +661,21 @@ _kernel_oserror *PDriver_Info_Handler(int number, _kernel_swi_regs *regs, void *
 
     // If no print job active, use global values, else local
     if (!job_ws) {
-        regs->r[1] = core_ws->info_globalxpixelres;
-        regs->r[2] = core_ws->info_globalypixelres;
-        regs->r[3] = core_ws->info_globalfeatures;
-        regs->r[4] = (uint32_t)core_ws->info_globalprintername;
-        regs->r[5] = core_ws->info_globalxhtoneres;
-        regs->r[6] = core_ws->info_globalyhtoneres;
-        regs->r[7] = (uint32_t)core_ws->info_globalprinter;
+        regs->r[1] = core_ws->globalInfo.pixelResX;
+        regs->r[2] = core_ws->globalInfo.pixelResY;
+        regs->r[3] = core_ws->globalInfo.features;
+        regs->r[4] = (uint32_t)core_ws->globalInfo.printerName;
+        regs->r[5] = core_ws->globalInfo.htoneResX;
+        regs->r[6] = core_ws->globalInfo.htoneResY;
+        regs->r[7] = (uint32_t)core_ws->globalInfo.printer;
     } else {
-        regs->r[1] = job_ws->info_xpixelres;
-        regs->r[2] = job_ws->info_ypixelres;
-        regs->r[3] = job_ws->info_features;
-        regs->r[4] = (uint32_t)job_ws->info_nameat;
-        regs->r[5] = job_ws->info_xhtoneres;
-        regs->r[6] = job_ws->info_yhtoneres;
-        regs->r[7] = (uint32_t)job_ws->info_printer;
+        regs->r[1] = job_ws->info.pixelResX;
+        regs->r[2] = job_ws->info.pixelResY;
+        regs->r[3] = job_ws->info.features;
+        regs->r[4] = (uint32_t)job_ws->info.printerName;
+        regs->r[5] = job_ws->info.htoneResX;
+        regs->r[6] = job_ws->info.htoneResY;
+        regs->r[7] = (uint32_t)job_ws->info.printer;
     }
 
     if (regs->r[4] == 0) {
@@ -714,47 +737,33 @@ _kernel_oserror *PDriver_SetInfo_Handler(int number, _kernel_swi_regs *regs, voi
     if ((err = configure_vetinfo(regs)) != NULL)
         return err;
 
-    const char* r4 = (const char *)regs->r[4];
-    uint32_t r7 = regs->r[7];
-
     // Only allow colour/monochrome bit modification
-    uint32_t diff = core_ws->info_globalfeatures ^ regs->r[3];
-    diff &= ~1u;
-    core_ws->info_globalfeatures ^= diff;
+    core_ws->globalInfo.features &= ~PDriverColour_Colour;
+    core_ws->globalInfo.features |= regs->r[3] & PDriverColour_Colour;
 
-    core_ws->info_globalxpixelres = regs->r[1];
-    core_ws->info_globalypixelres = regs->r[2];
-    core_ws->info_globalxhtoneres = regs->r[5];
-    core_ws->info_globalyhtoneres = regs->r[6];
-    core_ws->info_globalprinter = (void *)regs->r[7];
+    core_ws->globalInfo.pixelResX = regs->r[1];
+    core_ws->globalInfo.pixelResY = regs->r[2];
+    core_ws->globalInfo.htoneResX = regs->r[5];
+    core_ws->globalInfo.htoneResY = regs->r[6];
+    core_ws->globalInfo.printer = (void *)regs->r[7];
 
-    if (core_ws->info_globalprintername) {
-        free(core_ws->info_globalprintername);
-        core_ws->info_globalprintername = NULL;
-    }
-
-    if (r4 == 0)
-        return NULL;
-
-    uint32_t name_len = count_control_terminated(r4);
-    core_ws->info_globalnamelength = (name_len + 3u) & ~3u; // word align size
-
-    {
-        uint32_t alloc_len = core_ws->info_globalnamelength;
-        void *block;
-        if ((err = rma_alloc(alloc_len, &block)) != nullptr)
+    if (core_ws->globalInfo.printerName) {
+        if ((err = rma_free(core_ws->globalInfo.printerName) != nullptr)
             return err;
-
-        core_ws->info_globalprintername = (char *)block;
-    }
-    if (core_ws->info_globalprintername != NULL) {
-        memcpy(core_ws->info_globalprintername, r4, name_len);
-        if (name_len != 0u) {
-            core_ws->info_globalprintername[name_len - 1u] = '\0';
-        }
+        core_ws->globalInfo.printerName = nullptr;
     }
 
-    return NULL;
+    if (regs->r[4] == 0)
+        return nullptr;
+
+    const char* r4 = (const char *)regs->r[4];
+
+    uint32_t nameLen = strlen_ctrl(r4);
+    core_ws->globalInfo.nameLength = strlen_ctrl(r4);
+
+    core_ws->globalInfo.printerName = strdup_ctrl(r4);
+
+    return nullptr;
 }
 
 _kernel_oserror *PDriver_CheckFeatures(_kernel_swi_regs *regs, void *pw) {

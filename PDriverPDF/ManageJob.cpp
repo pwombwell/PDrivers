@@ -57,20 +57,14 @@ static _kernel_oserror *managejob_outputfontcomment(uint32_t supplied,
                                                    PDriverPDFGlobalWorkspace *ps_ws) {
     _kernel_oserror *err;
 
-    err = output_immstring("%%Document", ps_ws);
-    if (err) {
+    if ((err = output_immstring("%%Document", ps_ws)) != nullptr)
         return err;
-    }
     if (supplied != 0) {
-        err = output_immstring("Supplied", ps_ws);
-        if (err) {
+        if ((err = output_immstring("Supplied", ps_ws)) != nullptr)
             return err;
-        }
     }
-    err = output_immstring("Fonts: ", ps_ws);
-    if (err) {
+    if ((err = output_immstring("Fonts: ", ps_ws)) != nullptr)
         return err;
-    }
 
     uint8_t *enum_buf = ps_ws->globaltempws + enumeration_buf;
     uint32_t handle_state = 0;
@@ -80,12 +74,12 @@ static _kernel_oserror *managejob_outputfontcomment(uint32_t supplied,
     for (;;) {
         uint32_t size = 12;
         err = XPDriver_MiscOp(2, enum_buf, &size, &handle_state, &flags_state);
-        if (err) {
+        if (err)
             break;
-        }
-        if (size != 0) {
+        
+        if (size != 0) 
             break;
-        }
+
 
         uint32_t entry_flags = *(const uint32_t *)(enum_buf + 8);
         const char *name = (const char *)(uintptr_t)(*(const uint32_t *)(enum_buf + 0));
@@ -129,7 +123,7 @@ _kernel_oserror *managejob_allocate(const CoreGlobalWorkspace *core_ws,
                                    int32_t handle,
                                    CoreJobWorkspace **job_ws_out) {
     (void)handle;
-    const uint32_t colour = core_ws->info_globalfeatures & 1u;
+    const uint32_t colour = core_ws->globalInfo.features & PDriverInfo::Colour_Colour;
 
     const size_t base_size = offsetof(PDriverPDFJobWorkspace, pixelvalues);
     uint32_t size = (uint32_t)base_size;

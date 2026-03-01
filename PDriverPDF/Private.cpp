@@ -7,11 +7,18 @@
 #include <stddef.h>
 #include <string.h>
 
+#include "OSLib/OS.h"
+
 extern const uint32_t ModHandReason_Claim;
 extern const uint32_t ModHandReason_Free;
 
 /* External helpers (system headers ignored for now). */
 _kernel_oserror *pdriver_escape_error(void);
+
+#if Medusa
+extern const uint32_t SpriteType_RISCOS5;
+extern const uint32_t SpriteType_New8bpp;
+#endif
 
 static FileHandle current_handle(PDriverPDFGlobalWorkspace *ps_ws) {
     return ps_ws->core.currenthandle;
@@ -481,11 +488,17 @@ _kernel_oserror *output_rgbvalue(uint32_t bbGGRR00, PDriverPDFGlobalWorkspace *p
  * The value must fit in expansionbuffer and will be truncated if it doesn't.
  */
 _kernel_oserror *output_variable(const char *name, PDriverPDFGlobalWorkspace *ps_ws) {
-    int32_t len = (int32_t)sizeof(ps_ws->expansionbuffer);
-    _kernel_oserror *err = XOS_ReadVarVal(name, (char *)ps_ws->expansionbuffer, &len, 0);
+    int32_t len = sizeof(ps_ws->expansionbuffer);
+
+    int used, context;
+    OS::VarType type;
+    _kernel_oserror *err = OS::xreadVarVal(name, ps_ws->expansionbuffer, len,
+                                           0, OS::VarType_String,
+                                           used, context, type);
     if (err) {
         return err;
     }
+
     return output_stringN((const char *)ps_ws->expansionbuffer, len, 32, 126, ps_ws);
 }
 
@@ -1361,6 +1374,17 @@ void arith_dpdivmod(int32_t dividend_lo, int32_t dividend_hi, uint32_t divisor,
         *remainder = (uint32_t)r;
     }
 }
+
+#if Medusa
+/* Massage a sprite mode word (in R6) into a similar DPI mode word but which
+ * is 8bpp for greyscaling purposes.
+ */
+OS_SpriteOp::ModeWord medusa_same_dpi_g256_mode(OS_SpriteOp::ModeWord modeWord)
+{
+    return OS_SpriteOp::ModeWord3(OS_SpriteOp::SpriteType_Bpp8,
+                                  modeWord.dpiH(), modeWord.dpiV());
+}
+#endif
 
 /* ----- ascii85_begin ----
  * Set up for PostScript ASCII85 encoding.

@@ -44,17 +44,11 @@ typedef struct CoreGlobalWorkspace {
     /* Last parameters used to switch output to a sprite. */
     uint32_t spriteparams[4];
 
-    /* Global PDriver_Info (keep adjacent, in order). */
-    uint32_t info_globalxpixelres;
-    uint32_t info_globalypixelres;
-    uint32_t info_globalfeatures;
-    char *info_globalprintername;
-    uint32_t info_globalxhtoneres;
-    uint32_t info_globalyhtoneres;
-    void *info_globalprinter;
-
-    /* size of global name block (-> <>0). */
-    uint32_t info_globalnamelength;
+    /* Global PDriver_Info. */
+    struct GlobalPDriverInfo : PDriverInfo {
+        // size of name string (if != nullptr), including terminator.
+        uint32_t    nameLength;
+    } globalInfo;
 
     /* Global PDriver_PageSize (keep adjacent, in order). */
     uint32_t size_globalwidth;
@@ -174,15 +168,9 @@ typedef struct CoreJobWorkspace {
     uint32_t jobspriteparams[4];
 
     /* PDriver_Info (keep adjacent, in order). */
-    uint32_t info_xpixelres;
-    uint32_t info_ypixelres;
-    uint32_t info_features;
-    const char *info_nameat;
-    uint32_t info_xhtoneres;
-    uint32_t info_yhtoneres;
-    void *info_printer;
+    PDriverInfo info;
 
-    void *info_nameblock;
+//    void *info_nameblock;
 
     /* PDriver_PageSize (keep adjacent, in order). */
     uint32_t size_width;

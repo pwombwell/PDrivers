@@ -719,7 +719,7 @@ static _kernel_oserror *sprite_setcolour(uint32_t *colourbounds_base,
 #endif
             {
                 uint8_t value = ((const uint8_t *)table)[pixval >> 2];
-                if ((core_job_ws->info_features & 1u) != 0u) {
+                if ((core_job_ws->info.features & PDriverInfo::Colour_Colour) != 0) {
                     rgb = ps_job_ws->pixelvalues[value];
                 } else {
                     rgb = value | (value << 8) | (value << 16);
@@ -1675,7 +1675,7 @@ sprite_putchunk_restore:
         goto sprite_putchunk_fillandcols;
     }
 
-    if ((core_job_ws->info_features & 1u) != 0u) {
+    if ((core_job_ws->info.features & PDriverInfo::Colour_Colour) != 0) {
 #if PSSprFillChunk
         goto sprite_putchunk_fillandcols;
 #else
@@ -1779,8 +1779,8 @@ sprite_putchunk_colourbycolour:
 }
 
 static _kernel_oserror *sprite_maskchunk(uint32_t reason,
-                                        const void *sprite_area,
-                                        const void *sprite_name_or_ptr,
+                                        const OS_SpriteOp::Area* area,
+                                         OS_SpriteOp::Id id,
                                         int32_t right_edge,
                                         int32_t top_edge,
                                         int32_t width_pixels,
@@ -2104,8 +2104,8 @@ sprite_maskchunk_restore:
 }
 
 _kernel_oserror *sprite_commonoutput(uint32_t reason,
-                                    const void *sprite_area,
-                                    const void *sprite_name_or_ptr,
+                                    const OS_SpriteOp::Area* area,
+                                         OS_SpriteOp::Id id,
                                     int32_t width_pixels,
                                     int32_t height_pixels,
                                     uint32_t sprite_mode,
@@ -2129,7 +2129,7 @@ _kernel_oserror *sprite_commonoutput(uint32_t reason,
         int32_t height = remaining_height;
         while (height > 0) {
             int32_t chunk_height = height < 64 ? height : 64;
-            err = sprite_putchunk(reason, sprite_area, sprite_name_or_ptr,
+            err = sprite_putchunk(reason, area, id,
                                   remaining_width, height, width, sprite_mode,
                                   trans_table, mask_flag, chunk_height,
                                   core_ws);
@@ -2145,12 +2145,12 @@ _kernel_oserror *sprite_commonoutput(uint32_t reason,
 }
 
 _kernel_oserror *sprite_mask_commonoutput(uint32_t reason,
-                                         const void *sprite_area,
-                                         const void *sprite_name_or_ptr,
+                                         const OS_SpriteOp::Area* area,
+                                         OS_SpriteOp::Id id,
                                          int32_t width_pixels,
                                          int32_t height_pixels,
                                          uint32_t sprite_mode,
-                                         bool mask_exists,
+                                         bool maskExists,
                                          uint32_t log2bpc,
                                          CoreGlobalWorkspace *core_ws)
 {
@@ -2171,7 +2171,7 @@ _kernel_oserror *sprite_mask_commonoutput(uint32_t reason,
             int32_t chunk_height = height < 64 ? height : 64;
             err = sprite_maskchunk(reason, sprite_area, sprite_name_or_ptr,
                                    remaining_width, height, width, sprite_mode,
-                                   mask_exists, chunk_height,
+                                   maskExists, chunk_height,
                                    core_ws);
             if (err) {
                 return err;
