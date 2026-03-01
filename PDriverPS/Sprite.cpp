@@ -325,17 +325,21 @@ static _kernel_oserror *sprite_getspriteaddress(uint32_t *reason_io,
     return nullptr;
 }
 
-_kernel_oserror *sprite_output32bpp(uint32_t reason,
-                                   const void *sprite_area,
-                                   const void *sprite_name_or_ptr,
+_kernel_oserror *sprite_output32bpp(OS_SpriteOp::Flags flags,
+                                   const OS_SpriteOp::Area* area,
+                                   OS_SpriteOp::Id id,
                                    uint32_t width_pixels,
                                    uint32_t height_pixels,
                                    uint32_t mask_flag,
                                    PDriverPSJobWorkspace *ps_job_ws,
                                    PDriverPSGlobalWorkspace *ps_ws) {
-    const void *area = sprite_area;
+    uint32_t reason = (uint32_t)flags;
+    const void *sprite_area = (const void *)area;
+    const void *sprite_name_or_ptr = (flags & OS_SpriteOp::Flags_Ptr) != 0u
+                                         ? (const void *)id.toHeader()
+                                         : (const void *)id.toName();
     const void *sprite_ptr = sprite_name_or_ptr;
-    _kernel_oserror *err = sprite_getspriteaddress(&reason, &area, &sprite_ptr);
+    _kernel_oserror *err = sprite_getspriteaddress(&reason, &sprite_area, &sprite_ptr);
     if (err) {
         return err;
     }
@@ -375,7 +379,7 @@ _kernel_oserror *sprite_output32bpp(uint32_t reason,
         OS::Mode sprite_mode;
         OS_SpriteOp::Flags flags = (OS_SpriteOp::Flags)(reason & (0x100u | 0x200u));
         if ((err = OS_SpriteOp::xreadSpriteInfo(flags,
-                    (const OS_SpriteOp::Area *)area,
+                    (const OS_SpriteOp::Area *)sprite_area,
                     OS_SpriteOp::Id((const OS_SpriteOp::Header *)sprite_ptr),
                     sprite_width, sprite_height, hasMask, sprite_mode)) != nullptr)
             return err;
@@ -495,17 +499,21 @@ _kernel_oserror *sprite_output32bpp(uint32_t reason,
     return output_character('\n', ps_ws);
 }
 
-_kernel_oserror *sprite_output16bpp(uint32_t reason,
-                                   const void *sprite_area,
-                                   const void *sprite_name_or_ptr,
+_kernel_oserror *sprite_output16bpp(OS_SpriteOp::Flags flags,
+                                   const OS_SpriteOp::Area* area,
+                                   OS_SpriteOp::Id id,
                                    uint32_t width_pixels,
                                    uint32_t height_pixels,
                                    uint32_t mask_flag,
                                    PDriverPSJobWorkspace *ps_job_ws,
                                    PDriverPSGlobalWorkspace *ps_ws) {
-    const void *area = sprite_area;
+    uint32_t reason = (uint32_t)flags;
+    const void *sprite_area = (const void *)area;
+    const void *sprite_name_or_ptr = (flags & OS_SpriteOp::Flags_Ptr) != 0u
+                                         ? (const void *)id.toHeader()
+                                         : (const void *)id.toName();
     const void *sprite_ptr = sprite_name_or_ptr;
-    _kernel_oserror *err = sprite_getspriteaddress(&reason, &area, &sprite_ptr);
+    _kernel_oserror *err = sprite_getspriteaddress(&reason, &sprite_area, &sprite_ptr);
     if (err) {
         return err;
     }
@@ -558,7 +566,7 @@ _kernel_oserror *sprite_output16bpp(uint32_t reason,
         OS::Mode sprite_mode;
         OS_SpriteOp::Flags flags = (OS_SpriteOp::Flags)(reason & (0x100u | 0x200u));
         if ((err = OS_SpriteOp::xreadSpriteInfo(flags,
-                    (const OS_SpriteOp::Area *)area,
+                    (const OS_SpriteOp::Area *)sprite_area,
                     OS_SpriteOp::Id((const OS_SpriteOp::Header *)sprite_ptr),
                     sprite_width, sprite_height, hasMask, sprite_mode)) != nullptr)
             return err;
@@ -1443,8 +1451,8 @@ static _kernel_oserror *sprite_putplane(const uint8_t *data_base,
 }
 
 static _kernel_oserror *sprite_putchunk(uint32_t reason,
-                                       const void *sprite_area,
-                                       const void *sprite_name_or_ptr,
+                                       const OS_SpriteOp::Area* area,
+                                       OS_SpriteOp::Id id,
                                        int32_t right_edge,
                                        int32_t top_edge,
                                        int32_t width_pixels,
@@ -1494,8 +1502,10 @@ static _kernel_oserror *sprite_putchunk(uint32_t reason,
 
     uint32_t put[8];
     put[0] = (reason & ~0xFFu) | SpriteReason_PutSpriteUserCoords;
-    put[1] = (uint32_t)(uintptr_t)sprite_area;
-    put[2] = (uint32_t)(uintptr_t)sprite_name_or_ptr;
+    put[1] = (uint32_t)(uintptr_t)area;
+    put[2] = (reason & OS_SpriteOp::Flags_Ptr) != 0u
+                 ? (uint32_t)(uintptr_t)id.toHeader()
+                 : (uint32_t)(uintptr_t)id.toName();
     put[3] = (uint32_t)plot_x;
     put[4] = (uint32_t)plot_y;
     put[5] = 0;
@@ -1530,8 +1540,10 @@ static _kernel_oserror *sprite_putchunk(uint32_t reason,
             goto sprite_putchunk_restore;
 
         in8[0] = (reason & ~0xFFu) | SpriteReason_PlotMaskScaled;
-        in8[1] = (uint32_t)(uintptr_t)sprite_area;
-        in8[2] = (uint32_t)(uintptr_t)sprite_name_or_ptr;
+        in8[1] = (uint32_t)(uintptr_t)area;
+        in8[2] = (reason & OS_SpriteOp::Flags_Ptr) != 0u
+                     ? (uint32_t)(uintptr_t)id.toHeader()
+                     : (uint32_t)(uintptr_t)id.toName();
         in8[3] = plot_x;
         in8[4] = plot_y;
         in8[5] = 0;
@@ -1870,8 +1882,10 @@ static _kernel_oserror *sprite_maskchunk(uint32_t reason,
 
     uint32_t in[8];
     in[0] = (reason & ~0xFFu) | SpriteReason_PlotMaskScaled;
-    in[1] = (uint32_t)(uintptr_t)sprite_area;
-    in[2] = (uint32_t)(uintptr_t)sprite_name_or_ptr;
+    in[1] = (uint32_t)(uintptr_t)area;
+    in[2] = (reason & OS_SpriteOp::Flags_Ptr) != 0u
+                ? (uint32_t)(uintptr_t)id.toHeader()
+                : (uint32_t)(uintptr_t)id.toName();
     in[3] = (uint32_t)plot_x;
     in[4] = (uint32_t)plot_y;
     in[5] = 0;
@@ -2103,7 +2117,7 @@ sprite_maskchunk_restore:
     return output_grestore(ps_job_ws, ps_ws);
 }
 
-_kernel_oserror *sprite_commonoutput(uint32_t reason,
+_kernel_oserror *sprite_commonoutput(OS_SpriteOp::Flags flags,
                                     const OS_SpriteOp::Area* area,
                                          OS_SpriteOp::Id id,
                                     int32_t width_pixels,
@@ -2129,7 +2143,7 @@ _kernel_oserror *sprite_commonoutput(uint32_t reason,
         int32_t height = remaining_height;
         while (height > 0) {
             int32_t chunk_height = height < 64 ? height : 64;
-            err = sprite_putchunk(reason, area, id,
+            err = sprite_putchunk((uint32_t)flags, area, id,
                                   remaining_width, height, width, sprite_mode,
                                   trans_table, mask_flag, chunk_height,
                                   core_ws);
@@ -2144,7 +2158,7 @@ _kernel_oserror *sprite_commonoutput(uint32_t reason,
     return NULL;
 }
 
-_kernel_oserror *sprite_mask_commonoutput(uint32_t reason,
+_kernel_oserror *sprite_mask_commonoutput(OS_SpriteOp::Flags flags,
                                          const OS_SpriteOp::Area* area,
                                          OS_SpriteOp::Id id,
                                          int32_t width_pixels,
@@ -2169,7 +2183,7 @@ _kernel_oserror *sprite_mask_commonoutput(uint32_t reason,
         int32_t height = remaining_height;
         while (height > 0) {
             int32_t chunk_height = height < 64 ? height : 64;
-            err = sprite_maskchunk(reason, sprite_area, sprite_name_or_ptr,
+            err = sprite_maskchunk((uint32_t)flags, area, id,
                                    remaining_width, height, width, sprite_mode,
                                    maskExists, chunk_height,
                                    core_ws);
@@ -2202,6 +2216,12 @@ _kernel_oserror *sprite_put(uint32_t reason,
     uint32_t action = 0;
     const int32_t *scale_factors = NULL;
     uint32_t log2bpc = 0;
+    OS_SpriteOp::Flags flags = (OS_SpriteOp::Flags)(reason & (0x100u | 0x200u));
+    const OS_SpriteOp::Area *area = (const OS_SpriteOp::Area *)sprite_area;
+    OS_SpriteOp::Id id((const char *)sprite_name_or_ptr);
+    if ((flags & OS_SpriteOp::Flags_Ptr) != 0u) {
+        id = OS_SpriteOp::Id((const OS_SpriteOp::Header *)sprite_name_or_ptr);
+    }
 
     uint32_t spriteWidth;
     uint32_t spriteHeight;
@@ -2277,16 +2297,16 @@ _kernel_oserror *sprite_put(uint32_t reason,
             goto sprite_put_cleanup;
 
         if (log2bpp == 4u || log2bpp == 5u) {
-            if ((core_job_ws->info_features & 1u) != 0u) {
+            if ((core_job_ws->info.features & PDriverInfo::Colour_Colour) != 0u) {
                 err = sprite_scaling(spriteMode, scale_factors, core_job_ws, ps_ws, NULL);
                 if (err) {
                     goto sprite_put_cleanup;
                 }
                 if (log2bpp == 5u) {
-                    err = sprite_output32bpp(reason, sprite_area, sprite_name_or_ptr,
+                    err = sprite_output32bpp(flags, area, id,
                                              spriteWidth, spriteHeight, action, ps_job_ws, ps_ws);
                 } else {
-                    err = sprite_output16bpp(reason, sprite_area, sprite_name_or_ptr,
+                    err = sprite_output16bpp(flags, area, id,
                                              spriteWidth, spriteHeight, action, ps_job_ws, ps_ws);
                 }
                 {
@@ -2311,7 +2331,7 @@ _kernel_oserror *sprite_put(uint32_t reason,
         goto sprite_put_cleanup;
     }
 
-    err = sprite_commonoutput(reason, sprite_area, sprite_name_or_ptr,
+    err = sprite_commonoutput(flags, area, id,
                               spriteWidth, spriteHeight, spriteMode,
                               table, action, log2bpc,
                               core_ws);
@@ -2350,6 +2370,12 @@ _kernel_oserror *sprite_mask(uint32_t reason,
     bool maskExists;
     uint32_t spriteMode;
     uint32_t log2bpc = 0;
+    OS_SpriteOp::Flags flags = (OS_SpriteOp::Flags)(reason & (0x100u | 0x200u));
+    const OS_SpriteOp::Area *area = (const OS_SpriteOp::Area *)sprite_area;
+    OS_SpriteOp::Id id((const char *)sprite_name_or_ptr);
+    if ((flags & OS_SpriteOp::Flags_Ptr) != 0u) {
+        id = OS_SpriteOp::Id((const OS_SpriteOp::Header *)sprite_name_or_ptr);
+    }
 
     ps_job_ws->sourceclip_x = 0;
     ps_job_ws->sourceclip_y = 0;
@@ -2398,7 +2424,7 @@ _kernel_oserror *sprite_mask(uint32_t reason,
     if ((err = sprite_scaling(spriteMode, scale, core_job_ws, ps_ws, &log2bpc)) != nullptr)
         goto sprite_mask_cleanup;
 
-    err = sprite_mask_commonoutput(reason, sprite_area, sprite_name_or_ptr,
+    err = sprite_mask_commonoutput(flags, area, id,
                                    spriteWidth, spriteHeight, spriteMode,
                                    maskExists, log2bpc,
                                    core_ws);

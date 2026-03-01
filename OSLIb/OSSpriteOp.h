@@ -6,8 +6,6 @@ enum { OS_SpriteOp_UseMask = 8 }; // Action
 
 struct OS_SpriteOp { // struct for Norcroft, namespace for gcc
 public:
-#include "OSSpriteOpExtra.h"
-
 typedef OS::Action Action;
 
 enum Flags {
@@ -31,16 +29,7 @@ struct Header {
   OS::Mode mode;
 };
 
-struct Id {
-  Id(char const* name) : id(name) {}
-  Id(Header const* header) : id(header) {}
-
-  const char* toName() const { return (const char*)id; }
-  const Header* toHeader() const { return (const Header*)id; }
-
-private:
-  void const* id;
-};
+#include "OSSpriteOpExtra.h"
 
 // Selects sprite
 //

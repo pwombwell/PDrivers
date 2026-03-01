@@ -58,17 +58,18 @@ _kernel_oserror *configure_init(CoreGlobalWorkspace *core_ws) {
     g_pdriverdp_core_ws = core_ws;
     (void)XOS_AddCallBack((void *)config_callback, Service_PDumperStarting);
 
-    core_ws->info_globalxpixelres = 120;
-    core_ws->info_globalypixelres = 180;
-    core_ws->info_globalfeatures = PDriverInfo_TransformedSprites
-        + PDriverInfo_TransformedFonts
-        + PDriverInfo_MiscOp
-        + PDriverInfo_SetDevice
-        + PDriverInfo_DrawPageFlags;
-    core_ws->info_globalprintername = NULL;
-    core_ws->info_globalxhtoneres = 120;
-    core_ws->info_globalyhtoneres = 180;
-    core_ws->info_globalprinter = NULL;
+    core_ws->globalInfo.pixelResX = 120;
+    core_ws->globalInfo.pixelResY = 180;
+    const int features = PDriverInfo::Plotting_TransformedSprites |
+                         PDriverInfo::Plotting_TransformedFonts |
+                         PDriverInfo::Plotting_DrawPageFlags |
+                         PDriverInfo::Features_MiscOp |
+                         PDriverInfo::Features_SetDevice;
+    core_ws->globalInfo.features = PDriverInfo::Features(features);
+    core_ws->globalInfo.name = NULL;
+    core_ws->globalInfo.htoneResX = 120;
+    core_ws->globalInfo.htoneResY = 180;
+    core_ws->globalInfo.printer = NULL;
 
     core_ws->size_globalwidth = 594960;
     core_ws->size_globalheight = 841920;

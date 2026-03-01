@@ -223,15 +223,15 @@ _kernel_oserror *managejob_init(int32_t handle,
 
     job_ws->job_spritearea = (uint32_t)-1;
 
-    int32_t halftone = Divide((int32_t)job_ws_base->info_xpixelres,
-                              (int32_t)job_ws_base->info_xhtoneres);
+    int32_t halftone = Divide((int32_t)job_ws_base->info.pixelResX,
+                              (int32_t)job_ws_base->info.htoneResX);
     if (halftone >= 256) {
         return LookupSingle(core_ws, &ErrorBlock_PrintBadHalftone);
     }
     job_ws->job_halftoneX = (uint8_t)halftone;
 
-    halftone = Divide((int32_t)job_ws_base->info_ypixelres,
-                      (int32_t)job_ws_base->info_yhtoneres);
+    halftone = Divide((int32_t)job_ws_base->info.pixelResY,
+                      (int32_t)job_ws_base->info.htoneResY);
     if (halftone >= 256) {
         return LookupSingle(core_ws, &ErrorBlock_PrintBadHalftone);
     }
