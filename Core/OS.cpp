@@ -541,7 +541,7 @@ _kernel_oserror *XOS_SpriteOpB8(const uint32_t (&in)[8])
                  in[4], in[5], in[6], in[7]);
 }
 
-_kernel_oserror *XOS_SpriteInitArea(uint32_t *ptr)
+_kernel_oserror *XOS_SpriteInitArea(OS_SpriteOp::Area* area)
 {
     return _swix(OS_SpriteOp, _INR(0,1), 9+256, ptr);
 }

@@ -810,7 +810,7 @@ static _kernel_oserror *sprite_createtempsprite(uint32_t sprite_mode,
     uint32_t width_pixels = 0x100u >> log2bpc;
     _kernel_oserror* err;
 
-    if ((err = XOS_SpriteInitArea(ps_ws->sprarea)) != nullptr)
+    if ((err = XOS_SpriteInitArea(&ps_ws->sprarea.header)) != nullptr)
         return err;
 
     uint32_t r[8];
@@ -1488,7 +1488,7 @@ static _kernel_oserror *sprite_putchunk(uint32_t reason,
 
     uint32_t in[4], out[4];
     in[0] = 0x200u + SpriteReason_SwitchOutputToSprite;
-    in[1] = (uint32_t)(uintptr_t)ps_ws->sprarea;
+    in[1] = (uint32_t)(uintptr_t)&ps_ws->sprarea;
     in[2] = sprite_addr;
     in[3] = 0;
     if ((err = XOS_SpriteOpB4(in, out)) != nullptr)
@@ -1519,7 +1519,7 @@ static _kernel_oserror *sprite_putchunk(uint32_t reason,
 
 #ifdef Medusa
         in[0] = 0x200u + SpriteReason_SwitchOutputToSprite;
-        in[1] = (uint32_t)(uintptr_t)ps_ws->sprarea;
+        in[1] = (uint32_t)(uintptr_t)&ps_ws->sprarea;
         in[2] = ps_ws->spritemskaddress;
 #else
         in[0] = 0x200u + SpriteReason_SwitchOutputToMask;
@@ -1859,7 +1859,7 @@ static _kernel_oserror *sprite_maskchunk(uint32_t reason,
     uint32_t sprite_addr = *(uint32_t *)(ps_ws->globaltempws + spriteaddress);
     uint32_t r[4];
     r[0] = 0x200u + SpriteReason_SwitchOutputToMask;
-    r[1] = (uint32_t)(uintptr_t)ps_ws->sprarea;
+    r[1] = (uint32_t)(uintptr_t)&ps_ws->sprarea;
     r[2] = sprite_addr;
     r[3] = 0;
     if ((err = XOS_SpriteOpB4(r, r)) != nullptr)

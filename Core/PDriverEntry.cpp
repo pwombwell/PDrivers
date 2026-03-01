@@ -508,12 +508,7 @@ static _kernel_oserror *selectjob_common(_kernel_swi_regs *regs,
         }
     }
 
-    new_job->size_width = core_ws->size_globalwidth;
-    new_job->size_height = core_ws->size_globalheight;
-    new_job->size_leftX = core_ws->size_globalleftX;
-    new_job->size_bottomY = core_ws->size_globalbottomY;
-    new_job->size_rightX = core_ws->size_globalrightX;
-    new_job->size_topY = core_ws->size_globaltopY;
+    new_job->pageSize = core_ws->pageSize;
 
     new_job->persistenterror = 0;
     new_job->wrchqueuepos = 0;
@@ -787,24 +782,24 @@ _kernel_oserror *PDriver_PageSize(_kernel_swi_regs *regs, void *pw) {
     const CoreJobWorkspace *job_ws =
         (core_ws->currenthandle != 0u) ? core_ws->currentws : NULL;
 
-    regs->r[1] = job_ws ? job_ws->size_width : core_ws->size_globalwidth;
-    regs->r[2] = job_ws ? job_ws->size_height : core_ws->size_globalheight;
-    regs->r[3] = job_ws ? job_ws->size_leftX : core_ws->size_globalleftX;
-    regs->r[4] = job_ws ? job_ws->size_bottomY : core_ws->size_globalbottomY;
-    regs->r[5] = job_ws ? job_ws->size_rightX : core_ws->size_globalrightX;
-    regs->r[6] = job_ws ? job_ws->size_topY : core_ws->size_globaltopY;
+    regs->r[1] = job_ws ? job_ws->pageSize.width : core_ws->pageSize.width;
+    regs->r[2] = job_ws ? job_ws->pageSize.height : core_ws->pageSize.height;
+    regs->r[3] = job_ws ? job_ws->pageSize.leftX : core_ws->pageSize.leftX;
+    regs->r[4] = job_ws ? job_ws->pageSize.bottomY : core_ws->pageSize.bottomY;
+    regs->r[5] = job_ws ? job_ws->pageSize.rightX : core_ws->pageSize.rightX;
+    regs->r[6] = job_ws ? job_ws->pageSize.topY : core_ws->pageSize.topY;
     return NULL;
 }
 
 _kernel_oserror *PDriver_SetPageSize(_kernel_swi_regs *regs, void *pw) {
     CoreGlobalWorkspace *core_ws = (CoreGlobalWorkspace *)pw;
 
-    core_ws->size_globalwidth = regs->r[1];
-    core_ws->size_globalheight = regs->r[2];
-    core_ws->size_globalleftX = regs->r[3];
-    core_ws->size_globalbottomY = regs->r[4];
-    core_ws->size_globalrightX = regs->r[5];
-    core_ws->size_globaltopY = regs->r[6];
+    core_ws->pageSsize.width = regs->r[1];
+    core_ws->pageSsize.height = regs->r[2];
+    core_ws->pageSsize.leftX = regs->r[3];
+    core_ws->pageSsize.bottomY = regs->r[4];
+    core_ws->pageSsize.rightX = regs->r[5];
+    core_ws->pageSsize.topY = regs->r[6];
     return NULL;
 }
 

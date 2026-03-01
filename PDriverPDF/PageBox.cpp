@@ -193,8 +193,8 @@ _kernel_oserror *pagebox_setup(int32_t copies,
     }
 
     return pdf_begin_page(0, 0,
-                          (int32_t)core_job_ws->size_width,
-                          (int32_t)core_job_ws->size_height,
+                          (int32_t)core_job_ws->pageSize.width,
+                          (int32_t)core_job_ws->pageSize.height,
                           ps_job_ws, ps_ws);
 }
 
@@ -301,10 +301,10 @@ _kernel_oserror *pagebox_setmaxbox(CoreGlobalWorkspace *core_ws) {
         return err;
     }
 
-    int32_t left = pagebox_mp_to_units((int32_t)core_job_ws->size_leftX);
-    int32_t bottom = pagebox_mp_to_units((int32_t)core_job_ws->size_bottomY);
-    int32_t width = pagebox_mp_to_units((int32_t)(core_job_ws->size_rightX - core_job_ws->size_leftX));
-    int32_t height = pagebox_mp_to_units((int32_t)(core_job_ws->size_topY - core_job_ws->size_bottomY));
+    int32_t left = pagebox_mp_to_units((int32_t)core_job_ws->pageSize.leftX);
+    int32_t bottom = pagebox_mp_to_units((int32_t)core_job_ws->pageSize.bottomY);
+    int32_t width = pagebox_mp_to_units((int32_t)(core_job_ws->pageSize.rightX - core_job_ws->pageSize.leftX));
+    int32_t height = pagebox_mp_to_units((int32_t)(core_job_ws->pageSize.topY - core_job_ws->pageSize.bottomY));
 
     err = pdf_rect(left, bottom, width, height, ps_ws);
     if (err) {

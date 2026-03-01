@@ -9,6 +9,11 @@
 #include "OSLib/OSSpriteOp.h"
 #include "OSLib/ColourTrans.h"
 
+#ifndef INT64_MAX
+typedef long long int64_t;
+typedef unsigned long long uint64_t;
+#endif
+
 #define nullptr 0
 
 typedef int32_t FileHandle;
@@ -131,7 +136,7 @@ _kernel_oserror *XOS_SpriteOpB4(const uint32_t (&in)[4]);
 _kernel_oserror *XOS_SpriteOpB8(const uint32_t (&in)[8], uint32_t (&out)[8]);
 _kernel_oserror *XOS_SpriteOpB8(const uint32_t (&in)[8]);
 
-_kernel_oserror *XOS_SpriteInitArea(uint32_t *ptr); // 9 + 256
+_kernel_oserror *XOS_SpriteInitArea(OS_SpriteOp::Area* area); // 9 + 256
 _kernel_oserror *XOS_SpriteReadPalette(uint32_t *r0, uint32_t *r1, uint32_t *r2, uint32_t *r3,
                              uint32_t *r4, uint32_t *r5, uint32_t *r6, uint32_t *r7);
 

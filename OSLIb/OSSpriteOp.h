@@ -15,20 +15,6 @@ enum Flags {
   Flags_Ptr        = 1u<<9
 };
 
-struct Area;
-
-struct Header {
-  int size;
-  char name[12];
-  int width;
-  int height;
-  int leftBit;
-  int rightBit;
-  int image;
-  int mask;
-  OS::Mode mode;
-};
-
 #include "OSSpriteOpExtra.h"
 
 // Selects sprite

@@ -3,13 +3,6 @@
 
 #include <stdint.h>
 
-/* Norcroft's stdint may omit 64-bit typedefs even when the compiler supports
- * 'long long'. Provide fallbacks for PDF math helpers. */
-#ifndef INT64_MAX
-typedef long long int64_t;
-typedef unsigned long long uint64_t;
-#endif
-
 #include "kernel.h"
 #include "PDriver.h"
 #include "Constants.h"
@@ -51,12 +44,7 @@ typedef struct CoreGlobalWorkspace {
     } globalInfo;
 
     /* Global PDriver_PageSize (keep adjacent, in order). */
-    uint32_t size_globalwidth;
-    uint32_t size_globalheight;
-    uint32_t size_globalleftX;
-    uint32_t size_globalbottomY;
-    uint32_t size_globalrightX;
-    uint32_t size_globaltopY;
+    PDriverPageSize pageSize;
 
     /* Workspace used by PDriver_MiscOp to allocate records for fonts. */
     struct CoreFontBlockHeader *fontlist;
@@ -167,18 +155,13 @@ typedef struct CoreJobWorkspace {
 
     uint32_t jobspriteparams[4];
 
-    /* PDriver_Info (keep adjacent, in order). */
+    /* PDriver_Info. */
     PDriverInfo info;
 
 //    void *info_nameblock;
 
-    /* PDriver_PageSize (keep adjacent, in order). */
-    uint32_t size_width;
-    uint32_t size_height;
-    uint32_t size_leftX;
-    uint32_t size_bottomY;
-    uint32_t size_rightX;
-    uint32_t size_topY;
+    /* PDriver_PageSize. */
+    PDriverPageSize pageSize;
 
     struct CoreFontBlockHeader *jobfontlist;
 

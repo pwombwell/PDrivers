@@ -18,6 +18,27 @@ enum SpriteType /*: uint16_t*/ {
     // ...
 };
 
+// RISC OS Sprite Area header.
+struct Area {
+  int size;
+  int spriteCount;
+  int first;
+  int used;
+};
+
+// RISC OS Sprite header.
+struct Header {
+  int size;
+  char name[12];
+  int width;
+  int height;
+  int leftBit;
+  int rightBit;
+  int image;
+  int mask;
+  OS::Mode mode;
+};
+
 // https://www.riscosopen.org/wiki/documentation/show/Sprite%20Mode%20Word
 // Sprites can only store a ModeWord (inc. mode number), but APIs may
 // be able to accept a ModeSpecifier.

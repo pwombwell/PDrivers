@@ -69,12 +69,12 @@ _kernel_oserror *configure_init(CoreGlobalWorkspace *core_ws) {
     core_ws->globalInfo.htoneResY = 40;
     core_ws->globalInfo.printer = NULL;
 
-    core_ws->size_globalwidth = 594960;
-    core_ws->size_globalheight = 841920;
-    core_ws->size_globalleftX = 17280;
-    core_ws->size_globalbottomY = 22080;
-    core_ws->size_globalrightX = 577680;
-    core_ws->size_globaltopY = 819840;
+    core_ws->pageSize.width = 594960;
+    core_ws->pageSize.height = 841920;
+    core_ws->pageSize.leftX = 17280;
+    core_ws->pageSize.bottomY = 22080;
+    core_ws->pageSize.rightX = 577680;
+    core_ws->pageSize.topY = 819840;
 
     /* Initialise to not adding CTRL-D's to the ends of jobs, to not doing
      * auto-accent generation, and to not Level2.
@@ -105,24 +105,13 @@ _kernel_oserror *configure_init(CoreGlobalWorkspace *core_ws) {
     }
 
     /* Initialise the temporary sprite area. */
-    {
-        uint32_t sprarea_len = (uint32_t)sizeof(ps_ws->sprarea);
-#if Medusa
-        sprarea_len += (uint32_t)sizeof(ps_ws->sprarea_data);
-        sprarea_len += (uint32_t)sizeof(ps_ws->sprarea_mskdata);
-#else
-        sprarea_len += (uint32_t)sizeof(ps_ws->sprarea_data);
-#endif
+    /* Sprite area control block: saEnd=0, saNumber=4, saFirst=8, saFree=12. */
+    ps_ws->sprarea.header.size = sizeof(ps_ws->sprarea);
+    ps_ws->sprarea.header.spriteCount = 0;
+    ps_ws->sprarea.header.first = 16;
+    ps_ws->sprarea.header.used = 16;
 
-        /* Sprite area control block: saEnd=0, saNumber=4, saFirst=8, saFree=12. */
-        uint32_t *sa = (uint32_t *)ps_ws->sprarea;
-        sa[0] = sprarea_len;
-        sa[1] = 0;
-        sa[2] = 16;
-        sa[3] = 16;
-    }
-
-    return NULL;
+    return nullptr;
 }
 
 void configure_finalise(CoreGlobalWorkspace *core_ws) {

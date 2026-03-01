@@ -71,12 +71,12 @@ _kernel_oserror *configure_init(CoreGlobalWorkspace *core_ws) {
     core_ws->globalInfo.htoneResY = 180;
     core_ws->globalInfo.printer = NULL;
 
-    core_ws->size_globalwidth = 594960;
-    core_ws->size_globalheight = 841920;
-    core_ws->size_globalleftX = 17280;
-    core_ws->size_globalbottomY = 72000 / 2;
-    core_ws->size_globalrightX = 577680;
-    core_ws->size_globaltopY = 841920 - 36000;
+    core_ws->pageSize.width = 594960;
+    core_ws->pageSize.height = 841920;
+    core_ws->pageSize.leftX = 17280;
+    core_ws->pageSize.bottomY = 72000 / 2;
+    core_ws->pageSize.rightX = 577680;
+    core_ws->pageSize.topY = 841920 - 36000;
 
     dp_ws->printer_dump_depth = 24;
     dp_ws->printer_interlace = 0;

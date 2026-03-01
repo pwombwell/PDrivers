@@ -288,10 +288,10 @@ _kernel_oserror *pagebox_setup(int32_t copies,
         return err;
     }
 
-    int32_t leftX = core_job_ws->size_leftX;
-    int32_t bottomY = core_job_ws->size_bottomY;
-    int32_t rightX = core_job_ws->size_rightX;
-    int32_t topY = core_job_ws->size_topY;
+    int32_t leftX = core_job_ws->pageSize.leftX;
+    int32_t bottomY = core_job_ws->pageSize.bottomY;
+    int32_t rightX = core_job_ws->pageSize.rightX;
+    int32_t topY = core_job_ws->pageSize.topY;
 
     err = output_numberspace(leftX, ps_ws);
     if (err) {

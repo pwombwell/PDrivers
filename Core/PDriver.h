@@ -4,7 +4,7 @@
 
 #include <stddef.h>
 
-// Represents, in order, the PDriver_SetInfo registers.
+// Represents the PDriver_SetInfo registers.
 struct PDriverInfo {
     enum Features {
         Colour_Greys             = 0, // arbitrary grey levels
@@ -76,3 +76,13 @@ PDriverMiscOp_AddFont           * 0
 PDriverMiscOp_RemoveFonts       * 1
 PDriverMiscOp_ListFonts         * 2
 #endif
+
+// Represents the PDriver_PageSize registers.
+struct PDriverPageSize {
+    uint32_t width;
+    uint32_t height;
+    uint32_t leftX;
+    uint32_t bottomY;
+    uint32_t rightX;
+    uint32_t topY;
+};

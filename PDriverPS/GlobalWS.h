@@ -8,14 +8,6 @@
 
 /* PDriverPS.GlobalWS -> C */
 
-/* Fallback sprite header sizes if not supplied by target headers. */
-#ifndef SpriteAreaCBsize
-#define SpriteAreaCBsize 16u
-#endif
-#ifndef SpriteCBsize
-#define SpriteCBsize 44u
-#endif
-
 #if PSSprRLEncode
 #ifndef PSSprRLMaxStr
 #define PSSprRLMaxStr 128u
@@ -80,14 +72,23 @@ typedef struct PDriverPSGlobalWorkspace {
 #endif
 
     /* Temporary sprite area. */
-    uint32_t sprarea[SpriteAreaCBsize/4];
+    struct {
+        OS_SpriteOp::Area header;
 
 #if Medusa
-    uint8_t sprarea_data[SpriteCBsize + 64 * (256 / 8)];
-    uint8_t sprarea_mskdata[SpriteCBsize + 64 * (256 / 8)];
+        // Space for two unmasked sprites, each
+        // 64 rows x 256 bits, plus their sprite headers.
+        OS_SpriteOp::Header data;
+        uint8_t dataArray[64 * (256 / 8)];
+        OS_SpriteOp::Header mskdata;
+        uint8_t mskdataArray[64 * (256 / 8)];
 #else
-    uint8_t sprarea_data[SpriteCBsize + 2 * 64 * (256 / 8)];
+        // Space for sprite data and mask, each
+        // 64 rows by 256 bits, plus sprite header.
+        OS_SpriteOp::Header data;
+        uint8_t dataArray[2 * 64 * (256 / 8)];
 #endif
+    } sprarea;
 
     /* Bounds for the position of each colour in current sprite chunk. */
     uint32_t colourbounds[0x101];
