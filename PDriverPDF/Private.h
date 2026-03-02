@@ -136,7 +136,7 @@ void arith_dpdivmod(int32_t dividend_lo, int32_t dividend_hi, uint32_t divisor,
 
 #if Medusa
 /* Massage a sprite mode word into an 8bpp greyscale mode of same DPI. */
-OS_SpriteOp::ModeWord medusa_same_dpi_g256_mode(OS_SpriteOp::ModeWord modeWord);
+Sprite::ModeWord medusa_same_dpi_g256_mode(Sprite::ModeWord modeWord);
 #endif
 
 /* PostScript Level 2 ASCII85 encoding. */

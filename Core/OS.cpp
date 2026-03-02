@@ -26,7 +26,7 @@ _kernel_oserror *os_putblock(FileHandle handle, void *buffer, uint32_t length)
     return _swix(OS_GBPB, _INR(0,3), 2, handle, uint32_t(buffer), length);
 }
 
-_kernel_oserror *rma_alloc(size_t size, void*& block)
+_kernel_oserror *rma_claim(size_t size, void*& block)
 {
     // No idea if this is necessary, but the string allocs in PDriver do this.
     size = (size + 3u) & ~3u; // word align size
@@ -34,7 +34,7 @@ _kernel_oserror *rma_alloc(size_t size, void*& block)
     return _swix(OS_Module, _IN(0)|_IN(3)|_OUT(2), 6, size, &block);
 }
 
-_kernel_oserror *rma_free(void* block)
+_kernel_oserror *rma_free(const void* block)
 {
     return _swix(OS_Module, _IN(0)|_IN(2), 2, block);
 }
@@ -541,51 +541,11 @@ _kernel_oserror *XOS_SpriteOpB8(const uint32_t (&in)[8])
                  in[4], in[5], in[6], in[7]);
 }
 
-_kernel_oserror *XOS_SpriteInitArea(OS_SpriteOp::Area* area)
+_kernel_oserror *XOS_SpriteInitArea(Sprite::Area* area)
 {
-    return _swix(OS_SpriteOp, _INR(0,1), 9+256, ptr);
+    return _swix(OS_SpriteOp, _INR(0,1), 9+256, area);
 }
 
-Error *OS_SpriteOp::xreadSpriteInfo(Flags flags, Area const* area, Id id,
-                                    int& width, int& height, bool& mask,
-                                    OS::Mode& mode)
-{
-    uint32_t r3 = 0, r4 = 0, r5 = 0, r6 = 0;
-    const void *id_ptr = ((flags & Flags_Ptr) != 0) ?
-        (const void *)id.toHeader() : (const void *)id.toName();
-    _kernel_oserror *err = _swix(OS_SpriteOp,
-                                 _INR(0,2) | _OUTR(3,6),
-                                 (uint32_t)flags | SpriteReason_ReadSpriteSize,
-                                 uint32_t(area),
-                                 uint32_t(id_ptr),
-                                 &r3, &r4, &r5, &r6);
-    if (err != NULL)
-        return err;
-
-    width = (int)r3;
-    height = (int)r4;
-    mask = r5 != 0u;
-    mode = OS::Mode(r6);
-    return NULL;
-}
-
-Error *OS_SpriteOp::xselectSprite(Flags flags, Area const* area, Id id, Header*& header)
-{
-    uint32_t r2 = 0;
-    const void *id_ptr = ((flags & Flags_Ptr) != 0) ?
-        (const void *)id.toHeader() : (const void *)id.toName();
-    _kernel_oserror *err = _swix(OS_SpriteOp,
-                                 _INR(0,2) | _OUT(2),
-                                 (uint32_t)flags | SpriteReason_SelectSprite,
-                                 uint32_t(area),
-                                 uint32_t(id_ptr),
-                                 &r2);
-    if (err != NULL)
-        return err;
-
-    header = (Header *)(uintptr_t)r2;
-    return NULL;
-}
 
 _kernel_oserror *XDraw_Fill(const void *path, uint32_t flags,
                            const int32_t *matrix, int32_t flatness) {
@@ -623,6 +583,7 @@ _kernel_oserror *XMessageTrans_CloseFile(MessageTransBlock *block) {
     return _swix(MessageTrans_CloseFile, _IN(0), block);
 }
 
+#if 0
 _kernel_oserror *XMessageTrans_ErrorLookup(uint32_t *r0, uint32_t *r1, uint32_t *r2,
                                           uint32_t *r3, uint32_t *r4, uint32_t *r5,
                                           uint32_t *r6, uint32_t *r7) {
@@ -640,6 +601,7 @@ _kernel_oserror *XMessageTrans_Lookup(uint32_t *r0, uint32_t *r1, uint32_t *r2,
                                      uint32_t *r6, uint32_t *r7) {
     return swix_inout_u8(MessageTrans_Lookup, r0, r1, r2, r3, r4, r5, r6, r7);
 }
+#endif
 
 _kernel_oserror *XJPEG_Info(uint32_t reason, const void *jpeg, uint32_t length,
                            uint32_t *width_out, uint32_t *height_out,

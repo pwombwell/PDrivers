@@ -66,7 +66,7 @@ _kernel_oserror *configure_init(CoreGlobalWorkspace *core_ws) {
                          PDriverInfo::Features_MiscOp |
                          PDriverInfo::Features_SetDevice;
     core_ws->globalInfo.features = PDriverInfo::Features(features);
-    core_ws->globalInfo.name = NULL;
+    core_ws->globalInfo.printerName = nullptr;
     core_ws->globalInfo.htoneResX = 120;
     core_ws->globalInfo.htoneResY = 180;
     core_ws->globalInfo.printer = NULL;

@@ -4,6 +4,7 @@
 #include <stdint.h>
 
 #include "PDriverPS.h"
+#include "PDriverV/GlobalWS.h"
 #include "Core/Workspace.h"
 
 /* PDriverPS.GlobalWS -> C */
@@ -44,7 +45,8 @@
 
 #define chardefnblock 0
 
-typedef struct PDriverPSGlobalWorkspace {
+typedef struct PDriverPSGlobalWorkspace : public PDriverVWorkspace
+{
     /* Core global workspace is embedded at the start. */
     CoreGlobalWorkspace core;
 
@@ -68,24 +70,23 @@ typedef struct PDriverPSGlobalWorkspace {
 
 #if Medusa
     uint32_t spritemskaddress;
-    uint32_t colourtrans32K[3];
 #endif
 
     /* Temporary sprite area. */
     struct {
-        OS_SpriteOp::Area header;
+        Sprite::Area header;
 
 #if Medusa
         // Space for two unmasked sprites, each
         // 64 rows x 256 bits, plus their sprite headers.
-        OS_SpriteOp::Header data;
+        Sprite::Header data;
         uint8_t dataArray[64 * (256 / 8)];
-        OS_SpriteOp::Header mskdata;
+        Sprite::Header mskdata;
         uint8_t mskdataArray[64 * (256 / 8)];
 #else
         // Space for sprite data and mask, each
         // 64 rows by 256 bits, plus sprite header.
-        OS_SpriteOp::Header data;
+        SpriteOp::Header data;
         uint8_t dataArray[2 * 64 * (256 / 8)];
 #endif
     } sprarea;

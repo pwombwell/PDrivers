@@ -160,7 +160,7 @@ static _kernel_oserror *jpeg_psimage_output_from_sprite(const uint8_t *jpeg,
 
     uint32_t sprite_area = *jpeg_buffer_sprite_slot(ps_ws);
     uint8_t *image_base = (uint8_t *)(uintptr_t)sprite_area;
-    image_base += sizeof(OS_SpriteOp::Area) + sizeof(OS_SpriteOp::Header);
+    image_base += sizeof(Sprite::Area) + sizeof(Sprite::Header);
     image_base += width * 4;
     uint32_t *row = (uint32_t *)image_base;
 

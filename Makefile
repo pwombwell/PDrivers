@@ -30,7 +30,7 @@ CFLAGS_PDF ?=
 CFLAGS_PS ?=
 CFLAGS_DP ?=
 
-CORE_SRCS := $(sort $(wildcard Core/*.c))
+CORE_SRCS := $(sort $(wildcard Core/*.cpp)) $(sort $(wildcard PDriverV/*.cpp))
 PDF_SRCS  := $(CORE_SRCS) $(sort $(wildcard PDriverPDF/*.cpp))
 PS_SRCS   := $(CORE_SRCS) $(sort $(wildcard PDriverPS/*.cpp))
 DP_SRCS   := $(CORE_SRCS) $(sort $(wildcard PDriverDP/*.cpp))

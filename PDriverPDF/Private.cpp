@@ -7,7 +7,7 @@
 #include <stddef.h>
 #include <string.h>
 
-#include "OSLib/OS.h"
+#include "RLib/OS.h"
 
 extern const uint32_t ModHandReason_Claim;
 extern const uint32_t ModHandReason_Free;
@@ -1379,10 +1379,10 @@ void arith_dpdivmod(int32_t dividend_lo, int32_t dividend_hi, uint32_t divisor,
 /* Massage a sprite mode word (in R6) into a similar DPI mode word but which
  * is 8bpp for greyscaling purposes.
  */
-OS_SpriteOp::ModeWord medusa_same_dpi_g256_mode(OS_SpriteOp::ModeWord modeWord)
+Sprite::ModeWord medusa_same_dpi_g256_mode(Sprite::ModeWord modeWord)
 {
-    return OS_SpriteOp::ModeWord3(OS_SpriteOp::SpriteType_Bpp8,
-                                  modeWord.dpiH(), modeWord.dpiV());
+    return Sprite::ModeWord3(Sprite::Type_Bpp8,
+                             modeWord.dpiH(), modeWord.dpiV());
 }
 #endif
 

@@ -1,7 +1,7 @@
 #ifndef CORE_SPRITE_H
 #define CORE_SPRITE_H
 
-#include "OSLib/OSSpriteOp.h"
+#include "RLib/OSSpriteOp.h"
 
 /* SpriteOp reason codes (Hdr:Sprite). */
 #define SpriteReason_ScreenSave 2u

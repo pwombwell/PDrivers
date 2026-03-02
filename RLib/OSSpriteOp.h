@@ -1,19 +1,15 @@
 #pragma once
 
 #include "OS.h"
+#include "Sprite.h"
 
-enum { OS_SpriteOp_UseMask = 8 }; // Action 
+enum { OSSpriteOp_UseMask = 8 }; // Action 
 
-struct OS_SpriteOp { // struct for Norcroft, namespace for gcc
+struct OSSpriteOp { // struct for Norcroft, namespace for gcc
 public:
 typedef OS::Action Action;
 
-enum Flags {
-  Flags_SystemArea =     0,
-  Flags_UserArea   = 1u<<8,
-  Flags_Name       = 1u<<8,
-  Flags_Ptr        = 1u<<9
-};
+typedef Sprite::AreaValue Flags;
 
 #include "OSSpriteOpExtra.h"
 
@@ -29,7 +25,7 @@ enum Flags {
 //
 // Calls SWI OS_SpriteOp (0x2E) with R0 = 0x18
 
-static Error* xselectSprite(Flags flags, Area const* area, Id id, Header*& header);
+static Error* xselectSprite(Flags flags, Sprite::Area const* area, Sprite::Id id, Sprite::Header*& header);
 
 // Reads palette size
 //
@@ -43,7 +39,7 @@ static Error* xselectSprite(Flags flags, Area const* area, Id id, Header*& heade
 //
 // Calls SWI OS_SpriteOp (0x2E) with R3 = -1, R0 = 0x25
 
-static Error* xreadPaletteSize(Flags flags, Area const* area, Id id, int& size, OS::SpritePalette*& palette, OS::Mode& mode);
+static Error* xreadPaletteSize(Flags flags, Sprite::Area const* area, Sprite::Id id, int& size, Sprite::Palette*& palette, OS::Mode& mode);
 
 // Reads sprite information
 //
@@ -58,7 +54,7 @@ static Error* xreadPaletteSize(Flags flags, Area const* area, Id id, int& size, 
 //
 // Calls SWI OS_SpriteOp (0x2E) with R0 = 0x28
 
-static Error* xreadSpriteInfo(Flags flags, Area const* area, Id id, 
+static Error* xreadSpriteInfo(Flags flags, Sprite::Area const* area, Sprite::Id id, 
                               int& width, int& height, bool& mask, OS::Mode& mode);
 
 }; // namespace OS_SpriteOp

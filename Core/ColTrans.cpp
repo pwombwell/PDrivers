@@ -114,95 +114,104 @@ static _kernel_oserror *intcolour_passon(ColTransContext *ctx,
 }
 
 #if Medusa
-static _kernel_oserror *intcolour_spritemode(uint32_t sprite_area,
-                                             uint32_t sprite,
+static _kernel_oserror *intcolour_spritemode(Sprite::Area* spriteArea,
+                                             uint32_t nameOrPtr,
                                              uint32_t flags,
-                                             uint32_t *mode_out)
+                                             OS::Mode& mode)
 {
-    uint32_t in[8], out[8];
-                                                
-    in[0] = SpriteReason_ReadSpriteSize |
-                  ((flags & 1u) ? (1u << 9) : (1u << 8));
-    in[1] = sprite_area;
-    in[2] = sprite;
-    in[3] = 0;
-    in[4] = 0;
-    in[5] = flags;
-    in[6] = 0;
-    in[7] = 0;
+    Sprite::Selector sprite;
+    Sprite::Info info;
+    
+    // flags: Bit 0: nameOrPtr is sprite, else name
+    if (!!(flags & 1u))
+        sprite = Sprite::Selector(spriteArea, (const char*)nameOrPtr);
+    else
+        sprite = Sprite::Selector(spriteArea, (Sprite::Header*)nameOrPtr);
 
-    _kernel_oserror *err = XOS_SpriteOp(in, out);
+    Error* err = info.get(sprite);
     if (err)
         return err;
 
-    if (mode_out)
-        *mode_out = out[6];
-    
-    return NULL;
+    mode = info.mode();
+
+    return nullptr;
 }
 
-static _kernel_oserror *intcolour_log2bpp(uint32_t mode, uint32_t *log2bpp_out) {
-    uint32_t r0 = mode;
-    uint32_t r1 = VduExt_Log2BPP;
-    uint32_t r2 = 0;
+static bool isSpriteAreaPtr(uint32_t spriteOrMode)
+{
+    // https://www.riscosopen.org/wiki/documentation/show/ColourTrans%20mode%20identification
+    // In:  R0 = mode number, OR
+    //      R0 = sprite type, OR
+    //      R0 -> mode selector, OR
+    //      R0 -> sprite area
+    //      R1 -> sprite name, or sprite
+    //      R5: Bit 0: R1 -> sprite, else name (only significant when R0 - >sprite area)
+    //
+    // Out: true if most likey a sprite pointer block. Caller should ensure
+    //      any subsequent call to OS_SpriteOp returns any error flag.
+        
+    // Is this -1 (current mode)?
+    if (spriteOrMode == uint32_t(-1)) 
+        return false;
+    
+    // Is it an old-fashioned mode number?
+    if ((spriteOrMode & ~0xffu) == 0u) 
+        return false;
 
-    _kernel_oserror *err = XOS_ReadModeVariable(&r0, &r1, &r2);
-    if (err) {
-        return err;
-    }
+#if Medusa
+    // Is it a Sprite::Type? (bit 0 is set for a Type).
+    if (!!(spriteOrMode & 1)) 
+        return false;
 
-    if (log2bpp_out) {
-        *log2bpp_out = r2;
-    }
-    return NULL;
+    // Bodge for !Draw, which hopes to fool the system into thinking
+    // it has passed a sprite area in by setting R0=256
+    if (spriteOrMode == 256) 
+        return true;
+    
+    // Bodge for the Wimp
+    if (spriteOrMode == 0x8000) 
+        return true;
+#endif
+
+    // It's not a mode number, so most likely a pointer. It could be either a
+    // mode selector ptr or a sprite area ptr. Determine which:
+    //  - Get first word of sprite area/mode selector.
+    //  - is bit 0 set?
+    //  - if so, it's a mode selector which OS_ReadModeVariable can handle
+
+    uint32_t firstWord = *(const uint32_t*)spriteOrMode;
+    if ((firstWord & 1u) == 0u)
+        return true; // Most likely sprite area pointer.
+
+    // otherwise, mode selector (treat like mode).
+    return false;
 }
 
 static _kernel_oserror *intcolour_16or32(uint32_t spriteOrMode,
-                                        uint32_t r1,
-                                        uint32_t r5,
-                                        bool& is_16_or_32) {
-    uint32_t mode = spriteOrMode;
+                                         uint32_t r1,
+                                         uint32_t r5,
+                                         bool& is16or32)
+{
+    _kernel_oserror *err;
+    OS::Mode mode(spriteOrMode);
 
-    if (mode == 256u || mode == 0x8000u) {
-        _kernel_oserror *err = intcolour_spritemode(mode, r1, r5, &mode);
-        if (err) {
+    if (isSpriteAreaPtr(spriteOrMode)) {
+        // Get OS::Mode from sprite, returning error if pointing to nonsense.
+        if ((err = intcolour_spritemode((Sprite::Area*)spriteOrMode,
+                                        r1, r5, mode)) != nullptr)
             return err;
-        }
-        goto have_mode;
+
+        // mode has been replaced by the sprite's mode.
     }
 
-    if ((int32_t)mode == -1) {
-        goto have_mode;
-    }
+    int32_t log2bpp;
+    uint32_t psr;
+    if ((err = OS::xreadModeVariable(mode, OS::ModeVar_Log2BPP, log2bpp, psr)) != nullptr)
+        return err;
 
-    if ((mode & ~0xFFu) == 0u) {
-        goto have_mode;
-    }
+    is16or32 = (log2bpp == 4 || log2bpp == 5);
 
-    if (mode & 1u) {
-        goto have_mode;
-    }
-
-    /* It could be a mode selector ptr or a sprite area ptr. */
-    if (((*(const uint32_t *)(uintptr_t)mode) & 1u) == 0u) {
-        _kernel_oserror *err = intcolour_spritemode(mode, r1, r5, &mode);
-        if (err) {
-            return err;
-        }
-    }
-
-have_mode:
-    {
-        uint32_t log2bpp = 0;
-        _kernel_oserror *err = intcolour_log2bpp(mode, &log2bpp);
-        if (err) {
-            return err;
-        }
-
-        is_16_or_32 = (log2bpp == 4u || log2bpp == 5u);
-    }
-
-    return NULL;
+    return nullptr;
 }
 #endif
 
@@ -214,49 +223,31 @@ static _kernel_oserror *intcolour_table_generate(ColTransContext *ctx,
 static _kernel_oserror *intcolour_selecttable(ColTransContext *ctx,
                                              _kernel_swi_regs& regs,
                                              int *pass_on,
-                                             int *return_handled) {
-    if ((int32_t)regs.r[2] != -1) {
+                                             int *return_handled)
+{
+    // Pass through to ColourTrans if destination mode <> -1.
+    if (regs.r[2] != -1)
         return intcolour_passon(ctx, regs, pass_on, return_handled);
-    }
 
-    /* Determine effective R5 flags for this call. */
-    uint32_t effective_r5 = regs.r[5];
+    // Zero the flags (in r5) unless r0 is a sprite area pointer.
+    uint32_t effectiveR5 = isSpriteAreaPtr(regs.r[0]) ? regs.r[5] : 0;
 
-    if ((int32_t)regs.r[0] == -1) {
-        effective_r5 = 0;
-    } else if ((regs.r[0] & ~0xFFu) == 0u) {
-        effective_r5 = 0;
-    }
+    // store the R5 flags value (zapped to 0 as appropriate)    
+    ctx->core_ws->ctrans_selgentab_R5 = effectiveR5;
 
 #if Medusa
-    if (effective_r5 != 0u) {
-        if (regs.r[0] & 1u) {
-            effective_r5 = 0;
-        } else if (regs.r[0] != 256u && regs.r[0] != 0x8000u) {
-            uint32_t first_word = *(const uint32_t *)(uintptr_t)regs.r[0];
-            if (first_word & 1u) {
-                effective_r5 = 0;
-            }
+    
+    bool is_16_or_32 = false;
+    _kernel_oserror *err = intcolour_16or32(regs.r[0], regs.r[1], regs.r[5], is_16_or_32);
+    if (err)
+        return err;
+
+    if (is_16_or_32) {
+        if (ctx->core_ws->jpeg_ctransflag == 0u) {
+            return intcolour_passon(ctx, regs, pass_on, return_handled);
         }
     }
-#endif
 
-    ctx->core_ws->ctrans_selgentab_R5 = effective_r5;
-
-#if Medusa
-    {
-        bool is_16_or_32 = false;
-        _kernel_oserror *err = intcolour_16or32(regs.r[0], regs.r[1], regs.r[5], is_16_or_32);
-        if (err) {
-            return err;
-        }
-
-        if (is_16_or_32) {
-            if (ctx->core_ws->jpeg_ctransflag == 0u) {
-                return intcolour_passon(ctx, regs, pass_on, return_handled);
-            }
-        }
-    }
 #endif
 
     return intcolour_table_generate(ctx, regs, pass_on, return_handled);
@@ -275,15 +266,14 @@ static _kernel_oserror *intcolour_generatetable(ColTransContext *ctx,
 
 #if Medusa
     // Is source mode 16 or 32bpp?
-    bool is_16_or_32 = 0;
-    _kernel_oserror *err = intcolour_16or32(regs.r[0], regs.r[1], regs.r[5], is_16_or_32);
+    bool is16or32 = 0;
+    _kernel_oserror *err = intcolour_16or32(regs.r[0], regs.r[1], regs.r[5], is16or32);
     if (err)
         return err;
 
-    if (is_16_or_32) {
-        if (ctx->core_ws->jpeg_ctransflag == 0u) {
+    if (is16or32) {
+        if (ctx->core_ws->jpeg_ctransflag == 0)
             return intcolour_passon(ctx, regs, pass_on, return_handled);
-        }
     }
 #endif
 
@@ -329,7 +319,7 @@ static _kernel_oserror *intcolour_table_generate(ColTransContext *ctx,
     size_t temp_table_bytes;
     if ((err = XColourTrans_GenerateTableGetSize(regs, temp_table_bytes)) != nullptr) {
         // Attempt to claim a buffer big enough to put all the physical palette entries into
-        err = rma_alloc(temp_table_bytes, temp_table);
+        err = rma_claim(temp_table_bytes, temp_table);
     }
 
     if (!err) {

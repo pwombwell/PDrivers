@@ -5,16 +5,9 @@
 
 #include "kernel.h"
 
-#include "OSLib/OS.h"
-#include "OSLib/OSSpriteOp.h"
-#include "OSLib/ColourTrans.h"
-
-#ifndef INT64_MAX
-typedef long long int64_t;
-typedef unsigned long long uint64_t;
-#endif
-
-#define nullptr 0
+#include "RLib/OS.h"
+#include "RLib/OSSpriteOp.h"
+#include "RLib/ColourTrans.h"
 
 typedef int32_t FileHandle;
 typedef uint32_t FontHandle;
@@ -29,29 +22,29 @@ struct SharedMessages : MessageTransBlock {
     uint32_t count;
 };
 
-// Note no constructors are called with rma_alloc*().
-_kernel_oserror *rma_alloc(size_t size, void*& block);
-_kernel_oserror *rma_free(void* block);
+// Note no constructors are called with rma_claim*().
+_kernel_oserror *rma_claim(size_t size, void*& block);
+_kernel_oserror *rma_free(const void* block);
 
 #if 0 // Norcroft's template matching isn't so great...
 // Allocate a single object of type T.
 template<typename T>
-_kernel_oserror* rma_alloc(T*& out) {
-    return rma_alloc_raw(sizeof(T), out);
+_kernel_oserror* rma_claim(T*& out) {
+    return rma_claim_raw(sizeof(T), out);
 }
 
 // Allocate a single object of type T, or an array if count > 1.
 template<typename T>
-_kernel_oserror* rma_alloc(T*& out, size_t count = 1) {
-    return rma_alloc_raw(sizeof(T) * count, out);
+_kernel_oserror* rma_claim(T*& out, size_t count = 1) {
+    return rma_claim_raw(sizeof(T) * count, out);
 }
 
 // Allocate raw byte size and return a typed pointer.
 // Useful for allocating structures with variable-length data appended.
 template<typename T>
-_kernel_oserror* rma_alloc_variable(size_t size, T*& out) {
+_kernel_oserror* rma_claim_variable(size_t size, T*& out) {
     void* p;
-    _kernel_oserror* err = rma_alloc_raw(size, p);
+    _kernel_oserror* err = rma_claim_raw(size, p);
     if (err) return err;
     out = (T*)p;
     return nullptr;
@@ -136,7 +129,7 @@ _kernel_oserror *XOS_SpriteOpB4(const uint32_t (&in)[4]);
 _kernel_oserror *XOS_SpriteOpB8(const uint32_t (&in)[8], uint32_t (&out)[8]);
 _kernel_oserror *XOS_SpriteOpB8(const uint32_t (&in)[8]);
 
-_kernel_oserror *XOS_SpriteInitArea(OS_SpriteOp::Area* area); // 9 + 256
+_kernel_oserror *XOS_SpriteInitArea(Sprite::Area* area); // SpriteOp 9 + 256
 _kernel_oserror *XOS_SpriteReadPalette(uint32_t *r0, uint32_t *r1, uint32_t *r2, uint32_t *r3,
                              uint32_t *r4, uint32_t *r5, uint32_t *r6, uint32_t *r7);
 

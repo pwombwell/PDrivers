@@ -69,8 +69,8 @@ static _kernel_oserror *transsprite_output_integer_cm(int32_t a,
 }
 
 static _kernel_oserror *transsprite_plot(uint32_t reason,
-                                         const OS_SpriteOp::Area* area,
-                                         OS_SpriteOp::Id id,
+                                         const Sprite::Area* area,
+                                         Sprite::Id id,
                                          uint32_t flags,
                                          const int32_t *source_rect,
                                          uint32_t gcol_action,
@@ -87,9 +87,9 @@ static _kernel_oserror *transsprite_plot(uint32_t reason,
     int is_mask = 0;
     int is_parallelogram = 0;
     uint32_t action = 0;
-    const OS::SpritePalette* palette = nullptr;
+    const Sprite::Palette* palette = nullptr;
 
-    OS_SpriteOp::Flags areaValue = OS_SpriteOp::Flags(reason & ~0xff);
+    OSSpriteOp::Flags areaValue = OSSpriteOp::Flags(reason & ~0xff);
 
     int spriteWidth, spriteHeight;
     OS::Mode spriteMode;
@@ -106,7 +106,7 @@ static _kernel_oserror *transsprite_plot(uint32_t reason,
     ps_ws->globaltempws[sprpassthrough] = old_passthrough;
     core_ws->passthrough = (uint8_t)(old_passthrough | passthrough_spr);
 
-    if ((err = OS_SpriteOp::xreadSpriteInfo(areaValue, area, id,
+    if ((err = OSSpriteOp::xreadSpriteInfo(areaValue, area, id,
                                             spriteWidth, spriteHeight,
                                             maskExists, spriteMode)) != nullptr)
         goto transsprite_cleanup;
@@ -211,7 +211,7 @@ static _kernel_oserror *transsprite_plot(uint32_t reason,
 
         bool isMono = (core_job_ws->info.features & PDriverInfo::Colour_Colour) == 0;
         if (isMono && (log2bpp == 4 || log2bpp == 5)) {
-            OS_SpriteOp::ModeWord modeWord(spriteMode);
+            Sprite::ModeWord modeWord(spriteMode);
 
             // Check whether the user has asked to use the sprite's palette, rather
             // than the translation table.  Adjust if so.
@@ -329,8 +329,8 @@ transsprite_cleanup:
 
 // Entry point from Device.h
 _kernel_oserror *sprite_plotmasktransformed(uint32_t reason,
-                                            const OS_SpriteOp::Area* area,
-                                            OS_SpriteOp::Id id,
+                                            const Sprite::Area* area,
+                                            Sprite::Id id,
                                             uint32_t flags,
                                             const int32_t *source_rect,
                                             uint32_t gcol_action,
@@ -344,8 +344,8 @@ _kernel_oserror *sprite_plotmasktransformed(uint32_t reason,
 
 // Entry point from Device.h
 _kernel_oserror *sprite_plotspritetransformed(uint32_t reason,
-                                              const OS_SpriteOp::Area* area,
-                                              OS_SpriteOp::Id id,
+                                              const Sprite::Area* area,
+                                              Sprite::Id id,
                                               uint32_t flags,
                                               const int32_t *source_rect,
                                               uint32_t gcol_action,

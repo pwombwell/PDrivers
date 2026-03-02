@@ -67,7 +67,7 @@ _kernel_oserror *configure_init(CoreGlobalWorkspace *core_ws) {
                          PDriverInfo::Features_SetDevice |
                          PDriverInfo::Features_DeclareFont;
     core_ws->globalInfo.features = PDriverInfo::Features(features); 
-    core_ws->globalInfo.name = nullptr;
+    core_ws->globalInfo.printerName = nullptr;
     core_ws->globalInfo.htoneResX = 40;
     core_ws->globalInfo.htoneResY = 40;
     core_ws->globalInfo.printer = nullptr;

@@ -41,7 +41,7 @@ struct PDriverInfo {
     Features    features;
 
     // Printer name.
-    const char* name;
+    const char* printerName;
 
     // Halfone resolution (repeats/inch). If no halftoning is to be done,
     // these should equal pixelRes above.

@@ -29,7 +29,7 @@ _kernel_oserror *OpenMessages(CoreGlobalWorkspace *core_ws)
             core_ws->SharedMessages = shared;
         } else {
             void *block = NULL;
-            if ((err = rma_alloc(sizeof(MessageTransBlock), block)) != nullptr)
+            if ((err = rma_claim(sizeof(MessageTransBlock), block)) != nullptr)
                 return err;
 
             shared = (SharedMessages *)block;

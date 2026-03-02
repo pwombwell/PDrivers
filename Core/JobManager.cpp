@@ -90,16 +90,14 @@ _kernel_oserror *deletejob(CoreGlobalWorkspace *core_ws,
         return err;
     }
 
-    if (job_ws->info_printer) {
-        err = XOS_Module(ModHandReason_Free, job_ws->info_printer, 0, NULL);
-        if (err) {
+    if (job_ws->info.printer) {
+        if ((err = rma_free(job_ws->info.printer)) != nullptr)
             return err;
-        }
-        job_ws->info_printer = NULL;
+
+        job_ws->info.printer = nullptr;
     }
 
     *link_ptr = job_ws->joblink;
 
-    err = XOS_Module(ModHandReason_Free, job_ws, 0, NULL);
-    return err;
+    return rma_free(job_ws);
 }

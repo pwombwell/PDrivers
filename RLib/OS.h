@@ -1,6 +1,7 @@
 #pragma once
 
-typedef _kernel_oserror Error;
+#include "RLib.h"
+
 struct OS { // struct for Norcroft, namespace for gcc
 public:
 
@@ -15,11 +16,6 @@ enum Colour {
 struct ColourPair {
   Colour on;
   Colour off;
-};
-
-struct SpritePalette {
-  ColourPair entries[1];
-  // Variable-length tail (DefMod '...')
 };
 
 enum ModeVar {

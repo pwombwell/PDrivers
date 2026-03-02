@@ -56,7 +56,7 @@ static size_t strlen_ctrl(const char *s) {
 }
 
 // strdup for a control-terminated string.
-static _kernel_oserror* strdup_ctrl(const char *s, char*& dst) {
+static _kernel_oserror* strdup_ctrl(const char *s, const char*& dst) {
     if (!s) {
         dst = nullptr;
         return nullptr;
@@ -65,7 +65,7 @@ static _kernel_oserror* strdup_ctrl(const char *s, char*& dst) {
     uint32_t len = strlen_ctrl(s); // includes terminator
 
     void *block;
-    _kernel_oserror* err = rma_alloc(len, &t)) != nullptr)
+    _kernel_oserror* err = rma_claim(len, block);
     if (err)
         return err;
 
@@ -492,20 +492,19 @@ static _kernel_oserror *selectjob_common(_kernel_swi_regs *regs,
     new_job->info.pixelResX = core_ws->globalInfo.pixelResX;
     new_job->info.pixelResY = core_ws->globalInfo.pixelResY;
     new_job->info.features = core_ws->globalInfo.features;
-    new_job->info.name = NULL;
+    new_job->info.printerName = nullptr;
     new_job->info.htoneResX = core_ws->globalInfo.htoneResX;
     new_job->info.htoneResY = core_ws->globalInfo.htoneResY;
     new_job->info.printer = core_ws->globalInfo.printer;
 
-    if (core_ws->core_ws->globalInfo.name != nullptr) {
+    if (core_ws->globalInfo.printerName != nullptr) {
         void* block;
-        if ((err = rma_alloc(core_ws->globalInfo.nameLength, block)) != nullptr)
+        if ((err = rma_claim(core_ws->globalInfo.nameLength, block)) != nullptr)
             goto selectjob_deallocateandpreviousjob;
 
         new_job->info.printer = (char*)block;
-        new_job->info.name = new_job->info.printer;
-        strcpy(new_job->info.name, core_ws->globalInfo.name);
-        }
+        new_job->info.printerName = new_job->info.printer;
+        strcpy(block, core_ws->globalInfo.printerName);
     }
 
     new_job->pageSize = core_ws->pageSize;
@@ -650,6 +649,7 @@ selectjob_previousjob:
 _kernel_oserror *PDriver_Info_Handler(int number, _kernel_swi_regs *regs, void *pw)
 {
     CoreGlobalWorkspace *core_ws = (CoreGlobalWorkspace *)pw;
+    (void)number;
 
     const CoreJobWorkspace *job_ws =
         (core_ws->currenthandle != 0u) ? core_ws->currentws : NULL;
@@ -683,17 +683,15 @@ _kernel_oserror *PDriver_Info_Handler(int number, _kernel_swi_regs *regs, void *
         if (err)
             return err;
 
-        core_ws->info_globalnamelength = length;
+        core_ws->globalInfo.nameLength = length;
         {
-            void *block = NULL;
-            err = XOS_Module(ModHandReason_Claim, NULL, length, &block);
-            if (err) {
+            void *block;
+            if ((err = rma_claim(length, block)) != nullptr)
                 return err;
-            }
 
-            core_ws->info_globalprintername = (char *)block;
+            core_ws->globalInfo.printerName = (char *)block;
             copy_control_terminated((char *)block, token);
-            regs->r[4] = (uint32_t)(uintptr_t)core_ws->info_globalprintername;
+            regs->r[4] = (uint32_t)(uintptr_t)core_ws->globalInfo.printerName;
         }
     }
 
@@ -725,7 +723,9 @@ _kernel_oserror *PDriver_Info_Handler(int number, _kernel_swi_regs *regs, void *
 //  whatever values were in effect when they were started.
 //
 // ----------------------------------------------------------------------------
-_kernel_oserror *PDriver_SetInfo_Handler(int number, _kernel_swi_regs *regs, void *pw) {
+_kernel_oserror *PDriver_SetInfo_Handler(int number, _kernel_swi_regs *regs, void *pw)
+{
+    (void)number;
     CoreGlobalWorkspace *core_ws = (CoreGlobalWorkspace *)pw;
     _kernel_oserror *err;
 
@@ -733,8 +733,9 @@ _kernel_oserror *PDriver_SetInfo_Handler(int number, _kernel_swi_regs *regs, voi
         return err;
 
     // Only allow colour/monochrome bit modification
-    core_ws->globalInfo.features &= ~PDriverColour_Colour;
-    core_ws->globalInfo.features |= regs->r[3] & PDriverColour_Colour;
+    int features = core_ws->globalInfo.features & ~PDriverInfo::Colour_Colour;
+    features |= regs->r[3] & PDriverInfo::Colour_Colour;
+    core_ws->globalInfo.features = (PDriverInfo::Features)features;
 
     core_ws->globalInfo.pixelResX = regs->r[1];
     core_ws->globalInfo.pixelResY = regs->r[2];
@@ -743,8 +744,9 @@ _kernel_oserror *PDriver_SetInfo_Handler(int number, _kernel_swi_regs *regs, voi
     core_ws->globalInfo.printer = (void *)regs->r[7];
 
     if (core_ws->globalInfo.printerName) {
-        if ((err = rma_free(core_ws->globalInfo.printerName) != nullptr)
+        if ((err = rma_free(core_ws->globalInfo.printerName)) != nullptr)
             return err;
+
         core_ws->globalInfo.printerName = nullptr;
     }
 
@@ -753,12 +755,9 @@ _kernel_oserror *PDriver_SetInfo_Handler(int number, _kernel_swi_regs *regs, voi
 
     const char* r4 = (const char *)regs->r[4];
 
-    uint32_t nameLen = strlen_ctrl(r4);
     core_ws->globalInfo.nameLength = strlen_ctrl(r4);
 
-    core_ws->globalInfo.printerName = strdup_ctrl(r4);
-
-    return nullptr;
+    return strdup_ctrl(r4, core_ws->globalInfo.printerName);
 }
 
 _kernel_oserror *PDriver_CheckFeatures(_kernel_swi_regs *regs, void *pw) {
@@ -767,8 +766,8 @@ _kernel_oserror *PDriver_CheckFeatures(_kernel_swi_regs *regs, void *pw) {
     uint32_t mask = regs->r[0];
     uint32_t value = regs->r[1];
     uint32_t features = (core_ws->currenthandle == 0u)
-        ? core_ws->info_globalfeatures
-        : core_ws->currentws->info_features;
+        ? core_ws->globalInfo.features
+        : core_ws->currentws->info.features;
 
     if ((features & mask) != (value & mask))
         return configure_makeerror(mask, value, features, core_ws);
@@ -794,12 +793,12 @@ _kernel_oserror *PDriver_PageSize(_kernel_swi_regs *regs, void *pw) {
 _kernel_oserror *PDriver_SetPageSize(_kernel_swi_regs *regs, void *pw) {
     CoreGlobalWorkspace *core_ws = (CoreGlobalWorkspace *)pw;
 
-    core_ws->pageSsize.width = regs->r[1];
-    core_ws->pageSsize.height = regs->r[2];
-    core_ws->pageSsize.leftX = regs->r[3];
-    core_ws->pageSsize.bottomY = regs->r[4];
-    core_ws->pageSsize.rightX = regs->r[5];
-    core_ws->pageSsize.topY = regs->r[6];
+    core_ws->pageSize.width = regs->r[1];
+    core_ws->pageSize.height = regs->r[2];
+    core_ws->pageSize.leftX = regs->r[3];
+    core_ws->pageSize.bottomY = regs->r[4];
+    core_ws->pageSize.rightX = regs->r[5];
+    core_ws->pageSize.topY = regs->r[6];
     return NULL;
 }
 
@@ -926,7 +925,10 @@ _kernel_oserror *PDriver_AbortJob(_kernel_swi_regs *regs, void *pw) {
     return err;
 }
 
-_kernel_oserror *PDriver_Reset(_kernel_swi_regs *regs, void *pw) {
+_kernel_oserror *PDriver_Reset(_kernel_swi_regs *regs, void *pw)
+{
+    (void)regs;
+
     CoreGlobalWorkspace *core_ws = (CoreGlobalWorkspace *)pw;
 
     _kernel_oserror *err = NULL;
