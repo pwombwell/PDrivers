@@ -1,11 +1,10 @@
 #ifndef CORE_COLTRANS_H
 #define CORE_COLTRANS_H
 
-#include <stdint.h>
-
-#include "kernel.h"
+#include "Core/PDriver.h"
 #include "Core/Workspace.h"
 
+#include "kernel.h"
 #include <new.h>
 
 /* Constants from Hdr:ColourTrans. */

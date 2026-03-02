@@ -11,7 +11,26 @@ typedef OS::Action Action;
 
 typedef Sprite::AreaValue Flags;
 
+struct SaveArea
+{
+    uint32_t first[1]; // Query the OS to determine size. First entry should be zero.
+};
+
 #include "OSSpriteOpExtra.h"
+
+// Creates sprite
+//
+// In:      r0 - flags
+//          r1 - area
+//          r2 - spriteName
+//          r3 - createPalette
+//          r4 - width
+//          r5 - height
+//          r6 - mode
+//
+// Calls SWI OS_SpriteOp (0x2E) with R0 = 0xF
+
+static Error* xcreateSprite(Flags flags, Sprite::Area* area, char const* spriteName, bool createPalette, int width, int height, OS::Mode mode);
 
 // Selects sprite
 //
@@ -26,6 +45,29 @@ typedef Sprite::AreaValue Flags;
 // Calls SWI OS_SpriteOp (0x2E) with R0 = 0x18
 
 static Error* xselectSprite(Flags flags, Sprite::Area const* area, Sprite::Id id, Sprite::Header*& header);
+
+// Creates mask
+//
+// In:      r0 - flags
+//          r1 - area
+//          r2 - id
+//
+// Calls SWI OS_SpriteOp (0x2E) with R0 = 0x1D
+
+static Error* xcreateMask(Flags flags, Sprite::Area* area, Sprite::Id id);
+
+// Puts sprite at user coordinates
+//
+// In:      r0 - flags
+//          r1 - area
+//          r2 - id
+//          r3 - x
+//          r4 - y
+//          r5 - action
+//
+// Calls SWI OS_SpriteOp (0x2E) with R0 = 0x22
+
+static Error* xputSpriteUserCoords(Flags flags, Sprite::Area const* area, Sprite::Id id, int x, int y, OS::Action action);
 
 // Reads palette size
 //
@@ -56,5 +98,21 @@ static Error* xreadPaletteSize(Flags flags, Sprite::Area const* area, Sprite::Id
 
 static Error* xreadSpriteInfo(Flags flags, Sprite::Area const* area, Sprite::Id id, 
                               int& width, int& height, bool& mask, OS::Mode& mode);
+
+// Switches output to sprite
+//
+// In:      r0 - flags
+//          r1 - area
+//          r2 - id
+//          r3 - saveArea
+//
+// Out:     r0 - context0
+//          r1 - context1
+//          r2 - context2
+//          r3 - context3
+//
+// Calls SWI OS_SpriteOp (0x2E) with R0 = 0x3C
+
+static Error* xswitchOutputToSprite(Flags flags, Sprite::Area const* area, Sprite::Id id, SaveArea* saveArea, int& context0, int& context1, int& context2, int& context3);
 
 }; // namespace OS_SpriteOp

@@ -7,9 +7,6 @@
 
 /* Colour handling routines for the PostScript printer driver. */
 
-/* Convert &BBGGRR00 to grey scale using (77*R + 150*G + 28*B)/255. */
-uint8_t colour_rgbtogrey(uint32_t bbGGRR00);
-
 /* Ensure the correct colour is set in the PDF output. */
 _kernel_oserror *colour_ensure(CoreGlobalWorkspace *core_ws);
 

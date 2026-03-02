@@ -259,10 +259,10 @@ _kernel_oserror *draw_thinstroke(const uint8_t *path,
                                 const uint32_t *dash,
                                 CoreGlobalWorkspace *core_ws);
 
+
 /* Sprite handling routines. */
 _kernel_oserror *sprite_put(uint32_t reason,
-                            Sprite::Area* spriteArea,
-                            Sprite::Id spriteId,
+                            const Sprite::Selector& sprite,
                            int32_t x,
                            int32_t y,
                            uint32_t gcol_action,
@@ -271,8 +271,7 @@ _kernel_oserror *sprite_put(uint32_t reason,
                            int32_t handle,
                            CoreGlobalWorkspace *core_ws);
 _kernel_oserror *sprite_mask(uint32_t reason,
-                            Sprite::Area* spriteArea,
-                            Sprite::Id spriteId,
+                             const Sprite::Selector& sprite,
                             int32_t x,
                             int32_t y,
                             uint32_t gcol_action,
@@ -281,10 +280,14 @@ _kernel_oserror *sprite_mask(uint32_t reason,
                             int32_t handle,
                             CoreGlobalWorkspace *core_ws);
 
+// These four should do:
+//    Sprite::Selector sprite(reason, spriteArea, spriteNameOrPtr);
+// reason still necessary, perhaps? certainly used by transform to merge the
+// two functions into on, but that could be a local bool if it's otherwise unused.
+
 /* Transformed sprite handling routines. */
 _kernel_oserror *sprite_plotmasktransformed(uint32_t reason,
-                                            Sprite::Area* spriteArea,
-                                            Sprite::Id spriteId,
+                                            const Sprite::Selector& sprite,
                                            uint32_t flags,
                                            const int32_t *source_rect,
                                            uint32_t gcol_action,
@@ -292,8 +295,7 @@ _kernel_oserror *sprite_plotmasktransformed(uint32_t reason,
                                            const ColourTransBlock* table,
                                            CoreGlobalWorkspace *core_ws);
 _kernel_oserror *sprite_plotspritetransformed(uint32_t reason,
-                                             Sprite::Area* spriteArea,
-                                             Sprite::Id spriteId,
+                                              const Sprite::Selector& sprite,
                                              uint32_t flags,
                                              const int32_t *source_rect,
                                              uint32_t gcol_action,

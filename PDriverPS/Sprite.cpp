@@ -2,9 +2,12 @@
 
 #include <stddef.h>
 
+#include "Core/Colour.h"
+#include "Core/ColourUtils.h"
 #include "Core/ColTrans.h"
 #include "Core/Constants.h"
 #include "Core/Sprite.h"
+#include "PDriverV/Sprite.h"
 #include "Core/OS.h"
 #include "PDriverPS/Colour.h"
 #include "PDriverPS/GlobalWS.h"
@@ -19,21 +22,10 @@ extern const uint32_t ModHandReason_Free;
 extern const uint32_t SpriteType_New16bpp;
 extern const uint32_t SpriteType_New32bpp;
 #endif
-/* Helpers from Core/Colour. */
-extern uint32_t pixval_lookup(uint32_t pixval, const CoreJobWorkspace *core_job_ws);
 
 /* External helpers. */
 _kernel_oserror *pdriver_escape_error(void);
-#if Medusa
-uint32_t medusa_same_dpi_g256_mode(uint32_t mode_word);
-#endif
 
-static const char sprite_name[] = "tmp";
-#if Medusa
-static const char spritemsk_name[] = "msk";
-#endif
-static const uint32_t sprite_table_tag_32k = (uint32_t)('3' | ('2' << 8) | ('K' << 16) | ('.' << 24));
-static const uint32_t sprite_table_tag_32kplus = (uint32_t)('3' | ('2' << 8) | ('K' << 16) | ('+' << 24));
 #if Medusa
 static const uint32_t sprite_fake_mask_colour = 0x00FFFFFFu;
 #endif
@@ -65,33 +57,22 @@ static _kernel_oserror *sprite_check_escape(void) {
     return NULL;
 }
 
-typedef struct SpriteHeader {
-    uint32_t next;
-    uint8_t name[12];
-    uint32_t width;
-    uint32_t height;
-    uint32_t left;
-    uint32_t right;
-    uint32_t image_offset;
-    uint32_t mask_offset;
-    uint32_t mode;
-} SpriteHeader;
-
 static uint32_t sprite_ror(uint32_t value, uint32_t shift) {
     shift &= 31u;
-    if (shift == 0u) {
+    if (shift == 0u)
         return value;
-    }
+
     return (value >> shift) | (value << (32u - shift));
 }
 
 
 static _kernel_oserror *sprite_translateby(int32_t dx,
-                                          int32_t dy,
-                                        PDriverPSGlobalWorkspace *ps_ws) {
-    if ((dx | dy) == 0) {
-        return NULL;
-    }
+                                           int32_t dy,
+                                           PDriverPSGlobalWorkspace *ps_ws)
+{
+    if ((dx | dy) == 0)
+        return nullptr;
+
     _kernel_oserror *err = output_coordpair(dx, dy, ps_ws);
     if (err) {
         return err;
@@ -100,171 +81,14 @@ static _kernel_oserror *sprite_translateby(int32_t dx,
 }
 
 #if Medusa
-void sprite_clear32Ktable(PDriverPSGlobalWorkspace *ps_ws) {
-    ps_ws->colourtrans32K[1] = 0;
-}
-
-_kernel_oserror *sprite_free32Ktable(PDriverPSGlobalWorkspace *ps_ws) {
-    uint32_t table = ps_ws->colourtrans32K[1];
-    if (table == 0u) {
-        return NULL;
-    }
-
-    uint32_t base = table;
-    if (ps_ws->colourtrans32K[0] != sprite_table_tag_32k) {
-        base -= CTrans32Kplus_ExpectedSize;
-    }
-
-    ps_ws->colourtrans32K[1] = 0;
-        return XOS_Module(ModHandReason_Free, (void *)(uintptr_t)base, 0, NULL);
-}
-
-static uint32_t sprite_map444(uint32_t value, int rgb) {
-    uint32_t r = (value >> 0) & 0xFu;
-    uint32_t g = (value >> 4) & 0xFu;
-    uint32_t b = (value >> 8) & 0xFu;
-    if (rgb) {
-        uint32_t tmp = r;
-        r = b;
-        b = tmp;
-    }
-    r = (r << 4) | r;
-    g = (g << 4) | g;
-    b = (b << 4) | b;
-    return (b << 16) | (g << 8) | r;
-}
-
-static uint32_t sprite_map555(uint32_t value, int rgb) {
-    uint32_t r = (value >> 0) & 0x1Fu;
-    uint32_t g = (value >> 5) & 0x1Fu;
-    uint32_t b = (value >> 10) & 0x1Fu;
-    if (rgb) {
-        uint32_t tmp = r;
-        r = b;
-        b = tmp;
-    }
-    r = (r << 3) | (r >> 2);
-    g = (g << 3) | (g >> 2);
-    b = (b << 3) | (b >> 2);
-    return (b << 16) | (g << 8) | r;
-}
-
-static uint32_t sprite_map565(uint32_t value, int rgb) {
-    uint32_t r = (value >> 0) & 0x1Fu;
-    uint32_t g = (value >> 5) & 0x3Fu;
-    uint32_t b = (value >> 11) & 0x1Fu;
-    if (rgb) {
-        uint32_t tmp = r;
-        r = b;
-        b = tmp;
-    }
-    r = (r << 3) | (r >> 2);
-    g = (g << 2) | (g >> 4);
-    b = (b << 3) | (b >> 2);
-    return (b << 16) | (g << 8) | r;
-}
-
-_kernel_oserror *sprite_make32Ktable(uint32_t sprite_mode,
-                                    const void **table_out,
-                                PDriverPSGlobalWorkspace *ps_ws) {
-    uint32_t sprite_type = sprite_mode >> 27;
-    uint32_t header_size = 0;
-    if (sprite_type != SpriteType_New16bpp && sprite_type != SpriteType_New32bpp) {
-        header_size = CTrans32Kplus_ExpectedSize;
-    }
-
-    _kernel_oserror *err;
-    uint32_t ncolour;
-    if ((err = XOS_ReadModeVariable(sprite_mode,
-                                    VduExt_NColour,
-                                    ncolour)) != nullptr)
-        return err;
-
-    uint32_t mode_flags;
-    if ((err = XOS_ReadModeVariable(sprite_mode,
-                                    VduExt_ModeFlags,
-                                    mode_flags)) != nullptr)
-        return err;
-
-    uint32_t log2bpp;
-    if ((err = XOS_ReadModeVariable(sprite_mode,
-                                    VduExt_Log2BPP,
-                                    log2bpp)) != nullptr)
-        return err;
-
-    ncolour++; // NColour is 1 less
-    if (ncolour == 0u) {
-        ncolour = 32u * 1024u;
-        header_size = 0;
-        mode_flags &= ~ModeFlag_DataFormatSub_RGB;
-    }
-
-    if (ncolour == 64u * 1024u && (mode_flags & ModeFlag_64k) != 0u) {
-        ncolour = 32u * 1024u;
-    }
-
-    int rgb = (mode_flags & ModeFlag_DataFormatSub_RGB) != 0u;
-    uint32_t (*map_fn)(uint32_t, int) = sprite_map565;
-    if (ncolour < 32u * 1024u) {
-        map_fn = sprite_map444;
-    } else if (ncolour == 32u * 1024u) {
-        map_fn = sprite_map555;
-    }
-
-    uint32_t entries = ncolour;
-    uint32_t total_bytes = entries + header_size;
-    void *table = NULL;
-    err = XOS_Module(ModHandReason_Claim, NULL, total_bytes, &table);
-    if (err) {
-        return err;
-    }
-
-    uint8_t *table_bytes = (uint8_t *)table + header_size;
-    for (int32_t value = (int32_t)entries - 1; value >= 0; --value) {
-        uint32_t bgr = map_fn((uint32_t)value, rgb);
-        uint8_t grey = colour_rgbtogrey(bgr << 8);
-        table_bytes[value] = grey;
-    }
-
-    ps_ws->colourtrans32K[0] = header_size == 0u ? sprite_table_tag_32k : sprite_table_tag_32kplus;
-    ps_ws->colourtrans32K[1] = (uint32_t)(uintptr_t)table_bytes;
-    ps_ws->colourtrans32K[2] = ps_ws->colourtrans32K[0];
-
-    if (header_size != 0u) {
-        uint8_t *header = (uint8_t *)table;
-        *(uint32_t *)(header + CTrans32Kplus_SrcNColour) = ncolour - 1u;
-        *(uint32_t *)(header + CTrans32Kplus_SrcModeFlags) = mode_flags;
-        *(uint32_t *)(header + CTrans32Kplus_SrcLog2BPP) = log2bpp;
-        *(uint32_t *)(header + CTrans32Kplus_DestCount) = 256u;
-        *(uint32_t *)(header + CTrans32Kplus_TableFormat) =
-            (0u << 0) | (CTrans32Kplus_ExpectedSize << 16);
-    }
-
-    if (table_out) {
-        *table_out = (const void *)(uintptr_t)&ps_ws->colourtrans32K[0];
-    }
-    return NULL;
-}
-
-_kernel_oserror *sprite_output32bpp(OSSpriteOp::Flags flags,
-                                   const Sprite::Area* area,
-                                   Sprite::Id id,
-                                   uint32_t width_pixels,
-                                   uint32_t height_pixels,
-                                   uint32_t mask_flag,
+_kernel_oserror *sprite_output32bpp(const Sprite::ResolvedSelector& sprite,
+                                    const Sprite::Info& spriteInfo,
+                                    uint32_t mask_flag,
                                    PDriverPSJobWorkspace *ps_job_ws,
                                    PDriverPSGlobalWorkspace *ps_ws)
 {
-    uint32_t reason = (uint32_t)flags;
-    const void *sprite_area = (const void *)area;
-    const void *sprite_name_or_ptr = (flags & OSSpriteOp::Flags_Ptr) != 0u
-                                         ? (const void *)id.toHeader()
-                                         : (const void *)id.toName();
-    const void *sprite_ptr = sprite_name_or_ptr;
-    _kernel_oserror *err = sprite_getspriteaddress(&reason, &sprite_area, &sprite_ptr);
-    if (err) {
-        return err;
-    }
+    _kernel_oserror *err;
+
 
     if (ps_job_ws->joblevel2 != 0u) {
         err = ascii85_begin(ps_ws);
@@ -273,49 +97,34 @@ _kernel_oserror *sprite_output32bpp(OSSpriteOp::Flags flags,
         }
     }
 
-    const SpriteHeader *hdr = (const SpriteHeader *)sprite_ptr;
-    const uint8_t *image = ((const uint8_t *)hdr) + hdr->image_offset;
-    const uint8_t *mask = NULL;
-    if (mask_flag == 8u) {
-        mask = ((const uint8_t *)hdr) + hdr->mask_offset;
-        if (mask == image) {
-            mask = NULL;
-        }
-    }
+    const Sprite::Header* hdr = sprite.header();
+    const uint8_t *image = hdr->imagePtr();
+    const uint8_t *mask = nullptr;
+    if (mask_flag == 8u)
+        mask = hdr->maskPtr();
 
     uint32_t image_row_bytes = hdr->rowBytes();
-
-    uint32_t mode_flags;
-    if ((err = XOS_ReadModeVariable(hdr->mode,
-                                    VduExt_ModeFlags,
-                                    mode_flags)) != nullptr)
-        return err;
    
-    mode_flags &= ModeFlag_DataFormatFamily_Mask | ModeFlag_DataFormatSub_RGB;
+    int32_t modeFlags;
+    uint32_t psr;
+    if ((err = OS::xreadModeVariable(hdr->mode(),
+                                     OS::ModeVar_ModeFlags,
+                                     modeFlags, psr)) != nullptr)
+        return err;
+
+    modeFlags &= ModeFlag_DataFormatFamily_Mask | ModeFlag_DataFormatSub_RGB;
 
     uint32_t mask_row_bytes = 0;
-    if (mask) {
-        bool hasMask;
-        int sprite_width;
-        int sprite_height;
-        OS::Mode sprite_mode;
-        OSSpriteOp::Flags flags = (OSSpriteOp::Flags)(reason & (0x100u | 0x200u));
-        if ((err = OSSpriteOp::xreadSpriteInfo(flags,
-                    (const Sprite::Area *)sprite_area,
-                    Sprite::Id((const Sprite::Header *)sprite_ptr),
-                    sprite_width, sprite_height, hasMask, sprite_mode)) != nullptr)
-            return err;
+    if (mask)
+        mask_row_bytes = ((spriteInfo.width() + 31u) >> 5) * 4u;
 
-        mask_row_bytes = (((uint32_t)sprite_width + 31u) >> 5) * 4u;
-    }
-
-    uint32_t row_index = hdr->height - (uint32_t)ps_job_ws->sourceclip_y;
+    uint32_t row_index = hdr->height() - (uint32_t)ps_job_ws->sourceclip_y;
     image += row_index * image_row_bytes;
     if (mask) {
         mask += row_index * mask_row_bytes;
     }
 
-    err = output_coordpair((int32_t)width_pixels, (int32_t)height_pixels, ps_ws);
+    err = output_coordpair(spriteInfo.width(), spriteInfo.height(), ps_ws);
     if (err) {
         return err;
     }
@@ -324,7 +133,7 @@ _kernel_oserror *sprite_output32bpp(OSSpriteOp::Flags flags,
         return err;
     }
 
-    for (uint32_t row = 0; row < height_pixels; ++row) {
+    for (uint32_t row = 0; row < spriteInfo.height(); ++row) {
         err = sprite_check_escape();
         if (err) {
             return err;
@@ -342,7 +151,7 @@ _kernel_oserror *sprite_output32bpp(OSSpriteOp::Flags flags,
             mask_word >>= (pixel_index & 31u);
         }
 
-        for (uint32_t col = 0; col < width_pixels; ++col) {
+        for (uint32_t col = 0; col < spriteInfo.width(); ++col) {
             uint32_t pixel;
             int do_swizzle = 0;
             if (mask) {
@@ -361,7 +170,7 @@ _kernel_oserror *sprite_output32bpp(OSSpriteOp::Flags flags,
                 do_swizzle = 1;
             }
 
-            if (do_swizzle && (mode_flags & ModeFlag_DataFormatSub_RGB) != 0u) {
+            if (do_swizzle && (modeFlags & ModeFlag_DataFormatSub_RGB) != 0u) {
                 uint32_t lr = pixel << 8;
                 pixel &= 0x0000FF00u;
                 pixel |= sprite_ror(lr, 24u);
@@ -421,24 +230,13 @@ _kernel_oserror *sprite_output32bpp(OSSpriteOp::Flags flags,
     return output_character('\n', ps_ws);
 }
 
-_kernel_oserror *sprite_output16bpp(OSSpriteOp::Flags flags,
-                                   const Sprite::Area* area,
-                                   Sprite::Id id,
-                                   uint32_t width_pixels,
-                                   uint32_t height_pixels,
-                                   uint32_t mask_flag,
+_kernel_oserror *sprite_output16bpp(const Sprite::ResolvedSelector& sprite,
+                                    const Sprite::Info& spriteInfo,
+                                    uint32_t mask_flag,
                                    PDriverPSJobWorkspace *ps_job_ws,
-                                   PDriverPSGlobalWorkspace *ps_ws) {
-    uint32_t reason = (uint32_t)flags;
-    const void *sprite_area = (const void *)area;
-    const void *sprite_name_or_ptr = (flags & OSSpriteOp::Flags_Ptr) != 0u
-                                         ? (const void *)id.toHeader()
-                                         : (const void *)id.toName();
-    const void *sprite_ptr = sprite_name_or_ptr;
-    _kernel_oserror *err = sprite_getspriteaddress(&reason, &sprite_area, &sprite_ptr);
-    if (err) {
-        return err;
-    }
+                                   PDriverPSGlobalWorkspace *ps_ws)
+{
+    Error* err;
 
     if (ps_job_ws->joblevel2 != 0u) {
         err = ascii85_begin(ps_ws);
@@ -447,28 +245,29 @@ _kernel_oserror *sprite_output16bpp(OSSpriteOp::Flags flags,
         }
     }
 
-    const SpriteHeader *hdr = (const SpriteHeader *)sprite_ptr;
-    const uint8_t *image = ((const uint8_t *)hdr) + hdr->image_offset;
-    const uint8_t *mask = NULL;
-    if (mask_flag == 8u) {
-        mask = ((const uint8_t *)hdr) + hdr->mask_offset;
-        if (mask == image) {
-            mask = NULL;
-        }
-    }
+    const Sprite::Header* hdr = sprite.header();
+    const uint8_t *image = hdr->imagePtr();
+    const uint8_t *mask = nullptr;
+    if (mask_flag == 8u)
+        mask = hdr->maskPtr();
 
     uint32_t image_row_bytes = hdr->rowBytes();
 
-    uint32_t mode_flags;
-    if ((err = XOS_ReadModeVariable(hdr->mode, VduExt_ModeFlags, mode_flags)) != nullptr)
+    int32_t modeFlags;
+    uint32_t psr;
+    if ((err = OS::xreadModeVariable(hdr->mode(),
+                                     OS::ModeVar_ModeFlags,
+                                     modeFlags, psr)) != nullptr)
         return err;
 
-    uint32_t ncolour;
-    if ((err = XOS_ReadModeVariable(hdr->mode, VduExt_NColour, ncolour)) != nullptr)
+    int32_t ncolour;
+    if ((err = OS::xreadModeVariable(hdr->mode(),
+                                     OS::ModeVar_NColour,
+                                     ncolour, psr)) != nullptr)
         return err;
 
     ncolour++;
-    if (ncolour == 65536u && (mode_flags & ModeFlag_FullPalette) != 0u) {
+    if (ncolour == 65536u && (modeFlags & ModeFlag_FullPalette) != 0u) {
         ncolour >>= 1;
     }
 
@@ -478,31 +277,19 @@ _kernel_oserror *sprite_output16bpp(OSSpriteOp::Flags flags,
     } else if (ncolour == 32768u) {
         map_fn = sprite_map555;
     }
-    int rgb = (mode_flags & ModeFlag_DataFormatSub_RGB) != 0u;
+    int rgb = (modeFlags & ModeFlag_DataFormatSub_RGB) != 0u;
 
     uint32_t mask_row_bytes = 0;
-    if (mask) {
-        bool hasMask;
-        int sprite_width;
-        int sprite_height;
-        OS::Mode sprite_mode;
-        OSSpriteOp::Flags flags = (OSSpriteOp::Flags)(reason & (0x100u | 0x200u));
-        if ((err = OSSpriteOp::xreadSpriteInfo(flags,
-                    (const Sprite::Area *)sprite_area,
-                    Sprite::Id((const Sprite::Header *)sprite_ptr),
-                    sprite_width, sprite_height, hasMask, sprite_mode)) != nullptr)
-            return err;
+    if (mask)
+        mask_row_bytes = ((spriteInfo.width() + 31u) >> 5) * 4u;
 
-        mask_row_bytes = (((uint32_t)sprite_width + 31u) >> 5) * 4u;
-    }
-
-    uint32_t row_index = hdr->height - (uint32_t)ps_job_ws->sourceclip_y;
+    uint32_t row_index = hdr->height() - (uint32_t)ps_job_ws->sourceclip_y;
     image += row_index * image_row_bytes;
     if (mask) {
         mask += row_index * mask_row_bytes;
     }
 
-    err = output_coordpair((int32_t)width_pixels, (int32_t)height_pixels, ps_ws);
+    err = output_coordpair(spriteInfo.width(), spriteInfo.height(), ps_ws);
     if (err) {
         return err;
     }
@@ -511,7 +298,7 @@ _kernel_oserror *sprite_output16bpp(OSSpriteOp::Flags flags,
         return err;
     }
 
-    for (uint32_t row = 0; row < height_pixels; ++row) {
+    for (uint32_t row = 0; row < spriteInfo.height(); ++row) {
         err = sprite_check_escape();
         if (err) {
             return err;
@@ -536,7 +323,7 @@ _kernel_oserror *sprite_output16bpp(OSSpriteOp::Flags flags,
             mask_word >>= (pixel_index & 31u);
         }
 
-        for (uint32_t col = 0; col < width_pixels; ++col) {
+        for (uint32_t col = 0; col < spriteInfo.width(); ++col) {
             uint32_t packed_pixel;
             if (mask) {
                 if ((mask_word & 1u) != 0u) {
@@ -615,8 +402,11 @@ _kernel_oserror *sprite_output16bpp(OSSpriteOp::Flags flags,
 
 static _kernel_oserror *sprite_setcolour(uint32_t *colourbounds_base,
                                         uint32_t *colourbounds_entry,
-                                        const void *trans_table,
-                                        CoreGlobalWorkspace *core_ws) {
+                                        const ColourTransBlock* table,
+                                        const Sprite::Palette* palette,
+                                        CoreGlobalWorkspace *core_ws)
+{
+    // FIXME: Share with (at least PDF)
     (void)colourbounds_base;
     CoreJobWorkspace *core_job_ws = core_ws->currentws;
     PDriverPSJobWorkspace *ps_job_ws = (PDriverPSJobWorkspace *)core_job_ws;
@@ -626,36 +416,26 @@ static _kernel_oserror *sprite_setcolour(uint32_t *colourbounds_base,
                                  (uintptr_t)colourbounds_base);
 
     uint32_t rgb;
-    if (trans_table == NULL) {
-        rgb = pixval_lookup(pixval >> 2, core_job_ws);
-    } else {
-        uintptr_t table = (uintptr_t)trans_table;
-#if PSAllowHighTables
-        if ((table & (1u << 0)) != 0u) {
-            table &= ~(uintptr_t)(1u << 0);
-            rgb = ((const uint32_t *)table)[pixval >> 1];
-        } else {
-#else
-        if ((table & (1u << 31)) != 0u) {
-            table &= ~(uintptr_t)(1u << 31);
-            rgb = ((const uint32_t *)table)[pixval >> 1];
-        } else {
-#endif
+    if (palette != nullptr) {
+        rgb = palette->entries[pixval].on;
 #if Medusa
-            if (table == (uintptr_t)&ps_ws->colourtrans32K[0]) {
-                uint32_t grey = (pixval >> 2) & 0xFFu;
-                rgb = grey | (grey << 8) | (grey << 16);
-            } else
+    // Is it our truecolour translation table?
+    } else if (table == &ps_ws->colourTrans32K) {
+        // If so, the translation has already been done when we
+        // plotted the chunk into the temporary sprite, so just
+        // expand this grey level to RGB
+        uint32_t grey = pixval & 0xFFu;
+        rgb = grey | (grey << 8) | (grey << 16);
 #endif
-            {
-                uint8_t value = ((const uint8_t *)table)[pixval >> 2];
-                if ((core_job_ws->info.features & PDriverInfo::Colour_Colour) != 0) {
-                    rgb = ps_job_ws->pixelvalues[value];
-                } else {
-                    rgb = value | (value << 8) | (value << 16);
-                }
-            }
+    } else if (table != nullptr) {
+        uint8_t value = ((const uint8_t *)table)[pixval >> 2];
+        if ((core_job_ws->info.features & PDriverInfo::Colour_Colour) != 0) {
+            rgb = ps_job_ws->pixelvalues[value];
+        } else {
+            rgb = value | (value << 8) | (value << 16);
         }
+    } else {
+        rgb = pixval_lookup(pixval >> 2, core_job_ws);
     }
 
     _kernel_oserror *err = colour_setrealrgb(rgb, core_ws);
@@ -725,49 +505,48 @@ static _kernel_oserror *sprite_scaling(uint32_t sprite_mode,
     return output_immstring("SM\n", ps_ws);
 }
 
-static _kernel_oserror *sprite_createtempsprite(uint32_t sprite_mode,
+static _kernel_oserror *sprite_createtempsprite(OS::Mode spriteMode,
                                                uint32_t log2bpc,
                                                PDriverPSGlobalWorkspace *ps_ws)
 {
-    uint32_t width_pixels = 0x100u >> log2bpc;
+    uint32_t widthPixels = 256 >> log2bpc;
     _kernel_oserror* err;
 
     if ((err = XOS_SpriteInitArea(&ps_ws->sprarea.header)) != nullptr)
         return err;
 
-    uint32_t r[8];
-    r[0] = 0x100u + SpriteReason_CreateSprite;
-    r[2] = (uint32_t)(uintptr_t)sprite_name;
-    r[3] = 0;
-    r[4] = width_pixels;
-    r[5] = 64;
-    r[6] = sprite_mode;
-    if ((err = XOS_SpriteOpB8(r, r)) != nullptr)
+    Sprite::Selector tmp(&ps_ws->sprarea.header, "tmp");
+    Sprite::ResolvedSelector tmpAddress;
+
+    if ((err = OSSpriteOp::xcreateSprite(tmp, false, widthPixels, 64,
+                                         spriteMode)) != nullptr)
         return err;
 
 #if Medusa
-    r[2] = (uint32_t)(uintptr_t)spritemsk_name;
-    if ((err = XOS_SpriteOpB8(r, r)) != nullptr)
+    // Create a second identical sprite to hold the mask data
+    Sprite::Selector msk(&ps_ws->sprarea.header, "msk");
+    Sprite::ResolvedSelector mskAddress;
+
+    if ((err = OSSpriteOp::xcreateSprite(msk, false, widthPixels, 64,
+                                         spriteMode)) != nullptr)
         return err;
+
+    if ((err = msk.resolve(mskAddress)) != nullptr)
+        return err;
+
+    ps_ws->spritemskaddress = mskAddress.id().header();
 #else
-    r[0] = 0x100u + SpriteReason_CreateMask;
-    if ((err = XOS_SpriteOp(r, r)) != nullptr)
+    // Give the sprite a mask
+    if ((err == OSSpriteOp::xcreateMask(tmp) != nullptr)
         return err;
 #endif
 
-    r[0] = 0x100u + SpriteReason_SelectSprite;
-#if Medusa
-    r[2] = (uint32_t)(uintptr_t)spritemsk_name;
-    if ((err = XOS_SpriteOpB8(r, r)) != nullptr)
+    if ((err = tmp.resolve(tmpAddress)) != nullptr)
         return err;
 
-    ps_ws->spritemskaddress = r[2];
-#endif
-    r[2] = (uint32_t)(uintptr_t)sprite_name;
-    if ((err = XOS_SpriteOpB8(r, r)) != nullptr)
-        return err;
-
-    *(uint32_t *)(ps_ws->globaltempws + spriteaddress) = r[2];
+    Sprite::Header** hideous = (Sprite::Header**)(&ps_ws->globaltempws[spriteaddress]);
+    
+    *hideous = tmpAddress.id().header();
 
     return nullptr;
 }
@@ -1053,7 +832,8 @@ static _kernel_oserror *sprite_putmaskbyte(uint32_t *outbits,
 static _kernel_oserror *sprite_putchunk_allatonce(const uint8_t *data_base,
                                                  int32_t width_bits,
                                                  uint32_t bits_per_pixel,
-                                                 const void *trans_table,
+                                        const ColourTransBlock *table,
+                                        const Sprite::Palette* palette,
                                                  uint32_t pixel_mask,
                                                  int32_t height,
                                                 CoreJobWorkspace *core_job_ws,
@@ -1097,35 +877,20 @@ static _kernel_oserror *sprite_putchunk_allatonce(const uint8_t *data_base,
 
             uint32_t pixval = word & pixel_mask;
             uint32_t grey;
-            if (trans_table == NULL) {
-                uint32_t rgb = pixval_lookup(pixval, core_job_ws);
-                grey = colour_rgbtogrey(rgb);
-            } else {
-                uintptr_t table = (uintptr_t)trans_table;
+
+            if (palette != nullptr) {
+                grey = palette->entries[pixval].on;
 #if Medusa
-                if (table == (uintptr_t)&ps_ws->colourtrans32K[0]) {
-                    grey = pixval;
-                } else
+            } else if (table == &ps_ws->colourTrans32K) {
+                grey = pixval;
 #endif
-                {
-#if PSAllowHighTables
-                    if ((table & (1u << 0)) == 0u) {
-                        grey = ((const uint8_t *)table)[pixval];
-                    } else {
-                        table &= ~(uintptr_t)(1u << 0);
-                        uint32_t rgb = ((const uint32_t *)table)[pixval * 2u];
-                        grey = colour_rgbtogrey(rgb);
-                    }
-#else
-                    if ((table & (1u << 31)) == 0u) {
-                        grey = ((const uint8_t *)table)[pixval];
-                    } else {
-                        table &= ~(uintptr_t)(1u << 31);
-                        uint32_t rgb = ((const uint32_t *)table)[pixval * 2u];
-                        grey = colour_rgbtogrey(rgb);
-                    }
-#endif
-                }
+            } else if (table != nullptr) {
+                // FIXME: PDF casts to uint8_t? Which is correct?
+                uint32_t rgb = ((const uint32_t*)table)[pixval * 2u];
+                grey = ColourUtils_rgbtogrey(rgb);
+            } else {
+                uint32_t rgb = pixval_lookup(pixval, core_job_ws);
+                grey = ColourUtils_rgbtogrey(rgb);
             }
 
 #if PSSprRLEncode
@@ -1180,14 +945,16 @@ static _kernel_oserror *sprite_putchunk_allatonce(const uint8_t *data_base,
 
 static _kernel_oserror *sprite_fillboundingbox(uint32_t *colourbounds_base,
                                               uint32_t *colourbounds_entry,
-                                              const void *trans_table,
-                                            CoreGlobalWorkspace *core_ws) {
+                                              const ColourTransBlock* table,
+                                        const Sprite::Palette* palette,
+                                            CoreGlobalWorkspace *core_ws)
+{
     CoreJobWorkspace *core_job_ws = core_ws->currentws;
     PDriverPSJobWorkspace *ps_job_ws = (PDriverPSJobWorkspace *)core_job_ws;
     PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
 
     _kernel_oserror *err = sprite_setcolour(colourbounds_base, colourbounds_entry,
-                                           trans_table, core_ws);
+                                           table, palette, core_ws);
     if (err) {
         return err;
     }
@@ -1230,14 +997,15 @@ static _kernel_oserror *sprite_putplane(const uint8_t *data_base,
                                        uint32_t bits_per_pixel,
                                        uint32_t pixel_mask,
                                        uint32_t mask_flags,
-                                       const void *trans_table,
+                                       const ColourTransBlock* table,
+                                       const Sprite::Palette* palette,
                                     CoreGlobalWorkspace *core_ws) {
     CoreJobWorkspace *core_job_ws = core_ws->currentws;
     PDriverPSJobWorkspace *ps_job_ws = (PDriverPSJobWorkspace *)core_job_ws;
     PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
 
     _kernel_oserror *err = sprite_setcolour(colourbounds_base, colourbounds_entry,
-                                           trans_table, core_ws);
+                                           table, palette, core_ws);
     if (err) {
         return err;
     }
@@ -1372,16 +1140,16 @@ static _kernel_oserror *sprite_putplane(const uint8_t *data_base,
 #endif
 }
 
-static _kernel_oserror *sprite_putchunk(uint32_t reason,
-                                       const Sprite::Area* area,
-                                       Sprite::Id id,
+static _kernel_oserror *sprite_putchunk(const Sprite::Selector& sprite,
+                                        const Sprite::Info& info,
                                        int32_t right_edge,
                                        int32_t top_edge,
-                                       int32_t width_pixels,
+                                       int32_t width_pixels, // of chunk
                                        uint32_t sprite_mode,
-                                       const void *trans_table,
+                                        const ColourTransBlock *table,
+                                        const Sprite::Palette* palette,
                                        uint32_t mask_flag,
-                                       int32_t height_pixels,
+                                       int32_t height_pixels, // of chunk
                                        CoreGlobalWorkspace *core_ws)
 {
     CoreJobWorkspace *core_job_ws = core_ws->currentws;
@@ -1406,21 +1174,18 @@ static _kernel_oserror *sprite_putchunk(uint32_t reason,
     plot_x <<= (int32_t)xEigF;
     plot_y <<= (int32_t)yEigF;
 
-    uint32_t sprite_addr = *(uint32_t *)(ps_ws->globaltempws + spriteaddress);
+    // FIXME: This really needs to be a union!
+    uint8_t *base = ps_ws->globaltempws + spriteaddress;
+    Sprite::Header *hdr = *(Sprite::Header **) (uintptr_t) base;
 
-    uint32_t in[4], out[4];
-    in[0] = 0x200u + SpriteReason_SwitchOutputToSprite;
-    in[1] = (uint32_t)(uintptr_t)&ps_ws->sprarea;
-    in[2] = sprite_addr;
-    in[3] = 0;
-    if ((err = XOS_SpriteOpB4(in, out)) != nullptr)
-        return err;
+    Sprite::Selector tmp(&ps_ws->sprarea.header, hdr);
 
-    uint32_t *olds = (uint32_t *)(ps_ws->globaltempws + oldspritestate);
-    olds[0] = out[0];
-    olds[1] = out[1];
-    olds[2] = out[2];
-    olds[3] = out[3];
+    OSSpriteOp::VDUContext context;
+    OSSpriteOp::xswitchOutputToSprite(tmp, nullptr, context);
+
+    base = ps_ws->globaltempws + oldspritestate;
+    OSSpriteOp::VDUContext* olds = *(OSSpriteOp::VDUContext **)base;
+    *olds = context;
 
     uint32_t put[8];
     put[0] = (reason & ~0xFFu) | SpriteReason_PutSpriteUserCoords;
@@ -1470,7 +1235,7 @@ static _kernel_oserror *sprite_putchunk(uint32_t reason,
         in8[4] = plot_y;
         in8[5] = 0;
         in8[6] = 0;
-        in8[7] = (uint32_t)(uintptr_t)trans_table;
+        in8[7] = (uint32_t)(uintptr_t)table;
         if ((err = XOS_SpriteOpB8(in8)) != nullptr)
             goto sprite_putchunk_restore;
     }
@@ -1521,9 +1286,9 @@ sprite_putchunk_restore:
         colourbounds[i] = init;
     }
 
-    const SpriteHeader *header = (const SpriteHeader *)(uintptr_t)sprite_addr;
-    const uint8_t *image_base = (const uint8_t *)(uintptr_t)sprite_addr + header->image_offset;
-    const uint8_t *mask_base = (const uint8_t *)(uintptr_t)sprite_addr + header->mask_offset;
+    const Sprite::Header* header = (const Sprite::Header *)(uintptr_t)sprite_addr;
+    const uint8_t *image_base = (const uint8_t *)(uintptr_t)sprite_addr + header->imageOffset;
+    const uint8_t *mask_base = (const uint8_t *)(uintptr_t)sprite_addr + header->maskOffset;
     image_base += 63 * 32;
     mask_base += 63 * 32;
 
@@ -1626,7 +1391,7 @@ sprite_putchunk_restore:
     }
 
     err = sprite_putchunk_allatonce(image_base, width_bits, bits_per_pixel,
-                                    trans_table, pixel_mask, height_pixels,
+                                    table, palette, pixel_mask, height_pixels,
                                 core_job_ws, ps_job_ws, ps_ws);
     if (err) {
         return err;
@@ -1659,7 +1424,7 @@ sprite_putchunk_fillandcols: {
             }
         }
         if (best_ptr != NULL) {
-            err = sprite_fillboundingbox(colourbounds, best_ptr, trans_table, core_ws);
+            err = sprite_fillboundingbox(colourbounds, best_ptr, table, palette, core_ws);
             if (err) {
                 return err;
             }
@@ -1668,7 +1433,7 @@ sprite_putchunk_fillandcols: {
 #else
         for (int i = 0x100; i >= 0; --i) {
             if ((colourbounds[i] & 0x00800000u) == 0u) {
-                err = sprite_fillboundingbox(colourbounds, &colourbounds[i], trans_table, core_ws);
+                err = sprite_fillboundingbox(colourbounds, &colourbounds[i], table, palette, core_ws);
                 if (err) {
                     return err;
                 }
@@ -1688,7 +1453,7 @@ sprite_putchunk_fillandcols: {
             }
             err = sprite_putplane(image_base, mask_base, colourbounds,
                                   entry_ptr, bits_per_pixel, pixel_mask,
-                                  analysis_flags, trans_table, core_ws);
+                                  analysis_flags, table, palette, core_ws);
             if (err) {
                 return err;
             }
@@ -1704,7 +1469,7 @@ sprite_putchunk_colourbycolour:
         }
         err = sprite_putplane(image_base, mask_base, colourbounds,
                               entry_ptr, bits_per_pixel, pixel_mask,
-                              analysis_flags, trans_table, core_ws);
+                              analysis_flags, table, palette, core_ws);
         if (err) {
             return err;
         }
@@ -1852,8 +1617,8 @@ sprite_maskchunk_restore:
         return err;
     }
 
-    const SpriteHeader *header = (const SpriteHeader *)(uintptr_t)sprite_addr;
-    const uint8_t *mask_base = (const uint8_t *)(uintptr_t)sprite_addr + header->mask_offset;
+    const Sprite::Header *header = (const Sprite::Header *)(uintptr_t)sprite_addr;
+    const uint8_t *mask_base = (const uint8_t *)(uintptr_t)sprite_addr + header->maskOffset;
     mask_base += 63 * 32;
 
 #if PSSprUseBBoxes
@@ -2039,25 +1804,22 @@ sprite_maskchunk_restore:
     return output_grestore(ps_job_ws, ps_ws);
 }
 
-_kernel_oserror *sprite_commonoutput(OSSpriteOp::Flags flags,
-                                    const Sprite::Area* area,
-                                         Sprite::Id id,
-                                    int32_t width_pixels,
-                                    int32_t height_pixels,
-                                    uint32_t sprite_mode,
-                                    const void *trans_table,
+_kernel_oserror *sprite_commonoutput(const Sprite::Selector& sprite,
+                                     const Sprite::Info& spriteInfo,
+                                     const ColourTransBlock *table,
+                                     const Sprite::Palette* palette,
                                     uint32_t mask_flag,
                                     uint32_t log2bpc,
                                     CoreGlobalWorkspace *core_ws)
 {
     PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
-    _kernel_oserror *err = sprite_createtempsprite(sprite_mode, log2bpc, ps_ws);
+    _kernel_oserror *err = sprite_createtempsprite(spriteInfo.mode(), log2bpc, ps_ws);
     if (err) {
         return err;
     }
 
-    int32_t remaining_width = width_pixels;
-    int32_t remaining_height = height_pixels;
+    int32_t remaining_width = spriteInfo.width();
+    int32_t remaining_height = spriteInfo.height;
     int32_t chunk_width = (int32_t)(0x100u >> log2bpc);
 
     while (remaining_width > 0) {
@@ -2065,9 +1827,9 @@ _kernel_oserror *sprite_commonoutput(OSSpriteOp::Flags flags,
         int32_t height = remaining_height;
         while (height > 0) {
             int32_t chunk_height = height < 64 ? height : 64;
-            err = sprite_putchunk((uint32_t)flags, area, id,
-                                  remaining_width, height, width, sprite_mode,
-                                  trans_table, mask_flag, chunk_height,
+            err = sprite_putchunk(sprite,
+                                  remaining_width, height, width, spriteInfo.mode(),
+                                  table, palette, mask_flag, chunk_height,
                                   core_ws);
             if (err) {
                 return err;
@@ -2080,13 +1842,8 @@ _kernel_oserror *sprite_commonoutput(OSSpriteOp::Flags flags,
     return NULL;
 }
 
-_kernel_oserror *sprite_mask_commonoutput(OSSpriteOp::Flags flags,
-                                         const Sprite::Area* area,
-                                         Sprite::Id id,
-                                         int32_t width_pixels,
-                                         int32_t height_pixels,
-                                         uint32_t sprite_mode,
-                                         bool maskExists,
+_kernel_oserror *sprite_mask_commonoutput(const Sprite::Selector& sprite,
+                                          const Sprite::Info& spriteInfo,
                                          uint32_t log2bpc,
                                          CoreGlobalWorkspace *core_ws)
 {
@@ -2096,8 +1853,8 @@ _kernel_oserror *sprite_mask_commonoutput(OSSpriteOp::Flags flags,
         return err;
     }
 
-    int32_t remaining_width = width_pixels;
-    int32_t remaining_height = height_pixels;
+    int32_t remaining_width = spriteInfo.width();
+    int32_t remaining_height = spriteInfo.height;
     int32_t chunk_width = (int32_t)(0x100u >> log2bpc);
 
     while (remaining_width > 0) {
@@ -2120,42 +1877,30 @@ _kernel_oserror *sprite_mask_commonoutput(OSSpriteOp::Flags flags,
     return nullptr;
 }
 
-_kernel_oserror *sprite_put(uint32_t reason,
-                           const void *sprite_area,
-                           const void *sprite_name_or_ptr,
+_kernel_oserror *sprite_put(const Sprite::Selector& sprite,
                            int32_t x,
                            int32_t y,
                            uint32_t gcol_action,
                            const int32_t *scale,
-                           const void *trans_table,
+                            const ColourTransBlock *table,
                            CoreGlobalWorkspace *core_ws)
 {
     CoreJobWorkspace *core_job_ws = core_ws->currentws;
     PDriverPSJobWorkspace *ps_job_ws = (PDriverPSJobWorkspace *)core_job_ws;
     PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
-    const void *table = trans_table;
-    _kernel_oserror *err = NULL;
+    _kernel_oserror *err;
     uint32_t action = 0;
     const int32_t *scale_factors = NULL;
+    const Sprite::Palette* palette = nullptr;
+    Sprite::Info spriteInfo;
+
     uint32_t log2bpc = 0;
-    OSSpriteOp::Flags flags = (OSSpriteOp::Flags)(reason & (0x100u | 0x200u));
-    const Sprite::Area *area = (const Sprite::Area *)sprite_area;
-    Sprite::Id id((const char *)sprite_name_or_ptr);
-    if ((flags & OSSpriteOp::Flags_Ptr) != 0u) {
-        id = Sprite::Id((const Sprite::Header *)sprite_name_or_ptr);
-    }
 
-    uint32_t spriteWidth;
-    uint32_t spriteHeight;
-    uint32_t spriteMode;
-    bool mask;
-
-    if (table == (const void *)-1) {
-        table = NULL;
-    }
+    if (table == (ColourTransBlock*)-1)
+        table = nullptr;
 
 #if Medusa
-    sprite_clear32Ktable(ps_ws);
+    ps_ws->colourTrans32K.ps_ws(); // hmm, should be on startup?
 #endif
 
     ps_job_ws->sourceclip_x = 0;
@@ -2184,27 +1929,18 @@ _kernel_oserror *sprite_put(uint32_t reason,
     action = gcol_action & 0xFu;
     scale_factors = scale;
 
-    if ((err = sprite_checkR5bit4(reason, sprite_area, sprite_name_or_ptr, gcol_action, &table)) != nullptr)
+    if ((err = sprite_checkR5bit4(sprite, gcol_action, palette)) != nullptr)
         goto sprite_put_cleanup;
 
-    uint32_t r[8];
-    r[0] = (reason & ~0xFFu) | SpriteReason_ReadSpriteSize;
-    r[1] = (uint32_t)(uintptr_t)sprite_area;
-    r[2] = (uint32_t)(uintptr_t)sprite_name_or_ptr;
-    if ((err = XOS_SpriteOpB8(r, r)) != nullptr)
+    if ((err = spriteInfo.get(sprite)) != nullptr)
         goto sprite_put_cleanup;
 
-    spriteWidth = r[3];
-    spriteHeight = r[4];
-    mask = r[5] == 1;
-    spriteMode = r[6];
-
-    if (spriteWidth == 0u || spriteHeight == 0u) {
+    if (spriteInfo.width() == 0 || spriteInfo.height() == 0) {
         err = output_grestore(ps_job_ws, ps_ws);
         goto sprite_put_cleanup;
     }
 
-    if (mask) {
+    if (spriteInfo.hasMask())
         action &= 7u;
     }
     if ((action & 7u) != 0u) {
@@ -2215,21 +1951,28 @@ _kernel_oserror *sprite_put(uint32_t reason,
 #if Medusa
     {
         uint32_t log2bpp;
-        if ((err = XOS_ReadModeVariable(spriteMode, VduExt_Log2BPP, log2bpp)) != nullptr)
+        if ((err = XOS_ReadModeVariable(spriteInfo.mode(), VduExt_Log2BPP, log2bpp)) != nullptr)
             goto sprite_put_cleanup;
 
         if (log2bpp == 4u || log2bpp == 5u) {
+            // It's a 16bpp or 32bpp sprite.
+
             if ((core_job_ws->info.features & PDriverInfo::Colour_Colour) != 0u) {
                 err = sprite_scaling(spriteMode, scale_factors, core_job_ws, ps_ws, NULL);
                 if (err) {
                     goto sprite_put_cleanup;
                 }
+
+                Sprite::ResolvedSelector resolvedSprite;
+                if ((err = sprite.resolve(resolvedSprite)) != nullptr)
+                    return err;
+
                 if (log2bpp == 5u) {
-                    err = sprite_output32bpp(flags, area, id,
-                                             spriteWidth, spriteHeight, action, ps_job_ws, ps_ws);
+                    err = sprite_output32bpp(resolvedSprite, spriteInfo,
+                                             action, ps_job_ws, ps_ws);
                 } else {
-                    err = sprite_output16bpp(flags, area, id,
-                                             spriteWidth, spriteHeight, action, ps_job_ws, ps_ws);
+                    err = sprite_output16bpp(resolvedSprite, spriteInfo,
+                                             action, ps_job_ws, ps_ws);
                 }
                 {
                     _kernel_oserror *grestore_err = output_grestore(ps_job_ws, ps_ws);
@@ -2239,11 +1982,16 @@ _kernel_oserror *sprite_put(uint32_t reason,
                 }
                 goto sprite_put_cleanup;
             }
+            
+            // If output is destined for a monochrome printer, fudge the sprite mode
+            Sprite::ModeWord modeWord(spriteInfo.mode());
 
-            if ((err = sprite_make32Ktable(spriteMode, ps_ws, &table)) != nullptr)
+            if ((err = sprite_make32Ktable(modeWord, table, ps_ws)) != nullptr)
                 goto sprite_put_cleanup;
 
-            spriteMode = medusa_same_dpi_g256_mode(spriteMode);
+            Sprite::ModeWord greyMode = medusa_same_dpi_g256_mode(modeWord);
+
+            spriteInfo.setMode(greyMode);
         }
     }
 #endif
@@ -2253,9 +2001,8 @@ _kernel_oserror *sprite_put(uint32_t reason,
         goto sprite_put_cleanup;
     }
 
-    err = sprite_commonoutput(flags, area, id,
-                              spriteWidth, spriteHeight, spriteMode,
-                              table, action, log2bpc,
+    err = sprite_commonoutput(sprite, spriteInfo,
+                              table, palette, action, log2bpc,
                               core_ws);
     if (err) {
         goto sprite_put_cleanup;
@@ -2265,39 +2012,29 @@ _kernel_oserror *sprite_put(uint32_t reason,
 
 sprite_put_cleanup:
 #if Medusa
-    (void)sprite_free32Ktable(ps_ws);
+    _kernel_oserror* freeErr = ps_ws->colourTrans32K.free();
+    if (!err) err = freeErr;
 #endif
     core_ws->passthrough = old_passthrough;
     return err;
 }
 
-_kernel_oserror *sprite_mask(uint32_t reason,
-                            const void *sprite_area,
-                            const void *sprite_name_or_ptr,
+_kernel_oserror *sprite_mask(const Sprite::Selector& sprite,
                             int32_t x,
                             int32_t y,
                             uint32_t gcol_action,
                             const int32_t *scale,
-                            const void *trans_table,
+                            const ColourTransBlock* table,
                             CoreGlobalWorkspace *core_ws)
 {
     CoreJobWorkspace *core_job_ws = core_ws->currentws;
     (void)gcol_action;
-    (void)trans_table;
+    (void)table;
     PDriverPSJobWorkspace *ps_job_ws = (PDriverPSJobWorkspace *)core_job_ws;
     PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
-    _kernel_oserror *err = NULL;
-    uint32_t spriteWidth;
-    uint32_t spriteHeight;
-    bool maskExists;
-    uint32_t spriteMode;
+    _kernel_oserror *err;
     uint32_t log2bpc = 0;
-    OSSpriteOp::Flags flags = (OSSpriteOp::Flags)(reason & (0x100u | 0x200u));
-    const Sprite::Area *area = (const Sprite::Area *)sprite_area;
-    Sprite::Id id((const char *)sprite_name_or_ptr);
-    if ((flags & OSSpriteOp::Flags_Ptr) != 0u) {
-        id = Sprite::Id((const Sprite::Header *)sprite_name_or_ptr);
-    }
+    Sprite::Info spriteInfo;
 
     ps_job_ws->sourceclip_x = 0;
     ps_job_ws->sourceclip_y = 0;
@@ -2326,19 +2063,10 @@ _kernel_oserror *sprite_mask(uint32_t reason,
         goto sprite_mask_cleanup;
     }
 
-    uint32_t r[8];
-    r[0] = (reason & ~0xFFu) | SpriteReason_ReadSpriteSize;
-    r[1] = (uint32_t)(uintptr_t)sprite_area;
-    r[2] = (uint32_t)(uintptr_t)sprite_name_or_ptr;
-    if ((err = XOS_SpriteOpB8(r, r)) != nullptr)
-        goto sprite_mask_cleanup;
-
-    spriteWidth = r[3];
-    spriteHeight = r[4];
-    maskExists = r[5] == 1;
-    spriteMode = r[6];
+    if ((err = spriteInfo.get(sprite)) != nullptr)
+        goto sprite_put_cleanup;
         
-    if (spriteWidth == 0u || spriteHeight == 0u) {
+    if (spriteInfo.width() == 0 || spriteInfo.height() == 0) {
         err = output_grestore(ps_job_ws, ps_ws);
         goto sprite_mask_cleanup;
     }
@@ -2346,13 +2074,8 @@ _kernel_oserror *sprite_mask(uint32_t reason,
     if ((err = sprite_scaling(spriteMode, scale, core_job_ws, ps_ws, &log2bpc)) != nullptr)
         goto sprite_mask_cleanup;
 
-    err = sprite_mask_commonoutput(flags, area, id,
-                                   spriteWidth, spriteHeight, spriteMode,
-                                   maskExists, log2bpc,
-                                   core_ws);
-    if (err) {
+    if ((err = sprite_mask_commonoutput(sprite, spriteInfo, log2bpc, core_ws)) != nullptr)
         goto sprite_mask_cleanup;
-    }
 
     err = output_grestore(ps_job_ws, ps_ws);
 

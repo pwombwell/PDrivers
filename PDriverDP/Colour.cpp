@@ -100,22 +100,6 @@ static const uint8_t eightbyeightECFbytes[] = {
     0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF
 };
 
-uint8_t colour_rgbcomponentstogrey(uint32_t blue,
-                                   uint32_t green,
-                                   uint32_t red) {
-    uint32_t x = 77u * red + 150u * green + 28u * blue;
-    x += 0x7Fu;
-    x = x + (x << 8) + 0x100u;
-    return (uint8_t)((x >> 16) & 0xFFu);
-}
-
-uint8_t colour_rgbtogrey(uint32_t bbGGRR00) {
-    uint32_t green = (bbGGRR00 >> 16) & 0xFFu;
-    uint32_t red = (bbGGRR00 >> 8) & 0xFFu;
-    uint32_t blue = (bbGGRR00 >> 24) & 0xFFu;
-    return colour_rgbcomponentstogrey(blue, green, red);
-}
-
 uint32_t colour_rgbto256colpixval(uint32_t bbGGRR00,
                                   CoreGlobalWorkspace *core_ws) {
     CoreJobWorkspace *core_job_ws = core_ws->currentws;

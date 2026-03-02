@@ -1,6 +1,7 @@
 #pragma once
 
 #include "RLib.h"
+#include "Geometry.h"
 #include "OS.h"
 
 struct Sprite { // struct for Norcroft, namespace for gcc
@@ -77,23 +78,23 @@ private:
 
 // Area value to add to r0 on calls to OS_SpriteOp.
 enum AreaValue {
-  AreaValue_System   =     0, // System sprite area (r1) + sprite name (r2).
-  AreaValue_UserName = 1u<<8, // User sprite area (r1) + sprite name (r2).
-  AreaValue_UserPtr  = 1u<<9  // User sprite area (r1) + sprite ptr (r2).
+  AreaValue_System   =     0, // [=  0] System sprite area (r1) + sprite name (r2).
+  AreaValue_UserName = 1u<<8, // [=256] User sprite area (r1) + sprite name (r2).
+  AreaValue_UserPtr  = 1u<<9  // [=512] User sprite area (r1) + sprite ptr (r2).
 };
 
 struct Id {
     // Only the Op_SpriteOp::Flags can determine the underlying type for Id.
      Id(const char* name) { m_id.name = name; }
-     Id(const Header* header) { m_id.header = header; }
+     Id(Header* header) { m_id.header = header; }
 
-    const char* toName() const { return m_id.name; }
-    const Header* toHeader() const { return m_id.header; }
+    const char* name() const { return m_id.name; }
+    Header* header() const { return m_id.header; }
 
 private:
     union {
         const char*   name;
-        const Header* header; 
+        Header* header; 
     } m_id;
 };
 
@@ -120,9 +121,12 @@ public:
     { }
 
     // Select a sprite by pointer in the given sprite area.
-    Selector(const Area* area, const Header* header)
+    Selector(const Area* area, Header* header)
         : m_areaValue(AreaValue_UserPtr) , m_area(area), m_id(header)
     { }
+
+    const Area* area() const { return m_area; }
+    const Id& id() const { return m_id; }
 
     bool isSystemSprite() const;
 
@@ -144,15 +148,15 @@ protected:
 class ResolvedSelector : public Selector {
 public:
     ResolvedSelector() : Selector((Area*)nullptr, (Header*)nullptr) { }
-    ResolvedSelector(const Area* area, const Header* header)
+    ResolvedSelector(const Area* area, Header* header)
         : Selector(area, header)
     { }
 
     // Will always a pointer or nullptr if it's been invalidated.
-    const Header* getHeader() const { return m_id.toHeader(); }
+    Header* header() const { return m_id.header(); }
 
     // Invalidate, because the sprite area may have been modified.
-    void invalidate() { m_id = Id((const Header*)nullptr); }
+    void invalidate() { m_id = Id((Header*)nullptr); }
 };
 
 /// Gets and stores the result of OS_ReadSpriteInfo.
@@ -160,25 +164,27 @@ class Info {
 public:
     Info() {}
     Info(uint32_t width, uint32_t height, OS::Mode mode, bool hasMask)
-        : m_width(width), m_height(height), m_mode(mode), m_hasMask(hasMask)
+        : m_size(width, height), m_mode(mode), m_hasMask(hasMask)
     {}
 
     /// Get the sprite info using the given Selector.
     Error* get(const Selector& sprite);
 
     // Return width/height in pixels (unlike the Header).
-    uint32_t width() const { return m_width; }
-    uint32_t height() const { return m_height; }
+    uint32_t width() const { return m_size.width; }
+    uint32_t height() const { return m_size.height; }
+    const Size& size() const { return m_size; }
     OS::Mode mode() const { return m_mode; }
     bool hasMask() const { return m_hasMask; }
 
-    void setWidth(uint32_t width) { m_width = width; }
-    void setHeight(uint32_t height) { m_height = height; }
+    void setWidth(uint32_t width) { m_size.width = width; }
+    void setHeight(uint32_t height) { m_size.height = height; }
+    void setSize(const Size& size) { m_size = size; }
     void setMode(OS::Mode mode) { m_mode = mode; }
     void setHasMask(bool hasMask) { m_hasMask = hasMask; }
 
 private:
-    uint32_t m_width, m_height;
+    Size    m_size;
     OS::Mode m_mode;
     bool     m_hasMask;
 };

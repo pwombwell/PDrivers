@@ -1,20 +1,19 @@
-#include "PDriverPDF/Sprite.h"
+#include "Core/PDriver.h"
 
-#include <stddef.h>
+#include "Sprite.h"
+#include "Colour.h"
+#include "GlobalWS.h"
+#include "JobWS.h"
+#include "PDriverPDF.h"
+#include "Private.h"
 
+#include "Core/Colour.h"
 #include "Core/ColTrans.h"
 #include "Core/Constants.h"
 #include "Core/Sprite.h"
 #include "Core/OS.h"
 
-#include "PDriverPDF/Colour.h"
-#include "PDriverPDF/GlobalWS.h"
-#include "PDriverPDF/JobWS.h"
-#include "PDriverPDF/PDriverPDF.h"
-#include "PDriverPDF/Private.h"
-
-/* Helpers from Core/Colour. */
-extern uint32_t pixval_lookup(const CoreJobWorkspace *core_job_ws, uint32_t pixval);
+#include <stddef.h>
 
 /* External helpers. */
 _kernel_oserror *pdriver_escape_error(void);
@@ -133,133 +132,6 @@ static _kernel_oserror *sprite_translateby(int32_t dx,
     return output_immstring("cm\n", ps_ws);
 }
 
-#if Medusa
-static uint32_t sprite_map444(uint32_t value, int rgb) {
-    uint32_t r = (value >> 0) & 0xFu;
-    uint32_t g = (value >> 4) & 0xFu;
-    uint32_t b = (value >> 8) & 0xFu;
-    if (rgb) {
-        uint32_t tmp = r;
-        r = b;
-        b = tmp;
-    }
-    r = (r << 4) | r;
-    g = (g << 4) | g;
-    b = (b << 4) | b;
-    return (b << 16) | (g << 8) | r;
-}
-
-static uint32_t sprite_map555(uint32_t value, int rgb) {
-    uint32_t r = (value >> 0) & 0x1Fu;
-    uint32_t g = (value >> 5) & 0x1Fu;
-    uint32_t b = (value >> 10) & 0x1Fu;
-    if (rgb) {
-        uint32_t tmp = r;
-        r = b;
-        b = tmp;
-    }
-    r = (r << 3) | (r >> 2);
-    g = (g << 3) | (g >> 2);
-    b = (b << 3) | (b >> 2);
-    return (b << 16) | (g << 8) | r;
-}
-
-static uint32_t sprite_map565(uint32_t value, int rgb) {
-    uint32_t r = (value >> 0) & 0x1Fu;
-    uint32_t g = (value >> 5) & 0x3Fu;
-    uint32_t b = (value >> 11) & 0x1Fu;
-    if (rgb) {
-        uint32_t tmp = r;
-        r = b;
-        b = tmp;
-    }
-    r = (r << 3) | (r >> 2);
-    g = (g << 2) | (g >> 4);
-    b = (b << 3) | (b >> 2);
-    return (b << 16) | (g << 8) | r;
-}
-
-_kernel_oserror *sprite_make32Ktable(OS::Mode mode,
-                                     const ColourTransBlock *&anchorBlock,
-                                     PDriverPDFGlobalWorkspace *ps_ws)
-{
-    Sprite::ModeWord modeWord(mode);
-    Sprite::Type spriteType = modeWord.type();
-
-    uint32_t headerSize = 0;
-    if (spriteType != Sprite::Type_Bpp16 &&
-        spriteType != Sprite::Type_Bpp32)
-    {
-        headerSize = ColourTransBlock32K::sizeOf32KPlusHeader();
-    }
-
-    _kernel_oserror *err;
-    uint32_t psr;
-    int32_t nColour;
-    if ((err = OS::xreadModeVariable(mode,
-                                     OS::ModeVar_NColour,
-                                     nColour, psr)) != nullptr)
-        return err;
-
-    int32_t modeFlags;
-    if ((err = OS::xreadModeVariable(mode,
-                                     OS::ModeVar_ModeFlags,
-                                     modeFlags, psr)) != nullptr)
-        return err;
-
-    int32_t log2bpp;
-    if ((err = OS::xreadModeVariable(mode,
-                                     OS::ModeVar_Log2BPP,
-                                     log2bpp, psr)) != nullptr)
-        return err;
-
-    nColour++; // NColour is 1 less. Note 32bpp modes return -1 (Why?!)
-    if (nColour == 0u) {
-        // 32bpp, so 16M colours.
-        nColour = 32*1024;  // 16M can use a more reasonable 32k
-        headerSize = 0;    //     and headerless '32K.'
-        modeFlags &= ~ModeFlag_DataFormatSub_RGB; //and always BGR
-    }
-
-    if (nColour == 64*1024 && (modeFlags & ModeFlag_64k) != 0u)
-        nColour = 32*1024;  // Discriminate 5:6:5 and 5:5:5
-
-    uint32_t (*map_fn)(uint32_t, int);
-    if (nColour < 32*1024)
-        map_fn = sprite_map444;
-    else if (nColour == 32u * 1024u)
-        map_fn = sprite_map555;
-    else
-        map_fn = sprite_map565;
-
-    bool rgbFlag = (modeFlags & ModeFlag_DataFormatSub_RGB) != 0;
-
-    // Allocate a block that includes any header, followed by entries.
-    uint32_t entries = nColour;
-    uint32_t totalBytes = entries + headerSize;
-    void* table;
-    if ((err = rma_claim(totalBytes, table)) != nullptr)
-        return err;
-
-    if (headerSize == 0)
-        ps_ws->colourTrans32K.init32K(table);
-    else
-        ps_ws->colourTrans32K.init32KPlus(table, nColour - 1,
-                                          modeFlags, log2bpp);
-
-    anchorBlock = &ps_ws->colourTrans32K;
-
-    uint8_t* tableEntry = ps_ws->colourTrans32K.entries();
-    for (int32_t col = nColour - 1; col >= 0; --col) {
-        uint32_t bgr = map_fn((uint32_t)col, rgbFlag);
-        uint8_t grey = colour_rgbtogrey(bgr << 8);
-        tableEntry[col] = grey;
-    }
-
-    return nullptr;
-}
-#endif
-
 static _kernel_oserror *sprite_output32bpp_inline(const Sprite::ResolvedSelector& sprite,
                                                   const Sprite::Info& spriteInfo,
                                                  OSSpriteOp::Action mask_flag,
@@ -272,7 +144,7 @@ static _kernel_oserror *sprite_output32bpp_inline(const Sprite::ResolvedSelector
     const uint8_t *image = hdr->imagePtr();
     const uint8_t *mask = nullptr;
 
-    if (mask_flag == OS_SpriteOp_UseMask)
+    if (mask_flag == OSSpriteOp_UseMask)
         mask = hdr->maskPtr();
 
     uint32_t image_row_bytes = hdr->rowBytes();
@@ -536,15 +408,15 @@ static _kernel_oserror *sprite_output16bpp_inline(const Sprite::ResolvedSelector
     return sprite_inline_end(ps_ws);
 }
 
-static uint32_t sprite_lookup_rgb(const CoreJobWorkspace *core_job_ws,
-                                  const PDriverPDFJobWorkspace *ps_job_ws,
-                                  const PDriverPDFGlobalWorkspace *ps_ws,
+static uint32_t sprite_lookup_rgb(const PDriverPDFJobWorkspace *job_ws,
+                                  PDriverVWorkspace *ps_ws,
                                   uint32_t pixval,
                                   const ColourTransBlock* table,
                                   const Sprite::Palette* palette)
 {
+    // FIXME: Share with (at least PS)
     if (table == nullptr)
-        return pixval_lookup(core_job_ws, pixval);
+        return pixval_lookup(pixval, &job_ws->core);
 
     // palette is only non-null if it was requested on entry to the SpriteOp
     // call, and passes validity checks. Always use it in preference.
@@ -562,9 +434,10 @@ static uint32_t sprite_lookup_rgb(const CoreJobWorkspace *core_job_ws,
     }
 #endif
 
-    uint8_t value = ((const uint8_t *)table)[pixval];
-    if ((core_job_ws->info.features & PDriverInfo::Colour_Colour) != 0)
-        return ps_job_ws->pixelvalues[value];
+    // FIXME: PS casts to uint32_t? Which is correct?
+    uint32_t value = ((const uint8_t *)table)[pixval >> 2];
+    if ((job_ws->core.info.features & PDriverInfo::Colour_Colour) != 0)
+        return job_ws->pixelvalues[value];
 
     return value | (value << 8) | (value << 16);
 }
@@ -585,11 +458,8 @@ static _kernel_oserror *sprite_output_paletted_inline(const Sprite::ResolvedSele
     const Sprite::Header *hdr = sprite.getHeader();
     const uint8_t *image = hdr->imagePtr();
     const uint8_t *mask = nullptr;
-    if (mask_flag == 8u) {
+    if (mask_flag == 8u)
         mask = hdr->maskPtr();
-        if (mask == image)
-            mask = nullptr;
-    }
 
     uint32_t image_row_bytes = hdr->rowBytes();
 
@@ -659,7 +529,7 @@ static _kernel_oserror *sprite_output_paletted_inline(const Sprite::ResolvedSele
                 if ((mask_word & 1u) == 0u) {
                     pixel = sprite_fake_mask_colour;
                 } else {
-                    pixel = sprite_lookup_rgb(core_job_ws, ps_job_ws, ps_ws,
+                    pixel = sprite_lookup_rgb(ps_job_ws, ps_ws,
                                               pixval, table, palette);
                 }
                 mask_word >>= 1;
@@ -668,7 +538,7 @@ static _kernel_oserror *sprite_output_paletted_inline(const Sprite::ResolvedSele
                     mask_ptr += 4;
                 }
             } else {
-                pixel = sprite_lookup_rgb(core_job_ws, ps_job_ws, ps_ws,
+                pixel = sprite_lookup_rgb(ps_job_ws, ps_ws,
                                           pixval, table, palette);
             }
 
@@ -707,9 +577,10 @@ static _kernel_oserror *sprite_output_paletted_inline(const Sprite::ResolvedSele
     return sprite_inline_end(ps_ws);
 }
 
-static _kernel_oserror *sprite_mask_commonoutput(const Sprite::Selector& spriteIn,
-                                                 const Sprite::Info& spriteInfo,
-                                                 CoreGlobalWorkspace *core_ws)
+_kernel_oserror *sprite_mask_commonoutput(const Sprite::Selector& spriteIn,
+                                          const Sprite::Info& spriteInfo,
+                                          const Size& clip,
+                                          CoreGlobalWorkspace *core_ws)
 {
     PDriverPDFJobWorkspace *ps_job_ws = (PDriverPDFJobWorkspace *)core_ws->currentws;
     PDriverPDFGlobalWorkspace *ps_ws = (PDriverPDFGlobalWorkspace *)core_ws;
@@ -812,6 +683,7 @@ static _kernel_oserror *sprite_mask_commonoutput(const Sprite::Selector& spriteI
 
 _kernel_oserror *sprite_commonoutput(const Sprite::Selector& spriteIn,
                                      const Sprite::Info& spriteInfo,
+                                     const Size& clip,
                                      const ColourTransBlock* table,
                                      const Sprite::Palette* palette,
                                      uint32_t mask_flag,
@@ -848,11 +720,10 @@ _kernel_oserror *sprite_commonoutput(const Sprite::Selector& spriteIn,
 }
 
 _kernel_oserror *sprite_put(const Sprite::Selector& sprite,
-                            int32_t x,
-                            int32_t y,
+                            OSUnitCoords coords,
                             uint32_t gcol_action,
                             const int32_t *scale,
-                            const ColourTransBlock *table,
+                            const ColourTransBlock* table,
                             CoreGlobalWorkspace *core_ws)
 {
     CoreJobWorkspace *core_job_ws = core_ws->currentws;
@@ -886,19 +757,19 @@ _kernel_oserror *sprite_put(const Sprite::Selector& sprite,
     if ((err = output_gsave(ps_job_ws, ps_ws)) != nullptr)
         goto sprite_put_cleanup;
 
-    if ((err = sprite_translateby(x, y, ps_ws)) != nullptr)
+    if ((err = sprite_translateby(coords.x, coords.y, ps_ws)) != nullptr)
         goto sprite_put_cleanup;
 
     action = gcol_action & 0xF;
     scale_factors = scale;
 
-    if ((err = spriteInfo.get(sprite)) != nullptr)
-        goto sprite_put_cleanup;
-
     // Check whether the user has asked to use the sprite's palette, rather
     // than the translation table.  Adjust if so.
     // https://www.riscosopen.org/wiki/documentation/show/OS_SpriteOp%20Scaled%2FTransformed%20Plot%20Flags
     if ((err = sprite_checkR5bit4(sprite, gcol_action, palette)) != nullptr)
+        goto sprite_put_cleanup;
+
+    if ((err = spriteInfo.get(sprite)) != nullptr)
         goto sprite_put_cleanup;
 
     if (spriteInfo.width() == 0 || spriteInfo.height() == 0) {
@@ -976,7 +847,7 @@ _kernel_oserror *sprite_put(const Sprite::Selector& sprite,
             goto sprite_put_cleanup;
     }
 
-    if ((err = sprite_commonoutput(sprite, spriteInfo,
+    if ((err = sprite_commonoutput(sprite, spriteInfo, spriteInfo.size(),
                                    table, palette, action, 0,
                                    core_ws)) != nullptr)
     {
@@ -1084,7 +955,7 @@ _kernel_oserror *sprite_mask(const Sprite::Selector& sprite,
             goto sprite_mask_cleanup;
     }
 
-    err = sprite_mask_commonoutput(sprite, spriteInfo, core_ws);
+    err = sprite_mask_commonoutput(sprite, spriteInfo, spriteInfo.size(), core_ws);
     if (err) {
         goto sprite_mask_cleanup;
     }

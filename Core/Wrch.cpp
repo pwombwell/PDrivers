@@ -147,7 +147,7 @@ static _kernel_oserror *wrch_passdownchar(WrchContext *ctx, uint8_t ch) {
     // FIXME: NYI
 
     ctx->core_ws->passthrough = old_passthrough;
-    return err;
+    return nullptr; //err;
 }
 
 static _kernel_oserror *wrch_passdownstring(WrchContext *ctx,
@@ -207,7 +207,7 @@ static void wrch_lineback(CoreJobWorkspace *core_job_ws) {
 
 static _kernel_oserror *wrch_clearbox(WrchContext *ctx) {
     uint32_t rgb = 0;
-    if (!gcol_lookupbg(ctx->core_job_ws, 0u, &rgb)) {
+    if (!gcol_lookupbg(0u, &rgb, ctx->core_job_ws)) {
         return NULL;
     }
     _kernel_oserror *err = colour_setrealrgb(rgb, ctx->core_ws);
@@ -253,7 +253,7 @@ static _kernel_oserror *wrch_cannothandlevdu23(WrchContext *ctx) {
 
 static _kernel_oserror *wrch_delete(WrchContext *ctx) {
     uint32_t rgb = 0;
-    if (!gcol_lookupbg(ctx->core_job_ws, 0u, &rgb)) {
+    if (!gcol_lookupbg(0u, &rgb, ctx->core_job_ws)) {
         return NULL;
     }
 
@@ -673,7 +673,7 @@ static _kernel_oserror *wrch_plot(WrchContext *ctx) {
     }
 
     want_background = (colour_type == 3u);
-    if (!gcol_lookupfgorbg(ctx->core_job_ws, want_background, 0u, &rgb)) {
+    if (!gcol_lookupfgorbg(want_background, 0u, &rgb, ctx->core_job_ws)) {
         goto normal_return;
     }
 
@@ -924,7 +924,7 @@ _kernel_oserror *interceptwrch(CoreGlobalWorkspace *core_ws, uint8_t ch) {
 
     /* This is a text character. First set the correct colour. */
     uint32_t rgb = 0;
-    if (!gcol_lookupfg(core_job_ws, 0u, &rgb)) {
+    if (!gcol_lookupfg(0u, &rgb, core_job_ws)) {
         wrch_autoadvance(core_job_ws);
         return wrch_return(&ctx, NULL);
     }

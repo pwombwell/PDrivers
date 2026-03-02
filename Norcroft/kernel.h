@@ -23,9 +23,7 @@
 #ifndef __kernel_h
 #define __kernel_h
 
-#include <stddef.h>
-
-#if !defined(__size_t) && defined(CC_NORCROFT)
+#ifndef __size_t
 #  define __size_t 1
    typedef unsigned int size_t;   /* from <stddef.h> */
 #endif

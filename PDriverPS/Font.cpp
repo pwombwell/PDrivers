@@ -165,7 +165,7 @@ static uint32_t font_getfgrgb(const CoreJobWorkspace *core_job_ws,
     }
 
     uint32_t gcol = ps_job_ws->fgfontgcol + ps_job_ws->fgfontoff;
-    return gcol_lookup(core_job_ws, gcol << 8);
+    return gcol_lookup(gcol << 8, core_job_ws);
 }
 
 static uint32_t font_getbgrgb(const CoreJobWorkspace *core_job_ws,
@@ -176,7 +176,7 @@ static uint32_t font_getbgrgb(const CoreJobWorkspace *core_job_ws,
     }
 
     uint32_t gcol = ps_job_ws->bgfontgcol;
-    return gcol_lookup(core_job_ws, gcol << 8);
+    return gcol_lookup(gcol << 8, core_job_ws);
 }
 
 /* Subroutine to print a chunk of rubout box. */

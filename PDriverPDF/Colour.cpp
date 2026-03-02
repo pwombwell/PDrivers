@@ -6,16 +6,7 @@
 #define PDRIVERPDF_PRIVATE_NO_COMPAT_MACROS
 #include "PDriverPDF/Private.h"
 
-uint8_t colour_rgbtogrey(uint32_t bbGGRR00) {
-    uint32_t green = (bbGGRR00 >> 16) & 0xFF;
-    uint32_t red = (bbGGRR00 >> 8) & 0xFF;
-    uint32_t blue = (bbGGRR00 >> 24) & 0xFF;
-
-    uint32_t x = 77u * red + 150u * green + 28u * blue;
-    x += 0x7F;
-    x = x + (x << 8) + 0x100;
-    return (uint8_t)((x >> 16) & 0xFF);
-}
+#include "Core/ColourUtils.h"
 
 static _kernel_oserror *pdf_output_rgb_component(PDriverPDFGlobalWorkspace *ps_ws,
                                                 uint8_t value) {
@@ -122,7 +113,7 @@ _kernel_oserror *colour_setrealrgb(uint32_t bbGGRR00, CoreGlobalWorkspace *core_
     }
 
     if ((core_job_ws->info_features & 1u) == 0u) {
-        uint8_t grey = colour_rgbtogrey(bbGGRR00);
+        uint8_t grey = ColourUtils_rgbtogrey(bbGGRR00);
         if (*colptr == (uint32_t)grey) {
             return NULL;
         }
@@ -152,7 +143,7 @@ _kernel_oserror *colour_ensure(CoreGlobalWorkspace *core_ws) {
     }
 
     if ((core_job_ws->info.features & 1u) == 0u) {
-        uint8_t grey = colour_rgbtogrey(rgb);
+        uint8_t grey = ColourUtils_rgbtogrey(rgb);
         if (*colptr == (uint32_t)grey) {
             return NULL;
         }
@@ -177,7 +168,7 @@ uint8_t colour_rgbtopixval(uint32_t bbGGRR00, CoreGlobalWorkspace *core_ws) {
     CoreJobWorkspace *core_job_ws = core_ws->currentws;
     PDriverPDFJobWorkspace *ps_job_ws = (PDriverPDFJobWorkspace *)core_job_ws;
     if ((core_job_ws->info.features & 1u) == 0u) {
-        return colour_rgbtogrey(bbGGRR00);
+        return ColourUtils_rgbtogrey(bbGGRR00);
     }
 
     bbGGRR00 &= ~0xFFu;

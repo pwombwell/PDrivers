@@ -53,6 +53,7 @@ typedef struct PDriverPSGlobalWorkspace : public PDriverVWorkspace
     uint8_t expansionbuffer[256];
 
     /* Temporary workspace (overlaid for sprites, JPEGs, fonts, VDU 5). */
+    // Should be a union!
     uint8_t globaltempws[PSDRIVERPS_GLOBALTEMPWS_SIZE];
 
     /* Global setting of whether to add CTRL-D to end of output. */
@@ -69,7 +70,7 @@ typedef struct PDriverPSGlobalWorkspace : public PDriverVWorkspace
     uint8_t a85linebuffer[93];
 
 #if Medusa
-    uint32_t spritemskaddress;
+    Sprite::Header* spritemskaddress;
 #endif
 
     /* Temporary sprite area. */

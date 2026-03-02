@@ -82,7 +82,7 @@ static _kernel_oserror *intdraw_fill(CoreGlobalWorkspace *core_ws,
 #endif
     {
         uint32_t rgb = 0;
-        if (!gcol_lookupfg(core_job_ws, disabled_vdu, &rgb)) {
+        if (!gcol_lookupfg(disabled_vdu, &rgb, core_job_ws)) {
             err = NULL;
             goto cleanup;
         }
@@ -173,7 +173,7 @@ static _kernel_oserror *intdraw_stroke(CoreGlobalWorkspace *core_ws,
 #endif
     {
         uint32_t rgb = 0;
-        if (!gcol_lookupfg(core_job_ws, disabled_vdu, &rgb)) {
+        if (!gcol_lookupfg(disabled_vdu, &rgb, core_job_ws)) {
             err = NULL;
             goto cleanup;
         }

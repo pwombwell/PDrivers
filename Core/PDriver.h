@@ -3,6 +3,7 @@
 #include "Config.h"
 
 #include <stddef.h>
+#include <stdint.h>
 
 // Represents the PDriver_SetInfo registers.
 struct PDriverInfo {
@@ -85,4 +86,15 @@ struct PDriverPageSize {
     uint32_t bottomY;
     uint32_t rightX;
     uint32_t topY;
+};
+
+// Usually relative to the bottom left of the current rectangle.
+// 180dpi. 
+struct OSUnitCoords {
+    uint32_t x, y;
+};
+
+struct Scaling {
+    int32_t magX, magY;
+    int32_t divX, divY;
 };
