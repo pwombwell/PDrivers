@@ -34,7 +34,7 @@ This means project headers go before C/C++ system headers.
 
 ## Declaration Formatting (strict)
 - Pointer star and reference ampersand stick to the type, not the name.
-- Write `_kernel_oserror* empty();` not `_kernel_oserror *empty();`
+- Write `Header* header();` not `Header *header();`
 - Write `Type* ptr;` not `Type *ptr;`
 - Write `const char* s;` not `const char *s;`
 
