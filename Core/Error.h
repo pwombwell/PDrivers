@@ -1,8 +1,6 @@
 #ifndef CORE_ERROR_H
 #define CORE_ERROR_H
 
-#include "kernel.h"
-
 /* Error handling routines. */
 
 class CoreGlobalWorkspace;

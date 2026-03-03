@@ -1,3 +1,5 @@
+#include "kernel.h"
+
 #include "Core/PDriver.h"
 #include "MiscOp.h"
 

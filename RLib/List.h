@@ -1,7 +1,5 @@
 #pragma once
 
-#include "kernel.h"
-
 #include "Core/OS.h"
 
 template <typename T>

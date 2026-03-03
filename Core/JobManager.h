@@ -3,8 +3,6 @@
 
 #include <stdint.h>
 
-#include "kernel.h"
-
 /* Job management routines. */
 
 class CoreGlobalWorkspace;

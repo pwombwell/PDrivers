@@ -1,13 +1,10 @@
 #ifndef PDRIVERPS_PRIVATE_H
 #define PDRIVERPS_PRIVATE_H
 
-#include <stdint.h>
-
-#include "kernel.h"
-#include "PDriverPS/GlobalWS.h"
-#include "PDriverPS/JobWS.h"
-
 /* Private subroutines only needed for the PostScript printer driver. */
+
+class PDriverPSGlobalWorkspace;
+class PDriverPSJobWorkspace;
 
 /* Output a string of printable characters as a PostScript string, taking care:
  *   (a) not to produce lines of more than 72 characters.

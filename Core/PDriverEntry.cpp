@@ -1,3 +1,5 @@
+#include "cmhg.h"
+
 #include "PDriver.h"
 #include "PDriverEntry.h"
 
@@ -660,7 +662,7 @@ _kernel_oserror *PDriver_SetInfo_Handler(int number, _kernel_swi_regs *regs, voi
     CoreGlobalWorkspace *core_ws = (CoreGlobalWorkspace *)pw;
     _kernel_oserror *err;
 
-    if ((err = configure_vetinfo(regs)) != NULL)
+    if ((err = configure_vetinfo(&regs->r[0])) != NULL)
         return err;
 
     // Only allow colour/monochrome bit modification
@@ -1139,7 +1141,7 @@ _kernel_oserror *PDriver_MiscOp(_kernel_swi_regs *regs, void *pw) {
 
     uint32_t reason = regs->r[0];
     if ((reason & TopBit) != 0u) {
-        return miscop_decode(reason, core_ws, regs);
+        return miscop_decode(reason, core_ws, &regs->r[0]);
     }
 
     _kernel_oserror *err = NULL;

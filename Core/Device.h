@@ -3,8 +3,6 @@
 
 #include "OS.h"
 
-#include "kernel.h"
-
 struct ColourTransBlock;
 class CoreGlobalWorkspace;
 class CoreJobWorkspace;
@@ -21,7 +19,7 @@ _kernel_oserror *configure_init(CoreGlobalWorkspace *core_ws);
 void configure_finalise(CoreGlobalWorkspace *core_ws);
 
 /* configure_vetinfo: vet parameters passed to PDriver_SetInfo (r1..r7). */
-_kernel_oserror *configure_vetinfo(_kernel_swi_regs* regs);
+_kernel_oserror *configure_vetinfo(int* regs);
 
 /* configure_makeerror:
  * Produce an error for PDriver_CheckFeatures (mask/value/features).
@@ -393,6 +391,6 @@ _kernel_oserror *picture_insert(const uint8_t *path,
  */
 _kernel_oserror *miscop_decode(uint32_t reason,
                               CoreGlobalWorkspace *core_ws,
-                              _kernel_swi_regs *args);
+                              int* args);
 
 #endif

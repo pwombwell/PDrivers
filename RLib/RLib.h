@@ -12,15 +12,6 @@ typedef struct {
 
 typedef _kernel_oserror Error;
 
-#if 0
-// A simple wrapper around _kernel_oserror so it can be forward-declared.
-struct Error {
-    Error(_kernel_oserror* e) : e(e) { }
-
-    _kernel_oserror* e;
-};
-#endif
-
 #if defined(__CC_NORCROFT)
 #define nullptr 0
 #ifndef INT64_MAX

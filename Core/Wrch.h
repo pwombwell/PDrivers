@@ -3,8 +3,6 @@
 
 #include <stdint.h>
 
-#include "kernel.h"
-
 class CoreGlobalWorkspace;
 
 /* The WrchV interception routine. */

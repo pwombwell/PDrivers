@@ -3,8 +3,6 @@
 
 /* PDriverPDF settings mirrored from PDriverPDF.s */
 
-#include "cmhg.h"
-
 #ifndef PrinterType
 #define PrinterType "PDF"
 #endif

@@ -1,8 +1,6 @@
 #ifndef PDRIVERPDF_COLOUR_H
 #define PDRIVERPDF_COLOUR_H
 
-#include <stdint.h>
-
 #include "Core/Device.h"
 
 /* Colour handling routines for the PostScript printer driver. */

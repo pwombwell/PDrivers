@@ -1,9 +1,6 @@
 #ifndef CORE_WORKSPACE_H
 #define CORE_WORKSPACE_H
 
-#include <stdint.h>
-
-#include "kernel.h"
 #include "PDriver.h"
 #include "Constants.h"
 #include "OS.h"
@@ -124,5 +121,8 @@ public:
 
     /* Printer-specific global workspace follows in memory. */
 };
+
+// Include from the implementation's directory.
+#include "GlobalWS.h"
 
 #endif

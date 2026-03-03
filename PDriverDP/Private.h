@@ -1,16 +1,9 @@
 #ifndef PDRIVERDP_PRIVATE_H
 #define PDRIVERDP_PRIVATE_H
 
-#include <stdint.h>
-
-#include "kernel.h"
-
-#include "PDriverDP/Constants.h"
-#include "PDriverDP/GlobalWS.h"
-#include "PDriverDP/JobWS.h"
-
 class CoreGlobalWorkspace;
 class CoreJobWorkspace;
+class PDriverDPJobWorkspace;
 
 /* Private helper routines for the bitmap (DP) printer driver. */
 

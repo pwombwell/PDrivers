@@ -1,12 +1,11 @@
 #include "Core/PDriver.h"
 #include "Colour.h"
 
-#include "PDriverPDF.h"
+#include "GlobalWS.h"
+#include "JobWS.h"
 #include "Private.h"
 
 #include "Core/ColourUtils.h"
-#include "Core/Job.h"
-#include "Core/Workspace.h"
 
 #include <stddef.h>
 

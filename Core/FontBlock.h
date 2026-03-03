@@ -1,10 +1,6 @@
 #ifndef CORE_FONTBLOCK_H
 #define CORE_FONTBLOCK_H
 
-#include <stdint.h>
-
-#include "kernel.h"
-
 class FontBlockList;
 
 /* MiscOp add-font block header.

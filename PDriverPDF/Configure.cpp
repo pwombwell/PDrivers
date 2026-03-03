@@ -141,7 +141,7 @@ _kernel_oserror *configure_setdriver(const CoreSetDriverArgs *args,
     return NULL;
 }
 
-_kernel_oserror *configure_vetinfo(_kernel_swi_regs* regs)
+_kernel_oserror *configure_vetinfo(int* regs)
 {
     // Nothing to vet.
     UNUSED(regs);

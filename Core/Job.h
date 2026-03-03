@@ -25,6 +25,9 @@ public:
         char textbuffer[textbufferlen];
     } errorbuffer;
 
+    // r11 actually points here, so 'errorbuffer' is a -ve offset.
+    // Increases reach, I suppose.
+
     uint32_t jobhandle;
     struct CoreJobWorkspace *joblink;
     uint32_t copiestodo;
@@ -114,5 +117,8 @@ public:
 
     /* Printer-specific job workspace follows in memory. */
 };
+
+// Include from the implementation's directory.
+#include "JobWS.h"
 
 #endif

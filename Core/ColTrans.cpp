@@ -1,3 +1,5 @@
+#include "kernel.h" // for XColourTrans_GenerateTable...
+
 #include "PDriver.h"
 #include "ColTrans.h"
 
@@ -7,6 +9,7 @@
 #include "MsgCode.h"
 #include "OS.h"
 #include "Workspace.h"
+
 
 /* Printer-specific helpers. */
 extern uint8_t colour_rgbtopixval(CoreGlobalWorkspace *core_ws,
@@ -20,6 +23,11 @@ extern _kernel_oserror *vdu5_flush(CoreGlobalWorkspace *core_ws);
 extern _kernel_oserror *font_absbg(uint32_t bbGGRR00, CoreGlobalWorkspace *core_ws);
 extern _kernel_oserror *font_absfg(uint32_t bbGGRR00, CoreGlobalWorkspace *core_ws);
 extern _kernel_oserror *font_coloffset(int32_t offset, CoreGlobalWorkspace *core_ws);
+
+
+extern _kernel_oserror *XColourTrans_GenerateTableGetSize(const _kernel_swi_regs& regs, size_t& size);
+extern _kernel_oserror *XColourTrans_GenerateTable(const _kernel_swi_regs& regs);
+
 
 /* SWI constants supplied by system headers or assembly. */
 extern const uint32_t PaletteV;
@@ -661,11 +669,13 @@ static const ColTransHandler intcolour_table[] = {
  * The ColourV interception routine.
  */
 _kernel_oserror *interceptcolour(CoreGlobalWorkspace *core_ws,
-                                _kernel_swi_regs& regs,
+                                int* r,
                                 int *pass_on) {
     if (pass_on) {
         *pass_on = 0;
     }
+
+    _kernel_swi_regs& regs = (_kernel_swi_regs&)r;
 
     /* Is this a ColourTrans call we're not interested in? */
     if ((core_ws->passthrough & passthrough_col) != 0u) {

@@ -1,7 +1,6 @@
 #ifndef CORE_COLTRANS_H
 #define CORE_COLTRANS_H
 
-#include "kernel.h"
 #include <new.h>
 
 class CoreGlobalWorkspace;
@@ -25,7 +24,7 @@ class CoreGlobalWorkspace;
  * pass_on is set non-zero if the call should be passed to the previous owner.
  */
 _kernel_oserror *interceptcolour(CoreGlobalWorkspace *core_ws,
-                                _kernel_swi_regs& regs,
+                                int* regs,
                                 int *pass_on);
 
 /* Deal with calling the PaletteV and then read palette. */

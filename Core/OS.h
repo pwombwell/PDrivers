@@ -1,8 +1,6 @@
 #ifndef CORE_OS_H
 #define CORE_OS_H
 
-#include "kernel.h"
-
 #include "RLib/OS.h"
 #include "RLib/OSSpriteOp.h"
 #include "RLib/ColourTrans.h"
@@ -115,9 +113,6 @@ _kernel_oserror *XMakePSFont_MakeFont(FontHandle handle, const char *font_name,
                                      uint32_t r2, uint32_t r3, uint32_t r4);
 _kernel_oserror *XPDriver_MiscOp(uint32_t reason, void *buffer, uint32_t *size_in_out,
                                 uint32_t *handle_in_out, uint32_t *flags_in_out);
-
-_kernel_oserror *XColourTrans_GenerateTableGetSize(const _kernel_swi_regs& regs, size_t& size);
-_kernel_oserror *XColourTrans_GenerateTable(const _kernel_swi_regs& regs);
 
 _kernel_oserror *XColourTrans_ReturnGCOLForMode(uint32_t *r0, uint32_t *r1, uint32_t *r2);
 _kernel_oserror *XColourTrans_InvalidateCache(void);

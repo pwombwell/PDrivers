@@ -8,8 +8,6 @@
  * for standalone use.
  */
 
-#include <kernel.h>
-
 #define UNUSED(X) (void)(X);
 
 #ifndef PrinterType

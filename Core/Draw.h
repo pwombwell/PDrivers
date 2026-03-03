@@ -3,8 +3,6 @@
 
 #include <stdint.h>
 
-#include "kernel.h"
-
 class CoreGlobalWorkspace;
 
 /* Constants from Hdr/Draw. */

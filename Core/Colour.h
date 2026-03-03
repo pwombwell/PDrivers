@@ -3,8 +3,6 @@
 
 #include <stdint.h>
 
-#include "kernel.h"
-
 class CoreJobWorkspace;
 
 /* Colour handling routines. */

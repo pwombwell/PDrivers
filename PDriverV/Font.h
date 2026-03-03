@@ -1,8 +1,5 @@
 #pragma once
 
-#include "Core/PDriver.h"
-#include "kernel.h"
-
 struct DeclaredFont {
     DeclaredFont* next;
     uint32_t flags;

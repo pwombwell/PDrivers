@@ -50,7 +50,7 @@ _kernel_oserror *OpenMessages(CoreGlobalWorkspace *core_ws)
 
 #if defined(PrivMessages)
     if (!core_ws->MessagesOpen)
-        XMessageTrans_OpenFile(&core_ws->MessagesBlock, PrivMessages))
+        XMessageTrans_OpenFile(&core_ws->MessagesBlock, PrivMessages);
 #endif
 
     return NULL;
@@ -77,7 +77,7 @@ void CloseMessages(CoreGlobalWorkspace *core_ws) {
 #if defined(PrivMessages)
     if (core_ws->MessagesOpen) {
         core_ws->MessagesOpen = false;
-        XMessageTrans_CloseFile(core_ws->MessagesBlock);
+        XMessageTrans_CloseFile(&core_ws->MessagesBlock);
     }
 #endif
 }
@@ -114,12 +114,12 @@ _kernel_oserror *LookupError(CoreGlobalWorkspace *core_ws,
     _kernel_oserror *result = (_kernel_oserror *)(uintptr_t)r0;
 
 #if defined(PrivMessages)
-    result->errnum == (int32_t)ErrorNumber_MessageTrans_TokenNotFound) {
+    if (result->errnum == (int32_t)ErrorNumber_MessageTrans_TokenNotFound) {
     r0 = (uint32_t)(uintptr_t)err_block;
-    r1 = (uint32_t)(uintptr_t)core_ws->MessagesBlock;
+    r1 = (uint32_t)(uintptr_t)&core_ws->MessagesBlock;
     err = XMessageTrans_ErrorLookup(&r0, &r1, &r2, &r3,
                                     &r4, &r5, &r6, &r7);
-    if (!err) {
+    if (!err)
         result = (_kernel_oserror *)(uintptr_t)r0;
     }
 #else
@@ -171,7 +171,7 @@ _kernel_oserror *LookupToken(CoreGlobalWorkspace *core_ws,
 
 #if defined(PrivMessages)
     if (err && err->errnum == ErrorNumber_MessageTrans_TokenNotFound) {
-        r1 = (uint32_t)(uintptr_t)core_ws->MessagesBlock;
+        r1 = (uint32_t)(uintptr_t)&core_ws->MessagesBlock;
         err = XMessageTrans_GSLookup(&r0, &r1, &r2, &r3,
                                      &r4, &r5, &r6, &r7);
     }

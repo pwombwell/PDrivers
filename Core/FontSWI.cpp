@@ -1,5 +1,4 @@
-#include <stddef.h>
-#include <string.h>
+#include "cmhg.h"
 
 #include "Core/Constants.h"
 #include "Core/Device.h"
@@ -9,6 +8,8 @@
 #include "Core/PDriver.h"
 #include "Core/OS.h"
 #include "Core/Workspace.h"
+
+#include <string.h>
 
 extern const _kernel_oserror ErrorBlock_PrintCantThisFontPaint;
 

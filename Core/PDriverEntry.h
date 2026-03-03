@@ -1,8 +1,6 @@
 #ifndef CORE_SWIS_H
 #define CORE_SWIS_H
 
-#include "kernel.h"
-
 // Maps to SWIs.s, but that would clash with swis.h.
 
 // SWI entry points (cmhg-style).

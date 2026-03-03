@@ -1,10 +1,6 @@
 #ifndef CORE_MSGCODE_H
 #define CORE_MSGCODE_H
 
-#include <stdint.h>
-
-#include "kernel.h"
-
 class CoreGlobalWorkspace;
 
 /* Internationalisation helpers (mirrors Core/MsgCode.s). */

@@ -104,10 +104,10 @@ void configure_finalise(CoreGlobalWorkspace *core_ws) {
     }
 }
 
-_kernel_oserror *configure_vetinfo(_kernel_swi_regs* regs)
+_kernel_oserror *configure_vetinfo(int* regs)
 {
 #if !Libra1
-    if (regs && ((uint32_t)regs->r[3] & 1u) != 0u) {
+    if (regs && (regs[3] & 1u) != 0u) {
         return LookupError(g_pdriverdp_core_ws, &ErrorBlock_PrintNoColour, title_string);
     }
 #else

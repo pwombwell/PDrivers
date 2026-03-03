@@ -2,6 +2,8 @@
 #include "Font.h"
 
 #include "Colour.h"
+#include "GlobalWS.h"
+#include "JobWS.h"
 #include "PDriverPDF.h"
 #include "Private.h"
 

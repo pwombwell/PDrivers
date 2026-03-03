@@ -1,8 +1,6 @@
 #ifndef CORE_VDU5_H
 #define CORE_VDU5_H
 
-#include "kernel.h"
-
 class CoreGlobalWorkspace;
 class CoreJobWorkspace;
 

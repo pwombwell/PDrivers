@@ -1,11 +1,8 @@
 #ifndef PDRIVERPDF_PRIVATE_H
 #define PDRIVERPDF_PRIVATE_H
 
-#include <stdint.h>
-
-#include "kernel.h"
-#include "PDriverPDF/GlobalWS.h"
-#include "PDriverPDF/JobWS.h"
+class PDriverPDFGlobalWorkspace;
+class PDriverPDFJobWorkspace;
 
 /* Private subroutines only needed for the PDF printer driver. */
 
