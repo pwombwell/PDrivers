@@ -1,8 +1,6 @@
 #ifndef CORE_OS_H
 #define CORE_OS_H
 
-#include <stddef.h>
-
 #include "kernel.h"
 
 #include "RLib/OS.h"

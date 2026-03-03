@@ -7,6 +7,7 @@
 #include "Core/Workspace.h"
 
 #include "PDriverV/Font.h"
+#include "PDriverPDF/Records.h"
 
 /* PDriverPDF.JobWS -> C */
 
@@ -110,9 +111,9 @@ typedef struct PDriverPDFJobWorkspace {
     int32_t pdf_page_right;
     int32_t pdf_page_top;
 
-    void *pdf_font_list;
+    PdfFontRecordList pdf_font_list;
     uint32_t pdf_font_next_resource_id;
-    void *pdf_image_list;
+    PdfImageRecordList pdf_image_list;
 
     /* Pixel values table (allocated on demand; must be last).
      * Norcroft C++ front-end does not accept flexible array members. */

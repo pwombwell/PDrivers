@@ -8,25 +8,10 @@
 #include "Constants.h"
 #include "OS.h"
 #include "FontBlock.h"
+#include "UserRectangle.h"
 
-/* s.Core.Workspace -> C
- * Layout mirrors Core/Workspace.s.
- */
 
 struct CoreJobWorkspace;
-struct UserRectangle;
-
-class UserRectangleList {
-public:
-    void init() { m_head = nullptr; }
-    UserRectangle* head() const { return m_head; }
-    void addTail(UserRectangle* rect);
-    _kernel_oserror* empty();
-
-private:
-    UserRectangle* m_head;
-};
-
 typedef struct CoreGlobalWorkspace {
     /* current print job handle/workspace and list head */
     FileHandle currenthandle;
@@ -102,7 +87,7 @@ typedef struct CoreGlobalWorkspace {
 
     /* Counting pass */
     uint32_t counting_pass;
-    struct UserRectangle *counting_nextrect;
+    UserRectangle *counting_nextrect;
 
     /* mjs fudge */
     uint8_t pdriver_dp_max_mem_buff[32];

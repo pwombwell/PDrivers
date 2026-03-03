@@ -1,0 +1,4 @@
+#ifndef HOSTCOMPAT_RLIB_RLIB_H
+#define HOSTCOMPAT_RLIB_RLIB_H
+
+#endif

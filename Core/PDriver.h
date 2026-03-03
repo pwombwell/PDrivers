@@ -1,4 +1,5 @@
-#pragma once
+#ifndef CORE_PDRIVER_H
+#define CORE_PDRIVER_H
 
 #include "Config.h"
 #include "OS.h"
@@ -101,3 +102,5 @@ struct Scaling {
     int32_t magX, magY;
     int32_t divX, divY;
 };
+
+#endif

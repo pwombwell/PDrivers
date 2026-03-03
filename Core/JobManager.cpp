@@ -5,6 +5,7 @@
 #include "Core/Constants.h"
 #include "Core/Device.h"
 #include "Core/OS.h"
+#include "UserRectangle.h"
 
 int findjob(CoreGlobalWorkspace *core_ws,
             uint32_t handle,

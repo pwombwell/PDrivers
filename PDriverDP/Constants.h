@@ -1,7 +1,7 @@
 #ifndef PDRIVERDP_CONSTANTS_H
 #define PDRIVERDP_CONSTANTS_H
 
-#include <stdint.h>
+#include "RLib/List.h"
 
 /* PDriverDP.Constants -> C */
 
@@ -13,14 +13,24 @@
 #define bufferpix_mask ((1u << bufferpix_l2size) - 1u)
 
 /* PDumper record layout (mirrors PDriverDP/Constants.s). */
-typedef struct PDumperRecord {
-    struct PDumperRecord *next;
+class PDumperRecord {
+    template <typename T>
+    friend class List;
+
+public:
+    PDumperRecord* next() const { return m_next; }
+
     uint32_t number;
     uint32_t version;
     void *workspace;
     void *branch_table;
     uint32_t branches;
     uint32_t striptypemask;
-} PDumperRecord;
+
+private:
+    PDumperRecord* m_next;
+};
+
+typedef List<PDumperRecord> PDumperRecordList;
 
 #endif

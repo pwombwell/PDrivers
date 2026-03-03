@@ -1,11 +1,10 @@
-#include "Core/ColTrans.h"
+#include "PDriver.h"
+#include "ColTrans.h"
 
-#include <stddef.h>
-
-#include "Core/Constants.h"
-#include "Core/Error.h"
-#include "Core/MsgCode.h"
-#include "Core/OS.h"
+#include "Constants.h"
+#include "Error.h"
+#include "MsgCode.h"
+#include "OS.h"
 
 /* Printer-specific helpers. */
 extern uint8_t colour_rgbtopixval(CoreGlobalWorkspace *core_ws,

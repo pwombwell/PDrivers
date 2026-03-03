@@ -1,19 +1,21 @@
-#include "Core/PDriverEntry.h"
+#include "PDriver.h"
+#include "PDriverEntry.h"
+
+#include "Colour.h"
+#include "Constants.h"
+#include "Device.h"
+#include "Error.h"
+#include "JobManager.h"
+#include "MsgCode.h"
+#include "PDriver.h"
+#include "Sprite.h"
+#include "OS.h"
+#include "UserRectangle.h"
+#include "Vdu5.h"
+#include "Wrch.h"
 
 #include <stddef.h>
 #include <string.h>
-
-#include "Core/Colour.h"
-#include "Core/Constants.h"
-#include "Core/Device.h"
-#include "Core/Error.h"
-#include "Core/JobManager.h"
-#include "Core/MsgCode.h"
-#include "Core/PDriver.h"
-#include "Core/Sprite.h"
-#include "Core/OS.h"
-#include "Core/Vdu5.h"
-#include "Core/Wrch.h"
 
 /* Error blocks from assembler. */
 extern const _kernel_oserror ErrorBlock_PrintNoSuchJob;
@@ -429,9 +431,9 @@ static _kernel_oserror *selectjob_common(_kernel_swi_regs *regs,
         if ((err = rma_claim(core_ws->globalInfo.nameLength, block)) != nullptr)
             goto selectjob_deallocateandpreviousjob;
 
-        new_job->info.printer = (char*)block;
-        new_job->info.printerName = new_job->info.printer;
-        strcpy(block, core_ws->globalInfo.printerName);
+        new_job->info.printer = block;
+        new_job->info.printerName = (const char *)block;
+        strcpy((char *)block, core_ws->globalInfo.printerName);
     }
 
     new_job->pageSize = core_ws->pageSize;
@@ -511,7 +513,7 @@ selectjob_deallocateandpreviousjob:
 
 selectjob_previousjob:
     core_ws->currenthandle = old_handle;
-    if (old_handle == nullptr) {
+    if (old_handle == 0u) {
         core_ws->currentws = nullptr;
     } else {
         core_ws->currentws = old_ws;
@@ -586,18 +588,18 @@ _kernel_oserror *PDriver_Info_Handler(int number, _kernel_swi_regs *regs, void *
         regs->r[1] = core_ws->globalInfo.pixelResX;
         regs->r[2] = core_ws->globalInfo.pixelResY;
         regs->r[3] = core_ws->globalInfo.features;
-        regs->r[4] = (uint32_t)core_ws->globalInfo.printerName;
+        regs->r[4] = (uint32_t)(uintptr_t)core_ws->globalInfo.printerName;
         regs->r[5] = core_ws->globalInfo.htoneResX;
         regs->r[6] = core_ws->globalInfo.htoneResY;
-        regs->r[7] = (uint32_t)core_ws->globalInfo.printer;
+        regs->r[7] = (uint32_t)(uintptr_t)core_ws->globalInfo.printer;
     } else {
         regs->r[1] = job_ws->info.pixelResX;
         regs->r[2] = job_ws->info.pixelResY;
         regs->r[3] = job_ws->info.features;
-        regs->r[4] = (uint32_t)job_ws->info.printerName;
+        regs->r[4] = (uint32_t)(uintptr_t)job_ws->info.printerName;
         regs->r[5] = job_ws->info.htoneResX;
         regs->r[6] = job_ws->info.htoneResY;
-        regs->r[7] = (uint32_t)job_ws->info.printer;
+        regs->r[7] = (uint32_t)(uintptr_t)job_ws->info.printer;
     }
 
     if (regs->r[4] == 0) {
@@ -668,7 +670,7 @@ _kernel_oserror *PDriver_SetInfo_Handler(int number, _kernel_swi_regs *regs, voi
     core_ws->globalInfo.pixelResY = regs->r[2];
     core_ws->globalInfo.htoneResX = regs->r[5];
     core_ws->globalInfo.htoneResY = regs->r[6];
-    core_ws->globalInfo.printer = (void *)regs->r[7];
+    core_ws->globalInfo.printer = (void *)(uintptr_t)regs->r[7];
 
     if (core_ws->globalInfo.printerName) {
         if ((err = rma_free(core_ws->globalInfo.printerName)) != nullptr)
@@ -680,7 +682,7 @@ _kernel_oserror *PDriver_SetInfo_Handler(int number, _kernel_swi_regs *regs, voi
     if (regs->r[4] == 0)
         return nullptr;
 
-    const char* r4 = (const char *)regs->r[4];
+    const char* r4 = (const char *)(uintptr_t)regs->r[4];
 
     core_ws->globalInfo.nameLength = strlen_ctrl(r4);
 
@@ -909,7 +911,6 @@ _kernel_oserror *PDriver_GiveRectangle(_kernel_swi_regs *regs, void *pw) {
         return makepersistenterror(core_ws, err);
 
     UserRectangle *rect = (UserRectangle *)block;
-    rect->nextrectangle = NULL;
 
     job_ws->rectlist.addTail(rect);
 

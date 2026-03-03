@@ -4,6 +4,7 @@
 #include <stdint.h>
 
 #include "Core/Workspace.h"
+#include "PDriverDP/Constants.h"
 
 /* PDriverDP.GlobalWS -> C */
 
@@ -38,7 +39,7 @@ typedef struct PDriverDPGlobalWorkspace {
     uint8_t pending_pdumper_command[256];
     uint32_t pending_info_flag;
     uint8_t pending_info_data[256];
-    uint32_t pdumper_list;
+    PDumperRecordList pdumper_list;
 } PDriverDPGlobalWorkspace;
 
 #endif

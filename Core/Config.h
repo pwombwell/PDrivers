@@ -1,5 +1,5 @@
-#ifndef CORE_PDRIVER_H
-#define CORE_PDRIVER_H
+#ifndef CORE_CONFIG_H
+#define CORE_CONFIG_H
 
 /* Core.PDriver -> C
  * This header captures the core assembly-time flags from Core/PDriver.s.

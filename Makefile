@@ -24,9 +24,9 @@ CFLAGS_COMMON ?=
 COMPILE_ONLY_FLAG ?= -c
 DEPFLAG ?= -M
 
-CPPFLAGS_PDF ?=
-CPPFLAGS_PS ?=
-CPPFLAGS_DP ?=
+CPPFLAGS_PDF ?= -IPDriverPDF
+CPPFLAGS_PS ?= -IPDriverPS
+CPPFLAGS_DP ?= -IPDriverDP
 CFLAGS_PDF ?=
 CFLAGS_PS ?=
 CFLAGS_DP ?=
@@ -45,7 +45,7 @@ DP_DEPS  := $(DP_OBJS:.o=.d)
 
 .DEFAULT_GOAL := pdf
 
-.PHONY: help pdf ps dp all clean check-cc
+.PHONY: help pdf ps dp all clean check-cc gxx-check check-gxx
 
 help:
 	@echo "Targets:"
@@ -53,6 +53,7 @@ help:
 	@echo "  ps    Compile Core + PDriverPS C++ sources"
 	@echo "  dp    Compile Core + PDriverDP C++ sources"
 	@echo "  all   Compile all three variants"
+	@echo "  gxx-check  Host g++ syntax/warning check (non-shipping)"
 	@echo "  clean Remove $(BUILD_DIR)"
 	@echo
 	@echo "Variables (override as needed):"
@@ -61,6 +62,8 @@ help:
 	@echo "  CPPFLAGS_COMMON=..."
 	@echo "  CFLAGS_COMMON=..."
 	@echo "  COMPILE_ONLY_FLAG=-c"
+	@echo "  GXX=g++"
+	@echo "  GXX_SRCS=\"Core/PDriverEntry.cpp ...\""
 
 pdf: check-cc $(PDF_OBJS)
 	@echo "Built PDriverPDF objects: $(words $(PDF_OBJS))"
@@ -72,6 +75,31 @@ dp: check-cc $(DP_OBJS)
 	@echo "Built PDriverDP objects: $(words $(DP_OBJS))"
 
 all: pdf ps dp
+
+GXX ?= g++
+GXX_BUILD_DIR ?= $(BUILD_DIR)/gxx
+GXX_COMPAT_INCLUDE ?= HostCompat/include
+GXX_SRCS ?= Core/PDriverEntry.cpp
+GXX_WARNINGS ?= -Wall -Wextra -Wpedantic -fdiagnostics-color=always
+GXX_STD ?= -std=c++17
+GXX_CPPFLAGS ?= -I$(GXX_COMPAT_INCLUDE) -I. -IPDriverPDF -DPrinterNumber=0 -DVersionNumber=400
+GXXFLAGS_COMMON ?= $(GXX_STD) $(GXX_WARNINGS) $(GXX_CPPFLAGS)
+
+GXX_OBJS := $(addprefix $(GXX_BUILD_DIR)/,$(GXX_SRCS:.cpp=.o))
+
+gxx-check: check-gxx $(GXX_OBJS)
+	@echo "Built host g++ check objects: $(words $(GXX_OBJS))"
+
+check-gxx:
+	@command -v "$(GXX)" >/dev/null 2>&1 || { \
+		echo "error: compiler '$(GXX)' not found in PATH"; \
+		exit 1; \
+	}
+
+$(GXX_BUILD_DIR)/%.o: %.cpp
+	@mkdir -p "$(@D)"
+	$(GXX) $(GXXFLAGS_COMMON) -fsyntax-only "$<"
+	@touch "$@"
 
 check-cc:
 	@command -v "$(CPP)" >/dev/null 2>&1 || { \

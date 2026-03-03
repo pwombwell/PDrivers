@@ -17,7 +17,7 @@
 #endif
 #endif
 
-typedef struct PDriverPSGlobalWorkspace : public PDriverVWorkspace
+struct PDriverPSGlobalWorkspace : public PDriverVWorkspace
 {
     /* Core global workspace is embedded at the start. */
     CoreGlobalWorkspace core;
@@ -108,6 +108,6 @@ typedef struct PDriverPSGlobalWorkspace : public PDriverVWorkspace
 
     /* Bounds for the position of each colour in current sprite chunk. */
     uint32_t colourbounds[0x101];
-} PDriverPSGlobalWorkspace;
+};
 
 #endif

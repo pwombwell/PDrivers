@@ -18,8 +18,8 @@ Do NOT use:
 - Local snake_case like `new_block` (unless matching legacy code nearby)
 
 ## Include Order (strict)
-- 1) `#include "PDriver.h"`
-- 2) This file’s own header
+- 1)  `#include "PDriver.h"` (if .cpp)
+- 2) This file’s own header (if .cpp)
 - 3) Other headers from this directory (no prefix), alphabetically
 - 4) Project headers, alphabetically (`Core`, `Utils`, `PDriverV`, ...)
 - 5) RLib headers, alphabetically
@@ -29,7 +29,7 @@ Do NOT use:
 This means project headers go before C/C++ system headers.
 
 ## Includes
-- Header files should include what they require that is non-standard; forward declarations are preferred where practical.
+- Header files should only include what they require; forward declarations are preferred where practical. They should assume stdint/stddef.h are already included as all (non-RLib) files includes PDriver.h and all RLib files include RLib.h.
 - `.cpp` files should follow the include order above so dependency gaps surface early.
 
 ## Declaration Formatting (strict)
@@ -44,9 +44,10 @@ Examples:
 - `const UserRectangle* rect`
 
 ## Braces
-- Function opening brace on next line.
+- Function opening brace on next line in the .cpp file.
+- Inline functions can have the opening brace on the same line, only if it's in the class declaration in the .h.
 - Class opening brace on the next line, unless it's simple with no inheritance.
-- `if/while/for` opening brace on same line.
+- `if/while/for` opening brace on same line (if not too complex)
 - Omit braces for single-line `if/while/for` bodies unless needed for clarity.
 
 ## Defensive Style

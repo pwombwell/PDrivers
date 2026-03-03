@@ -1,0 +1,15 @@
+build
+/*localtests
+.DS_Store
+
+/*.c
+/*.s
+/*.o
+/*bin
+
+# Xcode
+DerivedData
+xcshareddata
+xcuserdata
+project.xcworkspace
+project.pbxproj

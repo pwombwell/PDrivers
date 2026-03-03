@@ -47,7 +47,7 @@ _kernel_oserror *configure_init(CoreGlobalWorkspace *core_ws) {
 
     dp_ws->printer_pdumper_pointer = 0;
     dp_ws->printer_stringblocksize = 0;
-    dp_ws->pdumper_list = 0;
+    dp_ws->pdumper_list.init();
     dp_ws->pending_info_flag = 0;
     dp_ws->pending_pdumper_command[0] = 0;
     dp_ws->printer_pdumper_number = (uint32_t)-1;
@@ -95,13 +95,7 @@ void configure_finalise(CoreGlobalWorkspace *core_ws) {
         dp_ws->printer_stringblockptr = nullptr;
     }
 
-    PDumperRecord *pdumper = (PDumperRecord *)(uintptr_t)dp_ws->pdumper_list;
-    while (pdumper) {
-        PDumperRecord *next = pdumper->next;
-        (void)rma_free(pdumper);
-        pdumper = next;
-    }
-    dp_ws->pdumper_list = 0;
+    (void)dp_ws->pdumper_list.empty();
     if (g_pdriverdp_core_ws == core_ws) {
         g_pdriverdp_core_ws = NULL;
     }
@@ -273,12 +267,12 @@ _kernel_oserror *configure_setdriver(const CoreSetDriverArgs *args,
     }
 
     /* Look for the requested PDumper in the list. */
-    PDumperRecord *pdumper = (PDumperRecord *)(uintptr_t)dp_ws->pdumper_list;
+    PDumperRecord *pdumper = dp_ws->pdumper_list.head();
     while (pdumper) {
         if (pdumper->number == pdumper_number) {
             break;
         }
-        pdumper = pdumper->next;
+        pdumper = pdumper->next();
     }
 
     if (pdumper) {

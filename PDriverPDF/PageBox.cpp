@@ -176,7 +176,7 @@ _kernel_oserror *pagebox_setup(int32_t copies,
                                        &left, &bottom, &right, &top);
         pagebox_mergepointintopagebbox(0, rect->rectbox[1], rect,
                                        &left, &bottom, &right, &top);
-        rect = rect->nextrectangle;
+        rect = rect->next();
     }
 
     if (ps_job_ws->jobboundingbox[0] > left) {
@@ -218,7 +218,7 @@ _kernel_oserror *pagebox_nextbox(int32_t copies_in,
 
     UserRectangle *rect = ps_job_ws->currentrect;
     if (rect != NULL) {
-        ps_job_ws->currentrect = rect->nextrectangle;
+        ps_job_ws->currentrect = rect->next();
     }
 
     if (rect == NULL) {

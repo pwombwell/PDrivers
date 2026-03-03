@@ -41,12 +41,12 @@ static _kernel_oserror *miscop_addpdumper(CoreGlobalWorkspace *core_ws,
         return err;
     }
 
-    PDumperRecord *iter = (PDumperRecord *)(uintptr_t)dp_ws->pdumper_list;
+    PDumperRecord *iter = dp_ws->pdumper_list.head();
     while (iter) {
         if (iter->number == pdumper_number) {
             return LookupSingle(core_ws, &ErrorBlock_PDumperDuplicateModule);
         }
-        iter = iter->next;
+        iter = iter->next();
     }
 
     void *block;
@@ -63,8 +63,7 @@ static _kernel_oserror *miscop_addpdumper(CoreGlobalWorkspace *core_ws,
     pdumper->branches = branch_mask;
     pdumper->striptypemask = strip_mask;
 
-    pdumper->next = (PDumperRecord *)(uintptr_t)dp_ws->pdumper_list;
-    dp_ws->pdumper_list = (uint32_t)(uintptr_t)pdumper;
+    dp_ws->pdumper_list.addHead(pdumper);
 
     if (dp_ws->printer_pdumper_number == pdumper_number) {
         dp_ws->printer_pdumper_pointer = (uint32_t)(uintptr_t)pdumper;
@@ -103,27 +102,19 @@ static _kernel_oserror *miscop_removepdumper(CoreGlobalWorkspace *core_ws,
         job = job->joblink;
     }
 
-    PDumperRecord *prev = NULL;
-    PDumperRecord *iter = (PDumperRecord *)(uintptr_t)dp_ws->pdumper_list;
+    PDumperRecord *iter = dp_ws->pdumper_list.head();
     while (iter) {
         if (iter->number == pdumper_number) {
             break;
         }
-        prev = iter;
-        iter = iter->next;
+        iter = iter->next();
     }
 
     if (!iter) {
         return LookupSingle(core_ws, &ErrorBlock_PDumperUndeclared);
     }
 
-    if (prev) {
-        prev->next = iter->next;
-    } else {
-        dp_ws->pdumper_list = (uint32_t)(uintptr_t)iter->next;
-    }
-
-    _kernel_oserror *err = rma_free(iter);
+    _kernel_oserror *err = dp_ws->pdumper_list.remove(iter);
     if (err) {
         return err;
     }
@@ -142,13 +133,13 @@ static void miscop_getpdumperstriptypemask(CoreGlobalWorkspace *core_ws,
     PDriverDPGlobalWorkspace *dp_ws = (PDriverDPGlobalWorkspace *)core_ws;
     uint32_t pdumper_number = args->r[1];
 
-    PDumperRecord *iter = (PDumperRecord *)(uintptr_t)dp_ws->pdumper_list;
+    PDumperRecord *iter = dp_ws->pdumper_list.head();
     while (iter) {
         if (iter->number == pdumper_number) {
             args->r[0] = iter->striptypemask;
             return;
         }
-        iter = iter->next;
+        iter = iter->next();
     }
 }
 
