@@ -9,6 +9,14 @@ public:
 
 typedef unsigned char Action;
 
+// Scaling factors for plotting
+struct Factors {
+  int xmul;
+  int ymul;
+  int xdiv;
+  int ydiv;
+};
+
 enum Colour {
   Colour_Black        =           0
 };

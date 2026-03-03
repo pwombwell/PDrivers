@@ -11,8 +11,7 @@ typedef OS::Action Action;
 
 typedef Sprite::AreaValue Flags;
 
-struct SaveArea
-{
+struct SaveArea {
     uint32_t first[1]; // Query the OS to determine size. First entry should be zero.
 };
 
@@ -99,6 +98,19 @@ static Error* xreadPaletteSize(Flags flags, Sprite::Area const* area, Sprite::Id
 static Error* xreadSpriteInfo(Flags flags, Sprite::Area const* area, Sprite::Id id, 
                               int& width, int& height, bool& mask, OS::Mode& mode);
 
+// Plots mask scaled
+//
+// In:      r0 - flags
+//          r1 - area
+//          r2 - id
+//          r3 - x
+//          r4 - y
+//          r5 - factors
+//
+// Calls SWI OS_SpriteOp (0x2E) with R0 = 0x32
+
+Error* xplotMaskScaled(Flags flags, Sprite::Area const* area, Sprite::Id id, int x, int y, OS::Factors const* factors);
+
 // Switches output to sprite
 //
 // In:      r0 - flags
@@ -114,5 +126,21 @@ static Error* xreadSpriteInfo(Flags flags, Sprite::Area const* area, Sprite::Id 
 // Calls SWI OS_SpriteOp (0x2E) with R0 = 0x3C
 
 static Error* xswitchOutputToSprite(Flags flags, Sprite::Area const* area, Sprite::Id id, SaveArea* saveArea, int& context0, int& context1, int& context2, int& context3);
+
+// Switches output to mask
+//
+// In:      r0 - flags
+//          r1 - area
+//          r2 - id
+//          r3 - saveArea
+//
+// Out:     r0 - context0
+//          r1 - context1
+//          r2 - context2
+//          r3 - context3
+//
+// Calls SWI OS_SpriteOp (0x2E) with R0 = 0x3D
+
+Error* xswitchOutputToMask(Flags flags, Sprite::Area const* area, Sprite::Id id, SaveArea* saveArea, int& context0, int& context1, int& context2, int& context3);
 
 }; // namespace OS_SpriteOp

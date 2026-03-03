@@ -1,6 +1,16 @@
 // Do not include directly!
 // Included by OSSpriteOp.h
 
+typedef uint32_t VDUContext[4];
+// Restore output to previous location.
+//
+// In:      r0 - context[0]
+//          r1 - context[1]
+//          r2 - context[2]
+//          r3 - context[3]
+
+static Error* xrestoreOutput(const VDUContext context[4]);
+
 // Creates sprite
 //
 // In:      r0 - selector.flags()
@@ -72,6 +82,20 @@ static Error* xreadPaletteSize(const Sprite::Selector& selector, int& size, Spri
 static Error* xreadSpriteInfo(const Sprite::Selector& selector, 
                               int& width, int& height, bool& mask, OS::Mode& mode);
 
+                              // Plots mask scaled
+//
+// In:      r0 - selector.flags()
+//          r1 - selector.area()
+//          r2 - selector.id()
+//          r3 - x
+//          r4 - y
+//          r5 - factors
+//
+// Calls SWI OS_SpriteOp (0x2E) with R0 = 0x32
+
+static Error* xplotMaskScaled(const Sprite::Selector& selector,
+                              int x, int y, OS::Factors const* factors);
+
 // Switches output to sprite
 //
 // In:      r0 - selector.flags()
@@ -85,7 +109,25 @@ static Error* xreadSpriteInfo(const Sprite::Selector& selector,
 //          r3 - context[3]
 //
 // Calls SWI OS_SpriteOp (0x2E) with R0 = 0x3C
-typedef uint32_t VDUContext[4];
+
 static Error* xswitchOutputToSprite(const Sprite::Selector& selector,
                                     OSSpriteOp::SaveArea* saveArea,
                                     VDUContext& context);
+
+// Switches output to mask
+//
+// In:      r0 - selector.flags()
+//          r1 - selector.area()
+//          r2 - selector.id()
+//          r3 - saveArea
+//
+// Out:     r0 - context0
+//          r1 - context1
+//          r2 - context2
+//          r3 - context3
+//
+// Calls SWI OS_SpriteOp (0x2E) with R0 = 0x3D
+
+static Error* xswitchOutputToMask(const Sprite::Selector& selector,
+                                  SaveArea* saveArea,
+                                  VDUContext& context);

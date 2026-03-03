@@ -1160,8 +1160,8 @@ static _kernel_oserror *sprite_putchunk(const Sprite::Selector& sprite,
     int32_t left = right_edge - width_pixels;
     int32_t bottom = top_edge - height_pixels;
 
-    int32_t plot_x = -left - ps_job_ws->sourceclip_x;
-    int32_t plot_y = -bottom - ps_job_ws->sourceclip_y;
+    int32_t x = -left - ps_job_ws->sourceclip_x;
+    int32_t y = -bottom - ps_job_ws->sourceclip_y;
 
     _kernel_oserror *err;
 
@@ -1171,8 +1171,8 @@ static _kernel_oserror *sprite_putchunk(const Sprite::Selector& sprite,
     if ((err = XOS_ReadModeVariable(sprite_mode, VduExt_YEigFactor, yEigF)) != nullptr)
         return err;
 
-    plot_x <<= (int32_t)xEigF;
-    plot_y <<= (int32_t)yEigF;
+    x <<= (int32_t)xEigF;
+    y <<= (int32_t)yEigF;
 
     // FIXME: This really needs to be a union!
     uint8_t *base = ps_ws->globaltempws + spriteaddress;
@@ -1180,42 +1180,26 @@ static _kernel_oserror *sprite_putchunk(const Sprite::Selector& sprite,
 
     Sprite::Selector tmp(&ps_ws->sprarea.header, hdr);
 
-    OSSpriteOp::VDUContext context;
-    OSSpriteOp::xswitchOutputToSprite(tmp, nullptr, context);
-
     base = ps_ws->globaltempws + oldspritestate;
-    OSSpriteOp::VDUContext* olds = *(OSSpriteOp::VDUContext **)base;
-    *olds = context;
+    OSSpriteOp::VDUContext* context = *(OSSpriteOp::VDUContext **)base;
+    if ((err = OSSpriteOp::xswitchOutputToSprite(tmp, nullptr, *context)) != nullptr)
+        return err;
 
-    uint32_t put[8];
-    put[0] = (reason & ~0xFFu) | SpriteReason_PutSpriteUserCoords;
-    put[1] = (uint32_t)(uintptr_t)area;
-    put[2] = (reason & OSSpriteOp::Flags_Ptr) != 0u
-                 ? (uint32_t)(uintptr_t)id.toHeader()
-                 : (uint32_t)(uintptr_t)id.toName();
-    put[3] = (uint32_t)plot_x;
-    put[4] = (uint32_t)plot_y;
-    put[5] = 0;
-    put[6] = sprite_mode;
-    put[7] = (uint32_t)(uintptr_t)trans_table;
-    if ((err = XOS_SpriteOpB8(put)) != nullptr)
-        goto sprite_putchunk_restore;
+    if ((err = OSSpriteOp::xputSpriteUserCoords(sprite, x, y, 0)) != nullptr
+        return sprite_putchunk_restore;
 
     if (mask_flag != 0u) {
         uint32_t in8[8];
 
 #ifdef Medusa
-        in[0] = 0x200u + SpriteReason_SwitchOutputToSprite;
-        in[1] = (uint32_t)(uintptr_t)&ps_ws->sprarea;
-        in[2] = ps_ws->spritemskaddress;
-#else
-        in[0] = 0x200u + SpriteReason_SwitchOutputToMask;
-        in[1] = (uint32_t)(uintptr_t)ps_ws->sprarea;
-        in[2] = sprite_addr;
-#endif
-        in[3] = 0;
-        if ((err = XOS_SpriteOpB4(in, out)) != nullptr)
+        Sprite::Selector msk(&ps_ws->sprarea.header, ps_ws->spritemskaddress);
+
+        if ((err = OSSpriteOp::xswitchOutputToSprite(tmp, nullptr, context)) != nullptr)
             goto sprite_putchunk_restore;
+#else
+        if ((err = OSSpriteOp::xswitchOutputToSprite(tmp, nullptr, context)) != nullptr)
+            goto sprite_putchunk_restore;
+#endif
 
         if ((err = XOS_WriteI(16u)) != nullptr)
             goto sprite_putchunk_restore;
@@ -1226,27 +1210,12 @@ static _kernel_oserror *sprite_putchunk(const Sprite::Selector& sprite,
         if ((err = XOS_WriteI(128u)) != nullptr)
             goto sprite_putchunk_restore;
 
-        in8[0] = (reason & ~0xFFu) | SpriteReason_PlotMaskScaled;
-        in8[1] = (uint32_t)(uintptr_t)area;
-        in8[2] = (reason & OSSpriteOp::Flags_Ptr) != 0u
-                     ? (uint32_t)(uintptr_t)id.toHeader()
-                     : (uint32_t)(uintptr_t)id.toName();
-        in8[3] = plot_x;
-        in8[4] = plot_y;
-        in8[5] = 0;
-        in8[6] = 0;
-        in8[7] = (uint32_t)(uintptr_t)table;
-        if ((err = XOS_SpriteOpB8(in8)) != nullptr)
+        if ((err = OSSpriteOp::xplotMaskScaled(tmp, x, y, nullptr)) != nullptr)
             goto sprite_putchunk_restore;
     }
 
-sprite_putchunk_restore:
-    // FIXME: olds, in the global ws, should be in a union
-    out[0] = olds[0];
-    out[1] = olds[1];
-    out[2] = olds[2];
-    out[3] = olds[3];
-    _kernel_oserror *restore_err = XOS_SpriteOpB4(out, in);
+sprite_putchunk_restore
+    Error* restoreErr = OSSpriteOp::xrestoreOutput(*context);
     if (err)
         return err;
     if (restore_err)
