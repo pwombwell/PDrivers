@@ -1,6 +1,9 @@
 #pragma once
 
 #include "Config.h"
+#include "OS.h"
+
+#include "RLib/RLib.h"
 
 #include <stddef.h>
 #include <stdint.h>

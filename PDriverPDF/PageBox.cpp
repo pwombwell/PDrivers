@@ -78,7 +78,7 @@ static _kernel_oserror *pagebox_clearclips(PDriverPDFJobWorkspace *ps_job_ws,
  */
 static void pagebox_mergepointintopagebbox(int32_t x,
                                            int32_t y,
-                                           const CoreUserRectangle *rect,
+                                           const UserRectangle *rect,
                                            int32_t *left,
                                            int32_t *bottom,
                                            int32_t *right,
@@ -167,7 +167,7 @@ _kernel_oserror *pagebox_setup(int32_t copies,
     int32_t right = (int32_t)0x80000000u;
     int32_t top = (int32_t)0x80000000u;
 
-    const CoreUserRectangle *rect = core_job_ws->rectlist;
+    const UserRectangle *rect = core_job_ws->rectlist;
     while (rect != NULL) {
         pagebox_mergepointintopagebbox(0, 0, rect, &left, &bottom, &right, &top);
         pagebox_mergepointintopagebbox(rect->rectbox[0], 0, rect,
@@ -216,7 +216,7 @@ _kernel_oserror *pagebox_nextbox(int32_t copies_in,
     }
 #endif
 
-    CoreUserRectangle *rect = ps_job_ws->currentrect;
+    UserRectangle *rect = ps_job_ws->currentrect;
     if (rect != NULL) {
         ps_job_ws->currentrect = rect->nextrectangle;
     }

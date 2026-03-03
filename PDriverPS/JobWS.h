@@ -14,7 +14,7 @@ typedef struct PDriverPSJobWorkspace {
     /* Core job workspace is embedded at the start. */
     CoreJobWorkspace core;
 
-    CoreUserRectangle *currentrect;
+    UserRectangle *currentrect;
 
     /* Job level bounding box: left, bottom, right, top. */
     int32_t jobboundingbox[4];

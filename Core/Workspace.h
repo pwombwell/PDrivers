@@ -7,14 +7,14 @@
 #include "PDriver.h"
 #include "Constants.h"
 #include "OS.h"
+#include "FontBlock.h"
 
 /* s.Core.Workspace -> C
  * Layout mirrors Core/Workspace.s.
  */
 
-struct CoreFontBlockHeader;
 struct CoreJobWorkspace;
-struct CoreUserRectangle;
+struct UserRectangle;
 
 typedef struct CoreGlobalWorkspace {
     /* current print job handle/workspace and list head */
@@ -47,7 +47,7 @@ typedef struct CoreGlobalWorkspace {
     PDriverPageSize pageSize;
 
     /* Workspace used by PDriver_MiscOp to allocate records for fonts. */
-    struct CoreFontBlockHeader *fontlist;
+    FontBlockList fontlist;
 
     /* Font_Paint intercept workspace (keep groups adjacent, in order). */
     FontHandle fontpaint_initfont;
@@ -91,7 +91,7 @@ typedef struct CoreGlobalWorkspace {
 
     /* Counting pass */
     uint32_t counting_pass;
-    struct CoreUserRectangle *counting_nextrect;
+    struct UserRectangle *counting_nextrect;
 
     /* mjs fudge */
     uint8_t pdriver_dp_max_mem_buff[32];
@@ -144,7 +144,7 @@ typedef struct CoreJobWorkspace {
     uint32_t jobhandle;
     struct CoreJobWorkspace *joblink;
     uint32_t copiestodo;
-    struct CoreUserRectangle *rectlist;
+    struct UserRectangle *rectlist;
 
     uint32_t usersbg;
 
@@ -163,7 +163,7 @@ typedef struct CoreJobWorkspace {
     /* PDriver_PageSize. */
     PDriverPageSize pageSize;
 
-    struct CoreFontBlockHeader *jobfontlist;
+    FontBlockList jobfontlist;
 
     uint32_t numberofpages;
 
@@ -232,8 +232,8 @@ typedef struct CoreJobWorkspace {
 } CoreJobWorkspace;
 
 /* User-specified rectangle definition (R9-relative in assembler). */
-typedef struct CoreUserRectangle {
-    struct CoreUserRectangle *nextrectangle;
+typedef struct UserRectangle {
+    struct UserRectangle *nextrectangle;
     uint32_t rectangleid;
     uint32_t rectanglebg;
 
@@ -241,25 +241,6 @@ typedef struct CoreUserRectangle {
     int32_t rectbox[2];
     int32_t recttransform[4];
     int32_t rectbottomleft[2];
-} CoreUserRectangle;
-
-/* MiscOp add-font block header (followed by variable-length strings). */
-typedef struct CoreFontBlockHeader {
-    struct CoreFontBlockHeader *fontblock_next;
-    uint32_t fontblock_size;
-
-    // This is a copy of the data passed by the user, first is the flags
-    // followed by a pointer to the alien name within the block (for speedy
-    // lookup).  The RISC OS name is stored prior to the alien after the
-    // address of the alien block.
-
-    uint32_t fontblock_flags;
-    char* fontblock_alienname;
-
-    /* fontblock_namestart follows immediately in memory. */
-    char* nameStart() const { return (char*)this + sizeof(*this); }
-
-    char* alienstart() const { return fontblock_alienname; }
-} CoreFontBlockHeader;
+} UserRectangle;
 
 #endif

@@ -38,7 +38,7 @@ static _kernel_oserror *pagebox_insertfile_close(int32_t file_handle) {
  */
 static void pagebox_mergepointintopagebbox(int32_t x,
                                            int32_t y,
-                                           const CoreUserRectangle *rect,
+                                           const UserRectangle *rect,
                                            int32_t *left,
                                            int32_t *bottom,
                                            int32_t *right,
@@ -195,7 +195,7 @@ _kernel_oserror *pagebox_setup(int32_t copies,
     int32_t right = (int32_t)0x80000000u;
     int32_t top = (int32_t)0x80000000u;
 
-    const CoreUserRectangle *rect = core_job_ws->rectlist;
+    const UserRectangle *rect = core_job_ws->rectlist;
     while (rect != NULL) {
         pagebox_mergepointintopagebbox(0, 0, rect, &left, &bottom, &right, &top);
         pagebox_mergepointintopagebbox(rect->rectbox[0], 0, rect,
@@ -345,12 +345,12 @@ _kernel_oserror *pagebox_nextbox(int32_t copies_in,
     }
 #endif
 
-    CoreUserRectangle *rect = ps_job_ws->currentrect;
+    UserRectangle *rect = ps_job_ws->currentrect;
     if (rect != NULL) {
         ps_job_ws->currentrect = rect->nextrectangle;
     }
 
-    CoreUserRectangle *rectlist = core_job_ws->rectlist;
+    UserRectangle *rectlist = core_job_ws->rectlist;
 
     if (rect != rectlist) {
         _kernel_oserror *err = pagebox_setmaxbox(core_ws);
@@ -626,19 +626,18 @@ _kernel_oserror *pagebox_generateprologue(CoreGlobalWorkspace *core_ws) {
                     continue;
                 }
 
-                const CoreFontBlockHeader *block = core_job_ws->jobfontlist;
+                const FontBlock *block = core_job_ws->jobfontlist.head();
                 while (block != NULL) {
-                    if (block->fontblock_flags != PDriverMiscOp_PS_Font) {
-                        block = block->fontblock_next;
+                    if (block->flags() != PDriverMiscOp_PS_Font) {
+                        block = block->next();
                         continue;
                     }
 
-                    const char *block_name =
-                        (const char *)((const uint8_t *)block + sizeof(CoreFontBlockHeader));
+                    const char *block_name = block->riscos();
                     const char *block_name_ptr = block_name;
                     int loc_err = font_locatename(&block_name_ptr);
                     if (loc_err != 0) {
-                        block = block->fontblock_next;
+                        block = block->next();
                         continue;
                     }
 
@@ -646,7 +645,7 @@ _kernel_oserror *pagebox_generateprologue(CoreGlobalWorkspace *core_ws) {
                         (void)font_declare(listfont, 0, core_ws);
                         break;
                     }
-                    block = block->fontblock_next;
+                    block = block->next();
                 }
             }
             err = pagebox_generateprologue_newstyle(core_ws);

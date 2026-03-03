@@ -23,8 +23,8 @@ struct SharedMessages : MessageTransBlock {
 };
 
 // Note no constructors are called with rma_claim*().
-_kernel_oserror *rma_claim(size_t size, void*& block);
-_kernel_oserror *rma_free(const void* block);
+_kernel_oserror* rma_claim(size_t size, void*& block);
+_kernel_oserror* rma_free(const void* block);
 
 #if 0 // Norcroft's template matching isn't so great...
 // Allocate a single object of type T.

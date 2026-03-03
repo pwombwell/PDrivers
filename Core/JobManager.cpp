@@ -6,22 +6,6 @@
 #include "Core/Device.h"
 #include "Core/OS.h"
 
-static _kernel_oserror *remove_font_blocks(CoreFontBlockHeader **fontlist_ptr) {
-    CoreFontBlockHeader *block = fontlist_ptr ? *fontlist_ptr : NULL;
-    while (block) {
-        CoreFontBlockHeader *next = block->fontblock_next;
-        _kernel_oserror *err = rma_free(block);
-        if (err) {
-            return err;
-        }
-        block = next;
-    }
-    if (fontlist_ptr) {
-        *fontlist_ptr = NULL;
-    }
-    return NULL;
-}
-
 int findjob(CoreGlobalWorkspace *core_ws,
             uint32_t handle,
             CoreJobWorkspace **job_ws_out,
@@ -53,9 +37,9 @@ int findjob(CoreGlobalWorkspace *core_ws,
 }
 
 _kernel_oserror *clearrectangles(CoreJobWorkspace *job_ws) {
-    CoreUserRectangle *rect = job_ws->rectlist;
+    UserRectangle *rect = job_ws->rectlist;
     while (rect) {
-        CoreUserRectangle *next = rect->nextrectangle;
+        UserRectangle *next = rect->nextrectangle;
         _kernel_oserror *err = rma_free(rect);
         if (err) {
             return err;
@@ -83,7 +67,7 @@ _kernel_oserror *deletejob(CoreGlobalWorkspace *core_ws,
         return err;
     }
 
-    err = remove_font_blocks(&job_ws->jobfontlist);
+    err = job_ws->jobfontlist.empty();
     if (err) {
         return err;
     }

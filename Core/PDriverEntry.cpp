@@ -135,54 +135,14 @@ static void setscreenparams(uint32_t *params) {
 
 static _kernel_oserror *selectjob_copyfontlist(CoreGlobalWorkspace *core_ws,
                                               CoreJobWorkspace *job_ws) {
-    CoreFontBlockHeader *src = core_ws->fontlist;
-    CoreFontBlockHeader *new_head = NULL;
-
-    while (src) {
-        uint32_t size = src->fontblock_size;
-        void *block;
-        _kernel_oserror *err = rma_claim(size, block);
-        if (err) {
-            return err;
-        }
-
-        CoreFontBlockHeader *dst = (CoreFontBlockHeader *)block;
-        uint32_t alien_offset = (uint32_t)((uintptr_t)src->fontblock_alienname -
-                                           (uintptr_t)src);
-
-        dst->fontblock_next = new_head;
-        dst->fontblock_size = size;
-        dst->fontblock_flags = src->fontblock_flags;
-        dst->fontblock_alienname = (char *)dst + alien_offset;
-
-        uint32_t data_len = size - sizeof(CoreFontBlockHeader);
-        memcpy((uint8_t *)dst + sizeof(CoreFontBlockHeader),
-               (const uint8_t *)src + sizeof(CoreFontBlockHeader),
-               data_len);
-
-        new_head = dst;
-        src = src->fontblock_next;
-    }
-
-    job_ws->jobfontlist = new_head;
-    return NULL;
+    return core_ws->fontlist.copy(job_ws->jobfontlist);
 }
 
-static _kernel_oserror *miscop_removefontsR2(CoreFontBlockHeader **list_ptr) {
-    if (!list_ptr) {
+static _kernel_oserror *miscop_removefontsR2(FontBlockList *list) {
+    if (!list) {
         return NULL;
     }
-    CoreFontBlockHeader *block = *list_ptr;
-    while (block) {
-        CoreFontBlockHeader *next = block->fontblock_next;
-        _kernel_oserror *err = rma_free(block);
-        if (err) {
-            return err;
-        }
-        block = next;
-    }
-    *list_ptr = NULL;
-    return NULL;
+    return list->empty();
 }
 
 static _kernel_oserror *miscop_addfont(CoreGlobalWorkspace *core_ws,
@@ -190,76 +150,50 @@ static _kernel_oserror *miscop_addfont(CoreGlobalWorkspace *core_ws,
                                       const char *alien_name,
                                       uint32_t flags,
                                       uint32_t add_flags) {
-    CoreFontBlockHeader **list_ptr = NULL;
+    FontBlockList *list = NULL;
     if (core_ws->currenthandle != 0u) {
-        list_ptr = &core_ws->currentws->jobfontlist;
+        list = &core_ws->currentws->jobfontlist;
     } else {
-        list_ptr = &core_ws->fontlist;
+        list = &core_ws->fontlist;
     }
 
-    CoreFontBlockHeader **link = list_ptr;
-    CoreFontBlockHeader *block = *list_ptr;
+    FontBlock *block = list->head();
 
     while (block) {
-        const char *existing = block->nameStart();
+        const char *existing = block->riscos();
         if (compare_control_terminated(existing, riscos_name) == 0) {
             if ((add_flags & 1u) != 0u) {
-                CoreFontBlockHeader *next = block->fontblock_next;
-                _kernel_oserror *err = rma_free(block);
-                if (err)
-                    return err;
-
-                *link = next;
-                block = nullptr;
-                break;
+                return list->remove(block);
             }
             return LookupSingle(core_ws, &ErrorBlock_PrintNoDuplicates);
         }
-        link = &block->fontblock_next;
-        block = block->fontblock_next;
+        block = block->next();
+    }
+    FontBlock *newBlock = NULL;
+    _kernel_oserror *err = FontBlock::create(riscos_name, alien_name, flags, newBlock);
+    if (err) {
+        return err;
     }
 
-    uint32_t riscos_len = strlen_ctrl(riscos_name);
-    uint32_t alien_len = strlen_ctrl(alien_name);
-    uint32_t total = sizeof(CoreFontBlockHeader) + riscos_len + alien_len;
-
-    void *new_block;
-    _kernel_oserror *err = rma_claim(total, new_block);
-    if (err)
-        return err;
-
-    CoreFontBlockHeader* header = (CoreFontBlockHeader*)new_block;
-    header->fontblock_next = *list_ptr;
-    *list_ptr = header;
-
-    header->fontblock_size = total;
-    header->fontblock_flags = flags;
-
-    char* nameStart = header->nameStart();
-    copy_control_terminated(nameStart, riscos_name);
-
-    char* alien_start = header->nameStart() + riscos_len;
-    header->fontblock_alienname = alien_start;
-    copy_control_terminated(alien_start, alien_name);
-
-    return nullptr;
+    list->addHead(newBlock);
+    return NULL;
 }
 
 static _kernel_oserror *miscop_enumfonts(CoreGlobalWorkspace *core_ws,
                                         _kernel_swi_regs *regs) {
-    CoreFontBlockHeader *list = nullptr;
+    FontBlock *list = NULL;
     if (core_ws->currenthandle != 0u) {
-        list = core_ws->currentws->jobfontlist;
+        list = core_ws->currentws->jobfontlist.head();
     } else {
-        list = core_ws->fontlist;
+        list = core_ws->fontlist.head();
     }
 
     uint32_t handle = regs->r[3];
-    CoreFontBlockHeader *block = list;
+    FontBlock *block = list;
     uint32_t skip = handle;
 
     while (skip > 0u && block) {
-        block = block->fontblock_next;
+        block = block->next();
         skip--;
     }
     if (skip > 0u) {
@@ -277,7 +211,7 @@ static _kernel_oserror *miscop_enumfonts(CoreGlobalWorkspace *core_ws,
         while (block) {
             size += 12u;
             handle += 1u;
-            block = block->fontblock_next;
+            block = block->next();
         }
         regs->r[2] = size;
         regs->r[3] = 0;
@@ -285,18 +219,18 @@ static _kernel_oserror *miscop_enumfonts(CoreGlobalWorkspace *core_ws,
     }
 
     while (block && size >= 12u) {
-        char* riscos_ptr = block->nameStart();
-        char* alien_ptr = block->fontblock_alienname;
-        uint32_t flags = block->fontblock_flags;
+        const char *riscos_ptr = block->riscos();
+        const char *alien_ptr = block->alien();
+        uint32_t flags = block->flags();
 
-        ((uint32_t *)(void *)buffer)[0] = (int32_t)riscos_ptr;
-        ((uint32_t *)(void *)buffer)[1] = (int32_t)alien_ptr;
+        ((uint32_t *)(void *)buffer)[0] = (int32_t)(uintptr_t)riscos_ptr;
+        ((uint32_t *)(void *)buffer)[1] = (int32_t)(uintptr_t)alien_ptr;
         ((uint32_t *)(void *)buffer)[2] = flags;
 
         buffer += 12u;
         size -= 12u;
         handle += 1u;
-        block = block->fontblock_next;
+        block = block->next();
     }
 
     regs->r[1] = (uint32_t)(uintptr_t)buffer;
@@ -476,7 +410,7 @@ static _kernel_oserror *selectjob_common(_kernel_swi_regs *regs,
     new_job->rectlist = NULL;
     core_ws->printjoblist = new_job;
 
-    new_job->jobfontlist = NULL;
+    new_job->jobfontlist.init();
     new_job->illustrationjob = illustration;
 
     core_ws->currenthandle = new_handle;
@@ -971,13 +905,13 @@ _kernel_oserror *PDriver_GiveRectangle(_kernel_swi_regs *regs, void *pw) {
     }
 
     void *block;
-    if ((err = rma_claim(sizeof(CoreUserRectangle), block)) != nullptr)
+    if ((err = rma_claim(sizeof(UserRectangle), block)) != nullptr)
         return makepersistenterror(core_ws, err);
 
-    CoreUserRectangle *rect = (CoreUserRectangle *)block;
+    UserRectangle *rect = (UserRectangle *)block;
     rect->nextrectangle = NULL;
 
-    CoreUserRectangle **link = &job_ws->rectlist;
+    UserRectangle **link = &job_ws->rectlist;
     while (*link) {
         link = &(*link)->nextrectangle;
     }
