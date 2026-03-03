@@ -176,7 +176,7 @@ _kernel_oserror *managejob_init(int32_t handle,
     ps_job_ws->jobbaseclip = 0;
 
     /* Initialise the list of declared fonts to "no list". */
-    ps_job_ws->declaredfonts = nullptr;
+    ps_job_ws->declaredfonts.init();
 
     /* No PostScript prologue in PDF output. */
     ps_job_ws->sendprologue = 0;
@@ -231,18 +231,9 @@ _kernel_oserror *managejob_finalise(int32_t handle,
     }
 
     /* Now free the list of declared fonts. */
-    {
-        DeclaredFont* node = ps_job_ws->declaredfonts;
-        while (node != nullptr) {
-            DeclaredFont* next = node->next;
-            if ((err = rma_free(node)) != nullptr)
-                break;
-
-            node = next;
-        }
-        if (err)
-            return err;
-    }
+    err = ps_job_ws->declaredfonts.empty();
+    if (err)
+        return err;
     if (ps_job_ws->pdf_pages) {
         (void)rma_free(ps_job_ws->pdf_pages);
         ps_job_ws->pdf_pages = NULL;

@@ -37,18 +37,7 @@ int findjob(CoreGlobalWorkspace *core_ws,
 }
 
 _kernel_oserror *clearrectangles(CoreJobWorkspace *job_ws) {
-    UserRectangle *rect = job_ws->rectlist;
-    while (rect) {
-        UserRectangle *next = rect->nextrectangle;
-        _kernel_oserror *err = rma_free(rect);
-        if (err) {
-            return err;
-        }
-        rect = next;
-    }
-
-    job_ws->rectlist = NULL;
-    return NULL;
+    return job_ws->rectlist.empty();
 }
 
 _kernel_oserror *deletejob(CoreGlobalWorkspace *core_ws,

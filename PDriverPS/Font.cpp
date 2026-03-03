@@ -273,8 +273,8 @@ _kernel_oserror *font_declare(const char *name,
 #endif
 
     if (name == NULL) {
-        if (ps_job_ws->declaredfonts == nullptr) {
-            ps_job_ws->declaredfonts = nullptr;
+        if (ps_job_ws->declaredfonts.head() == nullptr) {
+            ps_job_ws->declaredfonts.init();
         }
 #if PSDebugFont
         _kernel_oserror *err = output_immstring("% End of declared fonts\n", ps_ws);
@@ -334,8 +334,7 @@ _kernel_oserror *font_declare(const char *name,
 #endif
 
     DeclaredFont *node = (DeclaredFont *)block;
-    node->next = ps_job_ws->declaredfonts;
-    ps_job_ws->declaredfonts = node;
+    ps_job_ws->declaredfonts.addHead(node);
     return NULL;
 }
 

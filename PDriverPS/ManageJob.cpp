@@ -192,7 +192,7 @@ _kernel_oserror *managejob_init(const char *title,
     ps_job_ws->currentcols[0] = 0xFFFFFFFFu;
 
     /* Initialise the list of declared fonts to "no list". */
-    ps_job_ws->declaredfonts = nullptr;
+    ps_job_ws->declaredfonts.init();
 
     /* Initialise the flag that says we should send a prologue out to TRUE. */
     ps_job_ws->sendprologue = 0xFFu;
@@ -417,7 +417,7 @@ _kernel_oserror *managejob_finalise(CoreJobWorkspace *job_ws,
     }
 
     /* Output the DocumentFonts stuff (if not verbose). */
-    if (ps_job_ws->declaredfonts != nullptr) {
+    if (ps_job_ws->declaredfonts.head() != nullptr) {
         err = managejob_outputfontcomment(0, ps_ws);
         if (err) {
             return err;
@@ -442,20 +442,9 @@ _kernel_oserror *managejob_finalise(CoreJobWorkspace *job_ws,
     }
 
     /* Now free the list of declared fonts. */
-    {
-        DeclaredFont *node = ps_job_ws->declaredfonts;
-        while (node != nullptr) {
-            DeclaredFont *next = node->next;
-            err = rma_free(node);
-            if (err) {
-                break;
-            }
-            node = next;
-        }
-        if (err) {
-            return err;
-        }
-    }
+    err = ps_job_ws->declaredfonts.empty();
+    if (err)
+        return err;
 
     /* Make sure output is flushed. */
     err = bput_flush(ps_ws);

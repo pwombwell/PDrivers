@@ -407,7 +407,7 @@ static _kernel_oserror *selectjob_common(_kernel_swi_regs *regs,
     new_job->jobhandle = new_handle;
     new_job->joblink = core_ws->printjoblist;
     new_job->copiestodo = 0;
-    new_job->rectlist = NULL;
+    new_job->rectlist.init();
     core_ws->printjoblist = new_job;
 
     new_job->jobfontlist.init();
@@ -911,11 +911,7 @@ _kernel_oserror *PDriver_GiveRectangle(_kernel_swi_regs *regs, void *pw) {
     UserRectangle *rect = (UserRectangle *)block;
     rect->nextrectangle = NULL;
 
-    UserRectangle **link = &job_ws->rectlist;
-    while (*link) {
-        link = &(*link)->nextrectangle;
-    }
-    *link = rect;
+    job_ws->rectlist.addTail(rect);
 
     rect->rectangleid = regs->r[0];
     rect->rectanglebg = regs->r[4];

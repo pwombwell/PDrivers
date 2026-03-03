@@ -16,6 +16,17 @@
 struct CoreJobWorkspace;
 struct UserRectangle;
 
+class UserRectangleList {
+public:
+    void init() { m_head = nullptr; }
+    UserRectangle* head() const { return m_head; }
+    void addTail(UserRectangle* rect);
+    _kernel_oserror* empty();
+
+private:
+    UserRectangle* m_head;
+};
+
 typedef struct CoreGlobalWorkspace {
     /* current print job handle/workspace and list head */
     FileHandle currenthandle;
@@ -144,7 +155,7 @@ typedef struct CoreJobWorkspace {
     uint32_t jobhandle;
     struct CoreJobWorkspace *joblink;
     uint32_t copiestodo;
-    struct UserRectangle *rectlist;
+    UserRectangleList rectlist;
 
     uint32_t usersbg;
 
@@ -230,17 +241,5 @@ typedef struct CoreJobWorkspace {
 
     /* Printer-specific job workspace follows in memory. */
 } CoreJobWorkspace;
-
-/* User-specified rectangle definition (R9-relative in assembler). */
-typedef struct UserRectangle {
-    struct UserRectangle *nextrectangle;
-    uint32_t rectangleid;
-    uint32_t rectanglebg;
-
-    int32_t rectoffset[2];
-    int32_t rectbox[2];
-    int32_t recttransform[4];
-    int32_t rectbottomleft[2];
-} UserRectangle;
 
 #endif

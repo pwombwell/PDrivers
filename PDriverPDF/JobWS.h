@@ -62,7 +62,7 @@ typedef struct PDriverPDFJobWorkspace {
 #endif
 
     /* Declared fonts list head. */
-    DeclaredFont* declaredfonts;
+    DeclaredFontList declaredfonts;
 
     /* Job flags. */
     uint8_t jobusectrld;

@@ -117,7 +117,7 @@ static _kernel_oserror *pagebox_generateprologue_newstyle(CoreGlobalWorkspace *c
         return err;
     }
 
-    DeclaredFont *node = ps_job_ws->declaredfonts;
+    DeclaredFont *node = ps_job_ws->declaredfonts.head();
     if (node != nullptr) {
         err = output_character('\n', ps_ws);
         if (err) {
@@ -151,7 +151,7 @@ static _kernel_oserror *pagebox_generateprologue_newstyle(CoreGlobalWorkspace *c
         node = node->next;
     }
 
-    if (ps_job_ws->declaredfonts != nullptr) {
+    if (ps_job_ws->declaredfonts.head() != nullptr) {
         err = output_immstring("end end\n", ps_ws);
         if (err) {
             return err;
@@ -188,14 +188,14 @@ _kernel_oserror *pagebox_setup(int32_t copies,
         }
     }
 
-    ps_job_ws->currentrect = core_job_ws->rectlist;
+    ps_job_ws->currentrect = core_job_ws->rectlist.head();
 
     int32_t left = 0x7FFFFFFF;
     int32_t bottom = 0x7FFFFFFF;
     int32_t right = (int32_t)0x80000000u;
     int32_t top = (int32_t)0x80000000u;
 
-    const UserRectangle *rect = core_job_ws->rectlist;
+    const UserRectangle *rect = core_job_ws->rectlist.head();
     while (rect != NULL) {
         pagebox_mergepointintopagebbox(0, 0, rect, &left, &bottom, &right, &top);
         pagebox_mergepointintopagebbox(rect->rectbox[0], 0, rect,
@@ -350,7 +350,7 @@ _kernel_oserror *pagebox_nextbox(int32_t copies_in,
         ps_job_ws->currentrect = rect->nextrectangle;
     }
 
-    UserRectangle *rectlist = core_job_ws->rectlist;
+    UserRectangle *rectlist = core_job_ws->rectlist.head();
 
     if (rect != rectlist) {
         _kernel_oserror *err = pagebox_setmaxbox(core_ws);
@@ -580,7 +580,7 @@ _kernel_oserror *pagebox_generateprologue(CoreGlobalWorkspace *core_ws) {
         }
     }
 
-    if ((int32_t)ps_job_ws->declaredfonts >= 0) {
+    if ((int32_t)ps_job_ws->declaredfonts.head() >= 0) {
         /* New style. */
         err = pagebox_generateprologue_newstyle(core_ws);
         if (err) {
@@ -607,7 +607,7 @@ _kernel_oserror *pagebox_generateprologue(CoreGlobalWorkspace *core_ws) {
 
             char buffer[48];
             int32_t list_context = 0;
-            ps_job_ws->declaredfonts = 0;
+            ps_job_ws->declaredfonts.init();
 
             for (;;) {
                 int32_t context = list_context;

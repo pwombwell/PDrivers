@@ -158,7 +158,7 @@ _kernel_oserror *pagebox_setup(int32_t copies,
     }
 #endif
 
-    ps_job_ws->currentrect = core_job_ws->rectlist;
+    ps_job_ws->currentrect = core_job_ws->rectlist.head();
     ps_job_ws->jobbaseclip = 0;
     ps_job_ws->jobclipped = 0;
 
@@ -167,7 +167,7 @@ _kernel_oserror *pagebox_setup(int32_t copies,
     int32_t right = (int32_t)0x80000000u;
     int32_t top = (int32_t)0x80000000u;
 
-    const UserRectangle *rect = core_job_ws->rectlist;
+    const UserRectangle *rect = core_job_ws->rectlist.head();
     while (rect != NULL) {
         pagebox_mergepointintopagebbox(0, 0, rect, &left, &bottom, &right, &top);
         pagebox_mergepointintopagebbox(rect->rectbox[0], 0, rect,
