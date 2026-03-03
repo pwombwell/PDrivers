@@ -1,11 +1,12 @@
+#include "PDriver.h"
 #include "Core/JobManager.h"
 
-#include <stddef.h>
-
-#include "Core/Constants.h"
-#include "Core/Device.h"
-#include "Core/OS.h"
+#include "Constants.h"
+#include "Device.h"
+#include "Job.h"
+#include "OS.h"
 #include "UserRectangle.h"
+#include "Workspace.h"
 
 int findjob(CoreGlobalWorkspace *core_ws,
             uint32_t handle,

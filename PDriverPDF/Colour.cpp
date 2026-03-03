@@ -1,12 +1,14 @@
-#include "PDriverPDF/Colour.h"
+#include "Core/PDriver.h"
+#include "Colour.h"
 
-#include <stddef.h>
-
-#include "PDriverPDF/PDriverPDF.h"
-#define PDRIVERPDF_PRIVATE_NO_COMPAT_MACROS
-#include "PDriverPDF/Private.h"
+#include "PDriverPDF.h"
+#include "Private.h"
 
 #include "Core/ColourUtils.h"
+#include "Core/Job.h"
+#include "Core/Workspace.h"
+
+#include <stddef.h>
 
 static _kernel_oserror *pdf_output_rgb_component(PDriverPDFGlobalWorkspace *ps_ws,
                                                 uint8_t value) {

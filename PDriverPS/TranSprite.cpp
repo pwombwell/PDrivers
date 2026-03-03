@@ -1,17 +1,21 @@
-#include "PDriverPS/Sprite.h"
+#include "Core/PDriver.h"
 
-#include <stddef.h>
+#include "GlobalWS.h"
+#include "JobWS.h"
+#include "PDriverPS.h"
+#include "Private.h"
+#include "Sprite.h"
 
 #include "Core/Constants.h"
-#include "Core/Sprite.h"
+#include "Core/Job.h"
 #include "Core/OS.h"
+#include "Core/Sprite.h"
+#include "Core/Workspace.h"
 #include "PDriverV/Sprite.h"
-#include "PDriverPS/GlobalWS.h"
-#include "PDriverPS/JobWS.h"
-#include "PDriverPS/PDriverPS.h"
-#include "PDriverPS/Private.h"
 
 #include "RLib/Geometry.h"
+
+#include <stddef.h>
 
 static _kernel_oserror *transsprite_output_parallelogram_scaling(uint32_t sprite_mode,
                                                                 uint32_t *log2bpc_out,

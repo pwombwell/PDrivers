@@ -1,12 +1,15 @@
-#include "PDriverPS/Colour.h"
+#include "Core/PDriver.h"
+#include "Colour.h"
 
-#include <stddef.h>
-
-#include "PDriverPS/PDriverPS.h"
+#include "PDriverPS.h"
 #define PDRIVERPS_PRIVATE_NO_COMPAT_MACROS
-#include "PDriverPS/Private.h"
+#include "Private.h"
 
 #include "Core/ColourUtils.h"
+#include "Core/Job.h"
+#include "Core/Workspace.h"
+
+#include <stddef.h>
 
 static _kernel_oserror *emit_grey(uint8_t grey,
                                   PDriverPSGlobalWorkspace *ps_ws)

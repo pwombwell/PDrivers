@@ -1,6 +1,9 @@
-#include "PDriverPS/MiscOp.h"
+#include "Core/PDriver.h"
+#include "MiscOp.h"
 
+#include "Core/Job.h"
 #include "Core/MsgCode.h"
+#include "Core/Workspace.h"
 
 /* Device-specific MiscOp handling for the PostScript printer driver.
  * All requests are unsupported, so return the standard bad MiscOp error.

@@ -1,9 +1,11 @@
-#include "Core/MsgCode.h"
+#include "PDriver.h"
+#include "MsgCode.h"
 
 #include <string.h>
 
-#include "Core/Constants.h"
-#include "Core/OS.h"
+#include "Constants.h"
+#include "OS.h"
+#include "Workspace.h"
 
 /* SWI/system constants. */
 extern const uint32_t Service_PDriverGetMessages;

@@ -1,12 +1,16 @@
-#include "PDriverPDF/PageBox.h"
+#include "Core/PDriver.h"
+#include "PageBox.h"
+
+#include "Colour.h"
+#include "PDriverPDF.h"
+#include "Plot.h"
+#include "Private.h"
+#include "Vdu5.h"
+
+#include "Core/Job.h"
+#include "Core/Workspace.h"
 
 #include <stddef.h>
-
-#include "PDriverPDF/Colour.h"
-#include "PDriverPDF/PDriverPDF.h"
-#include "PDriverPDF/Plot.h"
-#include "PDriverPDF/Private.h"
-#include "PDriverPDF/Vdu5.h"
 
 /* Page control and box generation routines for the PDF printer driver. */
 

@@ -1,10 +1,14 @@
-#include "PDriverDP/MiscOp.h"
+#include "Core/PDriver.h"
+#include "MiscOp.h"
+
+#include "GlobalWS.h"
+#include "Private.h"
 
 #include "Core/Constants.h"
+#include "Core/Job.h"
 #include "Core/MsgCode.h"
 #include "Core/OS.h"
-#include "PDriverDP/GlobalWS.h"
-#include "PDriverDP/Private.h"
+#include "Core/Workspace.h"
 
 /* Error blocks from assembler. */
 extern const _kernel_oserror ErrorBlock_PrintBadMiscOp;

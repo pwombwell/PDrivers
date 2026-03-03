@@ -1,9 +1,13 @@
-#include "PDriverDP/Colour.h"
+#include "Core/PDriver.h"
+#include "Colour.h"
+
+#include "PDriverDP.h"
+#include "Private.h"
 
 #include "Core/Constants.h"
+#include "Core/Job.h"
 #include "Core/OS.h"
-#include "PDriverDP/PDriverDP.h"
-#include "PDriverDP/Private.h"
+#include "Core/Workspace.h"
 
 /* External sprite type constants (system headers / assembler). */
 extern const uint32_t SpriteType_New16bpp;
@@ -265,4 +269,3 @@ _kernel_oserror *colour_setrealrgb(int32_t handle,
     }
     return vdu_pair(core_ws, (word1 >> 16) & 0xFFFFu);
 }
-

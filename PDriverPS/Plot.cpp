@@ -1,11 +1,15 @@
-#include "PDriverPS/Plot.h"
+#include "Core/PDriver.h"
+#include "Plot.h"
+
+#include "Colour.h"
+#include "PDriverPS.h"
+#define PDRIVERPS_PRIVATE_NO_COMPAT_MACROS
+#include "Private.h"
+
+#include "Core/Job.h"
+#include "Core/Workspace.h"
 
 #include <stddef.h>
-
-#include "PDriverPS/PDriverPS.h"
-#define PDRIVERPS_PRIVATE_NO_COMPAT_MACROS
-#include "PDriverPS/Private.h"
-#include "PDriverPS/Colour.h"
 
 static _kernel_oserror *plot_setup2points(int32_t handle,
                                          int32_t x2, int32_t y2,

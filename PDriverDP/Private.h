@@ -4,10 +4,13 @@
 #include <stdint.h>
 
 #include "kernel.h"
-#include "Core/Workspace.h"
+
 #include "PDriverDP/Constants.h"
 #include "PDriverDP/GlobalWS.h"
 #include "PDriverDP/JobWS.h"
+
+class CoreGlobalWorkspace;
+class CoreJobWorkspace;
 
 /* Private helper routines for the bitmap (DP) printer driver. */
 

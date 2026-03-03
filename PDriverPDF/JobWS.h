@@ -4,7 +4,8 @@
 #include <stdint.h>
 
 #include "PDriverPDF.h"
-#include "Core/Workspace.h"
+
+#include "Core/Job.h"
 
 #include "PDriverV/Font.h"
 #include "PDriverPDF/Records.h"

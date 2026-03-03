@@ -1,8 +1,13 @@
-#define PDRIVERPS_PRIVATE_NO_COMPAT_MACROS
-#include "PDriverPS/Private.h"
+#include "Core/PDriver.h"
 
-#include "PDriverPS/PDriverPS.h"
+#define PDRIVERPS_PRIVATE_NO_COMPAT_MACROS
+#include "Private.h"
+
+#include "PDriverPS.h"
+
+#include "Core/Job.h"
 #include "Core/OS.h"
+#include "Core/Workspace.h"
 
 #include <stddef.h>
 

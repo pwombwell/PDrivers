@@ -1,13 +1,16 @@
-#define PDRIVERPDF_PRIVATE_NO_COMPAT_MACROS
-#include "PDriverPDF/Private.h"
+#include "Core/PDriver.h"
+#include "Private.h"
 
-#include "PDriverPDF/PDriverPDF.h"
+#include "PDriverPDF.h"
+
+#include "Core/Job.h"
 #include "Core/OS.h"
+#include "Core/Workspace.h"
+
+#include "RLib/OS.h"
 
 #include <stddef.h>
 #include <string.h>
-
-#include "RLib/OS.h"
 
 /* External helpers (system headers ignored for now). */
 _kernel_oserror *pdriver_escape_error(void);

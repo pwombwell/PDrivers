@@ -1,13 +1,17 @@
+#include "Core/PDriver.h"
+
+#include "Colour.h"
+#include "PDriverPS.h"
+#define PDRIVERPS_PRIVATE_NO_COMPAT_MACROS
+#include "Private.h"
+
 #include "Core/Draw.h"
-
-#include <stddef.h>
-
+#include "Core/Job.h"
 #include "Core/MsgCode.h"
 #include "Core/OS.h"
-#include "PDriverPS/Colour.h"
-#include "PDriverPS/PDriverPS.h"
-#define PDRIVERPS_PRIVATE_NO_COMPAT_MACROS
-#include "PDriverPS/Private.h"
+#include "Core/Workspace.h"
+
+#include <stddef.h>
 
 /* Error blocks from assembler. */
 extern const _kernel_oserror ErrorBlock_BadPathElement;

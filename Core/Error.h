@@ -2,9 +2,10 @@
 #define CORE_ERROR_H
 
 #include "kernel.h"
-#include "Core/Workspace.h"
 
 /* Error handling routines. */
+
+class CoreGlobalWorkspace;
 
 /* Make an error persistent, normally adding a suffix. */
 _kernel_oserror *makepersistenterror(CoreGlobalWorkspace *core_ws,

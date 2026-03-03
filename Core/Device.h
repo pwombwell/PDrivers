@@ -1,13 +1,13 @@
 #ifndef CORE_DEVICE_H
 #define CORE_DEVICE_H
 
-#include <stdint.h>
+#include "OS.h"
 
 #include "kernel.h"
-#include "Core/Workspace.h"
-#include "Core/Vdu5.h"
 
 struct ColourTransBlock;
+class CoreGlobalWorkspace;
+class CoreJobWorkspace;
 
 /* Backend-agnostic printer device entry points (see Core/Device.s). */
 

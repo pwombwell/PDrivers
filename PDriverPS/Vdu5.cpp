@@ -1,12 +1,16 @@
-#include "PDriverPS/Vdu5.h"
+#include "Core/PDriver.h"
+#include "Vdu5.h"
 
-#include <string.h>
+#include "Colour.h"
+#include "PDriverPS.h"
+#include "Private.h"
 
 #include "Core/Constants.h"
+#include "Core/Job.h"
 #include "Core/OS.h"
-#include "PDriverPS/Colour.h"
-#include "PDriverPS/PDriverPS.h"
-#include "PDriverPS/Private.h"
+#include "Core/Workspace.h"
+
+#include <string.h>
 
 static uint8_t *vducharsdefined_bytes(PDriverPSJobWorkspace *ps_job_ws) {
     return (uint8_t *)ps_job_ws->vducharsdefined;

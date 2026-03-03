@@ -1,6 +1,9 @@
-#include "PDriverDP/Picture.h"
+#include "Core/PDriver.h"
+#include "Picture.h"
 
+#include "Core/Job.h"
 #include "Core/MsgCode.h"
+#include "Core/Workspace.h"
 
 /* Error block from assembler. */
 extern const _kernel_oserror ErrorBlock_PrintNoIncludedFiles;
@@ -33,4 +36,3 @@ _kernel_oserror *picture_insert(int32_t handle,
     }
     return (_kernel_oserror *)&ErrorBlock_PrintNoIncludedFiles;
 }
-

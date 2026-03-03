@@ -1,16 +1,19 @@
-#include "PDriverPDF/Font.h"
+#include "Core/PDriver.h"
+#include "Font.h"
+
+#include "Colour.h"
+#include "PDriverPDF.h"
+#include "Private.h"
+
+#include "Core/Colour.h"
+#include "Core/Constants.h"
+#include "Core/Job.h"
+#include "Core/OS.h"
+#include "Core/Workspace.h"
 
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>
-
-#include "Core/Colour.h"
-#include "Core/Constants.h"
-#include "Core/OS.h"
-#include "PDriverPDF/Colour.h"
-#include "PDriverPDF/PDriverPDF.h"
-#define PDRIVERPDF_PRIVATE_NO_COMPAT_MACROS
-#include "PDriverPDF/Private.h"
 
 /* Keep legacy PS logic excluded while PDF-native text path is enabled. */
 #define PDF_FONT_STUB 1

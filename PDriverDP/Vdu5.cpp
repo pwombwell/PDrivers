@@ -1,7 +1,11 @@
-#include "PDriverDP/Vdu5.h"
+#include "Core/PDriver.h"
+#include "Vdu5.h"
+
+#include "Private.h"
 
 #include "Core/Constants.h"
-#include "PDriverDP/Private.h"
+#include "Core/Job.h"
+#include "Core/Workspace.h"
 
 static const uint8_t set_text_width_string[] = {4, 23, 17, 7, 6};
 
@@ -105,4 +109,3 @@ void vdu5_changed(CoreGlobalWorkspace *core_ws, uint32_t code) {
     (void)core_ws;
     (void)code;
 }
-

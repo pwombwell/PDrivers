@@ -1,13 +1,16 @@
 #ifndef CORE_PDRIVER_H
 #define CORE_PDRIVER_H
 
+// These are at the top so all files can use uint32_t and size_t.
+#include <stddef.h>
+#include <stdint.h>
+
 #include "Config.h"
+#include "Constants.h"
 #include "OS.h"
 
 #include "RLib/RLib.h"
 
-#include <stddef.h>
-#include <stdint.h>
 
 // Represents the PDriver_SetInfo registers.
 struct PDriverInfo {

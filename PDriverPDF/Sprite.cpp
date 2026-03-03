@@ -10,8 +10,10 @@
 #include "Core/Colour.h"
 #include "Core/ColTrans.h"
 #include "Core/Constants.h"
-#include "Core/Sprite.h"
+#include "Core/Job.h"
 #include "Core/OS.h"
+#include "Core/Sprite.h"
+#include "Core/Workspace.h"
 
 #include <stddef.h>
 

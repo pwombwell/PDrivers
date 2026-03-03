@@ -1,17 +1,21 @@
-#include "PDriverDP/ManageJob.h"
+#include "Core/PDriver.h"
+#include "ManageJob.h"
 
-#include <stddef.h>
-#include <string.h>
+#include "GlobalWS.h"
+#include "JobWS.h"
+#include "PDriverDP.h"
+#include "Private.h"
 
 #include "Core/Constants.h"
 #include "Core/Error.h"
+#include "Core/Job.h"
 #include "Core/MsgCode.h"
-#include "Core/Sprite.h"
 #include "Core/OS.h"
-#include "PDriverDP/GlobalWS.h"
-#include "PDriverDP/JobWS.h"
-#include "PDriverDP/PDriverDP.h"
-#include "PDriverDP/Private.h"
+#include "Core/Sprite.h"
+#include "Core/Workspace.h"
+
+#include <stddef.h>
+#include <string.h>
 
 /* Error blocks from assembler. */
 extern const _kernel_oserror ErrorBlock_PDumperUndeclared;

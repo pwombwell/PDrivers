@@ -1,12 +1,15 @@
-#include "PDriverPDF/JPEG.h"
+#include "Core/PDriver.h"
+#include "JPEG.h"
 
-#include <stddef.h>
+#include "PDriverPDF.h"
+#include "Private.h"
 
 #include "Core/Constants.h"
+#include "Core/Job.h"
 #include "Core/OS.h"
-#include "PDriverPDF/PDriverPDF.h"
-#define PDRIVERPDF_PRIVATE_NO_COMPAT_MACROS
-#include "PDriverPDF/Private.h"
+#include "Core/Workspace.h"
+
+#include <stddef.h>
 
 static const uint32_t jpeg_deep_sp32 = 0x301680B5;
 static const char jpeg_spname[] = "jp";

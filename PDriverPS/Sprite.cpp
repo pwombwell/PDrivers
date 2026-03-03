@@ -1,19 +1,23 @@
-#include "PDriverPS/Sprite.h"
+#include "Core/PDriver.h"
+#include "Sprite.h"
 
-#include <stddef.h>
+#include "Colour.h"
+#include "GlobalWS.h"
+#include "JobWS.h"
+#include "PDriverPS.h"
+#include "Private.h"
 
 #include "Core/Colour.h"
 #include "Core/ColourUtils.h"
 #include "Core/ColTrans.h"
 #include "Core/Constants.h"
-#include "Core/Sprite.h"
-#include "PDriverV/Sprite.h"
+#include "Core/Job.h"
 #include "Core/OS.h"
-#include "PDriverPS/Colour.h"
-#include "PDriverPS/GlobalWS.h"
-#include "PDriverPS/JobWS.h"
-#include "PDriverPS/PDriverPS.h"
-#include "PDriverPS/Private.h"
+#include "Core/Sprite.h"
+#include "Core/Workspace.h"
+#include "PDriverV/Sprite.h"
+
+#include <stddef.h>
 
 #if Medusa
 extern const uint32_t SpriteType_New16bpp;

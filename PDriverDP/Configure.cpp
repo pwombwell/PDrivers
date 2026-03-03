@@ -1,13 +1,16 @@
-#include "PDriverDP/Configure.h"
+#include "Core/PDriver.h"
+#include "Configure.h"
+
+#include "GlobalWS.h"
+#include "PDriverDP.h"
+#include "Private.h"
+
+#include "Core/Job.h"
+#include "Core/MsgCode.h"
+#include "Core/OS.h"
+#include "Core/Workspace.h"
 
 #include <string.h>
-
-#include "Core/MsgCode.h"
-#include "Core/PDriver.h"
-#include "Core/OS.h"
-#include "PDriverDP/GlobalWS.h"
-#include "PDriverDP/PDriverDP.h"
-#include "PDriverDP/Private.h"
 
 /* Error blocks from assembler. */
 extern const _kernel_oserror ErrorBlock_PrintBadSetPrinter;

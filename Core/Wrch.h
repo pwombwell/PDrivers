@@ -4,7 +4,8 @@
 #include <stdint.h>
 
 #include "kernel.h"
-#include "Core/Workspace.h"
+
+class CoreGlobalWorkspace;
 
 /* The WrchV interception routine. */
 _kernel_oserror *interceptwrch(CoreGlobalWorkspace *core_ws, uint8_t ch);

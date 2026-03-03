@@ -3,8 +3,10 @@
 
 #include "Constants.h"
 #include "Error.h"
+#include "Job.h"
 #include "MsgCode.h"
 #include "OS.h"
+#include "Workspace.h"
 
 /* Printer-specific helpers. */
 extern uint8_t colour_rgbtopixval(CoreGlobalWorkspace *core_ws,

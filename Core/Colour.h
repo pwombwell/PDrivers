@@ -4,7 +4,8 @@
 #include <stdint.h>
 
 #include "kernel.h"
-#include "Core/Workspace.h"
+
+class CoreJobWorkspace;
 
 /* Colour handling routines. */
 

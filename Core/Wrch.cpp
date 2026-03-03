@@ -1,15 +1,18 @@
-#include "Core/Wrch.h"
+#include "PDriver.h"
+#include "Wrch.h"
 
 #include <string.h>
 
-#include "Core/Colour.h"
-#include "Core/Constants.h"
-#include "Core/Device.h"
-#include "Core/Error.h"
-#include "Core/MsgCode.h"
-#include "Core/Sprite.h"
-#include "Core/OS.h"
-#include "Core/Vdu5.h"
+#include "Colour.h"
+#include "Constants.h"
+#include "Device.h"
+#include "Error.h"
+#include "Job.h"
+#include "MsgCode.h"
+#include "Sprite.h"
+#include "OS.h"
+#include "Vdu5.h"
+#include "Workspace.h"
 
 #define ARRAY_SIZE(a) (sizeof(a) / sizeof((a)[0]))
 

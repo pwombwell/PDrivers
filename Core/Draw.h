@@ -4,7 +4,8 @@
 #include <stdint.h>
 
 #include "kernel.h"
-#include "Core/Workspace.h"
+
+class CoreGlobalWorkspace;
 
 /* Constants from Hdr/Draw. */
 #define Draw_LgScalingFactor 8u

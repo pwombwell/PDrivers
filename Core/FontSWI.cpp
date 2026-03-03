@@ -4,6 +4,7 @@
 #include "Core/Constants.h"
 #include "Core/Device.h"
 #include "Core/Error.h"
+#include "Core/Job.h"
 #include "Core/MsgCode.h"
 #include "Core/PDriver.h"
 #include "Core/OS.h"

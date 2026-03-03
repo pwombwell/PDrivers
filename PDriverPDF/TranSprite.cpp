@@ -1,16 +1,20 @@
-#include "PDriverPDF/Sprite.h"
+#include "Core/PDriver.h"
 
-#include <stddef.h>
+#include "GlobalWS.h"
+#include "JobWS.h"
+#include "PDriverPDF.h"
+#include "Private.h"
+#include "Sprite.h"
 
 #include "Core/Constants.h"
-#include "Core/Sprite.h"
+#include "Core/Job.h"
 #include "Core/OS.h"
-#include "PDriverPDF/GlobalWS.h"
-#include "PDriverPDF/JobWS.h"
-#include "PDriverPDF/PDriverPDF.h"
-#include "PDriverPDF/Private.h"
+#include "Core/Sprite.h"
+#include "Core/Workspace.h"
 
 #include "RLib/Geometry.h"
+
+#include <stddef.h>
 
 struct ColourTransBlock;
 

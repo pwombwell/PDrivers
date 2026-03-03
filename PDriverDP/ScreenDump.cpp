@@ -1,6 +1,9 @@
-#include "PDriverDP/ScreenDump.h"
+#include "Core/PDriver.h"
+#include "ScreenDump.h"
 
+#include "Core/Job.h"
 #include "Core/MsgCode.h"
+#include "Core/Workspace.h"
 
 /* Error block from assembler. */
 extern const _kernel_oserror ErrorBlock_PrintNoScreenDump;
@@ -16,4 +19,3 @@ _kernel_oserror *screendump_dump(int32_t handle) {
     }
     return (_kernel_oserror *)&ErrorBlock_PrintNoScreenDump;
 }
-

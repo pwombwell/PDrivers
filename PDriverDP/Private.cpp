@@ -1,12 +1,16 @@
-#include "PDriverDP/Private.h"
+#include "Core/PDriver.h"
+#include "Private.h"
 
-#include <string.h>
+#include "PDriverDP.h"
 
 #include "Core/Constants.h"
 #include "Core/Error.h"
+#include "Core/Job.h"
 #include "Core/MsgCode.h"
 #include "Core/OS.h"
-#include "PDriverDP/PDriverDP.h"
+#include "Core/Workspace.h"
+
+#include <string.h>
 
 /* External SWI constants (system headers / assembler). */
 extern const uint32_t SpriteReason_DeleteSprite;

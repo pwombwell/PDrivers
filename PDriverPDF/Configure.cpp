@@ -1,9 +1,12 @@
-#include "PDriverPDF/Configure.h"
-
-#include "Core/MsgCode.h"
 #include "Core/PDriver.h"
+#include "Configure.h"
+
+#include "GlobalWS.h"
+
+#include "Core/Job.h"
+#include "Core/MsgCode.h"
 #include "Core/OS.h"
-#include "PDriverPDF/GlobalWS.h"
+#include "Core/Workspace.h"
 
 #include <string.h>
 

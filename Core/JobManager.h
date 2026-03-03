@@ -4,9 +4,11 @@
 #include <stdint.h>
 
 #include "kernel.h"
-#include "Core/Workspace.h"
 
 /* Job management routines. */
+
+class CoreGlobalWorkspace;
+class CoreJobWorkspace;
 
 /* Find a job by file handle.
  * Returns nonzero if found. link_ptr_out receives the address of the link

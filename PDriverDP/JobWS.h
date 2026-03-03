@@ -5,7 +5,7 @@
 #include <stdint.h>
 
 #include "Core/ColTrans.h"
-#include "Core/Workspace.h"
+#include "Core/Job.h"
 
 /* PDriverDP.JobWS -> C */
 

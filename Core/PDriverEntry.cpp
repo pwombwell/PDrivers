@@ -5,6 +5,7 @@
 #include "Constants.h"
 #include "Device.h"
 #include "Error.h"
+#include "Job.h"
 #include "JobManager.h"
 #include "MsgCode.h"
 #include "PDriver.h"
@@ -12,6 +13,7 @@
 #include "OS.h"
 #include "UserRectangle.h"
 #include "Vdu5.h"
+#include "Workspace.h"
 #include "Wrch.h"
 
 #include <stddef.h>

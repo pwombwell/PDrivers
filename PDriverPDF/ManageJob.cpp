@@ -1,11 +1,15 @@
-#include "PDriverPDF/ManageJob.h"
+#include "Core/PDriver.h"
+#include "ManageJob.h"
+
+#include "PDriverPDF.h"
+#include "Private.h"
+
+#include "Core/Job.h"
+#include "Core/OS.h"
+#include "Core/Workspace.h"
 
 #include <stddef.h>
 #include <string.h>
-
-#include "PDriverPDF/PDriverPDF.h"
-#include "PDriverPDF/Private.h"
-#include "Core/OS.h"
 
 extern const uint32_t PDriverMiscOp_PS_DF;
 extern const uint32_t PDriverMiscOp_PS_DSF;

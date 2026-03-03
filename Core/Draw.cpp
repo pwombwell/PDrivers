@@ -1,10 +1,13 @@
+#include "PDriver.h"
 #include "Core/Draw.h"
 
-#include "Core/Colour.h"
-#include "Core/Constants.h"
-#include "Core/Device.h"
-#include "Core/Error.h"
-#include "Core/MsgCode.h"
+#include "Colour.h"
+#include "Constants.h"
+#include "Error.h"
+#include "Device.h"
+#include "Job.h"
+#include "MsgCode.h"
+#include "Workspace.h"
 
 #include <stdio.h>
 

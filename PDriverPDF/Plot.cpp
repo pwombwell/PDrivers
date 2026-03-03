@@ -1,11 +1,16 @@
+#include "Core/PDriver.h"
+#include "Plot.h"
+
+#include "Colour.h"
+#include "PDriverPDF.h"
+#include "Private.h"
+
 #include "Core/Device.h"
+#include "Core/Job.h"
+#include "Core/OS.h"
+#include "Core/Workspace.h"
 
 #include <stddef.h>
-
-#include "Core/OS.h"
-#include "PDriverPDF/PDriverPDF.h"
-#include "PDriverPDF/Private.h"
-#include "PDriverPDF/Colour.h"
 
 static inline int32_t pdf_units(int32_t value) {
     return value;

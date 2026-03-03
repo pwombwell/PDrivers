@@ -1,12 +1,16 @@
-#include "PDriverPS/ManageJob.h"
+#include "Core/PDriver.h"
+#include "ManageJob.h"
+
+#include "PDriverPS.h"
+#include "PageBox.h"
+#include "Private.h"
+
+#include "Core/Job.h"
+#include "Core/OS.h"
+#include "Core/Workspace.h"
 
 #include <stddef.h>
 #include <string.h>
-
-#include "PDriverPS/PDriverPS.h"
-#include "PDriverPS/PageBox.h"
-#include "PDriverPS/Private.h"
-#include "Core/OS.h"
 
 extern const uint32_t PDriverMiscOp_PS_DF;
 extern const uint32_t PDriverMiscOp_PS_DSF;
