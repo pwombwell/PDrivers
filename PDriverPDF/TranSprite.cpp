@@ -106,7 +106,7 @@ static _kernel_oserror *transsprite_plot(uint32_t reason,
 #endif
 
     uint8_t old_passthrough = core_ws->passthrough;
-    ps_ws->globaltempws[sprpassthrough] = old_passthrough;
+    ps_ws->globaltempws.spritePlotting.sprpassthrough = old_passthrough;
     core_ws->passthrough = (uint8_t)(old_passthrough | passthrough_spr);
 
     int32_t spriteWidth = spriteInfo.width();

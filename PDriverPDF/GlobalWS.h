@@ -30,7 +30,7 @@ typedef struct PDriverPDFGlobalWorkspace : public PDriverVWorkspace
         struct {
             // The use of this temporary workspace during sprite plotting.
             Sprite::Header* spriteaddress;
-            uint32_t oldspritestate[4];
+            OSSpriteOp::VDUContext oldspritestate;
             uint8_t sprpassthrough;
 #if PSSprRLEncode
             uint8_t sprstringlen;

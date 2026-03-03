@@ -14,19 +14,19 @@ static const uint32_t jpeg_deep_sp32 = 0x301680B5;
 static const char jpeg_spname[] = "jp";
 
 static inline uint32_t *jpeg_buffer_sprite_slot(PDriverPSGlobalWorkspace *ps_ws) {
-    return (uint32_t *)(ps_ws->globaltempws + jpeg_buffer_sprite);
+    return &ps_ws->globaltempws.jpegPlotting.jpeg_buffer_sprite;
 }
 
 static inline uint32_t *jpeg_buffersp_save_slot(PDriverPSGlobalWorkspace *ps_ws) {
-    return (uint32_t *)(ps_ws->globaltempws + jpeg_buffersp_save);
+    return ps_ws->globaltempws.jpegPlotting.jpeg_buffersp_save;
 }
 
 static inline uint32_t *jpeg_trans_xdpi_slot(PDriverPSGlobalWorkspace *ps_ws) {
-    return (uint32_t *)(ps_ws->globaltempws + jpeg_trans_xdpi);
+    return &ps_ws->globaltempws.jpegPlotting.jpeg_trans_xdpi;
 }
 
 static inline uint32_t *jpeg_trans_ydpi_slot(PDriverPSGlobalWorkspace *ps_ws) {
-    return (uint32_t *)(ps_ws->globaltempws + jpeg_trans_ydpi);
+    return &ps_ws->globaltempws.jpegPlotting.jpeg_trans_ydpi;
 }
 
 static _kernel_oserror *jpeg_translate_by(int32_t x,

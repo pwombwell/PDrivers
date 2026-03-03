@@ -76,7 +76,7 @@ static _kernel_oserror *vdu5_plotchar(uint8_t ch,
     const uint8_t *glyph = ps_job_ws->vduchardata[ch];
     _kernel_oserror *err = NULL;
     if (!vdu5_glyph_cached(ch, ps_job_ws)) {
-        uint8_t *block = ps_ws->globaltempws + chardefnblock;
+        uint8_t *block = (uint8_t *)ps_ws->globaltempws.vdu5Plotting.chardefnblock;
         block[0] = ch;
         err = XOS_Word(0x0A, block);
         if (err) {

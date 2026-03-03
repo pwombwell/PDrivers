@@ -66,7 +66,7 @@ static _kernel_oserror *managejob_outputfontcomment(uint32_t supplied,
     if ((err = output_immstring("Fonts: ", ps_ws)) != nullptr)
         return err;
 
-    uint8_t *enum_buf = ps_ws->globaltempws + enumeration_buf;
+    uint8_t *enum_buf = (uint8_t *)ps_ws->globaltempws.fontPlotting.enumeration_buf;
     uint32_t handle_state = 0;
     uint32_t flags_state = 0;
     uint32_t line = 0;

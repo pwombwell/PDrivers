@@ -736,7 +736,8 @@ static _kernel_oserror *font_dorubout(uint32_t bbGGRR00,
 }
 
 static void invalidate_fontstack(FontHandle font,
-                                 PDriverPDFJobWorkspace *ps_job_ws) {
+                                 PDriverPDFJobWorkspace *ps_job_ws,
+                                 PDriverPDFGlobalWorkspace *ps_ws = nullptr) {
 #if PSTextSpeedUps
     FontHandle *base = ps_job_ws->currentfonts;
     FontHandle *end = ps_job_ws->currentfontptr;
@@ -750,7 +751,7 @@ static void invalidate_fontstack(FontHandle font,
         }
     }
 #else
-    FontHandle *current = (FontHandle *)(ps_ws->globaltempws + currentPSfont);
+    FontHandle *current = (FontHandle *)&ps_ws->globaltempws.fontPlotting.currentPSfont;
     if (*current == font) {
         *current = 0xFFFFFFFFu;
     }
@@ -1054,7 +1055,7 @@ _kernel_oserror *font_passstart(uint32_t pass,
 
 #if !PSTextSpeedUps
     if (pass == 1) {
-        uint32_t *current = (uint32_t *)(ps_ws->globaltempws + currentPSfont);
+        uint32_t *current = &ps_ws->globaltempws.fontPlotting.currentPSfont;
         *current = 0xFFFFFFFFu;
     }
 #endif
@@ -1068,7 +1069,7 @@ _kernel_oserror *font_passstart(uint32_t pass,
     }
 
     uint32_t rgb = font_getbgrgb(core_job_ws, ps_job_ws);
-    uint32_t *pending = (uint32_t *)(ps_ws->globaltempws + pendingrubout_rgb);
+    uint32_t *pending = &ps_ws->globaltempws.fontPlotting.pendingrubout_rgb;
     pending[0] = rgb;
     pending[1] = (uint32_t)core_ws->fontpaint_ruboutbox[0];
     return NULL;
@@ -1086,7 +1087,7 @@ _kernel_oserror *font_passstart(uint32_t pass,
 
 #if !PSTextSpeedUps
     if (pass == 1) {
-        uint32_t *current = (uint32_t *)(ps_ws->globaltempws + currentPSfont);
+        uint32_t *current = &ps_ws->globaltempws.fontPlotting.currentPSfont;
         *current = 0xFFFFFFFFu;
     }
 #endif
@@ -1100,7 +1101,7 @@ _kernel_oserror *font_passstart(uint32_t pass,
     }
 
     uint32_t rgb = font_getbgrgb(core_job_ws, ps_job_ws);
-    uint32_t *pending = (uint32_t *)(ps_ws->globaltempws + pendingrubout_rgb);
+    uint32_t *pending = &ps_ws->globaltempws.fontPlotting.pendingrubout_rgb;
     pending[0] = rgb;
     pending[1] = (uint32_t)core_ws->fontpaint_ruboutbox[0];
     return NULL;
@@ -1118,7 +1119,7 @@ _kernel_oserror *font_passend(uint32_t pass,
 
     PDriverPDFGlobalWorkspace *ps_ws = (PDriverPDFGlobalWorkspace *)core_ws;
 
-    uint32_t *pending = (uint32_t *)(ps_ws->globaltempws + pendingrubout_rgb);
+    uint32_t *pending = &ps_ws->globaltempws.fontPlotting.pendingrubout_rgb;
     uint32_t rgb = pending[0];
     int32_t left = (int32_t)pending[1];
     int32_t right = core_ws->fontpaint_ruboutbox[2];
@@ -1139,7 +1140,7 @@ _kernel_oserror *font_passend(uint32_t pass,
     }
 #endif
 
-    uint32_t *pending = (uint32_t *)(ps_ws->globaltempws + pendingrubout_rgb);
+    uint32_t *pending = &ps_ws->globaltempws.fontPlotting.pendingrubout_rgb;
     uint32_t rgb = pending[0];
     int32_t left = (int32_t)pending[1];
     int32_t right = core_ws->fontpaint_ruboutbox[2];
@@ -1167,7 +1168,7 @@ _kernel_oserror *font_paintchunk(const uint8_t *chunk,
 
     if (pass == 2) {
         uint32_t new_rgb = font_getbgrgb(core_job_ws, ps_job_ws);
-        uint32_t *pending = (uint32_t *)(ps_ws->globaltempws + pendingrubout_rgb);
+        uint32_t *pending = &ps_ws->globaltempws.fontPlotting.pendingrubout_rgb;
         uint32_t pending_rgb = pending[0];
         int32_t pending_left = (int32_t)pending[1];
 
@@ -1209,7 +1210,7 @@ _kernel_oserror *font_paintchunk(const uint8_t *chunk,
         }
     } else {
         const char *match = NULL;
-        uint8_t *enum_buf = ps_ws->globaltempws + enumeration_buf;
+        uint8_t *enum_buf = (uint8_t *)ps_ws->globaltempws.fontPlotting.enumeration_buf;
         uint32_t handle_state = 0;
         uint32_t flags_state = 0;
         int first = 1;
@@ -1468,7 +1469,7 @@ font_stub_cleanup:
 
     if (pass == 2) {
         uint32_t new_rgb = font_getbgrgb(core_job_ws, ps_job_ws);
-        uint32_t *pending = (uint32_t *)(ps_ws->globaltempws + pendingrubout_rgb);
+        uint32_t *pending = &ps_ws->globaltempws.fontPlotting.pendingrubout_rgb;
         uint32_t pending_rgb = pending[0];
         int32_t pending_left = (int32_t)pending[1];
 
@@ -1495,7 +1496,7 @@ font_stub_cleanup:
         font_changed = 1;
     }
 #else
-    uint32_t *current = (uint32_t *)(ps_ws->globaltempws + currentPSfont);
+    uint32_t *current = &ps_ws->globaltempws.fontPlotting.currentPSfont;
     if (*current != font_handle) {
         *current = font_handle;
         font_changed = 1;
@@ -1540,7 +1541,7 @@ font_stub_cleanup:
             }
         } else {
             const char *match = NULL;
-            uint8_t *enum_buf = ps_ws->globaltempws + enumeration_buf;
+            uint8_t *enum_buf = (uint8_t *)ps_ws->globaltempws.fontPlotting.enumeration_buf;
             uint32_t handle_state = 0;
             uint32_t flags_state = 0;
             int first = 1;

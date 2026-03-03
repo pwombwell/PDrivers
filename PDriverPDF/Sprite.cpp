@@ -140,7 +140,7 @@ static _kernel_oserror *sprite_output32bpp_inline(const Sprite::ResolvedSelector
 {
     _kernel_oserror *err;
     
-    const Sprite::Header* hdr = sprite.getHeader();
+    const Sprite::Header* hdr = sprite.header();
     const uint8_t *image = hdr->imagePtr();
     const uint8_t *mask = nullptr;
 
@@ -270,7 +270,7 @@ static _kernel_oserror *sprite_output16bpp_inline(const Sprite::ResolvedSelector
 {
     _kernel_oserror *err;
  
-    const Sprite::Header* hdr = sprite.getHeader();
+    const Sprite::Header* hdr = sprite.header();
     const uint8_t *image = hdr->imagePtr();
     const uint8_t *mask = nullptr;
 
@@ -455,7 +455,7 @@ static _kernel_oserror *sprite_output_paletted_inline(const Sprite::ResolvedSele
 
     _kernel_oserror *err;
 
-    const Sprite::Header *hdr = sprite.getHeader();
+    const Sprite::Header *hdr = sprite.header();
     const uint8_t *image = hdr->imagePtr();
     const uint8_t *mask = nullptr;
     if (mask_flag == 8u)
@@ -593,7 +593,7 @@ _kernel_oserror *sprite_mask_commonoutput(const Sprite::Selector& spriteIn,
     if ((err = spriteIn.resolve(sprite)) != nullptr)
         return err;
     
-    const Sprite::Header* hdr = sprite.getHeader();
+    const Sprite::Header* hdr = sprite.header();
     const uint8_t *mask = hdr->maskPtr();
     if (mask == nullptr)
         return output_immstring("0 0 1 1 re\nf\n", ps_ws);
@@ -746,7 +746,7 @@ _kernel_oserror *sprite_put(const Sprite::Selector& sprite,
     ps_job_ws->sourceclip_y = 0;
 
     uint8_t old_passthrough = core_ws->passthrough;
-    ps_ws->globaltempws[sprpassthrough] = old_passthrough;
+    ps_ws->globaltempws.spritePlotting.sprpassthrough = old_passthrough;
     core_ws->passthrough = (uint8_t)(old_passthrough | passthrough_spr);
 
 #if PSCoordSpeedUps
@@ -887,7 +887,7 @@ _kernel_oserror *sprite_mask(const Sprite::Selector& sprite,
     ps_job_ws->sourceclip_y = 0;
 
     uint8_t old_passthrough = core_ws->passthrough;
-    ps_ws->globaltempws[sprpassthrough] = old_passthrough;
+    ps_ws->globaltempws.spritePlotting.sprpassthrough = old_passthrough;
     core_ws->passthrough = (uint8_t)(old_passthrough | passthrough_spr);
 
 #if PSCoordSpeedUps

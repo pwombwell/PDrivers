@@ -32,7 +32,7 @@ static _kernel_oserror *vdu5_define(uint8_t ch,
         return err;
     }
 
-    uint8_t *block = ps_ws->globaltempws + chardefnblock;
+    uint8_t *block = (uint8_t *)ps_ws->globaltempws.vdu5Plotting.chardefnblock;
     block[0] = ch;
     err = XOS_Word(0x0A, block);
     if (err) {
