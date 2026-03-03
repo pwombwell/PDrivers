@@ -8,9 +8,6 @@
 #define PDRIVERPDF_PRIVATE_NO_COMPAT_MACROS
 #include "PDriverPDF/Private.h"
 
-extern const uint32_t ModHandReason_Claim;
-extern const uint32_t ModHandReason_Free;
-
 static const uint32_t jpeg_deep_sp32 = 0x301680B5;
 static const char jpeg_spname[] = "jp";
 

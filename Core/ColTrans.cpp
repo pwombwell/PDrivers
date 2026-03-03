@@ -21,8 +21,6 @@ extern _kernel_oserror *font_absfg(uint32_t bbGGRR00, CoreGlobalWorkspace *core_
 extern _kernel_oserror *font_coloffset(int32_t offset, CoreGlobalWorkspace *core_ws);
 
 /* SWI constants supplied by system headers or assembly. */
-extern const uint32_t ModHandReason_Claim;
-extern const uint32_t ModHandReason_Free;
 extern const uint32_t PaletteV;
 extern const uint32_t paletteV_Read;
 extern const uint32_t paletteV_Complete;

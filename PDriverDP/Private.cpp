@@ -9,7 +9,6 @@
 #include "PDriverDP/PDriverDP.h"
 
 /* External SWI constants (system headers / assembler). */
-extern const uint32_t ModHandReason_Free;
 extern const uint32_t SpriteReason_DeleteSprite;
 
 /* ---- VDU helpers ---- */
@@ -289,7 +288,7 @@ _kernel_oserror *redirect_output(PDriverDPJobWorkspace *job_ws,
     }
 
     r0 = SpriteReason_SwitchOutputToSprite + 512u;
-    r3 = job_ws->job_VDUsavearea;
+    r3 = (uint32_t)(uintptr_t)job_ws->job_VDUsavearea;
 
     CoreJobWorkspace *core_job_ws = &job_ws->core;
     core_job_ws->jobspriteparams[0] = r0;

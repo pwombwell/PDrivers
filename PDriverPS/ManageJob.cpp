@@ -10,8 +10,6 @@
 
 extern const uint32_t PDriverMiscOp_PS_DF;
 extern const uint32_t PDriverMiscOp_PS_DSF;
-extern const uint32_t ModHandReason_Claim;
-extern const uint32_t ModHandReason_Free;
 
 extern const char epilogue_filename[];
 
@@ -139,8 +137,8 @@ _kernel_oserror *managejob_allocate(const CoreGlobalWorkspace *core_ws,
         size += (uint32_t)(256u * sizeof(uint32_t));
     }
 
-    void *block = NULL;
-    _kernel_oserror *err = XOS_Module(ModHandReason_Claim, NULL, size, &block);
+    void *block;
+    _kernel_oserror *err = rma_claim(size, block);
     if (err) {
         return err;
     }
@@ -194,7 +192,7 @@ _kernel_oserror *managejob_init(const char *title,
     ps_job_ws->currentcols[0] = 0xFFFFFFFFu;
 
     /* Initialise the list of declared fonts to "no list". */
-    ps_job_ws->declaredfonts = 0xFFFFFFFFu;
+    ps_job_ws->declaredfonts = nullptr;
 
     /* Initialise the flag that says we should send a prologue out to TRUE. */
     ps_job_ws->sendprologue = 0xFFu;
@@ -419,7 +417,7 @@ _kernel_oserror *managejob_finalise(CoreJobWorkspace *job_ws,
     }
 
     /* Output the DocumentFonts stuff (if not verbose). */
-    if ((int32_t)ps_job_ws->declaredfonts >= 0) {
+    if (ps_job_ws->declaredfonts != nullptr) {
         err = managejob_outputfontcomment(0, ps_ws);
         if (err) {
             return err;
@@ -445,10 +443,10 @@ _kernel_oserror *managejob_finalise(CoreJobWorkspace *job_ws,
 
     /* Now free the list of declared fonts. */
     {
-        uint32_t node = ps_job_ws->declaredfonts;
-        while (node > 0) {
-            uint32_t next = *(const uint32_t *)(uintptr_t)node;
-            err = XOS_Module(ModHandReason_Free, (void *)(uintptr_t)node, 0, NULL);
+        DeclaredFont *node = ps_job_ws->declaredfonts;
+        while (node != nullptr) {
+            DeclaredFont *next = node->next;
+            err = rma_free(node);
             if (err) {
                 break;
             }

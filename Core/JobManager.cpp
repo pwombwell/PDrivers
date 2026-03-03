@@ -6,13 +6,11 @@
 #include "Core/Device.h"
 #include "Core/OS.h"
 
-extern const uint32_t ModHandReason_Free;
-
 static _kernel_oserror *remove_font_blocks(CoreFontBlockHeader **fontlist_ptr) {
     CoreFontBlockHeader *block = fontlist_ptr ? *fontlist_ptr : NULL;
     while (block) {
         CoreFontBlockHeader *next = block->fontblock_next;
-        _kernel_oserror *err = XOS_Module(ModHandReason_Free, block, 0, NULL);
+        _kernel_oserror *err = rma_free(block);
         if (err) {
             return err;
         }
@@ -58,7 +56,7 @@ _kernel_oserror *clearrectangles(CoreJobWorkspace *job_ws) {
     CoreUserRectangle *rect = job_ws->rectlist;
     while (rect) {
         CoreUserRectangle *next = rect->nextrectangle;
-        _kernel_oserror *err = XOS_Module(ModHandReason_Free, rect, 0, NULL);
+        _kernel_oserror *err = rma_free(rect);
         if (err) {
             return err;
         }

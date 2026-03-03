@@ -283,7 +283,7 @@ _kernel_oserror *sprite_mask(uint32_t reason,
 // These four should do:
 //    Sprite::Selector sprite(reason, spriteArea, spriteNameOrPtr);
 // reason still necessary, perhaps? certainly used by transform to merge the
-// two functions into on, but that could be a local bool if it's otherwise unused.
+// two functions into one, but that could be a local bool if it's otherwise unused.
 
 /* Transformed sprite handling routines. */
 _kernel_oserror *sprite_plotmasktransformed(uint32_t reason,

@@ -9,9 +9,6 @@
 
 #include "RLib/OS.h"
 
-extern const uint32_t ModHandReason_Claim;
-extern const uint32_t ModHandReason_Free;
-
 /* External helpers (system headers ignored for now). */
 _kernel_oserror *pdriver_escape_error(void);
 
@@ -639,8 +636,7 @@ static _kernel_oserror *pdf_ensure_offsets(PDriverPDFJobWorkspace *pdf_job_ws, u
     }
 
     void *new_block = NULL;
-    _kernel_oserror *err = XOS_Module(ModHandReason_Claim, NULL,
-                                     new_cap * sizeof(uint32_t), &new_block);
+    _kernel_oserror *err = rma_claim(new_cap * sizeof(uint32_t), new_block);
     if (err) {
         return err;
     }
@@ -649,7 +645,7 @@ static _kernel_oserror *pdf_ensure_offsets(PDriverPDFJobWorkspace *pdf_job_ws, u
     if (pdf_job_ws->pdf_obj_offsets) {
         memcpy(new_block, pdf_job_ws->pdf_obj_offsets,
                pdf_job_ws->pdf_obj_offsets_cap * sizeof(uint32_t));
-        (void)XOS_Module(ModHandReason_Free, pdf_job_ws->pdf_obj_offsets, 0, NULL);
+        (void)rma_free(pdf_job_ws->pdf_obj_offsets);
     }
 
     pdf_job_ws->pdf_obj_offsets = (uint32_t *)new_block;
@@ -665,9 +661,8 @@ static _kernel_oserror *pdf_ensure_pages(PDriverPDFJobWorkspace *pdf_job_ws) {
     uint32_t new_cap = pdf_job_ws->pdf_pages_cap ? pdf_job_ws->pdf_pages_cap : 32u;
     new_cap *= 2u;
 
-    void *new_block = NULL;
-    _kernel_oserror *err = XOS_Module(ModHandReason_Claim, NULL,
-                                     new_cap * sizeof(uint32_t), &new_block);
+    void *new_block;
+    _kernel_oserror *err = rma_claim(new_cap * sizeof(uint32_t), new_block);
     if (err) {
         return err;
     }
@@ -675,7 +670,7 @@ static _kernel_oserror *pdf_ensure_pages(PDriverPDFJobWorkspace *pdf_job_ws) {
     if (pdf_job_ws->pdf_pages) {
         memcpy(new_block, pdf_job_ws->pdf_pages,
                pdf_job_ws->pdf_pages_cap * sizeof(uint32_t));
-        (void)XOS_Module(ModHandReason_Free, pdf_job_ws->pdf_pages, 0, NULL);
+        (void)rma_free(pdf_job_ws->pdf_pages);
     }
 
     pdf_job_ws->pdf_pages = (uint32_t *)new_block;
@@ -922,8 +917,9 @@ _kernel_oserror *pdf_register_image(int32_t handle,
 
     const uint32_t record_size =
         (uint32_t)offsetof(PdfImageRecord, data) + length;
-    void *block = NULL;
-    _kernel_oserror *err = XOS_Module(ModHandReason_Claim, NULL, record_size, &block);
+    
+    void *block;
+    _kernel_oserror *err = rma_claim(record_size, block);
     if (err) {
         return err;
     }
@@ -975,8 +971,8 @@ _kernel_oserror *pdf_register_font(int32_t handle,
     uint32_t name_len = (uint32_t)strlen(normalised);
     uint32_t record_size =
         (uint32_t)offsetof(PdfFontRecord, name) + name_len + 1u;
-    void *block = NULL;
-    _kernel_oserror *err = XOS_Module(ModHandReason_Claim, NULL, record_size, &block);
+    void *block;
+    _kernel_oserror *err = rma_claim(record_size, block);
     if (err) {
         return err;
     }
@@ -1211,7 +1207,7 @@ _kernel_oserror *pdf_end_document(PDriverPDFJobWorkspace *pdf_job_ws,
         PdfImageRecord *rec = (PdfImageRecord *)pdf_job_ws->pdf_image_list;
         while (rec) {
             PdfImageRecord *next = rec->next;
-            (void)XOS_Module(ModHandReason_Free, rec, 0, NULL);
+            (void)rma_free(rec);
             rec = next;
         }
         pdf_job_ws->pdf_image_list = NULL;
@@ -1220,7 +1216,7 @@ _kernel_oserror *pdf_end_document(PDriverPDFJobWorkspace *pdf_job_ws,
         PdfFontRecord *rec = (PdfFontRecord *)pdf_job_ws->pdf_font_list;
         while (rec) {
             PdfFontRecord *next = rec->next;
-            (void)XOS_Module(ModHandReason_Free, rec, 0, NULL);
+            (void)rma_free(rec);
             rec = next;
         }
         pdf_job_ws->pdf_font_list = NULL;

@@ -4,6 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "Core/ColTrans.h"
 #include "Core/Workspace.h"
 
 /* PDriverDP.JobWS -> C */
@@ -58,9 +59,9 @@ typedef struct PDriverDPJobWorkspace {
     uint32_t job_currentbuffer;
     uint8_t job_rotationbuffer[12];
     uint32_t job_clipwidth;
-    uint32_t job_savedVDUstate[4];
+    OSSpriteOp::VDUContext job_savedVDUstate;
     uint32_t job_clipheight;
-    uint32_t job_VDUsavearea;
+    OSSpriteOp::SaveArea* job_VDUsavearea;
     uint32_t job_currentrect;
     uint32_t job_totalheight;
     uint32_t job_currentline;
@@ -104,7 +105,8 @@ typedef struct PDriverDPJobWorkspace {
     uint8_t _pad_fontflags;
 
     /* ColourTrans 32K table (4 words). */
-    uint32_t colourtrans32K[4];
+    ColourTransBlock32K colourTrans32K; // ours are three... What's the extra for?
+    uint32_t colourTrans32K_4;
 } PDriverDPJobWorkspace;
 
 /* Aliases / equates from assembler. */

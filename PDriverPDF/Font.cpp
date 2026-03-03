@@ -15,8 +15,6 @@
 /* Keep legacy PS logic excluded while PDF-native text path is enabled. */
 #define PDF_FONT_STUB 1
 
-extern const uint32_t ModHandReason_Claim;
-extern const uint32_t ModHandReason_Free;
 extern const uint32_t PDriverMiscOp_PS_Font;
 extern const uint32_t PDriverMiscOp_PS_DF;
 
@@ -365,8 +363,8 @@ static _kernel_oserror *font_make_reversed_units(const uint8_t *chunk,
         return NULL;
     }
 
-    void *block = NULL;
-    _kernel_oserror *err = XOS_Module(ModHandReason_Claim, NULL, length, &block);
+    void *block;
+    _kernel_oserror *err = rma_claim(length, block);
     if (err) {
         return err;
     }
@@ -768,11 +766,8 @@ _kernel_oserror *font_declare(const char *name,
     PDriverPDFJobWorkspace *ps_job_ws = (PDriverPDFJobWorkspace *)core_job_ws;
     (void)handle;
 
-    if (name == NULL) {
-        if (ps_job_ws->declaredfonts == 0xFFFFFFFFu) {
-            ps_job_ws->declaredfonts = 0;
-        }
-        return NULL;
+    if (name == nullptr) {
+        return nullptr;
     }
 
     size_t count = 0;
@@ -783,7 +778,7 @@ _kernel_oserror *font_declare(const char *name,
 
     size_t size = count + 8;
     void *block = NULL;
-    _kernel_oserror *err = XOS_Module(ModHandReason_Claim, NULL, (uint32_t)size, &block);
+    _kernel_oserror *err = rma_claim(size, block);
     if (err) {
         return err;
     }
@@ -803,12 +798,9 @@ _kernel_oserror *font_declare(const char *name,
         idx++;
     }
 
-    uint32_t head = ps_job_ws->declaredfonts;
-    if (head == 0xFFFFFFFFu) {
-        head = 0;
-    }
-    *(uint32_t *)(bytes + 0) = head;
-    ps_job_ws->declaredfonts = (uint32_t)(uintptr_t)block;
+    DeclaredFont *node = (DeclaredFont *)block;
+    node->next = ps_job_ws->declaredfonts;
+    ps_job_ws->declaredfonts = node;
     return NULL;
 #else
     CoreJobWorkspace *core_job_ws = core_ws->currentws;
@@ -826,8 +818,8 @@ _kernel_oserror *font_declare(const char *name,
 #endif
 
     if (name == NULL) {
-        if (ps_job_ws->declaredfonts == 0xFFFFFFFFu) {
-            ps_job_ws->declaredfonts = 0;
+        if (ps_job_ws->declaredfonts == nullptr) {
+            ps_job_ws->declaredfonts = nullptr;
         }
 #if PSDebugFont
         _kernel_oserror *err = output_immstring("% End of declared fonts\n", ps_ws);
@@ -845,8 +837,8 @@ _kernel_oserror *font_declare(const char *name,
     count++;
 
     size_t size = count + 8;
-    void *block = NULL;
-    _kernel_oserror *err = XOS_Module(ModHandReason_Claim, NULL, (uint32_t)size, &block);
+    void *block;
+    _kernel_oserror *err = rma_claim(size, block);
     if (err) {
         return err;
     }
@@ -886,12 +878,9 @@ _kernel_oserror *font_declare(const char *name,
     }
 #endif
 
-    uint32_t head = ps_job_ws->declaredfonts;
-    if (head == 0xFFFFFFFFu) {
-        head = 0;
-    }
-    *(uint32_t *)(bytes + 0) = head;
-    ps_job_ws->declaredfonts = (uint32_t)(uintptr_t)block;
+    DeclaredFont *node = (DeclaredFont *)block;
+    node->next = ps_job_ws->declaredfonts;
+    ps_job_ws->declaredfonts = node;
     return NULL;
 #endif
 }
@@ -1452,7 +1441,7 @@ _kernel_oserror *font_paintchunk(const uint8_t *chunk,
 
 font_stub_cleanup:
     if (render_alloc != NULL) {
-        (void)XOS_Module(ModHandReason_Free, render_alloc, 0, NULL);
+        (void)rma_free(render_alloc);
     }
     return err;
 #else

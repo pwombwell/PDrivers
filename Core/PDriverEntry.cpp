@@ -15,10 +15,6 @@
 #include "Core/Vdu5.h"
 #include "Core/Wrch.h"
 
-/* SWI/system constants. */
-extern const uint32_t ModHandReason_Claim;
-extern const uint32_t ModHandReason_Free;
-
 /* Error blocks from assembler. */
 extern const _kernel_oserror ErrorBlock_PrintNoSuchJob;
 extern const _kernel_oserror ErrorBlock_PrintPrintingPage;
@@ -144,8 +140,8 @@ static _kernel_oserror *selectjob_copyfontlist(CoreGlobalWorkspace *core_ws,
 
     while (src) {
         uint32_t size = src->fontblock_size;
-        void *block = NULL;
-        _kernel_oserror *err = XOS_Module(ModHandReason_Claim, NULL, size, &block);
+        void *block;
+        _kernel_oserror *err = rma_claim(size, block);
         if (err) {
             return err;
         }
@@ -157,11 +153,11 @@ static _kernel_oserror *selectjob_copyfontlist(CoreGlobalWorkspace *core_ws,
         dst->fontblock_next = new_head;
         dst->fontblock_size = size;
         dst->fontblock_flags = src->fontblock_flags;
-        dst->fontblock_alienname = (uint32_t)(uintptr_t)((uint8_t *)dst + alien_offset);
+        dst->fontblock_alienname = (char *)dst + alien_offset;
 
-        uint32_t data_len = size - fontblock_SIZE;
-        memcpy((uint8_t *)dst + fontblock_SIZE,
-               (const uint8_t *)src + fontblock_SIZE,
+        uint32_t data_len = size - sizeof(CoreFontBlockHeader);
+        memcpy((uint8_t *)dst + sizeof(CoreFontBlockHeader),
+               (const uint8_t *)src + sizeof(CoreFontBlockHeader),
                data_len);
 
         new_head = dst;
@@ -179,7 +175,7 @@ static _kernel_oserror *miscop_removefontsR2(CoreFontBlockHeader **list_ptr) {
     CoreFontBlockHeader *block = *list_ptr;
     while (block) {
         CoreFontBlockHeader *next = block->fontblock_next;
-        _kernel_oserror *err = XOS_Module(ModHandReason_Free, block, 0, NULL);
+        _kernel_oserror *err = rma_free(block);
         if (err) {
             return err;
         }
@@ -205,16 +201,16 @@ static _kernel_oserror *miscop_addfont(CoreGlobalWorkspace *core_ws,
     CoreFontBlockHeader *block = *list_ptr;
 
     while (block) {
-        const char *existing = (const char *)((const uint8_t *)block + fontblock_SIZE);
+        const char *existing = block->nameStart();
         if (compare_control_terminated(existing, riscos_name) == 0) {
             if ((add_flags & 1u) != 0u) {
                 CoreFontBlockHeader *next = block->fontblock_next;
-                _kernel_oserror *err = XOS_Module(ModHandReason_Free, block, 0, NULL);
-                if (err) {
+                _kernel_oserror *err = rma_free(block);
+                if (err)
                     return err;
-                }
+
                 *link = next;
-                block = NULL;
+                block = nullptr;
                 break;
             }
             return LookupSingle(core_ws, &ErrorBlock_PrintNoDuplicates);
@@ -225,35 +221,33 @@ static _kernel_oserror *miscop_addfont(CoreGlobalWorkspace *core_ws,
 
     uint32_t riscos_len = strlen_ctrl(riscos_name);
     uint32_t alien_len = strlen_ctrl(alien_name);
-    uint32_t total = fontblock_SIZE + riscos_len + alien_len;
-    total = (total + 3u) & ~3u;
+    uint32_t total = sizeof(CoreFontBlockHeader) + riscos_len + alien_len;
 
-    void *new_block = NULL;
-    _kernel_oserror *err = XOS_Module(ModHandReason_Claim, NULL, total, &new_block);
-    if (err) {
+    void *new_block;
+    _kernel_oserror *err = rma_claim(total, new_block);
+    if (err)
         return err;
-    }
 
-    CoreFontBlockHeader *header = (CoreFontBlockHeader *)new_block;
+    CoreFontBlockHeader* header = (CoreFontBlockHeader*)new_block;
     header->fontblock_next = *list_ptr;
     *list_ptr = header;
 
     header->fontblock_size = total;
     header->fontblock_flags = flags;
 
-    uint8_t *name_start = (uint8_t *)header + fontblock_SIZE;
-    copy_control_terminated((char *)name_start, riscos_name);
+    char* nameStart = header->nameStart();
+    copy_control_terminated(nameStart, riscos_name);
 
-    uint8_t *alien_start = (uint8_t *)header + fontblock_SIZE + riscos_len;
-    header->fontblock_alienname = (uint32_t)(uintptr_t)alien_start;
-    copy_control_terminated((char *)alien_start, alien_name);
+    char* alien_start = header->nameStart() + riscos_len;
+    header->fontblock_alienname = alien_start;
+    copy_control_terminated(alien_start, alien_name);
 
-    return NULL;
+    return nullptr;
 }
 
 static _kernel_oserror *miscop_enumfonts(CoreGlobalWorkspace *core_ws,
                                         _kernel_swi_regs *regs) {
-    CoreFontBlockHeader *list = NULL;
+    CoreFontBlockHeader *list = nullptr;
     if (core_ws->currenthandle != 0u) {
         list = core_ws->currentws->jobfontlist;
     } else {
@@ -287,17 +281,16 @@ static _kernel_oserror *miscop_enumfonts(CoreGlobalWorkspace *core_ws,
         }
         regs->r[2] = size;
         regs->r[3] = 0;
-        return NULL;
+        return nullptr;
     }
 
     while (block && size >= 12u) {
-        uint32_t riscos_ptr = (uint32_t)(uintptr_t)((uint8_t *)block +
-                                                    fontblock_SIZE);
-        uint32_t alien_ptr = block->fontblock_alienname;
+        char* riscos_ptr = block->nameStart();
+        char* alien_ptr = block->fontblock_alienname;
         uint32_t flags = block->fontblock_flags;
 
-        ((uint32_t *)(void *)buffer)[0] = riscos_ptr;
-        ((uint32_t *)(void *)buffer)[1] = alien_ptr;
+        ((uint32_t *)(void *)buffer)[0] = (int32_t)riscos_ptr;
+        ((uint32_t *)(void *)buffer)[1] = (int32_t)alien_ptr;
         ((uint32_t *)(void *)buffer)[2] = flags;
 
         buffer += 12u;
@@ -450,7 +443,7 @@ static _kernel_oserror *selectjob_common(_kernel_swi_regs *regs,
 
     if (new_handle == 0u) {
         core_ws->currenthandle = 0;
-        core_ws->currentws = (CoreJobWorkspace *)BadPtr;
+        core_ws->currentws = nullptr;
 
         err = adjustintercept(core_ws);
 
@@ -584,8 +577,8 @@ selectjob_deallocateandpreviousjob:
 
 selectjob_previousjob:
     core_ws->currenthandle = old_handle;
-    if (old_handle == 0u) {
-        core_ws->currentws = (CoreJobWorkspace *)(uintptr_t)BadPtr;
+    if (old_handle == nullptr) {
+        core_ws->currentws = nullptr;
     } else {
         core_ws->currentws = old_ws;
         managejob_resume(old_ws, core_ws);
@@ -879,7 +872,7 @@ _kernel_oserror *PDriver_EndJob(_kernel_swi_regs *regs, void *pw) {
 
     if (core_ws->currenthandle == handle) {
         core_ws->currenthandle = 0;
-        core_ws->currentws = (CoreJobWorkspace *)(uintptr_t)BadPtr;
+        core_ws->currentws = nullptr;
         err = adjustintercept(core_ws);
         if (err)
             return err;
@@ -913,7 +906,7 @@ _kernel_oserror *PDriver_AbortJob(_kernel_swi_regs *regs, void *pw) {
         core_ws->counting_pass = 0;
         if (core_ws->currenthandle == handle) {
             core_ws->currenthandle = 0;
-            core_ws->currentws = (CoreJobWorkspace *)(uintptr_t)BadPtr;
+            core_ws->currentws = nullptr;
         }
     }
 
@@ -945,7 +938,7 @@ _kernel_oserror *PDriver_Reset(_kernel_swi_regs *regs, void *pw)
     }
 
     core_ws->currenthandle = 0;
-    core_ws->currentws = (CoreJobWorkspace *)(uintptr_t)BadPtr;
+    core_ws->currentws = nullptr;
 
     _kernel_oserror *adj_err = adjustintercept(core_ws);
     if (!err && adj_err) {
@@ -977,12 +970,8 @@ _kernel_oserror *PDriver_GiveRectangle(_kernel_swi_regs *regs, void *pw) {
         return err;
     }
 
-    void *block = NULL;
-    err = XOS_Module(ModHandReason_Claim,
-                     NULL,
-                     (uint32_t)sizeof(CoreUserRectangle),
-                     &block);
-    if (err)
+    void *block;
+    if ((err = rma_claim(sizeof(CoreUserRectangle), block)) != nullptr)
         return makepersistenterror(core_ws, err);
 
     CoreUserRectangle *rect = (CoreUserRectangle *)block;
@@ -1186,8 +1175,7 @@ _kernel_oserror *PDriver_DeclareFont(_kernel_swi_regs *regs, void *pw) {
         if (err)
             return err;
 
-        size_bytes = (size_bytes + 3u) & ~3u;
-        err = XOS_Module(ModHandReason_Claim, NULL, size_bytes, &temp_block);
+        err = rma_claim(size_bytes, temp_block);
         if (err)
             return err;
 
@@ -1199,7 +1187,7 @@ _kernel_oserror *PDriver_DeclareFont(_kernel_swi_regs *regs, void *pw) {
                              &size_x,
                              &size_y);
         if (err) {
-            (void)XOS_Module(ModHandReason_Free, temp_block, 0, NULL);
+            rma_free(temp_block);
             return err;
         }
         name_ptr = (const char *)temp_block;
@@ -1207,7 +1195,7 @@ _kernel_oserror *PDriver_DeclareFont(_kernel_swi_regs *regs, void *pw) {
 
     err = font_declare(name_ptr, flags, core_ws);
     if (temp_block) {
-        (void)XOS_Module(ModHandReason_Free, temp_block, 0, NULL);
+        (void)rma_free(temp_block);
     }
 
     return err;

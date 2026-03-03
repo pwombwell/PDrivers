@@ -248,12 +248,18 @@ typedef struct CoreFontBlockHeader {
     struct CoreFontBlockHeader *fontblock_next;
     uint32_t fontblock_size;
 
+    // This is a copy of the data passed by the user, first is the flags
+    // followed by a pointer to the alien name within the block (for speedy
+    // lookup).  The RISC OS name is stored prior to the alien after the
+    // address of the alien block.
+
     uint32_t fontblock_flags;
-    uint32_t fontblock_alienname;
+    char* fontblock_alienname;
 
     /* fontblock_namestart follows immediately in memory. */
-} CoreFontBlockHeader;
+    char* nameStart() const { return (char*)this + sizeof(*this); }
 
-#define fontblock_SIZE ((uint32_t)sizeof(CoreFontBlockHeader))
+    char* alienstart() const { return fontblock_alienname; }
+} CoreFontBlockHeader;
 
 #endif

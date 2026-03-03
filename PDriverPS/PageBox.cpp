@@ -117,8 +117,8 @@ static _kernel_oserror *pagebox_generateprologue_newstyle(CoreGlobalWorkspace *c
         return err;
     }
 
-    uint32_t node = ps_job_ws->declaredfonts;
-    if (node != 0) {
+    DeclaredFont *node = ps_job_ws->declaredfonts;
+    if (node != nullptr) {
         err = output_character('\n', ps_ws);
         if (err) {
             return err;
@@ -129,11 +129,9 @@ static _kernel_oserror *pagebox_generateprologue_newstyle(CoreGlobalWorkspace *c
         }
     }
 
-    while (node != 0) {
-        const uint8_t *entry = (const uint8_t *)(uintptr_t)node;
-        const uint32_t *words = (const uint32_t *)entry;
-        uint32_t flags_word = words[1];
-        const char *name = (const char *)(entry + 8);
+    while (node != nullptr) {
+        uint32_t flags_word = node->flags;
+        const char *name = (const char *)node->chars();
 
         uint32_t flags = 0;
         if (ps_job_ws->jobaccents != 0) {
@@ -150,10 +148,10 @@ static _kernel_oserror *pagebox_generateprologue_newstyle(CoreGlobalWorkspace *c
 
         (void)XMakePSFont_MakeFont(ps_ws->core.currenthandle, name, 0, 0, flags);
 
-        node = words[0];
+        node = node->next;
     }
 
-    if (ps_job_ws->declaredfonts != 0) {
+    if (ps_job_ws->declaredfonts != nullptr) {
         err = output_immstring("end end\n", ps_ws);
         if (err) {
             return err;

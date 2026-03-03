@@ -4,7 +4,6 @@
 /* Core.Constants -> C */
 
 #define TopBit 0x80000000u
-#define BadPtr 0xFFFFFFFFu
 
 #define BigNum 0x02000000u
 

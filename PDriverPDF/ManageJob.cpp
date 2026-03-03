@@ -9,8 +9,6 @@
 
 extern const uint32_t PDriverMiscOp_PS_DF;
 extern const uint32_t PDriverMiscOp_PS_DSF;
-extern const uint32_t ModHandReason_Claim;
-extern const uint32_t ModHandReason_Free;
 
 static const char for_name[] = "PDriver$For";
 static const char address_name[] = "PDriver$Address";
@@ -131,11 +129,10 @@ _kernel_oserror *managejob_allocate(const CoreGlobalWorkspace *core_ws,
         size += (uint32_t)(256u * sizeof(uint32_t));
     }
 
-    void *block = NULL;
-    _kernel_oserror *err = XOS_Module(ModHandReason_Claim, NULL, size, &block);
-    if (err) {
+    void *block;
+    _kernel_oserror *err = rma_claim(size, block);
+    if (err)
         return err;
-    }
 
     PDriverPDFJobWorkspace *ps_job_ws = (PDriverPDFJobWorkspace *)block;
     CoreJobWorkspace *job_ws = &ps_job_ws->core;
@@ -179,7 +176,7 @@ _kernel_oserror *managejob_init(int32_t handle,
     ps_job_ws->jobbaseclip = 0;
 
     /* Initialise the list of declared fonts to "no list". */
-    ps_job_ws->declaredfonts = 0xFFFFFFFFu;
+    ps_job_ws->declaredfonts = nullptr;
 
     /* No PostScript prologue in PDF output. */
     ps_job_ws->sendprologue = 0;
@@ -235,27 +232,25 @@ _kernel_oserror *managejob_finalise(int32_t handle,
 
     /* Now free the list of declared fonts. */
     {
-        uint32_t node = ps_job_ws->declaredfonts;
-        while (node > 0) {
-            uint32_t next = *(const uint32_t *)(uintptr_t)node;
-            err = XOS_Module(ModHandReason_Free, (void *)(uintptr_t)node, 0, NULL);
-            if (err) {
+        DeclaredFont* node = ps_job_ws->declaredfonts;
+        while (node != nullptr) {
+            DeclaredFont* next = node->next;
+            if ((err = rma_free(node)) != nullptr)
                 break;
-            }
+
             node = next;
         }
-        if (err) {
+        if (err)
             return err;
-        }
     }
     if (ps_job_ws->pdf_pages) {
-        (void)XOS_Module(ModHandReason_Free, ps_job_ws->pdf_pages, 0, NULL);
+        (void)rma_free(ps_job_ws->pdf_pages);
         ps_job_ws->pdf_pages = NULL;
         ps_job_ws->pdf_pages_cap = 0;
         ps_job_ws->pdf_pages_count = 0;
     }
     if (ps_job_ws->pdf_obj_offsets) {
-        (void)XOS_Module(ModHandReason_Free, ps_job_ws->pdf_obj_offsets, 0, NULL);
+        (void)rma_free(ps_job_ws->pdf_obj_offsets);
         ps_job_ws->pdf_obj_offsets = NULL;
         ps_job_ws->pdf_obj_offsets_cap = 0;
     }

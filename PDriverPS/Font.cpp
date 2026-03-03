@@ -11,7 +11,6 @@
 #define PDRIVERPS_PRIVATE_NO_COMPAT_MACROS
 #include "PDriverPS/Private.h"
 
-extern const uint32_t ModHandReason_Claim;
 extern const uint32_t PDriverMiscOp_PS_Font;
 extern const uint32_t PDriverMiscOp_PS_DF;
 
@@ -274,8 +273,8 @@ _kernel_oserror *font_declare(const char *name,
 #endif
 
     if (name == NULL) {
-        if (ps_job_ws->declaredfonts == 0xFFFFFFFFu) {
-            ps_job_ws->declaredfonts = 0;
+        if (ps_job_ws->declaredfonts == nullptr) {
+            ps_job_ws->declaredfonts = nullptr;
         }
 #if PSDebugFont
         _kernel_oserror *err = output_immstring("% End of declared fonts\n", ps_ws);
@@ -293,8 +292,8 @@ _kernel_oserror *font_declare(const char *name,
     count++;
 
     size_t size = count + 8;
-    void *block = NULL;
-    _kernel_oserror *err = XOS_Module(ModHandReason_Claim, NULL, (uint32_t)size, &block);
+    void* block;
+    _kernel_oserror *err = rma_claim(size, block);
     if (err) {
         return err;
     }
@@ -334,12 +333,9 @@ _kernel_oserror *font_declare(const char *name,
     }
 #endif
 
-    uint32_t head = ps_job_ws->declaredfonts;
-    if (head == 0xFFFFFFFFu) {
-        head = 0;
-    }
-    *(uint32_t *)(bytes + 0) = head;
-    ps_job_ws->declaredfonts = (uint32_t)(uintptr_t)block;
+    DeclaredFont *node = (DeclaredFont *)block;
+    node->next = ps_job_ws->declaredfonts;
+    ps_job_ws->declaredfonts = node;
     return NULL;
 }
 

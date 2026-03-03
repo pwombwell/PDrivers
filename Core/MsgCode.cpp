@@ -6,8 +6,6 @@
 #include "Core/OS.h"
 
 /* SWI/system constants. */
-extern const uint32_t ModHandReason_Claim;
-extern const uint32_t ModHandReason_Free;
 extern const uint32_t Service_PDriverGetMessages;
 extern const uint32_t Service_Serviced;
 extern const uint32_t ErrorNumber_MessageTrans_TokenNotFound;

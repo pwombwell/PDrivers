@@ -7,14 +7,11 @@
 #include "PDriverPS/PDriverPS.h"
 #include "PDriverPS/Private.h"
 
-extern const uint32_t ModHandReason_Claim;
-extern const uint32_t ModHandReason_Free;
-
 static const uint32_t jpeg_deep_sp32 = 0x301680B5;
 static const char jpeg_spname[] = "jp";
 
-static inline uint32_t *jpeg_buffer_sprite_slot(PDriverPSGlobalWorkspace *ps_ws) {
-    return &ps_ws->globaltempws.jpegPlotting.jpeg_buffer_sprite;
+static inline Sprite::Area **jpeg_buffer_sprite_slot(PDriverPSGlobalWorkspace *ps_ws) {
+    return (Sprite::Area **)&ps_ws->globaltempws.jpegPlotting.jpeg_buffer_sprite;
 }
 
 static inline uint32_t *jpeg_buffersp_save_slot(PDriverPSGlobalWorkspace *ps_ws) {
@@ -89,12 +86,12 @@ static _kernel_oserror *jpeg_output_to_buffersprite(uint32_t width,
 
     uint32_t bytes = (width << 3) + 64;
     void *sprite_area = NULL;
-    _kernel_oserror *err = XOS_Module(ModHandReason_Claim, NULL, bytes, &sprite_area);
+    _kernel_oserror *err = rma_claim(bytes, sprite_area);
     if (err) {
         return err;
     }
 
-    *jpeg_buffer_sprite_slot(ps_ws) = (uint32_t)(uintptr_t)sprite_area;
+    *jpeg_buffer_sprite_slot(ps_ws) = (Sprite::Area *)sprite_area;
 
     uint32_t *area_words = (uint32_t *)sprite_area;
     area_words[0] = bytes;
@@ -131,10 +128,9 @@ static _kernel_oserror *jpeg_output_to_buffersprite(uint32_t width,
 }
 
 static void jpeg_release_buffersprite(PDriverPSGlobalWorkspace *ps_ws) {
-    uint32_t sprite_area = *jpeg_buffer_sprite_slot(ps_ws);
-    if (sprite_area == 0) {
+    Sprite::Area* sprite_area = *jpeg_buffer_sprite_slot(ps_ws);
+    if (sprite_area == nullptr)
         return;
-    }
 
     uint32_t *save = jpeg_buffersp_save_slot(ps_ws);
     uint32_t r[4];
@@ -144,7 +140,7 @@ static void jpeg_release_buffersprite(PDriverPSGlobalWorkspace *ps_ws) {
     r[3] = save[3];
     XOS_SpriteOpB4(r);
 
-    (void)XOS_Module(ModHandReason_Free, (void *)(uintptr_t)sprite_area, 0, NULL);
+    (void)rma_free(sprite_area);
 }
 
 static _kernel_oserror *jpeg_psimage_output_from_sprite(const uint8_t *jpeg,
@@ -158,13 +154,14 @@ static _kernel_oserror *jpeg_psimage_output_from_sprite(const uint8_t *jpeg,
         return err;
     }
 
-    uint32_t sprite_area = *jpeg_buffer_sprite_slot(ps_ws);
-    uint8_t *image_base = (uint8_t *)(uintptr_t)sprite_area;
-    image_base += sizeof(Sprite::Area) + sizeof(Sprite::Header);
-    image_base += width * 4;
+    Sprite::Area* spriteArea = ps_ws->globaltempws.jpegPlotting.jpeg_buffer_sprite;
+    Sprite::Header* firstSprite = spriteArea->firstSprite();
+
+    uint8_t* image_base = firstSprite->imagePtr();
+    image_base += width * 4; // -> 2nd row (ie bottom row) of sprite image
     uint32_t *row = (uint32_t *)image_base;
 
-    int32_t y = 0;
+    int32_t y = 0; // JPEG y plot coord starts at 0
     uint32_t rows_left = height;
 
     while (rows_left > 0) {

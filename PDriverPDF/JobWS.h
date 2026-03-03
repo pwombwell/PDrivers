@@ -6,6 +6,8 @@
 #include "PDriverPDF.h"
 #include "Core/Workspace.h"
 
+#include "PDriverV/Font.h"
+
 /* PDriverPDF.JobWS -> C */
 
 typedef struct PDriverPDFJobWorkspace {
@@ -60,7 +62,7 @@ typedef struct PDriverPDFJobWorkspace {
 #endif
 
     /* Declared fonts list head. */
-    uint32_t declaredfonts;
+    DeclaredFont* declaredfonts;
 
     /* Job flags. */
     uint8_t jobusectrld;

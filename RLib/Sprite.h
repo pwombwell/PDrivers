@@ -36,12 +36,15 @@ struct ScaleFactor {
     uint32_t divisorY;
 };
 
+struct Header;
 // RISC OS Sprite Area header (offsets relative to start of Area).
 struct Area {
     int size;         // size of the sprite area.
     int spriteCount;  // number of sprites.
     int first;        // offset to first sprite (usually sizeof(Area)).
     int used;         // offset to first free word, or used size of the area.
+
+    Header* firstSprite() const { return (Header*)((uint8_t*)(this) + first); }
 };
 
 // RISC OS Sprite header (offsets relative to start of Header).

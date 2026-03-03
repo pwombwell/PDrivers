@@ -14,8 +14,6 @@ extern const _kernel_oserror ErrorBlock_PDumperUndeclared;
 extern const _kernel_oserror ErrorBlock_PDumperInUse;
 
 extern const uint32_t Module_Version;
-extern const uint32_t ModHandReason_Claim;
-extern const uint32_t ModHandReason_Free;
 
 extern const uint32_t PDriverMiscOp_DriverSpecific;
 extern const uint32_t PDumperMiscOp_DumperSpecific;
@@ -51,8 +49,8 @@ static _kernel_oserror *miscop_addpdumper(CoreGlobalWorkspace *core_ws,
         iter = iter->next;
     }
 
-    void *block = NULL;
-    err = XOS_Module(ModHandReason_Claim, NULL, (uint32_t)sizeof(PDumperRecord), &block);
+    void *block;
+    err = rma_claim(sizeof(PDumperRecord), block);
     if (err) {
         return err;
     }
@@ -125,7 +123,7 @@ static _kernel_oserror *miscop_removepdumper(CoreGlobalWorkspace *core_ws,
         dp_ws->pdumper_list = (uint32_t)(uintptr_t)iter->next;
     }
 
-    _kernel_oserror *err = XOS_Module(ModHandReason_Free, iter, 0, NULL);
+    _kernel_oserror *err = rma_free(iter);
     if (err) {
         return err;
     }

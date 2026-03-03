@@ -28,9 +28,6 @@ extern const uint32_t PDriverInfo_DrawPageFlags;
 extern const uint32_t Service_PDumperStarting;
 extern const uint32_t Service_PDumperDying;
 
-extern const uint32_t ModHandReason_Claim;
-extern const uint32_t ModHandReason_Free;
-
 CoreGlobalWorkspace *g_pdriverdp_core_ws = NULL;
 
 static void config_callback(void) {
@@ -93,15 +90,15 @@ void configure_finalise(CoreGlobalWorkspace *core_ws) {
 
     if (dp_ws->printer_stringblocksize != 0) {
         void *block = (void *)(uintptr_t)dp_ws->printer_stringblockptr;
-        (void)XOS_Module(ModHandReason_Free, block, 0, NULL);
+        (void)rma_free(block);
         dp_ws->printer_stringblocksize = 0;
-        dp_ws->printer_stringblockptr = 0;
+        dp_ws->printer_stringblockptr = nullptr;
     }
 
     PDumperRecord *pdumper = (PDumperRecord *)(uintptr_t)dp_ws->pdumper_list;
     while (pdumper) {
         PDumperRecord *next = pdumper->next;
-        (void)XOS_Module(ModHandReason_Free, pdumper, 0, NULL);
+        (void)rma_free(pdumper);
         pdumper = next;
     }
     dp_ws->pdumper_list = 0;
@@ -236,20 +233,18 @@ _kernel_oserror *configure_setdriver(const CoreSetDriverArgs *args,
     }
 
     if (total_len != 0) {
-        if (total_len > dp_ws->printer_stringblocksize) {
-            if (dp_ws->printer_stringblocksize != 0) {
-                void *block = (void *)(uintptr_t)dp_ws->printer_stringblockptr;
-                (void)XOS_Module(ModHandReason_Free, block, 0, NULL);
-            }
-            void *block = NULL;
-            _kernel_oserror *err = XOS_Module(ModHandReason_Claim, NULL,
-                                             total_len, &block);
-            if (err) {
-                return err;
-            }
+            if (total_len > dp_ws->printer_stringblocksize) {
+                if (dp_ws->printer_stringblocksize != 0) {
+                (void)rma_free((const void *)(uintptr_t)dp_ws->printer_stringblockptr);
+                }
+                void *block;
+                _kernel_oserror *err = rma_claim(total_len, block);
+                if (err) {
+                    return err;
+                }
             dp_ws->printer_stringblockptr = (uint32_t)(uintptr_t)block;
-            dp_ws->printer_stringblocksize = total_len;
-        }
+                dp_ws->printer_stringblocksize = total_len;
+            }
 
         uint8_t *dest = (uint8_t *)(uintptr_t)dp_ws->printer_stringblockptr;
         for (size_t i = 0; i < sizeof(setdriver_table); ++i) {

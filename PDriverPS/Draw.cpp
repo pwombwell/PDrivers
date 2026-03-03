@@ -9,9 +9,6 @@
 #define PDRIVERPS_PRIVATE_NO_COMPAT_MACROS
 #include "PDriverPS/Private.h"
 
-extern const uint32_t ModHandReason_Claim;
-extern const uint32_t ModHandReason_Free;
-
 /* Error blocks from assembler. */
 extern const _kernel_oserror ErrorBlock_BadPathElement;
 extern const _kernel_oserror ErrorBlock_BadPathSequence;
@@ -688,7 +685,7 @@ static _kernel_oserror *release_temp_rma_block(CoreGlobalWorkspace *core_ws) {
     }
     void *block = core_ws->temprmablock;
     core_ws->temprmablock = NULL;
-    return XOS_Module(ModHandReason_Free, block, 0, NULL);
+    return rma_free(block);
 }
 
 _kernel_oserror *draw_boundaryonly(const uint8_t *path,
@@ -830,8 +827,8 @@ _kernel_oserror *draw_stroke(const uint8_t *path,
             return err;
         }
 
-        void *block = NULL;
-        err = XOS_Module(ModHandReason_Claim, NULL, size, &block);
+        void *block;
+        err = rma_claim(size, block);
         if (err) {
             return err;
         }

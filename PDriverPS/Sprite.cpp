@@ -15,9 +15,6 @@
 #include "PDriverPS/PDriverPS.h"
 #include "PDriverPS/Private.h"
 
-extern const uint32_t ModHandReason_Claim;
-extern const uint32_t ModHandReason_Free;
-
 #if Medusa
 extern const uint32_t SpriteType_New16bpp;
 extern const uint32_t SpriteType_New32bpp;

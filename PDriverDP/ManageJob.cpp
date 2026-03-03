@@ -17,9 +17,6 @@
 extern const _kernel_oserror ErrorBlock_PDumperUndeclared;
 extern const _kernel_oserror ErrorBlock_PrintBadHalftone;
 
-extern const uint32_t ModHandReason_Claim;
-extern const uint32_t ModHandReason_Free;
-
 #if Medusa
 void sprite_clear32Ktable(void);
 void sprite_free32Ktable(void);
@@ -118,15 +115,13 @@ static _kernel_oserror *managejob_abortalt(PDriverDPJobWorkspace *job_ws,
 
     (void)losebuffersprite(job_ws, core_ws, job_ws->job_rotationbuffer);
 
-    if (job_ws->job_VDUsavearea != 0) {
-        void *block = (void *)(uintptr_t)job_ws->job_VDUsavearea;
-        (void)XOS_Module(ModHandReason_Free, block, 0, NULL);
-        job_ws->job_VDUsavearea = 0;
+    if (job_ws->job_VDUsavearea != nullptr) {
+        (void)rma_free(job_ws->job_VDUsavearea);
+        job_ws->job_VDUsavearea = nullptr;
     }
 
     if ((int32_t)job_ws->job_spritearea > 0) {
-        void *block = (void *)(uintptr_t)job_ws->job_spritearea;
-        (void)XOS_Module(ModHandReason_Free, block, 0, NULL);
+        (void)rma_free((const void *)(uintptr_t)job_ws->job_spritearea);
         job_ws->job_spritearea = 0;
     }
 
@@ -165,10 +160,9 @@ _kernel_oserror *managejob_allocate(const CoreGlobalWorkspace *core_ws,
         }
     }
 
-    void *block = NULL;
-    _kernel_oserror *err = XOS_Module(ModHandReason_Claim, NULL,
-                                     (uint32_t)sizeof(PDriverDPJobWorkspace),
-                                     &block);
+    void *block;
+    _kernel_oserror *err = rma_claim(sizeof(PDriverDPJobWorkspace),
+                                     block);
     if (err) {
         return err;
     }
@@ -213,7 +207,7 @@ _kernel_oserror *managejob_init(int32_t handle,
     PDriverDPJobWorkspace *job_ws = (PDriverDPJobWorkspace *)job_ws_base;
 
     job_ws->job_VDUsavearea = 0;
-    job_ws->job_savedVDUstate[0] = 0;
+    job_ws->job_savedVDUstate[0] = 0; // no redirection yet
     job_ws->job_currentrect = 0;
     job_ws->job_dashstyle = 0;
     job_ws->job_sarea_change = 0;

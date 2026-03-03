@@ -8,6 +8,8 @@ typedef uint32_t VDUContext[4];
 //          r1 - context[1]
 //          r2 - context[2]
 //          r3 - context[3]
+//
+// Calls SWI OS_SpriteOp (0x2E).
 
 static Error* xrestoreOutput(const VDUContext context[4]);
 
