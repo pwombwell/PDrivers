@@ -544,61 +544,48 @@ static _kernel_oserror *sprite_createtempsprite(OS::Mode spriteMode,
     if ((err = tmp.resolve(tmpAddress)) != nullptr)
         return err;
 
-    Sprite::Header** hideous = (Sprite::Header**)(&ps_ws->globaltempws[spriteaddress]);
-    
-    *hideous = tmpAddress.id().header();
+    ps_ws->globaltempws.spritePlotting.spriteaddress = tmpAddress.id().header();
 
     return nullptr;
 }
 
 #if PSSprRLEncode
 static _kernel_oserror *sprite_outputstring(PDriverPSGlobalWorkspace *ps_ws) {
-    uint8_t *temp = ps_ws->globaltempws;
-    uint32_t length = temp[sprstringlen];
-    if (length == 0u) {
-        return NULL;
-    }
+    uint32_t length = ps_ws->globaltempws.spritePlotting.sprstringlen;
+    if (length == 0)
+        return nullptr;
 
     _kernel_oserror *err = output_numberspace((int32_t)length, ps_ws);
     if (err) {
         return err;
     }
 
-    const uint8_t *str = temp + sprstring;
+    const char *str = ps_ws->globaltempws.spritePlotting.sprstring;
 #if PSSprRLMaxStr > 32
-    uint32_t line_count = 33u;
+    uint32_t line_count = 33;
 #endif
 
     for (uint32_t i = 0; i < length; ++i) {
 #if PSSprRLMaxStr > 32
         if (--line_count == 0u) {
-            err = output_character('\n', ps_ws);
-            if (err) {
+            if ((err = output_character('\n', ps_ws)) != nullptr)
                 return err;
-            }
-            err = sprite_check_escape();
-            if (err) {
+            if ((err = sprite_check_escape()) != nullptr)
                 return err;
-            }
-            line_count = 32u;
+
+            line_count = 32;
         }
 #endif
-        err = output_hexbyte(str[i], ps_ws);
-        if (err) {
+        if ((err = output_hexbyte(str[i], ps_ws)) != nullptr)
             return err;
-        }
     }
 
-    err = output_character('\n', ps_ws);
-    if (err) {
+    if ((err = output_character('\n', ps_ws)) != nullptr)
         return err;
-    }
-    err = sprite_check_escape();
-    if (err) {
+    if ((err = sprite_check_escape()) != nullptr)
         return err;
-    }
 
-    temp[sprstringlen] = 0;
+    ps_ws->globaltempws.spritePlotting.sprstringlen = 0;
     return NULL;
 }
 
@@ -622,21 +609,19 @@ static _kernel_oserror *sprite_outputrun(uint8_t value,
 }
 
 static _kernel_oserror *sprite_outputstring_L2(PDriverPSGlobalWorkspace *ps_ws) {
-    uint8_t *temp = ps_ws->globaltempws;
-    uint32_t length = temp[sprstringlen];
-    if (length == 0u) {
-        return NULL;
-    }
+    uint32_t length = ps_ws->globaltempws.spritePlotting.sprstringlen;
+    if (length == 0)
+        return nullptr;
 
     _kernel_oserror *err = ascii85_byte((uint8_t)(length - 1u), ps_ws);
-    if (err) {
+    if (err)
         return err;
-    }
-    err = ascii85_block(temp + sprstring, length, ps_ws);
-    if (err) {
+
+    if ((err = ascii85_block(ps_ws->globaltempws.spritePlotting.sprstring,
+                             length, ps_ws)) != nullptr)
         return err;
-    }
-    temp[sprstringlen] = 0;
+
+    ps_ws->globaltempws.spritePlotting.sprstringlen = 0;
     return NULL;
 }
 
@@ -661,10 +646,9 @@ static _kernel_oserror *sprite_outputrun_L2(uint8_t value,
 
 static _kernel_oserror *sprite_outputbyte_L2(uint32_t value,
                                             PDriverPSGlobalWorkspace *ps_ws) {
-    uint8_t *temp = ps_ws->globaltempws;
-    uint8_t last = temp[sprlastbyte];
-    uint8_t stringlen = temp[sprstringlen];
-    uint32_t repeatcount = *(uint32_t *)(temp + sprrepeatcount);
+    char last = ps_ws->globaltempws.spritePlotting.sprlastbyte;
+    uint8_t stringlen = ps_ws->globaltempws.spritePlotting.sprstringlen;
+    uint32_t repeatcount = ps_ws->globaltempws.sprrepeatcount;
 
     if (value == last) {
         repeatcount += 1u;
@@ -697,7 +681,7 @@ static _kernel_oserror *sprite_outputbyte_L2(uint32_t value,
     goto sprite_outputbyte_L2_store;
 
 sprite_outputbyte_L2_extend: {
-        uint8_t *str = temp + sprstring;
+        char *str = ps_ws->globaltempws.spritePlotting.sprstring;
         while (repeatcount > 0u) {
             str[stringlen++] = last;
             repeatcount -= 1u;
@@ -707,9 +691,9 @@ sprite_outputbyte_L2_extend: {
     }
 
 sprite_outputbyte_L2_store:
-    temp[sprlastbyte] = last;
-    temp[sprstringlen] = stringlen;
-    *(uint32_t *)(temp + sprrepeatcount) = repeatcount;
+    ps_ws->globaltempws.spritePlotting.sprlastbyte = last;
+    ps_ws->globaltempws.spritePlotting.sprstringlen = stringlen;
+    ps_ws->globaltempws.spritePlotting.sprrepeatcount = repeatcount;
     return NULL;
 }
 
@@ -720,10 +704,9 @@ static _kernel_oserror *sprite_outputbyte(uint32_t value,
         return sprite_outputbyte_L2(value, ps_ws);
     }
 
-    uint8_t *temp = ps_ws->globaltempws;
-    uint8_t last = temp[sprlastbyte];
-    uint8_t stringlen = temp[sprstringlen];
-    uint32_t repeatcount = *(uint32_t *)(temp + sprrepeatcount);
+    uint8_t last = ps_ws->globaltempws.spritePlotting.sprlastbyte;
+    uint8_t stringlen = ps_ws->globaltempws.spritePlotting.sprstringlen;
+    uint32_t repeatcount = ps_ws->globaltempws.spritePlotting.sprrepeatcount;
 
     if (value == last) {
         repeatcount += 1u;
@@ -756,12 +739,12 @@ static _kernel_oserror *sprite_outputbyte(uint32_t value,
         }
     }
 
-    last = (uint8_t)value;
+    last = (char)value;
     repeatcount = 1u;
     goto sprite_outputbyte_store;
 
 sprite_outputbyte_extend: {
-        uint8_t *str = temp + sprstring;
+        char *str = ps_ws->globaltempws.spritePlotting.sprstring;
         while (repeatcount > 0u) {
             str[stringlen++] = last;
             repeatcount -= 1u;
@@ -771,10 +754,11 @@ sprite_outputbyte_extend: {
     }
 
 sprite_outputbyte_store:
-    temp[sprlastbyte] = last;
-    temp[sprstringlen] = stringlen;
-    *(uint32_t *)(temp + sprrepeatcount) = repeatcount;
-    return NULL;
+    ps_ws->globaltempws.spritePlotting.sprlastbyte = last;
+    ps_ws->globaltempws.spritePlotting.sprstringlen = stringlen;
+    ps_ws->globaltempws.spritePlotting.sprrepeatcount = repeatcount;
+
+    return nullptr;
 }
 
 static _kernel_oserror *sprite_putmaskbyte(uint32_t *outbits,
@@ -1181,23 +1165,24 @@ static _kernel_oserror *sprite_putchunk(const Sprite::Selector& sprite,
     Sprite::Selector tmp(&ps_ws->sprarea.header, hdr);
 
     base = ps_ws->globaltempws + oldspritestate;
-    OSSpriteOp::VDUContext* context = *(OSSpriteOp::VDUContext **)base;
+    OSSpriteOp::VDUContext* context = &((OSSpriteOp::VDUContext *)base);
     if ((err = OSSpriteOp::xswitchOutputToSprite(tmp, nullptr, *context)) != nullptr)
         return err;
 
-    if ((err = OSSpriteOp::xputSpriteUserCoords(sprite, x, y, 0)) != nullptr
-        return sprite_putchunk_restore;
+    if ((err = OSSpriteOp::xputSpriteUserCoords(sprite, x, y, 0)) != nullptr)
+        goto sprite_putchunk_restore;
 
     if (mask_flag != 0u) {
-        uint32_t in8[8];
+        // no need to restore to this as we restore to the previous one.
+        OSSpriteOp::VDUContext tmpContext;
 
 #ifdef Medusa
         Sprite::Selector msk(&ps_ws->sprarea.header, ps_ws->spritemskaddress);
 
-        if ((err = OSSpriteOp::xswitchOutputToSprite(tmp, nullptr, context)) != nullptr)
+        if ((err = OSSpriteOp::xswitchOutputToSprite(msk, nullptr, tmpContext)) != nullptr)
             goto sprite_putchunk_restore;
 #else
-        if ((err = OSSpriteOp::xswitchOutputToSprite(tmp, nullptr, context)) != nullptr)
+        if ((err = OSSpriteOp::xswitchOutputToSprite(tmp, nullptr, tmpContext)) != nullptr)
             goto sprite_putchunk_restore;
 #endif
 
@@ -1214,8 +1199,8 @@ static _kernel_oserror *sprite_putchunk(const Sprite::Selector& sprite,
             goto sprite_putchunk_restore;
     }
 
-sprite_putchunk_restore
-    Error* restoreErr = OSSpriteOp::xrestoreOutput(*context);
+sprite_putchunk_restore:
+    _kernel_oserror* restoreErr = OSSpriteOp::xrestoreOutput(*context);
     if (err)
         return err;
     if (restore_err)
