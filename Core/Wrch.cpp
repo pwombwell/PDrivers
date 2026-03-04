@@ -127,7 +127,7 @@ static int32_t wrch_horizontalcharorg(const CoreJobWS *core_job_ws,
 static int32_t wrch_verticalcharorg(const CoreJobWS *core_job_ws,
                                     uint8_t cursorcontrol) {
     int32_t pixel = 1;
-    pixel <<= core_job_ws->curryeig;
+    pixel <<= core_job_ws->screenVars.curryeig;
     int32_t y;
     if ((cursorcontrol & 0x04u) == 0u) {
         y = core_job_ws->graphicswindow[3];
@@ -233,12 +233,12 @@ static void wrch_carriagereturn(CoreJobWS *core_job_ws) {
 
 static void wrch_setgcol(CoreJobWS *core_job_ws, uint8_t colour,
                          uint8_t action) {
-    int32_t *mode = &core_job_ws->fgmode;
-    uint8_t *gcol = (uint8_t *)&core_job_ws->fggcol;
+    uint32_t* mode = &core_job_ws->screenVars.fgmode;
+    uint8_t* gcol = (uint8_t *)&core_job_ws->screenVars.fggcol;
     if ((colour & 0x80u) != 0u) {
         colour &= 0x7Fu;
-        mode = &core_job_ws->bgmode;
-        gcol = (uint8_t *)&core_job_ws->bggcol;
+        mode = &core_job_ws->screenVars.bgmode;
+        gcol = (uint8_t *)&core_job_ws->screenVars.bggcol;
     }
 
     *mode = (int32_t)action;
@@ -273,7 +273,7 @@ static _kernel_oserror *wrch_delete(WrchContext *ctx) {
     ctx->core_job_ws->oldpoint[1] = y;
 
     int32_t pixel = 1;
-    pixel <<= ctx->core_job_ws->curryeig;
+    pixel <<= ctx->core_job_ws->screenVars.curryeig;
     y += pixel;
 
     x += ctx->core_job_ws->origin[0];
@@ -333,13 +333,13 @@ static _kernel_oserror *wrch_setcursorcontrol(WrchContext *ctx) {
 
 static _kernel_oserror *wrch_setfgtint(WrchContext *ctx) {
     uint8_t *queue_end = wrch_queue_end(ctx->core_job_ws);
-    ((uint8_t *)&ctx->core_job_ws->fggcol)[0] = queue_end[-7];
+    ((uint8_t *)&ctx->core_job_ws->screenVars.fggcol)[0] = queue_end[-7];
     return NULL;
 }
 
 static _kernel_oserror *wrch_setbgtint(WrchContext *ctx) {
     uint8_t *queue_end = wrch_queue_end(ctx->core_job_ws);
-    ((uint8_t *)&ctx->core_job_ws->bggcol)[0] = queue_end[-7];
+    ((uint8_t *)&ctx->core_job_ws->screenVars.bggcol)[0] = queue_end[-7];
     return NULL;
 }
 
@@ -355,8 +355,8 @@ static _kernel_oserror *wrch_changecharsize(WrchContext *ctx) {
     uint32_t x = word0 >> 16;
     uint32_t y = word1 & 0xFFFFu;
 
-    uint32_t xeig = ctx->core_job_ws->currxeig;
-    uint32_t yeig = ctx->core_job_ws->curryeig;
+    uint32_t xeig = ctx->core_job_ws->screenVars.currxeig;
+    uint32_t yeig = ctx->core_job_ws->screenVars.curryeig;
     x <<= xeig;
     y <<= yeig;
 
@@ -835,8 +835,8 @@ _kernel_oserror *wrch_defaultbox(CoreWS *core_ws) {
     int32_t right = ctx.core_job_ws->usersbox[0] + left;
     int32_t top = ctx.core_job_ws->usersbox[1] + bottom;
 
-    int32_t xshift = (int32_t)ctx.core_job_ws->currxeig;
-    int32_t yshift = (int32_t)ctx.core_job_ws->curryeig;
+    int32_t xshift = (int32_t)ctx.core_job_ws->screenVars.currxeig;
+    int32_t yshift = (int32_t)ctx.core_job_ws->screenVars.curryeig;
     left = (left >> xshift) << xshift;
     bottom = (bottom >> yshift) << yshift;
     right = (right >> xshift) << xshift;
@@ -939,7 +939,7 @@ _kernel_oserror *interceptwrch(CoreWS *core_ws, uint8_t ch) {
 
     /* Calculate the top left corner of the character. */
     int32_t pixel = 1;
-    pixel <<= core_job_ws->curryeig;
+    pixel <<= core_job_ws->screenVars.curryeig;
 
     int32_t x = core_job_ws->oldpoint[0];
     int32_t y = core_job_ws->oldpoint[1] + pixel;

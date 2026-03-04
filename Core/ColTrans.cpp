@@ -440,17 +440,17 @@ static _kernel_oserror *intcolour_setgcol(ColTransContext *ctx,
     uint32_t rgb = original_r0 & ~0xFFu;
 
     if (regs.r[3] & 0x80u) {
-        ctx->core_job_ws->bgmode = (int32_t)regs.r[4];
-        ctx->core_job_ws->bgrgb = (int32_t)rgb;
-        uint32_t gcol = (uint32_t)ctx->core_job_ws->bggcol;
+        ctx->core_job_ws->screenVars.bgmode = (int32_t)regs.r[4];
+        ctx->core_job_ws->screenVars.bgrgb = (int32_t)rgb;
+        uint32_t gcol = (uint32_t)ctx->core_job_ws->screenVars.bggcol;
         gcol = (gcol & 0x00FFFFFFu) | 0x80000000u;
-        ctx->core_job_ws->bggcol = (int32_t)gcol;
+        ctx->core_job_ws->screenVars.bggcol = (int32_t)gcol;
     } else {
-        ctx->core_job_ws->fgmode = (int32_t)regs.r[4];
-        ctx->core_job_ws->fgrgb = (int32_t)rgb;
-        uint32_t gcol = (uint32_t)ctx->core_job_ws->fggcol;
+        ctx->core_job_ws->screenVars.fgmode = (int32_t)regs.r[4];
+        ctx->core_job_ws->screenVars.fgrgb = (int32_t)rgb;
+        uint32_t gcol = (uint32_t)ctx->core_job_ws->screenVars.fggcol;
         gcol = (gcol & 0x00FFFFFFu) | 0x80000000u;
-        ctx->core_job_ws->fggcol = (int32_t)gcol;
+        ctx->core_job_ws->screenVars.fggcol = (int32_t)gcol;
     }
 
     regs.r[8] = ColourTrans_ReturnGCOL;
@@ -515,17 +515,17 @@ static _kernel_oserror *intcolour_setopgcol(ColTransContext *ctx,
     rgb = intcolour_opposite(rgb);
 
     if (regs.r[3] & 0x80u) {
-        ctx->core_job_ws->bgmode = (int32_t)regs.r[4];
-        ctx->core_job_ws->bgrgb = (int32_t)rgb;
-        uint32_t gcol = (uint32_t)ctx->core_job_ws->bggcol;
+        ctx->core_job_ws->screenVars.bgmode = (int32_t)regs.r[4];
+        ctx->core_job_ws->screenVars.bgrgb = (int32_t)rgb;
+        uint32_t gcol = (uint32_t)ctx->core_job_ws->screenVars.bggcol;
         gcol = (gcol & 0x00FFFFFFu) | 0x80000000u;
-        ctx->core_job_ws->bggcol = (int32_t)gcol;
+        ctx->core_job_ws->screenVars.bggcol = (int32_t)gcol;
     } else {
-        ctx->core_job_ws->fgmode = (int32_t)regs.r[4];
-        ctx->core_job_ws->fgrgb = (int32_t)rgb;
-        uint32_t gcol = (uint32_t)ctx->core_job_ws->fggcol;
+        ctx->core_job_ws->screenVars.fgmode = (int32_t)regs.r[4];
+        ctx->core_job_ws->screenVars.fgrgb = (int32_t)rgb;
+        uint32_t gcol = (uint32_t)ctx->core_job_ws->screenVars.fggcol;
         gcol = (gcol & 0x00FFFFFFu) | 0x80000000u;
-        ctx->core_job_ws->fggcol = (int32_t)gcol;
+        ctx->core_job_ws->screenVars.fggcol = (int32_t)gcol;
     }
 
     regs.r[8] = ColourTrans_ReturnOppGCOL;

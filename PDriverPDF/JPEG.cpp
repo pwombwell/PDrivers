@@ -90,8 +90,8 @@ _kernel_oserror *jpeg_plotscaled(int32_t handle,
         ydiv = scale[3];
     }
 
-    int64_t scale_x = (int64_t)width * xmag * (1 << core_job_ws->currxeig);
-    int64_t scale_y = (int64_t)height * ymag * (1 << core_job_ws->curryeig);
+    int64_t scale_x = (int64_t)width * xmag * (1 << core_job_ws->screenVars.currxeig);
+    int64_t scale_y = (int64_t)height * ymag * (1 << core_job_ws->screenVars.curryeig);
     scale_x = xdiv ? (scale_x / xdiv) : scale_x;
     scale_y = ydiv ? (scale_y / ydiv) : scale_y;
 

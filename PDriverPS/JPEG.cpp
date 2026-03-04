@@ -59,8 +59,8 @@ static _kernel_oserror *jpeg_scaling(const int32_t *scale,
         scale_y_den = scale[3];
     }
 
-    scale_x <<= core_job_ws->currxeig;
-    scale_y <<= core_job_ws->curryeig;
+    scale_x <<= core_job_ws->screenVars.currxeig;
+    scale_y <<= core_job_ws->screenVars.curryeig;
 
     _kernel_oserror *err = output_coordpair(scale_x, scale_x_den, ps_ws);
     if (err) {

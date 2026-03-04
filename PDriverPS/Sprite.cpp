@@ -484,8 +484,8 @@ static _kernel_oserror *sprite_scaling(uint32_t sprite_mode,
         *log2bpc_out = log2bpc;
     }
 
-    scale_x <<= core_job_ws->currxeig;
-    scale_y <<= core_job_ws->curryeig;
+    scale_x <<= core_job_ws->screenVars.currxeig;
+    scale_y <<= core_job_ws->screenVars.curryeig;
 
     err = output_coordpair(scale_x, scale_x_div, ps_ws);
     if (err) {

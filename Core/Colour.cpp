@@ -10,22 +10,10 @@
 
 extern uint32_t intcolour_readpalette(uint32_t pixval, uint32_t entries);
 
-static const int32_t vduvariableswanted[] = {
-    (int32_t)VduExt_GPLFMD,
-    (int32_t)VduExt_GFTint,
-    (int32_t)VduExt_GFCOL,
-    (int32_t)VduExt_GPLBMD,
-    (int32_t)VduExt_GBTint,
-    (int32_t)VduExt_GBCOL,
-    (int32_t)VduExt_Log2BPP,
-    (int32_t)VduExt_XEigFactor,
-    (int32_t)VduExt_YEigFactor,
-    -1
-};
-
 /* Routine to work out the RGB value that corresponds to a particular GCOL/tint. */
-uint32_t gcol_lookup(uint32_t gcol_tint, const CoreJobWS *core_job_ws) {
-    uint32_t lgbpp = (uint32_t)core_job_ws->lgbpp;
+uint32_t gcol_lookup(uint32_t gcol_tint, const CoreJobWS *core_job_ws)
+{
+    uint32_t lgbpp = (uint32_t)core_job_ws->screenVars.lgbpp;
 
 #if Medusa
     if (lgbpp == 4u || lgbpp == 5u) {
@@ -71,30 +59,13 @@ uint32_t pixval_lookup(uint32_t pixval, const CoreJobWS *core_job_ws) {
     return intcolour_readpalette(pixval, 16);
 }
 
-/* Read interesting variables about the current screen mode. */
-_kernel_oserror *readcurvduvariables(CoreJobWS *core_job_ws) {
-    _kernel_oserror *err = XOS_ReadVduVariables(vduvariableswanted, &core_job_ws->fgmode);
-    if (err) {
-        return err;
-    }
-
-    uint32_t fg_tint = (uint32_t)core_job_ws->fggcol;
-    uint32_t fg_col = (uint32_t)core_job_ws->fgrgb;
-    core_job_ws->fggcol = (int32_t)(fg_tint | (fg_col << 8));
-
-    uint32_t bg_tint = (uint32_t)core_job_ws->bggcol;
-    uint32_t bg_col = (uint32_t)core_job_ws->bgrgb;
-    core_job_ws->bggcol = (int32_t)(bg_tint | (bg_col << 8));
-
-    return NULL;
-}
-
 static int gcol_lookupcommon(int32_t mode,
                              int32_t gcol_tint,
                              int32_t rgb,
                              uint32_t disabled_mask,
                              uint32_t *rgb_out,
-                            CoreJobWS *core_job_ws) {
+                            CoreJobWS *core_job_ws)
+{
     uint8_t disabled = core_job_ws->disabled;
 
     if ((mode & 7) != 0) {
@@ -134,9 +105,9 @@ int gcol_lookupfgorbg(int want_background,
 int gcol_lookupfg(uint32_t disabled_mask,
                   uint32_t *rgb_out,
                 CoreJobWS *core_job_ws) {
-    return gcol_lookupcommon(core_job_ws->fgmode,
-                             core_job_ws->fggcol,
-                             core_job_ws->fgrgb,
+    return gcol_lookupcommon(core_job_ws->screenVars.fgmode,
+                             core_job_ws->screenVars.fggcol,
+                             core_job_ws->screenVars.fgrgb,
                              disabled_mask,
                              rgb_out,
                             core_job_ws);
@@ -145,9 +116,9 @@ int gcol_lookupfg(uint32_t disabled_mask,
 int gcol_lookupbg(uint32_t disabled_mask,
                   uint32_t *rgb_out,
                 CoreJobWS *core_job_ws) {
-    return gcol_lookupcommon(core_job_ws->bgmode,
-                             core_job_ws->bggcol,
-                             core_job_ws->bgrgb,
+    return gcol_lookupcommon(core_job_ws->screenVars.bgmode,
+                             core_job_ws->screenVars.bggcol,
+                             core_job_ws->screenVars.bgrgb,
                              disabled_mask,
                              rgb_out,
                             core_job_ws);

@@ -34,6 +34,23 @@ enum ModeVar {
   ModeVar_Log2BPP      =   9  // log2(bpp). ie. log2(log2(cols))
 };
 
+enum VDUVar {
+  VDUVar_ModeFlags    =   0,
+  VDUVar_NColour      =   3,
+  VDUVar_XEigFactor   =   4,
+  VDUVar_YEigFactor   =   5,
+  VDUVar_Log2BPP      =   9, // log2(bpp). ie. log2(log2(cols))
+  VDUVar_GPLFMD       = 151, // GCOL action for foreground col
+  VDUVar_GPLBMD       = 152, // GCOL action for background col
+  VDUVar_GFCOL        = 153, // Graphics foreground col
+  VDUVar_GBCOL        = 154, // Graphics background col
+  VDUVar_GFTint       = 157, // Graphics foreground tint
+  VDUVar_GBTint       = 158, // Graphics background tint
+  VDUVar_EndList      =  -1
+};
+
+typedef VDUVar VDUVarList;
+
 enum VarType {
   VarType_String        =    0,
   VarType_Number        =    1,
@@ -98,6 +115,15 @@ static Error* xreadVarVal(char const* var, char* value, int size, int context, V
 // Calls SWI OS_SetVarVal (0x24)
 
 static Error* xsetVarVal(char const* var, void const* value, int size, int context, VarType varType, int& contextOut, VarType& varTypeOut);
+
+// Reads a series of VDU variables
+//
+// In:      r0 - varList
+//          r1 - valueList
+//
+// Calls SWI OS_ReadVduVariables (0x31)
+
+static Error* xreadVduVariables(VDUVarList const* varList, int* valueList);
 
 // Reads information about a screen mode
 //

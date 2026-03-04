@@ -328,11 +328,11 @@ static _kernel_oserror *getrectangle_shared(CoreWS *core_ws,
         err = pagebox_cleartobg(core_ws);
     }
     if (!err) {
-        core_job_ws->bgmode = 0;
-        uint32_t gcol = (uint32_t)core_job_ws->bggcol;
+        core_job_ws->screenVars.bgmode = 0;
+        uint32_t gcol = (uint32_t)core_job_ws->screenVars.bggcol;
         gcol = (gcol & 0x00FFFFFFu) | 0x80000000u;
-        core_job_ws->bggcol = (int32_t)gcol;
-        core_job_ws->bgrgb = (int32_t)core_job_ws->usersbg;
+        core_job_ws->screenVars.bggcol = (int32_t)gcol;
+        core_job_ws->screenVars.bgrgb = (int32_t)core_job_ws->usersbg;
     }
     if (!err) {
         err = initvdu5info(core_ws);
@@ -451,7 +451,7 @@ static _kernel_oserror *selectjob_common(_kernel_swi_regs *regs,
 
     setscreenparams(new_job->jobspriteparams);
 
-    err = readcurvduvariables(new_job);
+    err = new_job->screenVars.readForCurrentMode();
     if (!err) {
         err = initvdu5info(core_ws);
     }

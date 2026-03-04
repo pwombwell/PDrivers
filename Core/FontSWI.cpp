@@ -393,7 +393,7 @@ static _kernel_oserror *fontswi_setcolours(int32_t bg,
     }
 #endif
 
-    int32_t lgbpp = core_job_ws->lgbpp;
+    int32_t lgbpp = core_job_ws->screenVars.lgbpp;
     int32_t *palette = core_job_ws->fontpalette;
 
     int is_256 = (lgbpp == 3);
@@ -530,7 +530,7 @@ static _kernel_oserror *fontswi_setpalette(int32_t bg_index,
     bg_rgb &= ~0xFFu;
     fg_rgb &= ~0xFFu;
 
-    int32_t lgbpp = core_job_ws->lgbpp;
+    int32_t lgbpp = core_job_ws->screenVars.lgbpp;
     int32_t *palette = core_job_ws->fontpalette;
 
     if (lgbpp >= 3) {

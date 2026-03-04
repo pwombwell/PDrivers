@@ -825,8 +825,8 @@ _kernel_oserror *sprite_put(const Sprite::Selector& sprite,
             scale_y_div = scale_factors[3];
         }
 
-        int64_t pixel_scale_x = (int64_t)scale_x * (1 << core_job_ws->currxeig);
-        int64_t pixel_scale_y = (int64_t)scale_y * (1 << core_job_ws->curryeig);
+        int64_t pixel_scale_x = (int64_t)scale_x * (1 << core_job_ws->screenVars.currxeig);
+        int64_t pixel_scale_y = (int64_t)scale_y * (1 << core_job_ws->screenVars.curryeig);
         pixel_scale_x = scale_x_div ? (pixel_scale_x / scale_x_div) : pixel_scale_x;
         pixel_scale_y = scale_y_div ? (pixel_scale_y / scale_y_div) : pixel_scale_y;
 
@@ -933,8 +933,8 @@ _kernel_oserror *sprite_mask(const Sprite::Selector& sprite,
             scale_y_div = scale[3];
         }
 
-        int64_t pixel_scale_x = (int64_t)scale_x * (1 << core_job_ws->currxeig);
-        int64_t pixel_scale_y = (int64_t)scale_y * (1 << core_job_ws->curryeig);
+        int64_t pixel_scale_x = (int64_t)scale_x * (1 << core_job_ws->screenVars.currxeig);
+        int64_t pixel_scale_y = (int64_t)scale_y * (1 << core_job_ws->screenVars.curryeig);
         pixel_scale_x = scale_x_div ? (pixel_scale_x / scale_x_div) : pixel_scale_x;
         pixel_scale_y = scale_y_div ? (pixel_scale_y / scale_y_div) : pixel_scale_y;
 

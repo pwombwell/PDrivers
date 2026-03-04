@@ -3,6 +3,7 @@
 
 #include "FontBlock.h"
 #include "PDriver.h"
+#include "ScreenVars.h"
 #include "UserRectangle.h"
 
 // Print job global workspace.
@@ -51,16 +52,7 @@ public:
 
     int32_t graphicswindow[4];
 
-    int32_t fgmode;
-    int32_t fggcol;
-    int32_t fgrgb;
-    int32_t bgmode;
-    int32_t bggcol;
-    int32_t bgrgb;
-    int32_t lgbpp;
-
-    uint32_t currxeig;
-    uint32_t curryeig;
+    ScreenVars screenVars;
 
     uint8_t dottedpattern[8];
 
