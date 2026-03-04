@@ -17,11 +17,9 @@
 #endif
 #endif
 
-struct PDriverWS : public PDriverVWorkspace
+class PDriverWS : public CoreWS, public PDriverVWorkspace
 {
-    /* Core global workspace is embedded at the start. */
-    CoreWS core;
-
+public:
     uint8_t expansionbuffer[256];
 
     /* Temporary workspace (overlaid for sprites, JPEGs, fonts, VDU 5). */

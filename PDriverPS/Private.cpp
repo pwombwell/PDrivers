@@ -24,7 +24,7 @@ extern const uint32_t SpriteType_New8bpp;
 #define ASCII85_POW2 (85u * 85u)
 
 static FileHandle current_handle(PDriverWS *ps_ws) {
-    return ps_ws->core.currenthandle;
+    return ps_ws->currenthandle;
 }
 
 #if PSDebugEscapes

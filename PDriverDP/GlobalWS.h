@@ -10,10 +10,9 @@
 
 #define dp_data_dlm 12u
 
-typedef struct PDriverWS {
-    /* Core global workspace is embedded at the start. */
-    CoreWS core;
-
+class PDriverWS : public CoreWS
+{
+public:
     uint8_t printer_dump_depth;
     uint8_t printer_interlace;
     uint8_t printer_x_interlace;
@@ -40,6 +39,6 @@ typedef struct PDriverWS {
     uint32_t pending_info_flag;
     uint8_t pending_info_data[256];
     PDumperRecordList pdumper_list;
-} PDriverWS;
+};
 
 #endif

@@ -18,11 +18,9 @@
 #endif
 #endif
 
-typedef struct PDriverWS : public PDriverVWorkspace
+class PDriverWS : public CoreWS, public PDriverVWorkspace
 {
-    /* Core global workspace is embedded at the start. */
-    CoreWS core;
-
+public:
     char expansionbuffer[256];
 
     /* Temporary workspace (overlaid for sprites, JPEGs, fonts, VDU 5). */
@@ -105,6 +103,6 @@ typedef struct PDriverWS : public PDriverVWorkspace
 
     /* Bounds for the position of each colour in current sprite chunk. */
     uint32_t colourbounds[0x101];
-} PDriverWS;
+};
 
 #endif

@@ -21,7 +21,7 @@ extern const uint32_t SpriteType_New8bpp;
 #endif
 
 static FileHandle current_handle(PDriverWS *ps_ws) {
-    return ps_ws->core.currenthandle;
+    return ps_ws->currenthandle;
 }
 
 #if PSDebugEscapes
@@ -504,7 +504,7 @@ _kernel_oserror *output_variable(const char *name, PDriverWS *ps_ws) {
 
 /* buffered byte output */
 _kernel_oserror *bput(char ch, PDriverWS *ps_ws) {
-    JobWS *pdf_job_ws = (JobWS *)ps_ws->core.currentws;
+    JobWS *pdf_job_ws = (JobWS *)ps_ws->currentws;
 
     if (pdf_job_ws) {
         pdf_job_ws->pdf_file_offset += 1;
@@ -531,7 +531,7 @@ _kernel_oserror *bput(char ch, PDriverWS *ps_ws) {
 #endif
 
     ps_ws->bputNbuff = 0;
-    return os_putblock(ps_ws->core.currenthandle, buf, count);
+    return os_putblock(ps_ws->currenthandle, buf, count);
 }
 
 _kernel_oserror *bput_flush(PDriverWS *ps_ws) {
@@ -542,7 +542,7 @@ _kernel_oserror *bput_flush(PDriverWS *ps_ws) {
     uint8_t *buf = ps_ws->a85linebuffer;
     ps_ws->bputNbuff = 0;
 
-    return os_putblock(ps_ws->core.currenthandle, buf, length);
+    return os_putblock(ps_ws->currenthandle, buf, length);
 }
 
 #define ASCII85_POW4 (85u * 85u * 85u * 85u)
