@@ -52,7 +52,7 @@ static _kernel_oserror *ensure_var_default(const char *name, const char *value) 
 }
 
 _kernel_oserror *configure_init(CoreWS *core_ws) {
-    PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
+    PDriverWS *ps_ws = (PDriverWS *)core_ws;
     _kernel_oserror *err;
 
     /* Initialise data for PDriver_Info and PDriver_PageSize calls. */
@@ -128,7 +128,7 @@ _kernel_oserror *configure_setprinter(CoreWS *core_ws) {
 
 _kernel_oserror *configure_setdriver(const CoreSetDriverArgs *args,
                                     CoreWS *core_ws) {
-    PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
+    PDriverWS *ps_ws = (PDriverWS *)core_ws;
     uint32_t flags = args ? args->r1 : 0;
     ps_ws->globalusectrld = (flags & 0x1u) ? 0xFFu : 0;
     ps_ws->globalverbose = (flags & 0x2u) ? 0xFFu : 0;

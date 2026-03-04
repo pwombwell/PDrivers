@@ -56,7 +56,7 @@ static void managejob_allocate_inittable(uint32_t *pixelvalues) {
 }
 
 static _kernel_oserror *managejob_outputfontcomment(uint32_t supplied,
-                                                   PDriverPDFGlobalWorkspace *ps_ws) {
+                                                   PDriverWS *ps_ws) {
     _kernel_oserror *err;
 
     if ((err = output_immstring("%%Document", ps_ws)) != nullptr)
@@ -149,7 +149,7 @@ _kernel_oserror *managejob_init(int32_t handle,
                                CoreJobWS *job_ws,
                                CoreWS *core_ws) {
     JobWS *ps_job_ws = (JobWS *)job_ws;
-    PDriverPDFGlobalWorkspace *ps_ws = (PDriverPDFGlobalWorkspace *)core_ws;
+    PDriverWS *ps_ws = (PDriverWS *)core_ws;
     _kernel_oserror *err;
 
 #if PSDebugManageJ
@@ -211,7 +211,7 @@ _kernel_oserror *managejob_finalise(int32_t handle,
                                    CoreJobWS *job_ws,
                                    CoreWS *core_ws) {
     JobWS *ps_job_ws = (JobWS *)job_ws;
-    PDriverPDFGlobalWorkspace *ps_ws = (PDriverPDFGlobalWorkspace *)core_ws;
+    PDriverWS *ps_ws = (PDriverWS *)core_ws;
     _kernel_oserror *err;
 
 #if PSDebugManageJ
@@ -246,7 +246,7 @@ _kernel_oserror *managejob_finalise(int32_t handle,
 
 _kernel_oserror *managejob_suspend(CoreJobWS *job_ws,
                                   CoreWS *core_ws) {
-    PDriverPDFGlobalWorkspace *ps_ws = (PDriverPDFGlobalWorkspace *)core_ws;
+    PDriverWS *ps_ws = (PDriverWS *)core_ws;
     return bput_flush(ps_ws);
 }
 

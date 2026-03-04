@@ -20,7 +20,7 @@ struct ColourTransBlock;
 
 static _kernel_oserror *transsprite_output_realspace(int32_t numerator,
                                                     int32_t denominator,
-                                                PDriverPDFGlobalWorkspace *ps_ws)
+                                                PDriverWS *ps_ws)
 {
     _kernel_oserror *err = output_real(numerator, denominator, ps_ws);
     if (err)
@@ -30,12 +30,12 @@ static _kernel_oserror *transsprite_output_realspace(int32_t numerator,
 }
 
 static _kernel_oserror *transsprite_output_fixed16_16_space(int32_t value,
-                                                           PDriverPDFGlobalWorkspace *ps_ws) {
+                                                           PDriverWS *ps_ws) {
     return transsprite_output_realspace(value, 65536, ps_ws);
 }
 
 static _kernel_oserror *transsprite_output_fixed24_8_space(int32_t value,
-                                                        PDriverPDFGlobalWorkspace *ps_ws) {
+                                                        PDriverWS *ps_ws) {
     return transsprite_output_realspace(value, 256, ps_ws);
 }
 
@@ -45,7 +45,7 @@ static _kernel_oserror *transsprite_output_integer_cm(int32_t a,
                                                      int32_t d,
                                                      int32_t e,
                                                      int32_t f,
-                                                    PDriverPDFGlobalWorkspace *ps_ws)
+                                                    PDriverWS *ps_ws)
 {
     _kernel_oserror *err = output_numberspace(a, ps_ws);
     if (err) {
@@ -85,7 +85,7 @@ static _kernel_oserror *transsprite_plot(uint32_t reason,
 {
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
-    PDriverPDFGlobalWorkspace *ps_ws = (PDriverPDFGlobalWorkspace *)core_ws;
+    PDriverWS *ps_ws = (PDriverWS *)core_ws;
     _kernel_oserror *err;
     int gsave_active = 0;
     const Sprite::Palette* palette = nullptr;

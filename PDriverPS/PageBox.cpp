@@ -105,7 +105,7 @@ static void pagebox_mergepointintopagebbox(int32_t x,
 static _kernel_oserror *pagebox_generateprologue_newstyle(CoreWS *core_ws) {
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
-    PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
+    PDriverWS *ps_ws = (PDriverWS *)core_ws;
 
 #if PSDebugPageBox
     _kernel_oserror *err = output_immstring("XXXX Entered pagebox_generateprologue_newstyle\n", ps_ws);
@@ -171,7 +171,7 @@ _kernel_oserror *pagebox_setup(int32_t copies,
                               CoreWS *core_ws) {
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
-    PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
+    PDriverWS *ps_ws = (PDriverWS *)core_ws;
     (void)copies;
     (void)page_sequence;
 
@@ -341,7 +341,7 @@ _kernel_oserror *pagebox_nextbox(int32_t copies_in,
                                 CoreWS *core_ws) {
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
-    PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
+    PDriverWS *ps_ws = (PDriverWS *)core_ws;
 #if PSDebugPageBox
     _kernel_oserror *err = output_immstring("% pagebox_nextbox\n", , ps_ws);
     if (err) {
@@ -482,7 +482,7 @@ _kernel_oserror *pagebox_nextbox(int32_t copies_in,
 _kernel_oserror *pagebox_setmaxbox(CoreWS *core_ws) {
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
-    PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
+    PDriverWS *ps_ws = (PDriverWS *)core_ws;
 #if PSDebugPageBox
     _kernel_oserror *err = output_immstring("% pagebox_setmaxbox\n", core_ws);
     if (err) {
@@ -510,7 +510,7 @@ _kernel_oserror *pagebox_setmaxbox(CoreWS *core_ws) {
 
 _kernel_oserror *pagebox_cleartobg(CoreWS *core_ws) {
     CoreJobWS *core_job_ws = core_ws->currentws;
-    PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
+    PDriverWS *ps_ws = (PDriverWS *)core_ws;
 #if PSDebugPageBox
     _kernel_oserror *err = output_immstring("% pagebox_cleartobg\n", core_ws);
     if (err) {
@@ -539,7 +539,7 @@ _kernel_oserror *pagebox_setnewbox(int32_t left,
                                   CoreWS *core_ws) {
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
-    PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
+    PDriverWS *ps_ws = (PDriverWS *)core_ws;
 #if PSDebugPageBox
     _kernel_oserror *err = output_immstring("% pagebox_setnewbox\n", core_ws);
     if (err) {
@@ -571,7 +571,7 @@ _kernel_oserror *pagebox_setnewbox(int32_t left,
 _kernel_oserror *pagebox_generateprologue(CoreWS *core_ws) {
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
-    PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
+    PDriverWS *ps_ws = (PDriverWS *)core_ws;
     _kernel_oserror *err = output_immstring("%%BeginProlog\n", ps_ws);
     if (err) {
         return err;
@@ -706,7 +706,7 @@ const char pspaper_filename[] = "<PDriver$PSPaper>";
 
 _kernel_oserror *pagebox_insertfile(const char *filename,
                                    CoreWS *core_ws) {
-    PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
+    PDriverWS *ps_ws = (PDriverWS *)core_ws;
     _kernel_oserror *err = NULL;
 
     int32_t len = (int32_t)sizeof(ps_ws->expansionbuffer);

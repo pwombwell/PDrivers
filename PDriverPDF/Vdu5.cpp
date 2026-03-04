@@ -41,7 +41,7 @@ static _kernel_oserror *vdu5_fill_rect(int32_t x,
                                       int32_t y,
                                       int32_t w,
                                       int32_t h,
-                                    PDriverPDFGlobalWorkspace *ps_ws) {
+                                    PDriverWS *ps_ws) {
     if (w <= 0 || h <= 0) {
         return NULL;
     }
@@ -71,7 +71,7 @@ static _kernel_oserror *vdu5_plotchar(uint8_t ch,
                                      CoreWS *core_ws) {
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
-    PDriverPDFGlobalWorkspace *ps_ws = (PDriverPDFGlobalWorkspace *)core_ws;
+    PDriverWS *ps_ws = (PDriverWS *)core_ws;
     int32_t size_x = core_job_ws->vdu5charsize[0];
     int32_t size_y = core_job_ws->vdu5charsize[1];
     if (size_x == 0 || size_y == 0) {
@@ -148,7 +148,7 @@ static _kernel_oserror *vdu5_emptybuffer(uint32_t count,
                                         CoreWS *core_ws) {
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
-    PDriverPDFGlobalWorkspace *ps_ws = (PDriverPDFGlobalWorkspace *)core_ws;
+    PDriverWS *ps_ws = (PDriverWS *)core_ws;
     if (count == 0) {
         return NULL;
     }
@@ -223,7 +223,7 @@ _kernel_oserror *vdu5_delete(int32_t x,
 
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
-    PDriverPDFGlobalWorkspace *ps_ws = (PDriverPDFGlobalWorkspace *)core_ws;
+    PDriverWS *ps_ws = (PDriverWS *)core_ws;
 #if PSCoordSpeedUps
     err = ensure_OScoords(ps_job_ws, ps_ws);
     if (err) {

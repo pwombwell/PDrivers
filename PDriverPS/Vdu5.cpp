@@ -22,7 +22,7 @@ static uint8_t *vducharsdefined_base(JobWS *ps_job_ws) {
 
 static _kernel_oserror *vdu5_define(uint8_t ch,
                                    JobWS *ps_job_ws,
-                                   PDriverPSGlobalWorkspace *ps_ws) {
+                                   PDriverWS *ps_ws) {
     if (ch == 127) {
         return NULL;
     }
@@ -69,7 +69,7 @@ static _kernel_oserror *vdu5_emptybuffer(uint32_t count,
 
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
-    PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
+    PDriverWS *ps_ws = (PDriverWS *)core_ws;
     int32_t size_x = core_job_ws->vdu5charsize[0];
     int32_t size_y = core_job_ws->vdu5charsize[1];
     _kernel_oserror *err = NULL;
@@ -162,7 +162,7 @@ _kernel_oserror *vdu5_delete(int32_t x,
                             CoreWS *core_ws) {
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
-    PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
+    PDriverWS *ps_ws = (PDriverWS *)core_ws;
     _kernel_oserror *err = NULL;
 #if PSCoordSpeedUps
     err = ensure_OScoords(ps_job_ws, ps_ws);

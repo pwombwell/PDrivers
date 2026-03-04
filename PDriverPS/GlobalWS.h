@@ -17,7 +17,7 @@
 #endif
 #endif
 
-struct PDriverPSGlobalWorkspace : public PDriverVWorkspace
+struct PDriverWS : public PDriverVWorkspace
 {
     /* Core global workspace is embedded at the start. */
     CoreWS core;

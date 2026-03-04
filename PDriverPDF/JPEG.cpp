@@ -15,7 +15,7 @@ static const uint32_t jpeg_deep_sp32 = 0x301680B5;
 static const char jpeg_spname[] = "jp";
 
 static _kernel_oserror *jpeg_output_realspace(int32_t handle,
-                                             PDriverPDFGlobalWorkspace *ps_ws,
+                                             PDriverWS *ps_ws,
                                              int32_t numerator,
                                              int32_t denominator) {
     _kernel_oserror *err = output_real(numerator, denominator, ps_ws);
@@ -26,13 +26,13 @@ static _kernel_oserror *jpeg_output_realspace(int32_t handle,
 }
 
 static _kernel_oserror *jpeg_output_fixed16_16_space(int32_t handle,
-                                                    PDriverPDFGlobalWorkspace *ps_ws,
+                                                    PDriverWS *ps_ws,
                                                     int32_t value) {
     return jpeg_output_realspace(handle, ps_ws, value, 65536);
 }
 
 static _kernel_oserror *jpeg_output_fixed24_8_space(int32_t handle,
-                                                   PDriverPDFGlobalWorkspace *ps_ws,
+                                                   PDriverWS *ps_ws,
                                                    int32_t value) {
     return jpeg_output_realspace(handle, ps_ws, value, 256);
 }
@@ -51,7 +51,7 @@ _kernel_oserror *jpeg_plotscaled(int32_t handle,
                                 CoreWS *core_ws) {
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
-    PDriverPDFGlobalWorkspace *ps_ws = (PDriverPDFGlobalWorkspace *)core_ws;
+    PDriverWS *ps_ws = (PDriverWS *)core_ws;
     (void)flags;
     _kernel_oserror *err = NULL;
 
@@ -135,7 +135,7 @@ _kernel_oserror *jpeg_plottransformed(int32_t handle,
                                      CoreWS *core_ws) {
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
-    PDriverPDFGlobalWorkspace *ps_ws = (PDriverPDFGlobalWorkspace *)core_ws;
+    PDriverWS *ps_ws = (PDriverWS *)core_ws;
     _kernel_oserror *err = NULL;
 
     if (core_ws->counting_pass != 0u) {

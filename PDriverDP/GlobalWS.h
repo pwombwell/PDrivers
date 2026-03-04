@@ -10,7 +10,7 @@
 
 #define dp_data_dlm 12u
 
-typedef struct PDriverDPGlobalWorkspace {
+typedef struct PDriverWS {
     /* Core global workspace is embedded at the start. */
     CoreWS core;
 
@@ -40,6 +40,6 @@ typedef struct PDriverDPGlobalWorkspace {
     uint32_t pending_info_flag;
     uint8_t pending_info_data[256];
     PDumperRecordList pdumper_list;
-} PDriverDPGlobalWorkspace;
+} PDriverWS;
 
 #endif

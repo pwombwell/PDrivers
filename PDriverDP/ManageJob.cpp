@@ -148,7 +148,7 @@ _kernel_oserror *managejob_allocate(const CoreWS *core_ws,
         return NULL;
     }
 
-    PDriverDPGlobalWorkspace *dp_ws = (PDriverDPGlobalWorkspace *)core_ws;
+    PDriverWS *dp_ws = (PDriverWS *)core_ws;
 
     if (dp_ws->printer_pdumper_pointer == 0) {
         const char *cmd = (const char *)(uintptr_t)dp_ws->pending_pdumper_command;

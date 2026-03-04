@@ -9,7 +9,7 @@
 
 #include <stddef.h>
 
-static _kernel_oserror *pdf_output_rgb_component(PDriverPDFGlobalWorkspace *ps_ws,
+static _kernel_oserror *pdf_output_rgb_component(PDriverWS *ps_ws,
                                                 uint8_t value) {
     if (value == 255) {
         return output_immstring("1", ps_ws);
@@ -29,7 +29,7 @@ static _kernel_oserror *pdf_output_rgb_component(PDriverPDFGlobalWorkspace *ps_w
 }
 
 static _kernel_oserror *emit_grey(uint8_t grey,
-                                 PDriverPDFGlobalWorkspace *ps_ws) {
+                                 PDriverWS *ps_ws) {
     _kernel_oserror *err = pdf_output_rgb_component(ps_ws, grey);
     if (err) {
         return err;
@@ -45,7 +45,7 @@ static _kernel_oserror *emit_grey(uint8_t grey,
     return output_immstring(" g\n", ps_ws);
 }
 
-static _kernel_oserror *emit_rgb(uint32_t bbGGRR00, PDriverPDFGlobalWorkspace *ps_ws) {
+static _kernel_oserror *emit_rgb(uint32_t bbGGRR00, PDriverWS *ps_ws) {
     uint8_t red = (uint8_t)((bbGGRR00 >> 8) & 0xFF);
     uint8_t green = (uint8_t)((bbGGRR00 >> 16) & 0xFF);
     uint8_t blue = (uint8_t)((bbGGRR00 >> 24) & 0xFF);
@@ -101,7 +101,7 @@ static _kernel_oserror *emit_rgb(uint32_t bbGGRR00, PDriverPDFGlobalWorkspace *p
 _kernel_oserror *colour_setrealrgb(uint32_t bbGGRR00, CoreWS *core_ws) {
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
-    PDriverPDFGlobalWorkspace *ps_ws = (PDriverPDFGlobalWorkspace *)core_ws;
+    PDriverWS *ps_ws = (PDriverWS *)core_ws;
 
 #if PSCoordSpeedUps
     (void)ps_ws;
@@ -134,7 +134,7 @@ _kernel_oserror *colour_setrealrgb(uint32_t bbGGRR00, CoreWS *core_ws) {
 _kernel_oserror *colour_ensure(CoreWS *core_ws) {
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
-    PDriverPDFGlobalWorkspace *ps_ws = (PDriverPDFGlobalWorkspace *)core_ws;
+    PDriverWS *ps_ws = (PDriverWS *)core_ws;
 
 #if PSCoordSpeedUps
     uint32_t rgb = ps_job_ws->realcolour;

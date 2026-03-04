@@ -100,7 +100,7 @@ _kernel_oserror *CallPDumper(CoreWS *core_ws,
     if (!core_ws) {
         return NULL;
     }
-    PDriverDPGlobalWorkspace *dp_ws = (PDriverDPGlobalWorkspace *)core_ws;
+    PDriverWS *dp_ws = (PDriverWS *)core_ws;
     _kernel_oserror *err = enableescapes(core_ws);
     if (err) {
         return err;

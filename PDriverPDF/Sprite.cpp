@@ -56,7 +56,7 @@ static _kernel_oserror *sprite_check_escape(void) {
 
 static _kernel_oserror *sprite_inline_begin(int32_t width,
                                            int32_t height,
-                                        PDriverPDFGlobalWorkspace *ps_ws) {
+                                        PDriverWS *ps_ws) {
     _kernel_oserror *err = output_immstring("BI\n/W ", ps_ws);
     if (err) {
         return err;
@@ -76,13 +76,13 @@ static _kernel_oserror *sprite_inline_begin(int32_t width,
     return output_immstring(" /CS /RGB /BPC 8 /F /AHx\nID\n", ps_ws);
 }
 
-static _kernel_oserror *sprite_inline_end(PDriverPDFGlobalWorkspace *ps_ws) {
+static _kernel_oserror *sprite_inline_end(PDriverWS *ps_ws) {
     return output_immstring(">\nEI\n", ps_ws);
 }
 
 static _kernel_oserror *sprite_inline_mask_begin(int32_t width,
                                                 int32_t height,
-                                            PDriverPDFGlobalWorkspace *ps_ws) {
+                                            PDriverWS *ps_ws) {
     _kernel_oserror *err = output_immstring("BI\n/W ", ps_ws);
     if (err) {
         return err;
@@ -112,7 +112,7 @@ static uint32_t sprite_ror(uint32_t value, uint32_t shift) {
 
 static _kernel_oserror *sprite_translateby(int32_t dx,
                                           int32_t dy,
-                                        PDriverPDFGlobalWorkspace *ps_ws)
+                                        PDriverWS *ps_ws)
 {
     if ((dx | dy) == 0)
         return NULL;
@@ -138,7 +138,7 @@ static _kernel_oserror *sprite_output32bpp_inline(const Sprite::ResolvedSelector
                                                   const Sprite::Info& spriteInfo,
                                                  OSSpriteOp::Action mask_flag,
                                                  JobWS *ps_job_ws,
-                                                 PDriverPDFGlobalWorkspace *ps_ws)
+                                                 PDriverWS *ps_ws)
 {
     _kernel_oserror *err;
     
@@ -268,7 +268,7 @@ static _kernel_oserror *sprite_output16bpp_inline(const Sprite::ResolvedSelector
                                                   const Sprite::Info& spriteInfo,
                                                   uint32_t mask_flag,
                                                   JobWS *ps_job_ws,
-                                                  PDriverPDFGlobalWorkspace *ps_ws)
+                                                  PDriverWS *ps_ws)
 {
     _kernel_oserror *err;
  
@@ -453,7 +453,7 @@ static _kernel_oserror *sprite_output_paletted_inline(const Sprite::ResolvedSele
 {
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
-    PDriverPDFGlobalWorkspace *ps_ws = (PDriverPDFGlobalWorkspace *)core_ws;
+    PDriverWS *ps_ws = (PDriverWS *)core_ws;
 
     _kernel_oserror *err;
 
@@ -585,7 +585,7 @@ _kernel_oserror *sprite_mask_commonoutput(const Sprite::Selector& spriteIn,
                                           CoreWS *core_ws)
 {
     JobWS *ps_job_ws = (JobWS *)core_ws->currentws;
-    PDriverPDFGlobalWorkspace *ps_ws = (PDriverPDFGlobalWorkspace *)core_ws;
+    PDriverWS *ps_ws = (PDriverWS *)core_ws;
 
     if (!spriteInfo.hasMask())
         return output_immstring("0 0 1 1 re\nf\n", ps_ws);
@@ -696,7 +696,7 @@ _kernel_oserror *sprite_commonoutput(const Sprite::Selector& spriteIn,
 
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
-    PDriverPDFGlobalWorkspace *ps_ws = (PDriverPDFGlobalWorkspace *)core_ws;
+    PDriverWS *ps_ws = (PDriverWS *)core_ws;
 
     _kernel_oserror* err;
     int32_t log2bpp;
@@ -730,7 +730,7 @@ _kernel_oserror *sprite_put(const Sprite::Selector& sprite,
 {
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
-    PDriverPDFGlobalWorkspace *ps_ws = (PDriverPDFGlobalWorkspace *)core_ws;
+    PDriverWS *ps_ws = (PDriverWS *)core_ws;
     _kernel_oserror *err;
     uint32_t action = 0;
     const int32_t *scale_factors = NULL;
@@ -880,7 +880,7 @@ _kernel_oserror *sprite_mask(const Sprite::Selector& sprite,
     (void)gcol_action;
     (void)trans_table;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
-    PDriverPDFGlobalWorkspace *ps_ws = (PDriverPDFGlobalWorkspace *)core_ws;
+    PDriverWS *ps_ws = (PDriverWS *)core_ws;
     _kernel_oserror *err = NULL;
 
     Sprite::Info spriteInfo;

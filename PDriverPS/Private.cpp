@@ -23,7 +23,7 @@ extern const uint32_t SpriteType_New8bpp;
 #define ASCII85_POW3 (85u * 85u * 85u)
 #define ASCII85_POW2 (85u * 85u)
 
-static FileHandle current_handle(PDriverPSGlobalWorkspace *ps_ws) {
+static FileHandle current_handle(PDriverWS *ps_ws) {
     return ps_ws->core.currenthandle;
 }
 
@@ -50,7 +50,7 @@ static _kernel_oserror restoreunderflowdisaster = {
 };
 #endif
 
-static _kernel_oserror *output_expansionbuffer(PDriverPSGlobalWorkspace *ps_ws,
+static _kernel_oserror *output_expansionbuffer(PDriverWS *ps_ws,
                                               int32_t len) {
     return output_stringN((const char *)ps_ws->expansionbuffer, len, 1, 126, ps_ws);
 }
@@ -61,7 +61,7 @@ static _kernel_oserror *output_expansionbuffer(PDriverPSGlobalWorkspace *ps_ws,
  *       sequences.
  *   (c) to output "(", ")" and "\\" as escape sequences.
  */
-static _kernel_oserror *output_PSstring_dir(PDriverPSGlobalWorkspace *ps_ws,
+static _kernel_oserror *output_PSstring_dir(PDriverWS *ps_ws,
                                             const uint8_t *str,
                                             uint32_t len,
                                             int step) {
@@ -142,19 +142,19 @@ static _kernel_oserror *output_PSstring_dir(PDriverPSGlobalWorkspace *ps_ws,
 
 _kernel_oserror *output_PSstringBackwards(const uint8_t *str,
                                          uint32_t len,
-                                         PDriverPSGlobalWorkspace *ps_ws) {
+                                         PDriverWS *ps_ws) {
     return output_PSstring_dir(ps_ws, str, len, -1);
 }
 
 _kernel_oserror *output_PSstring(const uint8_t *str,
                                 uint32_t len,
-                            PDriverPSGlobalWorkspace *ps_ws) {
+                            PDriverWS *ps_ws) {
     return output_PSstring_dir(ps_ws, str, len, 1);
 }
 
 /* Ensure that we are using the OS co-ordinate system. */
 _kernel_oserror *ensure_OScoords(JobWS *ps_job_ws,
-                                PDriverPSGlobalWorkspace *ps_ws) {
+                                PDriverWS *ps_ws) {
     if (ps_job_ws->coordsystem != 0) {
         ps_job_ws->coordsystem = 0;
         return output_grestore(ps_job_ws, ps_ws);
@@ -166,7 +166,7 @@ _kernel_oserror *ensure_OScoords(JobWS *ps_job_ws,
  * current font factors.
  */
 _kernel_oserror *ensure_textcoords(JobWS *ps_job_ws,
-                                  PDriverPSGlobalWorkspace *ps_ws) {
+                                  PDriverWS *ps_ws) {
     int32_t scale_x, scale_y;
     _kernel_oserror *err = XFont_ReadScaleFactor(scale_x, scale_y);
     if (err) {
@@ -229,7 +229,7 @@ static _kernel_oserror *output_savecommon(JobWS *ps_job_ws) {
 }
 
 _kernel_oserror *output_save(JobWS *ps_job_ws,
-                             PDriverPSGlobalWorkspace *ps_ws) {
+                             PDriverWS *ps_ws) {
     _kernel_oserror *err = output_immstring("S\n", ps_ws);
     if (err)
         return err;
@@ -238,7 +238,7 @@ _kernel_oserror *output_save(JobWS *ps_job_ws,
 }
 
 _kernel_oserror *output_gsave(JobWS *ps_job_ws,
-                              PDriverPSGlobalWorkspace *ps_ws) {
+                              PDriverWS *ps_ws) {
     _kernel_oserror *err = output_immstring("GS\n", ps_ws);
     if (err)
         return err;
@@ -271,7 +271,7 @@ static _kernel_oserror *output_restorecommon(JobWS *ps_job_ws) {
 }
 
 _kernel_oserror *output_restore(JobWS *ps_job_ws,
-                               PDriverPSGlobalWorkspace *ps_ws) {
+                               PDriverWS *ps_ws) {
     _kernel_oserror *err = output_immstring("R\n", ps_ws);
     if (err) {
         return err;
@@ -280,7 +280,7 @@ _kernel_oserror *output_restore(JobWS *ps_job_ws,
 }
 
 _kernel_oserror *output_grestore(JobWS *ps_job_ws,
-                                PDriverPSGlobalWorkspace *ps_ws) {
+                                PDriverWS *ps_ws) {
     _kernel_oserror *err = output_immstring("GR\n", ps_ws);
     if (err) {
         return err;
@@ -288,11 +288,11 @@ _kernel_oserror *output_grestore(JobWS *ps_job_ws,
     return output_restorecommon(ps_job_ws);
 }
 
-_kernel_oserror *output_character(char c, PDriverPSGlobalWorkspace *ps_ws) {
+_kernel_oserror *output_character(char c, PDriverWS *ps_ws) {
     return bput(c, ps_ws);
 }
 
-_kernel_oserror *output_immstring(const char *s, PDriverPSGlobalWorkspace *ps_ws) {
+_kernel_oserror *output_immstring(const char *s, PDriverWS *ps_ws) {
     _kernel_oserror *err = NULL;
     while (*s) {
         err = bput((uint8_t)*s++, ps_ws);
@@ -307,7 +307,7 @@ _kernel_oserror *output_immstring(const char *s, PDriverPSGlobalWorkspace *ps_ws
 }
 
 _kernel_oserror *output_string(const char *s, uint8_t min, uint8_t max,
-                              PDriverPSGlobalWorkspace *ps_ws) {
+                              PDriverWS *ps_ws) {
     const uint8_t range = (uint8_t)(max - min);
     while (*s) {
         uint8_t ch = (uint8_t)*s++;
@@ -323,7 +323,7 @@ _kernel_oserror *output_string(const char *s, uint8_t min, uint8_t max,
 }
 
 _kernel_oserror *output_stringN(const char *s, int32_t len, uint8_t min, uint8_t max,
-                               PDriverPSGlobalWorkspace *ps_ws) {
+                               PDriverWS *ps_ws) {
     const uint8_t range = (uint8_t)(max - min);
     for (int32_t i = 0; i < len; ++i) {
         uint8_t ch = (uint8_t)s[i];
@@ -337,11 +337,11 @@ _kernel_oserror *output_stringN(const char *s, int32_t len, uint8_t min, uint8_t
     return NULL;
 }
 
-_kernel_oserror *output_immgstring(const char *s, PDriverPSGlobalWorkspace *ps_ws) {
+_kernel_oserror *output_immgstring(const char *s, PDriverWS *ps_ws) {
     return output_gstring(s, ps_ws);
 }
 
-_kernel_oserror *output_gstring(const char *s, PDriverPSGlobalWorkspace *ps_ws) {
+_kernel_oserror *output_gstring(const char *s, PDriverWS *ps_ws) {
     int32_t len = (int32_t)sizeof(ps_ws->expansionbuffer);
     int truncated = 0;
     _kernel_oserror *err = XOS_GSTrans(s, (char *)ps_ws->expansionbuffer, &len, 0, &truncated);
@@ -354,7 +354,7 @@ _kernel_oserror *output_gstring(const char *s, PDriverPSGlobalWorkspace *ps_ws) 
     return output_expansionbuffer(ps_ws, len);
 }
 
-_kernel_oserror *output_hexbyte(uint8_t value, PDriverPSGlobalWorkspace *ps_ws) {
+_kernel_oserror *output_hexbyte(uint8_t value, PDriverWS *ps_ws) {
     static const char hexdigits[] = "0123456789ABCDEF";
     _kernel_oserror *err = bput((uint8_t)hexdigits[(value >> 4) & 0xF], ps_ws);
     if (err) {
@@ -363,7 +363,7 @@ _kernel_oserror *output_hexbyte(uint8_t value, PDriverPSGlobalWorkspace *ps_ws) 
     return bput((uint8_t)hexdigits[value & 0xF], ps_ws);
 }
 
-_kernel_oserror *output_number(int32_t value, PDriverPSGlobalWorkspace *ps_ws) {
+_kernel_oserror *output_number(int32_t value, PDriverWS *ps_ws) {
     int32_t len = (int32_t)sizeof(ps_ws->expansionbuffer);
     _kernel_oserror *err = XOS_BinaryToDecimal(value, (char *)ps_ws->expansionbuffer, &len);
     if (err) {
@@ -372,7 +372,7 @@ _kernel_oserror *output_number(int32_t value, PDriverPSGlobalWorkspace *ps_ws) {
     return output_expansionbuffer(ps_ws, len);
 }
 
-_kernel_oserror *output_numberspace(int32_t value, PDriverPSGlobalWorkspace *ps_ws) {
+_kernel_oserror *output_numberspace(int32_t value, PDriverWS *ps_ws) {
     int32_t len = (int32_t)sizeof(ps_ws->expansionbuffer);
     _kernel_oserror *err = XOS_BinaryToDecimal(value, (char *)ps_ws->expansionbuffer, &len);
     if (err) {
@@ -382,7 +382,7 @@ _kernel_oserror *output_numberspace(int32_t value, PDriverPSGlobalWorkspace *ps_
     return output_expansionbuffer(ps_ws, len);
 }
 
-_kernel_oserror *output_coordpair(int32_t x, int32_t y, PDriverPSGlobalWorkspace *ps_ws) {
+_kernel_oserror *output_coordpair(int32_t x, int32_t y, PDriverWS *ps_ws) {
     _kernel_oserror *err = output_numberspace(x, ps_ws);
     if (err) {
         return err;
@@ -390,7 +390,7 @@ _kernel_oserror *output_coordpair(int32_t x, int32_t y, PDriverPSGlobalWorkspace
     return output_numberspace(y, ps_ws);
 }
 
-_kernel_oserror *output_rgbvalue(uint32_t bbGGRR00, PDriverPSGlobalWorkspace *ps_ws) {
+_kernel_oserror *output_rgbvalue(uint32_t bbGGRR00, PDriverWS *ps_ws) {
     _kernel_oserror *err = output_numberspace((int32_t)((bbGGRR00 >> 8) & 0xFF), ps_ws);
     if (err) {
         return err;
@@ -405,7 +405,7 @@ _kernel_oserror *output_rgbvalue(uint32_t bbGGRR00, PDriverPSGlobalWorkspace *ps
 /* Read the value of a system variable and print it to the output stream.
  * The value must fit in expansionbuffer and will be truncated if it doesn't.
  */
-_kernel_oserror *output_variable(const char *name, PDriverPSGlobalWorkspace *ps_ws) {
+_kernel_oserror *output_variable(const char *name, PDriverWS *ps_ws) {
     int32_t len = (int32_t)sizeof(ps_ws->expansionbuffer);
     _kernel_oserror *err = XOS_ReadVarVal(name, (char *)ps_ws->expansionbuffer, &len, 0);
     if (err) {
@@ -415,7 +415,7 @@ _kernel_oserror *output_variable(const char *name, PDriverPSGlobalWorkspace *ps_
 }
 
 /* buffered byte output */
-_kernel_oserror *bput(char ch, PDriverPSGlobalWorkspace *ps_ws) {
+_kernel_oserror *bput(char ch, PDriverWS *ps_ws) {
     uint8_t *buf = ps_ws->a85linebuffer;
     uint32_t count = ps_ws->bputNbuff;
 
@@ -439,7 +439,7 @@ _kernel_oserror *bput(char ch, PDriverPSGlobalWorkspace *ps_ws) {
     return os_putblock(current_handle(ps_ws), buf, count);
 }
 
-_kernel_oserror *bput_flush(PDriverPSGlobalWorkspace *ps_ws) {
+_kernel_oserror *bput_flush(PDriverWS *ps_ws) {
     uint32_t count = ps_ws->bputNbuff;
     if (count == 0)
         return NULL;
@@ -489,7 +489,7 @@ void arith_dpdivmod(int32_t dividend_lo, int32_t dividend_hi, uint32_t divisor,
 /* ----- ascii85_begin ----
  * Set up for PostScript ASCII85 encoding.
  */
-_kernel_oserror *ascii85_begin(PDriverPSGlobalWorkspace *ps_ws) {
+_kernel_oserror *ascii85_begin(PDriverWS *ps_ws) {
     _kernel_oserror *err = bput_flush(ps_ws);
     if (err) {
         return err;
@@ -506,7 +506,7 @@ _kernel_oserror *ascii85_begin(PDriverPSGlobalWorkspace *ps_ws) {
  * the output buffer count; a linefeed is appended and the buffer flushed about
  * every 80 chars.
  */
-static _kernel_oserror *ascii85_encode(PDriverPSGlobalWorkspace *ps_ws,
+static _kernel_oserror *ascii85_encode(PDriverWS *ps_ws,
                                       uint8_t *buffer,
                                       uint32_t *columns,
                                       uint32_t value,
@@ -548,7 +548,7 @@ static _kernel_oserror *ascii85_encode(PDriverPSGlobalWorkspace *ps_ws,
  * Output a block of data as PostScript ASCII85 encoded data.
  * data points to the input buffer, length is the number of bytes.
  */
-_kernel_oserror *ascii85_block(const uint8_t *data, uint32_t length, PDriverPSGlobalWorkspace *ps_ws) {
+_kernel_oserror *ascii85_block(const uint8_t *data, uint32_t length, PDriverWS *ps_ws) {
     uint32_t pending = ps_ws->a85pending;
     uint32_t npending = ps_ws->a85Npending;
     uint32_t columns = ps_ws->a85Ncolumns;
@@ -580,7 +580,7 @@ _kernel_oserror *ascii85_block(const uint8_t *data, uint32_t length, PDriverPSGl
 /* ---- ascii85_byte ----
  * Output a single byte as PostScript ASCII85 encoded data.
  */
-_kernel_oserror *ascii85_byte(uint8_t value, PDriverPSGlobalWorkspace *ps_ws) {
+_kernel_oserror *ascii85_byte(uint8_t value, PDriverWS *ps_ws) {
     const uint32_t orig_pending = ps_ws->a85pending;
     const uint32_t orig_npending = ps_ws->a85Npending;
     uint32_t pending = orig_pending;
@@ -612,7 +612,7 @@ _kernel_oserror *ascii85_byte(uint8_t value, PDriverPSGlobalWorkspace *ps_ws) {
 /* ---- ascii85_end ----
  * Flush and output end of data for ASCII85.
  */
-_kernel_oserror *ascii85_end(PDriverPSGlobalWorkspace *ps_ws) {
+_kernel_oserror *ascii85_end(PDriverWS *ps_ws) {
     uint32_t pending = ps_ws->a85pending;
     uint32_t npending = ps_ws->a85Npending;
     uint32_t columns = ps_ws->a85Ncolumns;

@@ -1,7 +1,7 @@
 #ifndef PDRIVERPDF_PRIVATE_H
 #define PDRIVERPDF_PRIVATE_H
 
-class PDriverPDFGlobalWorkspace;
+class PDriverWS;
 class JobWS;
 
 /* Private subroutines only needed for the PDF printer driver. */
@@ -18,100 +18,100 @@ class JobWS;
  *          include DELETEs, which will be output as octal escape sequences).
  */
 _kernel_oserror *output_PSstring(const uint8_t *str, uint32_t len,
-                                 PDriverPDFGlobalWorkspace *pw);
+                                 PDriverWS *pw);
 _kernel_oserror *output_PSstringBackwards(const uint8_t *str, uint32_t len,
-                                          PDriverPDFGlobalWorkspace *pw);
+                                          PDriverWS *pw);
 
 /* Ensure that we are using the OS co-ordinate system. */
 _kernel_oserror *ensure_OScoords(JobWS *ps_job_ws,
-                                 PDriverPDFGlobalWorkspace *ps_ws);
+                                 PDriverWS *ps_ws);
 
 /* Ensure that we are using the text co-ordinate system with the correct
  * current font factors.
  */
 _kernel_oserror *ensure_textcoords(JobWS *ps_job_ws,
-                                   PDriverPDFGlobalWorkspace *ps_ws);
+                                   PDriverWS *ps_ws);
 
 /* Output save/restore and update the colour control information accordingly. */
 _kernel_oserror *output_save(JobWS *ps_job_ws,
-                             PDriverPDFGlobalWorkspace *ps_ws);
+                             PDriverWS *ps_ws);
 _kernel_oserror *output_gsave(JobWS *ps_job_ws,
-                              PDriverPDFGlobalWorkspace *ps_ws);
+                              PDriverWS *ps_ws);
 _kernel_oserror *output_restore(JobWS *ps_job_ws,
-                                PDriverPDFGlobalWorkspace *ps_ws);
+                                PDriverWS *ps_ws);
 _kernel_oserror *output_grestore(JobWS *ps_job_ws,
-                                 PDriverPDFGlobalWorkspace *ps_ws);
+                                 PDriverWS *ps_ws);
 
 /* Send the single character to the file handle. */
-_kernel_oserror *output_character(uint8_t ch, PDriverPDFGlobalWorkspace *pw);
+_kernel_oserror *output_character(uint8_t ch, PDriverWS *pw);
 
 /* Send an immediate string (terminated by ASCII 0). */
-_kernel_oserror *output_immstring(const char *s, PDriverPDFGlobalWorkspace *pw);
+_kernel_oserror *output_immstring(const char *s, PDriverWS *pw);
 
 /* Send the string pointed to by s and terminated by any character not
  * between min and max (inclusive).
  */
 _kernel_oserror *output_string(const char *s, uint8_t min, uint8_t max,
-                               PDriverPDFGlobalWorkspace *pw);
+                               PDriverWS *pw);
 
 /* Send the string pointed to by s and containing len characters, but only
  * outputting characters between min and max (inclusive).
  */
 _kernel_oserror *output_stringN(const char *s, int32_t len, uint8_t min, uint8_t max,
-                                PDriverPDFGlobalWorkspace *pw);
+                                PDriverWS *pw);
 
 /* Put an immediate string through OS_GSTrans and send the results. */
-_kernel_oserror *output_immgstring(const char *s, PDriverPDFGlobalWorkspace *pw);
+_kernel_oserror *output_immgstring(const char *s, PDriverWS *pw);
 
 /* Put the string pointed to by s through OS_GSTrans and send the results. */
-_kernel_oserror *output_gstring(const char *s, PDriverPDFGlobalWorkspace *pw);
+_kernel_oserror *output_gstring(const char *s, PDriverWS *pw);
 
 /* Output a byte as a two digit hexadecimal number. */
-_kernel_oserror *output_hexbyte(uint8_t value, PDriverPDFGlobalWorkspace *pw);
+_kernel_oserror *output_hexbyte(uint8_t value, PDriverWS *pw);
 
 /* Output an integer in decimal format. */
-_kernel_oserror *output_number(int32_t value, PDriverPDFGlobalWorkspace *pw);
+_kernel_oserror *output_number(int32_t value, PDriverWS *pw);
 
 /* Output an integer in decimal format, followed by a space. */
-_kernel_oserror *output_numberspace(int32_t value, PDriverPDFGlobalWorkspace *pw);
+_kernel_oserror *output_numberspace(int32_t value, PDriverWS *pw);
 
 /* Output a fixed-point value as a decimal real (numerator/denominator). */
 _kernel_oserror *output_real(int32_t numerator,
                              int32_t denominator,
-                             PDriverPDFGlobalWorkspace *ps_ws);
+                             PDriverWS *ps_ws);
 
 /* Output a byte buffer verbatim (binary-safe). */
 _kernel_oserror *output_bytes(const uint8_t *data,
                               uint32_t length,
-                              PDriverPDFGlobalWorkspace *ps_ws);
+                              PDriverWS *ps_ws);
 
 /* Output a coordinate pair (x, y) in decimal format. */
-_kernel_oserror *output_coordpair(int32_t x, int32_t y, PDriverPDFGlobalWorkspace *pw);
+_kernel_oserror *output_coordpair(int32_t x, int32_t y, PDriverWS *pw);
 
 /* Output the RGB value in the top 24 bits of bbGGRR00 in decimal format. */
-_kernel_oserror *output_rgbvalue(uint32_t bbGGRR00, PDriverPDFGlobalWorkspace *pw);
+_kernel_oserror *output_rgbvalue(uint32_t bbGGRR00, PDriverWS *pw);
 
 /* Read the value of a system variable and print it to the output stream. */
-_kernel_oserror *output_variable(const char *name, PDriverPDFGlobalWorkspace *pw);
+_kernel_oserror *output_variable(const char *name, PDriverWS *pw);
 
 /* Buffered byte output. */
-_kernel_oserror *bput(char ch, PDriverPDFGlobalWorkspace *pw);
-_kernel_oserror *bput_flush(PDriverPDFGlobalWorkspace *pw);
+_kernel_oserror *bput(char ch, PDriverWS *pw);
+_kernel_oserror *bput_flush(PDriverWS *pw);
 
 /* ---- PDF writer helpers ---- */
 _kernel_oserror *pdf_begin_document(JobWS *pdf_job_ws,
-                                    PDriverPDFGlobalWorkspace *pdf_ws,
+                                    PDriverWS *pdf_ws,
                                     const char *title);
 _kernel_oserror *pdf_end_document(JobWS *pdf_job_ws,
-                                 PDriverPDFGlobalWorkspace *pdf_ws);
+                                 PDriverWS *pdf_ws);
 _kernel_oserror *pdf_begin_page(int32_t left,
                                int32_t bottom,
                                int32_t right,
                                int32_t top,
                             JobWS *pdf_job_ws,
-                               PDriverPDFGlobalWorkspace *pdf_ws);
+                               PDriverWS *pdf_ws);
 _kernel_oserror *pdf_end_page(JobWS *pdf_job_ws,
-                             PDriverPDFGlobalWorkspace *pdf_ws);
+                             PDriverWS *pdf_ws);
 _kernel_oserror *pdf_register_image(const uint8_t *jpeg,
                                    uint32_t length,
                                    uint32_t width,
@@ -119,12 +119,12 @@ _kernel_oserror *pdf_register_image(const uint8_t *jpeg,
                                    uint32_t color_flags,
                                    uint32_t *xobj_name_out,
                                 JobWS *pdf_job_ws,
-                                   PDriverPDFGlobalWorkspace *pdf_ws);
+                                   PDriverWS *pdf_ws);
 _kernel_oserror *pdf_register_font(const char *font_name,
                                   uint32_t flags,
                                   uint32_t *resource_id_out,
                                 JobWS *pdf_job_ws,
-                                  PDriverPDFGlobalWorkspace *pdf_ws);
+                                  PDriverWS *pdf_ws);
 
 /* Arithmetic helpers used by PageBox. */
 void arith_dpmult(int32_t a, int32_t b, int32_t *lo, int32_t *hi);
@@ -137,10 +137,10 @@ Sprite::ModeWord medusa_same_dpi_g256_mode(Sprite::ModeWord modeWord);
 #endif
 
 /* PostScript Level 2 ASCII85 encoding. */
-_kernel_oserror *ascii85_begin(PDriverPDFGlobalWorkspace *pw);
+_kernel_oserror *ascii85_begin(PDriverWS *pw);
 _kernel_oserror *ascii85_block(const uint8_t *data, uint32_t length,
-                               PDriverPDFGlobalWorkspace *pw);
-_kernel_oserror *ascii85_byte(uint8_t value, PDriverPDFGlobalWorkspace *pw);
-_kernel_oserror *ascii85_end(PDriverPDFGlobalWorkspace *pw);
+                               PDriverWS *pw);
+_kernel_oserror *ascii85_byte(uint8_t value, PDriverWS *pw);
+_kernel_oserror *ascii85_end(PDriverWS *pw);
 
 #endif

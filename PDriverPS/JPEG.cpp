@@ -14,25 +14,25 @@
 static const uint32_t jpeg_deep_sp32 = 0x301680B5;
 static const char jpeg_spname[] = "jp";
 
-static inline Sprite::Area **jpeg_buffer_sprite_slot(PDriverPSGlobalWorkspace *ps_ws) {
+static inline Sprite::Area **jpeg_buffer_sprite_slot(PDriverWS *ps_ws) {
     return (Sprite::Area **)&ps_ws->globaltempws.jpegPlotting.jpeg_buffer_sprite;
 }
 
-static inline uint32_t *jpeg_buffersp_save_slot(PDriverPSGlobalWorkspace *ps_ws) {
+static inline uint32_t *jpeg_buffersp_save_slot(PDriverWS *ps_ws) {
     return ps_ws->globaltempws.jpegPlotting.jpeg_buffersp_save;
 }
 
-static inline uint32_t *jpeg_trans_xdpi_slot(PDriverPSGlobalWorkspace *ps_ws) {
+static inline uint32_t *jpeg_trans_xdpi_slot(PDriverWS *ps_ws) {
     return &ps_ws->globaltempws.jpegPlotting.jpeg_trans_xdpi;
 }
 
-static inline uint32_t *jpeg_trans_ydpi_slot(PDriverPSGlobalWorkspace *ps_ws) {
+static inline uint32_t *jpeg_trans_ydpi_slot(PDriverWS *ps_ws) {
     return &ps_ws->globaltempws.jpegPlotting.jpeg_trans_ydpi;
 }
 
 static _kernel_oserror *jpeg_translate_by(int32_t x,
                                          int32_t y,
-                                         PDriverPSGlobalWorkspace *ps_ws) {
+                                         PDriverWS *ps_ws) {
     if ((x | y) == 0) {
         return NULL;
     }
@@ -46,7 +46,7 @@ static _kernel_oserror *jpeg_translate_by(int32_t x,
 static _kernel_oserror *jpeg_scaling(const int32_t *scale,
                                     int32_t height,
                                     const CoreJobWS *core_job_ws,
-                                    PDriverPSGlobalWorkspace *ps_ws) {
+                                    PDriverWS *ps_ws) {
     int32_t scale_x = 1;
     int32_t scale_y = 1;
     int32_t scale_x_den = 1;
@@ -84,7 +84,7 @@ static _kernel_oserror *jpeg_scaling(const int32_t *scale,
 static _kernel_oserror *jpeg_output_to_buffersprite(uint32_t width,
                                                    uint32_t height,
                                                    uint32_t flags,
-                                                    PDriverPSGlobalWorkspace *ps_ws) {
+                                                    PDriverWS *ps_ws) {
     (void)height;
     (void)flags;
 
@@ -131,7 +131,7 @@ static _kernel_oserror *jpeg_output_to_buffersprite(uint32_t width,
     return nullptr;
 }
 
-static void jpeg_release_buffersprite(PDriverPSGlobalWorkspace *ps_ws) {
+static void jpeg_release_buffersprite(PDriverWS *ps_ws) {
     Sprite::Area* sprite_area = *jpeg_buffer_sprite_slot(ps_ws);
     if (sprite_area == nullptr)
         return;
@@ -152,7 +152,7 @@ static _kernel_oserror *jpeg_psimage_output_from_sprite(const uint8_t *jpeg,
                                                        uint32_t width,
                                                        uint32_t height,
                                                        uint32_t flags,
-                                                       PDriverPSGlobalWorkspace *ps_ws) {
+                                                       PDriverWS *ps_ws) {
     _kernel_oserror *err = XJPEG_PDriverIntercept(0);
     if (err) {
         return err;
@@ -233,7 +233,7 @@ static _kernel_oserror *jpeg_do_outputL2(const uint8_t *jpeg,
                                         uint32_t width,
                                         uint32_t height,
                                         uint32_t flags,
-                                        PDriverPSGlobalWorkspace *ps_ws) {
+                                        PDriverWS *ps_ws) {
     _kernel_oserror *err = output_coordpair((int32_t)width, (int32_t)height, ps_ws);
     if (err) {
         return err;
@@ -288,7 +288,7 @@ static _kernel_oserror *jpeg_do_output(const uint8_t *jpeg,
                                       uint32_t height,
                                       uint32_t flags,
                                       JobWS *ps_job_ws,
-                                      PDriverPSGlobalWorkspace *ps_ws) {
+                                      PDriverWS *ps_ws) {
     _kernel_oserror *err = NULL;
 
     if (ps_job_ws->joblevel2 != 0) {
@@ -327,7 +327,7 @@ static _kernel_oserror *jpeg_do_output(const uint8_t *jpeg,
 }
 
 static _kernel_oserror *jpeg_trans_matrix_scaling(uint32_t height,
-                                                 PDriverPSGlobalWorkspace *ps_ws)
+                                                 PDriverWS *ps_ws)
 {
     uint32_t xdpi = *jpeg_trans_xdpi_slot(ps_ws);
     uint32_t ydpi = *jpeg_trans_ydpi_slot(ps_ws);
@@ -364,7 +364,7 @@ _kernel_oserror *jpeg_plotscaled(const uint8_t *jpeg,
                                 CoreWS *core_ws) {
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
-    PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
+    PDriverWS *ps_ws = (PDriverWS *)core_ws;
     (void)flags;
     _kernel_oserror *err = NULL;
     uint32_t width = 0;
@@ -427,7 +427,7 @@ _kernel_oserror *jpeg_plottransformed(const uint8_t *jpeg,
                                      CoreWS *core_ws) {
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
-    PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
+    PDriverWS *ps_ws = (PDriverWS *)core_ws;
     _kernel_oserror *err = NULL;
     uint32_t width = 0;
     uint32_t height = 0;

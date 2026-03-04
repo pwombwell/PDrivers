@@ -12,7 +12,7 @@
 #include <stddef.h>
 
 static _kernel_oserror *emit_grey(uint8_t grey,
-                                  PDriverPSGlobalWorkspace *ps_ws)
+                                  PDriverWS *ps_ws)
 {
     _kernel_oserror *err = output_numberspace((int32_t)grey, ps_ws);
     if (err) {
@@ -22,7 +22,7 @@ static _kernel_oserror *emit_grey(uint8_t grey,
 }
 
 static _kernel_oserror *emit_rgb(uint32_t bbGGRR00,
-                                 PDriverPSGlobalWorkspace *ps_ws)
+                                 PDriverWS *ps_ws)
 {
     _kernel_oserror *err = output_rgbvalue(bbGGRR00, ps_ws);
     if (err) {
@@ -35,7 +35,7 @@ _kernel_oserror *colour_setrealrgb(uint32_t bbGGRR00, CoreWS *core_ws)
 {
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
-    PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
+    PDriverWS *ps_ws = (PDriverWS *)core_ws;
     
 #if PSCoordSpeedUps
     (void)ps_ws;
@@ -69,7 +69,7 @@ _kernel_oserror *colour_ensure(CoreWS *core_ws)
 {
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
-    PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
+    PDriverWS *ps_ws = (PDriverWS *)core_ws;
 
 #if PSCoordSpeedUps
     uint32_t rgb = ps_job_ws->realcolour;

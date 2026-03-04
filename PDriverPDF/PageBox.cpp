@@ -18,7 +18,7 @@ static _kernel_oserror *pdf_rect(int32_t x,
                                 int32_t y,
                                 int32_t w,
                                 int32_t h,
-                            PDriverPDFGlobalWorkspace *ps_ws) {
+                            PDriverWS *ps_ws) {
     _kernel_oserror *err = output_numberspace(x, ps_ws);
     if (err) {
         return err;
@@ -40,7 +40,7 @@ static _kernel_oserror *pdf_rect(int32_t x,
 
 static _kernel_oserror *output_realspace(int32_t numerator,
                                         int32_t denominator,
-                                    PDriverPDFGlobalWorkspace *ps_ws) {
+                                    PDriverWS *ps_ws) {
     _kernel_oserror *err = output_real(numerator, denominator, ps_ws);
     if (err) {
         return err;
@@ -57,7 +57,7 @@ static int32_t pagebox_mp_to_units(int32_t mp_value) {
 }
 
 static _kernel_oserror *pagebox_clearclips(JobWS *ps_job_ws,
-                                          PDriverPDFGlobalWorkspace *ps_ws) {
+                                          PDriverWS *ps_ws) {
     _kernel_oserror *err = NULL;
     if (ps_job_ws->jobclipped != 0) {
         err = output_immstring("Q\n", ps_ws);
@@ -148,7 +148,7 @@ _kernel_oserror *pagebox_setup(int32_t copies,
                               CoreWS *core_ws) {
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
-    PDriverPDFGlobalWorkspace *ps_ws = (PDriverPDFGlobalWorkspace *)core_ws;
+    PDriverWS *ps_ws = (PDriverWS *)core_ws;
     (void)copies;
     (void)page_sequence;
     (void)page_number;
@@ -212,7 +212,7 @@ _kernel_oserror *pagebox_nextbox(int32_t copies_in,
                                 CoreWS *core_ws) {
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
-    PDriverPDFGlobalWorkspace *ps_ws = (PDriverPDFGlobalWorkspace *)core_ws;
+    PDriverWS *ps_ws = (PDriverWS *)core_ws;
 #if PSDebugPageBox
     _kernel_oserror *err = output_immstring(handle, ps_ws, "% pagebox_nextbox\n");
     if (err) {
@@ -287,7 +287,7 @@ _kernel_oserror *pagebox_nextbox(int32_t copies_in,
 _kernel_oserror *pagebox_setmaxbox(CoreWS *core_ws) {
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
-    PDriverPDFGlobalWorkspace *ps_ws = (PDriverPDFGlobalWorkspace *)core_ws;
+    PDriverWS *ps_ws = (PDriverWS *)core_ws;
 #if PSDebugPageBox
     _kernel_oserror *err = output_immstring("% pagebox_setmaxbox\n", ps_ws);
     if (err) {
@@ -374,7 +374,7 @@ _kernel_oserror *pagebox_setmaxbox(CoreWS *core_ws) {
 _kernel_oserror *pagebox_cleartobg(CoreWS *core_ws) {
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
-    PDriverPDFGlobalWorkspace *ps_ws = (PDriverPDFGlobalWorkspace *)core_ws;
+    PDriverWS *ps_ws = (PDriverWS *)core_ws;
 #if PSDebugPageBox
     _kernel_oserror *err = output_immstring("% pagebox_cleartobg\n", ps_ws);
     if (err) {
@@ -396,7 +396,7 @@ _kernel_oserror *pagebox_setnewbox(int32_t left,
                                   CoreWS *core_ws) {
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
-    PDriverPDFGlobalWorkspace *ps_ws = (PDriverPDFGlobalWorkspace *)core_ws;
+    PDriverWS *ps_ws = (PDriverWS *)core_ws;
 #if PSDebugPageBox
     _kernel_oserror *err = output_immstring("% pagebox_setnewbox\n", ps_ws);
     if (err) {

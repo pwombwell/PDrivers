@@ -16,7 +16,7 @@ static _kernel_oserror *plot_setup2points(int32_t handle,
                                          int32_t x1, int32_t y1,
                                          CoreWS *core_ws) {
     JobWS *ps_job_ws = (JobWS *)core_ws->currentws;
-    PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
+    PDriverWS *ps_ws = (PDriverWS *)core_ws;
     _kernel_oserror *err = NULL;
 #if PSCoordSpeedUps
     err = ensure_OScoords(ps_job_ws, ps_ws);
@@ -42,7 +42,7 @@ static _kernel_oserror *plot_setup3points(int32_t handle,
                                          int32_t x0, int32_t y0,
                                          CoreWS *core_ws) {
     JobWS *ps_job_ws = (JobWS *)core_ws->currentws;
-    PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
+    PDriverWS *ps_ws = (PDriverWS *)core_ws;
     _kernel_oserror *err = NULL;
 #if PSCoordSpeedUps
     err = ensure_OScoords(ps_job_ws, ps_ws);
@@ -71,7 +71,7 @@ static _kernel_oserror *plot_setupcircle(int32_t handle,
                                         int32_t x1, int32_t y1,
                                         CoreWS *core_ws) {
     JobWS *ps_job_ws = (JobWS *)core_ws->currentws;
-    PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
+    PDriverWS *ps_ws = (PDriverWS *)core_ws;
     _kernel_oserror *err = NULL;
 #if PSCoordSpeedUps
     err = ensure_OScoords(ps_job_ws, ps_ws);
@@ -97,7 +97,7 @@ static _kernel_oserror *plot_setuparc(int32_t handle,
                                      int32_t x0, int32_t y0,
                                      CoreWS *core_ws) {
     JobWS *ps_job_ws = (JobWS *)core_ws->currentws;
-    PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
+    PDriverWS *ps_ws = (PDriverWS *)core_ws;
     _kernel_oserror *err = NULL;
 #if PSCoordSpeedUps
     err = ensure_OScoords(ps_job_ws, ps_ws);
@@ -127,7 +127,7 @@ static _kernel_oserror *plot_setupellipse(int32_t handle,
                                          int32_t x0, int32_t y0,
                                          CoreWS *core_ws) {
     JobWS *ps_job_ws = (JobWS *)core_ws->currentws;
-    PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
+    PDriverWS *ps_ws = (PDriverWS *)core_ws;
     _kernel_oserror *err = NULL;
 #if PSCoordSpeedUps
     err = ensure_OScoords(ps_job_ws, ps_ws);
@@ -155,7 +155,7 @@ static _kernel_oserror *plot_line_common(int32_t handle,
                                         int32_t x2, int32_t y2,
                                         int32_t x1, int32_t y1,
                                         CoreWS *core_ws) {
-    PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
+    PDriverWS *ps_ws = (PDriverWS *)core_ws;
     _kernel_oserror *err = plot_setup2points(handle, x2, y2, x1, y1,
                                             core_ws);
     if (err) {
@@ -279,7 +279,7 @@ _kernel_oserror *plot_point(int32_t handle,
     (void)y0;
 
     JobWS *ps_job_ws = (JobWS *)core_ws->currentws;
-    PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
+    PDriverWS *ps_ws = (PDriverWS *)core_ws;
     _kernel_oserror *err = NULL;
 #if PSCoordSpeedUps
     err = ensure_OScoords(ps_job_ws, ps_ws);
@@ -304,7 +304,7 @@ _kernel_oserror *plot_triangle(int32_t handle,
                               int32_t x1, int32_t y1,
                               int32_t x0, int32_t y0,
                               CoreWS *core_ws) {
-    PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
+    PDriverWS *ps_ws = (PDriverWS *)core_ws;
     _kernel_oserror *err = plot_setup3points(handle, x2, y2, x1, y1, x0, y0,
                                             core_ws);
     if (err) {
@@ -320,7 +320,7 @@ _kernel_oserror *plot_rectangle(int32_t handle,
                                CoreWS *core_ws) {
     (void)x0;
     (void)y0;
-    PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
+    PDriverWS *ps_ws = (PDriverWS *)core_ws;
     _kernel_oserror *err = plot_setup2points(handle, x2, y2, x1, y1,
                                             core_ws);
     if (err) {
@@ -334,7 +334,7 @@ _kernel_oserror *plot_parallelogram(int32_t handle,
                                    int32_t x1, int32_t y1,
                                    int32_t x0, int32_t y0,
                                    CoreWS *core_ws) {
-    PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
+    PDriverWS *ps_ws = (PDriverWS *)core_ws;
     _kernel_oserror *err = plot_setup3points(handle, x2, y2, x1, y1, x0, y0,
                                             core_ws);
     if (err) {
@@ -350,7 +350,7 @@ _kernel_oserror *plot_strokecircle(int32_t handle,
                                   CoreWS *core_ws) {
     (void)x0;
     (void)y0;
-    PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
+    PDriverWS *ps_ws = (PDriverWS *)core_ws;
     _kernel_oserror *err = plot_setupcircle(handle, x2, y2, x1, y1,
                                            core_ws);
     if (err) {
@@ -366,7 +366,7 @@ _kernel_oserror *plot_fillcircle(int32_t handle,
                                 CoreWS *core_ws) {
     (void)x0;
     (void)y0;
-    PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
+    PDriverWS *ps_ws = (PDriverWS *)core_ws;
     _kernel_oserror *err = plot_setupcircle(handle, x2, y2, x1, y1,
                                            core_ws);
     if (err) {
@@ -380,7 +380,7 @@ _kernel_oserror *plot_strokearc(int32_t handle,
                                int32_t x1, int32_t y1,
                                int32_t x0, int32_t y0,
                                CoreWS *core_ws) {
-    PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
+    PDriverWS *ps_ws = (PDriverWS *)core_ws;
     _kernel_oserror *err = plot_setuparc(handle, x2, y2, x1, y1, x0, y0,
                                         core_ws);
     if (err) {
@@ -394,7 +394,7 @@ _kernel_oserror *plot_fillchord(int32_t handle,
                                int32_t x1, int32_t y1,
                                int32_t x0, int32_t y0,
                                CoreWS *core_ws) {
-    PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
+    PDriverWS *ps_ws = (PDriverWS *)core_ws;
     _kernel_oserror *err = plot_setuparc(handle, x2, y2, x1, y1, x0, y0,
                                         core_ws);
     if (err) {
@@ -408,7 +408,7 @@ _kernel_oserror *plot_fillsector(int32_t handle,
                                 int32_t x1, int32_t y1,
                                 int32_t x0, int32_t y0,
                                 CoreWS *core_ws) {
-    PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
+    PDriverWS *ps_ws = (PDriverWS *)core_ws;
     _kernel_oserror *err = plot_setuparc(handle, x2, y2, x1, y1, x0, y0,
                                         core_ws);
     if (err) {
@@ -422,7 +422,7 @@ _kernel_oserror *plot_strokeellipse(int32_t handle,
                                    int32_t x1, int32_t y1,
                                    int32_t x0, int32_t y0,
                                    CoreWS *core_ws) {
-    PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
+    PDriverWS *ps_ws = (PDriverWS *)core_ws;
     _kernel_oserror *err = plot_setupellipse(handle, x2, y2, x1, y1, x0, y0,
                                             core_ws);
     if (err) {
@@ -436,7 +436,7 @@ _kernel_oserror *plot_fillellipse(int32_t handle,
                                  int32_t x1, int32_t y1,
                                  int32_t x0, int32_t y0,
                                  CoreWS *core_ws) {
-    PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
+    PDriverWS *ps_ws = (PDriverWS *)core_ws;
     _kernel_oserror *err = plot_setupellipse(handle, x2, y2, x1, y1, x0, y0,
                                             core_ws);
     if (err) {
@@ -447,7 +447,7 @@ _kernel_oserror *plot_fillellipse(int32_t handle,
 
 _kernel_oserror *plot_fillclipbox(int32_t handle,
                                  CoreWS *core_ws) {
-    PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
+    PDriverWS *ps_ws = (PDriverWS *)core_ws;
 #if PSCoordSpeedUps
     _kernel_oserror *err = colour_ensure(core_ws);
     if (err) {

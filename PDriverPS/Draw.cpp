@@ -21,7 +21,7 @@ _kernel_oserror *pdriver_escape_error(void);
 
 /* Draw call handling routines for the PostScript printer driver. */
 
-static inline CoreWS *core_ws_from_ps(PDriverPSGlobalWorkspace *ps_ws) {
+static inline CoreWS *core_ws_from_ps(PDriverWS *ps_ws) {
     return (CoreWS *)ps_ws;
 }
 
@@ -66,13 +66,13 @@ static _kernel_oserror *draw_check_escape(void) {
 
 static _kernel_oserror *draw_outputcoords(int32_t x,
                                          int32_t y,
-                                        PDriverPSGlobalWorkspace *ps_ws) {
+                                        PDriverWS *ps_ws) {
     return output_coordpair(x, y, ps_ws);
 }
 
 static _kernel_oserror *draw_moveto(int32_t x,
                                    int32_t y,
-                                PDriverPSGlobalWorkspace *ps_ws) {
+                                PDriverWS *ps_ws) {
     _kernel_oserror *err = draw_outputcoords(x, y, ps_ws);
     if (err) {
         return err;
@@ -86,7 +86,7 @@ static _kernel_oserror *draw_moveto(int32_t x,
 
 static _kernel_oserror *draw_lineto(int32_t x,
                                    int32_t y,
-                                   PDriverPSGlobalWorkspace *ps_ws) {
+                                   PDriverWS *ps_ws) {
     _kernel_oserror *err = draw_outputcoords(x, y, ps_ws);
     if (err) {
         return err;
@@ -100,7 +100,7 @@ static _kernel_oserror *draw_lineto(int32_t x,
 
 static _kernel_oserror *draw_curveto(int32_t x,
                                     int32_t y,
-                                PDriverPSGlobalWorkspace *ps_ws) {
+                                PDriverWS *ps_ws) {
     _kernel_oserror *err = draw_outputcoords(x, y, ps_ws);
     if (err) {
         return err;
@@ -112,7 +112,7 @@ static _kernel_oserror *draw_curveto(int32_t x,
     return draw_check_escape();
 }
 
-static _kernel_oserror *draw_closepath(PDriverPSGlobalWorkspace *ps_ws) {
+static _kernel_oserror *draw_closepath(PDriverWS *ps_ws) {
     _kernel_oserror *err = output_immstring("Cl\n", ps_ws);
     if (err) {
         return err;
@@ -120,7 +120,7 @@ static _kernel_oserror *draw_closepath(PDriverPSGlobalWorkspace *ps_ws) {
     return draw_check_escape();
 }
 
-static _kernel_oserror *draw_closeandfillpath(PDriverPSGlobalWorkspace *ps_ws) {
+static _kernel_oserror *draw_closeandfillpath(PDriverWS *ps_ws) {
     _kernel_oserror *err = output_immstring("Cl fill\n", ps_ws);
     if (err) {
         return err;
@@ -130,7 +130,7 @@ static _kernel_oserror *draw_closeandfillpath(PDriverPSGlobalWorkspace *ps_ws) {
 
 /* Output the dash pattern pointed to by dash. */
 static _kernel_oserror *draw_outputdashpattern(const uint32_t *dash,
-                                               PDriverPSGlobalWorkspace *ps_ws)
+                                               PDriverWS *ps_ws)
 {
     if (dash == NULL) {
         return NULL;
@@ -165,7 +165,7 @@ static _kernel_oserror *draw_outputdashpattern(const uint32_t *dash,
 
 /* Output the cap and join specification. */
 static _kernel_oserror *draw_outputcapandjoin(const uint32_t *cap_join,
-                                             PDriverPSGlobalWorkspace *ps_ws) {
+                                             PDriverWS *ps_ws) {
     uint32_t cap_join_word = cap_join[0];
     uint32_t miter = cap_join[1];
     int32_t cap = (int32_t)(cap_join_word & 0xFF);
@@ -190,7 +190,7 @@ static _kernel_oserror *draw_outputtransformandflatness(const int32_t *matrix,
                                                        CoreWS *core_ws) {
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
-    PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
+    PDriverWS *ps_ws = (PDriverWS *)core_ws;
     static const int32_t default_matrix[6] = {
         0x10000, 0, 0, 0x10000, 0, 0
     };
@@ -255,7 +255,7 @@ static _kernel_oserror *draw_outputtransformandflatness(const int32_t *matrix,
 
 /* Ignore special segments, close open subpaths, and treat gaps as lines. */
 static _kernel_oserror *draw_outputpathforfill(const uint8_t *path,
-                                              PDriverPSGlobalWorkspace *ps_ws) {
+                                              PDriverWS *ps_ws) {
     const uint8_t *p = path;
     uint32_t open = 0;
 
@@ -368,7 +368,7 @@ static _kernel_oserror *draw_outputpathforfill(const uint8_t *path,
 
 /* As draw_outputpathforfill, but fill each subpath as it completes. */
 static _kernel_oserror *draw_outputbysubpaths(const uint8_t *path,
-                                             PDriverPSGlobalWorkspace *ps_ws) {
+                                             PDriverWS *ps_ws) {
     const uint8_t *p = path;
     uint32_t open = 0;
 
@@ -486,7 +486,7 @@ static _kernel_oserror *draw_outputbysubpaths(const uint8_t *path,
  */
 static _kernel_oserror *draw_outputpathforstroke(const uint8_t *path,
                                                 int close_open,
-                                                PDriverPSGlobalWorkspace *ps_ws) {
+                                                PDriverWS *ps_ws) {
     const uint8_t *r1 = path;
     const uint8_t *gap_none = (const uint8_t *)(uintptr_t)0x80000000u;
 
@@ -674,12 +674,12 @@ component_found: {
 }
 
 static _kernel_oserror *draw_outputpathforopenstroke(const uint8_t *path,
-                                                    PDriverPSGlobalWorkspace *ps_ws) {
+                                                    PDriverWS *ps_ws) {
     return draw_outputpathforstroke(path, 0, ps_ws);
 }
 
 static _kernel_oserror *draw_outputpathforclosedstroke(const uint8_t *path,
-                                                      PDriverPSGlobalWorkspace *ps_ws) {
+                                                      PDriverWS *ps_ws) {
     return draw_outputpathforstroke(path, -1, ps_ws);
 }
 
@@ -698,7 +698,7 @@ _kernel_oserror *draw_boundaryonly(const uint8_t *path,
                                   CoreWS *core_ws) {
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
-    PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
+    PDriverWS *ps_ws = (PDriverWS *)core_ws;
     _kernel_oserror *err = draw_outputtransformandflatness(matrix, flatness,
                                                           core_ws);
     if (err) {
@@ -730,7 +730,7 @@ _kernel_oserror *draw_interior(const uint8_t *path,
                               CoreWS *core_ws) {
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
-    PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
+    PDriverWS *ps_ws = (PDriverWS *)core_ws;
     _kernel_oserror *err = draw_outputtransformandflatness(matrix, flatness,
                                                           core_ws);
     if (err) {
@@ -808,7 +808,7 @@ _kernel_oserror *draw_stroke(const uint8_t *path,
                             CoreWS *core_ws) {
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
-    PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
+    PDriverWS *ps_ws = (PDriverWS *)core_ws;
     if (!draw_stroke_is_easy(cap_join)) {
 #if PSFreeFlatness
         if (flatness == 0) {
@@ -910,7 +910,7 @@ _kernel_oserror *draw_thinstroke(const uint8_t *path,
                                 CoreWS *core_ws) {
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
-    PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
+    PDriverWS *ps_ws = (PDriverWS *)core_ws;
     _kernel_oserror *err = draw_outputtransformandflatness(matrix, flatness,
                                                           core_ws);
     if (err) {

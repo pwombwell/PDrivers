@@ -3,7 +3,7 @@
 
 /* Private subroutines only needed for the PostScript printer driver. */
 
-class PDriverPSGlobalWorkspace;
+class PDriverWS;
 class JobWS;
 
 /* Output a string of printable characters as a PostScript string, taking care:
@@ -19,75 +19,75 @@ class JobWS;
  */
 _kernel_oserror *output_PSstring(const uint8_t *str,
                                 uint32_t len,
-                            PDriverPSGlobalWorkspace *ps_ws);
+                            PDriverWS *ps_ws);
 _kernel_oserror *output_PSstringBackwards(const uint8_t *str,
                                          uint32_t len,
-                                        PDriverPSGlobalWorkspace *ps_ws);
+                                        PDriverWS *ps_ws);
 
 /* Ensure that we are using the OS co-ordinate system. */
 _kernel_oserror *ensure_OScoords(JobWS *ps_job_ws,
-                                 PDriverPSGlobalWorkspace *ps_ws);
+                                 PDriverWS *ps_ws);
 
 /* Ensure that we are using the text co-ordinate system with the correct
  * current font factors.
  */
 _kernel_oserror *ensure_textcoords(JobWS *ps_job_ws,
-                                   PDriverPSGlobalWorkspace *ps_ws);
+                                   PDriverWS *ps_ws);
 
 /* Output save/restore and update the colour control information accordingly. */
 _kernel_oserror *output_save(JobWS *ps_job_ws,
-                             PDriverPSGlobalWorkspace *ps_ws);
+                             PDriverWS *ps_ws);
 _kernel_oserror *output_gsave(JobWS *ps_job_ws,
-                              PDriverPSGlobalWorkspace *ps_ws);
+                              PDriverWS *ps_ws);
 _kernel_oserror *output_restore(JobWS *ps_job_ws,
-                                PDriverPSGlobalWorkspace *ps_ws);
+                                PDriverWS *ps_ws);
 _kernel_oserror *output_grestore(JobWS *ps_job_ws,
-                                 PDriverPSGlobalWorkspace *ps_ws);
+                                 PDriverWS *ps_ws);
 
 /* Send the single character to the file handle. */
-_kernel_oserror *output_character(char c, PDriverPSGlobalWorkspace *pw);
+_kernel_oserror *output_character(char c, PDriverWS *pw);
 
 /* Send an immediate string (terminated by ASCII 0). */
-_kernel_oserror *output_immstring(const char *s, PDriverPSGlobalWorkspace *pw);
+_kernel_oserror *output_immstring(const char *s, PDriverWS *pw);
 
 /* Send the string pointed to by s and terminated by any character not
  * between min and max (inclusive).
  */
-_kernel_oserror *output_string(const char *s, uint8_t min, uint8_t max, PDriverPSGlobalWorkspace *pw);
+_kernel_oserror *output_string(const char *s, uint8_t min, uint8_t max, PDriverWS *pw);
 
 /* Send the string pointed to by s and containing len characters, but only
  * outputting characters between min and max (inclusive).
  */
 _kernel_oserror *output_stringN(const char *s, int32_t len, uint8_t min, uint8_t max,
-                                PDriverPSGlobalWorkspace *pw);
+                                PDriverWS *pw);
 
 /* Put an immediate string through OS_GSTrans and send the results. */
-_kernel_oserror *output_immgstring(const char *s, PDriverPSGlobalWorkspace *pw);
+_kernel_oserror *output_immgstring(const char *s, PDriverWS *pw);
 
 /* Put the string pointed to by s through OS_GSTrans and send the results. */
-_kernel_oserror *output_gstring(const char *s, PDriverPSGlobalWorkspace *pw);
+_kernel_oserror *output_gstring(const char *s, PDriverWS *pw);
 
 /* Output a byte as a two digit hexadecimal number. */
-_kernel_oserror *output_hexbyte(uint8_t value, PDriverPSGlobalWorkspace *pw);
+_kernel_oserror *output_hexbyte(uint8_t value, PDriverWS *pw);
 
 /* Output an integer in decimal format. */
-_kernel_oserror *output_number(int32_t value, PDriverPSGlobalWorkspace *pw);
+_kernel_oserror *output_number(int32_t value, PDriverWS *pw);
 
 /* Output an integer in decimal format, followed by a space. */
-_kernel_oserror *output_numberspace(int32_t value, PDriverPSGlobalWorkspace *pw);
+_kernel_oserror *output_numberspace(int32_t value, PDriverWS *pw);
 
 /* Output a coordinate pair (x, y) in decimal format. */
-_kernel_oserror *output_coordpair(int32_t x, int32_t y, PDriverPSGlobalWorkspace *pw);
+_kernel_oserror *output_coordpair(int32_t x, int32_t y, PDriverWS *pw);
 
 /* Output the RGB value in the top 24 bits of bbGGRR00 in decimal format. */
-_kernel_oserror *output_rgbvalue(uint32_t bbGGRR00, PDriverPSGlobalWorkspace *pw);
+_kernel_oserror *output_rgbvalue(uint32_t bbGGRR00, PDriverWS *pw);
 
 /* Read the value of a system variable and print it to the output stream. */
-_kernel_oserror *output_variable(const char *name, PDriverPSGlobalWorkspace *pw);
+_kernel_oserror *output_variable(const char *name, PDriverWS *pw);
 
 /* Buffered byte output. */
-_kernel_oserror *bput(char ch, PDriverPSGlobalWorkspace *pw);
-_kernel_oserror *bput_flush(PDriverPSGlobalWorkspace *pw);
+_kernel_oserror *bput(char ch, PDriverWS *pw);
+_kernel_oserror *bput_flush(PDriverWS *pw);
 
 /* Arithmetic helpers used by PageBox. */
 void arith_dpmult(int32_t a, int32_t b, int32_t *lo, int32_t *hi);
@@ -100,9 +100,9 @@ uint32_t medusa_same_dpi_g256_mode(uint32_t mode_word);
 #endif
 
 /* PostScript Level 2 ASCII85 encoding. */
-_kernel_oserror *ascii85_begin(PDriverPSGlobalWorkspace *pw);
-_kernel_oserror *ascii85_block(const uint8_t *data, uint32_t length, PDriverPSGlobalWorkspace *pw);
-_kernel_oserror *ascii85_byte(uint8_t value, PDriverPSGlobalWorkspace *pw);
-_kernel_oserror *ascii85_end(PDriverPSGlobalWorkspace *pw);
+_kernel_oserror *ascii85_begin(PDriverWS *pw);
+_kernel_oserror *ascii85_block(const uint8_t *data, uint32_t length, PDriverWS *pw);
+_kernel_oserror *ascii85_byte(uint8_t value, PDriverWS *pw);
+_kernel_oserror *ascii85_end(PDriverWS *pw);
 
 #endif

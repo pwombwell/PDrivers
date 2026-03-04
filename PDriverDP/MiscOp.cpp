@@ -29,7 +29,7 @@ static _kernel_oserror *miscop_removepdumper(CoreWS *core_ws,
 
 static _kernel_oserror *miscop_addpdumper(CoreWS *core_ws,
                                         _kernel_swi_regs *args) {
-    PDriverDPGlobalWorkspace *dp_ws = (PDriverDPGlobalWorkspace *)core_ws;
+    PDriverWS *dp_ws = (PDriverWS *)core_ws;
 
     uint32_t pdumper_number = args->r[1];
     uint32_t required_version = args->r[2];
@@ -95,7 +95,7 @@ static _kernel_oserror *miscop_addpdumper(CoreWS *core_ws,
 
 static _kernel_oserror *miscop_removepdumper(CoreWS *core_ws,
                                            _kernel_swi_regs *args) {
-    PDriverDPGlobalWorkspace *dp_ws = (PDriverDPGlobalWorkspace *)core_ws;
+    PDriverWS *dp_ws = (PDriverWS *)core_ws;
     uint32_t pdumper_number = args->r[1];
 
     /* Check if the dumper is in use by any job. */
@@ -136,7 +136,7 @@ static _kernel_oserror *miscop_removepdumper(CoreWS *core_ws,
 
 static void miscop_getpdumperstriptypemask(CoreWS *core_ws,
                                            _kernel_swi_regs *args) {
-    PDriverDPGlobalWorkspace *dp_ws = (PDriverDPGlobalWorkspace *)core_ws;
+    PDriverWS *dp_ws = (PDriverWS *)core_ws;
     uint32_t pdumper_number = args->r[1];
 
     PDumperRecord *iter = dp_ws->pdumper_list.head();

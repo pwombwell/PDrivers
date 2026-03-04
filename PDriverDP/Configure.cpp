@@ -46,7 +46,7 @@ static const uint8_t setdriver_table[] = {
 static const char title_string[] = "PDriverDP";
 
 _kernel_oserror *configure_init(CoreWS *core_ws) {
-    PDriverDPGlobalWorkspace *dp_ws = (PDriverDPGlobalWorkspace *)core_ws;
+    PDriverWS *dp_ws = (PDriverWS *)core_ws;
 
     dp_ws->printer_pdumper_pointer = 0;
     dp_ws->printer_stringblocksize = 0;
@@ -87,7 +87,7 @@ _kernel_oserror *configure_init(CoreWS *core_ws) {
 }
 
 void configure_finalise(CoreWS *core_ws) {
-    PDriverDPGlobalWorkspace *dp_ws = (PDriverDPGlobalWorkspace *)core_ws;
+    PDriverWS *dp_ws = (PDriverWS *)core_ws;
 
     XOS_ServiceCall(Service_PDumperDying);
 
@@ -196,7 +196,7 @@ _kernel_oserror *configure_setdriver(const CoreSetDriverArgs *args,
         return NULL;
     }
 
-    PDriverDPGlobalWorkspace *dp_ws = (PDriverDPGlobalWorkspace *)core_ws;
+    PDriverWS *dp_ws = (PDriverWS *)core_ws;
 
     uint32_t pdumper_number = args->r1;
     const char *command = (const char *)(uintptr_t)args->r2;
