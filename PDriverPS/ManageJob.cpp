@@ -131,40 +131,32 @@ static _kernel_oserror *managejob_outputfontcomment(uint32_t supplied,
     return output_character('\n', ps_ws);
 }
 
-_kernel_oserror *managejob_allocate(const CoreGlobalWorkspace *core_ws,
-                                   CoreJobWorkspace **job_ws_out) {
+_kernel_oserror* managejob_allocate(const CoreGlobalWorkspace* core_ws,
+                             CoreJobWorkspace*& job_ws_out) {
     bool colour = !!(core_ws->globalInfo.features & PDriverInfo::Colour_Colour);
 
-    const size_t base_size = offsetof(PDriverPSJobWorkspace, pixelvalues);
-    uint32_t size = (uint32_t)base_size;
-    if (colour) {
-        size += (uint32_t)(256u * sizeof(uint32_t));
-    }
+    size_t size = sizeof(JobWS);
+    if (colour)
+        size += 256 * sizeof(uint32_t);
 
-    void *block;
+    void* block;
     _kernel_oserror *err = rma_claim(size, block);
-    if (err) {
+    if (err)
         return err;
-    }
 
-    PDriverPSJobWorkspace *ps_job_ws = (PDriverPSJobWorkspace *)block;
-    CoreJobWorkspace *job_ws = &ps_job_ws->core;
+    JobWS* ps_job_ws = (JobWS*)block;
+    job_ws_out = ps_job_ws;
 
-    if (job_ws_out) {
-        *job_ws_out = job_ws;
-    }
+    if (colour)
+        managejob_allocate_inittable(ps_job_ws->getPixelValuesTable());
 
-    if (colour) {
-        managejob_allocate_inittable(ps_job_ws->pixelvalues);
-    }
-
-    return NULL;
+    return nullptr;
 }
 
 _kernel_oserror *managejob_init(const char *title,
                                CoreJobWorkspace *job_ws,
                                CoreGlobalWorkspace *core_ws) {
-    PDriverPSJobWorkspace *ps_job_ws = (PDriverPSJobWorkspace *)job_ws;
+    JobWS *ps_job_ws = (JobWS *)job_ws;
     PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
     _kernel_oserror *err;
 
@@ -351,7 +343,7 @@ _kernel_oserror *managejob_init(const char *title,
 
 _kernel_oserror *managejob_finalise(CoreJobWorkspace *job_ws,
                                    CoreGlobalWorkspace *core_ws) {
-    PDriverPSJobWorkspace *ps_job_ws = (PDriverPSJobWorkspace *)job_ws;
+    JobWS *ps_job_ws = (JobWS *)job_ws;
     PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
     _kernel_oserror *err;
 

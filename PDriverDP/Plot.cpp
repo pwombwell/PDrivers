@@ -21,11 +21,11 @@ static inline int32_t scale_coord(int32_t value) {
     return (int32_t)((int64_t)value << 8);
 }
 
-static inline int32_t *plot_path_words(PDriverDPJobWorkspace *job_ws) {
+static inline int32_t *plot_path_words(JobWS *job_ws) {
     return (int32_t *)(void *)job_ws->job_path;
 }
 
-static const int32_t *plot_builddrawmatrix(PDriverDPJobWorkspace *job_ws,
+static const int32_t *plot_builddrawmatrix(JobWS *job_ws,
                                            CoreJobWorkspace *core_job_ws) {
     int32_t *matrix = (int32_t *)(void *)job_ws->job_DrawMatrix;
     matrix[0] = 0x10000;
@@ -38,7 +38,7 @@ static const int32_t *plot_builddrawmatrix(PDriverDPJobWorkspace *job_ws,
 }
 
 static _kernel_oserror *plot_strokeit(const int32_t *path,
-                                     PDriverDPJobWorkspace *job_ws,
+                                     JobWS *job_ws,
                                      CoreGlobalWorkspace *core_ws) {
     uint32_t flags = 0;
 #if PrinterDrawBit
@@ -53,7 +53,7 @@ static _kernel_oserror *plot_strokeit(const int32_t *path,
 }
 
 static _kernel_oserror *plot_fillit(const int32_t *path,
-                                   PDriverDPJobWorkspace *job_ws,
+                                   JobWS *job_ws,
                                    CoreGlobalWorkspace *core_ws) {
     uint32_t flags = 0;
 #if PrinterDrawBit
@@ -89,7 +89,7 @@ static void get_radius_and_bezier_factor(uint32_t radius_sq,
     }
 }
 
-static const int32_t *plot_generate_line_path(PDriverDPJobWorkspace *job_ws,
+static const int32_t *plot_generate_line_path(JobWS *job_ws,
                                               int32_t x2, int32_t y2,
                                               int32_t x1, int32_t y1) {
     int32_t *path = plot_path_words(job_ws);
@@ -103,7 +103,7 @@ static const int32_t *plot_generate_line_path(PDriverDPJobWorkspace *job_ws,
     return path;
 }
 
-static const int32_t *plot_generate_circle_path(PDriverDPJobWorkspace *job_ws,
+static const int32_t *plot_generate_circle_path(JobWS *job_ws,
                                                 int32_t x2, int32_t y2,
                                                 int32_t x1, int32_t y1) {
     int32_t dx = x1 - x2;
@@ -155,7 +155,7 @@ static const int32_t *plot_generate_circle_path(PDriverDPJobWorkspace *job_ws,
     return plot_path_words(job_ws);
 }
 
-static const int32_t *plot_generate_ellipse_path(PDriverDPJobWorkspace *job_ws,
+static const int32_t *plot_generate_ellipse_path(JobWS *job_ws,
                                                  int32_t x2, int32_t y2,
                                                  int32_t x1, int32_t y1,
                                                  int32_t cx, int32_t cy) {
@@ -256,7 +256,7 @@ static void plot_nostart(int32_t *x1, int32_t *y1, int32_t x2, int32_t y2) {
 }
 
 #if defined(RealDottedLines) && RealDottedLines
-static _kernel_oserror *plot_generate_dot_dash(PDriverDPJobWorkspace *job_ws,
+static _kernel_oserror *plot_generate_dot_dash(JobWS *job_ws,
                                               CoreGlobalWorkspace *core_ws) {
     (void)core_ws;
     uint32_t r0 = 163;
@@ -426,7 +426,7 @@ static void plot_quarter_controls(int32_t ax, int32_t ay,
     }
 }
 
-static int32_t *plot_generate_arc_path(PDriverDPJobWorkspace *job_ws,
+static int32_t *plot_generate_arc_path(JobWS *job_ws,
                                        int32_t x2, int32_t y2,
                                        int32_t x1, int32_t y1,
                                        int32_t cx, int32_t cy) {
@@ -607,7 +607,7 @@ _kernel_oserror *plot_linebothends(int32_t x2, int32_t y2,
     if (!core_ws || !core_ws->currentws) {
         return NULL;
     }
-    PDriverDPJobWorkspace *job_ws = (PDriverDPJobWorkspace *)core_ws->currentws;
+    JobWS *job_ws = (JobWS *)core_ws->currentws;
     const int32_t *path = plot_generate_line_path(job_ws, x2, y2, x1, y1);
     return plot_strokeit(path, job_ws, core_ws);
 }
@@ -660,7 +660,7 @@ _kernel_oserror *plot_dottedbothends(int32_t x2, int32_t y2,
     if (!core_ws || !core_ws->currentws) {
         return NULL;
     }
-    PDriverDPJobWorkspace *job_ws = (PDriverDPJobWorkspace *)core_ws->currentws;
+    JobWS *job_ws = (JobWS *)core_ws->currentws;
     _kernel_oserror *err = plot_generate_dot_dash(job_ws, core_ws);
     if (err) {
         return err;
@@ -713,7 +713,7 @@ _kernel_oserror *plot_strokecircle(int32_t x2, int32_t y2,
     if (!core_ws || !core_ws->currentws) {
         return NULL;
     }
-    PDriverDPJobWorkspace *job_ws = (PDriverDPJobWorkspace *)core_ws->currentws;
+    JobWS *job_ws = (JobWS *)core_ws->currentws;
     const int32_t *path = plot_generate_circle_path(job_ws, x2, y2, x1, y1);
     return plot_strokeit(path, job_ws, core_ws);
 }
@@ -727,7 +727,7 @@ _kernel_oserror *plot_fillcircle(int32_t x2, int32_t y2,
     if (!core_ws || !core_ws->currentws) {
         return NULL;
     }
-    PDriverDPJobWorkspace *job_ws = (PDriverDPJobWorkspace *)core_ws->currentws;
+    JobWS *job_ws = (JobWS *)core_ws->currentws;
     const int32_t *path = plot_generate_circle_path(job_ws, x2, y2, x1, y1);
     return plot_fillit(path, job_ws, core_ws);
 }
@@ -739,7 +739,7 @@ _kernel_oserror *plot_strokearc(int32_t x2, int32_t y2,
     if (!core_ws || !core_ws->currentws) {
         return NULL;
     }
-    PDriverDPJobWorkspace *job_ws = (PDriverDPJobWorkspace *)core_ws->currentws;
+    JobWS *job_ws = (JobWS *)core_ws->currentws;
     int32_t *end = plot_generate_arc_path(job_ws, x2, y2, x1, y1, x0, y0);
     *end = 0;
     return plot_strokeit(plot_path_words(job_ws), job_ws, core_ws);
@@ -752,7 +752,7 @@ _kernel_oserror *plot_fillchord(int32_t x2, int32_t y2,
     if (!core_ws || !core_ws->currentws) {
         return NULL;
     }
-    PDriverDPJobWorkspace *job_ws = (PDriverDPJobWorkspace *)core_ws->currentws;
+    JobWS *job_ws = (JobWS *)core_ws->currentws;
     int32_t *end = plot_generate_arc_path(job_ws, x2, y2, x1, y1, x0, y0);
     *end++ = 5;
     *end++ = 0;
@@ -763,7 +763,7 @@ _kernel_oserror *plot_fillsector(int32_t x2, int32_t y2,
                                 int32_t x1, int32_t y1,
                                 int32_t x0, int32_t y0,
                                 CoreGlobalWorkspace *core_ws) {
-    PDriverDPJobWorkspace *job_ws = (PDriverDPJobWorkspace *)core_ws->currentws;
+    JobWS *job_ws = (JobWS *)core_ws->currentws;
     int32_t *end = plot_generate_arc_path(job_ws, x2, y2, x1, y1, x0, y0);
     *end++ = 8;
     *end++ = scale_coord(x0);
@@ -777,7 +777,7 @@ _kernel_oserror *plot_strokeellipse(int32_t x2, int32_t y2,
                                   int32_t x1, int32_t y1,
                                   int32_t x0, int32_t y0,
                                   CoreGlobalWorkspace *core_ws) {
-    PDriverDPJobWorkspace *job_ws = (PDriverDPJobWorkspace *)core_ws->currentws;
+    JobWS *job_ws = (JobWS *)core_ws->currentws;
     const int32_t *path = plot_generate_ellipse_path(job_ws, x2, y2, x1, y1, x0, y0);
     return plot_strokeit(path, job_ws, core_ws);
 }
@@ -786,7 +786,7 @@ _kernel_oserror *plot_fillellipse(int32_t x2, int32_t y2,
                                  int32_t x1, int32_t y1,
                                  int32_t x0, int32_t y0,
                                  CoreGlobalWorkspace *core_ws) {
-    PDriverDPJobWorkspace *job_ws = (PDriverDPJobWorkspace *)core_ws->currentws;
+    JobWS *job_ws = (JobWS *)core_ws->currentws;
     const int32_t *path = plot_generate_ellipse_path(job_ws, x2, y2, x1, y1, x0, y0);
     return plot_fillit(path, job_ws, core_ws);
 }
@@ -795,7 +795,7 @@ _kernel_oserror *plot_parallelogram(int32_t x2, int32_t y2,
                                    int32_t x1, int32_t y1,
                                    int32_t x0, int32_t y0,
                                    CoreGlobalWorkspace *core_ws) {
-    PDriverDPJobWorkspace *job_ws = (PDriverDPJobWorkspace *)core_ws->currentws;
+    JobWS *job_ws = (JobWS *)core_ws->currentws;
     int32_t *path = plot_path_words(job_ws);
 
     int32_t sx0 = scale_coord(x0);
@@ -831,7 +831,7 @@ _kernel_oserror *plot_rectangle(int32_t x2, int32_t y2,
                                CoreGlobalWorkspace *core_ws) {
     (void)x0;
     (void)y0;
-    PDriverDPJobWorkspace *job_ws = (PDriverDPJobWorkspace *)core_ws->currentws;
+    JobWS *job_ws = (JobWS *)core_ws->currentws;
     int32_t *path = plot_path_words(job_ws);
 
     int32_t sx1 = scale_coord(x1);
@@ -860,7 +860,7 @@ _kernel_oserror *plot_triangle(int32_t x2, int32_t y2,
                               int32_t x1, int32_t y1,
                               int32_t x0, int32_t y0,
                               CoreGlobalWorkspace *core_ws) {
-    PDriverDPJobWorkspace *job_ws = (PDriverDPJobWorkspace *)core_ws->currentws;
+    JobWS *job_ws = (JobWS *)core_ws->currentws;
     int32_t *path = plot_path_words(job_ws);
 
     int32_t sx0 = scale_coord(x0);

@@ -137,7 +137,7 @@ static _kernel_oserror *sprite_translateby(int32_t dx,
 static _kernel_oserror *sprite_output32bpp_inline(const Sprite::ResolvedSelector& sprite,
                                                   const Sprite::Info& spriteInfo,
                                                  OSSpriteOp::Action mask_flag,
-                                                 PDriverPDFJobWorkspace *ps_job_ws,
+                                                 JobWS *ps_job_ws,
                                                  PDriverPDFGlobalWorkspace *ps_ws)
 {
     _kernel_oserror *err;
@@ -267,7 +267,7 @@ static _kernel_oserror *sprite_output32bpp_inline(const Sprite::ResolvedSelector
 static _kernel_oserror *sprite_output16bpp_inline(const Sprite::ResolvedSelector& sprite,
                                                   const Sprite::Info& spriteInfo,
                                                   uint32_t mask_flag,
-                                                  PDriverPDFJobWorkspace *ps_job_ws,
+                                                  JobWS *ps_job_ws,
                                                   PDriverPDFGlobalWorkspace *ps_ws)
 {
     _kernel_oserror *err;
@@ -410,7 +410,7 @@ static _kernel_oserror *sprite_output16bpp_inline(const Sprite::ResolvedSelector
     return sprite_inline_end(ps_ws);
 }
 
-static uint32_t sprite_lookup_rgb(const PDriverPDFJobWorkspace *job_ws,
+static uint32_t sprite_lookup_rgb(const JobWS *job_ws,
                                   PDriverVWorkspace *ps_ws,
                                   uint32_t pixval,
                                   const ColourTransBlock* table,
@@ -418,7 +418,7 @@ static uint32_t sprite_lookup_rgb(const PDriverPDFJobWorkspace *job_ws,
 {
     // FIXME: Share with (at least PS)
     if (table == nullptr)
-        return pixval_lookup(pixval, &job_ws->core);
+        return pixval_lookup(pixval, job_ws);
 
     // palette is only non-null if it was requested on entry to the SpriteOp
     // call, and passes validity checks. Always use it in preference.
@@ -438,8 +438,8 @@ static uint32_t sprite_lookup_rgb(const PDriverPDFJobWorkspace *job_ws,
 
     // FIXME: PS casts to uint32_t? Which is correct?
     uint32_t value = ((const uint8_t *)table)[pixval >> 2];
-    if ((job_ws->core.info.features & PDriverInfo::Colour_Colour) != 0)
-        return job_ws->pixelvalues[value];
+    if ((job_ws->info.features & PDriverInfo::Colour_Colour) != 0)
+        return job_ws->getPixelValuesTable()[value];
 
     return value | (value << 8) | (value << 16);
 }
@@ -452,7 +452,7 @@ static _kernel_oserror *sprite_output_paletted_inline(const Sprite::ResolvedSele
                                                       CoreGlobalWorkspace *core_ws)
 {
     CoreJobWorkspace *core_job_ws = core_ws->currentws;
-    PDriverPDFJobWorkspace *ps_job_ws = (PDriverPDFJobWorkspace *)core_job_ws;
+    JobWS *ps_job_ws = (JobWS *)core_job_ws;
     PDriverPDFGlobalWorkspace *ps_ws = (PDriverPDFGlobalWorkspace *)core_ws;
 
     _kernel_oserror *err;
@@ -584,7 +584,7 @@ _kernel_oserror *sprite_mask_commonoutput(const Sprite::Selector& spriteIn,
                                           const Size& clip,
                                           CoreGlobalWorkspace *core_ws)
 {
-    PDriverPDFJobWorkspace *ps_job_ws = (PDriverPDFJobWorkspace *)core_ws->currentws;
+    JobWS *ps_job_ws = (JobWS *)core_ws->currentws;
     PDriverPDFGlobalWorkspace *ps_ws = (PDriverPDFGlobalWorkspace *)core_ws;
 
     if (!spriteInfo.hasMask())
@@ -695,7 +695,7 @@ _kernel_oserror *sprite_commonoutput(const Sprite::Selector& spriteIn,
     (void)log2bpc;
 
     CoreJobWorkspace *core_job_ws = core_ws->currentws;
-    PDriverPDFJobWorkspace *ps_job_ws = (PDriverPDFJobWorkspace *)core_job_ws;
+    JobWS *ps_job_ws = (JobWS *)core_job_ws;
     PDriverPDFGlobalWorkspace *ps_ws = (PDriverPDFGlobalWorkspace *)core_ws;
 
     _kernel_oserror* err;
@@ -729,7 +729,7 @@ _kernel_oserror *sprite_put(const Sprite::Selector& sprite,
                             CoreGlobalWorkspace *core_ws)
 {
     CoreJobWorkspace *core_job_ws = core_ws->currentws;
-    PDriverPDFJobWorkspace *ps_job_ws = (PDriverPDFJobWorkspace *)core_job_ws;
+    JobWS *ps_job_ws = (JobWS *)core_job_ws;
     PDriverPDFGlobalWorkspace *ps_ws = (PDriverPDFGlobalWorkspace *)core_ws;
     _kernel_oserror *err;
     uint32_t action = 0;
@@ -879,7 +879,7 @@ _kernel_oserror *sprite_mask(const Sprite::Selector& sprite,
     CoreJobWorkspace *core_job_ws = core_ws->currentws;
     (void)gcol_action;
     (void)trans_table;
-    PDriverPDFJobWorkspace *ps_job_ws = (PDriverPDFJobWorkspace *)core_job_ws;
+    JobWS *ps_job_ws = (JobWS *)core_job_ws;
     PDriverPDFGlobalWorkspace *ps_ws = (PDriverPDFGlobalWorkspace *)core_ws;
     _kernel_oserror *err = NULL;
 

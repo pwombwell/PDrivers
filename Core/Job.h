@@ -5,28 +5,17 @@
 #include "PDriver.h"
 #include "UserRectangle.h"
 
-#if 0
-class Job
-    : public CoreJobWorkspace
-    , public PDriverSelectedJobWorkspace
-{
-};
-#endif
-
-/* Print job workspace.
- * Note: In the assembler, R11 points at jobhandle (offset errorbufferlen from
- * the start of this struct). In C, CoreJobWorkspace * points at errorbuffer.
- */
+// Print job global workspace.
 class CoreJobWorkspace {
 public:
-    /* errorbuffer / textbuffer overlaid. */
+    // errorbuffer / textbuffer overlaid.
     union {
         _kernel_oserror error;
         char textbuffer[textbufferlen];
     } errorbuffer;
 
-    // r11 actually points here, so 'errorbuffer' is a -ve offset.
-    // Increases reach, I suppose.
+    // Is the original ARM implementation, r11 actually points here, so
+    // 'errorbuffer' is a -ve offset. Increases reach, I suppose.
 
     uint32_t jobhandle;
     struct CoreJobWorkspace *joblink;

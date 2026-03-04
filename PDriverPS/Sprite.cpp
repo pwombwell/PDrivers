@@ -85,7 +85,7 @@ static _kernel_oserror *sprite_translateby(int32_t dx,
 _kernel_oserror *sprite_output32bpp(const Sprite::Selector& spriteSel,
                                     const Sprite::Info& spriteInfo,
                                     uint32_t mask_flag,
-                                   PDriverPSJobWorkspace *ps_job_ws,
+                                   JobWS *ps_job_ws,
                                    PDriverPSGlobalWorkspace *ps_ws)
 {
     _kernel_oserror *err;
@@ -237,7 +237,7 @@ _kernel_oserror *sprite_output32bpp(const Sprite::Selector& spriteSel,
 _kernel_oserror *sprite_output16bpp(const Sprite::Selector& spriteSel,
                                     const Sprite::Info& spriteInfo,
                                     uint32_t mask_flag,
-                                   PDriverPSJobWorkspace *ps_job_ws,
+                                   JobWS *ps_job_ws,
                                    PDriverPSGlobalWorkspace *ps_ws)
 {
     Error* err;
@@ -416,7 +416,7 @@ static _kernel_oserror *sprite_setcolour(uint32_t *colourbounds_base,
     // FIXME: Share with (at least PDF)
     (void)colourbounds_base;
     CoreJobWorkspace *core_job_ws = core_ws->currentws;
-    PDriverPSJobWorkspace *ps_job_ws = (PDriverPSJobWorkspace *)core_job_ws;
+    JobWS *ps_job_ws = (JobWS *)core_job_ws;
     PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
 
     uint32_t pixval = (uint32_t)((uintptr_t)colourbounds_entry -
@@ -437,7 +437,7 @@ static _kernel_oserror *sprite_setcolour(uint32_t *colourbounds_base,
     } else if (table != nullptr) {
         uint8_t value = ((const uint8_t *)table)[pixval >> 2];
         if ((core_job_ws->info.features & PDriverInfo::Colour_Colour) != 0) {
-            rgb = ps_job_ws->pixelvalues[value];
+            rgb = ps_job_ws->getPixelValuesTable()[value];
         } else {
             rgb = value | (value << 8) | (value << 16);
         }
@@ -705,7 +705,7 @@ sprite_outputbyte_L2_store:
 }
 
 static _kernel_oserror *sprite_outputbyte(uint32_t value,
-                                         PDriverPSJobWorkspace *ps_job_ws,
+                                         JobWS *ps_job_ws,
                                          PDriverPSGlobalWorkspace *ps_ws) {
     if (ps_job_ws->joblevel2 != 0u) {
         return sprite_outputbyte_L2(value, ps_ws);
@@ -769,7 +769,7 @@ sprite_outputbyte_store:
 }
 
 static _kernel_oserror *sprite_putmaskbyte(uint32_t *outbits,
-                                          PDriverPSJobWorkspace *ps_job_ws,
+                                          JobWS *ps_job_ws,
                                           PDriverPSGlobalWorkspace *ps_ws) {
     uint8_t value = (uint8_t)((*outbits >> 24) & 0xFFu);
 #if PSSprInverted
@@ -780,7 +780,7 @@ static _kernel_oserror *sprite_putmaskbyte(uint32_t *outbits,
     return sprite_outputbyte(value, ps_job_ws, ps_ws);
 }
 
-static _kernel_oserror *sprite_endoutput(PDriverPSJobWorkspace *ps_job_ws,
+static _kernel_oserror *sprite_endoutput(JobWS *ps_job_ws,
                                         PDriverPSGlobalWorkspace *ps_ws) {
     _kernel_oserror *err;
     if (ps_job_ws->joblevel2 != 0u) {
@@ -807,7 +807,7 @@ static _kernel_oserror *sprite_endoutput(PDriverPSJobWorkspace *ps_job_ws,
 }
 #else
 static _kernel_oserror *sprite_putmaskbyte(uint32_t *outbits,
-                                          PDriverPSJobWorkspace *ps_job_ws,
+                                          JobWS *ps_job_ws,
                                           PDriverPSGlobalWorkspace *ps_ws) {
     (void)ps_job_ws;
     uint8_t value = (uint8_t)((*outbits >> 24) & 0xFFu);
@@ -828,7 +828,7 @@ static _kernel_oserror *sprite_putchunk_allatonce(const uint8_t *data_base,
                                                  uint32_t pixel_mask,
                                                  int32_t height,
                                                 CoreJobWorkspace *core_job_ws,
-                                                 PDriverPSJobWorkspace *ps_job_ws,
+                                                 JobWS *ps_job_ws,
                                                  PDriverPSGlobalWorkspace *ps_ws) {
     uint32_t log2bpp = ps_ws->globaltempws.spritePlotting.spritelog2bpp;
     int32_t width_pixels = width_bits >> (int32_t)log2bpp;
@@ -941,7 +941,7 @@ static _kernel_oserror *sprite_fillboundingbox(uint32_t *colourbounds_base,
                                             CoreGlobalWorkspace *core_ws)
 {
     CoreJobWorkspace *core_job_ws = core_ws->currentws;
-    PDriverPSJobWorkspace *ps_job_ws = (PDriverPSJobWorkspace *)core_job_ws;
+    JobWS *ps_job_ws = (JobWS *)core_job_ws;
     PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
 
     _kernel_oserror *err = sprite_setcolour(colourbounds_base, colourbounds_entry,
@@ -992,7 +992,7 @@ static _kernel_oserror *sprite_putplane(const uint8_t *data_base,
                                        const Sprite::Palette* palette,
                                     CoreGlobalWorkspace *core_ws) {
     CoreJobWorkspace *core_job_ws = core_ws->currentws;
-    PDriverPSJobWorkspace *ps_job_ws = (PDriverPSJobWorkspace *)core_job_ws;
+    JobWS *ps_job_ws = (JobWS *)core_job_ws;
     PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
 
     _kernel_oserror *err = sprite_setcolour(colourbounds_base, colourbounds_entry,
@@ -1144,7 +1144,7 @@ static _kernel_oserror *sprite_putchunk(const Sprite::Selector& sprite,
                                        CoreGlobalWorkspace *core_ws)
 {
     CoreJobWorkspace *core_job_ws = core_ws->currentws;
-    PDriverPSJobWorkspace *ps_job_ws = (PDriverPSJobWorkspace *)core_job_ws;
+    JobWS *ps_job_ws = (JobWS *)core_job_ws;
     PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
     int colour_count = 0;
 
@@ -1447,7 +1447,7 @@ static _kernel_oserror *sprite_maskchunk(const Sprite::Selector& sprite,
                                         CoreGlobalWorkspace *core_ws)
 {
     CoreJobWorkspace *core_job_ws = core_ws->currentws;
-    PDriverPSJobWorkspace *ps_job_ws = (PDriverPSJobWorkspace *)core_job_ws;
+    JobWS *ps_job_ws = (JobWS *)core_job_ws;
     PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
     _kernel_oserror* err;
 
@@ -1840,7 +1840,7 @@ _kernel_oserror *sprite_put(const Sprite::Selector& sprite,
                            CoreGlobalWorkspace *core_ws)
 {
     CoreJobWorkspace *core_job_ws = core_ws->currentws;
-    PDriverPSJobWorkspace *ps_job_ws = (PDriverPSJobWorkspace *)core_job_ws;
+    JobWS *ps_job_ws = (JobWS *)core_job_ws;
     PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
     _kernel_oserror *err;
     uint32_t action = 0;
@@ -1982,7 +1982,7 @@ _kernel_oserror *sprite_mask(const Sprite::Selector& sprite,
     CoreJobWorkspace *core_job_ws = core_ws->currentws;
     (void)gcol_action;
     (void)table;
-    PDriverPSJobWorkspace *ps_job_ws = (PDriverPSJobWorkspace *)core_job_ws;
+    JobWS *ps_job_ws = (JobWS *)core_job_ws;
     PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
     _kernel_oserror *err;
     uint32_t log2bpc = 0;

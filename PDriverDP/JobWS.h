@@ -14,7 +14,7 @@
 #define max_passes 0u
 #endif
 
-typedef struct PDriverDPJobWorkspace {
+typedef struct JobWS {
     /* Core job workspace is embedded at the start. */
     CoreJobWorkspace core;
 
@@ -107,13 +107,13 @@ typedef struct PDriverDPJobWorkspace {
     /* ColourTrans 32K table (4 words). */
     ColourTransBlock32K colourTrans32K; // ours are three... What's the extra for?
     uint32_t colourTrans32K_4;
-} PDriverDPJobWorkspace;
+} JobWS;
 
 /* Aliases / equates from assembler. */
 #define job_spritetrans job_dashpattern
 #define job_fontchunkbuffer job_path
 #define job_fcbufflen \
-    (offsetof(PDriverDPJobWorkspace, job_dashstyle) - \
-     offsetof(PDriverDPJobWorkspace, job_path))
+    (offsetof(JobWS, job_dashstyle) - \
+     offsetof(JobWS, job_path))
 
 #endif

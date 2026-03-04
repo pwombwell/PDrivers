@@ -153,7 +153,7 @@ _kernel_oserror *output_PSstring(const uint8_t *str,
 }
 
 /* Ensure that we are using the OS co-ordinate system. */
-_kernel_oserror *ensure_OScoords(PDriverPSJobWorkspace *ps_job_ws,
+_kernel_oserror *ensure_OScoords(JobWS *ps_job_ws,
                                 PDriverPSGlobalWorkspace *ps_ws) {
     if (ps_job_ws->coordsystem != 0) {
         ps_job_ws->coordsystem = 0;
@@ -165,7 +165,7 @@ _kernel_oserror *ensure_OScoords(PDriverPSJobWorkspace *ps_job_ws,
 /* Ensure that we are using the text co-ordinate system with the correct
  * current font factors.
  */
-_kernel_oserror *ensure_textcoords(PDriverPSJobWorkspace *ps_job_ws,
+_kernel_oserror *ensure_textcoords(JobWS *ps_job_ws,
                                   PDriverPSGlobalWorkspace *ps_ws) {
     int32_t scale_x, scale_y;
     _kernel_oserror *err = XFont_ReadScaleFactor(scale_x, scale_y);
@@ -200,7 +200,7 @@ _kernel_oserror *ensure_textcoords(PDriverPSJobWorkspace *ps_job_ws,
     return output_immstring("TS\n", ps_ws);
 }
 
-static _kernel_oserror *output_savecommon(PDriverPSJobWorkspace *ps_job_ws) {
+static _kernel_oserror *output_savecommon(JobWS *ps_job_ws) {
 #if PSTextSpeedUps
     {
         uint32_t *ptr = (uint32_t *)(uintptr_t)ps_job_ws->currentfontptr;
@@ -228,7 +228,7 @@ static _kernel_oserror *output_savecommon(PDriverPSJobWorkspace *ps_job_ws) {
     return NULL;
 }
 
-_kernel_oserror *output_save(PDriverPSJobWorkspace *ps_job_ws,
+_kernel_oserror *output_save(JobWS *ps_job_ws,
                              PDriverPSGlobalWorkspace *ps_ws) {
     _kernel_oserror *err = output_immstring("S\n", ps_ws);
     if (err)
@@ -237,7 +237,7 @@ _kernel_oserror *output_save(PDriverPSJobWorkspace *ps_job_ws,
     return output_savecommon(ps_job_ws);
 }
 
-_kernel_oserror *output_gsave(PDriverPSJobWorkspace *ps_job_ws,
+_kernel_oserror *output_gsave(JobWS *ps_job_ws,
                               PDriverPSGlobalWorkspace *ps_ws) {
     _kernel_oserror *err = output_immstring("GS\n", ps_ws);
     if (err)
@@ -246,7 +246,7 @@ _kernel_oserror *output_gsave(PDriverPSJobWorkspace *ps_job_ws,
     return output_savecommon(ps_job_ws);
 }
 
-static _kernel_oserror *output_restorecommon(PDriverPSJobWorkspace *ps_job_ws) {
+static _kernel_oserror *output_restorecommon(JobWS *ps_job_ws) {
 #if PSTextSpeedUps
     {
         uint32_t *ptr = (uint32_t *)(uintptr_t)ps_job_ws->currentfontptr;
@@ -270,7 +270,7 @@ static _kernel_oserror *output_restorecommon(PDriverPSJobWorkspace *ps_job_ws) {
     return NULL;
 }
 
-_kernel_oserror *output_restore(PDriverPSJobWorkspace *ps_job_ws,
+_kernel_oserror *output_restore(JobWS *ps_job_ws,
                                PDriverPSGlobalWorkspace *ps_ws) {
     _kernel_oserror *err = output_immstring("R\n", ps_ws);
     if (err) {
@@ -279,7 +279,7 @@ _kernel_oserror *output_restore(PDriverPSJobWorkspace *ps_job_ws,
     return output_restorecommon(ps_job_ws);
 }
 
-_kernel_oserror *output_grestore(PDriverPSJobWorkspace *ps_job_ws,
+_kernel_oserror *output_grestore(JobWS *ps_job_ws,
                                 PDriverPSGlobalWorkspace *ps_ws) {
     _kernel_oserror *err = output_immstring("GR\n", ps_ws);
     if (err) {

@@ -101,7 +101,7 @@ static _kernel_oserror *miscop_removepdumper(CoreGlobalWorkspace *core_ws,
     /* Check if the dumper is in use by any job. */
     CoreJobWorkspace *job = core_ws->printjoblist;
     while (job) {
-        PDriverDPJobWorkspace *dp_job = (PDriverDPJobWorkspace *)job;
+        JobWS *dp_job = (JobWS *)job;
         if (dp_job->job_pdumper_number == pdumper_number) {
             return LookupSingle(core_ws, &ErrorBlock_PDumperInUse);
         }
@@ -170,7 +170,7 @@ _kernel_oserror *miscop_decode(uint32_t reason,
 
         _kernel_oserror *err = NULL;
         if (core_ws->currenthandle != 0u && core_ws->currentws) {
-            PDriverDPJobWorkspace *job_ws = (PDriverDPJobWorkspace *)core_ws->currentws;
+            JobWS *job_ws = (JobWS *)core_ws->currentws;
             err = CallPDumperForJob(job_ws, core_ws, PDumperReason_MiscOp, &call);
         } else {
             err = CallPDumper(core_ws, PDumperReason_MiscOp, &call);

@@ -287,7 +287,7 @@ static _kernel_oserror *jpeg_do_output(const uint8_t *jpeg,
                                       uint32_t width,
                                       uint32_t height,
                                       uint32_t flags,
-                                      PDriverPSJobWorkspace *ps_job_ws,
+                                      JobWS *ps_job_ws,
                                       PDriverPSGlobalWorkspace *ps_ws) {
     _kernel_oserror *err = NULL;
 
@@ -363,7 +363,7 @@ _kernel_oserror *jpeg_plotscaled(const uint8_t *jpeg,
                                 uint32_t flags,
                                 CoreGlobalWorkspace *core_ws) {
     CoreJobWorkspace *core_job_ws = core_ws->currentws;
-    PDriverPSJobWorkspace *ps_job_ws = (PDriverPSJobWorkspace *)core_job_ws;
+    JobWS *ps_job_ws = (JobWS *)core_job_ws;
     PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
     (void)flags;
     _kernel_oserror *err = NULL;
@@ -426,7 +426,7 @@ _kernel_oserror *jpeg_plottransformed(const uint8_t *jpeg,
                                      uint32_t length,
                                      CoreGlobalWorkspace *core_ws) {
     CoreJobWorkspace *core_job_ws = core_ws->currentws;
-    PDriverPSJobWorkspace *ps_job_ws = (PDriverPSJobWorkspace *)core_job_ws;
+    JobWS *ps_job_ws = (JobWS *)core_job_ws;
     PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
     _kernel_oserror *err = NULL;
     uint32_t width = 0;

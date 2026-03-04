@@ -20,7 +20,7 @@ _kernel_oserror *vdu5_char(int32_t handle,
         return NULL;
     }
 
-    PDriverDPJobWorkspace *job_ws = (PDriverDPJobWorkspace *)core_job_ws;
+    JobWS *job_ws = (JobWS *)core_job_ws;
     uint8_t saved = core_ws->passthrough;
     core_ws->passthrough = (uint8_t)(saved | passthrough_spr);
 

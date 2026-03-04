@@ -3,7 +3,7 @@
 
 class CoreGlobalWorkspace;
 class CoreJobWorkspace;
-class PDriverDPJobWorkspace;
+class JobWS;
 
 /* Private helper routines for the bitmap (DP) printer driver. */
 
@@ -34,23 +34,23 @@ _kernel_oserror *vdu_counted_string(CoreGlobalWorkspace *core_ws,
                                    const uint8_t *data);
 
 /* Coordinate scaling helpers. */
-int32_t XScale(PDriverDPJobWorkspace *job_ws, int32_t value);
-int32_t YScale(PDriverDPJobWorkspace *job_ws, int32_t value);
+int32_t XScale(JobWS *job_ws, int32_t value);
+int32_t YScale(JobWS *job_ws, int32_t value);
 int32_t Divide(int32_t value, int32_t divisor);
 
 /* PDumper call helpers. */
 _kernel_oserror *CallPDumper(CoreGlobalWorkspace *core_ws,
                             uint32_t reason,
                             PDumperCall *call);
-_kernel_oserror *CallPDumperForJob(PDriverDPJobWorkspace *job_ws,
+_kernel_oserror *CallPDumperForJob(JobWS *job_ws,
                                   CoreGlobalWorkspace *core_ws,
                                   uint32_t reason,
                                   PDumperCall *call);
 
 /* Sprite redirection helpers. */
-_kernel_oserror *redirect_output(PDriverDPJobWorkspace *job_ws,
+_kernel_oserror *redirect_output(JobWS *job_ws,
                                 CoreGlobalWorkspace *core_ws);
-_kernel_oserror *restore_output_state(PDriverDPJobWorkspace *job_ws,
+_kernel_oserror *restore_output_state(JobWS *job_ws,
                                      CoreGlobalWorkspace *core_ws);
 _kernel_oserror *pass_spriteop(CoreGlobalWorkspace *core_ws,
                               uint32_t *r0,
@@ -61,7 +61,7 @@ _kernel_oserror *pass_spriteop(CoreGlobalWorkspace *core_ws,
                               uint32_t *r5,
                               uint32_t *r6,
                               uint32_t *r7);
-_kernel_oserror *myspriteop(PDriverDPJobWorkspace *job_ws,
+_kernel_oserror *myspriteop(JobWS *job_ws,
                            CoreGlobalWorkspace *core_ws,
                            uint32_t *r0,
                            uint32_t *r1,
@@ -90,7 +90,7 @@ uint32_t SquareRoot(uint32_t value);
 uint32_t BigSquareRoot(uint32_t hi, uint32_t lo);
 
 /* Rotation helpers (still provided in assembler if not converted). */
-_kernel_oserror *copysprite_withrotate(PDriverDPJobWorkspace *job_ws,
+_kernel_oserror *copysprite_withrotate(JobWS *job_ws,
                                       CoreGlobalWorkspace *core_ws,
                                       uint32_t sprite_ptr,
                                       int32_t rotation);

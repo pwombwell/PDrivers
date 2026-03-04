@@ -2,7 +2,7 @@
 #define PDRIVERPDF_PRIVATE_H
 
 class PDriverPDFGlobalWorkspace;
-class PDriverPDFJobWorkspace;
+class JobWS;
 
 /* Private subroutines only needed for the PDF printer driver. */
 
@@ -23,23 +23,23 @@ _kernel_oserror *output_PSstringBackwards(const uint8_t *str, uint32_t len,
                                           PDriverPDFGlobalWorkspace *pw);
 
 /* Ensure that we are using the OS co-ordinate system. */
-_kernel_oserror *ensure_OScoords(PDriverPDFJobWorkspace *ps_job_ws,
+_kernel_oserror *ensure_OScoords(JobWS *ps_job_ws,
                                  PDriverPDFGlobalWorkspace *ps_ws);
 
 /* Ensure that we are using the text co-ordinate system with the correct
  * current font factors.
  */
-_kernel_oserror *ensure_textcoords(PDriverPDFJobWorkspace *ps_job_ws,
+_kernel_oserror *ensure_textcoords(JobWS *ps_job_ws,
                                    PDriverPDFGlobalWorkspace *ps_ws);
 
 /* Output save/restore and update the colour control information accordingly. */
-_kernel_oserror *output_save(PDriverPDFJobWorkspace *ps_job_ws,
+_kernel_oserror *output_save(JobWS *ps_job_ws,
                              PDriverPDFGlobalWorkspace *ps_ws);
-_kernel_oserror *output_gsave(PDriverPDFJobWorkspace *ps_job_ws,
+_kernel_oserror *output_gsave(JobWS *ps_job_ws,
                               PDriverPDFGlobalWorkspace *ps_ws);
-_kernel_oserror *output_restore(PDriverPDFJobWorkspace *ps_job_ws,
+_kernel_oserror *output_restore(JobWS *ps_job_ws,
                                 PDriverPDFGlobalWorkspace *ps_ws);
-_kernel_oserror *output_grestore(PDriverPDFJobWorkspace *ps_job_ws,
+_kernel_oserror *output_grestore(JobWS *ps_job_ws,
                                  PDriverPDFGlobalWorkspace *ps_ws);
 
 /* Send the single character to the file handle. */
@@ -99,18 +99,18 @@ _kernel_oserror *bput(char ch, PDriverPDFGlobalWorkspace *pw);
 _kernel_oserror *bput_flush(PDriverPDFGlobalWorkspace *pw);
 
 /* ---- PDF writer helpers ---- */
-_kernel_oserror *pdf_begin_document(PDriverPDFJobWorkspace *pdf_job_ws,
+_kernel_oserror *pdf_begin_document(JobWS *pdf_job_ws,
                                     PDriverPDFGlobalWorkspace *pdf_ws,
                                     const char *title);
-_kernel_oserror *pdf_end_document(PDriverPDFJobWorkspace *pdf_job_ws,
+_kernel_oserror *pdf_end_document(JobWS *pdf_job_ws,
                                  PDriverPDFGlobalWorkspace *pdf_ws);
 _kernel_oserror *pdf_begin_page(int32_t left,
                                int32_t bottom,
                                int32_t right,
                                int32_t top,
-                            PDriverPDFJobWorkspace *pdf_job_ws,
+                            JobWS *pdf_job_ws,
                                PDriverPDFGlobalWorkspace *pdf_ws);
-_kernel_oserror *pdf_end_page(PDriverPDFJobWorkspace *pdf_job_ws,
+_kernel_oserror *pdf_end_page(JobWS *pdf_job_ws,
                              PDriverPDFGlobalWorkspace *pdf_ws);
 _kernel_oserror *pdf_register_image(const uint8_t *jpeg,
                                    uint32_t length,
@@ -118,12 +118,12 @@ _kernel_oserror *pdf_register_image(const uint8_t *jpeg,
                                    uint32_t height,
                                    uint32_t color_flags,
                                    uint32_t *xobj_name_out,
-                                PDriverPDFJobWorkspace *pdf_job_ws,
+                                JobWS *pdf_job_ws,
                                    PDriverPDFGlobalWorkspace *pdf_ws);
 _kernel_oserror *pdf_register_font(const char *font_name,
                                   uint32_t flags,
                                   uint32_t *resource_id_out,
-                                PDriverPDFJobWorkspace *pdf_job_ws,
+                                JobWS *pdf_job_ws,
                                   PDriverPDFGlobalWorkspace *pdf_ws);
 
 /* Arithmetic helpers used by PageBox. */

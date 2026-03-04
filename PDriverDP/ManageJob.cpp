@@ -26,7 +26,7 @@ void sprite_clear32Ktable(void);
 void sprite_free32Ktable(void);
 #endif
 
-static _kernel_oserror *set_printer_ignore(PDriverDPJobWorkspace *job_ws) {
+static _kernel_oserror *set_printer_ignore(JobWS *job_ws) {
     uint32_t r0 = 182;
     uint32_t r1 = 255;
     uint32_t r2 = 0;
@@ -37,14 +37,14 @@ static _kernel_oserror *set_printer_ignore(PDriverDPJobWorkspace *job_ws) {
     return err;
 }
 
-static _kernel_oserror *restore_printer_ignore(PDriverDPJobWorkspace *job_ws) {
+static _kernel_oserror *restore_printer_ignore(JobWS *job_ws) {
     uint32_t r0 = 182;
     uint32_t r1 = job_ws->job_saved_pignore;
     uint32_t r2 = 0;
     return XOS_Byte(&r0, &r1, &r2);
 }
 
-static _kernel_oserror *losebuffersprite(PDriverDPJobWorkspace *job_ws,
+static _kernel_oserror *losebuffersprite(JobWS *job_ws,
                                         CoreGlobalWorkspace *core_ws,
                                         uint8_t *name) {
     uint32_t r0 = SpriteReason_DeleteSprite;
@@ -54,7 +54,7 @@ static _kernel_oserror *losebuffersprite(PDriverDPJobWorkspace *job_ws,
     return myspriteop(job_ws, core_ws, &r0, &r1, &r2, &r3, &r4, &r5, &r6, &r7);
 }
 
-static _kernel_oserror *managejob_abortalt(PDriverDPJobWorkspace *job_ws,
+static _kernel_oserror *managejob_abortalt(JobWS *job_ws,
                                           CoreGlobalWorkspace *core_ws,
                                           uint32_t fatality_flags) {
     _kernel_oserror *first_err = restore_printer_ignore(job_ws);
@@ -165,19 +165,19 @@ _kernel_oserror *managejob_allocate(const CoreGlobalWorkspace *core_ws,
     }
 
     void *block;
-    _kernel_oserror *err = rma_claim(sizeof(PDriverDPJobWorkspace),
+    _kernel_oserror *err = rma_claim(sizeof(JobWS),
                                      block);
     if (err) {
         return err;
     }
 
-    PDriverDPJobWorkspace *job_ws = (PDriverDPJobWorkspace *)block;
+    JobWS *job_ws = (JobWS *)block;
     if (job_ws_out) {
         *job_ws_out = &job_ws->core;
     }
 
-    size_t config_len = offsetof(PDriverDPJobWorkspace, job_leftmargin) -
-                        offsetof(PDriverDPJobWorkspace, job_dump_depth);
+    size_t config_len = offsetof(JobWS, job_leftmargin) -
+                        offsetof(JobWS, job_dump_depth);
     memcpy(&job_ws->job_dump_depth, &dp_ws->printer_dump_depth, config_len);
 
     job_ws->job_pdumper_word = 0;
@@ -208,7 +208,7 @@ _kernel_oserror *managejob_init(int32_t handle,
         return NULL;
     }
 
-    PDriverDPJobWorkspace *job_ws = (PDriverDPJobWorkspace *)job_ws_base;
+    JobWS *job_ws = (JobWS *)job_ws_base;
 
     job_ws->job_VDUsavearea = 0;
     job_ws->job_savedVDUstate[0] = 0; // no redirection yet
@@ -245,7 +245,7 @@ _kernel_oserror *managejob_finalise(int32_t handle,
     if (!job_ws_base || !core_ws) {
         return NULL;
     }
-    PDriverDPJobWorkspace *job_ws = (PDriverDPJobWorkspace *)job_ws_base;
+    JobWS *job_ws = (JobWS *)job_ws_base;
     return managejob_abortalt(job_ws, core_ws, 1);
 }
 
@@ -254,7 +254,7 @@ _kernel_oserror *managejob_suspend(CoreJobWorkspace *job_ws_base,
     if (!job_ws_base || !core_ws) {
         return NULL;
     }
-    PDriverDPJobWorkspace *job_ws = (PDriverDPJobWorkspace *)job_ws_base;
+    JobWS *job_ws = (JobWS *)job_ws_base;
 
     _kernel_oserror *err = restore_printer_ignore(job_ws);
     if (err) {
@@ -277,7 +277,7 @@ void managejob_resume(CoreJobWorkspace *job_ws_base,
     if (!job_ws_base || !core_ws) {
         return;
     }
-    PDriverDPJobWorkspace *job_ws = (PDriverDPJobWorkspace *)job_ws_base;
+    JobWS *job_ws = (JobWS *)job_ws_base;
 
     if ((int32_t)job_ws->job_spritearea != -1) {
         _kernel_oserror *err = redirect_output(job_ws, core_ws);
@@ -298,7 +298,7 @@ _kernel_oserror *managejob_abort(CoreJobWorkspace *job_ws_base,
     if (!job_ws_base || !core_ws) {
         return NULL;
     }
-    PDriverDPJobWorkspace *job_ws = (PDriverDPJobWorkspace *)job_ws_base;
+    JobWS *job_ws = (JobWS *)job_ws_base;
 
     uint32_t fatality = 2u;
 #if Libra1

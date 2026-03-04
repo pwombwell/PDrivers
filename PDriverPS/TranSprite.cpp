@@ -56,7 +56,7 @@ static _kernel_oserror *transsprite_output_parallelogram_scaling(uint32_t sprite
 
 static _kernel_oserror *transsprite_outputscaling(uint32_t sprite_mode,
                                                 uint32_t *log2bpc_out,
-                                                 PDriverPSJobWorkspace *ps_job_ws,
+                                                 JobWS *ps_job_ws,
                                                  PDriverPSGlobalWorkspace *ps_ws)
 {
     _kernel_oserror* err;
@@ -123,7 +123,7 @@ static _kernel_oserror *transsprite_plot(uint32_t reason,
                                         const ColourTransBlock *table,
                                         CoreGlobalWorkspace *core_ws) {
     CoreJobWorkspace *core_job_ws = core_ws->currentws;
-    PDriverPSJobWorkspace *ps_job_ws = (PDriverPSJobWorkspace *)core_job_ws;
+    JobWS *ps_job_ws = (JobWS *)core_job_ws;
     PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
     _kernel_oserror *err = NULL;
     uint8_t old_passthrough = 0;

@@ -12,7 +12,7 @@ static const int32_t identity_matrix[6] = {
     0x10000, 0, 0, 0x10000, 0, 0
 };
 
-static int32_t compute_flatness(PDriverDPJobWorkspace *job_ws,
+static int32_t compute_flatness(JobWS *job_ws,
                                 int32_t flatness) {
     if (flatness != 0) {
         return flatness;
@@ -34,7 +34,7 @@ static int32_t compute_flatness(PDriverDPJobWorkspace *job_ws,
 }
 
 static const int32_t *prepare_draw_matrix(CoreJobWorkspace *core_job_ws,
-                                          PDriverDPJobWorkspace *job_ws,
+                                          JobWS *job_ws,
                                           const int32_t *matrix) {
     int32_t *draw_matrix = (int32_t *)(void *)job_ws->job_DrawMatrix;
     if (!matrix) {
@@ -71,7 +71,7 @@ static _kernel_oserror *draw_fill(const uint8_t *path,
         return NULL;
     }
 
-    PDriverDPJobWorkspace *job_ws = (PDriverDPJobWorkspace *)core_job_ws;
+    JobWS *job_ws = (JobWS *)core_job_ws;
     int32_t flat = compute_flatness(job_ws, flatness);
     const int32_t *draw_matrix = prepare_draw_matrix(core_job_ws, job_ws, matrix);
 
@@ -95,7 +95,7 @@ static _kernel_oserror *draw_stroke_internal(const uint8_t *path,
         return NULL;
     }
 
-    PDriverDPJobWorkspace *job_ws = (PDriverDPJobWorkspace *)core_job_ws;
+    JobWS *job_ws = (JobWS *)core_job_ws;
     int32_t flat = compute_flatness(job_ws, flatness);
     const int32_t *draw_matrix = prepare_draw_matrix(core_job_ws, job_ws, matrix);
 

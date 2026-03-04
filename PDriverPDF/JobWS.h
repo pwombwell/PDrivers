@@ -12,10 +12,13 @@
 
 /* PDriverPDF.JobWS -> C */
 
-typedef struct PDriverPDFJobWorkspace {
-    /* Core job workspace is embedded at the start. */
-    CoreJobWorkspace core;
+struct JobWS : public CoreJobWorkspace
+{
+public:
+    // 'pixelvalues' table (allocated immediately following this.
+    uint32_t* getPixelValuesTable() const { return (uint32_t*)((uint8_t*)this + sizeof(*this)); }
 
+public:
     UserRectangle *currentrect;
 
     /* Job level bounding box: left, bottom, right, top. */
@@ -115,10 +118,6 @@ typedef struct PDriverPDFJobWorkspace {
     PdfFontRecordList pdf_font_list;
     uint32_t pdf_font_next_resource_id;
     PdfImageRecordList pdf_image_list;
-
-    /* Pixel values table (allocated on demand; must be last).
-     * Norcroft C++ front-end does not accept flexible array members. */
-    uint32_t pixelvalues[1];
-} PDriverPDFJobWorkspace;
+};
 
 #endif

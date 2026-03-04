@@ -72,12 +72,12 @@ static int32_t scale_value(int32_t value, int32_t scale) {
     return (int32_t)scaled;
 }
 
-int32_t XScale(PDriverDPJobWorkspace *job_ws, int32_t value) {
+int32_t XScale(JobWS *job_ws, int32_t value) {
     int32_t scaled = scale_value(value, (int32_t)job_ws->job_currentXscale);
     return Divide(scaled, 180);
 }
 
-int32_t YScale(PDriverDPJobWorkspace *job_ws, int32_t value) {
+int32_t YScale(JobWS *job_ws, int32_t value) {
     int32_t scaled = scale_value(value, (int32_t)job_ws->job_currentYscale);
     return Divide(scaled, 180);
 }
@@ -153,7 +153,7 @@ _kernel_oserror *CallPDumper(CoreGlobalWorkspace *core_ws,
     return err ? err : err2;
 }
 
-_kernel_oserror *CallPDumperForJob(PDriverDPJobWorkspace *job_ws,
+_kernel_oserror *CallPDumperForJob(JobWS *job_ws,
                                   CoreGlobalWorkspace *core_ws,
                                   uint32_t reason,
                                   PDumperCall *call) {
@@ -238,7 +238,7 @@ _kernel_oserror *pass_spriteop(CoreGlobalWorkspace *core_ws,
     return err;
 }
 
-_kernel_oserror *myspriteop(PDriverDPJobWorkspace *job_ws,
+_kernel_oserror *myspriteop(JobWS *job_ws,
                            CoreGlobalWorkspace *core_ws,
                            uint32_t *r0,
                            uint32_t *r1,
@@ -261,7 +261,7 @@ _kernel_oserror *myspriteop(PDriverDPJobWorkspace *job_ws,
     return pass_spriteop(core_ws, r0, r1, r2, r3, r4, r5, r6, r7);
 }
 
-_kernel_oserror *redirect_output(PDriverDPJobWorkspace *job_ws,
+_kernel_oserror *redirect_output(JobWS *job_ws,
                                 CoreGlobalWorkspace *core_ws) {
     uint32_t r0 = 0;
     uint32_t r1 = (uint32_t)job_ws->job_spritearea;
@@ -318,7 +318,7 @@ _kernel_oserror *redirect_output(PDriverDPJobWorkspace *job_ws,
     return XColourTrans_InvalidateCache();
 }
 
-_kernel_oserror *restore_output_state(PDriverDPJobWorkspace *job_ws,
+_kernel_oserror *restore_output_state(JobWS *job_ws,
                                      CoreGlobalWorkspace *core_ws) {
     uint32_t r0 = job_ws->job_savedVDUstate[0];
     uint32_t r1 = job_ws->job_savedVDUstate[1];
@@ -489,7 +489,7 @@ uint32_t BigSquareRoot(uint32_t hi, uint32_t lo) {
 
 /* ---- Rotation helpers ---- */
 
-_kernel_oserror *copysprite_withrotate(PDriverDPJobWorkspace *job_ws,
+_kernel_oserror *copysprite_withrotate(JobWS *job_ws,
                                       CoreGlobalWorkspace *core_ws,
                                       uint32_t sprite_ptr,
                                       int32_t rotation) {

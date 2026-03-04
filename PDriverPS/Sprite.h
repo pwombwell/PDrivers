@@ -4,7 +4,7 @@
 #include "Core/Device.h"
 
 typedef struct PDriverPSGlobalWorkspace PDriverPSGlobalWorkspace;
-typedef struct PDriverPSJobWorkspace PDriverPSJobWorkspace;
+typedef struct JobWS JobWS;
 
 /* Sprite handling routines for the PostScript printer driver. */
 _kernel_oserror *sprite_commonoutput(const Sprite::Selector& sprite,
@@ -27,12 +27,12 @@ _kernel_oserror *sprite_mask_commonoutput(const Sprite::Selector& sprite,
 _kernel_oserror *sprite_output32bpp(const Sprite::Selector& sprite,
                                     const Sprite::Info& spriteInfo,
                                    uint32_t mask_flag,
-                                   PDriverPSJobWorkspace *ps_job_ws,
+                                   JobWS *ps_job_ws,
                                    PDriverPSGlobalWorkspace *ps_ws);
 _kernel_oserror *sprite_output16bpp(const Sprite::Selector& sprite,
                                     const Sprite::Info& spriteInfo,
                                    uint32_t mask_flag,
-                                   PDriverPSJobWorkspace *ps_job_ws,
+                                   JobWS *ps_job_ws,
                                    PDriverPSGlobalWorkspace *ps_ws);
 #endif
 

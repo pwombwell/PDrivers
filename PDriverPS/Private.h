@@ -4,7 +4,7 @@
 /* Private subroutines only needed for the PostScript printer driver. */
 
 class PDriverPSGlobalWorkspace;
-class PDriverPSJobWorkspace;
+class JobWS;
 
 /* Output a string of printable characters as a PostScript string, taking care:
  *   (a) not to produce lines of more than 72 characters.
@@ -25,23 +25,23 @@ _kernel_oserror *output_PSstringBackwards(const uint8_t *str,
                                         PDriverPSGlobalWorkspace *ps_ws);
 
 /* Ensure that we are using the OS co-ordinate system. */
-_kernel_oserror *ensure_OScoords(PDriverPSJobWorkspace *ps_job_ws,
+_kernel_oserror *ensure_OScoords(JobWS *ps_job_ws,
                                  PDriverPSGlobalWorkspace *ps_ws);
 
 /* Ensure that we are using the text co-ordinate system with the correct
  * current font factors.
  */
-_kernel_oserror *ensure_textcoords(PDriverPSJobWorkspace *ps_job_ws,
+_kernel_oserror *ensure_textcoords(JobWS *ps_job_ws,
                                    PDriverPSGlobalWorkspace *ps_ws);
 
 /* Output save/restore and update the colour control information accordingly. */
-_kernel_oserror *output_save(PDriverPSJobWorkspace *ps_job_ws,
+_kernel_oserror *output_save(JobWS *ps_job_ws,
                              PDriverPSGlobalWorkspace *ps_ws);
-_kernel_oserror *output_gsave(PDriverPSJobWorkspace *ps_job_ws,
+_kernel_oserror *output_gsave(JobWS *ps_job_ws,
                               PDriverPSGlobalWorkspace *ps_ws);
-_kernel_oserror *output_restore(PDriverPSJobWorkspace *ps_job_ws,
+_kernel_oserror *output_restore(JobWS *ps_job_ws,
                                 PDriverPSGlobalWorkspace *ps_ws);
-_kernel_oserror *output_grestore(PDriverPSJobWorkspace *ps_job_ws,
+_kernel_oserror *output_grestore(JobWS *ps_job_ws,
                                  PDriverPSGlobalWorkspace *ps_ws);
 
 /* Send the single character to the file handle. */

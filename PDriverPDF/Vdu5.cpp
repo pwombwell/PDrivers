@@ -13,15 +13,15 @@
 
 #include <string.h>
 
-static uint8_t *vducharsdefined_bytes(PDriverPDFJobWorkspace *ps_job_ws) {
+static uint8_t *vducharsdefined_bytes(JobWS *ps_job_ws) {
     return (uint8_t *)ps_job_ws->vducharsdefined;
 }
 
-static uint8_t *vducharsdefined_base(PDriverPDFJobWorkspace *ps_job_ws) {
+static uint8_t *vducharsdefined_base(JobWS *ps_job_ws) {
     return vducharsdefined_bytes(ps_job_ws) - 4;
 }
 
-static int vdu5_glyph_cached(uint8_t ch, PDriverPDFJobWorkspace *ps_job_ws) {
+static int vdu5_glyph_cached(uint8_t ch, JobWS *ps_job_ws) {
     if (ch < 32u) {
         return 0;
     }
@@ -29,7 +29,7 @@ static int vdu5_glyph_cached(uint8_t ch, PDriverPDFJobWorkspace *ps_job_ws) {
     return (base[ch >> 3] & (uint8_t)(1u << (ch & 7u))) != 0u;
 }
 
-static void vdu5_mark_glyph_cached(uint8_t ch, PDriverPDFJobWorkspace *ps_job_ws) {
+static void vdu5_mark_glyph_cached(uint8_t ch, JobWS *ps_job_ws) {
     if (ch < 32u) {
         return;
     }
@@ -70,7 +70,7 @@ static _kernel_oserror *vdu5_plotchar(uint8_t ch,
                                      int32_t y,
                                      CoreGlobalWorkspace *core_ws) {
     CoreJobWorkspace *core_job_ws = core_ws->currentws;
-    PDriverPDFJobWorkspace *ps_job_ws = (PDriverPDFJobWorkspace *)core_job_ws;
+    JobWS *ps_job_ws = (JobWS *)core_job_ws;
     PDriverPDFGlobalWorkspace *ps_ws = (PDriverPDFGlobalWorkspace *)core_ws;
     int32_t size_x = core_job_ws->vdu5charsize[0];
     int32_t size_y = core_job_ws->vdu5charsize[1];
@@ -147,7 +147,7 @@ static _kernel_oserror *vdu5_plotchar(uint8_t ch,
 static _kernel_oserror *vdu5_emptybuffer(uint32_t count,
                                         CoreGlobalWorkspace *core_ws) {
     CoreJobWorkspace *core_job_ws = core_ws->currentws;
-    PDriverPDFJobWorkspace *ps_job_ws = (PDriverPDFJobWorkspace *)core_job_ws;
+    JobWS *ps_job_ws = (JobWS *)core_job_ws;
     PDriverPDFGlobalWorkspace *ps_ws = (PDriverPDFGlobalWorkspace *)core_ws;
     if (count == 0) {
         return NULL;
@@ -195,7 +195,7 @@ _kernel_oserror *vdu5_char(uint8_t ch,
                           int32_t y,
                           CoreGlobalWorkspace *core_ws) {
     CoreJobWorkspace *core_job_ws = core_ws->currentws;
-    PDriverPDFJobWorkspace *ps_job_ws = (PDriverPDFJobWorkspace *)core_job_ws;
+    JobWS *ps_job_ws = (JobWS *)core_job_ws;
     uint32_t pos = core_job_ws->textbufferpos;
     if (pos == 0) {
         ps_job_ws->startofvdu5str[0] = x;
@@ -222,7 +222,7 @@ _kernel_oserror *vdu5_delete(int32_t x,
     }
 
     CoreJobWorkspace *core_job_ws = core_ws->currentws;
-    PDriverPDFJobWorkspace *ps_job_ws = (PDriverPDFJobWorkspace *)core_job_ws;
+    JobWS *ps_job_ws = (JobWS *)core_job_ws;
     PDriverPDFGlobalWorkspace *ps_ws = (PDriverPDFGlobalWorkspace *)core_ws;
 #if PSCoordSpeedUps
     err = ensure_OScoords(ps_job_ws, ps_ws);
@@ -249,7 +249,7 @@ _kernel_oserror *vdu5_flush(CoreGlobalWorkspace *core_ws) {
 
 void vdu5_changed(uint32_t code, CoreGlobalWorkspace *core_ws) {
     CoreJobWorkspace *core_job_ws = core_ws->currentws;
-    PDriverPDFJobWorkspace *ps_job_ws = (PDriverPDFJobWorkspace *)core_job_ws;
+    JobWS *ps_job_ws = (JobWS *)core_job_ws;
     if ((code & ~0xFFu) != 0) {
         memset(ps_job_ws->vducharsdefined, 0, sizeof(ps_job_ws->vducharsdefined));
         return;

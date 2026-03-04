@@ -34,7 +34,7 @@ static _kernel_oserror *emit_rgb(uint32_t bbGGRR00,
 _kernel_oserror *colour_setrealrgb(uint32_t bbGGRR00, CoreGlobalWorkspace *core_ws)
 {
     CoreJobWorkspace *core_job_ws = core_ws->currentws;
-    PDriverPSJobWorkspace *ps_job_ws = (PDriverPSJobWorkspace *)core_job_ws;
+    JobWS *ps_job_ws = (JobWS *)core_job_ws;
     PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
     
 #if PSCoordSpeedUps
@@ -68,7 +68,7 @@ _kernel_oserror *colour_setrealrgb(uint32_t bbGGRR00, CoreGlobalWorkspace *core_
 _kernel_oserror *colour_ensure(CoreGlobalWorkspace *core_ws)
 {
     CoreJobWorkspace *core_job_ws = core_ws->currentws;
-    PDriverPSJobWorkspace *ps_job_ws = (PDriverPSJobWorkspace *)core_job_ws;
+    JobWS *ps_job_ws = (JobWS *)core_job_ws;
     PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
 
 #if PSCoordSpeedUps
@@ -102,13 +102,13 @@ _kernel_oserror *colour_ensure(CoreGlobalWorkspace *core_ws)
 
 uint8_t colour_rgbtopixval(uint32_t bbGGRR00, CoreGlobalWorkspace *core_ws) {
     CoreJobWorkspace *core_job_ws = core_ws->currentws;
-    PDriverPSJobWorkspace *ps_job_ws = (PDriverPSJobWorkspace *)core_job_ws;
+    JobWS *ps_job_ws = (JobWS *)core_job_ws;
     if ((core_job_ws->info.features & PDriverInfo::Colour_Colour) == 0) {
         return ColourUtils_rgbtogrey(bbGGRR00);
     }
 
     bbGGRR00 &= ~0xFFu;
-    uint32_t *table = ps_job_ws->pixelvalues;
+    uint32_t *table = ps_job_ws->getPixelValuesTable();
     int32_t empty = -1;
 
     for (int32_t idx = 255; idx >= 0; --idx) {

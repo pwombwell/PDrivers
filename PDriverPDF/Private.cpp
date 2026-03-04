@@ -160,7 +160,7 @@ _kernel_oserror *output_PSstring(const uint8_t *str,
 }
 
 /* Ensure that we are using the OS co-ordinate system. */
-_kernel_oserror *ensure_OScoords(PDriverPDFJobWorkspace *ps_job_ws,
+_kernel_oserror *ensure_OScoords(JobWS *ps_job_ws,
                                 PDriverPDFGlobalWorkspace *ps_ws) {
     if (ps_job_ws->coordsystem != 0) {
         ps_job_ws->coordsystem = 0;
@@ -172,7 +172,7 @@ _kernel_oserror *ensure_OScoords(PDriverPDFJobWorkspace *ps_job_ws,
 /* Ensure that we are using the text co-ordinate system with the correct
  * current font factors.
  */
-_kernel_oserror *ensure_textcoords(PDriverPDFJobWorkspace *ps_job_ws,
+_kernel_oserror *ensure_textcoords(JobWS *ps_job_ws,
                                   PDriverPDFGlobalWorkspace *ps_ws) {
     int32_t scale_x, scale_y;
     _kernel_oserror *err = XFont_ReadScaleFactor(scale_x, scale_y);
@@ -207,7 +207,7 @@ _kernel_oserror *ensure_textcoords(PDriverPDFJobWorkspace *ps_job_ws,
     return output_immstring("TS\n", ps_ws);
 }
 
-static _kernel_oserror *output_savecommon(PDriverPDFJobWorkspace *ps_job_ws) {
+static _kernel_oserror *output_savecommon(JobWS *ps_job_ws) {
 #if PSTextSpeedUps
     {
         FontHandle *ptr = (uint32_t *)(uintptr_t)ps_job_ws->currentfontptr;
@@ -235,7 +235,7 @@ static _kernel_oserror *output_savecommon(PDriverPDFJobWorkspace *ps_job_ws) {
     return NULL;
 }
 
-_kernel_oserror *output_save(PDriverPDFJobWorkspace *ps_job_ws,
+_kernel_oserror *output_save(JobWS *ps_job_ws,
                             PDriverPDFGlobalWorkspace *ps_ws) {
     _kernel_oserror *err = output_immstring("q\n", ps_ws);
     if (err) {
@@ -244,7 +244,7 @@ _kernel_oserror *output_save(PDriverPDFJobWorkspace *ps_job_ws,
     return output_savecommon(ps_job_ws);
 }
 
-_kernel_oserror *output_gsave(PDriverPDFJobWorkspace *ps_job_ws,
+_kernel_oserror *output_gsave(JobWS *ps_job_ws,
                              PDriverPDFGlobalWorkspace *ps_ws) {
     _kernel_oserror *err = output_immstring("q\n", ps_ws);
     if (err) {
@@ -253,7 +253,7 @@ _kernel_oserror *output_gsave(PDriverPDFJobWorkspace *ps_job_ws,
     return output_savecommon(ps_job_ws);
 }
 
-static _kernel_oserror *output_restorecommon(PDriverPDFJobWorkspace *ps_job_ws) {
+static _kernel_oserror *output_restorecommon(JobWS *ps_job_ws) {
 #if PSTextSpeedUps
     {
         FontHandle *ptr = ps_job_ws->currentfontptr;
@@ -277,7 +277,7 @@ static _kernel_oserror *output_restorecommon(PDriverPDFJobWorkspace *ps_job_ws) 
     return NULL;
 }
 
-_kernel_oserror *output_restore(PDriverPDFJobWorkspace *ps_job_ws,
+_kernel_oserror *output_restore(JobWS *ps_job_ws,
                                PDriverPDFGlobalWorkspace *ps_ws) {
     _kernel_oserror *err = output_immstring("Q\n", ps_ws);
     if (err) {
@@ -286,7 +286,7 @@ _kernel_oserror *output_restore(PDriverPDFJobWorkspace *ps_job_ws,
     return output_restorecommon(ps_job_ws);
 }
 
-_kernel_oserror *output_grestore(PDriverPDFJobWorkspace *ps_job_ws,
+_kernel_oserror *output_grestore(JobWS *ps_job_ws,
                                 PDriverPDFGlobalWorkspace *ps_ws) {
     _kernel_oserror *err = output_immstring("Q\n", ps_ws);
     if (err) {
@@ -504,7 +504,7 @@ _kernel_oserror *output_variable(const char *name, PDriverPDFGlobalWorkspace *ps
 
 /* buffered byte output */
 _kernel_oserror *bput(char ch, PDriverPDFGlobalWorkspace *ps_ws) {
-    PDriverPDFJobWorkspace *pdf_job_ws = (PDriverPDFJobWorkspace *)ps_ws->core.currentws;
+    JobWS *pdf_job_ws = (JobWS *)ps_ws->core.currentws;
 
     if (pdf_job_ws) {
         pdf_job_ws->pdf_file_offset += 1;
@@ -607,7 +607,7 @@ static uint32_t pdf_sanitise_font_name(const char *input,
     return out;
 }
 
-static _kernel_oserror *pdf_ensure_offsets(PDriverPDFJobWorkspace *pdf_job_ws, uint32_t obj_id) {
+static _kernel_oserror *pdf_ensure_offsets(JobWS *pdf_job_ws, uint32_t obj_id) {
     uint32_t needed = obj_id + 1;
     if (pdf_job_ws->pdf_obj_offsets_cap >= needed) {
         return NULL;
@@ -636,7 +636,7 @@ static _kernel_oserror *pdf_ensure_offsets(PDriverPDFJobWorkspace *pdf_job_ws, u
     return NULL;
 }
 
-static _kernel_oserror *pdf_ensure_pages(PDriverPDFJobWorkspace *pdf_job_ws) {
+static _kernel_oserror *pdf_ensure_pages(JobWS *pdf_job_ws) {
     if (pdf_job_ws->pdf_pages_count < pdf_job_ws->pdf_pages_cap) {
         return NULL;
     }
@@ -661,13 +661,13 @@ static _kernel_oserror *pdf_ensure_pages(PDriverPDFJobWorkspace *pdf_job_ws) {
     return NULL;
 }
 
-static uint32_t pdf_new_object(PDriverPDFJobWorkspace *pdf_job_ws) {
+static uint32_t pdf_new_object(JobWS *pdf_job_ws) {
     uint32_t obj = pdf_job_ws->pdf_next_obj;
     pdf_job_ws->pdf_next_obj += 1;
     return obj;
 }
 
-static _kernel_oserror *pdf_begin_obj(PDriverPDFJobWorkspace *pdf_job_ws,
+static _kernel_oserror *pdf_begin_obj(JobWS *pdf_job_ws,
                                      PDriverPDFGlobalWorkspace *pdf_ws,
                                      uint32_t obj_id) {
     _kernel_oserror *err = pdf_ensure_offsets(pdf_job_ws, obj_id);
@@ -718,7 +718,7 @@ static _kernel_oserror *pdf_output_mp(uint32_t mp_value, PDriverPDFGlobalWorkspa
     return output_immstring(buf, pdf_ws);
 }
 
-_kernel_oserror *pdf_begin_document(PDriverPDFJobWorkspace *pdf_job_ws,
+_kernel_oserror *pdf_begin_document(JobWS *pdf_job_ws,
                                    PDriverPDFGlobalWorkspace *pdf_ws,
                                    const char *title) {
     (void)title;
@@ -743,7 +743,7 @@ _kernel_oserror *pdf_begin_document(PDriverPDFJobWorkspace *pdf_job_ws,
     return output_immstring("%PDF-1.4\n", pdf_ws);
 }
 
-_kernel_oserror *pdf_begin_page(PDriverPDFJobWorkspace *pdf_job_ws,
+_kernel_oserror *pdf_begin_page(JobWS *pdf_job_ws,
                                PDriverPDFGlobalWorkspace *pdf_ws,
                                int32_t left,
                                int32_t bottom,
@@ -849,7 +849,7 @@ _kernel_oserror *pdf_begin_page(PDriverPDFJobWorkspace *pdf_job_ws,
     return NULL;
 }
 
-_kernel_oserror *pdf_end_page(PDriverPDFJobWorkspace *pdf_job_ws,
+_kernel_oserror *pdf_end_page(JobWS *pdf_job_ws,
                              PDriverPDFGlobalWorkspace *pdf_ws) {
     if (pdf_job_ws->pdf_in_page == 0)
         return NULL;
@@ -887,7 +887,7 @@ _kernel_oserror *pdf_end_page(PDriverPDFJobWorkspace *pdf_job_ws,
 }
 
 _kernel_oserror *pdf_register_image(int32_t handle,
-                                   PDriverPDFJobWorkspace *pdf_job_ws,
+                                   JobWS *pdf_job_ws,
                                    PDriverPDFGlobalWorkspace *pdf_ws,
                                    const uint8_t *jpeg,
                                    uint32_t length,
@@ -922,7 +922,7 @@ _kernel_oserror *pdf_register_image(int32_t handle,
 }
 
 _kernel_oserror *pdf_register_font(int32_t handle,
-                                  PDriverPDFJobWorkspace *pdf_job_ws,
+                                  JobWS *pdf_job_ws,
                                   PDriverPDFGlobalWorkspace *pdf_ws,
                                   const char *font_name,
                                   uint32_t flags,
@@ -970,7 +970,7 @@ _kernel_oserror *pdf_register_font(int32_t handle,
     return NULL;
 }
 
-static _kernel_oserror *pdf_output_images(PDriverPDFJobWorkspace *pdf_job_ws,
+static _kernel_oserror *pdf_output_images(JobWS *pdf_job_ws,
                                           PDriverPDFGlobalWorkspace *pdf_ws) {
     PdfImageRecord *rec = pdf_job_ws->pdf_image_list.head();
     while (rec) {
@@ -1035,7 +1035,7 @@ static _kernel_oserror *pdf_output_images(PDriverPDFJobWorkspace *pdf_job_ws,
     return NULL;
 }
 
-static _kernel_oserror *pdf_output_fonts(PDriverPDFJobWorkspace *pdf_job_ws,
+static _kernel_oserror *pdf_output_fonts(JobWS *pdf_job_ws,
                                          PDriverPDFGlobalWorkspace *pdf_ws) {
     PdfFontRecord *rec = pdf_job_ws->pdf_font_list.head();
     while (rec) {
@@ -1070,7 +1070,7 @@ static _kernel_oserror *pdf_output_fonts(PDriverPDFJobWorkspace *pdf_job_ws,
     return NULL;
 }
 
-static _kernel_oserror *pdf_output_resources(PDriverPDFJobWorkspace *pdf_job_ws,
+static _kernel_oserror *pdf_output_resources(JobWS *pdf_job_ws,
                                             PDriverPDFGlobalWorkspace *pdf_ws) {
     _kernel_oserror *err = pdf_begin_obj(pdf_job_ws, pdf_ws,
                                         pdf_job_ws->pdf_resources_obj);
@@ -1160,7 +1160,7 @@ static _kernel_oserror *pdf_output_resources(PDriverPDFJobWorkspace *pdf_job_ws,
     return pdf_end_obj(pdf_ws);
 }
 
-_kernel_oserror *pdf_end_document(PDriverPDFJobWorkspace *pdf_job_ws,
+_kernel_oserror *pdf_end_document(JobWS *pdf_job_ws,
                                  PDriverPDFGlobalWorkspace *pdf_ws) {
     if (pdf_job_ws->pdf_in_page) {
         _kernel_oserror *err = pdf_end_page(pdf_job_ws, pdf_ws);

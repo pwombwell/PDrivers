@@ -56,7 +56,7 @@ static int32_t pagebox_mp_to_units(int32_t mp_value) {
     return (mp_value - 200) / 400;
 }
 
-static _kernel_oserror *pagebox_clearclips(PDriverPDFJobWorkspace *ps_job_ws,
+static _kernel_oserror *pagebox_clearclips(JobWS *ps_job_ws,
                                           PDriverPDFGlobalWorkspace *ps_ws) {
     _kernel_oserror *err = NULL;
     if (ps_job_ws->jobclipped != 0) {
@@ -147,7 +147,7 @@ _kernel_oserror *pagebox_setup(int32_t copies,
                               const char *page_number,
                               CoreGlobalWorkspace *core_ws) {
     CoreJobWorkspace *core_job_ws = core_ws->currentws;
-    PDriverPDFJobWorkspace *ps_job_ws = (PDriverPDFJobWorkspace *)core_job_ws;
+    JobWS *ps_job_ws = (JobWS *)core_job_ws;
     PDriverPDFGlobalWorkspace *ps_ws = (PDriverPDFGlobalWorkspace *)core_ws;
     (void)copies;
     (void)page_sequence;
@@ -211,7 +211,7 @@ _kernel_oserror *pagebox_nextbox(int32_t copies_in,
                                 int32_t *top_out,
                                 CoreGlobalWorkspace *core_ws) {
     CoreJobWorkspace *core_job_ws = core_ws->currentws;
-    PDriverPDFJobWorkspace *ps_job_ws = (PDriverPDFJobWorkspace *)core_job_ws;
+    JobWS *ps_job_ws = (JobWS *)core_job_ws;
     PDriverPDFGlobalWorkspace *ps_ws = (PDriverPDFGlobalWorkspace *)core_ws;
 #if PSDebugPageBox
     _kernel_oserror *err = output_immstring(handle, ps_ws, "% pagebox_nextbox\n");
@@ -286,7 +286,7 @@ _kernel_oserror *pagebox_nextbox(int32_t copies_in,
 
 _kernel_oserror *pagebox_setmaxbox(CoreGlobalWorkspace *core_ws) {
     CoreJobWorkspace *core_job_ws = core_ws->currentws;
-    PDriverPDFJobWorkspace *ps_job_ws = (PDriverPDFJobWorkspace *)core_job_ws;
+    JobWS *ps_job_ws = (JobWS *)core_job_ws;
     PDriverPDFGlobalWorkspace *ps_ws = (PDriverPDFGlobalWorkspace *)core_ws;
 #if PSDebugPageBox
     _kernel_oserror *err = output_immstring("% pagebox_setmaxbox\n", ps_ws);
@@ -373,7 +373,7 @@ _kernel_oserror *pagebox_setmaxbox(CoreGlobalWorkspace *core_ws) {
 
 _kernel_oserror *pagebox_cleartobg(CoreGlobalWorkspace *core_ws) {
     CoreJobWorkspace *core_job_ws = core_ws->currentws;
-    PDriverPDFJobWorkspace *ps_job_ws = (PDriverPDFJobWorkspace *)core_job_ws;
+    JobWS *ps_job_ws = (JobWS *)core_job_ws;
     PDriverPDFGlobalWorkspace *ps_ws = (PDriverPDFGlobalWorkspace *)core_ws;
 #if PSDebugPageBox
     _kernel_oserror *err = output_immstring("% pagebox_cleartobg\n", ps_ws);
@@ -395,7 +395,7 @@ _kernel_oserror *pagebox_setnewbox(int32_t left,
                                   int32_t top,
                                   CoreGlobalWorkspace *core_ws) {
     CoreJobWorkspace *core_job_ws = core_ws->currentws;
-    PDriverPDFJobWorkspace *ps_job_ws = (PDriverPDFJobWorkspace *)core_job_ws;
+    JobWS *ps_job_ws = (JobWS *)core_job_ws;
     PDriverPDFGlobalWorkspace *ps_ws = (PDriverPDFGlobalWorkspace *)core_ws;
 #if PSDebugPageBox
     _kernel_oserror *err = output_immstring("% pagebox_setnewbox\n", ps_ws);

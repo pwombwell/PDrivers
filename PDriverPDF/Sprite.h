@@ -7,7 +7,7 @@
 #include "RLib/OS.h"
 
 typedef struct PDriverPDFGlobalWorkspace PDriverPDFGlobalWorkspace;
-typedef struct PDriverPDFJobWorkspace PDriverPDFJobWorkspace;
+typedef struct JobWS JobWS;
 
 struct ColourTransBlock;
 
