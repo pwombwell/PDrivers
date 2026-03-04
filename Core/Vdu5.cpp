@@ -5,7 +5,7 @@
 #include "Job.h"
 #include "Workspace.h"
 
-_kernel_oserror *initvdu5info(CoreGlobalWorkspace *core_ws) {
+_kernel_oserror *initvdu5info(CoreWS *core_ws) {
     _kernel_oserror *err = vdu5_flush(core_ws);
     if (err) {
         return err;

@@ -17,7 +17,7 @@ extern const _kernel_oserror ErrorBlock_Escape;
 
 static const char kCancelSuffixToken[] = "CanSuff";
 
-_kernel_oserror *makepersistenterror(CoreGlobalWorkspace *core_ws,
+_kernel_oserror *makepersistenterror(CoreWS *core_ws,
                                     _kernel_oserror *err) {
     CoreJobWS *core_job_ws = core_ws->currentws;
     if (!err) {
@@ -115,7 +115,7 @@ _kernel_oserror *makepersistenterror(CoreGlobalWorkspace *core_ws,
     return result ? result : err;
 }
 
-_kernel_oserror *makepersistentnosuffix(CoreGlobalWorkspace *core_ws,
+_kernel_oserror *makepersistentnosuffix(CoreWS *core_ws,
                                        _kernel_oserror *err) {
     CoreJobWS *core_job_ws = core_ws->currentws;
     if (!err) {
@@ -159,7 +159,7 @@ _kernel_oserror *makepersistentnosuffix(CoreGlobalWorkspace *core_ws,
     return (_kernel_oserror *)(uintptr_t)error_buffer;
 }
 
-_kernel_oserror *checkpersistenterror(CoreGlobalWorkspace *core_ws) {
+_kernel_oserror *checkpersistenterror(CoreWS *core_ws) {
     CoreJobWS *core_job_ws = core_ws->currentws;
     if (core_job_ws->persistenterror == 0)
         return NULL;
@@ -172,7 +172,7 @@ _kernel_oserror *checkpersistenterror(CoreGlobalWorkspace *core_ws) {
 }
 
 
-_kernel_oserror *enableescapes(CoreGlobalWorkspace *core_ws) {
+_kernel_oserror *enableescapes(CoreWS *core_ws) {
     uint8_t depth = (uint8_t)(core_ws->escapedepth + 1u);
     core_ws->escapedepth = depth;
     if (depth != 1u) {
@@ -205,7 +205,7 @@ _kernel_oserror *enableescapes(CoreGlobalWorkspace *core_ws) {
     return NULL;
 }
 
-_kernel_oserror *disableandcheckescapes(CoreGlobalWorkspace *core_ws) {
+_kernel_oserror *disableandcheckescapes(CoreWS *core_ws) {
     uint8_t depth = (uint8_t)(core_ws->escapedepth - 1u);
     core_ws->escapedepth = depth;
     if (depth != 0u) {

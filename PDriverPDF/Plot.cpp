@@ -548,7 +548,7 @@ static _kernel_oserror *plot_output_ellipse_path(int32_t x2,
 }
 static _kernel_oserror *plot_setup2points(int32_t x2, int32_t y2,
                                          int32_t x1, int32_t y1,
-                                         CoreGlobalWorkspace *core_ws) {
+                                         CoreWS *core_ws) {
     JobWS *ps_job_ws = (JobWS *)core_ws->currentws;
     PDriverPDFGlobalWorkspace *ps_ws = (PDriverPDFGlobalWorkspace *)core_ws;
     _kernel_oserror *err = NULL;
@@ -572,7 +572,7 @@ static _kernel_oserror *plot_setup2points(int32_t x2, int32_t y2,
 static _kernel_oserror *plot_setup3points(int32_t x2, int32_t y2,
                                          int32_t x1, int32_t y1,
                                          int32_t x0, int32_t y0,
-                                         CoreGlobalWorkspace *core_ws) {
+                                         CoreWS *core_ws) {
     JobWS *ps_job_ws = (JobWS *)core_ws->currentws;
     PDriverPDFGlobalWorkspace *ps_ws = (PDriverPDFGlobalWorkspace *)core_ws;
     _kernel_oserror *err = NULL;
@@ -597,7 +597,7 @@ static _kernel_oserror *plot_setup3points(int32_t x2, int32_t y2,
 
 static _kernel_oserror *plot_setupcircle(int32_t x2, int32_t y2,
                                         int32_t x1, int32_t y1,
-                                        CoreGlobalWorkspace *core_ws) {
+                                        CoreWS *core_ws) {
     JobWS *ps_job_ws = (JobWS *)core_ws->currentws;
     PDriverPDFGlobalWorkspace *ps_ws = (PDriverPDFGlobalWorkspace *)core_ws;
     _kernel_oserror *err = NULL;
@@ -621,7 +621,7 @@ static _kernel_oserror *plot_setupcircle(int32_t x2, int32_t y2,
 static _kernel_oserror *plot_setuparc(int32_t x2, int32_t y2,
                                      int32_t x1, int32_t y1,
                                      int32_t x0, int32_t y0,
-                                     CoreGlobalWorkspace *core_ws) {
+                                     CoreWS *core_ws) {
     JobWS *ps_job_ws = (JobWS *)core_ws->currentws;
     PDriverPDFGlobalWorkspace *ps_ws = (PDriverPDFGlobalWorkspace *)core_ws;
     _kernel_oserror *err = NULL;
@@ -641,7 +641,7 @@ static _kernel_oserror *plot_setuparc(int32_t x2, int32_t y2,
 static _kernel_oserror *plot_setupellipse(int32_t x2, int32_t y2,
                                          int32_t x1, int32_t y1,
                                          int32_t x0, int32_t y0,
-                                         CoreGlobalWorkspace *core_ws) {
+                                         CoreWS *core_ws) {
     JobWS *ps_job_ws = (JobWS *)core_ws->currentws;
     PDriverPDFGlobalWorkspace *ps_ws = (PDriverPDFGlobalWorkspace *)core_ws;
     _kernel_oserror *err = NULL;
@@ -666,7 +666,7 @@ static _kernel_oserror *plot_setupellipse(int32_t x2, int32_t y2,
 
 static _kernel_oserror *plot_line_common(int32_t x2, int32_t y2,
                                         int32_t x1, int32_t y1,
-                                        CoreGlobalWorkspace *core_ws) {
+                                        CoreWS *core_ws) {
     PDriverPDFGlobalWorkspace *ps_ws = (PDriverPDFGlobalWorkspace *)core_ws;
     _kernel_oserror *err = plot_setup2points(x2, y2, x1, y1, core_ws);
     if (err) {
@@ -686,7 +686,7 @@ static _kernel_oserror *plot_line_common(int32_t x2, int32_t y2,
 _kernel_oserror *plot_linebothends(int32_t x2, int32_t y2,
                                   int32_t x1, int32_t y1,
                                   int32_t x0, int32_t y0,
-                                  CoreGlobalWorkspace *core_ws) {
+                                  CoreWS *core_ws) {
     (void)x0;
     (void)y0;
     return plot_line_common(x2, y2, x1, y1, core_ws);
@@ -695,7 +695,7 @@ _kernel_oserror *plot_linebothends(int32_t x2, int32_t y2,
 _kernel_oserror *plot_linestartonly(int32_t x2, int32_t y2,
                                    int32_t x1, int32_t y1,
                                    int32_t x0, int32_t y0,
-                                   CoreGlobalWorkspace *core_ws) {
+                                   CoreWS *core_ws) {
     (void)x0;
     (void)y0;
     return plot_line_common(x2, y2, x1, y1, core_ws);
@@ -704,7 +704,7 @@ _kernel_oserror *plot_linestartonly(int32_t x2, int32_t y2,
 _kernel_oserror *plot_lineendonly(int32_t x2, int32_t y2,
                                  int32_t x1, int32_t y1,
                                  int32_t x0, int32_t y0,
-                                 CoreGlobalWorkspace *core_ws) {
+                                 CoreWS *core_ws) {
     (void)x0;
     (void)y0;
     return plot_line_common(x2, y2, x1, y1, core_ws);
@@ -713,7 +713,7 @@ _kernel_oserror *plot_lineendonly(int32_t x2, int32_t y2,
 _kernel_oserror *plot_linenoends(int32_t x2, int32_t y2,
                                 int32_t x1, int32_t y1,
                                 int32_t x0, int32_t y0,
-                                CoreGlobalWorkspace *core_ws) {
+                                CoreWS *core_ws) {
     (void)x0;
     (void)y0;
     return plot_line_common(x2, y2, x1, y1, core_ws);
@@ -722,7 +722,7 @@ _kernel_oserror *plot_linenoends(int32_t x2, int32_t y2,
 _kernel_oserror *plot_line(int32_t x2, int32_t y2,
                           int32_t x1, int32_t y1,
                           int32_t x0, int32_t y0,
-                          CoreGlobalWorkspace *core_ws) {
+                          CoreWS *core_ws) {
     (void)x0;
     (void)y0;
     return plot_line_common(x2, y2, x1, y1, core_ws);
@@ -836,7 +836,7 @@ static _kernel_oserror *plot_emit_dash_pattern(const int32_t *dash_values,
 _kernel_oserror *plot_dottedbothends(int32_t x2, int32_t y2,
                                     int32_t x1, int32_t y1,
                                     int32_t x0, int32_t y0,
-                                    CoreGlobalWorkspace *core_ws) {
+                                    CoreWS *core_ws) {
     (void)x0;
     (void)y0;
     PDriverPDFGlobalWorkspace *ps_ws = (PDriverPDFGlobalWorkspace *)core_ws;
@@ -881,7 +881,7 @@ _kernel_oserror *plot_dottedbothends(int32_t x2, int32_t y2,
 _kernel_oserror *plot_dottedstartonly(int32_t x2, int32_t y2,
                                      int32_t x1, int32_t y1,
                                      int32_t x0, int32_t y0,
-                                     CoreGlobalWorkspace *core_ws) {
+                                     CoreWS *core_ws) {
     (void)x0;
     (void)y0;
     plot_noend(&x2, &y2, x1, y1);
@@ -892,7 +892,7 @@ _kernel_oserror *plot_dottedstartonly(int32_t x2, int32_t y2,
 _kernel_oserror *plot_dottedendonly(int32_t x2, int32_t y2,
                                    int32_t x1, int32_t y1,
                                    int32_t x0, int32_t y0,
-                                   CoreGlobalWorkspace *core_ws) {
+                                   CoreWS *core_ws) {
     (void)x0;
     (void)y0;
     plot_nostart(&x1, &y1, x2, y2);
@@ -903,7 +903,7 @@ _kernel_oserror *plot_dottedendonly(int32_t x2, int32_t y2,
 _kernel_oserror *plot_dottednoends(int32_t x2, int32_t y2,
                                   int32_t x1, int32_t y1,
                                   int32_t x0, int32_t y0,
-                                  CoreGlobalWorkspace *core_ws) {
+                                  CoreWS *core_ws) {
     (void)x0;
     (void)y0;
     plot_nostart(&x1, &y1, x2, y2);
@@ -915,7 +915,7 @@ _kernel_oserror *plot_dottednoends(int32_t x2, int32_t y2,
 _kernel_oserror *plot_dotted(int32_t x2, int32_t y2,
                             int32_t x1, int32_t y1,
                             int32_t x0, int32_t y0,
-                            CoreGlobalWorkspace *core_ws) {
+                            CoreWS *core_ws) {
     return plot_dottedbothends(x2, y2, x1, y1, x0, y0,
                                core_ws);
 }
@@ -924,7 +924,7 @@ _kernel_oserror *plot_dotted(int32_t x2, int32_t y2,
 _kernel_oserror *plot_point(int32_t x2, int32_t y2,
                            int32_t x1, int32_t y1,
                            int32_t x0, int32_t y0,
-                           CoreGlobalWorkspace *core_ws) {
+                           CoreWS *core_ws) {
     (void)x1;
     (void)y1;
     (void)x0;
@@ -958,7 +958,7 @@ _kernel_oserror *plot_point(int32_t x2, int32_t y2,
 _kernel_oserror *plot_triangle(int32_t x2, int32_t y2,
                               int32_t x1, int32_t y1,
                               int32_t x0, int32_t y0,
-                              CoreGlobalWorkspace *core_ws) {
+                              CoreWS *core_ws) {
     PDriverPDFGlobalWorkspace *ps_ws = (PDriverPDFGlobalWorkspace *)core_ws;
     _kernel_oserror *err = plot_setup3points(x2, y2, x1, y1, x0, y0,
                                             core_ws);
@@ -987,7 +987,7 @@ _kernel_oserror *plot_triangle(int32_t x2, int32_t y2,
 _kernel_oserror *plot_rectangle(int32_t x2, int32_t y2,
                                int32_t x1, int32_t y1,
                                int32_t x0, int32_t y0,
-                               CoreGlobalWorkspace *core_ws) {
+                               CoreWS *core_ws) {
     (void)x0;
     (void)y0;
     PDriverPDFGlobalWorkspace *ps_ws = (PDriverPDFGlobalWorkspace *)core_ws;
@@ -1010,7 +1010,7 @@ _kernel_oserror *plot_rectangle(int32_t x2, int32_t y2,
 _kernel_oserror *plot_parallelogram(int32_t x2, int32_t y2,
                                    int32_t x1, int32_t y1,
                                    int32_t x0, int32_t y0,
-                                   CoreGlobalWorkspace *core_ws) {
+                                   CoreWS *core_ws) {
     PDriverPDFGlobalWorkspace *ps_ws = (PDriverPDFGlobalWorkspace *)core_ws;
     _kernel_oserror *err = plot_setup3points(x2, y2, x1, y1, x0, y0,
                                             core_ws);
@@ -1048,7 +1048,7 @@ _kernel_oserror *plot_parallelogram(int32_t x2, int32_t y2,
 _kernel_oserror *plot_strokecircle(int32_t x2, int32_t y2,
                                   int32_t x1, int32_t y1,
                                   int32_t x0, int32_t y0,
-                                  CoreGlobalWorkspace *core_ws) {
+                                  CoreWS *core_ws) {
     (void)x0;
     (void)y0;
     PDriverPDFGlobalWorkspace *ps_ws = (PDriverPDFGlobalWorkspace *)core_ws;
@@ -1071,7 +1071,7 @@ _kernel_oserror *plot_strokecircle(int32_t x2, int32_t y2,
 _kernel_oserror *plot_fillcircle(int32_t x2, int32_t y2,
                                 int32_t x1, int32_t y1,
                                 int32_t x0, int32_t y0,
-                                CoreGlobalWorkspace *core_ws) {
+                                CoreWS *core_ws) {
     (void)x0;
     (void)y0;
     PDriverPDFGlobalWorkspace *ps_ws = (PDriverPDFGlobalWorkspace *)core_ws;
@@ -1094,7 +1094,7 @@ _kernel_oserror *plot_fillcircle(int32_t x2, int32_t y2,
 _kernel_oserror *plot_strokearc(int32_t x2, int32_t y2,
                                int32_t x1, int32_t y1,
                                int32_t x0, int32_t y0,
-                               CoreGlobalWorkspace *core_ws) {
+                               CoreWS *core_ws) {
     PDriverPDFGlobalWorkspace *ps_ws = (PDriverPDFGlobalWorkspace *)core_ws;
     _kernel_oserror *err = plot_setuparc(x2, y2, x1, y1, x0, y0,
                                         core_ws);
@@ -1111,7 +1111,7 @@ _kernel_oserror *plot_strokearc(int32_t x2, int32_t y2,
 _kernel_oserror *plot_fillchord(int32_t x2, int32_t y2,
                                int32_t x1, int32_t y1,
                                int32_t x0, int32_t y0,
-                               CoreGlobalWorkspace *core_ws) {
+                               CoreWS *core_ws) {
     PDriverPDFGlobalWorkspace *ps_ws = (PDriverPDFGlobalWorkspace *)core_ws;
     _kernel_oserror *err = plot_setuparc(x2, y2, x1, y1, x0, y0,
                                         core_ws);
@@ -1132,7 +1132,7 @@ _kernel_oserror *plot_fillchord(int32_t x2, int32_t y2,
 _kernel_oserror *plot_fillsector(int32_t x2, int32_t y2,
                                 int32_t x1, int32_t y1,
                                 int32_t x0, int32_t y0,
-                                CoreGlobalWorkspace *core_ws) {
+                                CoreWS *core_ws) {
     PDriverPDFGlobalWorkspace *ps_ws = (PDriverPDFGlobalWorkspace *)core_ws;
     _kernel_oserror *err = plot_setuparc(x2, y2, x1, y1, x0, y0,
                                         core_ws);
@@ -1157,7 +1157,7 @@ _kernel_oserror *plot_fillsector(int32_t x2, int32_t y2,
 _kernel_oserror *plot_strokeellipse(int32_t x2, int32_t y2,
                                    int32_t x1, int32_t y1,
                                    int32_t x0, int32_t y0,
-                                   CoreGlobalWorkspace *core_ws) {
+                                   CoreWS *core_ws) {
     PDriverPDFGlobalWorkspace *ps_ws = (PDriverPDFGlobalWorkspace *)core_ws;
     _kernel_oserror *err = plot_setupellipse(x2, y2, x1, y1, x0, y0,
                                             core_ws);
@@ -1178,7 +1178,7 @@ _kernel_oserror *plot_strokeellipse(int32_t x2, int32_t y2,
 _kernel_oserror *plot_fillellipse(int32_t x2, int32_t y2,
                                  int32_t x1, int32_t y1,
                                  int32_t x0, int32_t y0,
-                                 CoreGlobalWorkspace *core_ws) {
+                                 CoreWS *core_ws) {
     PDriverPDFGlobalWorkspace *ps_ws = (PDriverPDFGlobalWorkspace *)core_ws;
     _kernel_oserror *err = plot_setupellipse(x2, y2, x1, y1, x0, y0,
                                             core_ws);
@@ -1196,7 +1196,7 @@ _kernel_oserror *plot_fillellipse(int32_t x2, int32_t y2,
     return pdf_fill(ps_ws);
 }
 
-_kernel_oserror *plot_fillclipbox(CoreGlobalWorkspace *core_ws) {
+_kernel_oserror *plot_fillclipbox(CoreWS *core_ws) {
     PDriverPDFGlobalWorkspace *ps_ws = (PDriverPDFGlobalWorkspace *)core_ws;
     CoreJobWS *core_job_ws = core_ws->currentws;
     int32_t left = core_job_ws->graphicswindow[0];

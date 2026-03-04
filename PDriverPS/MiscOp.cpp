@@ -15,7 +15,7 @@
 extern const _kernel_oserror ErrorBlock_PrintBadMiscOp;
 
 _kernel_oserror *miscop_decode(uint32_t reason,
-                              CoreGlobalWorkspace *core_ws,
+                              CoreWS *core_ws,
                               _kernel_swi_regs *args) {
     (void)reason;
     (void)args;

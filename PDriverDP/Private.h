@@ -1,7 +1,7 @@
 #ifndef PDRIVERDP_PRIVATE_H
 #define PDRIVERDP_PRIVATE_H
 
-class CoreGlobalWorkspace;
+class CoreWS;
 class CoreJobWS;
 class JobWS;
 
@@ -25,12 +25,12 @@ typedef _kernel_oserror *(*PDumperEntry)(void *workspace,
                                         PDumperCall *call);
 
 /* Common VDU output helpers (passthrough aware). */
-_kernel_oserror *vdu_char(CoreGlobalWorkspace *core_ws, uint8_t ch);
-_kernel_oserror *vdu_stringN(CoreGlobalWorkspace *core_ws,
+_kernel_oserror *vdu_char(CoreWS *core_ws, uint8_t ch);
+_kernel_oserror *vdu_stringN(CoreWS *core_ws,
                             const uint8_t *data,
                             uint32_t len);
-_kernel_oserror *vdu_pair(CoreGlobalWorkspace *core_ws, uint32_t value);
-_kernel_oserror *vdu_counted_string(CoreGlobalWorkspace *core_ws,
+_kernel_oserror *vdu_pair(CoreWS *core_ws, uint32_t value);
+_kernel_oserror *vdu_counted_string(CoreWS *core_ws,
                                    const uint8_t *data);
 
 /* Coordinate scaling helpers. */
@@ -39,20 +39,20 @@ int32_t YScale(JobWS *job_ws, int32_t value);
 int32_t Divide(int32_t value, int32_t divisor);
 
 /* PDumper call helpers. */
-_kernel_oserror *CallPDumper(CoreGlobalWorkspace *core_ws,
+_kernel_oserror *CallPDumper(CoreWS *core_ws,
                             uint32_t reason,
                             PDumperCall *call);
 _kernel_oserror *CallPDumperForJob(JobWS *job_ws,
-                                  CoreGlobalWorkspace *core_ws,
+                                  CoreWS *core_ws,
                                   uint32_t reason,
                                   PDumperCall *call);
 
 /* Sprite redirection helpers. */
 _kernel_oserror *redirect_output(JobWS *job_ws,
-                                CoreGlobalWorkspace *core_ws);
+                                CoreWS *core_ws);
 _kernel_oserror *restore_output_state(JobWS *job_ws,
-                                     CoreGlobalWorkspace *core_ws);
-_kernel_oserror *pass_spriteop(CoreGlobalWorkspace *core_ws,
+                                     CoreWS *core_ws);
+_kernel_oserror *pass_spriteop(CoreWS *core_ws,
                               uint32_t *r0,
                               uint32_t *r1,
                               uint32_t *r2,
@@ -62,7 +62,7 @@ _kernel_oserror *pass_spriteop(CoreGlobalWorkspace *core_ws,
                               uint32_t *r6,
                               uint32_t *r7);
 _kernel_oserror *myspriteop(JobWS *job_ws,
-                           CoreGlobalWorkspace *core_ws,
+                           CoreWS *core_ws,
                            uint32_t *r0,
                            uint32_t *r1,
                            uint32_t *r2,
@@ -91,7 +91,7 @@ uint32_t BigSquareRoot(uint32_t hi, uint32_t lo);
 
 /* Rotation helpers (still provided in assembler if not converted). */
 _kernel_oserror *copysprite_withrotate(JobWS *job_ws,
-                                      CoreGlobalWorkspace *core_ws,
+                                      CoreWS *core_ws,
                                       uint32_t sprite_ptr,
                                       int32_t rotation);
 

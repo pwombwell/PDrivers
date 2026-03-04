@@ -3,7 +3,7 @@
 
 #include <stdint.h>
 
-class CoreGlobalWorkspace;
+class CoreWS;
 
 /* Constants from Hdr/Draw. */
 #define Draw_LgScalingFactor 8u
@@ -73,7 +73,7 @@ typedef struct DrawRegs {
 /* DrawV interception handler.
  * pass_on is set non-zero if the call should be passed to the previous owner.
  */
-_kernel_oserror *interceptdraw(CoreGlobalWorkspace *core_ws,
+_kernel_oserror *interceptdraw(CoreWS *core_ws,
                               DrawRegs *regs,
                               int *pass_on);
 

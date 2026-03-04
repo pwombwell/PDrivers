@@ -12,7 +12,7 @@
 
 typedef struct PDriverDPGlobalWorkspace {
     /* Core global workspace is embedded at the start. */
-    CoreGlobalWorkspace core;
+    CoreWS core;
 
     uint8_t printer_dump_depth;
     uint8_t printer_interlace;

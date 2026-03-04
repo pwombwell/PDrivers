@@ -98,7 +98,7 @@ static _kernel_oserror *emit_rgb(uint32_t bbGGRR00, PDriverPDFGlobalWorkspace *p
     return output_immstring(" rg\n", ps_ws);
 }
 
-_kernel_oserror *colour_setrealrgb(uint32_t bbGGRR00, CoreGlobalWorkspace *core_ws) {
+_kernel_oserror *colour_setrealrgb(uint32_t bbGGRR00, CoreWS *core_ws) {
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
     PDriverPDFGlobalWorkspace *ps_ws = (PDriverPDFGlobalWorkspace *)core_ws;
@@ -131,7 +131,7 @@ _kernel_oserror *colour_setrealrgb(uint32_t bbGGRR00, CoreGlobalWorkspace *core_
 #endif
 }
 
-_kernel_oserror *colour_ensure(CoreGlobalWorkspace *core_ws) {
+_kernel_oserror *colour_ensure(CoreWS *core_ws) {
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
     PDriverPDFGlobalWorkspace *ps_ws = (PDriverPDFGlobalWorkspace *)core_ws;
@@ -165,7 +165,7 @@ _kernel_oserror *colour_ensure(CoreGlobalWorkspace *core_ws) {
 #endif
 }
 
-uint8_t colour_rgbtopixval(uint32_t bbGGRR00, CoreGlobalWorkspace *core_ws) {
+uint8_t colour_rgbtopixval(uint32_t bbGGRR00, CoreWS *core_ws) {
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
     if ((core_job_ws->info.features & 1u) == 0u) {
@@ -218,7 +218,7 @@ uint8_t colour_rgbtopixval(uint32_t bbGGRR00, CoreGlobalWorkspace *core_ws) {
     return (uint8_t)best_idx;
 }
 
-void colour_rgbtopixvalwide(CoreGlobalWorkspace *core_ws,
+void colour_rgbtopixvalwide(CoreWS *core_ws,
                             uint32_t bbGGRR00,
                             uint32_t *value_out,
                             uint32_t *bytes_out) {

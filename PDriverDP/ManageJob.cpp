@@ -45,7 +45,7 @@ static _kernel_oserror *restore_printer_ignore(JobWS *job_ws) {
 }
 
 static _kernel_oserror *losebuffersprite(JobWS *job_ws,
-                                        CoreGlobalWorkspace *core_ws,
+                                        CoreWS *core_ws,
                                         uint8_t *name) {
     uint32_t r0 = SpriteReason_DeleteSprite;
     uint32_t r1 = 0;
@@ -55,7 +55,7 @@ static _kernel_oserror *losebuffersprite(JobWS *job_ws,
 }
 
 static _kernel_oserror *managejob_abortalt(JobWS *job_ws,
-                                          CoreGlobalWorkspace *core_ws,
+                                          CoreWS *core_ws,
                                           uint32_t fatality_flags) {
     _kernel_oserror *first_err = restore_printer_ignore(job_ws);
     _kernel_oserror *err = restore_output_state(job_ws, core_ws);
@@ -141,7 +141,7 @@ static _kernel_oserror *managejob_abortalt(JobWS *job_ws,
     return first_err;
 }
 
-_kernel_oserror *managejob_allocate(const CoreGlobalWorkspace *core_ws,
+_kernel_oserror *managejob_allocate(const CoreWS *core_ws,
                                    int32_t handle,
                                    CoreJobWS **job_ws_out) {
     if (!core_ws) {
@@ -159,7 +159,7 @@ _kernel_oserror *managejob_allocate(const CoreGlobalWorkspace *core_ws,
             }
         }
         if (dp_ws->printer_pdumper_pointer == 0) {
-            return LookupSingle((CoreGlobalWorkspace *)core_ws,
+            return LookupSingle((CoreWS *)core_ws,
                                 &ErrorBlock_PDumperUndeclared);
         }
     }
@@ -186,7 +186,7 @@ _kernel_oserror *managejob_allocate(const CoreGlobalWorkspace *core_ws,
     call.r0 = (uint32_t)(uintptr_t)&job_ws->job_pdumper_word;
     call.r1 = (uint32_t)handle;
     call.r2 = job_ws->job_strip_type;
-    err = CallPDumperForJob(job_ws, (CoreGlobalWorkspace *)core_ws, PDumperReason_StartJob, &call);
+    err = CallPDumperForJob(job_ws, (CoreWS *)core_ws, PDumperReason_StartJob, &call);
     if (err) {
         return err;
     }
@@ -201,7 +201,7 @@ _kernel_oserror *managejob_allocate(const CoreGlobalWorkspace *core_ws,
 _kernel_oserror *managejob_init(int32_t handle,
                                const char *title,
                                CoreJobWS *job_ws_base,
-                               CoreGlobalWorkspace *core_ws) {
+                               CoreWS *core_ws) {
     (void)title;
     (void)handle;
     if (!job_ws_base || !core_ws) {
@@ -240,7 +240,7 @@ _kernel_oserror *managejob_init(int32_t handle,
 
 _kernel_oserror *managejob_finalise(int32_t handle,
                                    CoreJobWS *job_ws_base,
-                                   CoreGlobalWorkspace *core_ws) {
+                                   CoreWS *core_ws) {
     (void)handle;
     if (!job_ws_base || !core_ws) {
         return NULL;
@@ -250,7 +250,7 @@ _kernel_oserror *managejob_finalise(int32_t handle,
 }
 
 _kernel_oserror *managejob_suspend(CoreJobWS *job_ws_base,
-                                  CoreGlobalWorkspace *core_ws) {
+                                  CoreWS *core_ws) {
     if (!job_ws_base || !core_ws) {
         return NULL;
     }
@@ -273,7 +273,7 @@ _kernel_oserror *managejob_suspend(CoreJobWS *job_ws_base,
 }
 
 void managejob_resume(CoreJobWS *job_ws_base,
-                      CoreGlobalWorkspace *core_ws) {
+                      CoreWS *core_ws) {
     if (!job_ws_base || !core_ws) {
         return;
     }
@@ -294,7 +294,7 @@ void managejob_resume(CoreJobWS *job_ws_base,
 }
 
 _kernel_oserror *managejob_abort(CoreJobWS *job_ws_base,
-                                CoreGlobalWorkspace *core_ws) {
+                                CoreWS *core_ws) {
     if (!job_ws_base || !core_ws) {
         return NULL;
     }

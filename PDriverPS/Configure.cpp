@@ -51,7 +51,7 @@ static _kernel_oserror *ensure_var_default(const char *name, const char *value) 
     return NULL;
 }
 
-_kernel_oserror *configure_init(CoreGlobalWorkspace *core_ws) {
+_kernel_oserror *configure_init(CoreWS *core_ws) {
     PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
     _kernel_oserror *err;
 
@@ -117,17 +117,17 @@ _kernel_oserror *configure_init(CoreGlobalWorkspace *core_ws) {
     return nullptr;
 }
 
-void configure_finalise(CoreGlobalWorkspace *core_ws) {
+void configure_finalise(CoreWS *core_ws) {
     (void)core_ws;
     /* Debug close only in assembler builds; nothing to do here. */
 }
 
-_kernel_oserror *configure_setprinter(CoreGlobalWorkspace *core_ws) {
+_kernel_oserror *configure_setprinter(CoreWS *core_ws) {
     return LookupSingle(core_ws, &ErrorBlock_PrintBadSetPrinter);
 }
 
 _kernel_oserror *configure_setdriver(const CoreSetDriverArgs *args,
-                                    CoreGlobalWorkspace *core_ws) {
+                                    CoreWS *core_ws) {
     PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
     uint32_t flags = args ? args->r1 : 0;
     ps_ws->globalusectrld = (flags & 0x1u) ? 0xFFu : 0;
@@ -146,7 +146,7 @@ _kernel_oserror *configure_vetinfo(int* regs)
 _kernel_oserror *configure_makeerror(uint32_t mask,
                                     uint32_t value,
                                     uint32_t features,
-                                    CoreGlobalWorkspace *core_ws) {
+                                    CoreWS *core_ws) {
     uint32_t mismatch = value ^ features;
 
     /* If configured for colour, ignore colour request mismatch. */

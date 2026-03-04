@@ -361,7 +361,7 @@ _kernel_oserror *jpeg_plotscaled(const uint8_t *jpeg,
                                 const int32_t *scale,
                                 uint32_t length,
                                 uint32_t flags,
-                                CoreGlobalWorkspace *core_ws) {
+                                CoreWS *core_ws) {
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
     PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
@@ -424,7 +424,7 @@ _kernel_oserror *jpeg_plottransformed(const uint8_t *jpeg,
                                      uint32_t flags,
                                      const int32_t *matrix_or_coords,
                                      uint32_t length,
-                                     CoreGlobalWorkspace *core_ws) {
+                                     CoreWS *core_ws) {
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
     PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;

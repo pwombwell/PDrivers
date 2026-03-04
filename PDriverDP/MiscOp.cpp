@@ -24,10 +24,10 @@ extern const uint32_t Module_Version;
 extern const uint32_t PDriverMiscOp_DriverSpecific;
 extern const uint32_t PDumperMiscOp_DumperSpecific;
 
-static _kernel_oserror *miscop_removepdumper(CoreGlobalWorkspace *core_ws,
+static _kernel_oserror *miscop_removepdumper(CoreWS *core_ws,
                                            _kernel_swi_regs *args);
 
-static _kernel_oserror *miscop_addpdumper(CoreGlobalWorkspace *core_ws,
+static _kernel_oserror *miscop_addpdumper(CoreWS *core_ws,
                                         _kernel_swi_regs *args) {
     PDriverDPGlobalWorkspace *dp_ws = (PDriverDPGlobalWorkspace *)core_ws;
 
@@ -93,7 +93,7 @@ static _kernel_oserror *miscop_addpdumper(CoreGlobalWorkspace *core_ws,
     return NULL;
 }
 
-static _kernel_oserror *miscop_removepdumper(CoreGlobalWorkspace *core_ws,
+static _kernel_oserror *miscop_removepdumper(CoreWS *core_ws,
                                            _kernel_swi_regs *args) {
     PDriverDPGlobalWorkspace *dp_ws = (PDriverDPGlobalWorkspace *)core_ws;
     uint32_t pdumper_number = args->r[1];
@@ -134,7 +134,7 @@ static _kernel_oserror *miscop_removepdumper(CoreGlobalWorkspace *core_ws,
     return NULL;
 }
 
-static void miscop_getpdumperstriptypemask(CoreGlobalWorkspace *core_ws,
+static void miscop_getpdumperstriptypemask(CoreWS *core_ws,
                                            _kernel_swi_regs *args) {
     PDriverDPGlobalWorkspace *dp_ws = (PDriverDPGlobalWorkspace *)core_ws;
     uint32_t pdumper_number = args->r[1];
@@ -150,7 +150,7 @@ static void miscop_getpdumperstriptypemask(CoreGlobalWorkspace *core_ws,
 }
 
 _kernel_oserror *miscop_decode(uint32_t reason,
-                              CoreGlobalWorkspace *core_ws,
+                              CoreWS *core_ws,
                               _kernel_swi_regs *args) {
     uint32_t r0 = reason & ~TopBit;
 

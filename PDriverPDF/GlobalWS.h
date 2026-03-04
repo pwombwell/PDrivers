@@ -21,7 +21,7 @@
 typedef struct PDriverPDFGlobalWorkspace : public PDriverVWorkspace
 {
     /* Core global workspace is embedded at the start. */
-    CoreGlobalWorkspace core;
+    CoreWS core;
 
     char expansionbuffer[256];
 

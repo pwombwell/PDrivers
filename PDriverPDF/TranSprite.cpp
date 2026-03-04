@@ -81,7 +81,7 @@ static _kernel_oserror *transsprite_plot(uint32_t reason,
                                          uint32_t gcol_action,
                                          const int32_t *matrix_or_coords,
                                          const ColourTransBlock* table,
-                                         CoreGlobalWorkspace *core_ws)
+                                         CoreWS *core_ws)
 {
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
@@ -343,7 +343,7 @@ _kernel_oserror *sprite_plotmasktransformed(uint32_t reason,
                                             uint32_t gcol_action,
                                             const int32_t *matrix_or_coords,
                                             const ColourTransBlock *table,
-                                            CoreGlobalWorkspace *core_ws)
+                                            CoreWS *core_ws)
 {
     return transsprite_plot(reason, sprite, flags,
                             sourceRect, gcol_action, matrix_or_coords,
@@ -358,7 +358,7 @@ _kernel_oserror *sprite_plotspritetransformed(uint32_t reason,
                                               uint32_t gcol_action,
                                               const int32_t *matrix_or_coords,
                                               const ColourTransBlock* table,
-                                              CoreGlobalWorkspace *core_ws)
+                                              CoreWS *core_ws)
 {
     return transsprite_plot(reason, sprite, flags,
                             sourceRect, gcol_action, matrix_or_coords,

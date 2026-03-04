@@ -20,7 +20,7 @@
 struct PDriverPSGlobalWorkspace : public PDriverVWorkspace
 {
     /* Core global workspace is embedded at the start. */
-    CoreGlobalWorkspace core;
+    CoreWS core;
 
     uint8_t expansionbuffer[256];
 

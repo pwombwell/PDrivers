@@ -62,7 +62,7 @@ static _kernel_oserror *vdu5_define(uint8_t ch,
 }
 
 static _kernel_oserror *vdu5_emptybuffer(uint32_t count,
-                                        CoreGlobalWorkspace *core_ws) {
+                                        CoreWS *core_ws) {
     if (count == 0) {
         return NULL;
     }
@@ -137,7 +137,7 @@ static _kernel_oserror *vdu5_emptybuffer(uint32_t count,
 _kernel_oserror *vdu5_char(uint8_t ch,
                           int32_t x,
                           int32_t y,
-                          CoreGlobalWorkspace *core_ws) {
+                          CoreWS *core_ws) {
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
     uint32_t pos = core_job_ws->textbufferpos;
@@ -159,7 +159,7 @@ _kernel_oserror *vdu5_char(uint8_t ch,
 
 _kernel_oserror *vdu5_delete(int32_t x,
                             int32_t y,
-                            CoreGlobalWorkspace *core_ws) {
+                            CoreWS *core_ws) {
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
     PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
@@ -191,7 +191,7 @@ _kernel_oserror *vdu5_delete(int32_t x,
     return output_immstring("0 0 V\n", ps_ws);
 }
 
-_kernel_oserror *vdu5_flush(CoreGlobalWorkspace *core_ws) {
+_kernel_oserror *vdu5_flush(CoreWS *core_ws) {
     CoreJobWS *core_job_ws = core_ws->currentws;
     uint8_t count = core_job_ws->textbufferpos;
     if (count == 0) {
@@ -200,7 +200,7 @@ _kernel_oserror *vdu5_flush(CoreGlobalWorkspace *core_ws) {
     return vdu5_emptybuffer(count, core_ws);
 }
 
-void vdu5_changed(CoreGlobalWorkspace *core_ws, uint32_t code) {
+void vdu5_changed(CoreWS *core_ws, uint32_t code) {
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
     if ((code & ~0xFFu) != 0) {

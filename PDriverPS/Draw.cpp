@@ -21,8 +21,8 @@ _kernel_oserror *pdriver_escape_error(void);
 
 /* Draw call handling routines for the PostScript printer driver. */
 
-static inline CoreGlobalWorkspace *core_ws_from_ps(PDriverPSGlobalWorkspace *ps_ws) {
-    return (CoreGlobalWorkspace *)ps_ws;
+static inline CoreWS *core_ws_from_ps(PDriverPSGlobalWorkspace *ps_ws) {
+    return (CoreWS *)ps_ws;
 }
 
 enum {
@@ -187,7 +187,7 @@ static _kernel_oserror *draw_outputcapandjoin(const uint32_t *cap_join,
  */
 static _kernel_oserror *draw_outputtransformandflatness(const int32_t *matrix,
                                                        int32_t flatness,
-                                                       CoreGlobalWorkspace *core_ws) {
+                                                       CoreWS *core_ws) {
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
     PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
@@ -683,7 +683,7 @@ static _kernel_oserror *draw_outputpathforclosedstroke(const uint8_t *path,
     return draw_outputpathforstroke(path, -1, ps_ws);
 }
 
-static _kernel_oserror *release_temp_rma_block(CoreGlobalWorkspace *core_ws) {
+static _kernel_oserror *release_temp_rma_block(CoreWS *core_ws) {
     if (!core_ws->temprmablock) {
         return NULL;
     }
@@ -695,7 +695,7 @@ static _kernel_oserror *release_temp_rma_block(CoreGlobalWorkspace *core_ws) {
 _kernel_oserror *draw_boundaryonly(const uint8_t *path,
                                   const int32_t *matrix,
                                   int32_t flatness,
-                                  CoreGlobalWorkspace *core_ws) {
+                                  CoreWS *core_ws) {
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
     PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
@@ -719,7 +719,7 @@ _kernel_oserror *draw_interiornobdry(const uint8_t *path,
                                     uint32_t flags,
                                     const int32_t *matrix,
                                     int32_t flatness,
-                                    CoreGlobalWorkspace *core_ws) {
+                                    CoreWS *core_ws) {
     return draw_interior(path, flags, matrix, flatness, core_ws);
 }
 
@@ -727,7 +727,7 @@ _kernel_oserror *draw_interior(const uint8_t *path,
                               uint32_t flags,
                               const int32_t *matrix,
                               int32_t flatness,
-                              CoreGlobalWorkspace *core_ws) {
+                              CoreWS *core_ws) {
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
     PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
@@ -757,7 +757,7 @@ _kernel_oserror *draw_interiorwithbdry(const uint8_t *path,
                                       uint32_t flags,
                                       const int32_t *matrix,
                                       int32_t flatness,
-                                      CoreGlobalWorkspace *core_ws) {
+                                      CoreWS *core_ws) {
     _kernel_oserror *err = draw_interior(path, flags, matrix, flatness,
                                         core_ws);
     if (err) {
@@ -783,7 +783,7 @@ _kernel_oserror *draw_strokenobdry(const uint8_t *path,
                                   int32_t thickness,
                                   const uint32_t *cap_join,
                                   const uint32_t *dash,
-                                  CoreGlobalWorkspace *core_ws) {
+                                  CoreWS *core_ws) {
     return draw_stroke(path, matrix, flatness, thickness, cap_join, dash,
                        core_ws);
 }
@@ -794,7 +794,7 @@ _kernel_oserror *draw_strokewithbdry(const uint8_t *path,
                                     int32_t thickness,
                                     const uint32_t *cap_join,
                                     const uint32_t *dash,
-                                    CoreGlobalWorkspace *core_ws) {
+                                    CoreWS *core_ws) {
     return draw_stroke(path, matrix, flatness, thickness, cap_join, dash,
                        core_ws);
 }
@@ -805,7 +805,7 @@ _kernel_oserror *draw_stroke(const uint8_t *path,
                             int32_t thickness,
                             const uint32_t *cap_join,
                             const uint32_t *dash,
-                            CoreGlobalWorkspace *core_ws) {
+                            CoreWS *core_ws) {
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
     PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
@@ -907,7 +907,7 @@ _kernel_oserror *draw_thinstroke(const uint8_t *path,
                                 const int32_t *matrix,
                                 int32_t flatness,
                                 const uint32_t *dash,
-                                CoreGlobalWorkspace *core_ws) {
+                                CoreWS *core_ws) {
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
     PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;

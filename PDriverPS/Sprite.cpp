@@ -411,7 +411,7 @@ static _kernel_oserror *sprite_setcolour(uint32_t *colourbounds_base,
                                         uint32_t *colourbounds_entry,
                                         const ColourTransBlock* table,
                                         const Sprite::Palette* palette,
-                                        CoreGlobalWorkspace *core_ws)
+                                        CoreWS *core_ws)
 {
     // FIXME: Share with (at least PDF)
     (void)colourbounds_base;
@@ -938,7 +938,7 @@ static _kernel_oserror *sprite_fillboundingbox(uint32_t *colourbounds_base,
                                               uint32_t *colourbounds_entry,
                                               const ColourTransBlock* table,
                                         const Sprite::Palette* palette,
-                                            CoreGlobalWorkspace *core_ws)
+                                            CoreWS *core_ws)
 {
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
@@ -990,7 +990,7 @@ static _kernel_oserror *sprite_putplane(const uint8_t *data_base,
                                        uint32_t mask_flags,
                                        const ColourTransBlock* table,
                                        const Sprite::Palette* palette,
-                                    CoreGlobalWorkspace *core_ws) {
+                                    CoreWS *core_ws) {
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
     PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
@@ -1141,7 +1141,7 @@ static _kernel_oserror *sprite_putchunk(const Sprite::Selector& sprite,
                                         const Sprite::Palette* palette,
                                        uint32_t mask_flag,
                                        int32_t height_pixels, // of chunk
-                                       CoreGlobalWorkspace *core_ws)
+                                       CoreWS *core_ws)
 {
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
@@ -1444,7 +1444,7 @@ static _kernel_oserror *sprite_maskchunk(const Sprite::Selector& sprite,
                                         uint32_t sprite_mode,
                                         bool mask_exists,
                                         int32_t height_pixels,
-                                        CoreGlobalWorkspace *core_ws)
+                                        CoreWS *core_ws)
 {
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
@@ -1762,7 +1762,7 @@ _kernel_oserror *sprite_commonoutput(const Sprite::Selector& sprite,
                                      const Sprite::Palette* palette,
                                     uint32_t mask_flag,
                                     uint32_t log2bpc,
-                                    CoreGlobalWorkspace *core_ws)
+                                    CoreWS *core_ws)
 {
     PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
     _kernel_oserror *err = sprite_createtempsprite(spriteInfo.mode(), log2bpc, ps_ws);
@@ -1799,7 +1799,7 @@ _kernel_oserror *sprite_mask_commonoutput(const Sprite::Selector& sprite,
                                          int32_t width_pixels,
                                          int32_t height_pixels,
                                          uint32_t log2bpc,
-                                         CoreGlobalWorkspace *core_ws)
+                                         CoreWS *core_ws)
 {
     PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
     _kernel_oserror *err = sprite_createtempsprite(spriteInfo.mode().toNumber(), log2bpc, ps_ws);
@@ -1837,7 +1837,7 @@ _kernel_oserror *sprite_put(const Sprite::Selector& sprite,
                            uint32_t gcol_action,
                            const int32_t *scale,
                             const ColourTransBlock *table,
-                           CoreGlobalWorkspace *core_ws)
+                           CoreWS *core_ws)
 {
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
@@ -1977,7 +1977,7 @@ _kernel_oserror *sprite_mask(const Sprite::Selector& sprite,
                             uint32_t gcol_action,
                             const int32_t *scale,
                             const ColourTransBlock* table,
-                            CoreGlobalWorkspace *core_ws)
+                            CoreWS *core_ws)
 {
     CoreJobWS *core_job_ws = core_ws->currentws;
     (void)gcol_action;

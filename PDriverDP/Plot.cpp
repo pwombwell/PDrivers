@@ -39,7 +39,7 @@ static const int32_t *plot_builddrawmatrix(JobWS *job_ws,
 
 static _kernel_oserror *plot_strokeit(const int32_t *path,
                                      JobWS *job_ws,
-                                     CoreGlobalWorkspace *core_ws) {
+                                     CoreWS *core_ws) {
     uint32_t flags = 0;
 #if PrinterDrawBit
     flags |= (1u << 16);
@@ -54,7 +54,7 @@ static _kernel_oserror *plot_strokeit(const int32_t *path,
 
 static _kernel_oserror *plot_fillit(const int32_t *path,
                                    JobWS *job_ws,
-                                   CoreGlobalWorkspace *core_ws) {
+                                   CoreWS *core_ws) {
     uint32_t flags = 0;
 #if PrinterDrawBit
     flags |= (1u << 16);
@@ -257,7 +257,7 @@ static void plot_nostart(int32_t *x1, int32_t *y1, int32_t x2, int32_t y2) {
 
 #if defined(RealDottedLines) && RealDottedLines
 static _kernel_oserror *plot_generate_dot_dash(JobWS *job_ws,
-                                              CoreGlobalWorkspace *core_ws) {
+                                              CoreWS *core_ws) {
     (void)core_ws;
     uint32_t r0 = 163;
     uint32_t r1 = 242;
@@ -601,7 +601,7 @@ static int32_t *plot_generate_arc_path(JobWS *job_ws,
 _kernel_oserror *plot_linebothends(int32_t x2, int32_t y2,
                                   int32_t x1, int32_t y1,
                                   int32_t x0, int32_t y0,
-                                  CoreGlobalWorkspace *core_ws) {
+                                  CoreWS *core_ws) {
     (void)x0;
     (void)y0;
     if (!core_ws || !core_ws->currentws) {
@@ -615,7 +615,7 @@ _kernel_oserror *plot_linebothends(int32_t x2, int32_t y2,
 _kernel_oserror *plot_linestartonly(int32_t x2, int32_t y2,
                                    int32_t x1, int32_t y1,
                                    int32_t x0, int32_t y0,
-                                   CoreGlobalWorkspace *core_ws) {
+                                   CoreWS *core_ws) {
     (void)x0;
     (void)y0;
     plot_noend(&x2, &y2, x1, y1);
@@ -625,7 +625,7 @@ _kernel_oserror *plot_linestartonly(int32_t x2, int32_t y2,
 _kernel_oserror *plot_lineendonly(int32_t x2, int32_t y2,
                                  int32_t x1, int32_t y1,
                                  int32_t x0, int32_t y0,
-                                 CoreGlobalWorkspace *core_ws) {
+                                 CoreWS *core_ws) {
     (void)x0;
     (void)y0;
     plot_nostart(&x1, &y1, x2, y2);
@@ -635,7 +635,7 @@ _kernel_oserror *plot_lineendonly(int32_t x2, int32_t y2,
 _kernel_oserror *plot_linenoends(int32_t x2, int32_t y2,
                                 int32_t x1, int32_t y1,
                                 int32_t x0, int32_t y0,
-                                CoreGlobalWorkspace *core_ws) {
+                                CoreWS *core_ws) {
     (void)x0;
     (void)y0;
     plot_nostart(&x1, &y1, x2, y2);
@@ -646,7 +646,7 @@ _kernel_oserror *plot_linenoends(int32_t x2, int32_t y2,
 _kernel_oserror *plot_line(int32_t x2, int32_t y2,
                           int32_t x1, int32_t y1,
                           int32_t x0, int32_t y0,
-                          CoreGlobalWorkspace *core_ws) {
+                          CoreWS *core_ws) {
     return plot_linebothends(x2, y2, x1, y1, x0, y0, core_ws);
 }
 
@@ -654,7 +654,7 @@ _kernel_oserror *plot_line(int32_t x2, int32_t y2,
 _kernel_oserror *plot_dottedbothends(int32_t x2, int32_t y2,
                                     int32_t x1, int32_t y1,
                                     int32_t x0, int32_t y0,
-                                    CoreGlobalWorkspace *core_ws) {
+                                    CoreWS *core_ws) {
     (void)x0;
     (void)y0;
     if (!core_ws || !core_ws->currentws) {
@@ -674,7 +674,7 @@ _kernel_oserror *plot_dottedbothends(int32_t x2, int32_t y2,
 _kernel_oserror *plot_dottedstartonly(int32_t x2, int32_t y2,
                                      int32_t x1, int32_t y1,
                                      int32_t x0, int32_t y0,
-                                     CoreGlobalWorkspace *core_ws) {
+                                     CoreWS *core_ws) {
     plot_noend(&x2, &y2, x1, y1);
     return plot_dottedbothends(x2, y2, x1, y1, x0, y0, core_ws);
 }
@@ -682,7 +682,7 @@ _kernel_oserror *plot_dottedstartonly(int32_t x2, int32_t y2,
 _kernel_oserror *plot_dottedendonly(int32_t x2, int32_t y2,
                                    int32_t x1, int32_t y1,
                                    int32_t x0, int32_t y0,
-                                   CoreGlobalWorkspace *core_ws) {
+                                   CoreWS *core_ws) {
     plot_nostart(&x1, &y1, x2, y2);
     return plot_dottedbothends(x2, y2, x1, y1, x0, y0, core_ws);
 }
@@ -690,7 +690,7 @@ _kernel_oserror *plot_dottedendonly(int32_t x2, int32_t y2,
 _kernel_oserror *plot_dottednoends(int32_t x2, int32_t y2,
                                   int32_t x1, int32_t y1,
                                   int32_t x0, int32_t y0,
-                                  CoreGlobalWorkspace *core_ws) {
+                                  CoreWS *core_ws) {
     plot_nostart(&x1, &y1, x2, y2);
     plot_noend(&x2, &y2, x1, y1);
     return plot_dottedbothends(x2, y2, x1, y1, x0, y0, core_ws);
@@ -699,7 +699,7 @@ _kernel_oserror *plot_dottednoends(int32_t x2, int32_t y2,
 _kernel_oserror *plot_dotted(int32_t x2, int32_t y2,
                             int32_t x1, int32_t y1,
                             int32_t x0, int32_t y0,
-                            CoreGlobalWorkspace *core_ws) {
+                            CoreWS *core_ws) {
     return plot_dottedbothends(x2, y2, x1, y1, x0, y0, core_ws);
 }
 #endif
@@ -707,7 +707,7 @@ _kernel_oserror *plot_dotted(int32_t x2, int32_t y2,
 _kernel_oserror *plot_strokecircle(int32_t x2, int32_t y2,
                                   int32_t x1, int32_t y1,
                                   int32_t x0, int32_t y0,
-                                  CoreGlobalWorkspace *core_ws) {
+                                  CoreWS *core_ws) {
     (void)x0;
     (void)y0;
     if (!core_ws || !core_ws->currentws) {
@@ -721,7 +721,7 @@ _kernel_oserror *plot_strokecircle(int32_t x2, int32_t y2,
 _kernel_oserror *plot_fillcircle(int32_t x2, int32_t y2,
                                 int32_t x1, int32_t y1,
                                 int32_t x0, int32_t y0,
-                                CoreGlobalWorkspace *core_ws) {
+                                CoreWS *core_ws) {
     (void)x0;
     (void)y0;
     if (!core_ws || !core_ws->currentws) {
@@ -735,7 +735,7 @@ _kernel_oserror *plot_fillcircle(int32_t x2, int32_t y2,
 _kernel_oserror *plot_strokearc(int32_t x2, int32_t y2,
                                int32_t x1, int32_t y1,
                                int32_t x0, int32_t y0,
-                               CoreGlobalWorkspace *core_ws) {
+                               CoreWS *core_ws) {
     if (!core_ws || !core_ws->currentws) {
         return NULL;
     }
@@ -748,7 +748,7 @@ _kernel_oserror *plot_strokearc(int32_t x2, int32_t y2,
 _kernel_oserror *plot_fillchord(int32_t x2, int32_t y2,
                                int32_t x1, int32_t y1,
                                int32_t x0, int32_t y0,
-                               CoreGlobalWorkspace *core_ws) {
+                               CoreWS *core_ws) {
     if (!core_ws || !core_ws->currentws) {
         return NULL;
     }
@@ -762,7 +762,7 @@ _kernel_oserror *plot_fillchord(int32_t x2, int32_t y2,
 _kernel_oserror *plot_fillsector(int32_t x2, int32_t y2,
                                 int32_t x1, int32_t y1,
                                 int32_t x0, int32_t y0,
-                                CoreGlobalWorkspace *core_ws) {
+                                CoreWS *core_ws) {
     JobWS *job_ws = (JobWS *)core_ws->currentws;
     int32_t *end = plot_generate_arc_path(job_ws, x2, y2, x1, y1, x0, y0);
     *end++ = 8;
@@ -776,7 +776,7 @@ _kernel_oserror *plot_fillsector(int32_t x2, int32_t y2,
 _kernel_oserror *plot_strokeellipse(int32_t x2, int32_t y2,
                                   int32_t x1, int32_t y1,
                                   int32_t x0, int32_t y0,
-                                  CoreGlobalWorkspace *core_ws) {
+                                  CoreWS *core_ws) {
     JobWS *job_ws = (JobWS *)core_ws->currentws;
     const int32_t *path = plot_generate_ellipse_path(job_ws, x2, y2, x1, y1, x0, y0);
     return plot_strokeit(path, job_ws, core_ws);
@@ -785,7 +785,7 @@ _kernel_oserror *plot_strokeellipse(int32_t x2, int32_t y2,
 _kernel_oserror *plot_fillellipse(int32_t x2, int32_t y2,
                                  int32_t x1, int32_t y1,
                                  int32_t x0, int32_t y0,
-                                 CoreGlobalWorkspace *core_ws) {
+                                 CoreWS *core_ws) {
     JobWS *job_ws = (JobWS *)core_ws->currentws;
     const int32_t *path = plot_generate_ellipse_path(job_ws, x2, y2, x1, y1, x0, y0);
     return plot_fillit(path, job_ws, core_ws);
@@ -794,7 +794,7 @@ _kernel_oserror *plot_fillellipse(int32_t x2, int32_t y2,
 _kernel_oserror *plot_parallelogram(int32_t x2, int32_t y2,
                                    int32_t x1, int32_t y1,
                                    int32_t x0, int32_t y0,
-                                   CoreGlobalWorkspace *core_ws) {
+                                   CoreWS *core_ws) {
     JobWS *job_ws = (JobWS *)core_ws->currentws;
     int32_t *path = plot_path_words(job_ws);
 
@@ -828,7 +828,7 @@ _kernel_oserror *plot_parallelogram(int32_t x2, int32_t y2,
 _kernel_oserror *plot_rectangle(int32_t x2, int32_t y2,
                                int32_t x1, int32_t y1,
                                int32_t x0, int32_t y0,
-                               CoreGlobalWorkspace *core_ws) {
+                               CoreWS *core_ws) {
     (void)x0;
     (void)y0;
     JobWS *job_ws = (JobWS *)core_ws->currentws;
@@ -859,7 +859,7 @@ _kernel_oserror *plot_rectangle(int32_t x2, int32_t y2,
 _kernel_oserror *plot_triangle(int32_t x2, int32_t y2,
                               int32_t x1, int32_t y1,
                               int32_t x0, int32_t y0,
-                              CoreGlobalWorkspace *core_ws) {
+                              CoreWS *core_ws) {
     JobWS *job_ws = (JobWS *)core_ws->currentws;
     int32_t *path = plot_path_words(job_ws);
 
@@ -887,7 +887,7 @@ _kernel_oserror *plot_triangle(int32_t x2, int32_t y2,
 _kernel_oserror *plot_point(int32_t x2, int32_t y2,
                            int32_t x1, int32_t y1,
                            int32_t x0, int32_t y0,
-                           CoreGlobalWorkspace *core_ws) {
+                           CoreWS *core_ws) {
     (void)x0;
     (void)y0;
     x2 -= 1;
@@ -897,7 +897,7 @@ _kernel_oserror *plot_point(int32_t x2, int32_t y2,
     return plot_rectangle(x1, y1, x2, y2, 0, 0, core_ws);
 }
 
-_kernel_oserror *plot_fillclipbox(CoreGlobalWorkspace *core_ws) {
+_kernel_oserror *plot_fillclipbox(CoreWS *core_ws) {
     CoreJobWS *core_job_ws = core_ws->currentws;
     if ((core_job_ws->disabled & disabled_nullclip) != 0u) {
         return NULL;

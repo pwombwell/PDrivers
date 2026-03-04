@@ -17,7 +17,7 @@ extern const uint32_t SpriteReason_DeleteSprite;
 
 /* ---- VDU helpers ---- */
 
-_kernel_oserror *vdu_char(CoreGlobalWorkspace *core_ws, uint8_t ch) {
+_kernel_oserror *vdu_char(CoreWS *core_ws, uint8_t ch) {
     uint8_t saved = core_ws->passthrough;
     core_ws->passthrough = (uint8_t)(saved | passthrough_wrch);
     _kernel_oserror *err = XOS_WriteC((uint32_t)ch);
@@ -25,7 +25,7 @@ _kernel_oserror *vdu_char(CoreGlobalWorkspace *core_ws, uint8_t ch) {
     return err;
 }
 
-_kernel_oserror *vdu_stringN(CoreGlobalWorkspace *core_ws,
+_kernel_oserror *vdu_stringN(CoreWS *core_ws,
                             const uint8_t *data,
                             uint32_t len) {
     uint8_t saved = core_ws->passthrough;
@@ -35,7 +35,7 @@ _kernel_oserror *vdu_stringN(CoreGlobalWorkspace *core_ws,
     return err;
 }
 
-_kernel_oserror *vdu_pair(CoreGlobalWorkspace *core_ws, uint32_t value) {
+_kernel_oserror *vdu_pair(CoreWS *core_ws, uint32_t value) {
     _kernel_oserror *err = vdu_char(core_ws, (uint8_t)(value & 0xFFu));
     if (err) {
         return err;
@@ -43,7 +43,7 @@ _kernel_oserror *vdu_pair(CoreGlobalWorkspace *core_ws, uint32_t value) {
     return vdu_char(core_ws, (uint8_t)((value >> 8) & 0xFFu));
 }
 
-_kernel_oserror *vdu_counted_string(CoreGlobalWorkspace *core_ws,
+_kernel_oserror *vdu_counted_string(CoreWS *core_ws,
                                    const uint8_t *data) {
     if (!data) {
         return NULL;
@@ -94,7 +94,7 @@ static _kernel_oserror *call_pdumper_entry(PDumperRecord *pdumper,
     return entry(pdumper->workspace, reason, call);
 }
 
-_kernel_oserror *CallPDumper(CoreGlobalWorkspace *core_ws,
+_kernel_oserror *CallPDumper(CoreWS *core_ws,
                             uint32_t reason,
                             PDumperCall *call) {
     if (!core_ws) {
@@ -154,7 +154,7 @@ _kernel_oserror *CallPDumper(CoreGlobalWorkspace *core_ws,
 }
 
 _kernel_oserror *CallPDumperForJob(JobWS *job_ws,
-                                  CoreGlobalWorkspace *core_ws,
+                                  CoreWS *core_ws,
                                   uint32_t reason,
                                   PDumperCall *call) {
     if (!job_ws || !core_ws) {
@@ -214,7 +214,7 @@ _kernel_oserror *CallPDumperForJob(JobWS *job_ws,
 
 /* ---- Sprite helpers ---- */
 
-_kernel_oserror *pass_spriteop(CoreGlobalWorkspace *core_ws,
+_kernel_oserror *pass_spriteop(CoreWS *core_ws,
                               uint32_t *r0,
                               uint32_t *r1,
                               uint32_t *r2,
@@ -239,7 +239,7 @@ _kernel_oserror *pass_spriteop(CoreGlobalWorkspace *core_ws,
 }
 
 _kernel_oserror *myspriteop(JobWS *job_ws,
-                           CoreGlobalWorkspace *core_ws,
+                           CoreWS *core_ws,
                            uint32_t *r0,
                            uint32_t *r1,
                            uint32_t *r2,
@@ -262,7 +262,7 @@ _kernel_oserror *myspriteop(JobWS *job_ws,
 }
 
 _kernel_oserror *redirect_output(JobWS *job_ws,
-                                CoreGlobalWorkspace *core_ws) {
+                                CoreWS *core_ws) {
     uint32_t r0 = 0;
     uint32_t r1 = (uint32_t)job_ws->job_spritearea;
     uint32_t r2 = job_ws->job_currentbuffer;
@@ -319,7 +319,7 @@ _kernel_oserror *redirect_output(JobWS *job_ws,
 }
 
 _kernel_oserror *restore_output_state(JobWS *job_ws,
-                                     CoreGlobalWorkspace *core_ws) {
+                                     CoreWS *core_ws) {
     uint32_t r0 = job_ws->job_savedVDUstate[0];
     uint32_t r1 = job_ws->job_savedVDUstate[1];
     uint32_t r2 = job_ws->job_savedVDUstate[2];
@@ -490,7 +490,7 @@ uint32_t BigSquareRoot(uint32_t hi, uint32_t lo) {
 /* ---- Rotation helpers ---- */
 
 _kernel_oserror *copysprite_withrotate(JobWS *job_ws,
-                                      CoreGlobalWorkspace *core_ws,
+                                      CoreWS *core_ws,
                                       uint32_t sprite_ptr,
                                       int32_t rotation) {
     (void)job_ws;

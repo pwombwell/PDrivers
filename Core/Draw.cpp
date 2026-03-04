@@ -15,7 +15,7 @@
 extern const _kernel_oserror ErrorBlock_PrintCantDrawPlot;
 extern const _kernel_oserror ErrorBlock_PrintCantThisFill;
 
-static _kernel_oserror *intdraw_return(CoreGlobalWorkspace *core_ws,
+static _kernel_oserror *intdraw_return(CoreWS *core_ws,
                                       _kernel_oserror *err) {
     _kernel_oserror *escape_err = disableandcheckescapes(core_ws);
     if (escape_err) {
@@ -27,7 +27,7 @@ static _kernel_oserror *intdraw_return(CoreGlobalWorkspace *core_ws,
     return err;
 }
 
-static _kernel_oserror *intdraw_processpath(CoreGlobalWorkspace *core_ws,
+static _kernel_oserror *intdraw_processpath(CoreWS *core_ws,
                                            DrawRegs *regs,
                                            int *pass_on) {
     /* Hand off to Draw if it isn't meant to produce screen output. */
@@ -55,7 +55,7 @@ static _kernel_oserror *intdraw_processpath(CoreGlobalWorkspace *core_ws,
     return err;
 }
 
-static _kernel_oserror *intdraw_fill(CoreGlobalWorkspace *core_ws,
+static _kernel_oserror *intdraw_fill(CoreWS *core_ws,
                                     DrawRegs *regs) {
     CoreJobWS *core_job_ws = core_ws->currentws;
     _kernel_oserror *err;
@@ -139,7 +139,7 @@ cleanup:
     return err;
 }
 
-static _kernel_oserror *intdraw_stroke(CoreGlobalWorkspace *core_ws,
+static _kernel_oserror *intdraw_stroke(CoreWS *core_ws,
                                       DrawRegs *regs) {
     CoreJobWS *core_job_ws = core_ws->currentws;
     _kernel_oserror *err = checkpersistenterror(core_ws);
@@ -260,7 +260,7 @@ cleanup:
 /*
  * The DrawV interception routine.
  */
-_kernel_oserror *interceptdraw(CoreGlobalWorkspace *core_ws,
+_kernel_oserror *interceptdraw(CoreWS *core_ws,
                               DrawRegs *regs,
                               int *pass_on) {
     if (pass_on) {

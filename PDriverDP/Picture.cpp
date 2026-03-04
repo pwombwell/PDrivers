@@ -8,14 +8,14 @@
 /* Error block from assembler. */
 extern const _kernel_oserror ErrorBlock_PrintNoIncludedFiles;
 
-extern CoreGlobalWorkspace *g_pdriverdp_core_ws;
+extern CoreWS *g_pdriverdp_core_ws;
 
 _kernel_oserror *picture_insert(int32_t handle,
                                const uint8_t *path,
                                int32_t bl_x, int32_t bl_y,
                                int32_t br_x, int32_t br_y,
                                int32_t tl_x, int32_t tl_y,
-                               CoreGlobalWorkspace *core_ws) {
+                               CoreWS *core_ws) {
     (void)handle;
     (void)path;
     (void)bl_x;

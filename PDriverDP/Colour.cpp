@@ -105,7 +105,7 @@ static const uint8_t eightbyeightECFbytes[] = {
 };
 
 uint32_t colour_rgbto256colpixval(uint32_t bbGGRR00,
-                                  CoreGlobalWorkspace *core_ws) {
+                                  CoreWS *core_ws) {
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *job_ws = (JobWS *)core_job_ws;
     PDumperCall call = {0};
@@ -123,7 +123,7 @@ uint32_t colour_rgbto256colpixval(uint32_t bbGGRR00,
     return call.r3;
 }
 
-uint8_t colour_rgbtopixval(CoreGlobalWorkspace *core_ws,
+uint8_t colour_rgbtopixval(CoreWS *core_ws,
                            uint32_t bbGGRR00) {
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *job_ws = (JobWS *)core_job_ws;
@@ -141,7 +141,7 @@ uint8_t colour_rgbtopixval(CoreGlobalWorkspace *core_ws,
     return (uint8_t)(colour_rgbto256colpixval(bbGGRR00, core_ws) & 0xFFu);
 }
 
-void colour_rgbtopixvalwide(CoreGlobalWorkspace *core_ws,
+void colour_rgbtopixvalwide(CoreWS *core_ws,
                             uint32_t bbGGRR00,
                             uint32_t *value_out,
                             uint32_t *bytes_out) {
@@ -186,7 +186,7 @@ void colour_rgbtopixvalwide(CoreGlobalWorkspace *core_ws,
 }
 
 _kernel_oserror *colour_setrealrgb(int32_t handle,
-                                  CoreGlobalWorkspace *core_ws,
+                                  CoreWS *core_ws,
                                   uint32_t bbGGRR00) {
     (void)handle;
     CoreJobWS *core_job_ws = core_ws->currentws;

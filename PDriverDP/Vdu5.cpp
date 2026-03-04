@@ -13,7 +13,7 @@ _kernel_oserror *vdu5_char(int32_t handle,
                           uint8_t ch,
                           int32_t x,
                           int32_t y,
-                          CoreGlobalWorkspace *core_ws) {
+                          CoreWS *core_ws) {
     (void)handle;
     CoreJobWS *core_job_ws = core_ws->currentws;
     if (core_job_ws->disabled & disabled_nullclip) {
@@ -85,7 +85,7 @@ _kernel_oserror *vdu5_char(int32_t handle,
 _kernel_oserror *vdu5_delete(int32_t handle,
                             int32_t x,
                             int32_t y,
-                            CoreGlobalWorkspace *core_ws) {
+                            CoreWS *core_ws) {
     _kernel_oserror *err = vdu5_char(handle, (uint8_t)' ', x, y, core_ws);
     if (err) {
         return err;
@@ -99,13 +99,13 @@ _kernel_oserror *vdu5_delete(int32_t handle,
 }
 
 _kernel_oserror *vdu5_flush(int32_t handle,
-                           CoreGlobalWorkspace *core_ws) {
+                           CoreWS *core_ws) {
     (void)handle;
     (void)core_ws;
     return NULL;
 }
 
-void vdu5_changed(CoreGlobalWorkspace *core_ws, uint32_t code) {
+void vdu5_changed(CoreWS *core_ws, uint32_t code) {
     (void)core_ws;
     (void)code;
 }

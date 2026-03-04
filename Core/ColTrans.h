@@ -3,7 +3,7 @@
 
 #include <new.h>
 
-class CoreGlobalWorkspace;
+class CoreWS;
 
 /* Constants from Hdr:ColourTrans. */
 #define CTransMiscOp_SetWeights 0u
@@ -23,7 +23,7 @@ class CoreGlobalWorkspace;
 /* ColourV interception handler.
  * pass_on is set non-zero if the call should be passed to the previous owner.
  */
-_kernel_oserror *interceptcolour(CoreGlobalWorkspace *core_ws,
+_kernel_oserror *interceptcolour(CoreWS *core_ws,
                                 int* regs,
                                 int *pass_on);
 

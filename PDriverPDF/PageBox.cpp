@@ -145,7 +145,7 @@ static void pagebox_mergepointintopagebbox(int32_t x,
 _kernel_oserror *pagebox_setup(int32_t copies,
                               uint32_t page_sequence,
                               const char *page_number,
-                              CoreGlobalWorkspace *core_ws) {
+                              CoreWS *core_ws) {
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
     PDriverPDFGlobalWorkspace *ps_ws = (PDriverPDFGlobalWorkspace *)core_ws;
@@ -209,7 +209,7 @@ _kernel_oserror *pagebox_nextbox(int32_t copies_in,
                                 int32_t *bottom_out,
                                 int32_t *right_out,
                                 int32_t *top_out,
-                                CoreGlobalWorkspace *core_ws) {
+                                CoreWS *core_ws) {
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
     PDriverPDFGlobalWorkspace *ps_ws = (PDriverPDFGlobalWorkspace *)core_ws;
@@ -284,7 +284,7 @@ _kernel_oserror *pagebox_nextbox(int32_t copies_in,
     return NULL;
 }
 
-_kernel_oserror *pagebox_setmaxbox(CoreGlobalWorkspace *core_ws) {
+_kernel_oserror *pagebox_setmaxbox(CoreWS *core_ws) {
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
     PDriverPDFGlobalWorkspace *ps_ws = (PDriverPDFGlobalWorkspace *)core_ws;
@@ -371,7 +371,7 @@ _kernel_oserror *pagebox_setmaxbox(CoreGlobalWorkspace *core_ws) {
     return NULL;
 }
 
-_kernel_oserror *pagebox_cleartobg(CoreGlobalWorkspace *core_ws) {
+_kernel_oserror *pagebox_cleartobg(CoreWS *core_ws) {
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
     PDriverPDFGlobalWorkspace *ps_ws = (PDriverPDFGlobalWorkspace *)core_ws;
@@ -393,7 +393,7 @@ _kernel_oserror *pagebox_setnewbox(int32_t left,
                                   int32_t bottom,
                                   int32_t right,
                                   int32_t top,
-                                  CoreGlobalWorkspace *core_ws) {
+                                  CoreWS *core_ws) {
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
     PDriverPDFGlobalWorkspace *ps_ws = (PDriverPDFGlobalWorkspace *)core_ws;

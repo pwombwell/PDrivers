@@ -14,7 +14,7 @@ extern const uint32_t ErrorNumber_MessageTrans_TokenNotFound;
 
 static const char* kMessagesName = "Resources:$.Resources.PDrivers.Messages";
 
-_kernel_oserror *OpenMessages(CoreGlobalWorkspace *core_ws)
+_kernel_oserror *OpenMessages(CoreWS *core_ws)
 {
     _kernel_oserror *err;
     SharedMessages *shared = core_ws->SharedMessages;
@@ -56,7 +56,7 @@ _kernel_oserror *OpenMessages(CoreGlobalWorkspace *core_ws)
     return NULL;
 }
 
-void CloseMessages(CoreGlobalWorkspace *core_ws) {
+void CloseMessages(CoreWS *core_ws) {
     if (!core_ws) {
         return;
     }
@@ -82,7 +82,7 @@ void CloseMessages(CoreGlobalWorkspace *core_ws) {
 #endif
 }
 
-_kernel_oserror *LookupError(CoreGlobalWorkspace *core_ws,
+_kernel_oserror *LookupError(CoreWS *core_ws,
                             const _kernel_oserror *err_block,
                             const char *param0) {
     if (!core_ws || !err_block) {
@@ -132,12 +132,12 @@ _kernel_oserror *LookupError(CoreGlobalWorkspace *core_ws,
     return result;
 }
 
-_kernel_oserror *LookupSingle(CoreGlobalWorkspace *core_ws,
+_kernel_oserror *LookupSingle(CoreWS *core_ws,
                              const _kernel_oserror *err_block) {
     return LookupError(core_ws, err_block, NULL);
 }
 
-_kernel_oserror *LookupToken(CoreGlobalWorkspace *core_ws,
+_kernel_oserror *LookupToken(CoreWS *core_ws,
                             const char *token,
                             const char **token_out,
                             uint32_t *len_out) {
@@ -190,7 +190,7 @@ _kernel_oserror *LookupToken(CoreGlobalWorkspace *core_ws,
     return err;
 }
 
-void ServiceMessages(CoreGlobalWorkspace *core_ws,
+void ServiceMessages(CoreWS *core_ws,
                      uint32_t *r1,
                      uint32_t *r3) {
     if (!core_ws || !r1 || !r3) {

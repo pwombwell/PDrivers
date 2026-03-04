@@ -14,7 +14,7 @@
 extern const _kernel_oserror ErrorBlock_PrintCantThisFontPaint;
 
 /* Intercept helper from assembler (R3 holds intercept flags). */
-extern _kernel_oserror *changeintercept(CoreGlobalWorkspace *core_ws, uint32_t intercept);
+extern _kernel_oserror *changeintercept(CoreWS *core_ws, uint32_t intercept);
 
 enum {
     FontReason_LoseFont = 0x02u,
@@ -203,7 +203,7 @@ static int field_is_utf8(const char *field) {
     return 1;
 }
 
-static _kernel_oserror *font_encoding_utf8(CoreGlobalWorkspace *core_ws,
+static _kernel_oserror *font_encoding_utf8(CoreWS *core_ws,
                                           uint32_t font_handle,
                                           int *is_utf8_out) {
     if (is_utf8_out) {
@@ -229,7 +229,7 @@ static _kernel_oserror *font_encoding_utf8(CoreGlobalWorkspace *core_ws,
     return NULL;
 }
 
-static _kernel_oserror *readnextchar(CoreGlobalWorkspace *core_ws,
+static _kernel_oserror *readnextchar(CoreWS *core_ws,
                                     uint32_t font_handle,
                                     const uint8_t **ptr_in_out,
                                     uint32_t flags,
@@ -379,7 +379,7 @@ static _kernel_oserror *readnextchar(CoreGlobalWorkspace *core_ws,
 static _kernel_oserror *fontswi_setcolours(int32_t bg,
                                           int32_t fg,
                                           int32_t offset,
-                                          CoreGlobalWorkspace *core_ws)
+                                          CoreWS *core_ws)
 {
     CoreJobWS *core_job_ws = core_ws->currentws;
     _kernel_oserror *err = NULL;
@@ -520,7 +520,7 @@ static _kernel_oserror *fontswi_setpalette(int32_t bg_index,
                                            int32_t offset,
                                            uint32_t bg_rgb,
                                            uint32_t fg_rgb,
-                                           CoreGlobalWorkspace *core_ws)
+                                           CoreWS *core_ws)
 {
     CoreJobWS *core_job_ws = core_ws->currentws;
     _kernel_oserror *err = NULL;
@@ -584,7 +584,7 @@ static _kernel_oserror *fontswi_setpalette(int32_t bg_index,
     return NULL;
 }
 
-static _kernel_oserror *fontswi_setfontcolours(CoreGlobalWorkspace *core_ws,
+static _kernel_oserror *fontswi_setfontcolours(CoreWS *core_ws,
                                               int32_t bg,
                                               int32_t fg,
                                               int32_t offset) {
@@ -620,7 +620,7 @@ static _kernel_oserror *fontswi_setfontcolours(CoreGlobalWorkspace *core_ws,
     return err;
 }
 
-static _kernel_oserror *fontswi_setpalette_swi(CoreGlobalWorkspace *core_ws,
+static _kernel_oserror *fontswi_setpalette_swi(CoreWS *core_ws,
                                               int32_t bg_index,
                                               int32_t fg_index,
                                               int32_t offset,
@@ -651,7 +651,7 @@ static _kernel_oserror *fontswi_setpalette_swi(CoreGlobalWorkspace *core_ws,
     return err;
 }
 
-static _kernel_oserror *fontswi_losefont(FontHandle font, CoreGlobalWorkspace *core_ws)
+static _kernel_oserror *fontswi_losefont(FontHandle font, CoreWS *core_ws)
 {
     CoreJobWS *saved_ws = core_ws->currentws;
     uint32_t saved_handle = core_ws->currenthandle;
@@ -674,7 +674,7 @@ static _kernel_oserror *fontswi_losefont(FontHandle font, CoreGlobalWorkspace *c
     return NULL;
 }
 
-static _kernel_oserror *fontswi_paint_nextposition(CoreGlobalWorkspace *core_ws,
+static _kernel_oserror *fontswi_paint_nextposition(CoreWS *core_ws,
                                                   const uint8_t *chunk,
                                                   uint32_t length) {
     uint32_t handle = core_ws->fontpaint_font;
@@ -711,7 +711,7 @@ static _kernel_oserror *fontswi_paint_nextposition(CoreGlobalWorkspace *core_ws,
     return NULL;
 }
 
-static _kernel_oserror *fontswi_paint_printable(CoreGlobalWorkspace *core_ws,
+static _kernel_oserror *fontswi_paint_printable(CoreWS *core_ws,
                                                const uint8_t **ptr_in_out,
                                                const uint8_t *string_end,
                                                uint32_t pass) {
@@ -798,7 +798,7 @@ static _kernel_oserror *fontswi_paint_printable(CoreGlobalWorkspace *core_ws,
     return NULL;
 }
 
-static _kernel_oserror *fontswi_paint(_kernel_swi_regs *regs, CoreGlobalWorkspace *core_ws)
+static _kernel_oserror *fontswi_paint(_kernel_swi_regs *regs, CoreWS *core_ws)
 {
     CoreJobWS *core_job_ws = core_ws->currentws;
     _kernel_oserror *err = checkpersistenterror(core_ws);
@@ -1212,7 +1212,7 @@ fontswi_paint_cleanup:
 }
 
 _kernel_oserror *PDriver_FontSWI(_kernel_swi_regs *regs, void *pw) {
-    CoreGlobalWorkspace *core_ws = (CoreGlobalWorkspace *)pw;
+    CoreWS *core_ws = (CoreWS *)pw;
     if (!core_ws || !regs) {
         return NULL;
     }

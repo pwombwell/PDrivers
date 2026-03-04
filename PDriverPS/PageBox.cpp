@@ -17,7 +17,7 @@ extern const uint32_t OSFind_ReadFile;
 extern const uint32_t PDriverMiscOp_PS_Font;
 
 _kernel_oserror *pdriver_escape_error(void);
-_kernel_oserror *pagebox_generateprologue(CoreGlobalWorkspace *core_ws);
+_kernel_oserror *pagebox_generateprologue(CoreWS *core_ws);
 
 /* Page control and box generation routines for the PostScript printer driver. */
 
@@ -102,7 +102,7 @@ static void pagebox_mergepointintopagebbox(int32_t x,
     }
 }
 
-static _kernel_oserror *pagebox_generateprologue_newstyle(CoreGlobalWorkspace *core_ws) {
+static _kernel_oserror *pagebox_generateprologue_newstyle(CoreWS *core_ws) {
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
     PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
@@ -168,7 +168,7 @@ static _kernel_oserror *pagebox_generateprologue_newstyle(CoreGlobalWorkspace *c
 _kernel_oserror *pagebox_setup(int32_t copies,
                               uint32_t page_sequence,
                               const char *page_number,
-                              CoreGlobalWorkspace *core_ws) {
+                              CoreWS *core_ws) {
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
     PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
@@ -338,7 +338,7 @@ _kernel_oserror *pagebox_nextbox(int32_t copies_in,
                                 int32_t *bottom_out,
                                 int32_t *right_out,
                                 int32_t *top_out,
-                                CoreGlobalWorkspace *core_ws) {
+                                CoreWS *core_ws) {
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
     PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
@@ -479,7 +479,7 @@ _kernel_oserror *pagebox_nextbox(int32_t copies_in,
     return NULL;
 }
 
-_kernel_oserror *pagebox_setmaxbox(CoreGlobalWorkspace *core_ws) {
+_kernel_oserror *pagebox_setmaxbox(CoreWS *core_ws) {
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
     PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
@@ -508,7 +508,7 @@ _kernel_oserror *pagebox_setmaxbox(CoreGlobalWorkspace *core_ws) {
     return NULL;
 }
 
-_kernel_oserror *pagebox_cleartobg(CoreGlobalWorkspace *core_ws) {
+_kernel_oserror *pagebox_cleartobg(CoreWS *core_ws) {
     CoreJobWS *core_job_ws = core_ws->currentws;
     PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
 #if PSDebugPageBox
@@ -536,7 +536,7 @@ _kernel_oserror *pagebox_setnewbox(int32_t left,
                                   int32_t bottom,
                                   int32_t right,
                                   int32_t top,
-                                  CoreGlobalWorkspace *core_ws) {
+                                  CoreWS *core_ws) {
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
     PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
@@ -568,7 +568,7 @@ _kernel_oserror *pagebox_setnewbox(int32_t left,
     return output_immstring("Cp\n", ps_ws);
 }
 
-_kernel_oserror *pagebox_generateprologue(CoreGlobalWorkspace *core_ws) {
+_kernel_oserror *pagebox_generateprologue(CoreWS *core_ws) {
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
     PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
@@ -705,7 +705,7 @@ const char psfeed_filename[] = "<PDriver$PSFeed>";
 const char pspaper_filename[] = "<PDriver$PSPaper>";
 
 _kernel_oserror *pagebox_insertfile(const char *filename,
-                                   CoreGlobalWorkspace *core_ws) {
+                                   CoreWS *core_ws) {
     PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
     _kernel_oserror *err = NULL;
 

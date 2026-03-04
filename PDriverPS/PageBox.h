@@ -12,6 +12,6 @@ extern const char psfeed_filename[];
 extern const char pspaper_filename[];
 
 _kernel_oserror *pagebox_insertfile(const char *filename,
-                                   CoreGlobalWorkspace *core_ws);
+                                   CoreWS *core_ws);
 
 #endif

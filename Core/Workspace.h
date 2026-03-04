@@ -9,7 +9,7 @@
 struct CoreJobWS;
 struct UserRectangle;
 
-class CoreGlobalWorkspace {
+class CoreWS {
 public:
     /* current print job handle/workspace and list head */
     FileHandle currenthandle;

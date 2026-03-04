@@ -37,10 +37,10 @@ extern const _kernel_oserror ErrorBlock_PrintNoCurrentSprite;
 #endif
 
 /* Helpers from other core modules. */
-extern void broadcast_vdu5_changed(CoreGlobalWorkspace *core_ws, uint32_t code);
+extern void broadcast_vdu5_changed(CoreWS *core_ws, uint32_t code);
 
 typedef struct WrchContext {
-    CoreGlobalWorkspace *core_ws;
+    CoreWS *core_ws;
     CoreJobWS *core_job_ws;
     int32_t handle;
 } WrchContext;
@@ -48,7 +48,7 @@ typedef struct WrchContext {
 typedef _kernel_oserror *(*PlotFn)(int32_t x2, int32_t y2,
                                   int32_t x1, int32_t y1,
                                   int32_t x0, int32_t y0,
-                                  CoreGlobalWorkspace *core_ws);
+                                  CoreWS *core_ws);
 
 typedef struct PlotDispatch {
     PlotFn fn;
@@ -499,7 +499,7 @@ static _kernel_oserror *wrch_setclipbox(WrchContext *ctx) {
 static _kernel_oserror *wrch_plot_fontcall_dispatch(int32_t x2, int32_t y2,
                                                    int32_t x1, int32_t y1,
                                                    int32_t x0, int32_t y0,
-                                                   CoreGlobalWorkspace *core_ws) {
+                                                   CoreWS *core_ws) {
     (void)x2;
     (void)y2;
     (void)x1;
@@ -517,7 +517,7 @@ static _kernel_oserror *wrch_plot_fontcall_dispatch(int32_t x2, int32_t y2,
 static _kernel_oserror *wrch_plot_spritecall_dispatch(int32_t x2, int32_t y2,
                                                      int32_t x1, int32_t y1,
                                                      int32_t x0, int32_t y0,
-                                                     CoreGlobalWorkspace *core_ws) {
+                                                     CoreWS *core_ws) {
     (void)x2;
     (void)y2;
     (void)x1;
@@ -561,7 +561,7 @@ static _kernel_oserror *wrch_plot_spritecall_dispatch(int32_t x2, int32_t y2,
 }
 #endif
 
-static _kernel_oserror *wrch_plot_dispatch_error(CoreGlobalWorkspace *core_ws,
+static _kernel_oserror *wrch_plot_dispatch_error(CoreWS *core_ws,
                                                 const _kernel_oserror *err_block) {
     return LookupSingle(core_ws, err_block);
 }
@@ -813,7 +813,7 @@ static _kernel_oserror *wrch_controlsequence(WrchContext *ctx,
     }
 }
 
-_kernel_oserror *wrch_defaultbox(CoreGlobalWorkspace *core_ws) {
+_kernel_oserror *wrch_defaultbox(CoreWS *core_ws) {
     WrchContext ctx;
     ctx.core_ws = core_ws;
     ctx.core_job_ws = core_ws->currentws;
@@ -850,7 +850,7 @@ _kernel_oserror *wrch_defaultbox(CoreGlobalWorkspace *core_ws) {
     return pagebox_setmaxbox(ctx.core_ws);
 }
 
-_kernel_oserror *wrch_selectsprite(CoreGlobalWorkspace *core_ws,
+_kernel_oserror *wrch_selectsprite(CoreWS *core_ws,
                                   const void *sprite_area,
                                   const void *sprite_name) {
     (void)sprite_area;
@@ -864,7 +864,7 @@ _kernel_oserror *wrch_selectsprite(CoreGlobalWorkspace *core_ws,
 #endif
 }
 
-_kernel_oserror *interceptwrch(CoreGlobalWorkspace *core_ws, uint8_t ch) {
+_kernel_oserror *interceptwrch(CoreWS *core_ws, uint8_t ch) {
     /* Is this VDU output we're not interested in? */
     if ((core_ws->passthrough & passthrough_wrch) != 0u) {
         return NULL;

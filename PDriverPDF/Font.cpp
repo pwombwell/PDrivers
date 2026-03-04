@@ -24,7 +24,7 @@ extern const uint32_t PDriverMiscOp_PS_Font;
 extern const uint32_t PDriverMiscOp_PS_DF;
 
 /* Transitional overloads while migrating backend entry points to workspace-last. */
-_kernel_oserror *font_restorecolours(int32_t handle, CoreGlobalWorkspace *core_ws);
+_kernel_oserror *font_restorecolours(int32_t handle, CoreWS *core_ws);
 
 
 static const char defaultfont[] = "Courier";
@@ -433,7 +433,7 @@ static _kernel_oserror *font_draw_underline(uint32_t flags,
                                            int32_t end_y,
                                            int32_t ulpos_signed,
                                            int32_t ulthick,
-                                        CoreGlobalWorkspace *core_ws,
+                                        CoreWS *core_ws,
                                            JobWS *ps_job_ws,
                                            PDriverPDFGlobalWorkspace *ps_ws) {
     if (ulthick == 0) {
@@ -670,7 +670,7 @@ static uint32_t font_getbgrgb(const CoreJobWS *core_job_ws,
 static _kernel_oserror *font_dorubout(uint32_t bbGGRR00,
                                     int32_t left,
                                     int32_t right,
-                                CoreGlobalWorkspace *core_ws)
+                                CoreWS *core_ws)
 {
     int32_t box_left = core_ws->fontpaint_ruboutbox[0];
     int32_t box_bottom = core_ws->fontpaint_ruboutbox[1];
@@ -765,7 +765,7 @@ static void invalidate_fontstack(FontHandle font,
 _kernel_oserror *font_declare(const char *name,
                              uint32_t flags,
                              int32_t handle,
-                             CoreGlobalWorkspace *core_ws) {
+                             CoreWS *core_ws) {
 #if PDF_FONT_STUB
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
@@ -890,7 +890,7 @@ _kernel_oserror *font_declare(const char *name,
 
 /* Invalidate any references to the font handle in the font stack. */
 _kernel_oserror *font_losefont(FontHandle font,
-                              CoreGlobalWorkspace *core_ws) {
+                              CoreWS *core_ws) {
 #if PDF_FONT_STUB
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
@@ -917,7 +917,7 @@ _kernel_oserror *font_losefont(FontHandle font,
 #endif
 }
 
-void font_fontslost(CoreGlobalWorkspace *core_ws) {
+void font_fontslost(CoreWS *core_ws) {
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
 
@@ -930,7 +930,7 @@ void font_fontslost(CoreGlobalWorkspace *core_ws) {
 /* The string initialisation routine. */
 _kernel_oserror *font_stringstart(uint32_t *max_chars_minus1,
                                  uint32_t *passes,
-                                CoreGlobalWorkspace *core_ws) {
+                                CoreWS *core_ws) {
 #if PDF_FONT_STUB
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
@@ -1007,7 +1007,7 @@ _kernel_oserror *font_stringstart(uint32_t *max_chars_minus1,
 }
 
 /* The string finalisation routine. */
-_kernel_oserror *font_stringend(CoreGlobalWorkspace *core_ws) {
+_kernel_oserror *font_stringend(CoreWS *core_ws) {
 #if PDF_FONT_STUB
     (void)core_ws;
     return NULL;
@@ -1039,7 +1039,7 @@ _kernel_oserror *font_stringend(CoreGlobalWorkspace *core_ws) {
 /* The pass initialisation routine. */
 _kernel_oserror *font_passstart(uint32_t pass,
                                int32_t handle,
-                               CoreGlobalWorkspace *core_ws) {
+                               CoreWS *core_ws) {
 #if PDF_FONT_STUB
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
@@ -1103,7 +1103,7 @@ _kernel_oserror *font_passstart(uint32_t pass,
 /* The pass finalisation routine. */
 _kernel_oserror *font_passend(uint32_t pass,
                              int32_t /*handle*/,
-                             CoreGlobalWorkspace *core_ws) {
+                             CoreWS *core_ws) {
 #if PDF_FONT_STUB
     if (pass != 2) {
         return NULL;
@@ -1147,7 +1147,7 @@ _kernel_oserror *font_paintchunk(const uint8_t *chunk,
                                 int32_t y,
                                 uint32_t length,
                                 uint32_t pass,
-                                CoreGlobalWorkspace *core_ws) {
+                                CoreWS *core_ws) {
 #if PDF_FONT_STUB
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
@@ -1889,7 +1889,7 @@ font_stub_cleanup:
 
 /* The string colour setting routines. */
 _kernel_oserror *font_bg(int32_t handle, uint32_t gcol,
-                        CoreGlobalWorkspace *core_ws) {
+                        CoreWS *core_ws) {
 #if PDF_FONT_STUB
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
@@ -1918,7 +1918,7 @@ _kernel_oserror *font_bg(int32_t handle, uint32_t gcol,
 }
 
 _kernel_oserror *font_fg(int32_t handle, uint32_t gcol,
-                        CoreGlobalWorkspace *core_ws) {
+                        CoreWS *core_ws) {
 #if PDF_FONT_STUB
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
@@ -1947,7 +1947,7 @@ _kernel_oserror *font_fg(int32_t handle, uint32_t gcol,
 }
 
 _kernel_oserror *font_absbg(int32_t handle, uint32_t bbGGRR00,
-                           CoreGlobalWorkspace *core_ws) {
+                           CoreWS *core_ws) {
 #if PDF_FONT_STUB
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
@@ -1976,7 +1976,7 @@ _kernel_oserror *font_absbg(int32_t handle, uint32_t bbGGRR00,
 }
 
 _kernel_oserror *font_absfg(int32_t handle, uint32_t bbGGRR00,
-                           CoreGlobalWorkspace *core_ws) {
+                           CoreWS *core_ws) {
 #if PDF_FONT_STUB
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
@@ -2005,7 +2005,7 @@ _kernel_oserror *font_absfg(int32_t handle, uint32_t bbGGRR00,
 }
 
 _kernel_oserror *font_coloffset(int32_t handle, int32_t offset,
-                               CoreGlobalWorkspace *core_ws) {
+                               CoreWS *core_ws) {
 #if PDF_FONT_STUB
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
@@ -2032,7 +2032,7 @@ _kernel_oserror *font_coloffset(int32_t handle, int32_t offset,
 }
 
 _kernel_oserror *font_savecolours(int32_t handle,
-                                 CoreGlobalWorkspace *core_ws) {
+                                 CoreWS *core_ws) {
 #if PDF_FONT_STUB
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
@@ -2069,7 +2069,7 @@ _kernel_oserror *font_savecolours(int32_t handle,
 }
 
 _kernel_oserror *font_restorecolours(int32_t handle,
-                                    CoreGlobalWorkspace *core_ws) {
+                                    CoreWS *core_ws) {
 #if PDF_FONT_STUB
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;

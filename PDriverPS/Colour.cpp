@@ -31,7 +31,7 @@ static _kernel_oserror *emit_rgb(uint32_t bbGGRR00,
     return output_immstring("C ", ps_ws);
 }
 
-_kernel_oserror *colour_setrealrgb(uint32_t bbGGRR00, CoreGlobalWorkspace *core_ws)
+_kernel_oserror *colour_setrealrgb(uint32_t bbGGRR00, CoreWS *core_ws)
 {
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
@@ -65,7 +65,7 @@ _kernel_oserror *colour_setrealrgb(uint32_t bbGGRR00, CoreGlobalWorkspace *core_
 #endif
 }
 
-_kernel_oserror *colour_ensure(CoreGlobalWorkspace *core_ws)
+_kernel_oserror *colour_ensure(CoreWS *core_ws)
 {
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
@@ -100,7 +100,7 @@ _kernel_oserror *colour_ensure(CoreGlobalWorkspace *core_ws)
 #endif
 }
 
-uint8_t colour_rgbtopixval(uint32_t bbGGRR00, CoreGlobalWorkspace *core_ws) {
+uint8_t colour_rgbtopixval(uint32_t bbGGRR00, CoreWS *core_ws) {
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
     if ((core_job_ws->info.features & PDriverInfo::Colour_Colour) == 0) {
@@ -156,7 +156,7 @@ uint8_t colour_rgbtopixval(uint32_t bbGGRR00, CoreGlobalWorkspace *core_ws) {
 void colour_rgbtopixvalwide(uint32_t bbGGRR00,
                             uint32_t *value_out,
                             uint32_t *bytes_out,
-                        CoreGlobalWorkspace *core_ws) {
+                        CoreWS *core_ws) {
     if (value_out) {
         *value_out = colour_rgbtopixval(bbGGRR00, core_ws);
     }

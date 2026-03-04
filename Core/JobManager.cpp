@@ -8,7 +8,7 @@
 #include "UserRectangle.h"
 #include "Workspace.h"
 
-int findjob(CoreGlobalWorkspace *core_ws,
+int findjob(CoreWS *core_ws,
             uint32_t handle,
             CoreJobWS **job_ws_out,
             CoreJobWS ***link_ptr_out) {
@@ -42,7 +42,7 @@ _kernel_oserror *clearrectangles(CoreJobWS *job_ws) {
     return job_ws->rectlist.empty();
 }
 
-_kernel_oserror *deletejob(CoreGlobalWorkspace *core_ws,
+_kernel_oserror *deletejob(CoreWS *core_ws,
                           CoreJobWS *job_ws,
                           CoreJobWS **link_ptr) {
     CoreJobWS *saved_ws = core_ws->currentws;

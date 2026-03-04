@@ -183,7 +183,7 @@ static uint32_t font_getbgrgb(const CoreJobWS *core_job_ws,
 }
 
 /* Subroutine to print a chunk of rubout box. */
-static _kernel_oserror *font_dorubout(CoreGlobalWorkspace *core_ws,
+static _kernel_oserror *font_dorubout(CoreWS *core_ws,
                                     CoreJobWS *core_job_ws,
                                     JobWS *ps_job_ws,
                                     PDriverPSGlobalWorkspace *ps_ws,
@@ -261,7 +261,7 @@ static void invalidate_fontstack(FontHandle font,
 _kernel_oserror *font_declare(const char *name,
                              uint32_t flags,
                              int32_t handle,
-                             CoreGlobalWorkspace *core_ws) {
+                             CoreWS *core_ws) {
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
     PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
@@ -344,7 +344,7 @@ _kernel_oserror *font_declare(const char *name,
 
 /* Invalidate any references to the font handle in the font stack. */
 _kernel_oserror *font_losefont(FontHandle handle,
-                              CoreGlobalWorkspace *core_ws) {
+                              CoreWS *core_ws) {
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
     PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
@@ -358,7 +358,7 @@ _kernel_oserror *font_losefont(FontHandle handle,
     return NULL;
 }
 
-void font_fontslost(CoreGlobalWorkspace *core_ws) {
+void font_fontslost(CoreWS *core_ws) {
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
     PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
@@ -370,7 +370,7 @@ void font_fontslost(CoreGlobalWorkspace *core_ws) {
 
 /* The string initialisation routine. */
 _kernel_oserror *font_stringstart(FontHandle handle,
-                                 CoreGlobalWorkspace *core_ws,
+                                 CoreWS *core_ws,
                                  uint32_t *max_chars_minus1,
                                  uint32_t *passes) {
     CoreJobWS *core_job_ws = core_ws->currentws;
@@ -425,7 +425,7 @@ _kernel_oserror *font_stringstart(FontHandle handle,
 }
 
 /* The string finalisation routine. */
-_kernel_oserror *font_stringend(CoreGlobalWorkspace *core_ws) {
+_kernel_oserror *font_stringend(CoreWS *core_ws) {
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
     PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
@@ -452,7 +452,7 @@ _kernel_oserror *font_stringend(CoreGlobalWorkspace *core_ws) {
 /* The pass initialisation routine. */
 _kernel_oserror *font_passstart(uint32_t pass,
                                int32_t handle,
-                               CoreGlobalWorkspace *core_ws) {
+                               CoreWS *core_ws) {
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
     PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
@@ -488,7 +488,7 @@ _kernel_oserror *font_passstart(uint32_t pass,
 
 /* The pass finalisation routine. */
 _kernel_oserror *font_passend(uint32_t pass,
-                             CoreGlobalWorkspace *core_ws) {
+                             CoreWS *core_ws) {
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
     PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
@@ -517,7 +517,7 @@ _kernel_oserror *font_paintchunk(const uint8_t *chunk,
                                 int32_t y,
                                 uint32_t length,
                                 uint32_t pass,
-                                CoreGlobalWorkspace *core_ws) {
+                                CoreWS *core_ws) {
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
     PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
@@ -958,7 +958,7 @@ _kernel_oserror *font_paintchunk(const uint8_t *chunk,
 
 /* The string colour setting routines. */
 _kernel_oserror *font_bg(uint32_t gcol,
-                        CoreGlobalWorkspace *core_ws) {
+                        CoreWS *core_ws) {
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
     PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
@@ -977,7 +977,7 @@ _kernel_oserror *font_bg(uint32_t gcol,
 }
 
 _kernel_oserror *font_fg(uint32_t gcol,
-                        CoreGlobalWorkspace *core_ws) {
+                        CoreWS *core_ws) {
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
     PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
@@ -996,7 +996,7 @@ _kernel_oserror *font_fg(uint32_t gcol,
 }
 
 _kernel_oserror *font_absbg(uint32_t bbGGRR00,
-                            CoreGlobalWorkspace *core_ws) {
+                            CoreWS *core_ws) {
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
     PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
@@ -1015,7 +1015,7 @@ _kernel_oserror *font_absbg(uint32_t bbGGRR00,
 }
 
 _kernel_oserror *font_absfg(uint32_t bbGGRR00,
-                            CoreGlobalWorkspace *core_ws) {
+                            CoreWS *core_ws) {
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
     PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
@@ -1034,7 +1034,7 @@ _kernel_oserror *font_absfg(uint32_t bbGGRR00,
 }
 
 _kernel_oserror *font_coloffset(int32_t offset,
-                                CoreGlobalWorkspace *core_ws) {
+                                CoreWS *core_ws) {
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
     PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
@@ -1051,7 +1051,7 @@ _kernel_oserror *font_coloffset(int32_t offset,
     return NULL;
 }
 
-_kernel_oserror *font_savecolours(CoreGlobalWorkspace *core_ws) {
+_kernel_oserror *font_savecolours(CoreWS *core_ws) {
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
     PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
@@ -1073,7 +1073,7 @@ _kernel_oserror *font_savecolours(CoreGlobalWorkspace *core_ws) {
     return NULL;
 }
 
-_kernel_oserror *font_restorecolours(CoreGlobalWorkspace *core_ws) {
+_kernel_oserror *font_restorecolours(CoreWS *core_ws) {
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
     PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;

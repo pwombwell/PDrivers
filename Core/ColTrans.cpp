@@ -12,17 +12,17 @@
 
 
 /* Printer-specific helpers. */
-extern uint8_t colour_rgbtopixval(CoreGlobalWorkspace *core_ws,
+extern uint8_t colour_rgbtopixval(CoreWS *core_ws,
                                   uint32_t bbGGRR00);
-extern void colour_rgbtopixvalwide(CoreGlobalWorkspace *core_ws,
+extern void colour_rgbtopixvalwide(CoreWS *core_ws,
                                    uint32_t bbGGRR00,
                                    uint32_t *value_out,
                                    uint32_t *bytes_out);
 extern _kernel_oserror *jpeg_ctrans_handle(void);
-extern _kernel_oserror *vdu5_flush(CoreGlobalWorkspace *core_ws);
-extern _kernel_oserror *font_absbg(uint32_t bbGGRR00, CoreGlobalWorkspace *core_ws);
-extern _kernel_oserror *font_absfg(uint32_t bbGGRR00, CoreGlobalWorkspace *core_ws);
-extern _kernel_oserror *font_coloffset(int32_t offset, CoreGlobalWorkspace *core_ws);
+extern _kernel_oserror *vdu5_flush(CoreWS *core_ws);
+extern _kernel_oserror *font_absbg(uint32_t bbGGRR00, CoreWS *core_ws);
+extern _kernel_oserror *font_absfg(uint32_t bbGGRR00, CoreWS *core_ws);
+extern _kernel_oserror *font_coloffset(int32_t offset, CoreWS *core_ws);
 
 
 extern _kernel_oserror *XColourTrans_GenerateTableGetSize(const _kernel_swi_regs& regs, size_t& size);
@@ -81,7 +81,7 @@ enum {
 };
 
 typedef struct ColTransContext {
-    CoreGlobalWorkspace *core_ws;
+    CoreWS *core_ws;
     CoreJobWS *core_job_ws;
     int32_t handle;
 } ColTransContext;
@@ -668,7 +668,7 @@ static const ColTransHandler intcolour_table[] = {
 /*
  * The ColourV interception routine.
  */
-_kernel_oserror *interceptcolour(CoreGlobalWorkspace *core_ws,
+_kernel_oserror *interceptcolour(CoreWS *core_ws,
                                 int* r,
                                 int *pass_on) {
     if (pass_on) {

@@ -31,7 +31,7 @@ extern const uint32_t PDriverInfo_DrawPageFlags;
 extern const uint32_t Service_PDumperStarting;
 extern const uint32_t Service_PDumperDying;
 
-CoreGlobalWorkspace *g_pdriverdp_core_ws = NULL;
+CoreWS *g_pdriverdp_core_ws = NULL;
 
 static void config_callback(void) {
     // FIXME: cmhg callback
@@ -45,7 +45,7 @@ static const uint8_t setdriver_table[] = {
 
 static const char title_string[] = "PDriverDP";
 
-_kernel_oserror *configure_init(CoreGlobalWorkspace *core_ws) {
+_kernel_oserror *configure_init(CoreWS *core_ws) {
     PDriverDPGlobalWorkspace *dp_ws = (PDriverDPGlobalWorkspace *)core_ws;
 
     dp_ws->printer_pdumper_pointer = 0;
@@ -86,7 +86,7 @@ _kernel_oserror *configure_init(CoreGlobalWorkspace *core_ws) {
     return NULL;
 }
 
-void configure_finalise(CoreGlobalWorkspace *core_ws) {
+void configure_finalise(CoreWS *core_ws) {
     PDriverDPGlobalWorkspace *dp_ws = (PDriverDPGlobalWorkspace *)core_ws;
 
     XOS_ServiceCall(Service_PDumperDying);
@@ -120,7 +120,7 @@ _kernel_oserror *configure_vetinfo(int* regs)
 _kernel_oserror *configure_makeerror(uint32_t mask,
                                     uint32_t value,
                                     uint32_t features,
-                                    CoreGlobalWorkspace *core_ws) {
+                                    CoreWS *core_ws) {
     (void)mask;
     uint32_t mismatch = value ^ features;
 
@@ -186,12 +186,12 @@ _kernel_oserror *configure_makeerror(uint32_t mask,
     return LookupError(core_ws, err_block, title_string);
 }
 
-_kernel_oserror *configure_setprinter(CoreGlobalWorkspace *core_ws) {
+_kernel_oserror *configure_setprinter(CoreWS *core_ws) {
     return LookupSingle(core_ws, &ErrorBlock_PrintBadSetPrinter);
 }
 
 _kernel_oserror *configure_setdriver(const CoreSetDriverArgs *args,
-                                    CoreGlobalWorkspace *core_ws) {
+                                    CoreWS *core_ws) {
     if (!args || !core_ws) {
         return NULL;
     }
