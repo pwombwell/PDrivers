@@ -67,7 +67,7 @@ static _kernel_oserror *vdu5_emptybuffer(uint32_t count,
         return NULL;
     }
 
-    CoreJobWorkspace *core_job_ws = core_ws->currentws;
+    CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
     PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
     int32_t size_x = core_job_ws->vdu5charsize[0];
@@ -138,7 +138,7 @@ _kernel_oserror *vdu5_char(uint8_t ch,
                           int32_t x,
                           int32_t y,
                           CoreGlobalWorkspace *core_ws) {
-    CoreJobWorkspace *core_job_ws = core_ws->currentws;
+    CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
     uint32_t pos = core_job_ws->textbufferpos;
     if (pos == 0) {
@@ -160,7 +160,7 @@ _kernel_oserror *vdu5_char(uint8_t ch,
 _kernel_oserror *vdu5_delete(int32_t x,
                             int32_t y,
                             CoreGlobalWorkspace *core_ws) {
-    CoreJobWorkspace *core_job_ws = core_ws->currentws;
+    CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
     PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
     _kernel_oserror *err = NULL;
@@ -192,7 +192,7 @@ _kernel_oserror *vdu5_delete(int32_t x,
 }
 
 _kernel_oserror *vdu5_flush(CoreGlobalWorkspace *core_ws) {
-    CoreJobWorkspace *core_job_ws = core_ws->currentws;
+    CoreJobWS *core_job_ws = core_ws->currentws;
     uint8_t count = core_job_ws->textbufferpos;
     if (count == 0) {
         return NULL;
@@ -201,7 +201,7 @@ _kernel_oserror *vdu5_flush(CoreGlobalWorkspace *core_ws) {
 }
 
 void vdu5_changed(CoreGlobalWorkspace *core_ws, uint32_t code) {
-    CoreJobWorkspace *core_job_ws = core_ws->currentws;
+    CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
     if ((code & ~0xFFu) != 0) {
         memset(ps_job_ws->vducharsdefined, 0, sizeof(ps_job_ws->vducharsdefined));

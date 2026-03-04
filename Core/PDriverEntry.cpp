@@ -124,7 +124,7 @@ static int compare_control_terminated(const char *lhs, const char *rhs) {
     }
 }
 
-static void defaultdotpattern(CoreJobWorkspace *core_job_ws) {
+static void defaultdotpattern(CoreJobWS *core_job_ws) {
     memset(core_job_ws->dottedpattern, 0xAA, sizeof(core_job_ws->dottedpattern));
     core_job_ws->dottedlength = 8;
 }
@@ -140,7 +140,7 @@ static void setscreenparams(uint32_t *params) {
 }
 
 static _kernel_oserror *selectjob_copyfontlist(CoreGlobalWorkspace *core_ws,
-                                              CoreJobWorkspace *job_ws) {
+                                              CoreJobWS *job_ws) {
     return core_ws->fontlist.copy(job_ws->jobfontlist);
 }
 
@@ -246,7 +246,7 @@ static _kernel_oserror *miscop_enumfonts(CoreGlobalWorkspace *core_ws,
 }
 
 static _kernel_oserror *getrectangle_shared(CoreGlobalWorkspace *core_ws,
-                                           CoreJobWorkspace *core_job_ws,
+                                           CoreJobWS *core_job_ws,
                                            _kernel_swi_regs *regs,
                                            _kernel_oserror *err) {
     int32_t copies = (int32_t)regs->r[0];
@@ -354,10 +354,10 @@ static _kernel_oserror *selectjob_common(_kernel_swi_regs *regs,
                                         uint8_t illustration) {
     uint32_t new_handle = regs->r[0];
     uint32_t old_handle = core_ws->currenthandle;
-    CoreJobWorkspace *old_ws = core_ws->currentws;
-    CoreJobWorkspace *job_ws = NULL;
-    CoreJobWorkspace **link_ptr = NULL;
-    CoreJobWorkspace *new_job = NULL;
+    CoreJobWS *old_ws = core_ws->currentws;
+    CoreJobWS *job_ws = NULL;
+    CoreJobWS **link_ptr = NULL;
+    CoreJobWS *new_job = NULL;
     size_t i = 0;
     uint32_t r0 = 0;
     uint32_t r1 = 0;
@@ -584,7 +584,7 @@ _kernel_oserror *PDriver_Info_Handler(int number, _kernel_swi_regs *regs, void *
     CoreGlobalWorkspace *core_ws = (CoreGlobalWorkspace *)pw;
     (void)number;
 
-    const CoreJobWorkspace *job_ws =
+    const CoreJobWS *job_ws =
         (core_ws->currenthandle != 0u) ? core_ws->currentws : NULL;
 
     // If no print job active, use global values, else local
@@ -711,7 +711,7 @@ _kernel_oserror *PDriver_CheckFeatures(_kernel_swi_regs *regs, void *pw) {
 _kernel_oserror *PDriver_PageSize(_kernel_swi_regs *regs, void *pw) {
     CoreGlobalWorkspace *core_ws = (CoreGlobalWorkspace *)pw;
 
-    const CoreJobWorkspace *job_ws =
+    const CoreJobWS *job_ws =
         (core_ws->currenthandle != 0u) ? core_ws->currentws : NULL;
 
     regs->r[1] = job_ws ? job_ws->pageSize.width : core_ws->pageSize.width;
@@ -758,8 +758,8 @@ _kernel_oserror *PDriver_EndJob(_kernel_swi_regs *regs, void *pw) {
     CoreGlobalWorkspace *core_ws = (CoreGlobalWorkspace *)pw;
 
     uint32_t handle = regs->r[0];
-    CoreJobWorkspace *job_ws = NULL;
-    CoreJobWorkspace **link_ptr = NULL;
+    CoreJobWS *job_ws = NULL;
+    CoreJobWS **link_ptr = NULL;
     _kernel_oserror *err = NULL;
 
     if (!findjob(core_ws, handle, &job_ws, &link_ptr)) {
@@ -769,7 +769,7 @@ _kernel_oserror *PDriver_EndJob(_kernel_swi_regs *regs, void *pw) {
         return err;
     }
 
-    CoreJobWorkspace *saved_ws = core_ws->currentws;
+    CoreJobWS *saved_ws = core_ws->currentws;
     core_ws->currentws = job_ws;
     err = checkpersistenterror(core_ws);
     core_ws->currentws = saved_ws;
@@ -826,8 +826,8 @@ _kernel_oserror *PDriver_AbortJob(_kernel_swi_regs *regs, void *pw) {
     CoreGlobalWorkspace *core_ws = (CoreGlobalWorkspace *)pw;
 
     uint32_t handle = regs->r[0];
-    CoreJobWorkspace *job_ws = NULL;
-    CoreJobWorkspace **link_ptr = NULL;
+    CoreJobWS *job_ws = NULL;
+    CoreJobWS **link_ptr = NULL;
     _kernel_oserror *err = NULL;
 
     if (!findjob(core_ws, handle, &job_ws, &link_ptr))
@@ -866,7 +866,7 @@ _kernel_oserror *PDriver_Reset(_kernel_swi_regs *regs, void *pw)
 
     _kernel_oserror *err = NULL;
     while (core_ws->printjoblist && !err) {
-        CoreJobWorkspace *job_ws = core_ws->printjoblist;
+        CoreJobWS *job_ws = core_ws->printjoblist;
         _kernel_oserror *abort_err = managejob_abort(job_ws, core_ws);
         _kernel_oserror *del_err = deletejob(core_ws, job_ws, &core_ws->printjoblist);
         if (!err && abort_err) {
@@ -899,7 +899,7 @@ _kernel_oserror *PDriver_GiveRectangle(_kernel_swi_regs *regs, void *pw) {
     if (core_ws->currenthandle == 0u)
         return LookupSingle(core_ws, &ErrorBlock_PrintNoJobSelected);
 
-    CoreJobWorkspace *job_ws = core_ws->currentws;
+    CoreJobWS *job_ws = core_ws->currentws;
     err = checkpersistenterror(core_ws);
     if (err)
         return err;
@@ -948,7 +948,7 @@ _kernel_oserror *PDriver_DrawPage(_kernel_swi_regs *regs, void *pw) {
     if (core_ws->currenthandle == 0u)
         return LookupSingle(core_ws, &ErrorBlock_PrintNoJobSelected);
 
-    CoreJobWorkspace *job_ws = core_ws->currentws;
+    CoreJobWS *job_ws = core_ws->currentws;
     _kernel_oserror *err = checkpersistenterror(core_ws);
     if (err)
         return err;
@@ -998,7 +998,7 @@ _kernel_oserror *PDriver_GetRectangle(_kernel_swi_regs *regs, void *pw) {
     if (core_ws->currenthandle == 0u)
         return LookupSingle(core_ws, &ErrorBlock_PrintNoJobSelected);
 
-    CoreJobWorkspace *job_ws = core_ws->currentws;
+    CoreJobWS *job_ws = core_ws->currentws;
     _kernel_oserror *err = checkpersistenterror(core_ws);
     if (err)
         return err;
@@ -1028,15 +1028,15 @@ _kernel_oserror *PDriver_CancelJob(_kernel_swi_regs *regs, void *pw) {
     CoreGlobalWorkspace *core_ws = (CoreGlobalWorkspace *)pw;
 
     uint32_t handle = regs->r[0];
-    CoreJobWorkspace *job_ws = NULL;
-    CoreJobWorkspace **link_ptr = NULL;
+    CoreJobWS *job_ws = NULL;
+    CoreJobWS **link_ptr = NULL;
 
     if (!findjob(core_ws, handle, &job_ws, &link_ptr)) {
         return LookupSingle(core_ws, &ErrorBlock_PrintNoSuchJob);
     }
 
     _kernel_oserror *err = LookupSingle(core_ws, &ErrorBlock_PrintCancelled);
-    CoreJobWorkspace *saved_ws = core_ws->currentws;
+    CoreJobWS *saved_ws = core_ws->currentws;
     core_ws->currentws = job_ws;
     (void)makepersistentnosuffix(core_ws, err);
     core_ws->currentws = saved_ws;
@@ -1048,8 +1048,8 @@ _kernel_oserror *PDriver_EnumerateJobs(_kernel_swi_regs *regs, void *pw) {
     CoreGlobalWorkspace *core_ws = (CoreGlobalWorkspace *)pw;
 
     uint32_t prev = regs->r[0];
-    CoreJobWorkspace *job_ws = NULL;
-    CoreJobWorkspace **link_ptr = NULL;
+    CoreJobWS *job_ws = NULL;
+    CoreJobWS **link_ptr = NULL;
 
     if (prev == 0u) {
         job_ws = core_ws->printjoblist;
@@ -1067,15 +1067,15 @@ _kernel_oserror *PDriver_CancelJobWithError(_kernel_swi_regs *regs, void *pw) {
     CoreGlobalWorkspace *core_ws = (CoreGlobalWorkspace *)pw;
 
     uint32_t handle = regs->r[0];
-    CoreJobWorkspace *job_ws = NULL;
-    CoreJobWorkspace **link_ptr = NULL;
+    CoreJobWS *job_ws = NULL;
+    CoreJobWS **link_ptr = NULL;
 
     if (!findjob(core_ws, handle, &job_ws, &link_ptr)) {
         return LookupSingle(core_ws, &ErrorBlock_PrintNoSuchJob);
     }
 
     _kernel_oserror *err = (_kernel_oserror *)(uintptr_t)regs->r[1];
-    CoreJobWorkspace *saved_ws = core_ws->currentws;
+    CoreJobWS *saved_ws = core_ws->currentws;
     core_ws->currentws = job_ws;
     (void)makepersistentnosuffix(core_ws, err);
     core_ws->currentws = saved_ws;
@@ -1089,7 +1089,7 @@ _kernel_oserror *PDriver_DeclareFont(_kernel_swi_regs *regs, void *pw) {
         return LookupSingle(core_ws, &ErrorBlock_PrintNoJobSelected);
     }
 
-    CoreJobWorkspace *job_ws = core_ws->currentws;
+    CoreJobWS *job_ws = core_ws->currentws;
     _kernel_oserror *err = checkpersistenterror(core_ws);
     if (err)
         return err;

@@ -12,7 +12,7 @@
 
 /* PDriverPDF.JobWS -> C */
 
-struct JobWS : public CoreJobWorkspace
+struct JobWS : public CoreJobWS
 {
 public:
     // 'pixelvalues' table (allocated immediately following this.

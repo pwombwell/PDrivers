@@ -319,7 +319,7 @@ static _kernel_oserror *draw_outputcapandjoin(const uint32_t *cap_join,
 static _kernel_oserror *draw_outputtransformandflatness(const int32_t *matrix,
                                                        int32_t flatness,
                                                        CoreGlobalWorkspace *core_ws) {
-    CoreJobWorkspace *core_job_ws = core_ws->currentws;
+    CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
     PDriverPDFGlobalWorkspace *ps_ws = (PDriverPDFGlobalWorkspace *)core_ws;
     static const int32_t default_matrix[6] = {
@@ -797,7 +797,7 @@ _kernel_oserror *draw_boundaryonly(const uint8_t *path,
                                   const int32_t *matrix,
                                   int32_t flatness,
                                   CoreGlobalWorkspace *core_ws) {
-    CoreJobWorkspace *core_job_ws = core_ws->currentws;
+    CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
     PDriverPDFGlobalWorkspace *ps_ws = (PDriverPDFGlobalWorkspace *)core_ws;
     _kernel_oserror *err = draw_outputtransformandflatness(matrix, flatness,
@@ -833,7 +833,7 @@ _kernel_oserror *draw_interior(const uint8_t *path,
                               const int32_t *matrix,
                               int32_t flatness,
                               CoreGlobalWorkspace *core_ws) {
-    CoreJobWorkspace *core_job_ws = core_ws->currentws;
+    CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
     PDriverPDFGlobalWorkspace *ps_ws = (PDriverPDFGlobalWorkspace *)core_ws;
     _kernel_oserror *err = draw_outputtransformandflatness(matrix, flatness,
@@ -912,7 +912,7 @@ _kernel_oserror *draw_stroke(const uint8_t *path,
                             const uint32_t *cap_join,
                             const uint32_t *dash,
                             CoreGlobalWorkspace *core_ws) {
-    CoreJobWorkspace *core_job_ws = core_ws->currentws;
+    CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
     PDriverPDFGlobalWorkspace *ps_ws = (PDriverPDFGlobalWorkspace *)core_ws;
     if (!draw_stroke_is_easy(cap_join)) {
@@ -1015,7 +1015,7 @@ _kernel_oserror *draw_thinstroke(const uint8_t *path,
                                 int32_t flatness,
                                 const uint32_t *dash,
                                 CoreGlobalWorkspace *core_ws) {
-    CoreJobWorkspace *core_job_ws = core_ws->currentws;
+    CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
     PDriverPDFGlobalWorkspace *ps_ws = (PDriverPDFGlobalWorkspace *)core_ws;
     _kernel_oserror *err = draw_outputtransformandflatness(matrix, flatness,

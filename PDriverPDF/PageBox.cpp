@@ -146,7 +146,7 @@ _kernel_oserror *pagebox_setup(int32_t copies,
                               uint32_t page_sequence,
                               const char *page_number,
                               CoreGlobalWorkspace *core_ws) {
-    CoreJobWorkspace *core_job_ws = core_ws->currentws;
+    CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
     PDriverPDFGlobalWorkspace *ps_ws = (PDriverPDFGlobalWorkspace *)core_ws;
     (void)copies;
@@ -210,7 +210,7 @@ _kernel_oserror *pagebox_nextbox(int32_t copies_in,
                                 int32_t *right_out,
                                 int32_t *top_out,
                                 CoreGlobalWorkspace *core_ws) {
-    CoreJobWorkspace *core_job_ws = core_ws->currentws;
+    CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
     PDriverPDFGlobalWorkspace *ps_ws = (PDriverPDFGlobalWorkspace *)core_ws;
 #if PSDebugPageBox
@@ -285,7 +285,7 @@ _kernel_oserror *pagebox_nextbox(int32_t copies_in,
 }
 
 _kernel_oserror *pagebox_setmaxbox(CoreGlobalWorkspace *core_ws) {
-    CoreJobWorkspace *core_job_ws = core_ws->currentws;
+    CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
     PDriverPDFGlobalWorkspace *ps_ws = (PDriverPDFGlobalWorkspace *)core_ws;
 #if PSDebugPageBox
@@ -372,7 +372,7 @@ _kernel_oserror *pagebox_setmaxbox(CoreGlobalWorkspace *core_ws) {
 }
 
 _kernel_oserror *pagebox_cleartobg(CoreGlobalWorkspace *core_ws) {
-    CoreJobWorkspace *core_job_ws = core_ws->currentws;
+    CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
     PDriverPDFGlobalWorkspace *ps_ws = (PDriverPDFGlobalWorkspace *)core_ws;
 #if PSDebugPageBox
@@ -394,7 +394,7 @@ _kernel_oserror *pagebox_setnewbox(int32_t left,
                                   int32_t right,
                                   int32_t top,
                                   CoreGlobalWorkspace *core_ws) {
-    CoreJobWorkspace *core_job_ws = core_ws->currentws;
+    CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
     PDriverPDFGlobalWorkspace *ps_ws = (PDriverPDFGlobalWorkspace *)core_ws;
 #if PSDebugPageBox

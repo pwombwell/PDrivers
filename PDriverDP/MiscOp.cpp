@@ -99,7 +99,7 @@ static _kernel_oserror *miscop_removepdumper(CoreGlobalWorkspace *core_ws,
     uint32_t pdumper_number = args->r[1];
 
     /* Check if the dumper is in use by any job. */
-    CoreJobWorkspace *job = core_ws->printjoblist;
+    CoreJobWS *job = core_ws->printjoblist;
     while (job) {
         JobWS *dp_job = (JobWS *)job;
         if (dp_job->job_pdumper_number == pdumper_number) {

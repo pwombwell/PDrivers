@@ -451,7 +451,7 @@ static _kernel_oserror *sprite_output_paletted_inline(const Sprite::ResolvedSele
                                                       const Sprite::Palette* palette,
                                                       CoreGlobalWorkspace *core_ws)
 {
-    CoreJobWorkspace *core_job_ws = core_ws->currentws;
+    CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
     PDriverPDFGlobalWorkspace *ps_ws = (PDriverPDFGlobalWorkspace *)core_ws;
 
@@ -694,7 +694,7 @@ _kernel_oserror *sprite_commonoutput(const Sprite::Selector& spriteIn,
 {
     (void)log2bpc;
 
-    CoreJobWorkspace *core_job_ws = core_ws->currentws;
+    CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
     PDriverPDFGlobalWorkspace *ps_ws = (PDriverPDFGlobalWorkspace *)core_ws;
 
@@ -728,7 +728,7 @@ _kernel_oserror *sprite_put(const Sprite::Selector& sprite,
                             const ColourTransBlock* table,
                             CoreGlobalWorkspace *core_ws)
 {
-    CoreJobWorkspace *core_job_ws = core_ws->currentws;
+    CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
     PDriverPDFGlobalWorkspace *ps_ws = (PDriverPDFGlobalWorkspace *)core_ws;
     _kernel_oserror *err;
@@ -876,7 +876,7 @@ _kernel_oserror *sprite_mask(const Sprite::Selector& sprite,
                             const void *trans_table,
                             CoreGlobalWorkspace *core_ws)
 {
-    CoreJobWorkspace *core_job_ws = core_ws->currentws;
+    CoreJobWS *core_job_ws = core_ws->currentws;
     (void)gcol_action;
     (void)trans_table;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;

@@ -83,7 +83,7 @@ static _kernel_oserror *transsprite_plot(uint32_t reason,
                                          const ColourTransBlock* table,
                                          CoreGlobalWorkspace *core_ws)
 {
-    CoreJobWorkspace *core_job_ws = core_ws->currentws;
+    CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
     PDriverPDFGlobalWorkspace *ps_ws = (PDriverPDFGlobalWorkspace *)core_ws;
     _kernel_oserror *err;

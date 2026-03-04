@@ -6,15 +6,15 @@
 #include "OS.h"
 #include "FontBlock.h"
 
-struct CoreJobWorkspace;
+struct CoreJobWS;
 struct UserRectangle;
 
 class CoreGlobalWorkspace {
 public:
     /* current print job handle/workspace and list head */
     FileHandle currenthandle;
-    struct CoreJobWorkspace *currentws; /* NULL if there is no current job. */
-    struct CoreJobWorkspace *printjoblist;
+    struct CoreJobWS *currentws; /* NULL if there is no current job. */
+    struct CoreJobWS *printjoblist;
 
     /* intercept/passthrough flags */
     uint8_t intercepting;

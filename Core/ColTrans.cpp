@@ -82,7 +82,7 @@ enum {
 
 typedef struct ColTransContext {
     CoreGlobalWorkspace *core_ws;
-    CoreJobWorkspace *core_job_ws;
+    CoreJobWS *core_job_ws;
     int32_t handle;
 } ColTransContext;
 

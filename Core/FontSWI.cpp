@@ -381,7 +381,7 @@ static _kernel_oserror *fontswi_setcolours(int32_t bg,
                                           int32_t offset,
                                           CoreGlobalWorkspace *core_ws)
 {
-    CoreJobWorkspace *core_job_ws = core_ws->currentws;
+    CoreJobWS *core_job_ws = core_ws->currentws;
     _kernel_oserror *err = NULL;
 
 #if !FontColourFixes
@@ -522,7 +522,7 @@ static _kernel_oserror *fontswi_setpalette(int32_t bg_index,
                                            uint32_t fg_rgb,
                                            CoreGlobalWorkspace *core_ws)
 {
-    CoreJobWorkspace *core_job_ws = core_ws->currentws;
+    CoreJobWS *core_job_ws = core_ws->currentws;
     _kernel_oserror *err = NULL;
 
     bg_index &= 0xF;
@@ -653,10 +653,10 @@ static _kernel_oserror *fontswi_setpalette_swi(CoreGlobalWorkspace *core_ws,
 
 static _kernel_oserror *fontswi_losefont(FontHandle font, CoreGlobalWorkspace *core_ws)
 {
-    CoreJobWorkspace *saved_ws = core_ws->currentws;
+    CoreJobWS *saved_ws = core_ws->currentws;
     uint32_t saved_handle = core_ws->currenthandle;
 
-    CoreJobWorkspace *job = core_ws->printjoblist;
+    CoreJobWS *job = core_ws->printjoblist;
     while (job) {
         core_ws->currentws = job;
         core_ws->currenthandle = job->jobhandle;
@@ -800,7 +800,7 @@ static _kernel_oserror *fontswi_paint_printable(CoreGlobalWorkspace *core_ws,
 
 static _kernel_oserror *fontswi_paint(_kernel_swi_regs *regs, CoreGlobalWorkspace *core_ws)
 {
-    CoreJobWorkspace *core_job_ws = core_ws->currentws;
+    CoreJobWS *core_job_ws = core_ws->currentws;
     _kernel_oserror *err = checkpersistenterror(core_ws);
     if (err) {
         return err;

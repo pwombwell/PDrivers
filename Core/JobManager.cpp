@@ -10,16 +10,16 @@
 
 int findjob(CoreGlobalWorkspace *core_ws,
             uint32_t handle,
-            CoreJobWorkspace **job_ws_out,
-            CoreJobWorkspace ***link_ptr_out) {
+            CoreJobWS **job_ws_out,
+            CoreJobWS ***link_ptr_out) {
     if (job_ws_out) {
         *job_ws_out = NULL;
     }
     if (link_ptr_out) {
         *link_ptr_out = NULL;
     }
-    CoreJobWorkspace **link_ptr = &core_ws->printjoblist;
-    CoreJobWorkspace *job_ws = core_ws->printjoblist;
+    CoreJobWS **link_ptr = &core_ws->printjoblist;
+    CoreJobWS *job_ws = core_ws->printjoblist;
     while (job_ws) {
         if (job_ws->jobhandle == handle) {
             if (job_ws_out) {
@@ -38,14 +38,14 @@ int findjob(CoreGlobalWorkspace *core_ws,
     return 0;
 }
 
-_kernel_oserror *clearrectangles(CoreJobWorkspace *job_ws) {
+_kernel_oserror *clearrectangles(CoreJobWS *job_ws) {
     return job_ws->rectlist.empty();
 }
 
 _kernel_oserror *deletejob(CoreGlobalWorkspace *core_ws,
-                          CoreJobWorkspace *job_ws,
-                          CoreJobWorkspace **link_ptr) {
-    CoreJobWorkspace *saved_ws = core_ws->currentws;
+                          CoreJobWS *job_ws,
+                          CoreJobWS **link_ptr) {
+    CoreJobWS *saved_ws = core_ws->currentws;
     core_ws->currentws = job_ws;
     _kernel_oserror *err = font_losefont(0, core_ws);
     core_ws->currentws = saved_ws;

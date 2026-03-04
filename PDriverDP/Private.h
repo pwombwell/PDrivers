@@ -2,7 +2,7 @@
 #define PDRIVERDP_PRIVATE_H
 
 class CoreGlobalWorkspace;
-class CoreJobWorkspace;
+class CoreJobWS;
 class JobWS;
 
 /* Private helper routines for the bitmap (DP) printer driver. */

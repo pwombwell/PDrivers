@@ -15,7 +15,7 @@ _kernel_oserror *vdu5_char(int32_t handle,
                           int32_t y,
                           CoreGlobalWorkspace *core_ws) {
     (void)handle;
-    CoreJobWorkspace *core_job_ws = core_ws->currentws;
+    CoreJobWS *core_job_ws = core_ws->currentws;
     if (core_job_ws->disabled & disabled_nullclip) {
         return NULL;
     }

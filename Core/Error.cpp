@@ -19,7 +19,7 @@ static const char kCancelSuffixToken[] = "CanSuff";
 
 _kernel_oserror *makepersistenterror(CoreGlobalWorkspace *core_ws,
                                     _kernel_oserror *err) {
-    CoreJobWorkspace *core_job_ws = core_ws->currentws;
+    CoreJobWS *core_job_ws = core_ws->currentws;
     if (!err) {
         return NULL;
     }
@@ -117,7 +117,7 @@ _kernel_oserror *makepersistenterror(CoreGlobalWorkspace *core_ws,
 
 _kernel_oserror *makepersistentnosuffix(CoreGlobalWorkspace *core_ws,
                                        _kernel_oserror *err) {
-    CoreJobWorkspace *core_job_ws = core_ws->currentws;
+    CoreJobWS *core_job_ws = core_ws->currentws;
     if (!err) {
         return NULL;
     }
@@ -160,7 +160,7 @@ _kernel_oserror *makepersistentnosuffix(CoreGlobalWorkspace *core_ws,
 }
 
 _kernel_oserror *checkpersistenterror(CoreGlobalWorkspace *core_ws) {
-    CoreJobWorkspace *core_job_ws = core_ws->currentws;
+    CoreJobWS *core_job_ws = core_ws->currentws;
     if (core_job_ws->persistenterror == 0)
         return NULL;
 

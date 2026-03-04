@@ -6,7 +6,7 @@
 #include "UserRectangle.h"
 
 // Print job global workspace.
-class CoreJobWorkspace {
+class CoreJobWS {
 public:
     // errorbuffer / textbuffer overlaid.
     union {
@@ -18,7 +18,7 @@ public:
     // 'errorbuffer' is a -ve offset. Increases reach, I suppose.
 
     uint32_t jobhandle;
-    struct CoreJobWorkspace *joblink;
+    struct CoreJobWS *joblink;
     uint32_t copiestodo;
     UserRectangleList rectlist;
 

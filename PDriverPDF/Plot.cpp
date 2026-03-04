@@ -1198,7 +1198,7 @@ _kernel_oserror *plot_fillellipse(int32_t x2, int32_t y2,
 
 _kernel_oserror *plot_fillclipbox(CoreGlobalWorkspace *core_ws) {
     PDriverPDFGlobalWorkspace *ps_ws = (PDriverPDFGlobalWorkspace *)core_ws;
-    CoreJobWorkspace *core_job_ws = core_ws->currentws;
+    CoreJobWS *core_job_ws = core_ws->currentws;
     int32_t left = core_job_ws->graphicswindow[0];
     int32_t bottom = core_job_ws->graphicswindow[1];
     int32_t right = core_job_ws->graphicswindow[2];

@@ -41,7 +41,7 @@ extern void broadcast_vdu5_changed(CoreGlobalWorkspace *core_ws, uint32_t code);
 
 typedef struct WrchContext {
     CoreGlobalWorkspace *core_ws;
-    CoreJobWorkspace *core_job_ws;
+    CoreJobWS *core_job_ws;
     int32_t handle;
 } WrchContext;
 
@@ -55,9 +55,9 @@ typedef struct PlotDispatch {
     const _kernel_oserror *err;
 } PlotDispatch;
 
-static int32_t wrch_horizontalcharorg(const CoreJobWorkspace *core_job_ws,
+static int32_t wrch_horizontalcharorg(const CoreJobWS *core_job_ws,
                                       uint8_t cursorcontrol);
-static int32_t wrch_verticalcharorg(const CoreJobWorkspace *core_job_ws,
+static int32_t wrch_verticalcharorg(const CoreJobWS *core_job_ws,
                                     uint8_t cursorcontrol);
 
 static _kernel_oserror *wrch_return(WrchContext *ctx, _kernel_oserror *err) {
@@ -71,11 +71,11 @@ static _kernel_oserror *wrch_return(WrchContext *ctx, _kernel_oserror *err) {
     return err;
 }
 
-static uint8_t *wrch_queue_end(CoreJobWorkspace *core_job_ws) {
+static uint8_t *wrch_queue_end(CoreJobWS *core_job_ws) {
     return core_job_ws->wrchqueue + sizeof(core_job_ws->wrchqueue);
 }
 
-static uint32_t wrch_queue_word(const CoreJobWorkspace *core_job_ws,
+static uint32_t wrch_queue_word(const CoreJobWS *core_job_ws,
                                 size_t offset_from_end) {
     uint32_t word = 0;
     const uint8_t *end = core_job_ws->wrchqueue + sizeof(core_job_ws->wrchqueue);
@@ -83,19 +83,19 @@ static uint32_t wrch_queue_word(const CoreJobWorkspace *core_job_ws,
     return word;
 }
 
-static void wrch_autoadvance(CoreJobWorkspace *core_job_ws) {
+static void wrch_autoadvance(CoreJobWS *core_job_ws) {
     core_job_ws->oldpoint[0] += core_job_ws->vdu5autoadvance[0];
     core_job_ws->oldpoint[1] += core_job_ws->vdu5autoadvance[1];
 }
 
-static void wrch_updatecursor(CoreJobWorkspace *core_job_ws,
+static void wrch_updatecursor(CoreJobWS *core_job_ws,
                               int32_t dx,
                               int32_t dy) {
     core_job_ws->oldpoint[0] += dx;
     core_job_ws->oldpoint[1] += dy;
 }
 
-static void wrch_tabcursor_common(CoreJobWorkspace *core_job_ws,
+static void wrch_tabcursor_common(CoreJobWS *core_job_ws,
                                   uint8_t tabx,
                                   uint8_t taby) {
     int32_t base_x = wrch_horizontalcharorg(core_job_ws,
@@ -112,7 +112,7 @@ static void wrch_tabcursor_common(CoreJobWorkspace *core_job_ws,
     core_job_ws->oldpoint[1] = y;
 }
 
-static int32_t wrch_horizontalcharorg(const CoreJobWorkspace *core_job_ws,
+static int32_t wrch_horizontalcharorg(const CoreJobWS *core_job_ws,
                                       uint8_t cursorcontrol) {
     int32_t x;
     if ((cursorcontrol & 0x02u) == 0u) {
@@ -124,7 +124,7 @@ static int32_t wrch_horizontalcharorg(const CoreJobWorkspace *core_job_ws,
     return x;
 }
 
-static int32_t wrch_verticalcharorg(const CoreJobWorkspace *core_job_ws,
+static int32_t wrch_verticalcharorg(const CoreJobWS *core_job_ws,
                                     uint8_t cursorcontrol) {
     int32_t pixel = 1;
     pixel <<= core_job_ws->curryeig;
@@ -176,33 +176,33 @@ static _kernel_oserror *wrch_noVDU4chars(WrchContext *ctx) {
     return LookupSingle(ctx->core_ws, &ErrorBlock_PrintCantVDU4);
 }
 
-static void wrch_enable(CoreJobWorkspace *core_job_ws) {
+static void wrch_enable(CoreJobWS *core_job_ws) {
     core_job_ws->disabled &= (uint8_t)~disabled_vdu;
 }
 
-static void wrch_disable(CoreJobWorkspace *core_job_ws) {
+static void wrch_disable(CoreJobWS *core_job_ws) {
     core_job_ws->disabled |= (uint8_t)disabled_vdu;
 }
 
-static void wrch_backspace(CoreJobWorkspace *core_job_ws) {
+static void wrch_backspace(CoreJobWS *core_job_ws) {
     wrch_updatecursor(core_job_ws,
                       -core_job_ws->vdu5charadvance[0],
                       -core_job_ws->vdu5charadvance[1]);
 }
 
-static void wrch_forwardspace(CoreJobWorkspace *core_job_ws) {
+static void wrch_forwardspace(CoreJobWS *core_job_ws) {
     wrch_updatecursor(core_job_ws,
                       core_job_ws->vdu5charadvance[0],
                       core_job_ws->vdu5charadvance[1]);
 }
 
-static void wrch_linefeed(CoreJobWorkspace *core_job_ws) {
+static void wrch_linefeed(CoreJobWS *core_job_ws) {
     wrch_updatecursor(core_job_ws,
                       core_job_ws->vdu5lineadvance[0],
                       core_job_ws->vdu5lineadvance[1]);
 }
 
-static void wrch_lineback(CoreJobWorkspace *core_job_ws) {
+static void wrch_lineback(CoreJobWS *core_job_ws) {
     wrch_updatecursor(core_job_ws,
                       -core_job_ws->vdu5lineadvance[0],
                       -core_job_ws->vdu5lineadvance[1]);
@@ -220,7 +220,7 @@ static _kernel_oserror *wrch_clearbox(WrchContext *ctx) {
     return plot_fillclipbox(ctx->core_ws);
 }
 
-static void wrch_carriagereturn(CoreJobWorkspace *core_job_ws) {
+static void wrch_carriagereturn(CoreJobWS *core_job_ws) {
     uint8_t cursorcontrol = core_job_ws->cursorcontrol;
     if ((cursorcontrol & 0x08u) != 0u) {
         core_job_ws->oldpoint[1] = wrch_verticalcharorg(core_job_ws,
@@ -231,7 +231,7 @@ static void wrch_carriagereturn(CoreJobWorkspace *core_job_ws) {
     }
 }
 
-static void wrch_setgcol(CoreJobWorkspace *core_job_ws, uint8_t colour,
+static void wrch_setgcol(CoreJobWS *core_job_ws, uint8_t colour,
                          uint8_t action) {
     int32_t *mode = &core_job_ws->fgmode;
     uint8_t *gcol = (uint8_t *)&core_job_ws->fggcol;
@@ -506,7 +506,7 @@ static _kernel_oserror *wrch_plot_fontcall_dispatch(int32_t x2, int32_t y2,
     (void)y1;
     (void)x0;
     (void)y0;
-    CoreJobWorkspace *core_job_ws = core_ws->currentws;
+    CoreJobWS *core_job_ws = core_ws->currentws;
     uint8_t *queue_end = wrch_queue_end(core_job_ws);
     uint8_t plot_type = queue_end[-5];
     core_job_ws->doingfontplot = (uint8_t)(plot_type | 0x10u);
@@ -524,7 +524,7 @@ static _kernel_oserror *wrch_plot_spritecall_dispatch(int32_t x2, int32_t y2,
     (void)y1;
     (void)x0;
     (void)y0;
-    CoreJobWorkspace *core_job_ws = core_ws->currentws;
+    CoreJobWS *core_job_ws = core_ws->currentws;
     uint8_t *queue_end = wrch_queue_end(core_job_ws);
     uint8_t plot_type = queue_end[-5];
     uint8_t action = (uint8_t)(plot_type & 0x03u);
@@ -890,7 +890,7 @@ _kernel_oserror *interceptwrch(CoreGlobalWorkspace *core_ws, uint8_t ch) {
         return wrch_return(&ctx, err);
     }
 
-    CoreJobWorkspace *core_job_ws = ctx.core_job_ws;
+    CoreJobWS *core_job_ws = ctx.core_job_ws;
 
     if (core_job_ws->wrchqueuepos != 0u) {
         uint8_t pos = core_job_ws->wrchqueuepos;

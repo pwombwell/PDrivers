@@ -40,7 +40,7 @@ static _kernel_oserror *intdraw_processpath(CoreGlobalWorkspace *core_ws,
         return NULL;
     }
 
-    CoreJobWorkspace *core_job_ws = core_ws->currentws;
+    CoreJobWS *core_job_ws = core_ws->currentws;
     _kernel_oserror *err = checkpersistenterror(core_ws);
     if (err) {
         regs->r0 = (uint32_t)(uintptr_t)err;
@@ -57,7 +57,7 @@ static _kernel_oserror *intdraw_processpath(CoreGlobalWorkspace *core_ws,
 
 static _kernel_oserror *intdraw_fill(CoreGlobalWorkspace *core_ws,
                                     DrawRegs *regs) {
-    CoreJobWorkspace *core_job_ws = core_ws->currentws;
+    CoreJobWS *core_job_ws = core_ws->currentws;
     _kernel_oserror *err;
     
     if ((err = checkpersistenterror(core_ws)) != NULL)
@@ -141,7 +141,7 @@ cleanup:
 
 static _kernel_oserror *intdraw_stroke(CoreGlobalWorkspace *core_ws,
                                       DrawRegs *regs) {
-    CoreJobWorkspace *core_job_ws = core_ws->currentws;
+    CoreJobWS *core_job_ws = core_ws->currentws;
     _kernel_oserror *err = checkpersistenterror(core_ws);
     uint32_t fill_style = 0;
     uint32_t selector = 0;

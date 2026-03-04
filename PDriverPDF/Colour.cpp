@@ -99,7 +99,7 @@ static _kernel_oserror *emit_rgb(uint32_t bbGGRR00, PDriverPDFGlobalWorkspace *p
 }
 
 _kernel_oserror *colour_setrealrgb(uint32_t bbGGRR00, CoreGlobalWorkspace *core_ws) {
-    CoreJobWorkspace *core_job_ws = core_ws->currentws;
+    CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
     PDriverPDFGlobalWorkspace *ps_ws = (PDriverPDFGlobalWorkspace *)core_ws;
 
@@ -132,7 +132,7 @@ _kernel_oserror *colour_setrealrgb(uint32_t bbGGRR00, CoreGlobalWorkspace *core_
 }
 
 _kernel_oserror *colour_ensure(CoreGlobalWorkspace *core_ws) {
-    CoreJobWorkspace *core_job_ws = core_ws->currentws;
+    CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
     PDriverPDFGlobalWorkspace *ps_ws = (PDriverPDFGlobalWorkspace *)core_ws;
 
@@ -166,7 +166,7 @@ _kernel_oserror *colour_ensure(CoreGlobalWorkspace *core_ws) {
 }
 
 uint8_t colour_rgbtopixval(uint32_t bbGGRR00, CoreGlobalWorkspace *core_ws) {
-    CoreJobWorkspace *core_job_ws = core_ws->currentws;
+    CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
     if ((core_job_ws->info.features & 1u) == 0u) {
         return ColourUtils_rgbtogrey(bbGGRR00);

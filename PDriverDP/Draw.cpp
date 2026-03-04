@@ -33,7 +33,7 @@ static int32_t compute_flatness(JobWS *job_ws,
     return flat;
 }
 
-static const int32_t *prepare_draw_matrix(CoreJobWorkspace *core_job_ws,
+static const int32_t *prepare_draw_matrix(CoreJobWS *core_job_ws,
                                           JobWS *job_ws,
                                           const int32_t *matrix) {
     int32_t *draw_matrix = (int32_t *)(void *)job_ws->job_DrawMatrix;
@@ -66,7 +66,7 @@ static _kernel_oserror *draw_fill(const uint8_t *path,
                                  const int32_t *matrix,
                                  int32_t flatness,
                                  CoreGlobalWorkspace *core_ws) {
-    CoreJobWorkspace *core_job_ws = core_ws->currentws;
+    CoreJobWS *core_job_ws = core_ws->currentws;
     if (core_job_ws->disabled & disabled_nullclip) {
         return NULL;
     }
@@ -90,7 +90,7 @@ static _kernel_oserror *draw_stroke_internal(const uint8_t *path,
                                             const uint32_t *cap_join,
                                             const uint32_t *dash,
                                             CoreGlobalWorkspace *core_ws) {
-    CoreJobWorkspace *core_job_ws = core_ws->currentws;
+    CoreJobWS *core_job_ws = core_ws->currentws;
     if (core_job_ws->disabled & disabled_nullclip) {
         return NULL;
     }

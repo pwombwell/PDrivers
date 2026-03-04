@@ -132,7 +132,7 @@ static _kernel_oserror *managejob_outputfontcomment(uint32_t supplied,
 }
 
 _kernel_oserror* managejob_allocate(const CoreGlobalWorkspace* core_ws,
-                             CoreJobWorkspace*& job_ws_out) {
+                             CoreJobWS*& job_ws_out) {
     bool colour = !!(core_ws->globalInfo.features & PDriverInfo::Colour_Colour);
 
     size_t size = sizeof(JobWS);
@@ -154,7 +154,7 @@ _kernel_oserror* managejob_allocate(const CoreGlobalWorkspace* core_ws,
 }
 
 _kernel_oserror *managejob_init(const char *title,
-                               CoreJobWorkspace *job_ws,
+                               CoreJobWS *job_ws,
                                CoreGlobalWorkspace *core_ws) {
     JobWS *ps_job_ws = (JobWS *)job_ws;
     PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
@@ -341,7 +341,7 @@ _kernel_oserror *managejob_init(const char *title,
     return NULL;
 }
 
-_kernel_oserror *managejob_finalise(CoreJobWorkspace *job_ws,
+_kernel_oserror *managejob_finalise(CoreJobWS *job_ws,
                                    CoreGlobalWorkspace *core_ws) {
     JobWS *ps_job_ws = (JobWS *)job_ws;
     PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
@@ -447,19 +447,19 @@ _kernel_oserror *managejob_finalise(CoreJobWorkspace *job_ws,
     return err;
 }
 
-_kernel_oserror *managejob_suspend(CoreJobWorkspace *job_ws,
+_kernel_oserror *managejob_suspend(CoreJobWS *job_ws,
                                   CoreGlobalWorkspace *core_ws) {
     PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
     return bput_flush(ps_ws);
 }
 
-void managejob_resume(CoreJobWorkspace *job_ws,
+void managejob_resume(CoreJobWS *job_ws,
                       CoreGlobalWorkspace *core_ws) {
     (void)job_ws;
     (void)core_ws;
 }
 
-_kernel_oserror *managejob_abort(CoreJobWorkspace *job_ws,
+_kernel_oserror *managejob_abort(CoreJobWS *job_ws,
                                 CoreGlobalWorkspace *core_ws) {
     (void)core_ws;
     /* Set the output stream to 0 if the job is aborted. */

@@ -6,7 +6,7 @@
 /* Job management routines. */
 
 class CoreGlobalWorkspace;
-class CoreJobWorkspace;
+class CoreJobWS;
 
 /* Find a job by file handle.
  * Returns nonzero if found. link_ptr_out receives the address of the link
@@ -15,15 +15,15 @@ class CoreJobWorkspace;
  */
 int findjob(CoreGlobalWorkspace *core_ws,
             uint32_t handle,
-            CoreJobWorkspace **job_ws_out,
-            CoreJobWorkspace ***link_ptr_out);
+            CoreJobWS **job_ws_out,
+            CoreJobWS ***link_ptr_out);
 
 /* Unlink and delete a job workspace. */
 _kernel_oserror *deletejob(CoreGlobalWorkspace *core_ws,
-                          CoreJobWorkspace *job_ws,
-                          CoreJobWorkspace **link_ptr);
+                          CoreJobWS *job_ws,
+                          CoreJobWS **link_ptr);
 
 /* Remove all rectangles from a job. */
-_kernel_oserror *clearrectangles(CoreJobWorkspace *job_ws);
+_kernel_oserror *clearrectangles(CoreJobWS *job_ws);
 
 #endif

@@ -106,7 +106,7 @@ static const uint8_t eightbyeightECFbytes[] = {
 
 uint32_t colour_rgbto256colpixval(uint32_t bbGGRR00,
                                   CoreGlobalWorkspace *core_ws) {
-    CoreJobWorkspace *core_job_ws = core_ws->currentws;
+    CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *job_ws = (JobWS *)core_job_ws;
     PDumperCall call = {0};
     call.r0 = bbGGRR00;
@@ -125,7 +125,7 @@ uint32_t colour_rgbto256colpixval(uint32_t bbGGRR00,
 
 uint8_t colour_rgbtopixval(CoreGlobalWorkspace *core_ws,
                            uint32_t bbGGRR00) {
-    CoreJobWorkspace *core_job_ws = core_ws->currentws;
+    CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *job_ws = (JobWS *)core_job_ws;
 
 #if Libra1
@@ -145,7 +145,7 @@ void colour_rgbtopixvalwide(CoreGlobalWorkspace *core_ws,
                             uint32_t bbGGRR00,
                             uint32_t *value_out,
                             uint32_t *bytes_out) {
-    CoreJobWorkspace *core_job_ws = core_ws->currentws;
+    CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *job_ws = (JobWS *)core_job_ws;
 
 #if Libra1
@@ -189,7 +189,7 @@ _kernel_oserror *colour_setrealrgb(int32_t handle,
                                   CoreGlobalWorkspace *core_ws,
                                   uint32_t bbGGRR00) {
     (void)handle;
-    CoreJobWorkspace *core_job_ws = core_ws->currentws;
+    CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *job_ws = (JobWS *)core_job_ws;
 
 #if Libra1

@@ -143,7 +143,7 @@ static _kernel_oserror *managejob_abortalt(JobWS *job_ws,
 
 _kernel_oserror *managejob_allocate(const CoreGlobalWorkspace *core_ws,
                                    int32_t handle,
-                                   CoreJobWorkspace **job_ws_out) {
+                                   CoreJobWS **job_ws_out) {
     if (!core_ws) {
         return NULL;
     }
@@ -200,7 +200,7 @@ _kernel_oserror *managejob_allocate(const CoreGlobalWorkspace *core_ws,
 
 _kernel_oserror *managejob_init(int32_t handle,
                                const char *title,
-                               CoreJobWorkspace *job_ws_base,
+                               CoreJobWS *job_ws_base,
                                CoreGlobalWorkspace *core_ws) {
     (void)title;
     (void)handle;
@@ -239,7 +239,7 @@ _kernel_oserror *managejob_init(int32_t handle,
 }
 
 _kernel_oserror *managejob_finalise(int32_t handle,
-                                   CoreJobWorkspace *job_ws_base,
+                                   CoreJobWS *job_ws_base,
                                    CoreGlobalWorkspace *core_ws) {
     (void)handle;
     if (!job_ws_base || !core_ws) {
@@ -249,7 +249,7 @@ _kernel_oserror *managejob_finalise(int32_t handle,
     return managejob_abortalt(job_ws, core_ws, 1);
 }
 
-_kernel_oserror *managejob_suspend(CoreJobWorkspace *job_ws_base,
+_kernel_oserror *managejob_suspend(CoreJobWS *job_ws_base,
                                   CoreGlobalWorkspace *core_ws) {
     if (!job_ws_base || !core_ws) {
         return NULL;
@@ -272,7 +272,7 @@ _kernel_oserror *managejob_suspend(CoreJobWorkspace *job_ws_base,
     return NULL;
 }
 
-void managejob_resume(CoreJobWorkspace *job_ws_base,
+void managejob_resume(CoreJobWS *job_ws_base,
                       CoreGlobalWorkspace *core_ws) {
     if (!job_ws_base || !core_ws) {
         return;
@@ -293,7 +293,7 @@ void managejob_resume(CoreJobWorkspace *job_ws_base,
     }
 }
 
-_kernel_oserror *managejob_abort(CoreJobWorkspace *job_ws_base,
+_kernel_oserror *managejob_abort(CoreJobWS *job_ws_base,
                                 CoreGlobalWorkspace *core_ws) {
     if (!job_ws_base || !core_ws) {
         return NULL;

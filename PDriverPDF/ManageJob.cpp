@@ -122,7 +122,7 @@ static _kernel_oserror *managejob_outputfontcomment(uint32_t supplied,
 }
 
 _kernel_oserror *managejob_allocate(const CoreGlobalWorkspace* core_ws,
-                                    CoreJobWorkspace*& job_ws_out)
+                                    CoreJobWS*& job_ws_out)
 {
     bool colour = !!(core_ws->globalInfo.features & PDriverInfo::Colour_Colour);
 
@@ -146,7 +146,7 @@ _kernel_oserror *managejob_allocate(const CoreGlobalWorkspace* core_ws,
 
 _kernel_oserror *managejob_init(int32_t handle,
                                const char *title,
-                               CoreJobWorkspace *job_ws,
+                               CoreJobWS *job_ws,
                                CoreGlobalWorkspace *core_ws) {
     JobWS *ps_job_ws = (JobWS *)job_ws;
     PDriverPDFGlobalWorkspace *ps_ws = (PDriverPDFGlobalWorkspace *)core_ws;
@@ -208,7 +208,7 @@ _kernel_oserror *managejob_init(int32_t handle,
 }
 
 _kernel_oserror *managejob_finalise(int32_t handle,
-                                   CoreJobWorkspace *job_ws,
+                                   CoreJobWS *job_ws,
                                    CoreGlobalWorkspace *core_ws) {
     JobWS *ps_job_ws = (JobWS *)job_ws;
     PDriverPDFGlobalWorkspace *ps_ws = (PDriverPDFGlobalWorkspace *)core_ws;
@@ -244,19 +244,19 @@ _kernel_oserror *managejob_finalise(int32_t handle,
     return NULL;
 }
 
-_kernel_oserror *managejob_suspend(CoreJobWorkspace *job_ws,
+_kernel_oserror *managejob_suspend(CoreJobWS *job_ws,
                                   CoreGlobalWorkspace *core_ws) {
     PDriverPDFGlobalWorkspace *ps_ws = (PDriverPDFGlobalWorkspace *)core_ws;
     return bput_flush(ps_ws);
 }
 
-void managejob_resume(CoreJobWorkspace *job_ws,
+void managejob_resume(CoreJobWS *job_ws,
                       CoreGlobalWorkspace *core_ws) {
     (void)job_ws;
     (void)core_ws;
 }
 
-_kernel_oserror *managejob_abort(CoreJobWorkspace *job_ws,
+_kernel_oserror *managejob_abort(CoreJobWS *job_ws,
                                 CoreGlobalWorkspace *core_ws) {
     (void)core_ws;
     /* Set the output stream to 0 if the job is aborted. */

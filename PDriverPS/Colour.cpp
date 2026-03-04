@@ -33,7 +33,7 @@ static _kernel_oserror *emit_rgb(uint32_t bbGGRR00,
 
 _kernel_oserror *colour_setrealrgb(uint32_t bbGGRR00, CoreGlobalWorkspace *core_ws)
 {
-    CoreJobWorkspace *core_job_ws = core_ws->currentws;
+    CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
     PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
     
@@ -67,7 +67,7 @@ _kernel_oserror *colour_setrealrgb(uint32_t bbGGRR00, CoreGlobalWorkspace *core_
 
 _kernel_oserror *colour_ensure(CoreGlobalWorkspace *core_ws)
 {
-    CoreJobWorkspace *core_job_ws = core_ws->currentws;
+    CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
     PDriverPSGlobalWorkspace *ps_ws = (PDriverPSGlobalWorkspace *)core_ws;
 
@@ -101,7 +101,7 @@ _kernel_oserror *colour_ensure(CoreGlobalWorkspace *core_ws)
 }
 
 uint8_t colour_rgbtopixval(uint32_t bbGGRR00, CoreGlobalWorkspace *core_ws) {
-    CoreJobWorkspace *core_job_ws = core_ws->currentws;
+    CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
     if ((core_job_ws->info.features & PDriverInfo::Colour_Colour) == 0) {
         return ColourUtils_rgbtogrey(bbGGRR00);

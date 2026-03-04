@@ -294,7 +294,7 @@ _kernel_oserror *redirect_output(JobWS *job_ws,
     r0 = SpriteReason_SwitchOutputToSprite + 512u;
     r3 = (uint32_t)(uintptr_t)job_ws->job_VDUsavearea;
 
-    CoreJobWorkspace *core_job_ws = &job_ws->core;
+    CoreJobWS *core_job_ws = &job_ws->core;
     core_job_ws->jobspriteparams[0] = r0;
     core_job_ws->jobspriteparams[1] = r1;
     core_job_ws->jobspriteparams[2] = r2;
@@ -330,7 +330,7 @@ _kernel_oserror *restore_output_state(JobWS *job_ws,
         return NULL;
     }
 
-    CoreJobWorkspace *core_job_ws = &job_ws->core;
+    CoreJobWS *core_job_ws = &job_ws->core;
     core_job_ws->jobspriteparams[0] = r0;
     core_job_ws->jobspriteparams[1] = r1;
     core_job_ws->jobspriteparams[2] = r2;

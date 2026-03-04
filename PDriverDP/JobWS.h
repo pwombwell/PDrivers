@@ -16,7 +16,7 @@
 
 typedef struct JobWS {
     /* Core job workspace is embedded at the start. */
-    CoreJobWorkspace core;
+    CoreJobWS core;
 
     /* Job configuration copied from global workspace. */
     uint8_t job_dump_depth;

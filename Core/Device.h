@@ -5,7 +5,7 @@
 
 struct ColourTransBlock;
 class CoreGlobalWorkspace;
-class CoreJobWorkspace;
+class CoreJobWS;
 
 /* Backend-agnostic printer device entry points (see Core/Device.s). */
 
@@ -58,24 +58,24 @@ _kernel_oserror *configure_setdriver(const CoreSetDriverArgs *args,
  * job_ws_out returns the base of the job workspace (error buffer start).
  */
 _kernel_oserror *managejob_allocate(const CoreGlobalWorkspace *core_ws,
-                                   CoreJobWorkspace **job_ws_out);
+                                   CoreJobWS **job_ws_out);
 /* managejob_init:
  * Initialise a job. title may be NULL, handle is job file handle.
  */
 _kernel_oserror *managejob_init(const char *title,
-                               CoreJobWorkspace *job_ws,
+                               CoreJobWS *job_ws,
                                CoreGlobalWorkspace *core_ws);
 /* managejob_finalise: finalise a job before closing. */
-_kernel_oserror *managejob_finalise(CoreJobWorkspace *job_ws,
+_kernel_oserror *managejob_finalise(CoreJobWS *job_ws,
                                    CoreGlobalWorkspace *core_ws);
 /* managejob_suspend: suspend a job (no output should be produced). */
-_kernel_oserror *managejob_suspend(CoreJobWorkspace *job_ws,
+_kernel_oserror *managejob_suspend(CoreJobWS *job_ws,
                                   CoreGlobalWorkspace *core_ws);
 /* managejob_resume: resume a suspended job (no output should be produced). */
-void managejob_resume(CoreJobWorkspace *job_ws,
+void managejob_resume(CoreJobWS *job_ws,
                       CoreGlobalWorkspace *core_ws);
 /* managejob_abort: abort a job (no output should be produced). */
-_kernel_oserror *managejob_abort(CoreJobWorkspace *job_ws,
+_kernel_oserror *managejob_abort(CoreJobWS *job_ws,
                                 CoreGlobalWorkspace *core_ws);
 
 /* Page and box management routines. */

@@ -11,7 +11,7 @@ _kernel_oserror *initvdu5info(CoreGlobalWorkspace *core_ws) {
         return err;
     }
 
-    CoreJobWorkspace *core_job_ws = core_ws->currentws;
+    CoreJobWS *core_job_ws = core_ws->currentws;
     core_job_ws->vdu5charsize[0] = 16;
     core_job_ws->vdu5charsize[1] = 32;
     core_job_ws->vdu5charspace[0] = 16;
@@ -22,7 +22,7 @@ _kernel_oserror *initvdu5info(CoreGlobalWorkspace *core_ws) {
     return NULL;
 }
 
-void adjustvdu5advances(CoreJobWorkspace *core_job_ws) {
+void adjustvdu5advances(CoreJobWS *core_job_ws) {
     int32_t x = core_job_ws->vdu5charspace[0];
     int32_t y = core_job_ws->vdu5charspace[1];
     uint8_t cursorcontrol = core_job_ws->cursorcontrol;
