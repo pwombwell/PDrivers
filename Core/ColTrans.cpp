@@ -122,7 +122,7 @@ static _kernel_oserror *intcolour_passon(ColTransContext *ctx,
 
 #if Medusa
 static _kernel_oserror *intcolour_spritemode(Sprite::Area* spriteArea,
-                                             uint32_t nameOrPtr,
+                                             uintptr_t nameOrPtr,
                                              uint32_t flags,
                                              OS::Mode& mode)
 {
@@ -144,7 +144,7 @@ static _kernel_oserror *intcolour_spritemode(Sprite::Area* spriteArea,
     return nullptr;
 }
 
-static bool isSpriteAreaPtr(uint32_t spriteOrMode)
+static bool isSpriteAreaPtr(uintptr_t spriteOrMode)
 {
     // https://www.riscosopen.org/wiki/documentation/show/ColourTrans%20mode%20identification
     // In:  R0 = mode number, OR
@@ -158,7 +158,7 @@ static bool isSpriteAreaPtr(uint32_t spriteOrMode)
     //      any subsequent call to OS_SpriteOp returns any error flag.
         
     // Is this -1 (current mode)?
-    if (spriteOrMode == uint32_t(-1)) 
+    if (spriteOrMode == uintptr_t(-1))
         return false;
     
     // Is it an old-fashioned mode number?
@@ -186,7 +186,7 @@ static bool isSpriteAreaPtr(uint32_t spriteOrMode)
     //  - is bit 0 set?
     //  - if so, it's a mode selector which OS_ReadModeVariable can handle
 
-    uint32_t firstWord = *(const uint32_t*)spriteOrMode;
+    uintptr_t firstWord = *(const uintptr_t*)spriteOrMode;
     if ((firstWord & 1u) == 0u)
         return true; // Most likely sprite area pointer.
 
@@ -194,8 +194,8 @@ static bool isSpriteAreaPtr(uint32_t spriteOrMode)
     return false;
 }
 
-static _kernel_oserror *intcolour_16or32(uint32_t spriteOrMode,
-                                         uint32_t r1,
+static _kernel_oserror *intcolour_16or32(uintptr_t spriteOrMode,
+                                         uintptr_t r1,
                                          uint32_t r5,
                                          bool& is16or32)
 {

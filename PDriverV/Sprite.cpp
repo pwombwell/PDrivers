@@ -10,35 +10,34 @@
 
 _kernel_oserror* sprite_checkR5bit4(const Sprite::Selector& sprite,
                                     uint32_t gcol_action,
-                                    const Sprite::Palette*& palettePtr)
+                                    Sprite::Palette& palette)
 {
-    palettePtr = nullptr;
-
     if ((gcol_action & (1u << 4)) == 0)
         return nullptr;
 
     _kernel_oserror* err;
-    int paletteSize;
-    Sprite::Palette* ptr;
     OS::Mode mode;
-    if ((err = OSSpriteOp::xreadPaletteSize(sprite,
-                                             paletteSize, ptr, mode)) != nullptr)
+    if ((err = OSSpriteOp::xreadPalette(sprite, palette, mode)) != nullptr)
         return err;
-    
+
     int log2bpp;
     uint32_t psr;
     if ((err = OS::xreadModeVariable(mode, OS::ModeVar_Log2BPP, log2bpp, psr)) != nullptr)
         return err;
 
-    if (paletteSize == 0 || log2bpp == 4 || log2bpp == 5)
+     // If the sprite has no palette, or if it's 16 or 32bpp, then this is all
+     // irrelevant - we use a different strategy so return.
+    if (palette.size() == 0 || log2bpp == 4 || log2bpp == 5)
         return nullptr;
 
-    uint32_t bits_per_pixel = 1u << log2bpp;
-    uint32_t colours = 1u << bits_per_pixel;
-    if (paletteSize == colours)
-        return nullptr;
+    uint32_t bpp = 1u << log2bpp; // bpp in sprite's mode
+    uint32_t colours = 1u << bpp; // max num of colours in sprite's mode
 
-    palettePtr = ptr;
+    // FIXME: 256 colour sprites with 64-entry palettes are not supported.
+    // (as in the ARM original)
+    if (palette.size() != colours)
+        palette.invalidate();
+
     return nullptr;
 }
 

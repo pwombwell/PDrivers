@@ -6,6 +6,7 @@
 
 struct Sprite { // struct for Norcroft, namespace for gcc
 public:
+struct Header;
 
 enum Type /*: uint16_t*/ {
     Type_Old       =  0,
@@ -24,9 +25,37 @@ enum Type /*: uint16_t*/ {
     // ...
 };
 
-struct Palette {
-    OS::ColourPair entries[1];
-    // Variable-length
+typedef OS::ColourPair PaletteBase;
+
+// Encapsulates a pointer to a palette (OS::ColourPair*) and its size.
+class Palette {
+public:
+    Palette() : m_pairs(nullptr), m_entries(0) { }
+
+    Palette(const PaletteBase* base, uint32_t entries) : m_pairs(base), m_entries(entries) { }
+
+    Palette(const Header& sprite)
+        : m_pairs((const OS::ColourPair*)((const uint8_t*)&sprite + sizeof(Header)))
+        , m_entries(sprite.paletteSize() / 8)
+    {
+        if (!isValidPaletteSize(sprite.paletteSize()))
+            invalidate();
+    }
+
+    bool isEmpty() const { return m_entries == 0; }
+
+    const OS::ColourPair& operator[] (size_t i) const { return m_pairs[i]; };
+    uint32_t size() const { return m_entries; }
+
+    void invalidate() { m_pairs = nullptr; m_entries = 0; }
+
+    static bool isValidPaletteSize(size_t size) {
+        return size == 16*8 || size == 64*8 || size == 256*8;
+    }
+
+private:
+    const OS::ColourPair*   m_pairs;
+    uint32_t                m_entries;
 };
 
 struct ScaleFactor {
@@ -36,7 +65,6 @@ struct ScaleFactor {
     uint32_t divisorY;
 };
 
-struct Header;
 // RISC OS Sprite Area header (offsets relative to start of Area).
 struct Area {
     int size;         // size of the sprite area.
@@ -49,29 +77,32 @@ struct Area {
 
 // RISC OS Sprite header (offsets relative to start of Header).
 struct Header {
-    bool hasPalette() const { return isValidPalette(paletteSize()); }
-    size_t paletteEntries() const { size_t s = paletteSize(); return isValidPalette(s) ? s/8 : 0; }
+    bool hasPalette() const { return Palette::isValidPaletteSize(paletteSize()); }
+    Palette palette() const { return Palette(*this); }
 
     uint8_t* imagePtr() const { return (uint8_t*)this + m_imageOffset; }
     bool hasMask() const { return m_maskOffset > 0 && m_maskOffset != m_imageOffset; }
-    // Returns a pointer to a mask, or nullptr.
+
+    // Returns a pointer to a mask, or nullptr if none (mask offset == image offset).
     uint8_t* maskPtr() const { return hasMask() ? (uint8_t*)this + m_maskOffset : nullptr; }
-    size_t rowBytes() const { return (m_widthWords + 1) * 4; }
+    size_t rowBytes() const { return (m_widthWordsM1 + 1) * 4; }
 
     const OS::Mode& mode() const { return m_mode; }
 
-    // Note: Width (in pixels) requires the OS::Mode to be parsed. Use Sprite::Info.
-    uint32_t height() const { return m_height + 1; }
+    // Note: Width (in pixels) requires the number of bpp to be known.
+    // It may be easier to use Sprite::Info.
+    uint32_t width(uint8_t bpp) const { return (m_widthWordsM1*32 + m_rightBit + 1 - m_leftBit) / bpp; }
+    uint32_t height() const { return m_heightM1 + 1; }
 
 private:
+    friend class Palette;
     size_t paletteSize() const { return (RLib::min(m_imageOffset,m_maskOffset)-sizeof(Header)); }
-    static bool isValidPalette(size_t size) { return size == 16*8 || size == 64*8 || size == 256*8; }
 
 private:
     uint32_t m_size;        // Offset to next sprite.
     char     m_name[12];    // Sprite name, up to 12 characters with trailing zeroes.
-    uint32_t m_widthWords;  // Width in words -1.
-    uint32_t m_height;      // Height in pixels -1.
+    uint32_t m_widthWordsM1;// Width in words -1.
+    uint32_t m_heightM1;    // Height in pixels -1.
     uint32_t m_leftBit;     // First bit used (left end of row).
     uint32_t m_rightBit;    // Last bit used (right end of row).
     uint32_t m_imageOffset; // Offset to sprite image.

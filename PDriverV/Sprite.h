@@ -10,7 +10,7 @@ struct SpriteState {
     Size clip;              // Origin part stored in workspace - could move here?
     Sprite::Info info;
 
-    const Sprite::Palette* palette; // Used in preference to colourtrans table.
+    const Sprite::Palette palette; // Used in preference to colourtrans table.
     const ColourTransBlock* table; // Only used if palette == nullptr.
 };
 
@@ -19,7 +19,7 @@ struct SpriteState {
 
 _kernel_oserror* sprite_checkR5bit4(const Sprite::Selector& sprite,
                                     uint32_t gcol_action,
-                                    const Sprite::Palette*& palettePtr);
+                                    const Sprite::Palette& palettePtr);
 
 #if Medusa
 uint32_t sprite_map565(uint32_t value, int rgb);

@@ -9,8 +9,13 @@
 struct CoreJobWS;
 struct UserRectangle;
 
+class PDriverWS;
+
 class CoreWS {
 public:
+    PDriverWS& toPDriverWS();
+    const PDriverWS& toPDriverWS() const;
+
     /* current print job handle/workspace and list head */
     FileHandle currenthandle;
     struct CoreJobWS *currentws; /* NULL if there is no current job. */

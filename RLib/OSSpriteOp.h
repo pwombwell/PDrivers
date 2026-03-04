@@ -80,7 +80,7 @@ static Error* xputSpriteUserCoords(Flags flags, Sprite::Area const* area, Sprite
 //
 // Calls SWI OS_SpriteOp (0x2E) with R3 = -1, R0 = 0x25
 
-static Error* xreadPaletteSize(Flags flags, Sprite::Area const* area, Sprite::Id id, int& size, Sprite::Palette*& palette, OS::Mode& mode);
+static Error* xreadPaletteSize(Flags flags, Sprite::Area const* area, Sprite::Id id, int& size, Sprite::PaletteBase*& palette, OS::Mode& mode);
 
 // Reads sprite information
 //

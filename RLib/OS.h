@@ -31,7 +31,7 @@ enum ModeVar {
   ModeVar_NColour      =   3,
   ModeVar_XEigFactor   =   4,
   ModeVar_YEigFactor   =   5,
-  ModeVar_Log2BPP      =   9
+  ModeVar_Log2BPP      =   9  // log2(bpp). ie. log2(log2(cols))
 };
 
 enum VarType {

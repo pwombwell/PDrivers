@@ -54,19 +54,21 @@ static Error* xselectSprite(const Sprite::Selector& selector, Sprite::Header*& h
 
 static Error* xputSpriteUserCoords(const Sprite::Selector& selector, int x, int y, OS::Action action);
 
-// Reads palette size
+// Returns any palette.
+//
+// Note that an invalid palette size does not return an error code.
 //
 // In:      r0 - selector.flags()
 //          r1 - selector.area()
 //          r2 - selector.id()
 //
-// Out:     r3 - size
-//          r4 - palette
+// Out:     r3 - palette (palette.size())
+//          r4 - palette (&palette[0])
 //          r5 - mode
 //
-// Calls SWI OS_SpriteOp (0x2E) with R3 = -1, R0 = 0x25
+// Calls SWI OS_SpriteOp (0x2E) with R3 = -1, R0 = 37 (0x25)
 
-static Error* xreadPaletteSize(const Sprite::Selector& selector, int& size, Sprite::Palette*& palette, OS::Mode& mode);
+static Error* xreadPalette(const Sprite::Selector& selector, Sprite::Palette& palette, OS::Mode& mode);
 
 // Reads sprite information
 //

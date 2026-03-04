@@ -410,7 +410,7 @@ _kernel_oserror *sprite_output16bpp(const Sprite::Selector& spriteSel,
 static _kernel_oserror *sprite_setcolour(uint32_t *colourbounds_base,
                                         uint32_t *colourbounds_entry,
                                         const ColourTransBlock* table,
-                                        const Sprite::Palette* palette,
+                                        const Sprite::Palette& palette,
                                         CoreWS *core_ws)
 {
     // FIXME: Share with (at least PDF)
@@ -423,8 +423,8 @@ static _kernel_oserror *sprite_setcolour(uint32_t *colourbounds_base,
                                  (uintptr_t)colourbounds_base);
 
     uint32_t rgb;
-    if (palette != nullptr) {
-        rgb = palette->entries[pixval].on;
+    if (palette.size() > 0) {
+        rgb = palette[pixval].on;
 #if Medusa
     // Is it our truecolour translation table?
     } else if (table == &ps_ws->colourTrans32K) {
@@ -824,7 +824,7 @@ static _kernel_oserror *sprite_putchunk_allatonce(const uint8_t *data_base,
                                                  int32_t width_bits,
                                                  uint32_t bits_per_pixel,
                                         const ColourTransBlock *table,
-                                        const Sprite::Palette* palette,
+                                        const Sprite::Palette& palette,
                                                  uint32_t pixel_mask,
                                                  int32_t height,
                                                 CoreJobWS *core_job_ws,
@@ -869,8 +869,8 @@ static _kernel_oserror *sprite_putchunk_allatonce(const uint8_t *data_base,
             uint32_t pixval = word & pixel_mask;
             uint32_t grey;
 
-            if (palette != nullptr) {
-                grey = palette->entries[pixval].on;
+            if (palette.size() > 0) {
+                grey = palette[pixval].on;
 #if Medusa
             } else if (table == &ps_ws->colourTrans32K) {
                 grey = pixval;
@@ -937,7 +937,7 @@ static _kernel_oserror *sprite_putchunk_allatonce(const uint8_t *data_base,
 static _kernel_oserror *sprite_fillboundingbox(uint32_t *colourbounds_base,
                                               uint32_t *colourbounds_entry,
                                               const ColourTransBlock* table,
-                                        const Sprite::Palette* palette,
+                                        const Sprite::Palette& palette,
                                             CoreWS *core_ws)
 {
     CoreJobWS *core_job_ws = core_ws->currentws;
@@ -989,7 +989,7 @@ static _kernel_oserror *sprite_putplane(const uint8_t *data_base,
                                        uint32_t pixel_mask,
                                        uint32_t mask_flags,
                                        const ColourTransBlock* table,
-                                       const Sprite::Palette* palette,
+                                       const Sprite::Palette& palette,
                                     CoreWS *core_ws) {
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
@@ -1138,7 +1138,7 @@ static _kernel_oserror *sprite_putchunk(const Sprite::Selector& sprite,
                                        int32_t width_pixels, // of chunk
                                        uint32_t sprite_mode,
                                         const ColourTransBlock *table,
-                                        const Sprite::Palette* palette,
+                                        const Sprite::Palette& palette,
                                        uint32_t mask_flag,
                                        int32_t height_pixels, // of chunk
                                        CoreWS *core_ws)
@@ -1759,7 +1759,7 @@ _kernel_oserror *sprite_commonoutput(const Sprite::Selector& sprite,
                                      int32_t width_pixels,
                                      int32_t height_pixels,
                                      const ColourTransBlock *table,
-                                     const Sprite::Palette* palette,
+                                     const Sprite::Palette& palette,
                                     uint32_t mask_flag,
                                     uint32_t log2bpc,
                                     CoreWS *core_ws)
@@ -1845,7 +1845,7 @@ _kernel_oserror *sprite_put(const Sprite::Selector& sprite,
     _kernel_oserror *err;
     uint32_t action = 0;
     const int32_t *scale_factors = NULL;
-    const Sprite::Palette* palette = nullptr;
+    const Sprite::Palette palette;
     Sprite::Info spriteInfo;
     uint32_t spriteMode = 0;
 

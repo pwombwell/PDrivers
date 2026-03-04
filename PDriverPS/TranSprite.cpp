@@ -128,7 +128,7 @@ static _kernel_oserror *transsprite_plot(uint32_t reason,
     _kernel_oserror *err = NULL;
     uint8_t old_passthrough = 0;
     int gsave_active = 0;
-    const Sprite::Palette* palette = nullptr;
+    const Sprite::Palette palette;
     int32_t srcWidth = 0;
     int32_t srcHeight = 0;
     uint32_t sprite_mode = 0;

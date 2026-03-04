@@ -16,7 +16,7 @@ _kernel_oserror *sprite_commonoutput(const Sprite::Selector& spriteIn,
                                      const Sprite::Info& spriteInfo,
                                      const Size& clip,
                                      const ColourTransBlock* table,
-                                     const Sprite::Palette* palette,
+                                     const Sprite::Palette& palette,
                                      uint32_t mask_flag,
                                      uint32_t log2bpc,
                                      CoreWS *core_ws);

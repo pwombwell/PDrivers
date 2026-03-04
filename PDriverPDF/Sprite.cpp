@@ -414,16 +414,16 @@ static uint32_t sprite_lookup_rgb(const JobWS *job_ws,
                                   PDriverVWorkspace *ps_ws,
                                   uint32_t pixval,
                                   const ColourTransBlock* table,
-                                  const Sprite::Palette* palette)
+                                  const Sprite::Palette& palette)
 {
     // FIXME: Share with (at least PS)
     if (table == nullptr)
         return pixval_lookup(pixval, job_ws);
 
-    // palette is only non-null if it was requested on entry to the SpriteOp
-    // call, and passes validity checks. Always use it in preference.
-    if (palette != nullptr)
-        return palette->entries[pixval].on;
+    // palette only has a size if a palette was requested on entry to the
+    // PDriver, and passes validity checks. Use it in preference.
+    if (palette.size() > 0)
+        return palette[pixval].on;
 
 #if Medusa
     // Is it our truecolour translation table?
@@ -448,7 +448,7 @@ static _kernel_oserror *sprite_output_paletted_inline(const Sprite::ResolvedSele
                                                       const Sprite::Info& spriteInfo,
                                                       uint32_t mask_flag,
                                                       const ColourTransBlock* table,
-                                                      const Sprite::Palette* palette,
+                                                      const Sprite::Palette& palette,
                                                       CoreWS *core_ws)
 {
     CoreJobWS *core_job_ws = core_ws->currentws;
@@ -687,7 +687,7 @@ _kernel_oserror *sprite_commonoutput(const Sprite::Selector& spriteIn,
                                      const Sprite::Info& spriteInfo,
                                      const Size& clip,
                                      const ColourTransBlock* table,
-                                     const Sprite::Palette* palette,
+                                     const Sprite::Palette& palette,
                                      uint32_t mask_flag,
                                      uint32_t log2bpc,
                                      CoreWS *core_ws)
@@ -734,7 +734,7 @@ _kernel_oserror *sprite_put(const Sprite::Selector& sprite,
     _kernel_oserror *err;
     uint32_t action = 0;
     const int32_t *scale_factors = NULL;
-    const Sprite::Palette* palette = nullptr;
+    const Sprite::Palette palette;
     Sprite::Info spriteInfo;
 
     if (table == (ColourTransBlock*)-1)
