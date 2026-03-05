@@ -2,7 +2,6 @@
 #define PDRIVERPDF_SPRITE_H
 
 #include "Core/Device.h"
-#include "PDriverV/Sprite.h"
 
 #include "RLib/OS.h"
 

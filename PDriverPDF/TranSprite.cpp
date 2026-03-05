@@ -6,6 +6,9 @@
 #include "Private.h"
 #include "Sprite.h"
 
+#include "Common/ColTrans.h"
+#include "Common/Sprite.h"
+
 #include "Core/Constants.h"
 #include "Core/Job.h"
 #include "Core/OS.h"
@@ -106,7 +109,7 @@ static _kernel_oserror *transsprite_plot(uint32_t reason,
         table = nullptr;
 
 #if Medusa
-    ps_ws->colourTrans32K.init(); // hmm, should be on startup?
+    ColourTransBlock32K colourTrans32K;
 #endif
 
     uint8_t old_passthrough = core_ws->passthrough;
@@ -205,13 +208,14 @@ static _kernel_oserror *transsprite_plot(uint32_t reason,
 
             // Check whether the user has asked to use the sprite's palette, rather
             // than the translation table.  Adjust if so.
-            if ((err = sprite_make32Ktable(modeWord, table, ps_ws)) != nullptr)
+            if ((err = colourTrans32K.makeColourTable(modeWord)) != nullptr)
                 goto transsprite_cleanup;
+
+            table = &colourTrans32K;
 
             Sprite::ModeWord greyMode = medusa_same_dpi_g256_mode(modeWord);
 
             spriteInfo.setMode(greyMode);
-
         }
     }
 #endif
@@ -328,8 +332,7 @@ transsprite_cleanup:
         }
     }
 #if Medusa
-    _kernel_oserror* freeErr = ps_ws->colourTrans32K.free();
-    if (!err) err = freeErr;
+    // colourTrans32K will free up in its destructor.
 #endif
     core_ws->passthrough = old_passthrough;
     return err;

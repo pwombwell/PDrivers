@@ -4,7 +4,6 @@
 #include <stdint.h>
 
 #include "PDriverPS.h"
-#include "PDriverV/GlobalWS.h"
 #include "Core/Workspace.h"
 
 #include "RLib/Sprite.h"
@@ -17,7 +16,9 @@
 #endif
 #endif
 
-class PDriverWS : public CoreWS, public PDriverVWorkspace
+class ColourTransBlock32K;
+
+class PDriverWS : public CoreWS
 {
 public:
     uint8_t expansionbuffer[256];
@@ -28,7 +29,6 @@ public:
             // The use of this temporary workspace during sprite plotting.
             Sprite::Header* spriteaddress;
             OSSpriteOp::VDUContext oldspritestate;
-            uint8_t sprpassthrough;
 #if PSSprRLEncode
             uint8_t sprstringlen;
             uint8_t sprlastbyte;
@@ -86,6 +86,7 @@ public:
     } buffers;
 
 #if Medusa
+    ColourTransBlock32K* m_colourTransAnchor; // To determine if it's our lookup table.
     Sprite::Header* spritemskaddress;
 #endif
 

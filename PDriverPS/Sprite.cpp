@@ -7,15 +7,18 @@
 #include "PDriverPS.h"
 #include "Private.h"
 
+#include "Common/ColTrans.h"
+#include "Common/Sprite.h"
+
 #include "Core/Colour.h"
 #include "Core/ColourUtils.h"
 #include "Core/ColTrans.h"
 #include "Core/Constants.h"
+#include "Core/Intercept.h"
 #include "Core/Job.h"
 #include "Core/OS.h"
 #include "Core/Sprite.h"
 #include "Core/Workspace.h"
-#include "PDriverV/Sprite.h"
 
 #include <stddef.h>
 
@@ -427,7 +430,7 @@ static _kernel_oserror *sprite_setcolour(uint32_t *colourbounds_base,
         rgb = palette[pixval].on;
 #if Medusa
     // Is it our truecolour translation table?
-    } else if (table == &ps_ws->colourTrans32K) {
+    } else if (table == ps_ws->m_colourTransAnchor) {
         // If so, the translation has already been done when we
         // plotted the chunk into the temporary sprite, so just
         // expand this grey level to RGB
@@ -872,7 +875,7 @@ static _kernel_oserror *sprite_putchunk_allatonce(const uint8_t *data_base,
             if (palette.size() > 0) {
                 grey = palette[pixval].on;
 #if Medusa
-            } else if (table == &ps_ws->colourTrans32K) {
+            } else if (table == ps_ws->m_colourTransAnchor) {
                 grey = pixval;
 #endif
             } else if (table != nullptr) {
@@ -1885,15 +1888,13 @@ _kernel_oserror *sprite_put(const Sprite::Selector& sprite,
         table = nullptr;
 
 #if Medusa
-    ps_ws->colourTrans32K.init(); // hmm, should be on startup?
+    ColourTransBlock32K colourTrans32K(ps_ws->m_colourTransAnchor);
 #endif
 
     ps_job_ws->sourceclip_x = 0;
     ps_job_ws->sourceclip_y = 0;
 
-    uint8_t old_passthrough = core_ws->passthrough;
-    ps_ws->globaltempws.spritePlotting.sprpassthrough = old_passthrough;
-    core_ws->passthrough = (uint8_t)(old_passthrough | Passthrough_Sprite);
+    AutoPassthrough autoPT(*core_ws, Passthrough_Sprite);
 
 #if PSCoordSpeedUps
     err = ensure_OScoords(ps_job_ws, ps_ws);
@@ -1966,8 +1967,10 @@ _kernel_oserror *sprite_put(const Sprite::Selector& sprite,
             // If output is destined for a monochrome printer, fudge the sprite mode
             Sprite::ModeWord modeWord(spriteInfo.mode());
 
-            if ((err = sprite_make32Ktable(modeWord, table, ps_ws)) != nullptr)
+            if ((err = colourTrans32K.makeColourTable(modeWord)) != nullptr)
                 goto sprite_put_cleanup;
+
+            table = &colourTrans32K;
 
             Sprite::ModeWord greyMode(medusa_same_dpi_g256_mode(spriteMode));
 
@@ -1993,11 +1996,9 @@ _kernel_oserror *sprite_put(const Sprite::Selector& sprite,
     err = output_grestore(ps_job_ws, ps_ws);
 
 sprite_put_cleanup:
-#if Medusa
-    _kernel_oserror* freeErr = ps_ws->colourTrans32K.free();
-    if (!err) err = freeErr;
-#endif
-    core_ws->passthrough = old_passthrough;
+    // colourTrans32K will be auto-freed.
+    // autoPT will be auto-freed.
+
     return err;
 }
 
@@ -2022,9 +2023,7 @@ _kernel_oserror *sprite_mask(const Sprite::Selector& sprite,
     ps_job_ws->sourceclip_x = 0;
     ps_job_ws->sourceclip_y = 0;
 
-    uint8_t old_passthrough = core_ws->passthrough;
-    ps_ws->globaltempws.spritePlotting.sprpassthrough = old_passthrough;
-    core_ws->passthrough = (uint8_t)(old_passthrough | Passthrough_Sprite);
+    AutoPassthrough autoPT(*core_ws, Passthrough_Sprite);
 
 #if PSCoordSpeedUps
     err = ensure_OScoords(ps_job_ws, ps_ws);
@@ -2067,6 +2066,6 @@ _kernel_oserror *sprite_mask(const Sprite::Selector& sprite,
     err = output_grestore(ps_job_ws, ps_ws);
 
 sprite_mask_cleanup:
-    core_ws->passthrough = old_passthrough;
+    // autoPT will be auto-freed.
     return err;
 }

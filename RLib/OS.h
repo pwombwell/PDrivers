@@ -1,4 +1,5 @@
-#pragma once
+#ifndef OS_H
+#define OS_H
 
 #include "RLib.h"
 
@@ -18,7 +19,7 @@ struct Factors {
 };
 
 enum Colour {
-  Colour_Black        =           0
+  Colour_Black        =  0
 };
 
 struct ColourPair {
@@ -31,7 +32,8 @@ enum ModeVar {
   ModeVar_NColour      =   3,
   ModeVar_XEigFactor   =   4,
   ModeVar_YEigFactor   =   5,
-  ModeVar_Log2BPP      =   9  // log2(bpp). ie. log2(log2(cols))
+  ModeVar_Log2BPP      =   9, // log2(bpp). ie. log2(log2(cols))
+  ModeVar_Log2BPC      =  10  // log2(bits per char).
 };
 
 enum VDUVar {
@@ -153,3 +155,5 @@ static Error* xreadModeVariable(Mode mode, ModeVar var, int& varVal, unsigned in
 static Error* xreadDynamicArea(DynamicAreaNo area, void*& areaStart, int& size, int& sizeLimit);
 
 }; // namespace OS
+
+#endif

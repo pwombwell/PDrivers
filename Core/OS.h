@@ -58,7 +58,6 @@ _kernel_oserror *XOS_SetVarVal(const char *name, const char *value,
                               int32_t len, uint32_t type);
 _kernel_oserror *XOS_Args(uint32_t reason, int32_t handle, uint32_t value);
 _kernel_oserror *XOS_Module(uint32_t reason, void *r2, uint32_t r3, void **r2_out);
-_kernel_oserror *XOS_ReadVduVariables(const int32_t *vars, int32_t *values);
 _kernel_oserror *XOS_GSTrans(const char *in, char *out, int32_t *len,
                             uint32_t flags, int *truncated);
 _kernel_oserror *XOS_Find(uint32_t reason, const void *name_or_handle, int32_t *handle_out);

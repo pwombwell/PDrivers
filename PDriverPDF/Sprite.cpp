@@ -7,6 +7,9 @@
 #include "PDriverPDF.h"
 #include "Private.h"
 
+#include "Common/ColTrans.h"
+#include "Common/Sprite.h"
+
 #include "Core/Colour.h"
 #include "Core/ColTrans.h"
 #include "Core/Constants.h"
@@ -19,9 +22,6 @@
 
 /* External helpers. */
 _kernel_oserror *pdriver_escape_error(void);
-#if Medusa
-uint32_t medusa_same_dpi_g256_mode(uint32_t mode_word);
-#endif
 
 #if Medusa
 static const uint32_t sprite_fake_mask_colour = 0x00FFFFFFu;
@@ -411,7 +411,7 @@ static _kernel_oserror *sprite_output16bpp_inline(const Sprite::ResolvedSelector
 }
 
 static uint32_t sprite_lookup_rgb(const JobWS *job_ws,
-                                  PDriverVWorkspace *ps_ws,
+                                  PDriverWS *ps_ws,
                                   uint32_t pixval,
                                   const ColourTransBlock* table,
                                   const Sprite::Palette& palette)
@@ -427,7 +427,7 @@ static uint32_t sprite_lookup_rgb(const JobWS *job_ws,
 
 #if Medusa
     // Is it our truecolour translation table?
-    if (table == &ps_ws->colourTrans32K) {
+    if (table == ps_ws->m_colourTransAnchor) {
         // If so, the translation has already been done when we
         // plotted the chunk into the temporary sprite, so just
         // expand this grey level to RGB
@@ -741,7 +741,7 @@ _kernel_oserror *sprite_put(const Sprite::Selector& sprite,
         table = nullptr;
 
 #if Medusa
-    ps_ws->colourTrans32K.init(); // hmm, should be on startup?
+    ColourTransBlock32K colourTrans32K(ps_ws->m_colourTransAnchor);
 #endif
 
     ps_job_ws->sourceclip_x = 0;
@@ -798,8 +798,10 @@ _kernel_oserror *sprite_put(const Sprite::Selector& sprite,
         if ((core_job_ws->info.features & PDriverInfo::Colour_Colour) == 0) {
             Sprite::ModeWord modeWord(spriteInfo.mode());
     
-            if ((err = sprite_make32Ktable(modeWord, table, ps_ws)) != nullptr)
+            if ((err = colourTrans32K.makeColourTable(modeWord)) != nullptr)
                 goto sprite_put_cleanup;
+
+            table = &colourTrans32K;
     
             // Given the sprite is 16bpp or 32bpp, the spriteMode must be a 
             // RO3.5 or RO5 format ModeWord.
@@ -860,8 +862,7 @@ _kernel_oserror *sprite_put(const Sprite::Selector& sprite,
 
 sprite_put_cleanup:
 #if Medusa
-    _kernel_oserror* freeErr = ps_ws->colourTrans32K.free();
-    if (!err) err = freeErr;
+    // colourTrans32K should be auto-destroyed.
 #endif
     core_ws->passthrough = old_passthrough;
 

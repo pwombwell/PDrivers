@@ -4,7 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "Core/ColTrans.h"
+#include "Common/ColTrans.h"
 #include "Core/Job.h"
 
 /* PDriverDP.JobWS -> C */
@@ -107,7 +107,7 @@ struct JobWS {
     uint8_t job_buffer_marked;
     uint8_t _pad_fontflags;
 
-    /* ColourTrans 32K table (4 words). */
+    // ColourTrans 32K table (4 words).
     ColourTransBlock32K colourTrans32K; // ours are three... What's the extra for?
     uint32_t colourTrans32K_4;
 };

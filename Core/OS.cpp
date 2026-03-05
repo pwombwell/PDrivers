@@ -127,9 +127,6 @@ _kernel_oserror *XOS_Module(uint32_t reason, void *r2, uint32_t r3, void **r2_ou
     return err;
 }
 
-_kernel_oserror *XOS_ReadVduVariables(const int32_t *vars, int32_t *values) {
-    return _swix(OS_ReadVduVariables, _INR(0,1), uint32_t(vars), uint32_t(values));
-}
 
 _kernel_oserror *XOS_GSTrans(const char *in, char *out, int32_t *len,
                             uint32_t flags, int *truncated) {

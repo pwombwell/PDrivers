@@ -4,7 +4,6 @@
 #include <stdint.h>
 
 #include "PDriverPDF.h"
-#include "PDriverV/GlobalWS.h"
 #include "Core/Workspace.h"
 
 #include "Core/ColTrans.h"
@@ -18,7 +17,9 @@
 #endif
 #endif
 
-class PDriverWS : public CoreWS, public PDriverVWorkspace
+class ColourTransBlock32K;
+
+class PDriverWS : public CoreWS
 {
 public:
     char expansionbuffer[256];
@@ -81,6 +82,10 @@ public:
     uint8_t a85Ncolumns;
     uint8_t bputNbuff;
     uint8_t a85linebuffer[93];
+
+#if Medusa
+    ColourTransBlock32K* m_colourTransAnchor; // To determine if it's our lookup table.
+#endif
 
     /* Temporary sprite area. */
     struct {
