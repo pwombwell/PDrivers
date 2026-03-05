@@ -66,13 +66,27 @@ struct ScaleFactor {
 };
 
 // RISC OS Sprite Area header (offsets relative to start of Area).
-struct Area {
-    int size;         // size of the sprite area.
-    int spriteCount;  // number of sprites.
-    int first;        // offset to first sprite (usually sizeof(Area)).
-    int used;         // offset to first free word, or used size of the area.
+class Area {
+public:
+    Area() { (void)*this; }
+    Area(uint32_t size) : m_size(size) { } // Does not initialise it
 
-    Header* firstSprite() const { return (Header*)((uint8_t*)(this) + first); }
+
+    Header* firstSprite() const { return (Header*)((uint8_t*)(this) + m_first); }
+
+    // Initialise, or clear, a sprite area of given size. Any extensions block is
+    // immediately after the Sprite::Area so added to the offset to first byte.
+    _kernel_oserror* initialise(uint32_t size, size_t extensions = 0);
+
+    // Initialise, or clear, a sprite area without using the OS_SpriteOp call.
+    void initialiseCheekily(uint32_t size, size_t extensions = 0);
+
+private:
+    // Matches memory layout.
+    uint32_t m_size;         // total size of the sprite area.
+    uint32_t m_spriteCount;  // number of sprites.
+    uint32_t m_first;        // offset to first sprite (usually sizeof(Area)).
+    uint32_t m_used;         // offset to first free word, or used size of the area.
 };
 
 // RISC OS Sprite header (offsets relative to start of Header).
@@ -159,6 +173,7 @@ public:
         : m_areaValue(AreaValue_UserPtr) , m_area(area), m_id(header)
     { }
 
+    AreaValue areaVale() const { return m_areaValue; }
     const Area* area() const { return m_area; }
     const Id& id() const { return m_id; }
 

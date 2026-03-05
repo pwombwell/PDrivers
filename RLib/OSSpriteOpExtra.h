@@ -1,21 +1,29 @@
 // Do not include directly!
 // Included by OSSpriteOp.h
 
-typedef uint32_t VDUContext[4];
-// Restore output to previous location.
-//
-// In:      r0 - context[0]
-//          r1 - context[1]
-//          r2 - context[2]
-//          r3 - context[3]
-//
-// Calls SWI OS_SpriteOp (0x2E).
+class VDUContext {
+public:
+    VDUContext() { }
 
-static Error* xrestoreOutput(const VDUContext context[4]);
+    void reset() { v[0] = 0; } // unsure if this is ever useful.
+    Error* restoreOutput() const;
+
+private:
+    uint32_t v[4];
+};
+
+// Initialises sprite area
+//
+// In:      r0 - areaValue
+//          r1 - area
+//
+// Calls SWI OS_SpriteOp (0x2E) with R0 = 9
+
+Error* xinitSpriteArea(Sprite::AreaValue areaValue, Sprite::Area* area);
 
 // Creates sprite
 //
-// In:      r0 - selector.flags()
+// In:      r0 - selector.areaValue()
 //          r1 - selector.area()
 //          r2 - selector.id() - must be a string.
 //          r3 - createPalette
@@ -29,7 +37,7 @@ static Error* xcreateSprite(const Sprite::Selector& selector, bool createPalette
 
 // Selects sprite
 //
-// In:      r0 - selector.flags()
+// In:      r0 - selector.areaValue()
 //          r1 - selector.area()
 //          r2 - selector.id()
 //
@@ -43,7 +51,7 @@ static Error* xselectSprite(const Sprite::Selector& selector, Sprite::Header*& h
 
 // Puts sprite at user coordinates
 //
-// In:      r0 - selector.flags()
+// In:      r0 - selector.areaValue()
 //          r1 - selector.area()
 //          r2 - selector.id()
 //          r3 - x
@@ -58,7 +66,7 @@ static Error* xputSpriteUserCoords(const Sprite::Selector& selector, int x, int 
 //
 // Note that an invalid palette size does not return an error code.
 //
-// In:      r0 - selector.flags()
+// In:      r0 - selector.areaValue()
 //          r1 - selector.area()
 //          r2 - selector.id()
 //
@@ -72,7 +80,7 @@ static Error* xreadPalette(const Sprite::Selector& selector, Sprite::Palette& pa
 
 // Reads sprite information
 //
-// In:      r0 - selector.flags()
+// In:      r0 - selector.areaValue()
 //          r1 - selector.area()
 //          r2 - selector.id()
 //
@@ -86,23 +94,25 @@ static Error* xreadPalette(const Sprite::Selector& selector, Sprite::Palette& pa
 static Error* xreadSpriteInfo(const Sprite::Selector& selector, 
                               int& width, int& height, bool& mask, OS::Mode& mode);
 
-                              // Plots mask scaled
+// Plots mask scaled
 //
-// In:      r0 - selector.flags()
+// In:      r0 - selector.areaValue()
 //          r1 - selector.area()
 //          r2 - selector.id()
 //          r3 - x
 //          r4 - y
-//          r5 - factors
+//          r6 - factors (or nullptr for 1:1)
 //
 // Calls SWI OS_SpriteOp (0x2E) with R0 = 0x32
 
 static Error* xplotMaskScaled(const Sprite::Selector& selector,
-                              int x, int y, OS::Factors const* factors);
+                              int x, int y, OS::Factors const& factors);
+
+static Error* xplotMaskScaled(const Sprite::Selector& selector, int x, int y);
 
 // Switches output to sprite
 //
-// In:      r0 - selector.flags()
+// In:      r0 - selector.areaValue()
 //          r1 - selector.area()
 //          r2 - selector.id()
 //          r3 - saveArea
@@ -120,7 +130,7 @@ static Error* xswitchOutputToSprite(const Sprite::Selector& selector,
 
 // Switches output to mask
 //
-// In:      r0 - selector.flags()
+// In:      r0 - selector.areaValue()
 //          r1 - selector.area()
 //          r2 - selector.id()
 //          r3 - saveArea

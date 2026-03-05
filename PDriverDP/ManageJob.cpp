@@ -211,7 +211,7 @@ _kernel_oserror *managejob_init(int32_t handle,
     JobWS *job_ws = (JobWS *)job_ws_base;
 
     job_ws->job_VDUsavearea = 0;
-    job_ws->job_savedVDUstate[0] = 0; // no redirection yet
+    job_ws->job_savedVDUstate.reset(); // no redirection yet
     job_ws->job_currentrect = 0;
     job_ws->job_dashstyle = 0;
     job_ws->job_sarea_change = 0;
@@ -268,8 +268,9 @@ _kernel_oserror *managejob_suspend(CoreJobWS *job_ws_base,
         return err;
     }
 
-    job_ws->job_savedVDUstate[0] = 0;
-    return NULL;
+    job_ws->job_savedVDUstate.reset();
+
+    return nullptr;
 }
 
 void managejob_resume(CoreJobWS *job_ws_base,

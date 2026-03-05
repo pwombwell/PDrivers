@@ -15,7 +15,7 @@ public:
         char textbuffer[textbufferlen];
     } errorbuffer;
 
-    // Is the original ARM implementation, r11 actually points here, so
+    // In the original ARM implementation, r11 actually points here, so
     // 'errorbuffer' is a -ve offset. Increases reach, I suppose.
 
     uint32_t jobhandle;

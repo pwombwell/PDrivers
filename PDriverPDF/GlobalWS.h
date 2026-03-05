@@ -47,8 +47,8 @@ public:
         } spritePlotting;
 
         struct {
-            uint32_t jpeg_buffer_sprite;
-            uint32_t jpeg_buffersp_save[4];
+            Sprite::Area* jpeg_buffer_sprite;
+            OSSpriteOp::VDUContext jpeg_buffersp_save;
             uint32_t jpeg_trans_xdpi;
             uint32_t jpeg_trans_ydpi;
         } jpegPlotting;

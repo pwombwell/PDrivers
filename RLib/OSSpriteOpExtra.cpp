@@ -1,8 +1,13 @@
 #include "OSSpriteOExtra.h"
 
 
+Error* VDUContext::restoreOutput() const
+{
+    return _swix(OS_SpriteOp, _INR(0-3), v[0], v[1], v[2], v[3]);
+}
+
 // SWIs -----------------------------------------------------------------------
-Error* xselectSprite(const SpriteLocation& location, Header*& header)
+Error* xselectSprite(const Sprite::Selector& location, Header*& header)
 {
     return xselectSprite(location.m_flags, location.m_area, location.m_id, header);
 }

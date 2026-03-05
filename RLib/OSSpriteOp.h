@@ -19,7 +19,7 @@ struct SaveArea {
 
 // Creates sprite
 //
-// In:      r0 - flags
+// In:      r0 - areaValue
 //          r1 - area
 //          r2 - spriteName
 //          r3 - createPalette
@@ -29,11 +29,11 @@ struct SaveArea {
 //
 // Calls SWI OS_SpriteOp (0x2E) with R0 = 0xF
 
-static Error* xcreateSprite(Flags flags, Sprite::Area* area, char const* spriteName, bool createPalette, int width, int height, OS::Mode mode);
+static Error* xcreateSprite(Sprite::AreaValue areaValue, Sprite::Area* area, char const* spriteName, bool createPalette, int width, int height, OS::Mode mode);
 
 // Selects sprite
 //
-// In:      r0 - flags
+// In:      r0 - areaValue
 //          r1 - area
 //          r2 - id
 //
@@ -43,21 +43,21 @@ static Error* xcreateSprite(Flags flags, Sprite::Area* area, char const* spriteN
 //
 // Calls SWI OS_SpriteOp (0x2E) with R0 = 0x18
 
-static Error* xselectSprite(Flags flags, Sprite::Area const* area, Sprite::Id id, Sprite::Header*& header);
+static Error* xselectSprite(Sprite::AreaValue areaValue, Sprite::Area const* area, Sprite::Id id, Sprite::Header*& header);
 
 // Creates mask
 //
-// In:      r0 - flags
+// In:      r0 - areaValue
 //          r1 - area
 //          r2 - id
 //
 // Calls SWI OS_SpriteOp (0x2E) with R0 = 0x1D
 
-static Error* xcreateMask(Flags flags, Sprite::Area* area, Sprite::Id id);
+static Error* xcreateMask(Sprite::AreaValue areaValue, Sprite::Area* area, Sprite::Id id);
 
 // Puts sprite at user coordinates
 //
-// In:      r0 - flags
+// In:      r0 - areaValue
 //          r1 - area
 //          r2 - id
 //          r3 - x
@@ -66,11 +66,11 @@ static Error* xcreateMask(Flags flags, Sprite::Area* area, Sprite::Id id);
 //
 // Calls SWI OS_SpriteOp (0x2E) with R0 = 0x22
 
-static Error* xputSpriteUserCoords(Flags flags, Sprite::Area const* area, Sprite::Id id, int x, int y, OS::Action action);
+static Error* xputSpriteUserCoords(Sprite::AreaValue areaValue, Sprite::Area const* area, Sprite::Id id, int x, int y, OS::Action action);
 
 // Reads palette size
 //
-// In:      r0 - flags
+// In:      r0 - areaValue
 //          r1 - area
 //          r2 - id
 //
@@ -80,11 +80,11 @@ static Error* xputSpriteUserCoords(Flags flags, Sprite::Area const* area, Sprite
 //
 // Calls SWI OS_SpriteOp (0x2E) with R3 = -1, R0 = 0x25
 
-static Error* xreadPaletteSize(Flags flags, Sprite::Area const* area, Sprite::Id id, int& size, Sprite::PaletteBase*& palette, OS::Mode& mode);
+static Error* xreadPaletteSize(Sprite::AreaValue areaValue, Sprite::Area const* area, Sprite::Id id, int& size, Sprite::PaletteBase*& palette, OS::Mode& mode);
 
 // Reads sprite information
 //
-// In:      r0 - flags
+// In:      r0 - areaValue
 //          r1 - area
 //          r2 - id
 //
@@ -95,12 +95,12 @@ static Error* xreadPaletteSize(Flags flags, Sprite::Area const* area, Sprite::Id
 //
 // Calls SWI OS_SpriteOp (0x2E) with R0 = 0x28
 
-static Error* xreadSpriteInfo(Flags flags, Sprite::Area const* area, Sprite::Id id, 
+static Error* xreadSpriteInfo(Sprite::AreaValue areaValue, Sprite::Area const* area, Sprite::Id id, 
                               int& width, int& height, bool& mask, OS::Mode& mode);
 
 // Plots mask scaled
 //
-// In:      r0 - flags
+// In:      r0 - areaValue
 //          r1 - area
 //          r2 - id
 //          r3 - x
@@ -109,11 +109,11 @@ static Error* xreadSpriteInfo(Flags flags, Sprite::Area const* area, Sprite::Id 
 //
 // Calls SWI OS_SpriteOp (0x2E) with R0 = 0x32
 
-Error* xplotMaskScaled(Flags flags, Sprite::Area const* area, Sprite::Id id, int x, int y, OS::Factors const* factors);
+Error* xplotMaskScaled(Sprite::AreaValue areaValue, Sprite::Area const* area, Sprite::Id id, int x, int y, OS::Factors const* factors);
 
 // Switches output to sprite
 //
-// In:      r0 - flags
+// In:      r0 - areaValue
 //          r1 - area
 //          r2 - id
 //          r3 - saveArea
@@ -125,11 +125,11 @@ Error* xplotMaskScaled(Flags flags, Sprite::Area const* area, Sprite::Id id, int
 //
 // Calls SWI OS_SpriteOp (0x2E) with R0 = 0x3C
 
-static Error* xswitchOutputToSprite(Flags flags, Sprite::Area const* area, Sprite::Id id, SaveArea* saveArea, int& context0, int& context1, int& context2, int& context3);
+static Error* xswitchOutputToSprite(Sprite::AreaValue areaValue, Sprite::Area const* area, Sprite::Id id, SaveArea* saveArea, int& context0, int& context1, int& context2, int& context3);
 
 // Switches output to mask
 //
-// In:      r0 - flags
+// In:      r0 - areaValue
 //          r1 - area
 //          r2 - id
 //          r3 - saveArea
@@ -141,6 +141,6 @@ static Error* xswitchOutputToSprite(Flags flags, Sprite::Area const* area, Sprit
 //
 // Calls SWI OS_SpriteOp (0x2E) with R0 = 0x3D
 
-Error* xswitchOutputToMask(Flags flags, Sprite::Area const* area, Sprite::Id id, SaveArea* saveArea, int& context0, int& context1, int& context2, int& context3);
+Error* xswitchOutputToMask(Sprite::AreaValue areaValue, Sprite::Area const* area, Sprite::Id id, SaveArea* saveArea, int& context0, int& context1, int& context2, int& context3);
 
 }; // namespace OS_SpriteOp

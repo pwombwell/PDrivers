@@ -54,13 +54,15 @@ static _kernel_oserror *ensure_var_default(const char *name, const char *value)
         return NULL;
 }
 
-_kernel_oserror *configure_init(CoreWS *core_ws) {
-    PDriverWS *ps_ws = (PDriverWS *)core_ws;
-    _kernel_oserror *err;
+_kernel_oserror* configure_init(CoreWS *core_ws)
+{
+    PDriverWS* ps_ws = (PDriverWS *)core_ws;
+    _kernel_oserror* err;
 
     /* Initialise data for PDriver_Info and PDriver_PageSize calls. */
     core_ws->globalInfo.pixelResX = 300;
     core_ws->globalInfo.pixelResY = 300;
+
     const int features = PDriverInfo::Colour_Colour |
                          PDriverInfo::Plotting_TransformedSprites |
                          PDriverInfo::Plotting_TransformedFonts |
@@ -70,6 +72,7 @@ _kernel_oserror *configure_init(CoreWS *core_ws) {
                          PDriverInfo::Features_SetDevice |
                          PDriverInfo::Features_DeclareFont;
     core_ws->globalInfo.features = PDriverInfo::Features(features); 
+
     core_ws->globalInfo.printerName = nullptr;
     core_ws->globalInfo.htoneResX = 40;
     core_ws->globalInfo.htoneResY = 40;
@@ -94,29 +97,17 @@ _kernel_oserror *configure_init(CoreWS *core_ws) {
     ps_ws->globalverbose = 0;
 
     /* Set up default values (if necessary) for the environment variables. */
-    err = ensure_var_default(prologue_name, prologue_val);
-    if (err) {
+    if ((err = ensure_var_default(prologue_name, prologue_val)) != nullptr)
         return err;
-    }
-    err = ensure_var_default(prologue2_name, prologue2_val);
-    if (err) {
+    if ((err = ensure_var_default(prologue2_name, prologue2_val)) != nullptr)
         return err;
-    }
-    err = ensure_var_default(epilogue_name, epilogue_val);
-    if (err) {
+    if ((err = ensure_var_default(epilogue_name, epilogue_val)) != nullptr)
         return err;
-    }
-    err = ensure_var_default(extra_name, extra_val);
-    if (err) {
+    if ((err = ensure_var_default(extra_name, extra_val)) != nullptr)
         return err;
-    }
 
     /* Initialise the temporary sprite area. */
-    /* Sprite area control block: saEnd=0, saNumber=4, saFirst=8, saFree=12. */
-    ps_ws->sprarea.header.size = sizeof(ps_ws->sprarea);
-    ps_ws->sprarea.header.spriteCount = 0;
-    ps_ws->sprarea.header.first = 16;
-    ps_ws->sprarea.header.used = 16;
+    ps_ws->sprarea.header.initialiseCheekily(sizeof(ps_ws->sprarea));
 
     return nullptr;
 }

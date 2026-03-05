@@ -1,5 +1,22 @@
 #include "Sprite.h"
 
+// Sprite::Area ---------------------------------------------------------------
+_kernel_oserror* Sprite::Area::initialise(uint32_t size, size_t extensions)
+{
+    m_size = size;
+    m_first = sizeof(Area) + extensions;
+
+    return OSSpriteOp::initialiseArea(Sprite::AreaValue_UserPtr, *this);
+}
+
+void Sprite::Area::initialiseCheekily(uint32_t size, size_t extensions)
+{
+    m_size = size;
+    m_spriteCount = 0;
+    m_first = sizeof(Area) + extensions;
+    m_used = m_first;
+}
+
 // Sprite::Selector -----------------------------------------------------------
 bool Sprite::Selector::isSystemSprite() const {
     return !(m_areaValue & (OSSpriteOp::Flags_Ptr | OSSpriteOp::Flags_UserArea));

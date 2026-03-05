@@ -9,17 +9,12 @@
 #include "Core/OS.h"
 #include "Core/Workspace.h"
 
-#include <stddef.h>
+#include "RLib/OSSpriteOp.h"
 
-static const uint32_t jpeg_deep_sp32 = 0x301680B5;
-static const char jpeg_spname[] = "jp";
+#include <stddef.h>
 
 static inline Sprite::Area **jpeg_buffer_sprite_slot(PDriverWS *ps_ws) {
     return (Sprite::Area **)&ps_ws->globaltempws.jpegPlotting.jpeg_buffer_sprite;
-}
-
-static inline uint32_t *jpeg_buffersp_save_slot(PDriverWS *ps_ws) {
-    return ps_ws->globaltempws.jpegPlotting.jpeg_buffersp_save;
 }
 
 static inline uint32_t *jpeg_trans_xdpi_slot(PDriverWS *ps_ws) {
@@ -89,44 +84,26 @@ static _kernel_oserror *jpeg_output_to_buffersprite(uint32_t width,
     (void)flags;
 
     uint32_t bytes = (width << 3) + 64;
-    void *sprite_area = NULL;
-    _kernel_oserror *err = rma_claim(bytes, sprite_area);
-    if (err) {
-        return err;
-    }
-
-    *jpeg_buffer_sprite_slot(ps_ws) = (Sprite::Area *)sprite_area;
-
-    uint32_t *area_words = (uint32_t *)sprite_area;
-    area_words[0] = bytes;
-    area_words[2] = 16;
-
-    if ((err = XOS_SpriteInitArea(sprite_area)) != nullptr)
+    void* block;
+    _kernel_oserror* err = rma_claim(bytes, block);
+    if (err)
         return err;
 
-    uint32_t r[8];
-    r[0] = 15 | 256; // Create
-    r[1] = (uint32_t)(uintptr_t)sprite_area;
-    r[2] = (uint32_t)(uintptr_t)jpeg_spname;
-    r[3] = 0;
-    r[4] = width;
-    r[5] = 2;
-    r[6] = jpeg_deep_sp32;
-    r[7] = 0;
-    if ((err = XOS_SpriteOpB8(r)) != nullptr)
+    Sprite::Area* spriteArea = (Sprite::Area*)block;
+    ps_ws->globaltempws.jpegPlotting.jpeg_buffer_sprite = spriteArea;
+
+    spriteArea->initialiseCheekily(bytes);
+
+    Sprite::Selector selector(spriteArea, "jp");
+    static const Sprite::ModeWord jpeg_deep_sp32 = 0x301680B5;
+
+    if ((err = OSSpriteOp::xcreateSprite(selector, false, width, 2,
+                                         jpeg_deep_sp32)) != nullptr)
         return err;
 
-    r[0] = 60 | 256; // Switch output to sprite
-    r[1] = (uint32_t)(uintptr_t)sprite_area;
-    r[2] = (uint32_t)(uintptr_t)jpeg_spname;
-    if ((err = XOS_SpriteOpB8(r, r)) != nullptr)
+    OSSpriteOp::VDUContext& save(ps_ws->globaltempws.jpegPlotting.jpeg_buffersp_save);
+    if ((err = OSSpriteOp::xswitchOutputToSprite(selector, nullptr, save)) != nullptr)
         return err;
-
-    uint32_t *save = jpeg_buffersp_save_slot(ps_ws);
-    save[0] = r[0];
-    save[1] = r[1];
-    save[2] = r[2];
-    save[3] = r[3];
 
     return nullptr;
 }
@@ -136,13 +113,8 @@ static void jpeg_release_buffersprite(PDriverWS *ps_ws) {
     if (sprite_area == nullptr)
         return;
 
-    uint32_t *save = jpeg_buffersp_save_slot(ps_ws);
-    uint32_t r[4];
-    r[0] = save[0];
-    r[1] = save[1];
-    r[2] = save[2];
-    r[3] = save[3];
-    XOS_SpriteOpB4(r);
+    const OSSpriteOp::VDUContext& save(ps_ws->globaltempws.jpegPlotting.jpeg_buffersp_save);
+    (void)save.restoreOutput();
 
     (void)rma_free(sprite_area);
 }

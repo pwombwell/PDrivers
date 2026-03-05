@@ -1199,12 +1199,12 @@ static _kernel_oserror *sprite_putchunk(const Sprite::Selector& sprite,
         if ((err = XOS_WriteI(128u)) != nullptr)
             goto sprite_putchunk_restore;
 
-        if ((err = OSSpriteOp::xplotMaskScaled(tmp, x, y, nullptr)) != nullptr)
+        if ((err = OSSpriteOp::xplotMaskScaled(tmp, x, y)) != nullptr)
             goto sprite_putchunk_restore;
     }
 
 sprite_putchunk_restore:
-    _kernel_oserror* restoreErr = OSSpriteOp::xrestoreOutput(&context);
+    _kernel_oserror* restoreErr = context.restoreOutput();
     if (err)
         return err;
     if (restoreErr)
@@ -1446,6 +1446,7 @@ static _kernel_oserror *sprite_maskchunk(const Sprite::Selector& sprite,
                                         int32_t height_pixels,
                                         CoreWS *core_ws)
 {
+    // FIXME: Check with comments in Sprite.s (and copy them here!)
     CoreJobWS *core_job_ws = core_ws->currentws;
     JobWS *ps_job_ws = (JobWS *)core_job_ws;
     PDriverWS *ps_ws = (PDriverWS *)core_ws;
@@ -1468,24 +1469,18 @@ static _kernel_oserror *sprite_maskchunk(const Sprite::Selector& sprite,
 
         ps_ws->globaltempws.spritePlotting.spritelog2bpp = log2bpp;
 
-        err = output_gsave(ps_job_ws, ps_ws);
-        if (err) {
+        if ((err = output_gsave(ps_job_ws, ps_ws)) != nullptr)
             return err;
-        }
-        err = sprite_translateby(left_bits, bottom, ps_ws);
-        if (err) {
+        if ((err = sprite_translateby(left_bits, bottom, ps_ws)) != nullptr)
             return err;
-        }
 
         int32_t width_pix = width_bits >> (int32_t)log2bpp;
-        err = output_coordpair(width_pix, height_pixels, ps_ws);
-        if (err) {
+
+        if ((err = output_coordpair(width_pix, height_pixels, ps_ws)) != nullptr)
             return err;
-        }
-        err = output_immstring("SF ", ps_ws);
-        if (err) {
+        if ((err = output_immstring("SF ", ps_ws)) != nullptr)
             return err;
-        }
+
         return output_grestore(ps_job_ws, ps_ws);
     }
 
@@ -1501,41 +1496,40 @@ static _kernel_oserror *sprite_maskchunk(const Sprite::Selector& sprite,
     plot_x <<= (int32_t)xEigF;
     plot_y <<= (int32_t)yEigF;
 
-    uint32_t sprite_addr =
-        (uint32_t)(uintptr_t)ps_ws->globaltempws.spritePlotting.spriteaddress;
-    uint32_t r[4];
-    r[0] = 0x200u + SpriteReason_SwitchOutputToMask;
-    r[1] = (uint32_t)(uintptr_t)&ps_ws->sprarea;
-    r[2] = sprite_addr;
-    r[3] = 0;
-    if ((err = XOS_SpriteOpB4(r, r)) != nullptr)
+    // Transfer the mask data. Technique: switch output to the mask of the sprite
+    //  pointed to by 'spriteaddress'. Clear it to zeroes, then plot the mask of
+    // the given sprite, using the inverting action.
+    OSSpriteOp::VDUContext& saveContext = ps_ws->globaltempws.spritePlotting.oldspritestate;
+    Sprite::Area* spriteArea = &ps_ws->sprarea.header;
+
+#if Medusa
+    Sprite::Header* spriteHeader = ps_ws->spritemskaddress;
+    Sprite::Selector selector(spriteArea, spriteHeader);
+    if ((err = OSSpriteOp::xswitchOutputToSprite(selector, nullptr, saveContext)) != nullptr)
         return err;
+#else
+    Sprite::Header* spriteHeader = ps_ws->globaltempws.spritePlotting.spriteaddress;
+    Sprite::Selector selector(spriteArea, spriteHeader);
+    if ((err = OSSpriteOp::xswitchOutputToMask(selector, nullptr, saveContext)) != nullptr)
+        return err;
+#endif
 
-    uint32_t *olds = ps_ws->globaltempws.spritePlotting.oldspritestate;
-    olds[0] = r[0];
-    olds[1] = r[1];
-    olds[2] = r[2];
-    olds[3] = r[3];
-
+    // Current background must be zeroes after the output switch, so we can do a CLG immediately
     if ((err = XOS_WriteI(16u)) != nullptr)
         goto sprite_maskchunk_restore;
-    if ((err = XOS_WriteI(18u)) != nullptr)
+    if ((err = XOS_WriteI(18u)) != nullptr) // Set inverting background
         goto sprite_maskchunk_restore;
     if ((err = XOS_WriteI(4u)) != nullptr)
         goto sprite_maskchunk_restore;
     if ((err = XOS_WriteI(128u)) != nullptr)
         goto sprite_maskchunk_restore;
 
-    if ((err = OSSpriteOp::xplotMaskScaled(sprite, plot_x, plot_y, nullptr)) != nullptr)
+    // Plot this sprite's mask, with no scaling.
+    if ((err = OSSpriteOp::xplotMaskScaled(sprite, plot_x, plot_y)) != nullptr)
         goto sprite_maskchunk_restore;
 
 sprite_maskchunk_restore:
-
-    r[0] = olds[0];
-    r[1] = olds[1];
-    r[2] = olds[2];
-    r[3] = olds[3];
-    _kernel_oserror *restore_err = XOS_SpriteOpB4(r);
+    _kernel_oserror* restore_err = saveContext.restoreOutput();
     if (err)
         return err;
     if (restore_err)
@@ -1545,40 +1539,63 @@ sprite_maskchunk_restore:
     if ((err = XOS_ReadModeVariable(sprite_mode, VduExt_Log2BPC, log2bpc)) != nullptr)
         return err;
 
-    int32_t left_bits = left << (int32_t)log2bpc;
-    int32_t width_bits = width_pixels << (int32_t)log2bpc;
+    int32_t left_bits = left << log2bpc;
+    int32_t width_bits = width_pixels << log2bpc;
 
+    // To interpret colours in the data, we need this form of Log2(bits/pixel)
     uint32_t log2bpp;
     if ((err = XOS_ReadModeVariable(sprite_mode, VduExt_Log2BPP, log2bpp)) != nullptr)
         return err;
-
     ps_ws->globaltempws.spritePlotting.spritelog2bpp = log2bpp;
-    uint32_t bits_per_pixel = 1u << log2bpp;
-    uint32_t pixel_mask = bits_per_pixel >= 32u ? 0xFFFFFFFFu : ((1u << bits_per_pixel) - 1u);
 
-    err = output_gsave(ps_job_ws, ps_ws);
-    if (err) {
+    if ((err = output_gsave(ps_job_ws, ps_ws)) != nullptr)
         return err;
-    }
-    err = sprite_translateby(left_bits, bottom, ps_ws);
-    if (err) {
+    if ((err = sprite_translateby(left_bits, bottom, ps_ws)) != nullptr)
         return err;
-    }
 
-    const Sprite::Header *header = (const Sprite::Header *)(uintptr_t)sprite_addr;
-    const uint8_t *mask_base = header->maskPtr();
-    if (mask_base == nullptr)
-        return output_grestore(ps_job_ws, ps_ws);
-    mask_base += 63 * 32;
+    // The next step is to scan the chunk we are to plot, to find interesting
+    // information about the non-zero mask pixels.
+
+#if Medusa
+    const Sprite::Header *header = ps_ws->spritemskaddress;
+    // The mask data is actually in the image
+    const uint8_t* maskBase = header->imagePtr();
+#else
+    const Sprite::Header *header = ps_ws->globaltempws.spritePlotting.spriteaddress;
+    // Get transparency mask pointer.
+    const uint8_t *maskBase = header->maskPtr();
+#endif
+
+    // Adjust pointer for origin at bottom left.
+    maskBase += 63 * 32;
+
+    // Calculate bits/pixel and pixel mask.
+    uint32_t bpp = 1u << log2bpp;
+    uint32_t pixel_mask = (1u << bpp) - 1;
 
 #if PSSprUseBBoxes
+    // Now do the analysis: we want the bounding box and information about
+    // whether transparent pixels exist.
+    //   Important register contents are:
+    // R0:      address of sprite mask.
+    // R1:      (will be used for high X).
+    // R2:      (will be used for high Y).
+    // R3:      (will be used for low X).
+    // R4:      (will be used for low Y).
+    // R5:      width of the chunk in bits.
+    // R6:      bits/pixel.
+    // R7:      (will be used to indicate existence of a transparent pixel).
+    // R8:      pixel mask.
+    // R9:      height of the chunk in pixels.
+    // R10-R12: file handle and workspace pointers.
+
     int32_t high_x = 0;
     int32_t high_y = 0;
     int32_t low_x = 0xFF;
     int32_t low_y = 0xFF;
     uint32_t transparent = 0;
 
-    const uint8_t *row_mask = mask_base - (height_pixels - 1) * 32;
+    const uint8_t *row_mask = maskBase - (height_pixels - 1) * 32;
     for (int32_t y = height_pixels - 1; y >= 0; --y) {
         const uint32_t *mask_word_ptr = (const uint32_t *)row_mask;
         uint32_t mask_word = 0;
@@ -1603,8 +1620,8 @@ sprite_maskchunk_restore:
                     low_x = x;
                 }
             }
-            mask_word = sprite_ror(mask_word, bits_per_pixel);
-            x += (int32_t)bits_per_pixel;
+            mask_word = sprite_ror(mask_word, bpp);
+            x += (int32_t)bpp;
         }
         row_mask += 32;
     }
@@ -1618,10 +1635,23 @@ sprite_maskchunk_restore:
     int32_t box_bottom = low_y;
     int32_t box_top = high_y;
 #else
+    // Now do the analysis: we want information about whether tranparent and
+    // non-transparent pixels exist. This code also sets up a fake bounding box in
+    // R1-R4 to fit in with the optimised case above.
+    //   Important register contents are:
+    // R0:      address of sprite mask.
+    // R1:      (will be used to indicate existence of a non-transparent pixel).
+    // R5:      width of the chunk in bits.
+    // R6:      bits/pixel.
+    // R7:      (will be used to indicate existence of a transparent pixel).
+    // R8:      pixel mask.
+    // R9:      height of the chunk in pixels.
+    // R10-R12: file handle and workspace pointers.
+
     uint32_t transparent = 0;
     uint32_t opaque = 0;
     int32_t y = height_pixels - 1;
-    const uint8_t *row_mask = mask_base - y * 32;
+    const uint8_t *row_mask = maskBase - y * 32;
     while (y >= 0 && !(transparent && opaque)) {
         const uint32_t *mask_word_ptr = (const uint32_t *)row_mask;
         uint32_t mask_word = 0;
@@ -1635,8 +1665,8 @@ sprite_maskchunk_restore:
             } else {
                 opaque = 1u;
             }
-            mask_word = sprite_ror(mask_word, bits_per_pixel);
-            x += (int32_t)bits_per_pixel;
+            mask_word = sprite_ror(mask_word, bpp);
+            x += (int32_t)bpp;
         }
         row_mask += 32;
         y -= 1;
@@ -1646,7 +1676,7 @@ sprite_maskchunk_restore:
     }
     int32_t box_left = 0;
     int32_t box_bottom = 0;
-    int32_t box_right = width_bits - (int32_t)bits_per_pixel;
+    int32_t box_right = width_bits - (int32_t)bpp;
     int32_t box_top = height_pixels - 1;
 #endif
 
@@ -1655,7 +1685,7 @@ sprite_maskchunk_restore:
         return err;
     }
 
-    const uint8_t *mask_row = mask_base - (box_bottom * 32);
+    const uint8_t *mask_row = maskBase - (box_bottom * 32);
     int32_t height = box_top - box_bottom + 1;
     int32_t width_pix = ((box_right - box_left) >> (int32_t)log2bpp) + 1;
 
@@ -1715,8 +1745,8 @@ sprite_maskchunk_restore:
                 }
             }
 
-            x += (int32_t)bits_per_pixel;
-            mask_word >>= bits_per_pixel;
+            x += (int32_t)bpp;
+            mask_word >>= bpp;
         }
 
         while (1) {

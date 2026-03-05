@@ -11,9 +11,6 @@
 
 #include <stddef.h>
 
-static const uint32_t jpeg_deep_sp32 = 0x301680B5;
-static const char jpeg_spname[] = "jp";
-
 static _kernel_oserror *jpeg_output_realspace(int32_t handle,
                                              PDriverWS *ps_ws,
                                              int32_t numerator,
