@@ -9,6 +9,8 @@
 #include "Core/OS.h"
 #include "Core/Workspace.h"
 
+#include "RLib/OSGBPB.h"
+
 #include <stddef.h>
 
 /* External helpers (system headers ignored for now). */
@@ -22,10 +24,6 @@ extern const uint32_t SpriteType_New8bpp;
 #define ASCII85_POW4 (85u * 85u * 85u * 85u)
 #define ASCII85_POW3 (85u * 85u * 85u)
 #define ASCII85_POW2 (85u * 85u)
-
-static FileHandle current_handle(PDriverWS *ps_ws) {
-    return ps_ws->currenthandle;
-}
 
 #if PSDebugEscapes
 static _kernel_oserror *readescapestate(int *escaped) {
@@ -414,40 +412,40 @@ _kernel_oserror *output_variable(const char *name, PDriverWS *ps_ws) {
     return output_stringN((const char *)ps_ws->expansionbuffer, len, 32, 126, ps_ws);
 }
 
-/* buffered byte output */
-_kernel_oserror *bput(char ch, PDriverWS *ps_ws) {
-    uint8_t *buf = ps_ws->a85linebuffer;
-    uint32_t count = ps_ws->bputNbuff;
+// buffered byte output
+_kernel_oserror *bput(char c, PDriverWS& ws)
+{
+    char* buf = ws.buffers.bputbuff;
+    uint8_t count = ws.bputNbuff;
 
-    buf[count] = ch;
-    count++;
+    buf[count++] = c;
 
 #if PSFlushAtEOL
-    if (ch != '\n' && count < 90) {
-        ps_ws->bputNbuff = (uint8_t)count;
-        return NULL;
-    }
+    if (c != '\n' && count < 90) {
 #else
     if (count < 90) {
-        ps_ws->bputNbuff = (uint8_t)count;
-        return NULL;
-    }
 #endif
+        ws.bputNbuff = count;
+        return nullptr;
+    }
 
-    ps_ws->bputNbuff = 0;
+    ws.bputNbuff = 0; // always clear. Who cares if we can't write, eh?
 
-    return os_putblock(current_handle(ps_ws), buf, count);
+    int unwritten;
+    return OSGBPB::xwrite(ws.currenthandle, buf, count, unwritten);
 }
 
-_kernel_oserror *bput_flush(PDriverWS *ps_ws) {
-    uint32_t count = ps_ws->bputNbuff;
+_kernel_oserror *bput_flush(PDriverWS& ws)
+{
+    uint32_t count = ws.bputNbuff;
     if (count == 0)
         return NULL;
 
-    uint8_t *buf = ps_ws->a85linebuffer;
-    ps_ws->bputNbuff = 0;
+    char* buf = ws.buffers.bputbuff;
+    ws.bputNbuff = 0;
 
-    return os_putblock(current_handle(ps_ws), buf, count);
+    int unwritten;
+    return OSGBPB::xwrite(ws.currenthandle, buf, count, unwritten);
 }
 
 /* Subroutine to multiply two single precision signed numbers together and
@@ -506,11 +504,12 @@ _kernel_oserror *ascii85_begin(PDriverWS *ps_ws) {
  * the output buffer count; a linefeed is appended and the buffer flushed about
  * every 80 chars.
  */
-static _kernel_oserror *ascii85_encode(PDriverWS *ps_ws,
-                                      uint8_t *buffer,
-                                      uint32_t *columns,
-                                      uint32_t value,
-                                      uint32_t count) {
+static _kernel_oserror *ascii85_encode(PDriverWS& ws,
+                                       uint8_t* buffer,
+                                       uint32_t* columns,
+                                       uint32_t value,
+                                       uint32_t count)
+{
     if (value == 0 && count == 4) {
         buffer[(*columns)++] = 'z';
     } else {
@@ -533,7 +532,8 @@ static _kernel_oserror *ascii85_encode(PDriverWS *ps_ws,
     if (*columns >= 80) {
         buffer[(*columns)++] = '\n';
 
-        _kernel_oserror *err = os_putblock(current_handle(ps_ws), buffer, *columns);
+        int unwritten;
+        _kernel_oserror *err = OSGBPB::xwrite(ws.currenthandle, buffer, *columns, unwritten);
 
         *columns = 0;
 
@@ -541,7 +541,7 @@ static _kernel_oserror *ascii85_encode(PDriverWS *ps_ws,
             return err;
     }
 
-    return NULL;
+    return nullptr;
 }
 
 /* ---- ascii85_block ----
@@ -553,13 +553,13 @@ _kernel_oserror *ascii85_block(const uint8_t *data, uint32_t length, PDriverWS *
     uint32_t npending = ps_ws->a85Npending;
     uint32_t columns = ps_ws->a85Ncolumns;
     const uint32_t orig_pending = pending;
-    uint8_t *buffer = ps_ws->a85linebuffer;
+    uint8_t *buffer = ps_ws->buffers.a85linebuffer;
 
     for (uint32_t i = 0; i < length; ++i) {
         pending = (pending << 8) | data[i];
         npending += 1;
         if (npending == 4) {
-            _kernel_oserror *err = ascii85_encode(ps_ws, buffer, &columns, pending, 4);
+            _kernel_oserror *err = ascii85_encode(*ps_ws, buffer, &columns, pending, 4);
             pending = 0;
             npending = 0;
             if (err) {
@@ -586,13 +586,13 @@ _kernel_oserror *ascii85_byte(uint8_t value, PDriverWS *ps_ws) {
     uint32_t pending = orig_pending;
     uint32_t npending = orig_npending;
     uint32_t columns = ps_ws->a85Ncolumns;
-    uint8_t *buffer = ps_ws->a85linebuffer;
+    uint8_t *buffer = ps_ws->buffers.a85linebuffer;
 
     pending = (pending << 8) | value;
     npending += 1;
 
     if (npending == 4) {
-        _kernel_oserror *err = ascii85_encode(ps_ws, buffer, &columns, pending, 4);
+        _kernel_oserror *err = ascii85_encode(*ps_ws, buffer, &columns, pending, 4);
         ps_ws->a85Ncolumns = (uint8_t)columns;
         if (err) {
             ps_ws->a85pending = orig_pending;
@@ -616,7 +616,7 @@ _kernel_oserror *ascii85_end(PDriverWS *ps_ws) {
     uint32_t pending = ps_ws->a85pending;
     uint32_t npending = ps_ws->a85Npending;
     uint32_t columns = ps_ws->a85Ncolumns;
-    uint8_t *buffer = ps_ws->a85linebuffer;
+    uint8_t *buffer = ps_ws->buffers.a85linebuffer;
     _kernel_oserror *err;
 
     if (npending != 0) {
@@ -624,7 +624,7 @@ _kernel_oserror *ascii85_end(PDriverWS *ps_ws) {
             uint32_t shift = (4 - npending) * 8;
             pending <<= shift;
         }
-        if ((err = ascii85_encode(ps_ws, buffer, &columns, pending, npending)) != NULL)
+        if ((err = ascii85_encode(*ps_ws, buffer, &columns, pending, npending)) != nullptr)
             return err;
     }
 
@@ -632,12 +632,13 @@ _kernel_oserror *ascii85_end(PDriverWS *ps_ws) {
     buffer[columns++] = '>';
     buffer[columns++] = '\n';
 
-    if ((err = os_putblock(current_handle(ps_ws), buffer, columns)) != NULL)
+    int unwritten;
+    if ((err = OSGBPB::xwrite(ps_ws->currenthandle, buffer, columns, unwritten)) != nullptr)
         return err;
 
     ps_ws->a85Ncolumns = 0;
     ps_ws->a85Npending = 0;
     ps_ws->a85pending = 0;
 
-    return NULL;
+    return nullptr;
 }

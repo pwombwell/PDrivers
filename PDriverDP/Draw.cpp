@@ -36,7 +36,7 @@ static int32_t compute_flatness(JobWS *job_ws,
 static const int32_t *prepare_draw_matrix(CoreJobWS *core_job_ws,
                                           JobWS *job_ws,
                                           const int32_t *matrix) {
-    int32_t *draw_matrix = (int32_t *)(void *)job_ws->job_DrawMatrix;
+    int32_t *draw_matrix = (int32_t *)(void *)job_ws->matrix.job_DrawMatrix;
     if (!matrix) {
         matrix = identity_matrix;
     }
@@ -76,7 +76,7 @@ static _kernel_oserror *draw_fill(const uint8_t *path,
     const int32_t *draw_matrix = prepare_draw_matrix(core_job_ws, job_ws, matrix);
 
     uint8_t saved = core_ws->passthrough;
-    core_ws->passthrough = (uint8_t)(saved | passthrough_draw);
+    core_ws->passthrough = (uint8_t)(saved | Passthrough_Draw);
     _kernel_oserror *err = XDraw_Fill(path, flags, draw_matrix, flat);
     core_ws->passthrough = saved;
     return err;
@@ -100,7 +100,7 @@ static _kernel_oserror *draw_stroke_internal(const uint8_t *path,
     const int32_t *draw_matrix = prepare_draw_matrix(core_job_ws, job_ws, matrix);
 
     uint8_t saved = core_ws->passthrough;
-    core_ws->passthrough = (uint8_t)(saved | passthrough_draw);
+    core_ws->passthrough = (uint8_t)(saved | Passthrough_Draw);
     _kernel_oserror *err = XDraw_Stroke(path, flags, draw_matrix, flat,
                                        thickness, cap_join, dash);
     core_ws->passthrough = saved;

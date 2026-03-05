@@ -8,6 +8,7 @@
 
 #include "Core/Constants.h"
 #include "Core/Error.h"
+#include "Core/Intercept.h"
 #include "Core/Job.h"
 #include "Core/MsgCode.h"
 #include "Core/OS.h"
@@ -46,12 +47,13 @@ static _kernel_oserror *restore_printer_ignore(JobWS *job_ws) {
 
 static _kernel_oserror *losebuffersprite(JobWS *job_ws,
                                         CoreWS *core_ws,
-                                        uint8_t *name) {
-    uint32_t r0 = SpriteReason_DeleteSprite;
-    uint32_t r1 = 0;
-    uint32_t r2 = (uint32_t)(uintptr_t)name;
-    uint32_t r3 = 0, r4 = 0, r5 = 0, r6 = 0, r7 = 0;
-    return myspriteop(job_ws, core_ws, &r0, &r1, &r2, &r3, &r4, &r5, &r6, &r7);
+                                        Sprite::Id& name)
+{
+    AutoPassthrough autoPT(*core_ws, Passthrough_Sprite);
+
+    Sprite::Selector selector(myspriteop(job_ws, name));
+
+    return OSSpriteOp::xdeleteSprite(selector);
 }
 
 static _kernel_oserror *managejob_abortalt(JobWS *job_ws,
@@ -106,10 +108,9 @@ static _kernel_oserror *managejob_abortalt(JobWS *job_ws,
         if (job_ws->job_strip_type == 3) {
             passes += 1u;
         }
-        uint8_t *entry = job_ws->job_linebuffer + 12;
+
         while (passes > 0) {
-            (void)losebuffersprite(job_ws, core_ws, entry);
-            entry += 12;
+            (void)losebuffersprite(job_ws, core_ws, job_ws->job_linebuffer[passes-1]);
             passes--;
         }
     }
@@ -135,7 +136,7 @@ static _kernel_oserror *managejob_abortalt(JobWS *job_ws,
         job_ws->job_sarea_change = 0;
     }
 
-    job_ws->job_spritearea = (uint32_t)-1;
+    job_ws->job_spritearea = (Sprite::Area*)-1;
     (void)XColourTrans_InvalidateCache();
 
     return first_err;
@@ -211,7 +212,7 @@ _kernel_oserror *managejob_init(int32_t handle,
     JobWS *job_ws = (JobWS *)job_ws_base;
 
     job_ws->job_VDUsavearea = 0;
-    job_ws->job_savedVDUstate.reset(); // no redirection yet
+    job_ws->job_savedVDUstate.unset(); // no redirection yet
     job_ws->job_currentrect = 0;
     job_ws->job_dashstyle = 0;
     job_ws->job_sarea_change = 0;
@@ -219,7 +220,7 @@ _kernel_oserror *managejob_init(int32_t handle,
 
     (void)font_fontslost(core_ws);
 
-    job_ws->job_spritearea = (uint32_t)-1;
+    job_ws->job_spritearea = (Sprite::Area*)-1;
 
     int32_t halftone = Divide((int32_t)job_ws_base->info.pixelResX,
                               (int32_t)job_ws_base->info.htoneResX);
@@ -268,7 +269,7 @@ _kernel_oserror *managejob_suspend(CoreJobWS *job_ws_base,
         return err;
     }
 
-    job_ws->job_savedVDUstate.reset();
+    job_ws->job_savedVDUstate.unset();
 
     return nullptr;
 }

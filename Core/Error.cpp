@@ -179,7 +179,7 @@ _kernel_oserror *enableescapes(CoreWS *core_ws) {
         return NULL;
     }
 
-    core_ws->passthrough = (uint8_t)passthrough_wrch;
+    core_ws->passthrough = (uint8_t)Passthrough_Wrch;
 
     uint32_t r0 = 0xE5u;
     uint32_t r1 = 0u;

@@ -14,7 +14,7 @@
 #define max_passes 0u
 #endif
 
-typedef struct JobWS {
+struct JobWS {
     /* Core job workspace is embedded at the start. */
     CoreJobWS core;
 
@@ -51,13 +51,14 @@ typedef struct JobWS {
     uint8_t job_halftoneCells;
     uint8_t job_htonealign;
 
-    uint32_t job_sarea_change;
-    uint32_t job_spritearea;
+    uint32_t job_sarea_change;      // amount we have changed system sprite area by
+    Sprite::Area* job_spritearea;   // which sprite area we are using
 
-    uint8_t job_linebuffer[12 * (max_passes + 2)];
+    Sprite::Id job_linebuffer[(max_passes + 2)]; // name(s) of/pointer to our sprite for buffering lines
 
-    uint32_t job_currentbuffer;
-    uint8_t job_rotationbuffer[12];
+    Sprite::Id* job_currentbuffer;  // Pointer to (name of) sprite we are currently redirecting output to
+    Sprite::Id  job_rotationbuffer; // name of/pointer to sprite we redirect to for rotation via 90 or 270
+
     uint32_t job_clipwidth;
     OSSpriteOp::VDUContext job_savedVDUstate;
     uint32_t job_clipheight;
@@ -81,8 +82,10 @@ typedef struct JobWS {
     /* Font coordinate block used at paint time. */
     uint8_t job_FontCoordBlock[(4 * 4) + (4 * 4)];
 
-    /* Draw transformation. */
-    uint8_t job_DrawMatrix[6 * 4];
+    union {    
+        uint32_t job_DrawMatrix[6]; /* Draw transformation. */
+        Sprite::Id* multipass;
+    } matrix;
 
     /* Path space for plot code transformation. */
     uint8_t job_path[4 * (3 * 3 + 5 * 7 + 1 * 1)];
@@ -107,7 +110,7 @@ typedef struct JobWS {
     /* ColourTrans 32K table (4 words). */
     ColourTransBlock32K colourTrans32K; // ours are three... What's the extra for?
     uint32_t colourTrans32K_4;
-} JobWS;
+};
 
 /* Aliases / equates from assembler. */
 #define job_spritetrans job_dashpattern

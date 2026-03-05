@@ -129,14 +129,10 @@ static void defaultdotpattern(CoreJobWS *core_job_ws) {
     core_job_ws->dottedlength = 8;
 }
 
-static void setscreenparams(uint32_t *params) {
-    if (!params) {
-        return;
-    }
-    params[0] = 0x200u + SpriteReason_SwitchOutputToSprite;
-    params[1] = 0;
-    params[2] = 0;
-    params[3] = 1;
+// Subroutine to put the default "output directed to screen" parameters in
+// the four word area pointed to by R0.
+static void setscreenparams(OSSpriteOp::VDUContext& params) {
+    params.setToScreen();
 }
 
 static _kernel_oserror *selectjob_copyfontlist(CoreWS *core_ws,

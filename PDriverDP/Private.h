@@ -52,25 +52,10 @@ _kernel_oserror *redirect_output(JobWS *job_ws,
                                 CoreWS *core_ws);
 _kernel_oserror *restore_output_state(JobWS *job_ws,
                                      CoreWS *core_ws);
-_kernel_oserror *pass_spriteop(CoreWS *core_ws,
-                              uint32_t *r0,
-                              uint32_t *r1,
-                              uint32_t *r2,
-                              uint32_t *r3,
-                              uint32_t *r4,
-                              uint32_t *r5,
-                              uint32_t *r6,
-                              uint32_t *r7);
-_kernel_oserror *myspriteop(JobWS *job_ws,
-                           CoreWS *core_ws,
-                           uint32_t *r0,
-                           uint32_t *r1,
-                           uint32_t *r2,
-                           uint32_t *r3,
-                           uint32_t *r4,
-                           uint32_t *r5,
-                           uint32_t *r6,
-                           uint32_t *r7);
+
+// Combine Sprite::Id with Sprite::Header.
+// Retained .s name for clarity, despite different purpose.
+Sprite::Selector myspriteop(JobWS *job_ws, Sprite::Id& name);
 
 /* Geometry helpers used by sprite transformation. */
 void transform_point(const int32_t *matrix, int32_t x, int32_t y,

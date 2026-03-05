@@ -1,15 +1,36 @@
 // Do not include directly!
 // Included by OSSpriteOp.h
 
+#define SpriteReason_SwitchOutputToSprite 60u
+
+// FIXME: Where did VDUContext come from? I think this is always to restore
+// sprite redirection to the previous output.
 class VDUContext {
 public:
-    VDUContext() { }
+    VDUContext();
+    VDUContext(uint32_t reason, Sprite::Selector selector, OSSpriteOp::SaveArea* saveArea) {
+        u.s.selector = selector; u.s.saveArea = saveArea; u.v[0] |= reason;
+    }
+//    VDUContext(const VDUContext& context) { copy }
 
-    void reset() { v[0] = 0; } // unsure if this is ever useful.
-    Error* restoreOutput() const;
+    bool isUnset() const { return u.v[0] != 0; }
+
+    void unset() { u.v[0] = 0; }
+
+    // Set default "output directed to screen" parameters.
+    // Does not change redirection (use restore()).
+    void setToScreen();
+
+    Error* restore() const;
 
 private:
-    uint32_t v[4];
+    union {
+        uint32_t v[4];
+        struct {
+            Sprite::Selector        selector; // slightly misused as it's reason + Selector.
+            OSSpriteOp::SaveArea*   saveArea;
+        } s;
+    } u;
 };
 
 // Initialises sprite area
@@ -48,6 +69,16 @@ static Error* xcreateSprite(const Sprite::Selector& selector, bool createPalette
 // Calls SWI OS_SpriteOp (0x2E) with R0 = 0x18
 
 static Error* xselectSprite(const Sprite::Selector& selector, Sprite::Header*& header);
+
+// Deletes sprite
+//
+// In:      r0 - selector.areaValue()
+//          r1 - selector.area()
+//          r2 - selector.id()
+//
+// Calls SWI OS_SpriteOp (0x2E) with R0 = 0x19
+
+static Error* xdeleteSprite(const Sprite::Selector& selector);
 
 // Puts sprite at user coordinates
 //

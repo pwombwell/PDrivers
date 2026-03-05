@@ -132,6 +132,7 @@ enum AreaValue {
 };
 
 struct Id {
+    Id() { m_id.name = nullptr; } // For JobWS which takes an array.
     // Only the Op_SpriteOp::Flags can determine the underlying type for Id.
      Id(const char* name) { m_id.name = name; }
      Id(Header* header) { m_id.header = header; }
@@ -173,7 +174,13 @@ public:
         : m_areaValue(AreaValue_UserPtr) , m_area(area), m_id(header)
     { }
 
-    AreaValue areaVale() const { return m_areaValue; }
+    // Select a sprite by id in the given sprite area.
+    // 'reason' identifies whether id is a name or pointer.
+    Selector(AreaValue areaValue, const Area* area, Id id)
+        : m_areaValue(AreaValue(areaValue)), m_area(area), m_id(id)
+    { }
+
+    AreaValue areaValue() const { return m_areaValue; }
     const Area* area() const { return m_area; }
     const Id& id() const { return m_id; }
 

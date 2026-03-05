@@ -5,9 +5,6 @@
 #include "RLib/OSSpriteOp.h"
 #include "RLib/ColourTrans.h"
 
-typedef int32_t FileHandle;
-typedef uint32_t FontHandle;
-
 typedef void* EnvironmentHandler[3];
 
 struct MessageTransBlock {
@@ -46,8 +43,6 @@ _kernel_oserror* rma_claim_variable(size_t size, T*& out) {
     return nullptr;
 }
 #endif
-
-_kernel_oserror *os_putblock(FileHandle handle, void *buffer, uint32_t length);
 
 _kernel_oserror *OS_CallPaletteV(uint32_t logical, uint32_t type, 
                                  uint32_t &firstFlash, uint32_t &secondFlash,

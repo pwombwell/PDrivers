@@ -146,7 +146,7 @@ static _kernel_oserror *transsprite_plot(uint32_t reason,
 
     old_passthrough = core_ws->passthrough;
     ps_ws->globaltempws.spritePlotting.sprpassthrough = old_passthrough;
-    core_ws->passthrough = (uint8_t)(old_passthrough | passthrough_spr);
+    core_ws->passthrough = (uint8_t)(old_passthrough | Passthrough_Sprite);
 
     Sprite::Info spriteInfo;
     if ((err = spriteInfo.get(sprite)) != nullptr)

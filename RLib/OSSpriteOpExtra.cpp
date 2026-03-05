@@ -1,7 +1,15 @@
 #include "OSSpriteOExtra.h"
 
+void VDUContext::setToScreen()
+{
+    // Values from PDriver/Header.s: setscreenparams
+    v.u[0] = Sprite::AreaValue_UserPtr + SpriteReason_SwitchOutputToSprite;
+    v.u[1] = 0;
+    v.u[2] = 0;
+    v.u[3] = 1;
+}
 
-Error* VDUContext::restoreOutput() const
+Error* VDUContext::restore() const
 {
     return _swix(OS_SpriteOp, _INR(0-3), v[0], v[1], v[2], v[3]);
 }

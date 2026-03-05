@@ -5,6 +5,7 @@
 
 #include "Constants.h"
 #include "Error.h"
+#include "Intercept.h"
 #include "Job.h"
 #include "MsgCode.h"
 #include "OS.h"
@@ -315,8 +316,7 @@ static _kernel_oserror *intcolour_table_generate(ColTransContext *ctx,
     _kernel_oserror *err;
 
     // Allow ColourTrans calls.. preserving the old state of the flags word
-    uint8_t old_passthrough = ctx->core_ws->passthrough;
-    ctx->core_ws->passthrough |= passthrough_col;
+    AutoPassthrough autoPT(*ctx->core_ws, Passthrough_ColTrans);
 
     uint8_t *out_table = (uint8_t *)(uintptr_t)regs.r[4];   // Return buffer to be filled
     void *temp_table = nullptr;                             // No temporary store allocated yet
@@ -372,8 +372,7 @@ static _kernel_oserror *intcolour_table_generate(ColTransContext *ctx,
         }
 
 // intcolour_table_return
-        // Restore old interception flags
-        ctx->core_ws->passthrough = old_passthrough;
+        // Restore old interception flags (~AutoPassthrough)
 
         // Release the temporary block of RMA
         err = rma_free(temp_table);
@@ -389,8 +388,7 @@ static _kernel_oserror *intcolour_table_generate(ColTransContext *ctx,
     }
 
 // intcolour_table_errored
-    // Restore the old interception flags
-       ctx->core_ws->passthrough = old_passthrough;
+    // Restore the old interception flags (~AutoPassthrough)
     
     // Is there a temporary block to release? (don't overwrite err)
     if (temp_table)
@@ -678,7 +676,7 @@ _kernel_oserror *interceptcolour(CoreWS *core_ws,
     _kernel_swi_regs& regs = (_kernel_swi_regs&)r;
 
     /* Is this a ColourTrans call we're not interested in? */
-    if ((core_ws->passthrough & passthrough_col) != 0u) {
+    if ((core_ws->passthrough & Passthrough_ColTrans) != 0u) {
         if (pass_on) {
             *pass_on = 1;
         }

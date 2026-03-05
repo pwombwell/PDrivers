@@ -14,21 +14,25 @@
 #define disabled_nullclip (1u << 3)
 
 /* Values for the 'intercepting' and 'shouldintercept' flags. */
-#define intercept_wrch 0x01u
-#define intercept_col 0x02u
-#define intercept_draw 0x04u
-#define intercept_spr 0x08u
-#define intercept_byte 0x10u
-#define intercept_font 0x20u
-#define intercept_jpeg 0x40u
-#define intercept_all 0x7Fu
+enum Intercept {
+    Intercept_Wrch      = 1u<<0,
+    Intercept_ColTrans  = 1u<<1,
+    Intercept_Draw      = 1u<<2,
+    Intercept_Sprite    = 1u<<3,
+    Intercept_Byte      = 1u<<4,
+    Intercept_Font      = 1u<<5,
+    Intercept_JPEG      = 1u<<6,
+    Intercept_All       = (1u<<7)-1
+};
 
 /* Values for the 'passthrough' flags. */
-#define passthrough_wrch intercept_wrch
-#define passthrough_col intercept_col
-#define passthrough_draw intercept_draw
-#define passthrough_spr intercept_spr
-#define passthrough_byte intercept_byte
+enum Passthrough /* : uint8_t */ {
+    Passthrough_Wrch        = Intercept_Wrch,
+    Passthrough_ColTrans    = Intercept_ColTrans,
+    Passthrough_Draw        = Intercept_Draw,
+    Passthrough_Sprite      = Intercept_Sprite,
+    Passthrough_Byte        = Intercept_Byte
+};
 
 /* Flags used by Font_Paint. */
 #define fontpaintflag_justify (1u << 0)

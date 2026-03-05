@@ -749,7 +749,7 @@ _kernel_oserror *sprite_put(const Sprite::Selector& sprite,
 
     uint8_t old_passthrough = core_ws->passthrough;
     ps_ws->globaltempws.spritePlotting.sprpassthrough = old_passthrough;
-    core_ws->passthrough = (uint8_t)(old_passthrough | passthrough_spr);
+    core_ws->passthrough = (uint8_t)(old_passthrough | Passthrough_Sprite);
 
 #if PSCoordSpeedUps
     if ((err = ensure_OScoords(ps_job_ws, ps_ws)) != nullptr)
@@ -890,7 +890,7 @@ _kernel_oserror *sprite_mask(const Sprite::Selector& sprite,
 
     uint8_t old_passthrough = core_ws->passthrough;
     ps_ws->globaltempws.spritePlotting.sprpassthrough = old_passthrough;
-    core_ws->passthrough = (uint8_t)(old_passthrough | passthrough_spr);
+    core_ws->passthrough = (uint8_t)(old_passthrough | Passthrough_Sprite);
 
 #if PSCoordSpeedUps
     err = ensure_OScoords(ps_job_ws, ps_ws);

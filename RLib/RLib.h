@@ -12,6 +12,9 @@ typedef struct {
 
 typedef _kernel_oserror Error;
 
+typedef int32_t FileHandle;
+typedef uint32_t FontHandle;
+
 #if defined(__CC_NORCROFT)
 #define nullptr 0
 #ifndef INT64_MAX

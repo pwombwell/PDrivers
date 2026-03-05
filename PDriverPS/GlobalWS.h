@@ -79,7 +79,11 @@ public:
     uint8_t a85Npending;
     uint8_t a85Ncolumns;
     uint8_t bputNbuff;
-    uint8_t a85linebuffer[93];
+
+    union {
+        char    bputbuff[93];
+        uint8_t a85linebuffer[93]; // enough for at least 85 chars + "~>" + linefeed
+    } buffers;
 
 #if Medusa
     Sprite::Header* spritemskaddress;

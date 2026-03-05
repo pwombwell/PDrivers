@@ -5,15 +5,14 @@
 
 #include "Core/Constants.h"
 #include "Core/Error.h"
+#include "Core/Intercept.h"
 #include "Core/Job.h"
 #include "Core/MsgCode.h"
-#include "Core/OS.h"
 #include "Core/Workspace.h"
 
-#include <string.h>
+#include "RLib/Sprite.h"
 
-/* External SWI constants (system headers / assembler). */
-extern const uint32_t SpriteReason_DeleteSprite;
+#include <string.h>
 
 /* ---- VDU helpers ---- */
 
@@ -214,137 +213,78 @@ _kernel_oserror *CallPDumperForJob(JobWS *job_ws,
 
 /* ---- Sprite helpers ---- */
 
-_kernel_oserror *pass_spriteop(CoreWS *core_ws,
-                              uint32_t *r0,
-                              uint32_t *r1,
-                              uint32_t *r2,
-                              uint32_t *r3,
-                              uint32_t *r4,
-                              uint32_t *r5,
-                              uint32_t *r6,
-                              uint32_t *r7)
+// The original falls into pass_spriteop, which sets Passthrough_Sprite.
+Sprite::Selector myspriteop(JobWS *job_ws, Sprite::Id& name)
 {
-    uint8_t saved = core_ws->passthrough;
-    core_ws->passthrough = (uint8_t)(saved | passthrough_spr);
-
-    uint32_t r[8];
-    r[0] = *r0; r[1] = *r1; r[2] = *r2; r[3] = *r3;
-    r[4] = *r4; r[5] = *r5; r[6] = *r6; r[7] = *r7;
-    _kernel_oserror *err = XOS_SpriteOpB8(r, r);
-    *r0 = r[0]; *r1 = r[1]; *r2 = r[2]; *r3 = r[3];
-    *r4 = r[4]; *r5 = r[5]; *r6 = r[6]; *r7 = r[7];
-
-    core_ws->passthrough = saved;
-    return err;
+    return Sprite::Selector(job_ws->job_spritearea, name.name()); // all are currently strings.
 }
 
-_kernel_oserror *myspriteop(JobWS *job_ws,
-                           CoreWS *core_ws,
-                           uint32_t *r0,
-                           uint32_t *r1,
-                           uint32_t *r2,
-                           uint32_t *r3,
-                           uint32_t *r4,
-                           uint32_t *r5,
-                           uint32_t *r6,
-                           uint32_t *r7) {
-    int32_t sprite_area = (int32_t)job_ws->job_spritearea;
-    if (sprite_area == -1) {
-        return NULL;
-    }
-    if (sprite_area != 0) {
-        *r0 += 256u;
-        *r1 = (uint32_t)sprite_area;
-    } else {
-        *r1 = 0;
-    }
-    return pass_spriteop(core_ws, r0, r1, r2, r3, r4, r5, r6, r7);
-}
+// swap output to the sprite at the start of the job_currentbuffer sprite area
+_kernel_oserror *redirect_output(JobWS *job_ws, CoreWS *core_ws)
+{
+    _kernel_oserror* err;
+    Sprite::Area* spriteArea = job_ws->job_spritearea;
 
-_kernel_oserror *redirect_output(JobWS *job_ws,
-                                CoreWS *core_ws) {
-    uint32_t r0 = 0;
-    uint32_t r1 = (uint32_t)job_ws->job_spritearea;
-    uint32_t r2 = job_ws->job_currentbuffer;
-    uint32_t r3 = 0;
-    uint32_t r4 = 0;
-    uint32_t r5 = 0;
-    uint32_t r6 = 0;
-    uint32_t r7 = 0;
+    // need to get redirection params in sprite pointer form for recognition by main code
+    Sprite::Id* spriteId = job_ws->job_currentbuffer;
 
-    if ((int32_t)r1 == -1) {
-        return NULL;
-    }
-
-    if (r1 == 0) {
-        void *addr = NULL;
-        _kernel_oserror *err = XOS_ReadDynamicArea(3, &addr);
-        if (err) {
+    if (spriteArea == nullptr) {
+        // Get info about the system sprite area
+        void* areaStart = nullptr;
+        int areaSize, areaLimit;
+        if ((err = OS::xreadDynamicArea(3, areaStart, areaSize, areaLimit)) != nullptr)
             return err;
-        }
-        r1 = (uint32_t)(uintptr_t)addr;
+
+        spriteArea = (Sprite::Area*)areaStart;
     }
 
-    r0 = SpriteReason_SelectSprite + 256u;
-    _kernel_oserror *err = pass_spriteop(core_ws, &r0, &r1, &r2, &r3, &r4, &r5, &r6, &r7);
-    if (err) {
+    Sprite::ResolvedSelector resolved;
+    Sprite::Selector selector(spriteArea, spriteId->name());
+
+    {
+        AutoPassthrough autoPT(*core_ws, Passthrough_Sprite);
+        if ((err = selector.resolve(resolved)) != nullptr)
+            return err;
+
+        // swap output to sprite area
+        
+        // ...but first save the OS_SpriteOp regs (that I'm about to make) for interception code to spot.
+        job_ws->core.jobspriteparams = OSSpriteOp::VDUContext(SpriteReason_SwitchOutputToSprite, resolved,
+                                                              job_ws->job_VDUsavearea);
+
+        if ((err = OSSpriteOp::xswitchOutputToSprite(resolved, job_ws->job_VDUsavearea, job_ws->job_savedVDUstate)) != nullptr)
+            return err;
+        
+        // jobspriteparams contains the current VDUContext, for inteception to detect.
+        // job_savedVDUstate contains the previous VDUContext, for restore_output_state to use.
+    }
+
+    if ((err = vdu_char(core_ws, 5)) != nullptr)
         return err;
-    }
 
-    r0 = SpriteReason_SwitchOutputToSprite + 512u;
-    r3 = (uint32_t)(uintptr_t)job_ws->job_VDUsavearea;
-
-    CoreJobWS *core_job_ws = &job_ws->core;
-    core_job_ws->jobspriteparams[0] = r0;
-    core_job_ws->jobspriteparams[1] = r1;
-    core_job_ws->jobspriteparams[2] = r2;
-    core_job_ws->jobspriteparams[3] = r3;
-
-    err = pass_spriteop(core_ws, &r0, &r1, &r2, &r3, &r4, &r5, &r6, &r7);
-    if (err) {
-        return err;
-    }
-
-    job_ws->job_savedVDUstate[0] = r0;
-    job_ws->job_savedVDUstate[1] = r1;
-    job_ws->job_savedVDUstate[2] = r2;
-    job_ws->job_savedVDUstate[3] = r3;
-
-    err = vdu_char(core_ws, 5);
-    if (err) {
-        return err;
-    }
+    // we must invalidate ColourTrans's cache, as output bitmap is changing
+    // (also done in PDriverDP.ManageJob: restore_output_state)
 
     return XColourTrans_InvalidateCache();
 }
 
-_kernel_oserror *restore_output_state(JobWS *job_ws,
-                                     CoreWS *core_ws) {
-    uint32_t r0 = job_ws->job_savedVDUstate[0];
-    uint32_t r1 = job_ws->job_savedVDUstate[1];
-    uint32_t r2 = job_ws->job_savedVDUstate[2];
-    uint32_t r3 = job_ws->job_savedVDUstate[3];
+// Swap output away from our sprite.
+_kernel_oserror *restore_output_state(JobWS *job_ws, CoreWS *core_ws)
+{
+    _kernel_oserror* err;
 
-    if (r0 == 0) {
-        job_ws->job_savedVDUstate[0] = 0;
-        return NULL;
+    if (job_ws->job_savedVDUstate.isUnset())
+        return nullptr;
+
+    {
+        AutoPassthrough autoPT(*core_ws, Passthrough_Sprite);
+        job_ws->job_savedVDUstate.restore();
     }
 
-    CoreJobWS *core_job_ws = &job_ws->core;
-    core_job_ws->jobspriteparams[0] = r0;
-    core_job_ws->jobspriteparams[1] = r1;
-    core_job_ws->jobspriteparams[2] = r2;
-    core_job_ws->jobspriteparams[3] = r3;
+    job_ws->job_savedVDUstate.unset();
 
-    uint32_t r4 = 0, r5 = 0, r6 = 0, r7 = 0;
-    _kernel_oserror *err = pass_spriteop(core_ws, &r0, &r1, &r2, &r3,
-                                        &r4, &r5, &r6, &r7);
-
-    job_ws->job_savedVDUstate[0] = 0;
-    if (err) {
-        return err;
-    }
-
+    // we must invalidate ColourTrans's cache, as output bitmap is changing
+    // (also done in PDriverDP.Private2: redirect_output)
     return XColourTrans_InvalidateCache();
 }
 

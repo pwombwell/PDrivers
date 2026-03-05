@@ -279,7 +279,7 @@ _kernel_oserror *sprite_mask(uint32_t reason,
                             CoreWS *core_ws);
 
 // These four should do:
-//    Sprite::Selector sprite(reason, spriteArea, spriteNameOrPtr);
+//    Sprite::Selector sprite(reason, spriteArea, Sprite::Id);
 // reason still necessary, perhaps? certainly used by transform to merge the
 // two functions into one, but that could be a local bool if it's otherwise unused.
 

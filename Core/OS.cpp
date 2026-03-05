@@ -21,11 +21,6 @@
 #define Service_PDumperDying        0x67
 #define Service_PDriverGetMessages  0x78
 
-_kernel_oserror *os_putblock(FileHandle handle, void *buffer, uint32_t length)
-{
-    return _swix(OS_GBPB, _INR(0,3), 2, handle, uint32_t(buffer), length);
-}
-
 _kernel_oserror *rma_claim(size_t size, void*& block)
 {
     // No idea if this is necessary, but the string allocs in PDriver do this.

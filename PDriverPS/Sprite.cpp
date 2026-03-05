@@ -1204,7 +1204,7 @@ static _kernel_oserror *sprite_putchunk(const Sprite::Selector& sprite,
     }
 
 sprite_putchunk_restore:
-    _kernel_oserror* restoreErr = context.restoreOutput();
+    _kernel_oserror* restoreErr = context.restore();
     if (err)
         return err;
     if (restoreErr)
@@ -1529,7 +1529,7 @@ static _kernel_oserror *sprite_maskchunk(const Sprite::Selector& sprite,
         goto sprite_maskchunk_restore;
 
 sprite_maskchunk_restore:
-    _kernel_oserror* restore_err = saveContext.restoreOutput();
+    _kernel_oserror* restore_err = saveContext.restore();
     if (err)
         return err;
     if (restore_err)
@@ -1893,7 +1893,7 @@ _kernel_oserror *sprite_put(const Sprite::Selector& sprite,
 
     uint8_t old_passthrough = core_ws->passthrough;
     ps_ws->globaltempws.spritePlotting.sprpassthrough = old_passthrough;
-    core_ws->passthrough = (uint8_t)(old_passthrough | passthrough_spr);
+    core_ws->passthrough = (uint8_t)(old_passthrough | Passthrough_Sprite);
 
 #if PSCoordSpeedUps
     err = ensure_OScoords(ps_job_ws, ps_ws);
@@ -2024,7 +2024,7 @@ _kernel_oserror *sprite_mask(const Sprite::Selector& sprite,
 
     uint8_t old_passthrough = core_ws->passthrough;
     ps_ws->globaltempws.spritePlotting.sprpassthrough = old_passthrough;
-    core_ws->passthrough = (uint8_t)(old_passthrough | passthrough_spr);
+    core_ws->passthrough = (uint8_t)(old_passthrough | Passthrough_Sprite);
 
 #if PSCoordSpeedUps
     err = ensure_OScoords(ps_job_ws, ps_ws);

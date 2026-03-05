@@ -114,7 +114,7 @@ static void jpeg_release_buffersprite(PDriverWS *ps_ws) {
         return;
 
     const OSSpriteOp::VDUContext& save(ps_ws->globaltempws.jpegPlotting.jpeg_buffersp_save);
-    (void)save.restoreOutput();
+    (void)save.restore();
 
     (void)rma_free(sprite_area);
 }

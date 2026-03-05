@@ -144,7 +144,7 @@ static _kernel_oserror *wrch_passdownchar(WrchContext *ctx, uint8_t ch) {
     /* In assembler this uses saved vector params. In C, approximate using
      * with passthrough set to avoid recursion. */
     uint8_t old_passthrough = ctx->core_ws->passthrough;
-    ctx->core_ws->passthrough |= (uint8_t)passthrough_wrch;
+    ctx->core_ws->passthrough |= (uint8_t)Passthrough_Wrch;
 
 
     // FIXME: NYI
@@ -866,7 +866,7 @@ _kernel_oserror *wrch_selectsprite(CoreWS *core_ws,
 
 _kernel_oserror *interceptwrch(CoreWS *core_ws, uint8_t ch) {
     /* Is this VDU output we're not interested in? */
-    if ((core_ws->passthrough & passthrough_wrch) != 0u) {
+    if ((core_ws->passthrough & Passthrough_Wrch) != 0u) {
         return NULL;
     }
 

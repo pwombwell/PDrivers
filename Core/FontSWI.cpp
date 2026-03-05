@@ -832,7 +832,7 @@ static _kernel_oserror *fontswi_paint(_kernel_swi_regs *regs, CoreWS *core_ws)
         err = vdu5_flush(core_ws);
     }
     if (!err) {
-        err = changeintercept(core_ws, intercept_all - intercept_font);
+        err = changeintercept(core_ws, Intercept_All - Intercept_Font);
     }
     if (err) {
         goto fontswi_paint_cleanup;
@@ -1194,7 +1194,7 @@ static _kernel_oserror *fontswi_paint(_kernel_swi_regs *regs, CoreWS *core_ws)
 
 fontswi_paint_cleanup:
     {
-        _kernel_oserror *adj_err = changeintercept(core_ws, intercept_all);
+        _kernel_oserror *adj_err = changeintercept(core_ws, Intercept_All);
         if (!err && adj_err) {
             err = adj_err;
         }

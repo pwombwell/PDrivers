@@ -24,7 +24,7 @@ public:
     /* intercept/passthrough flags */
     uint8_t intercepting;
     uint8_t shouldintercept;
-    uint8_t passthrough;
+    uint8_t passthrough; // Should be Passthrough, but that's currently 32bit.
     uint8_t wimpreportflag;
 
     /* MessageTrans workspace (4 words + bool to flag if open) */

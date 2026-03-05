@@ -8,6 +8,7 @@
 #include "Core/Workspace.h"
 
 #include "RLib/OS.h"
+#include "RLib/OSGBPB.h"
 
 #include <stddef.h>
 #include <string.h>
@@ -531,7 +532,8 @@ _kernel_oserror *bput(char ch, PDriverWS *ps_ws) {
 #endif
 
     ps_ws->bputNbuff = 0;
-    return os_putblock(ps_ws->currenthandle, buf, count);
+    int unwritten;
+    return OSGBPB::xwrite(ps_ws->currenthandle, buf, count, unwritten);
 }
 
 _kernel_oserror *bput_flush(PDriverWS *ps_ws) {
@@ -542,7 +544,8 @@ _kernel_oserror *bput_flush(PDriverWS *ps_ws) {
     uint8_t *buf = ps_ws->a85linebuffer;
     ps_ws->bputNbuff = 0;
 
-    return os_putblock(ps_ws->currenthandle, buf, length);
+    int unwritten;
+    return OSGBPB::xwrite(ps_ws->currenthandle, buf, length, unwritten);
 }
 
 #define ASCII85_POW4 (85u * 85u * 85u * 85u)
@@ -1392,7 +1395,8 @@ static _kernel_oserror *ascii85_encode(int32_t handle,
     if (*columns >= 80) {
         buffer[(*columns)++] = '\n';
         
-        _kernel_oserror *err = os_putblock(handle, buffer, *columns);
+        int unwritten;
+        _kernel_oserror *err = OSGBPB::xwrite(handle, buffer, *columns, unwritten);
 
         *columns = 0;
 
@@ -1487,7 +1491,7 @@ _kernel_oserror *ascii85_end(PDriverWS *ps_ws) {
             uint32_t shift = (4 - npending) * 8;
             pending <<= shift;
         }
-        if ((err = ascii85_encode(handle, buffer, &columns, pending, npending)) != NULL)
+        if ((err = ascii85_encode(handle, buffer, &columns, pending, npending)) != nullptr)
             return err;
     }
 
@@ -1495,12 +1499,13 @@ _kernel_oserror *ascii85_end(PDriverWS *ps_ws) {
     buffer[columns++] = '>';
     buffer[columns++] = '\n';
 
-    if ((err = os_putblock(handle, buffer, columns)) != NULL)
+    int unwritten;
+    if ((err = OSGBPB::xwrite(handle, buffer, columns, unwritten)) != nullptr)
         return err;
 
     ps_ws->a85Ncolumns = 0;
     ps_ws->a85Npending = 0;
     ps_ws->a85pending = 0;
 
-    return NULL;
+    return nullptr;
 }

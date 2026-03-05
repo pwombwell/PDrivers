@@ -268,7 +268,7 @@ _kernel_oserror *interceptdraw(CoreWS *core_ws,
     }
 
     /* Is this Draw output we're not interested in? */
-    if ((core_ws->passthrough & passthrough_draw) != 0u) {
+    if ((core_ws->passthrough & Passthrough_Draw) != 0u) {
         if (pass_on) {
             *pass_on = 1;
         }

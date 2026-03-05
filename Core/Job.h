@@ -30,7 +30,8 @@ public:
     int32_t userstransform[4];
     int32_t usersbottomleft[2];
 
-    uint32_t jobspriteparams[4];
+    // r0-r3 of internal OS_SpriteOp calls for interception checks.
+    OSSpriteOp::VDUContext jobspriteparams;
 
     /* PDriver_Info. */
     PDriverInfo info;
