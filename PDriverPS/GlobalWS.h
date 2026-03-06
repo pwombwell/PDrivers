@@ -21,7 +21,7 @@ class ColourTransBlock32K;
 class PDriverWS : public CoreWS
 {
 public:
-    uint8_t expansionbuffer[256];
+    char expansionbuffer[256];
 
     /* Temporary workspace (overlaid for sprites, JPEGs, fonts, VDU 5). */
     union {

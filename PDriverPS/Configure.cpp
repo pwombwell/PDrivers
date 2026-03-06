@@ -39,16 +39,19 @@ static const char extra_val[] = "";
 
 static const char title_string[] = "PDriverPS";
 
-static _kernel_oserror *ensure_var_default(const char *name, const char *value) {
-    int32_t len = -1;
-    _kernel_oserror *err = XOS_ReadVarVal(name, NULL, &len, 0);
-    if (err) {
-        return err;
-    }
-    if (len == 0) {
-        return XOS_SetVarVal(name, value, (int32_t)strlen(value), VarType_String);
-    }
-    return NULL;
+static _kernel_oserror *ensure_var_default(const char *name, const char *value)
+{
+    // Test if a var is set, if not, set it.
+    int len, context;
+    OS::VarType type;
+    OS::xreadVarValSize(name, 0, OS::VarType_String,
+                        len, context, type);
+
+    if (len == 0)
+        return OS::xsetVarVal(name, value, strlen(value), 0, OS::VarType_String,
+                              context, type);
+
+        return NULL;
 }
 
 _kernel_oserror *configure_init(CoreWS *core_ws)

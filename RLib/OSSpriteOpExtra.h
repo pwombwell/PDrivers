@@ -9,7 +9,10 @@ class VDUContext {
 public:
     VDUContext();
     VDUContext(uint32_t reason, Sprite::Selector selector, OSSpriteOp::SaveArea* saveArea) {
-        u.s.selector = selector; u.s.saveArea = saveArea; u.v[0] |= reason;
+        u.s.reason = selector.areaValue() | reason;
+        u.s.area = selector.area();
+        u.s.id = selector.id().name(); // either.
+        u.s.saveArea = saveArea;
     }
 //    VDUContext(const VDUContext& context) { copy }
 
@@ -27,7 +30,9 @@ private:
     union {
         uint32_t v[4];
         struct {
-            Sprite::Selector        selector; // slightly misused as it's reason + Selector.
+            uint32_t                reason; // inc. AreaValue
+            const Sprite::Area*     area;
+            const void*             id;
             OSSpriteOp::SaveArea*   saveArea;
         } s;
     } u;

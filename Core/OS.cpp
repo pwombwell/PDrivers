@@ -504,35 +504,6 @@ _kernel_oserror *XColourTrans_InvalidateCache(void) {
     return _swix(ColourTrans_InvalidateCache, 0);
 }
 
-_kernel_oserror *XOS_SpriteOpB4(const uint32_t (&in)[4], uint32_t (&out)[4])
-{
-    return _swix(OS_SpriteOp, _INR(0,3)|_OUTR(0,3),
-                 in[0], in[1], in[2], in[3],
-                 &out[0], &out[1], &out[2], &out[3]);
-}
-
-_kernel_oserror *XOS_SpriteOpB4(const uint32_t (&in)[4])
-{
-    return _swix(OS_SpriteOp, _INR(0,3),
-                 in[0], in[1], in[2], in[3]);
-}
-
-_kernel_oserror *XOS_SpriteOpB8(const uint32_t (&in)[8], uint32_t (&out)[8])
-{
-    return _swix(OS_SpriteOp, _INR(0,7)|_OUTR(0,7),
-                 in[0], in[1], in[2], in[3],
-                 in[4], in[5], in[6], in[7],
-                 &out[0], &out[1], &out[2], &out[3],
-                 &out[4], &out[5], &out[6], &out[7]);
-}
-
-_kernel_oserror *XOS_SpriteOpB8(const uint32_t (&in)[8])
-{
-    return _swix(OS_SpriteOp, _INR(0,7),
-                 in[0], in[1], in[2], in[3],
-                 in[4], in[5], in[6], in[7]);
-}
-
 _kernel_oserror *XOS_SpriteInitArea(Sprite::Area* area)
 {
     return _swix(OS_SpriteOp, _INR(0,1), 9+256, area);

@@ -17,15 +17,6 @@ extern const uint32_t PDriverMiscOp_PS_DSF;
 static const char for_name[] = "PDriver$For";
 static const char address_name[] = "PDriver$Address";
 
-static int var_exists(const char *name) {
-    int32_t len = -1;
-    _kernel_oserror *err = XOS_ReadVarVal(name, NULL, &len, 0);
-    if (err) {
-        return 0;
-    }
-    return len != 0;
-}
-
 /* Subroutine to initialise the 'pixelvalues' table if necessary.
  * V will be clear on entry to this routine - guaranteed by managejob_allocate.
  */

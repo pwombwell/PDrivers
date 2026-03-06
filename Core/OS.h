@@ -52,10 +52,10 @@ _kernel_oserror *changeEscapeHandler(EnvironmentHandler &previous);
 _kernel_oserror *restoreEscapeHandler(EnvironmentHandler previous);
 
 /* SWI wrapper declarations. Implementations can map to kernel_swi or a library. */
-_kernel_oserror *XOS_ReadVarVal(const char *name, char *buffer,
-                               int32_t *len, uint32_t flags);
-_kernel_oserror *XOS_SetVarVal(const char *name, const char *value,
-                              int32_t len, uint32_t type);
+//_kernel_oserror *XOS_ReadVarVal(const char *name, char *buffer,
+//                               int32_t *len, uint32_t flags);
+//_kernel_oserror *XOS_SetVarVal(const char *name, const char *value,
+//                              int32_t len, uint32_t type);
 _kernel_oserror *XOS_Args(uint32_t reason, int32_t handle, uint32_t value);
 _kernel_oserror *XOS_Module(uint32_t reason, void *r2, uint32_t r3, void **r2_out);
 _kernel_oserror *XOS_GSTrans(const char *in, char *out, int32_t *len,
@@ -111,10 +111,6 @@ _kernel_oserror *XPDriver_MiscOp(uint32_t reason, void *buffer, uint32_t *size_i
 _kernel_oserror *XColourTrans_ReturnGCOLForMode(uint32_t *r0, uint32_t *r1, uint32_t *r2);
 _kernel_oserror *XColourTrans_InvalidateCache(void);
 
-_kernel_oserror *XOS_SpriteOpB4(const uint32_t (&in)[4], uint32_t (&out)[4]);
-_kernel_oserror *XOS_SpriteOpB4(const uint32_t (&in)[4]);
-_kernel_oserror *XOS_SpriteOpB8(const uint32_t (&in)[8], uint32_t (&out)[8]);
-_kernel_oserror *XOS_SpriteOpB8(const uint32_t (&in)[8]);
 
 _kernel_oserror *XOS_SpriteInitArea(Sprite::Area* area); // SpriteOp 9 + 256
 _kernel_oserror *XOS_SpriteReadPalette(uint32_t *r0, uint32_t *r1, uint32_t *r2, uint32_t *r3,

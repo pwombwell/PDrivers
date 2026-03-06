@@ -404,12 +404,14 @@ _kernel_oserror *output_rgbvalue(uint32_t bbGGRR00, PDriverWS *ps_ws) {
  * The value must fit in expansionbuffer and will be truncated if it doesn't.
  */
 _kernel_oserror *output_variable(const char *name, PDriverWS *ps_ws) {
-    int32_t len = (int32_t)sizeof(ps_ws->expansionbuffer);
-    _kernel_oserror *err = XOS_ReadVarVal(name, (char *)ps_ws->expansionbuffer, &len, 0);
-    if (err) {
+    int32_t len = sizeof(ps_ws->expansionbuffer);
+    int32_t used, context;
+    OS::VarType type(OS::VarType_String);
+    _kernel_oserror *err = OS::xreadVarVal(name, ps_ws->expansionbuffer, len, 0, type, used, context, type);
+    if (err)
         return err;
-    }
-    return output_stringN((const char *)ps_ws->expansionbuffer, len, 32, 126, ps_ws);
+
+    return output_stringN(ps_ws->expansionbuffer, len, 32, 126, ps_ws);
 }
 
 // buffered byte output

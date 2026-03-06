@@ -815,7 +815,7 @@ _kernel_oserror *font_declare(const char *name,
 
 #if BeingDeveloped
     int32_t len = -1;
-    _kernel_oserror *dev_err = XOS_ReadVarVal(forcekerns_name, NULL, &len, 0);
+    _kernel_oserror *dev_err = OS::readVarVal(forcekerns_name, NULL, &len, 0);
     if (!dev_err && len != 0) {
         flags |= 2u;
     }

@@ -17,15 +17,13 @@ extern const uint32_t PDriverMiscOp_PS_DSF;
 
 extern const char epilogue_filename[];
 
-static const char for_name[] = "PDriver$For";
-static const char address_name[] = "PDriver$Address";
-
-static int var_exists(const char *name) {
-    int32_t len = -1;
-    _kernel_oserror *err = XOS_ReadVarVal(name, NULL, &len, 0);
-    if (err) {
+static bool varExists(const char *name) {
+    int32_t len, context;
+    OS::VarType type = OS::VarType_String;
+    _kernel_oserror *err = OS::xreadVarValSize(name, 0, type, len, context, type);
+    if (err)
         return 0;
-    }
+
     return len != 0;
 }
 
@@ -276,7 +274,7 @@ _kernel_oserror *managejob_init(const char *title,
     }
 
     /* Now the intended recipient in PDriver$For, if it exists. */
-    if (var_exists(for_name)) {
+    if (varExists("PDriver$For")) {
         err = output_gstring("%%For: <PDriver$For>", ps_ws);
         if (err) {
             return err;
@@ -288,7 +286,7 @@ _kernel_oserror *managejob_init(const char *title,
     }
 
     /* And the intended address/routing in PDriver$Address, if that exists. */
-    if (var_exists(address_name)) {
+    if (varExists("PDriver$Address")) {
         err = output_gstring("%%Routing: <PDriver$Address>", ps_ws);
         if (err) {
             return err;

@@ -134,8 +134,8 @@ enum AreaValue {
 struct Id {
     Id() { m_id.name = nullptr; } // For JobWS which takes an array.
     // Only the Op_SpriteOp::Flags can determine the underlying type for Id.
-     Id(const char* name) { m_id.name = name; }
-     Id(Header* header) { m_id.header = header; }
+    Id(const char* name) { m_id.name = name; }
+    Id(Header* header) { m_id.header = header; }
 
     const char* name() const { return m_id.name; }
     Header* header() const { return m_id.header; }
@@ -151,7 +151,7 @@ private:
 class ResolvedSelector;
 class Selector {
 public:
-    Selector() : m_area(nullptr), m_id((Header*)nullptr) { }
+    Selector();// : m_area(nullptr), m_id((Header*)nullptr) { }
 
     Selector(uint32_t reason, const void* area, const void* nameOrPtr)
         : m_areaValue(AreaValue(reason & ~0xff))
