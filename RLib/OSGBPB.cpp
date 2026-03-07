@@ -1,7 +1,11 @@
+#include "swis.h"
+
 #include "RLib.h"
 #include "OSGBPB.h"
 
-_kernel_oserror *OSGBPB::xwrite(FileHandle handle, const void *buffer, uint32_t length)
+Error* OSGBPB::xwrite(FileHandle file, const void* data, uint32_t size,
+                      uint32_t& unwritten)
 {
-    return _swix(OS_GBPB, _INR(0,3), 2, handle, uint32_t(buffer), length);
+    return _swix(OS_GBPB, _INR(0,3)|_OUT(3),
+                 2, file, uint32_t(data), size, unwritten);
 }

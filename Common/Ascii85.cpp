@@ -44,7 +44,7 @@ _kernel_oserror* Ascii85::encode(uint8_t* buffer,
     if (*columns >= 80) {
         buffer[(*columns)++] = '\n';
 
-        int unwritten;
+        uint32_t unwritten;
         _kernel_oserror* err = OSGBPB::xwrite(m_file, buffer, (int)*columns, unwritten);
 
         *columns = 0;
@@ -138,7 +138,7 @@ _kernel_oserror* Ascii85::end()
     buffer[columns++] = '>';
     buffer[columns++] = '\n';
 
-    int unwritten;
+    uint32_t unwritten;
     err = OSGBPB::xwrite(m_file, buffer, (int)columns, unwritten);
     if (err)
         return err;

@@ -1,6 +1,8 @@
 #ifndef OSGBPB_H
 #define OSGBPB_H
 
+#include "RLib.h"
+
 class OSGBPB {
 public:
 
@@ -16,7 +18,7 @@ public:
 //
 // Calls SWI OS_GBPB (0xC) with R0 = 2
 
-static Error* xwrite(FileHandle file, void const* data, int size, int& unwritten);
+static Error* xwrite(FileHandle file, const void* data, uint32_t size, uint32_t& unwritten);
 
 }; // namespace OSGBPB
 

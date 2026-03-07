@@ -1,0 +1,15 @@
+; Module header description file for PDriverDP
+
+title-string: PDriverDP
+
+help-string:  Printer driver 0.01 
+
+initialisation-code: Module_Initialisation
+
+finalisation-code: Module_Finalisation
+
+; Service calls:
+;   &65: Service_PDriverStarting
+service-call-handler: Module_Service &65
+
+pdriver-handler: pdriver_entry, PDriver_Info_Handler, PDriver_SetInfo_Handler, PDriver_CheckFeatures_Handler, PDriver_PageSize_Handler, PDriver_SetPageSize_Handler, PDriver_CreateJob_Handler, PDriver_BadSWI_Handler, PDriver_FontSWI_Handler, PDriver_EndJob_Handler, PDriver_AbortJob_Handler, PDriver_Reset_Handler, PDriver_GiveRectangle_Handler, PDriver_DrawPage_Handler, PDriver_GetRectangle_Handler, PDriver_CancelJob_Handler, PDriver_BadSWI_Handler, PDriver_BadSWI_Handler, PDriver_BadSWI_Handler, PDriver_CancelJob_Handler, PDriver_CreateJob_Handler, PDriver_BadSWI_Handler, PDriver_DeclareFont_Handler, PDriver_BadSWI_Handler, PDriver_BadSWI_Handler, PDriver_BadSWI_Handler, PDriver_BadSWI_Handler, PDriver_MiscOp_Handler, PDriver_MiscOp_Handler, PDriver_BadSWI_Handler, PDriver_JPEGSWI_Handler

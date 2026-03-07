@@ -217,6 +217,9 @@ static _kernel_oserror *transsprite_plot(uint32_t reason,
         if ((err = output_immstring("PAR\n", psWS)) != nullptr)
             goto transsprite_cleanup;
 
+        if (srcWidth < 0) srcWidth = -srcWidth;
+        if (srcHeight < 0) srcHeight = -srcHeight;
+
         if (!is_mask) {
             if ((err = sprite_checkR5bit4(sprite, gcol_action, palette)) != nullptr)
                 goto transsprite_cleanup;
@@ -242,12 +245,16 @@ static _kernel_oserror *transsprite_plot(uint32_t reason,
                 if ((core_job_ws->info.features & PDriverInfo::Colour_Colour) != 0u) {
                     if (log2bpp == 5u) {
                         err = output_immstring("1 32 1 1 SS  32 SM\n", psWS);
-                        if (!err)
-                            err = sprite_output32bpp(sprite, spriteInfo, action, *ps_job_ws, psWS);
+                        if (!err) {
+                            err = sprite_output32bpp(sprite, spriteInfo,
+                                                     srcWidth, srcHeight, action, *ps_job_ws, psWS);
+                        }
                     } else {
                         err = output_immstring("1 16 1 1 SS  16 SM\n", psWS);
-                        if (!err)
-                            err = sprite_output16bpp(sprite, spriteInfo, action, *ps_job_ws, psWS);
+                        if (!err) {
+                            err = sprite_output16bpp(sprite, spriteInfo,
+                                                     srcWidth, srcHeight, action, *ps_job_ws, psWS);
+                        }
                     }
                     {
                         _kernel_oserror *grestore_err = output_grestore(*ps_job_ws, psWS);
@@ -320,9 +327,11 @@ static _kernel_oserror *transsprite_plot(uint32_t reason,
                 if ((err = transsprite_outputscaling(spriteMode, &tmpLog2bpc, *ps_job_ws, psWS)) != nullptr)
                     goto transsprite_cleanup;
                 if (log2bpp == 5u) {
-                    err = sprite_output32bpp(sprite, spriteInfo, action, *ps_job_ws, psWS);
+                    err = sprite_output32bpp(sprite, spriteInfo,
+                                             srcWidth, srcHeight, action, *ps_job_ws, psWS);
                 } else {
-                    err = sprite_output16bpp(sprite, spriteInfo, action, *ps_job_ws, psWS);
+                    err = sprite_output16bpp(sprite, spriteInfo,
+                                             srcWidth, srcHeight, action, *ps_job_ws, psWS);
                 }
                 {
                     _kernel_oserror *grestore_err = output_grestore(*ps_job_ws, psWS);

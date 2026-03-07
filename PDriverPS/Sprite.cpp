@@ -87,10 +87,14 @@ static _kernel_oserror *sprite_translateby(int32_t dx,
 #if Medusa
 _kernel_oserror *sprite_output32bpp(const Sprite::Selector& spriteSel,
                                     const Sprite::Info& spriteInfo,
+                                    int32_t widthPixels,
+                                    int32_t heightPixels,
                                     uint32_t mask_flag,
-                                   JobWS& jobWS,
-                                   PDriverWS& psWS)
+                                    JobWS& jobWS,
+                                    PDriverWS& psWS)
 {
+    const uint32_t clippedWidth = (uint32_t)widthPixels;
+    const uint32_t clippedHeight = (uint32_t)heightPixels;
     _kernel_oserror *err;
     Sprite::ResolvedSelector sprite;
     if ((err = spriteSel.resolve(sprite)) != nullptr)
@@ -127,13 +131,13 @@ _kernel_oserror *sprite_output32bpp(const Sprite::Selector& spriteSel,
     if (mask)
         mask_row_bytes = ((spriteInfo.width() + 31u) >> 5) * 4u;
 
-    uint32_t row_index = hdr->height() - (uint32_t)jobWS.sourceclip_y;
+    uint32_t row_index = hdr->height() - 1u - (uint32_t)jobWS.sourceclip_y;
     image += row_index * image_row_bytes;
     if (mask) {
         mask += row_index * mask_row_bytes;
     }
 
-    err = output_coordpair(spriteInfo.width(), spriteInfo.height(), psWS);
+    err = output_coordpair(widthPixels, heightPixels, psWS);
     if (err) {
         return err;
     }
@@ -142,7 +146,7 @@ _kernel_oserror *sprite_output32bpp(const Sprite::Selector& spriteSel,
         return err;
     }
 
-    for (uint32_t row = 0; row < spriteInfo.height(); ++row) {
+    for (uint32_t row = 0; row < clippedHeight; ++row) {
         err = sprite_check_escape();
         if (err) {
             return err;
@@ -160,7 +164,7 @@ _kernel_oserror *sprite_output32bpp(const Sprite::Selector& spriteSel,
             mask_word >>= (pixel_index & 31u);
         }
 
-        for (uint32_t col = 0; col < spriteInfo.width(); ++col) {
+        for (uint32_t col = 0; col < clippedWidth; ++col) {
             uint32_t pixel;
             int do_swizzle = 0;
             if (mask) {
@@ -229,10 +233,14 @@ _kernel_oserror *sprite_output32bpp(const Sprite::Selector& spriteSel,
 
 _kernel_oserror *sprite_output16bpp(const Sprite::Selector& spriteSel,
                                     const Sprite::Info& spriteInfo,
+                                    int32_t widthPixels,
+                                    int32_t heightPixels,
                                     uint32_t mask_flag,
-                                   JobWS& jobWS,
-                                   PDriverWS& psWS)
+                                    JobWS& jobWS,
+                                    PDriverWS& psWS)
 {
+    const uint32_t clippedWidth = (uint32_t)widthPixels;
+    const uint32_t clippedHeight = (uint32_t)heightPixels;
     Error* err;
     Sprite::ResolvedSelector sprite;
     if ((err = spriteSel.resolve(sprite)) != nullptr)
@@ -286,13 +294,13 @@ _kernel_oserror *sprite_output16bpp(const Sprite::Selector& spriteSel,
     if (mask)
         mask_row_bytes = ((spriteInfo.width() + 31u) >> 5) * 4u;
 
-    uint32_t row_index = hdr->height() - (uint32_t)jobWS.sourceclip_y;
+    uint32_t row_index = hdr->height() - 1u - (uint32_t)jobWS.sourceclip_y;
     image += row_index * image_row_bytes;
     if (mask) {
         mask += row_index * mask_row_bytes;
     }
 
-    err = output_coordpair(spriteInfo.width(), spriteInfo.height(), psWS);
+    err = output_coordpair(widthPixels, heightPixels, psWS);
     if (err) {
         return err;
     }
@@ -301,7 +309,7 @@ _kernel_oserror *sprite_output16bpp(const Sprite::Selector& spriteSel,
         return err;
     }
 
-    for (uint32_t row = 0; row < spriteInfo.height(); ++row) {
+    for (uint32_t row = 0; row < clippedHeight; ++row) {
         err = sprite_check_escape();
         if (err) {
             return err;
@@ -326,7 +334,7 @@ _kernel_oserror *sprite_output16bpp(const Sprite::Selector& spriteSel,
             mask_word >>= (pixel_index & 31u);
         }
 
-        for (uint32_t col = 0; col < spriteInfo.width(); ++col) {
+        for (uint32_t col = 0; col < clippedWidth; ++col) {
             uint32_t packed_pixel;
             if (mask) {
                 if ((mask_word & 1u) != 0u) {
@@ -1942,9 +1950,13 @@ _kernel_oserror *sprite_put(const Sprite::Selector& sprite,
                 }
                 if (log2bpp == 5u) {
                     err = sprite_output32bpp(sprite, spriteInfo,
+                                             (int32_t)spriteInfo.width(),
+                                             (int32_t)spriteInfo.height(),
                                              action, jobWS, psWS);
                 } else {
                     err = sprite_output16bpp(sprite, spriteInfo,
+                                             (int32_t)spriteInfo.width(),
+                                             (int32_t)spriteInfo.height(),
                                              action, jobWS, psWS);
                 }
                 {

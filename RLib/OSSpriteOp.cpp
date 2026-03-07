@@ -1,3 +1,4 @@
+#include "RLib.h"
 #include "OSSpriteOp.h"
 
 Error *OSSpriteOp::xreadSpriteInfo(Flags flags, Area const* area, Id id,

@@ -165,14 +165,12 @@ _kernel_oserror* configure_setdriver(const CoreSetDriverArgs* args,
 }
 
 _kernel_oserror* managejob_allocate(const CoreWS& ws,
-                                   CoreJobWS** job_ws_out)
+                                   CoreJobWS*& job_ws_out)
 {
     _kernel_oserror* err = captureLog(ws, "managejob_allocate");
     if (err != nullptr)
         return err;
 
-    if (job_ws_out == nullptr)
-        return nullptr;
 
     void* block = nullptr;
     err = rma_claim(sizeof(JobWS), block);
@@ -180,7 +178,7 @@ _kernel_oserror* managejob_allocate(const CoreWS& ws,
         return err;
 
     memset(block, 0, sizeof(JobWS));
-    *job_ws_out = (CoreJobWS*)block;
+    job_ws_out = (CoreJobWS*)block;
     return nullptr;
 }
 

@@ -112,14 +112,14 @@ static _kernel_oserror* ensureJob(ReplayState& replay)
         return nullptr;
 
     CoreJobWS* job = nullptr;
-    err = managejob_allocate(replay.m_ws, &job);
+    err = managejob_allocate(replay.m_ws, job);
     if (err != nullptr)
         return err;
 
     replay.m_ws.currentws = job;
     replay.m_ws.printjoblist = job;
     replay.m_ws.currenthandle = 0;
-    return managejob_init(nullptr, job, replay.m_ws);
+    return managejob_init(nullptr, *job, replay.m_ws);
 }
 
 static std::vector<std::string> splitTokens(const std::string& line)
@@ -185,7 +185,7 @@ static bool dispatch(const std::vector<std::string>& tokens,
         err = ensureConfigured(replay);
         if (err == nullptr) {
             CoreJobWS* job = nullptr;
-            err = managejob_allocate(replay.m_ws, &job);
+            err = managejob_allocate(replay.m_ws, job);
             if (err == nullptr) {
                 replay.m_ws.currentws = job;
                 replay.m_ws.printjoblist = job;

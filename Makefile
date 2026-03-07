@@ -1,156 +1,176 @@
-# macOS helper build for the C ports, using a native RISC OS-targeting compiler.
+# macOS helper build for the C++ ports and module linkage.
 #
-# Default target is `pdf` (the current focus). Use:
-#   make -f Makefile.macos pdf
-#   make -f Makefile.macos ps
-#   make -f Makefile.macos dp
-#   make -f Makefile.macos all
-#
-# This intentionally does compile-only builds (objects), not final module linking.
+# Default target is `pdf`, which runs CMunge, assembles the generated module
+# veneer, and links a module. Use `*-objs` targets for compile-only coverage.
 
 SHELL := /bin/bash
 
-CPP = n++-riscos
+TOOLCHAIN_BIN ?= /Users/piers/Develop/GitHub/aof-toolchain/bin
+CPP = $(TOOLCHAIN_BIN)/n++-riscos
+AS = $(TOOLCHAIN_BIN)/asasm
+CMUNGE = $(TOOLCHAIN_BIN)/cmunge
+DRLINK = $(TOOLCHAIN_BIN)/drlink
+GXX ?= g++
+
 BUILD_DIR ?= build/macos
+MODULE_BUILD_DIR ?= $(BUILD_DIR)/modules
+CMHG_BUILD_DIR ?= $(BUILD_DIR)/generated
+HOST_BUILD_DIR ?= $(BUILD_DIR)/host
+REPLAY_OBJ_DIR ?= $(HOST_BUILD_DIR)/obj
 
-INCLUDE_PATH = \
- -I$(BUILD_DIR)/include \
- -I. \
- -INorcroft \
+INCLUDE_PATH =  -I$(BUILD_DIR)/include  -I.  -INorcroft
 
-# Keep flags minimal/overridable because ncc-riscos options may differ from Clang/GCC.
 CPPFLAGS_COMMON ?= $(INCLUDE_PATH)
 CFLAGS_COMMON ?=
 COMPILE_ONLY_FLAG ?= -c
 DEPFLAG ?= -M
 
-CPPFLAGS_PDF ?= -IPDriverPDF
-CPPFLAGS_PS ?= -IPDriverPS
-CPPFLAGS_DP ?= -IPDriverDP
-CPPFLAGS_CAPTURE ?= -IPDriverCapture
-CFLAGS_PDF ?=
-CFLAGS_PS ?=
-CFLAGS_DP ?=
-CFLAGS_CAPTURE ?=
+ASFLAGS_COMMON ?= -aof
+CMUNGEFLAGS_COMMON ?= -32bit -tnorcroft
+DRLINKFLAGS_COMMON ?= -c++ -m
 
-CORE_SRCS := $(sort $(wildcard Core/*.cpp)) $(sort $(wildcard Common/*.cpp))
-PDF_SRCS  := $(CORE_SRCS) $(sort $(wildcard PDriverPDF/*.cpp))
-PS_SRCS   := $(CORE_SRCS) $(sort $(wildcard PDriverPS/*.cpp))
-DP_SRCS   := $(CORE_SRCS) $(sort $(wildcard PDriverDP/*.cpp))
-CAPTURE_SRCS := $(CORE_SRCS) $(sort $(wildcard PDriverCapture/*.cpp))
+MODULES := pdf ps dp capture
 
-PDF_OBJS := $(addprefix $(BUILD_DIR)/pdf/,$(PDF_SRCS:.cpp=.o))
-PS_OBJS  := $(addprefix $(BUILD_DIR)/ps/,$(PS_SRCS:.cpp=.o))
-DP_OBJS  := $(addprefix $(BUILD_DIR)/dp/,$(DP_SRCS:.cpp=.o))
-CAPTURE_OBJS := $(addprefix $(BUILD_DIR)/capture/,$(CAPTURE_SRCS:.cpp=.o))
-PDF_DEPS := $(PDF_OBJS:.o=.d)
-PS_DEPS  := $(PS_OBJS:.o=.d)
-DP_DEPS  := $(DP_OBJS:.o=.d)
-CAPTURE_DEPS := $(CAPTURE_OBJS:.o=.d)
+pdf_NAME := PDriverPDF
+ps_NAME := PDriverPS
+dp_NAME := PDriverDP
+capture_NAME := PDriverCapture
+
+SHARED_SRCS := $(sort $(wildcard Core/*.cpp Common/*.cpp RLib/*.cpp))
+
+define DEFINE_MODULE
+$(1)_DIR := $$($(1)_NAME)
+$(2) ?= -I$$($(1)_CMHG_DIR) -I$$($(1)_DIR)
+$(3) ?=
+$(1)_CMHG_SPEC := $$($(1)_DIR)/PDriver.cmhg
+$(1)_CMHG_DIR := $(CMHG_BUILD_DIR)/$$($(1)_NAME)
+$(1)_CMHG_HDR := $$($(1)_CMHG_DIR)/cmhg.h
+$(1)_CMHG_ASM := $$($(1)_CMHG_DIR)/cmhg.s
+$(1)_CMHG_GEN_DEP := $$($(1)_CMHG_DIR)/cmunge.d
+$(1)_SRCS := $(sort $(SHARED_SRCS) $(wildcard $$($(1)_DIR)/*.cpp))
+$(1)_OBJS := $$(patsubst %.cpp,$(BUILD_DIR)/$(1)/%.o,$$($(1)_SRCS))
+$(1)_DEPS := $$($(1)_OBJS:.o=.d)
+$(1)_CMHG_OBJ := $(BUILD_DIR)/$(1)/$$($(1)_DIR)/cmhg.o
+$(1)_CMHG_OBJ_DEP := $$($(1)_CMHG_OBJ:.o=.d)
+$(1)_MODULE ?= $(MODULE_BUILD_DIR)/$$($(1)_NAME)
+
+$(BUILD_DIR)/$(1)/%.o: %.cpp $$($(1)_CMHG_HDR)
+	@mkdir -p "$$(@D)"
+	$(CPP) $(CPPFLAGS_COMMON) $$($(2)) $(CFLAGS_COMMON) $$($(3)) $(DEPFLAG) "$$<" | sed "s|^[^:]*:|$$@:|" > "$$(@:.o=.d)"
+	$(CPP) $(CPPFLAGS_COMMON) $$($(2)) $(CFLAGS_COMMON) $$($(3)) $(COMPILE_ONLY_FLAG) "$$<" -o "$$@"
+
+ifeq ($$(wildcard $$($(1)_CMHG_SPEC)),)
+$$($(1)_CMHG_HDR) $$($(1)_CMHG_ASM):
+	@echo "error: missing $$($(1)_CMHG_SPEC)"; exit 1
+else
+$$($(1)_CMHG_HDR) $$($(1)_CMHG_ASM): $$($(1)_CMHG_SPEC)
+	@mkdir -p "$$($(1)_CMHG_DIR)"
+	$(CMUNGE) $(CMUNGEFLAGS_COMMON) -depend "$$($(1)_CMHG_GEN_DEP)" -d "$$($(1)_CMHG_HDR)" -s "$$($(1)_CMHG_ASM)" "$$<"
+endif
+
+$$($(1)_CMHG_OBJ): $$($(1)_CMHG_ASM)
+	@mkdir -p "$$(@D)"
+	$(AS) $(ASFLAGS_COMMON) -Depend="$$(@:.o=.d)" -i. -i$(BUILD_DIR)/include -i$$($(1)_CMHG_DIR) -i$$($(1)_DIR) -o "$$@" "$$<"
+
+$(1)-objs: check-cc $$($(1)_OBJS)
+	@echo "Built $$($(1)_NAME) objects: $$(words $$($(1)_OBJS))"
+
+$(1): check-module-tools $$($(1)_MODULE)
+	@echo "Built module: $$($(1)_MODULE)"
+
+$$($(1)_MODULE): $$($(1)_CMHG_OBJ) $$($(1)_OBJS)
+	@mkdir -p "$$(@D)"
+	$(DRLINK) $(DRLINKFLAGS_COMMON) -o "$$@" $$^
+endef
+
+$(eval $(call DEFINE_MODULE,pdf,CPPFLAGS_PDF,CFLAGS_PDF))
+$(eval $(call DEFINE_MODULE,ps,CPPFLAGS_PS,CFLAGS_PS))
+$(eval $(call DEFINE_MODULE,dp,CPPFLAGS_DP,CFLAGS_DP))
+$(eval $(call DEFINE_MODULE,capture,CPPFLAGS_CAPTURE,CFLAGS_CAPTURE))
+
+REPLAY_BIN ?= $(HOST_BUILD_DIR)/device-replay-capture
+REPLAY_SRCS ?= HostCompat/DeviceReplay.cpp HostCompat/ReplayShims.cpp PDriverCapture/Capture.cpp
+REPLAY_OBJS := $(addprefix $(REPLAY_OBJ_DIR)/,$(REPLAY_SRCS:.cpp=.o))
+REPLAY_DEPS := $(REPLAY_OBJS:.o=.d)
+REPLAY_CPPFLAGS ?= -I. -IHostCompat/include -IPDriverCapture -DPrinterNumber=0 -DVersionNumber=400
+REPLAY_CXXFLAGS ?= -std=c++17 -Wall -Wextra -Wpedantic -fdiagnostics-color=always
+REPLAY_LDFLAGS ?=
+REPLAY_LDLIBS ?=
+
+MODULE_DEPS := $(foreach module,$(MODULES),$($(module)_DEPS) $($(module)_CMHG_GEN_DEP) $($(module)_CMHG_OBJ_DEP))
 
 .DEFAULT_GOAL := pdf
 
-.PHONY: help pdf ps dp capture all clean check-cc gxx-check check-gxx replay-capture
+.PHONY: help all all-objs modules replay replay-capture clean         check-cc check-as check-cmunge check-drlink check-module-tools check-gxx         $(MODULES) $(addsuffix -objs,$(MODULES)) pd pd-objs
 
 help:
 	@echo "Targets:"
-	@echo "  pdf   Compile Core + PDriverPDF C++ sources (default focus)"
-	@echo "  ps    Compile Core + PDriverPS C++ sources"
-	@echo "  dp    Compile Core + PDriverDP C++ sources"
-	@echo "  capture Compile Core + PDriverCapture C++ sources"
-	@echo "  all   Compile all four variants"
-	@echo "  gxx-check  Host g++ syntax/warning check (non-shipping)"
-	@echo "  replay-capture Build host replay tool linked to PDriverCapture"
-	@echo "  clean Remove $(BUILD_DIR)"
+	@echo "  pdf-objs      Compile Core/Common/RLib + PDriverPDF objects"
+	@echo "  pdf           Run cmunge, assemble, and link the PDriverPDF module"
+	@echo "  ps-objs       Compile Core/Common/RLib + PDriverPS objects"
+	@echo "  ps            Run cmunge, assemble, and link the PDriverPS module"
+	@echo "  dp-objs       Compile Core/Common/RLib + PDriverDP objects"
+	@echo "  dp            Run cmunge, assemble, and link the PDriverDP module"
+	@echo "  pd            Alias for dp"
+	@echo "  capture-objs  Compile Core/Common/RLib + PDriverCapture objects"
+	@echo "  capture       Run cmunge, assemble, and link the PDriverCapture module"
+	@echo "  replay        Build the host replay binary with g++"
+	@echo "  replay-capture Alias for replay"
+	@echo "  all-objs      Compile all four RISC OS variants"
+	@echo "  modules       Link all four RISC OS modules"
+	@echo "  all           Build all modules, then replay"
+	@echo "  clean         Remove $(BUILD_DIR)"
 	@echo
 	@echo "Variables (override as needed):"
-	@echo "  CPP=n++-riscos"
-	@echo "  BUILD_DIR=build/macos"
-	@echo "  CPPFLAGS_COMMON=..."
-	@echo "  CFLAGS_COMMON=..."
-	@echo "  COMPILE_ONLY_FLAG=-c"
-	@echo "  GXX=g++"
-	@echo "  GXX_SRCS=\"Core/PDriverEntry.cpp ...\""
+	@echo "  TOOLCHAIN_BIN=$(TOOLCHAIN_BIN)"
+	@echo "  CPP=$(CPP)"
+	@echo "  AS=$(AS)"
+	@echo "  CMUNGE=$(CMUNGE)"
+	@echo "  DRLINK=$(DRLINK)"
+	@echo "  GXX=$(GXX)"
+	@echo "  BUILD_DIR=$(BUILD_DIR)"
 
-pdf: check-cc $(PDF_OBJS)
-	@echo "Built PDriverPDF objects: $(words $(PDF_OBJS))"
+all-objs: $(addsuffix -objs,$(MODULES))
 
-ps: check-cc $(PS_OBJS)
-	@echo "Built PDriverPS objects: $(words $(PS_OBJS))"
+modules: $(MODULES)
 
-dp: check-cc $(DP_OBJS)
-	@echo "Built PDriverDP objects: $(words $(DP_OBJS))"
+all: modules replay
 
-capture: check-cc $(CAPTURE_OBJS)
-	@echo "Built PDriverCapture objects: $(words $(CAPTURE_OBJS))"
+pd-objs: dp-objs
 
-all: pdf ps dp capture
+pd: dp
 
-GXX ?= g++
-GXX_BUILD_DIR ?= $(BUILD_DIR)/gxx
-GXX_COMPAT_INCLUDE ?= HostCompat/include
-GXX_SRCS ?= Core/PDriverEntry.cpp
-GXX_WARNINGS ?= -Wall -Wextra -Wpedantic -fdiagnostics-color=always
-GXX_STD ?= -std=c++17
-GXX_CPPFLAGS ?= -I$(GXX_COMPAT_INCLUDE) -I. -IPDriverPDF -DPrinterNumber=0 -DVersionNumber=400
-GXXFLAGS_COMMON ?= $(GXX_STD) $(GXX_WARNINGS) $(GXX_CPPFLAGS)
+replay: check-gxx $(REPLAY_BIN)
+	@echo "Built host replay binary: $(REPLAY_BIN)"
 
-GXX_OBJS := $(addprefix $(GXX_BUILD_DIR)/,$(GXX_SRCS:.cpp=.o))
-
-REPLAY_BUILD_DIR ?= $(BUILD_DIR)/host
-REPLAY_CAPTURE_BIN ?= $(REPLAY_BUILD_DIR)/device-replay-capture
-REPLAY_CAPTURE_SRCS ?= HostCompat/DeviceReplay.cpp HostCompat/ReplayShims.cpp PDriverCapture/Capture.cpp
-REPLAY_CAPTURE_CPPFLAGS ?= -I. -I$(GXX_COMPAT_INCLUDE) -IPDriverCapture
-REPLAY_CAPTURE_CXXFLAGS ?= $(GXX_STD) $(GXX_WARNINGS)
-
-gxx-check: check-gxx $(GXX_OBJS)
-	@echo "Built host g++ check objects: $(words $(GXX_OBJS))"
-
-replay-capture: check-gxx $(REPLAY_CAPTURE_BIN)
-	@echo "Built host replay binary: $(REPLAY_CAPTURE_BIN)"
-
-check-gxx:
-	@command -v "$(GXX)" >/dev/null 2>&1 || { \
-		echo "error: compiler '$(GXX)' not found in PATH"; \
-		exit 1; \
-	}
-
-$(GXX_BUILD_DIR)/%.o: %.cpp
-	@mkdir -p "$(@D)"
-	$(GXX) $(GXXFLAGS_COMMON) -fsyntax-only "$<"
-	@touch "$@"
-
-$(REPLAY_CAPTURE_BIN): $(REPLAY_CAPTURE_SRCS)
-	@mkdir -p "$(@D)"
-	$(GXX) $(REPLAY_CAPTURE_CXXFLAGS) $(REPLAY_CAPTURE_CPPFLAGS) $(REPLAY_CAPTURE_SRCS) -o "$@"
+replay-capture: replay
 
 check-cc:
-	@command -v "$(CPP)" >/dev/null 2>&1 || { \
-		echo "error: compiler '$(CPP)' not found in PATH"; \
-		exit 1; \
-	}
+	@command -v "$(CPP)" >/dev/null 2>&1 || { 		echo "error: compiler '$(CPP)' not found in PATH"; 		exit 1; 	}
 
-$(BUILD_DIR)/pdf/%.o: %.cpp
-	@mkdir -p "$(@D)"
-	$(CPP) $(CPPFLAGS_COMMON) $(CPPFLAGS_PDF) $(CFLAGS_COMMON) $(CFLAGS_PDF) $(DEPFLAG) "$<" | sed "s|^[^:]*:|$@:|" > "$(@:.o=.d)"
-	$(CPP) $(CPPFLAGS_COMMON) $(CPPFLAGS_PDF) $(CFLAGS_COMMON) $(CFLAGS_PDF) $(COMPILE_ONLY_FLAG) "$<" -o "$@"
+check-as:
+	@command -v "$(AS)" >/dev/null 2>&1 || { 		echo "error: assembler '$(AS)' not found in PATH"; 		exit 1; 	}
 
-$(BUILD_DIR)/ps/%.o: %.cpp
-	@mkdir -p "$(@D)"
-	$(CPP) $(CPPFLAGS_COMMON) $(CPPFLAGS_PS) $(CFLAGS_COMMON) $(CFLAGS_PS) $(DEPFLAG) "$<" | sed "s|^[^:]*:|$@:|" > "$(@:.o=.d)"
-	$(CPP) $(CPPFLAGS_COMMON) $(CPPFLAGS_PS) $(CFLAGS_COMMON) $(CFLAGS_PS) $(COMPILE_ONLY_FLAG) "$<" -o "$@"
+check-cmunge:
+	@command -v "$(CMUNGE)" >/dev/null 2>&1 || { 		echo "error: cmunge '$(CMUNGE)' not found in PATH"; 		exit 1; 	}
 
-$(BUILD_DIR)/dp/%.o: %.cpp
-	@mkdir -p "$(@D)"
-	$(CPP) $(CPPFLAGS_COMMON) $(CPPFLAGS_DP) $(CFLAGS_COMMON) $(CFLAGS_DP) $(DEPFLAG) "$<" | sed "s|^[^:]*:|$@:|" > "$(@:.o=.d)"
-	$(CPP) $(CPPFLAGS_COMMON) $(CPPFLAGS_DP) $(CFLAGS_COMMON) $(CFLAGS_DP) $(COMPILE_ONLY_FLAG) "$<" -o "$@"
+check-drlink:
+	@command -v "$(DRLINK)" >/dev/null 2>&1 || { 		echo "error: linker '$(DRLINK)' not found in PATH"; 		exit 1; 	}
 
-$(BUILD_DIR)/capture/%.o: %.cpp
+check-module-tools: check-cc check-as check-cmunge check-drlink
+
+check-gxx:
+	@command -v "$(GXX)" >/dev/null 2>&1 || { 		echo "error: compiler '$(GXX)' not found in PATH"; 		exit 1; 	}
+
+$(REPLAY_OBJ_DIR)/%.o: %.cpp
 	@mkdir -p "$(@D)"
-	$(CPP) $(CPPFLAGS_COMMON) $(CPPFLAGS_CAPTURE) $(CFLAGS_COMMON) $(CFLAGS_CAPTURE) $(DEPFLAG) "$<" | sed "s|^[^:]*:|$@:|" > "$(@:.o=.d)"
-	$(CPP) $(CPPFLAGS_COMMON) $(CPPFLAGS_CAPTURE) $(CFLAGS_COMMON) $(CFLAGS_CAPTURE) $(COMPILE_ONLY_FLAG) "$<" -o "$@"
+	$(GXX) $(REPLAY_CXXFLAGS) $(REPLAY_CPPFLAGS) -MMD -MP -c "$<" -o "$@"
+
+$(REPLAY_BIN): $(REPLAY_OBJS)
+	@mkdir -p "$(@D)"
+	$(GXX) $(REPLAY_CXXFLAGS) $(REPLAY_LDFLAGS) $^ $(REPLAY_LDLIBS) -o "$@"
 
 clean:
 	rm -rf "$(BUILD_DIR)"
 
--include $(PDF_DEPS) $(PS_DEPS) $(DP_DEPS) $(CAPTURE_DEPS)
+-include $(MODULE_DEPS) $(REPLAY_DEPS)
