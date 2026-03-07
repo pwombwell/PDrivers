@@ -501,13 +501,11 @@ _kernel_oserror *output_variable(const char *name, PDriverWS& ws) {
 
 /* buffered byte output */
 _kernel_oserror *bput(char ch, PDriverWS& ws) {
-    JobWS *jobWS = (JobWS *)ws.currentws;
+    JobWS& jobWS = (JobWS&)ws.currentws;
 
-    if (jobWS != nullptr) {
-        jobWS->pdf_file_offset += 1;
-        if (jobWS->pdf_stream_open != 0) {
-            jobWS->pdf_current_stream_length += 1;
-        }
+    jobWS.pdf_file_offset += 1;
+    if (jobWS.pdf_stream_open != 0) {
+        jobWS.pdf_current_stream_length += 1;
     }
 
 #if PSFlushAtEOL
