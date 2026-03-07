@@ -8,7 +8,7 @@
 /* Colour handling routines for the bitmap (DP) printer driver. */
 
 /* Map RGB to nearest printer pixel value (byte). */
-uint32_t colour_rgbto256colpixval(CoreWS *core_ws,
+uint32_t colour_rgbto256colpixval(CoreWS& ws,
                                   uint32_t bbGGRR00);
 
 #endif

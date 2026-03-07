@@ -17,7 +17,7 @@ extern const uint32_t OSFind_ReadFile;
 extern const uint32_t PDriverMiscOp_PS_Font;
 
 _kernel_oserror *pdriver_escape_error(void);
-_kernel_oserror *pagebox_generateprologue(CoreWS *core_ws);
+_kernel_oserror *pagebox_generateprologue(CoreWS& ws);
 
 /* Page control and box generation routines for the PostScript printer driver. */
 
@@ -33,7 +33,7 @@ static _kernel_oserror *readescapestate(int *escaped) {
 #endif
 
 static _kernel_oserror *pagebox_insertfile_close(int32_t file_handle) {
-    return XOS_Find(0, (const void *)(uintptr_t)file_handle, NULL);
+    return XOS_Find(0, (const void *)(uintptr_t)file_handle, nullptr);
 }
 
 /* Merge a rectangle-space point into the page bounding box.
@@ -102,13 +102,12 @@ static void pagebox_mergepointintopagebbox(int32_t x,
     }
 }
 
-static _kernel_oserror *pagebox_generateprologue_newstyle(CoreWS *core_ws) {
-    CoreJobWS *core_job_ws = core_ws->currentws;
-    JobWS *ps_job_ws = (JobWS *)core_job_ws;
-    PDriverWS *ps_ws = (PDriverWS *)core_ws;
+static _kernel_oserror *pagebox_generateprologue_newstyle(CoreWS& ws) {
+    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    PDriverWS& psWS = *(PDriverWS *)&ws;
 
 #if PSDebugPageBox
-    _kernel_oserror *err = output_immstring("XXXX Entered pagebox_generateprologue_newstyle\n", ps_ws);
+    _kernel_oserror *err = output_immstring("XXXX Entered pagebox_generateprologue_newstyle\n", psWS);
     if (err) {
         return err;
     }
@@ -116,18 +115,18 @@ static _kernel_oserror *pagebox_generateprologue_newstyle(CoreWS *core_ws) {
 
     ps_job_ws->jobverbose = 0;
 
-    _kernel_oserror *err = pagebox_insertfile(prologue2_filename, core_ws);
+    _kernel_oserror *err = pagebox_insertfile(prologue2_filename, ws);
     if (err) {
         return err;
     }
 
     DeclaredFont *node = ps_job_ws->declaredfonts.head();
     if (node != nullptr) {
-        err = output_character('\n', ps_ws);
+        err = output_character('\n', psWS);
         if (err) {
             return err;
         }
-        err = output_immstring("PDdict begin userdict begin\n", ps_ws);
+        err = output_immstring("PDdict begin userdict begin\n", psWS);
         if (err) {
             return err;
         }
@@ -150,35 +149,35 @@ static _kernel_oserror *pagebox_generateprologue_newstyle(CoreWS *core_ws) {
             flags |= 8u;
         }
 
-        (void)XMakePSFont_MakeFont(ps_ws->currenthandle, name, 0, 0, flags);
+        (void)XMakePSFont_MakeFont(psWS.currenthandle, name, 0, 0, flags);
 
         node = node->next;
     }
 
     if (ps_job_ws->declaredfonts.head() != nullptr) {
-        err = output_immstring("end end\n", ps_ws);
+        err = output_immstring("end end\n", psWS);
         if (err) {
             return err;
         }
     }
 
-    return output_character('\n', ps_ws);
+    return output_character('\n', psWS);
 }
 
 _kernel_oserror *pagebox_setup(int32_t copies,
                               uint32_t page_sequence,
                               const char *page_number,
-                              CoreWS *core_ws) {
-    CoreJobWS *core_job_ws = core_ws->currentws;
-    JobWS *ps_job_ws = (JobWS *)core_job_ws;
-    PDriverWS *ps_ws = (PDriverWS *)core_ws;
+                              CoreWS& ws) {
+    CoreJobWS *core_job_ws = ws.currentws;
+    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    PDriverWS& psWS = *(PDriverWS *)&ws;
     (void)copies;
     (void)page_sequence;
 
-    core_ws->counting_pass = 0u;
+    ws.counting_pass = 0u;
 
 #if PSDebugPageBox
-    _kernel_oserror *err = output_immstring("% pagebox_setup\n", ps_ws);
+    _kernel_oserror *err = output_immstring("% pagebox_setup\n", psWS);
     if (err) {
         return err;
     }
@@ -186,7 +185,7 @@ _kernel_oserror *pagebox_setup(int32_t copies,
 
     if (ps_job_ws->sendprologue == 0xFFu) {
         ps_job_ws->sendprologue = 0;
-        _kernel_oserror *err = pagebox_generateprologue(core_ws);
+        _kernel_oserror *err = pagebox_generateprologue(ws);
         if (err) {
             return err;
         }
@@ -200,7 +199,7 @@ _kernel_oserror *pagebox_setup(int32_t copies,
     int32_t top = (int32_t)0x80000000u;
 
     const UserRectangle *rect = core_job_ws->rectlist.head();
-    while (rect != NULL) {
+    while (rect != nullptr) {
         pagebox_mergepointintopagebbox(0, 0, rect, &left, &bottom, &right, &top);
         pagebox_mergepointintopagebbox(rect->rectbox[0], 0, rect,
                                        &left, &bottom, &right, &top);
@@ -224,30 +223,30 @@ _kernel_oserror *pagebox_setup(int32_t copies,
         ps_job_ws->jobboundingbox[3] = top;
     }
 
-    _kernel_oserror *err = output_immstring("%%Page: ", ps_ws);
+    _kernel_oserror *err = output_immstring("%%Page: ", psWS);
     if (err) {
         return err;
     }
-    if (page_number != NULL) {
-        err = output_string(page_number, 33, 126, ps_ws);
+    if (page_number != nullptr) {
+        err = output_string(page_number, 33, 126, psWS);
         if (err) {
             return err;
         }
     } else {
-        err = output_character('?', ps_ws);
+        err = output_character('?', psWS);
         if (err) {
             return err;
         }
     }
-    err = output_character(' ', ps_ws);
+    err = output_character(' ', psWS);
     if (err) {
         return err;
     }
-    err = output_number((int32_t)core_job_ws->numberofpages, ps_ws);
+    err = output_number((int32_t)core_job_ws->numberofpages, psWS);
     if (err) {
         return err;
     }
-    err = output_character('\n', ps_ws);
+    err = output_character('\n', psWS);
     if (err) {
         return err;
     }
@@ -259,33 +258,33 @@ _kernel_oserror *pagebox_setup(int32_t copies,
         top = 0;
     }
 
-    err = output_immstring("%%PageBoundingBox: ", ps_ws);
+    err = output_immstring("%%PageBoundingBox: ", psWS);
     if (err) {
         return err;
     }
-    err = output_coordpair(left, bottom, ps_ws);
+    err = output_coordpair(left, bottom, psWS);
     if (err) {
         return err;
     }
-    err = output_numberspace(right, ps_ws);
+    err = output_numberspace(right, psWS);
     if (err) {
         return err;
     }
-    err = output_number(top, ps_ws);
+    err = output_number(top, psWS);
     if (err) {
         return err;
     }
-    err = output_character('\n', ps_ws);
-    if (err) {
-        return err;
-    }
-
-    err = output_immstring("PDdict begin\n", ps_ws);
+    err = output_character('\n', psWS);
     if (err) {
         return err;
     }
 
-    err = output_save(ps_job_ws, ps_ws);
+    err = output_immstring("PDdict begin\n", psWS);
+    if (err) {
+        return err;
+    }
+
+    err = output_save(*ps_job_ws, psWS);
     if (err) {
         return err;
     }
@@ -295,40 +294,40 @@ _kernel_oserror *pagebox_setup(int32_t copies,
     int32_t rightX = core_job_ws->pageSize.rightX;
     int32_t topY = core_job_ws->pageSize.topY;
 
-    err = output_numberspace(leftX, ps_ws);
+    err = output_numberspace(leftX, psWS);
     if (err) {
         return err;
     }
-    err = output_immstring("MP ", ps_ws);
+    err = output_immstring("MP ", psWS);
     if (err) {
         return err;
     }
-    err = output_numberspace(bottomY, ps_ws);
+    err = output_numberspace(bottomY, psWS);
     if (err) {
         return err;
     }
-    err = output_immstring("MP ", ps_ws);
+    err = output_immstring("MP ", psWS);
     if (err) {
         return err;
     }
-    err = output_numberspace(rightX, ps_ws);
+    err = output_numberspace(rightX, psWS);
     if (err) {
         return err;
     }
-    err = output_immstring("MP ", ps_ws);
+    err = output_immstring("MP ", psWS);
     if (err) {
         return err;
     }
-    err = output_numberspace(topY, ps_ws);
+    err = output_numberspace(topY, psWS);
     if (err) {
         return err;
     }
-    err = output_immstring("MP \n", ps_ws);
+    err = output_immstring("MP \n", psWS);
     if (err) {
         return err;
     }
 
-    return output_immstring("PS\n", ps_ws);
+    return output_immstring("PS\n", psWS);
 }
 
 _kernel_oserror *pagebox_nextbox(int32_t copies_in,
@@ -338,61 +337,61 @@ _kernel_oserror *pagebox_nextbox(int32_t copies_in,
                                 int32_t *bottom_out,
                                 int32_t *right_out,
                                 int32_t *top_out,
-                                CoreWS *core_ws) {
-    CoreJobWS *core_job_ws = core_ws->currentws;
-    JobWS *ps_job_ws = (JobWS *)core_job_ws;
-    PDriverWS *ps_ws = (PDriverWS *)core_ws;
+                                CoreWS& ws) {
+    CoreJobWS *core_job_ws = ws.currentws;
+    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    PDriverWS& psWS = *(PDriverWS *)&ws;
 #if PSDebugPageBox
-    _kernel_oserror *err = output_immstring("% pagebox_nextbox\n", , ps_ws);
+    _kernel_oserror *err = output_immstring("% pagebox_nextbox\n", psWS);
     if (err) {
         return err;
     }
 #endif
 
     UserRectangle *rect = ps_job_ws->currentrect;
-    if (rect != NULL) {
+    if (rect != nullptr) {
         ps_job_ws->currentrect = rect->next();
     }
 
     UserRectangle *rectlist = core_job_ws->rectlist.head();
 
     if (rect != rectlist) {
-        _kernel_oserror *err = pagebox_setmaxbox(core_ws);
+        _kernel_oserror *err = pagebox_setmaxbox(ws);
         if (err) {
             return err;
         }
-        err = output_restore(ps_job_ws, ps_ws);
+        err = output_restore(*ps_job_ws, psWS);
         if (err) {
             return err;
         }
     }
 
-    if (rect == NULL) {
-        _kernel_oserror *err = output_restore(ps_job_ws, ps_ws);
+    if (rect == nullptr) {
+        _kernel_oserror *err = output_restore(*ps_job_ws, psWS);
         if (err) {
             return err;
         }
-        err = output_numberspace(copies_in, ps_ws);
+        err = output_numberspace(copies_in, psWS);
         if (err) {
             return err;
         }
-        err = output_immstring("Copies\n", ps_ws);
+        err = output_immstring("Copies\n", psWS);
         if (err) {
             return err;
         }
-        err = output_immstring("end\n", ps_ws);
+        err = output_immstring("end\n", psWS);
         if (err) {
             return err;
         }
         if (copies_out) {
             *copies_out = 0;
         }
-        return NULL;
+        return nullptr;
     }
 
-    vdu5_changed(core_ws, (uint32_t)-1);
+    vdu5_changed(ws, (uint32_t)-1);
 
-    _kernel_oserror *err = output_save(ps_job_ws, ps_ws);
+    _kernel_oserror *err = output_save(*ps_job_ws, psWS);
     if (err) {
         return err;
     }
@@ -402,19 +401,19 @@ _kernel_oserror *pagebox_nextbox(int32_t copies_in,
     core_job_ws->usersbottomleft[0] = rect->rectbottomleft[0];
     core_job_ws->usersbottomleft[1] = rect->rectbottomleft[1];
 
-    err = output_numberspace(rect->rectbottomleft[0], ps_ws);
+    err = output_numberspace(rect->rectbottomleft[0], psWS);
     if (err) {
         return err;
     }
-    err = output_immstring("MP ", ps_ws);
+    err = output_immstring("MP ", psWS);
     if (err) {
         return err;
     }
-    err = output_numberspace(rect->rectbottomleft[1], ps_ws);
+    err = output_numberspace(rect->rectbottomleft[1], psWS);
     if (err) {
         return err;
     }
-    err = output_immstring("MP T\n", ps_ws);
+    err = output_immstring("MP T\n", psWS);
     if (err) {
         return err;
     }
@@ -424,15 +423,15 @@ _kernel_oserror *pagebox_nextbox(int32_t copies_in,
     core_job_ws->userstransform[2] = rect->recttransform[2];
     core_job_ws->userstransform[3] = rect->recttransform[3];
 
-    err = output_coordpair(rect->recttransform[0], rect->recttransform[1], ps_ws);
+    err = output_coordpair(rect->recttransform[0], rect->recttransform[1], psWS);
     if (err) {
         return err;
     }
-    err = output_coordpair(rect->recttransform[2], rect->recttransform[3], ps_ws);
+    err = output_coordpair(rect->recttransform[2], rect->recttransform[3], psWS);
     if (err) {
         return err;
     }
-    err = output_immstring("UM\n", ps_ws);
+    err = output_immstring("UM\n", psWS);
     if (err) {
         return err;
     }
@@ -446,11 +445,11 @@ _kernel_oserror *pagebox_nextbox(int32_t copies_in,
     core_job_ws->usersbox[0] = rect->rectbox[0];
     core_job_ws->usersbox[1] = rect->rectbox[1];
 
-    err = output_coordpair(rect->rectbox[0], rect->rectbox[1], ps_ws);
+    err = output_coordpair(rect->rectbox[0], rect->rectbox[1], psWS);
     if (err) {
         return err;
     }
-    err = output_immstring("MC\n", ps_ws);
+    err = output_immstring("MC\n", psWS);
     if (err) {
         return err;
     }
@@ -476,109 +475,107 @@ _kernel_oserror *pagebox_nextbox(int32_t copies_in,
         *top_out = rect->rectbox[1];
     }
 
-    return NULL;
+    return nullptr;
 }
 
-_kernel_oserror *pagebox_setmaxbox(CoreWS *core_ws) {
-    CoreJobWS *core_job_ws = core_ws->currentws;
-    JobWS *ps_job_ws = (JobWS *)core_job_ws;
-    PDriverWS *ps_ws = (PDriverWS *)core_ws;
+_kernel_oserror *pagebox_setmaxbox(CoreWS& ws) {
+    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    PDriverWS& psWS = *(PDriverWS *)&ws;
 #if PSDebugPageBox
-    _kernel_oserror *err = output_immstring("% pagebox_setmaxbox\n", core_ws);
+    _kernel_oserror *err = output_immstring("% pagebox_setmaxbox\n", psWS);
     if (err) {
         return err;
     }
 #endif
 
 #if PSCoordSpeedUps
-    _kernel_oserror *err = ensure_OScoords(ps_job_ws, ps_ws);
+    _kernel_oserror *err = ensure_OScoords(*ps_job_ws, psWS);
     if (err) {
         return err;
     }
 #endif
 
     if (ps_job_ws->jobclipped != 0) {
-        _kernel_oserror *err = output_grestore(ps_job_ws, ps_ws);
+        _kernel_oserror *err = output_grestore(*ps_job_ws, psWS);
         if (err) {
             return err;
         }
         ps_job_ws->jobclipped = 0;
     }
 
-    return NULL;
+    return nullptr;
 }
 
-_kernel_oserror *pagebox_cleartobg(CoreWS *core_ws) {
-    CoreJobWS *core_job_ws = core_ws->currentws;
-    PDriverWS *ps_ws = (PDriverWS *)core_ws;
+_kernel_oserror *pagebox_cleartobg(CoreWS& ws) {
+    CoreJobWS *core_job_ws = ws.currentws;
+    PDriverWS& psWS = *(PDriverWS *)&ws;
 #if PSDebugPageBox
-    _kernel_oserror *err = output_immstring("% pagebox_cleartobg\n", core_ws);
+    _kernel_oserror *err = output_immstring("% pagebox_cleartobg\n", psWS);
     if (err) {
         return err;
     }
 #endif
 
-    _kernel_oserror *err = colour_setrealrgb(core_job_ws->usersbg, core_ws);
+    _kernel_oserror *err = colour_setrealrgb(core_job_ws->usersbg, ws);
     if (err) {
         return err;
     }
 #if PSCoordSpeedUps
-    err = colour_ensure(core_ws);
+    err = colour_ensure(ws);
     if (err) {
         return err;
     }
 #endif
 
-    return output_immstring("CP fill\n", ps_ws);
+    return output_immstring("CP fill\n", psWS);
 }
 
 _kernel_oserror *pagebox_setnewbox(int32_t left,
                                   int32_t bottom,
                                   int32_t right,
                                   int32_t top,
-                                  CoreWS *core_ws) {
-    CoreJobWS *core_job_ws = core_ws->currentws;
-    JobWS *ps_job_ws = (JobWS *)core_job_ws;
-    PDriverWS *ps_ws = (PDriverWS *)core_ws;
+                                  CoreWS& ws) {
+    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    PDriverWS& psWS = *(PDriverWS *)&ws;
 #if PSDebugPageBox
-    _kernel_oserror *err = output_immstring("% pagebox_setnewbox\n", core_ws);
+    _kernel_oserror *err = output_immstring("% pagebox_setnewbox\n", psWS);
     if (err) {
         return err;
     }
 #endif
 
-    _kernel_oserror *err = pagebox_setmaxbox(core_ws);
+    _kernel_oserror *err = pagebox_setmaxbox(ws);
     if (err) {
         return err;
     }
-    err = output_gsave(ps_job_ws, ps_ws);
+    err = output_gsave(*ps_job_ws, psWS);
     if (err) {
         return err;
     }
     ps_job_ws->jobclipped = 1;
 
-    err = output_coordpair(left, bottom, ps_ws);
+    err = output_coordpair(left, bottom, psWS);
     if (err) {
         return err;
     }
-    err = output_coordpair(right, top, ps_ws);
+    err = output_coordpair(right, top, psWS);
     if (err) {
         return err;
     }
-    return output_immstring("Cp\n", ps_ws);
+    return output_immstring("Cp\n", psWS);
 }
 
-_kernel_oserror *pagebox_generateprologue(CoreWS *core_ws) {
-    CoreJobWS *core_job_ws = core_ws->currentws;
-    JobWS *ps_job_ws = (JobWS *)core_job_ws;
-    PDriverWS *ps_ws = (PDriverWS *)core_ws;
-    _kernel_oserror *err = output_immstring("%%BeginProlog\n", ps_ws);
+_kernel_oserror *pagebox_generateprologue(CoreWS& ws) {
+    CoreJobWS *core_job_ws = ws.currentws;
+    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    PDriverWS& psWS = *(PDriverWS *)&ws;
+    _kernel_oserror *err = output_immstring("%%BeginProlog\n", psWS);
     if (err) {
         return err;
     }
 
     if (core_job_ws->illustrationjob == 0) {
-        err = pagebox_insertfile(psfeed_filename, core_ws);
+        err = pagebox_insertfile(psfeed_filename, ws);
         if (err) {
             return err;
         }
@@ -586,24 +583,24 @@ _kernel_oserror *pagebox_generateprologue(CoreWS *core_ws) {
 
     if ((int32_t)ps_job_ws->declaredfonts.head() >= 0) {
         /* New style. */
-        err = pagebox_generateprologue_newstyle(core_ws);
+        err = pagebox_generateprologue_newstyle(ws);
         if (err) {
             return err;
         }
     } else {
         /* Old style application. */
         if (ps_job_ws->jobverbose != 0) {
-            err = pagebox_insertfile(prologue_filename, core_ws);
+            err = pagebox_insertfile(prologue_filename, ws);
             if (err) {
                 return err;
             }
-            err = pagebox_insertfile(prologue2_filename, core_ws);
+            err = pagebox_insertfile(prologue2_filename, ws);
             if (err) {
                 return err;
             }
         } else {
 #if PSDebugPageBox
-            err = output_immstring("XXXX Entered pagebox_generateprologue_oldstyle\n", core_ws);
+            err = output_immstring("XXXX Entered pagebox_generateprologue_oldstyle\n", psWS);
             if (err) {
                 return err;
             }
@@ -631,7 +628,7 @@ _kernel_oserror *pagebox_generateprologue(CoreWS *core_ws) {
                 }
 
                 const FontBlock *block = core_job_ws->jobfontlist.head();
-                while (block != NULL) {
+                while (block != nullptr) {
                     if (block->flags() != PDriverMiscOp_PS_Font) {
                         block = block->next();
                         continue;
@@ -646,56 +643,56 @@ _kernel_oserror *pagebox_generateprologue(CoreWS *core_ws) {
                     }
 
                     if (font_compareR4andR5(name_ptr, block_name_ptr) == 0) {
-                        (void)font_declare(listfont, 0, core_ws);
+                        (void)font_declare(listfont, 0, ws);
                         break;
                     }
                     block = block->next();
                 }
             }
-            err = pagebox_generateprologue_newstyle(core_ws);
+            err = pagebox_generateprologue_newstyle(ws);
             if (err) {
                 return err;
             }
         }
     }
 
-    err = output_immstring("%%EndProlog\n", ps_ws);
+    err = output_immstring("%%EndProlog\n", psWS);
     if (err) {
         return err;
     }
-    err = output_character('\n', ps_ws);
+    err = output_character('\n', psWS);
     if (err) {
         return err;
     }
 
     if (core_job_ws->illustrationjob != 0) {
-        return NULL;
+        return nullptr;
     }
 
-    err = output_immstring("%%BeginSetup\n", ps_ws);
-    if (err) {
-        return err;
-    }
-
-    err = pagebox_insertfile(pspaper_filename, core_ws);
+    err = output_immstring("%%BeginSetup\n", psWS);
     if (err) {
         return err;
     }
 
-    err = output_immgstring("<PDriver$PSextra>", ps_ws);
-    if (err) {
-        return err;
-    }
-    err = output_character('\n', ps_ws);
+    err = pagebox_insertfile(pspaper_filename, ws);
     if (err) {
         return err;
     }
 
-    err = output_immstring("%%EndSetup\n", ps_ws);
+    err = output_immgstring("<PDriver$PSextra>", psWS);
     if (err) {
         return err;
     }
-    return output_character('\n', ps_ws);
+    err = output_character('\n', psWS);
+    if (err) {
+        return err;
+    }
+
+    err = output_immstring("%%EndSetup\n", psWS);
+    if (err) {
+        return err;
+    }
+    return output_character('\n', psWS);
 }
 
 const char prologue_filename[] = "<PDriver$PSprologue>";
@@ -705,26 +702,26 @@ const char psfeed_filename[] = "<PDriver$PSFeed>";
 const char pspaper_filename[] = "<PDriver$PSPaper>";
 
 _kernel_oserror *pagebox_insertfile(const char *filename,
-                                   CoreWS *core_ws) {
-    PDriverWS *ps_ws = (PDriverWS *)core_ws;
-    _kernel_oserror *err = NULL;
+                                   CoreWS& ws) {
+    PDriverWS& psWS = *(PDriverWS *)&ws;
+    _kernel_oserror *err = nullptr;
 
-    int32_t len = (int32_t)sizeof(ps_ws->expansionbuffer);
+    int32_t len = (int32_t)sizeof(psWS.expansionbuffer);
     int truncated = 0;
-    err = XOS_GSTrans(filename, (char *)ps_ws->expansionbuffer, &len, 0, &truncated);
+    err = XOS_GSTrans(filename, (char *)psWS.expansionbuffer, &len, 0, &truncated);
     if (err) {
         return err;
     }
     if (len == 0) {
-        return NULL;
+        return nullptr;
     }
-    if (len >= (int32_t)sizeof(ps_ws->expansionbuffer)) {
-        len = (int32_t)sizeof(ps_ws->expansionbuffer) - 1;
+    if (len >= (int32_t)sizeof(psWS.expansionbuffer)) {
+        len = (int32_t)sizeof(psWS.expansionbuffer) - 1;
     }
-    ps_ws->expansionbuffer[len] = '\0';
+    psWS.expansionbuffer[len] = '\0';
 
     int32_t file_handle = 0;
-    err = XOS_Find(OSFind_ReadFile, ps_ws->expansionbuffer, &file_handle);
+    err = XOS_Find(OSFind_ReadFile, psWS.expansionbuffer, &file_handle);
     if (err) {
         return err;
     }
@@ -759,7 +756,7 @@ _kernel_oserror *pagebox_insertfile(const char *filename,
         if (ch == '%') {
             goto linestartpercent;
         }
-        err = output_character(ch, ps_ws);
+        err = output_character(ch, psWS);
         if (err) {
             goto close_and_error;
         }
@@ -775,7 +772,7 @@ copy:
         if (ch == '%') {
             goto ignoreuptonewline;
         }
-        err = output_character(ch, ps_ws);
+        err = output_character(ch, psWS);
         if (err) {
             goto close_and_error;
         }
@@ -798,11 +795,11 @@ linestartpercent:
         if (ch != '%' && ch != '!') {
             goto ignoreline;
         }
-        err = output_character('%', ps_ws);
+        err = output_character('%', psWS);
         if (err) {
             goto close_and_error;
         }
-        err = output_character(ch, ps_ws);
+        err = output_character(ch, psWS);
         if (err) {
             goto close_and_error;
         }
@@ -815,7 +812,7 @@ copyverbatim:
         if (eof) {
             goto close_and_return;
         }
-        err = output_character(ch, ps_ws);
+        err = output_character(ch, psWS);
         if (err) {
             goto close_and_error;
         }
@@ -835,7 +832,7 @@ ignoreuptonewline:
         if (ch != '\n') {
             goto ignoreuptonewline;
         }
-        err = output_character(ch, ps_ws);
+        err = output_character(ch, psWS);
         if (err) {
             goto close_and_error;
         }
@@ -861,5 +858,5 @@ close_and_error:
 
 close_and_return:
     (void)pagebox_insertfile_close(file_handle);
-    return NULL;
+    return nullptr;
 }

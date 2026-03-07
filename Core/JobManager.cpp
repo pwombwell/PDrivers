@@ -8,18 +8,18 @@
 #include "UserRectangle.h"
 #include "Workspace.h"
 
-int findjob(CoreWS *core_ws,
+int findjob(CoreWS& ws,
             uint32_t handle,
             CoreJobWS **job_ws_out,
             CoreJobWS ***link_ptr_out) {
     if (job_ws_out) {
-        *job_ws_out = NULL;
+        *job_ws_out = nullptr;
     }
     if (link_ptr_out) {
-        *link_ptr_out = NULL;
+        *link_ptr_out = nullptr;
     }
-    CoreJobWS **link_ptr = &core_ws->printjoblist;
-    CoreJobWS *job_ws = core_ws->printjoblist;
+    CoreJobWS **link_ptr = &ws.printjoblist;
+    CoreJobWS *job_ws = ws.printjoblist;
     while (job_ws) {
         if (job_ws->jobhandle == handle) {
             if (job_ws_out) {
@@ -42,13 +42,13 @@ _kernel_oserror *clearrectangles(CoreJobWS *job_ws) {
     return job_ws->rectlist.empty();
 }
 
-_kernel_oserror *deletejob(CoreWS *core_ws,
+_kernel_oserror *deletejob(CoreWS& ws,
                           CoreJobWS *job_ws,
                           CoreJobWS **link_ptr) {
-    CoreJobWS *saved_ws = core_ws->currentws;
-    core_ws->currentws = job_ws;
-    _kernel_oserror *err = font_losefont(0, core_ws);
-    core_ws->currentws = saved_ws;
+    CoreJobWS *saved_ws = ws.currentws;
+    ws.currentws = job_ws;
+    _kernel_oserror *err = font_losefont(0, ws);
+    ws.currentws = saved_ws;
     if (err) {
         return err;
     }

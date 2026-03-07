@@ -5,7 +5,7 @@ class CoreWS;
 class CoreJobWS;
 
 /* Initialise VDU 5 character sizes/spacings and derived advances. */
-_kernel_oserror *initvdu5info(CoreWS *core_ws);
+_kernel_oserror *initvdu5info(CoreWS& ws);
 
 /* Recalculate advances from vdu5charspace and cursorcontrol. */
 void adjustvdu5advances(CoreJobWS *core_job_ws);

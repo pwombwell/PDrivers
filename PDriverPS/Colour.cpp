@@ -12,103 +12,103 @@
 #include <stddef.h>
 
 static _kernel_oserror *emit_grey(uint8_t grey,
-                                  PDriverWS *ps_ws)
+                                  PDriverWS& ws)
 {
-    _kernel_oserror *err = output_numberspace((int32_t)grey, ps_ws);
+    _kernel_oserror *err = output_numberspace((int32_t)grey, ws);
     if (err) {
         return err;
     }
-    return output_immstring("G ", ps_ws);
+    return output_immstring("G ", ws);
 }
 
 static _kernel_oserror *emit_rgb(uint32_t bbGGRR00,
-                                 PDriverWS *ps_ws)
+                                 PDriverWS& ws)
 {
-    _kernel_oserror *err = output_rgbvalue(bbGGRR00, ps_ws);
+    _kernel_oserror *err = output_rgbvalue(bbGGRR00, ws);
     if (err) {
         return err;
     }
-    return output_immstring("C ", ps_ws);
+    return output_immstring("C ", ws);
 }
 
-_kernel_oserror *colour_setrealrgb(uint32_t bbGGRR00, CoreWS *core_ws)
+_kernel_oserror *colour_setrealrgb(uint32_t bbGGRR00, CoreWS& ws)
 {
-    CoreJobWS *core_job_ws = core_ws->currentws;
-    JobWS *ps_job_ws = (JobWS *)core_job_ws;
-    PDriverWS *ps_ws = (PDriverWS *)core_ws;
+    CoreJobWS *core_job_ws = ws.currentws;
+    JobWS& jobWS = (JobWS&)*core_job_ws;
+    PDriverWS& psWS = (PDriverWS&)ws;
     
 #if PSCoordSpeedUps
-    (void)ps_ws;
-    ps_job_ws->realcolour = bbGGRR00;
-    return NULL;
+    (void)psWS;
+    jobWS.realcolour = bbGGRR00;
+    return nullptr;
 #else
-    uint32_t *colptr = (uint32_t *)(uintptr_t)ps_job_ws->currentcolptr;
-    if (colptr == NULL) {
-        return NULL;
+    uint32_t *colptr = (uint32_t *)(uintptr_t)jobWS.currentcolptr;
+    if (colptr == nullptr) {
+        return nullptr;
     }
 
-    if ((core_job_ws->info_features & 1u) == 0u) {
+    if ((core_job_ws->info.features & PDriverInfo::Colour_Colour) == 0u) {
         uint8_t grey = ColourUtils_rgbtogrey(bbGGRR00);
         if (*colptr == (uint32_t)grey) {
-            return NULL;
+            return nullptr;
         }
         *colptr = (uint32_t)grey;
-        return emit_grey(grey, ps_ws);
+        return emit_grey(grey, psWS);
     }
 
     bbGGRR00 &= ~0xFFu;
     if (*colptr == bbGGRR00) {
-        return NULL;
+        return nullptr;
     }
     *colptr = bbGGRR00;
-    return emit_rgb(bbGGRR00, ps_ws);
+    return emit_rgb(bbGGRR00, psWS);
 #endif
 }
 
-_kernel_oserror *colour_ensure(CoreWS *core_ws)
+_kernel_oserror *colour_ensure(CoreWS& ws)
 {
-    CoreJobWS *core_job_ws = core_ws->currentws;
-    JobWS *ps_job_ws = (JobWS *)core_job_ws;
-    PDriverWS *ps_ws = (PDriverWS *)core_ws;
+    CoreJobWS *core_job_ws = ws.currentws;
+    JobWS& jobWS = (JobWS&)*core_job_ws;
+    PDriverWS& psWS = (PDriverWS&)ws;
 
 #if PSCoordSpeedUps
-    uint32_t rgb = ps_job_ws->realcolour;
-    uint32_t *colptr = (uint32_t *)(uintptr_t)ps_job_ws->currentcolptr;
-    if (colptr == NULL) {
-        return NULL;
+    uint32_t rgb = jobWS.realcolour;
+    uint32_t *colptr = (uint32_t *)(uintptr_t)jobWS.currentcolptr;
+    if (colptr == nullptr) {
+        return nullptr;
     }
 
     if ((core_job_ws->info.features & PDriverInfo::Colour_Colour) == 0u) {
         uint8_t grey = ColourUtils_rgbtogrey(rgb);
         if (*colptr == (uint32_t)grey) {
-            return NULL;
+            return nullptr;
         }
         *colptr = (uint32_t)grey;
-        return emit_grey(grey, ps_ws);
+        return emit_grey(grey, psWS);
     }
 
     rgb &= ~0xFFu;
     if (*colptr == rgb) {
-        return NULL;
+        return nullptr;
     }
     *colptr = rgb;
-    return emit_rgb(rgb, ps_ws);
+    return emit_rgb(rgb, psWS);
 #else
-    (void)ps_job_ws;
-    (void)ps_ws;
-    return NULL;
+    (void)jobWS;
+    (void)psWS;
+    return nullptr;
 #endif
 }
 
-uint8_t colour_rgbtopixval(uint32_t bbGGRR00, CoreWS *core_ws) {
-    CoreJobWS *core_job_ws = core_ws->currentws;
-    JobWS *ps_job_ws = (JobWS *)core_job_ws;
+uint8_t colour_rgbtopixval(uint32_t bbGGRR00, CoreWS& ws) {
+    CoreJobWS *core_job_ws = ws.currentws;
+    JobWS& jobWS = (JobWS&)*core_job_ws;
     if ((core_job_ws->info.features & PDriverInfo::Colour_Colour) == 0) {
         return ColourUtils_rgbtogrey(bbGGRR00);
     }
 
     bbGGRR00 &= ~0xFFu;
-    uint32_t *table = ps_job_ws->getPixelValuesTable();
+    uint32_t *table = jobWS.getPixelValuesTable();
     int32_t empty = -1;
 
     for (int32_t idx = 255; idx >= 0; --idx) {
@@ -156,9 +156,9 @@ uint8_t colour_rgbtopixval(uint32_t bbGGRR00, CoreWS *core_ws) {
 void colour_rgbtopixvalwide(uint32_t bbGGRR00,
                             uint32_t *value_out,
                             uint32_t *bytes_out,
-                        CoreWS *core_ws) {
+                            CoreWS& ws) {
     if (value_out) {
-        *value_out = colour_rgbtopixval(bbGGRR00, core_ws);
+        *value_out = colour_rgbtopixval(bbGGRR00, ws);
     }
     if (bytes_out) {
         *bytes_out = 1;

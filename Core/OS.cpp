@@ -5,6 +5,7 @@
 
 #include "Core/OS.h"
 #include "Core/Sprite.h"
+#include "RLib/MessageTrans.h"
 
 #ifndef JPEG_Info
 #define JPEG_Info 0x00049980
@@ -82,7 +83,7 @@ _kernel_oserror *restoreEscapeHandler(EnvironmentHandler prev)
 
 _kernel_oserror *XOS_ReadVarVal(const char *name, char *buffer,
                                int32_t *len, uint32_t flags) {
-    uint32_t r2 = (len != NULL) ? (uint32_t)(*len) : 0u;
+    uint32_t r2 = (len != nullptr) ? (uint32_t)(*len) : 0u;
     _kernel_oserror *err = _swix(OS_ReadVarVal,
                                  _INR(0,4) | _OUT(2),
                                  uint32_t(name),
@@ -91,7 +92,7 @@ _kernel_oserror *XOS_ReadVarVal(const char *name, char *buffer,
                                  0u,
                                  flags,
                                  &r2);
-    if (!err && len != NULL) {
+    if (!err && len != nullptr) {
         *len = (int32_t)r2;
     }
     return err;
@@ -121,7 +122,7 @@ _kernel_oserror *XOS_Module(uint32_t reason, void *r2, uint32_t r3, void **r2_ou
                                  r2v,
                                  r3,
                                  &r2v);
-    if (!err && r2_out != NULL) {
+    if (!err && r2_out != nullptr) {
         *r2_out = (void *)(uintptr_t)r2v;
     }
     return err;
@@ -130,7 +131,7 @@ _kernel_oserror *XOS_Module(uint32_t reason, void *r2, uint32_t r3, void **r2_ou
 
 _kernel_oserror *XOS_GSTrans(const char *in, char *out, int32_t *len,
                             uint32_t flags, int *truncated) {
-    uint32_t r2 = (len != NULL) ? (uint32_t)(*len) : 0u;
+    uint32_t r2 = (len != nullptr) ? (uint32_t)(*len) : 0u;
     int psr = 0;
     _kernel_oserror *err = _swix(OS_GSTrans,
                                  _INR(0,3) | _OUT(2) | _OUT(_FLAGS),
@@ -141,10 +142,10 @@ _kernel_oserror *XOS_GSTrans(const char *in, char *out, int32_t *len,
                                  &r2,
                                  &psr);
     if (!err) {
-        if (len != NULL) {
+        if (len != nullptr) {
             *len = (int32_t)r2;
         }
-        if (truncated != NULL) {
+        if (truncated != nullptr) {
             *truncated = ((psr & _C) != 0) ? 1 : 0;
         }
     }
@@ -158,7 +159,7 @@ _kernel_oserror *XOS_Find(uint32_t reason, const void *name_or_handle, int32_t *
                                  r0,
                                  uint32_t(name_or_handle),
                                  &r0);
-    if (!err && handle_out != NULL) {
+    if (!err && handle_out != nullptr) {
         *handle_out = (int32_t)r0;
     }
     return err;
@@ -173,10 +174,10 @@ _kernel_oserror *XOS_BGet(int32_t handle, uint8_t *byte_out, int *eof_out) {
                                  &r0,
                                  &psr);
     if (!err) {
-        if (byte_out != NULL) {
+        if (byte_out != nullptr) {
             *byte_out = (uint8_t)r0;
         }
-        if (eof_out != NULL) {
+        if (eof_out != nullptr) {
             *eof_out = ((psr & _C) != 0) ? 1 : 0;
         }
     }
@@ -186,21 +187,21 @@ _kernel_oserror *XOS_BGet(int32_t handle, uint8_t *byte_out, int *eof_out) {
 _kernel_oserror *XOS_ReadEscapeState(int *escaped) {
     int psr = 0;
     _kernel_oserror *err = _swix(OS_ReadEscapeState, _OUT(_FLAGS), &psr);
-    if (!err && escaped != NULL) {
+    if (!err && escaped != nullptr) {
         *escaped = ((psr & _C) != 0) ? 1 : 0;
     }
     return err;
 }
 
 _kernel_oserror *XOS_BinaryToDecimal(int32_t value, char *buffer, int32_t *len) {
-    uint32_t r2 = (len != NULL) ? (uint32_t)(*len) : 0u;
+    uint32_t r2 = (len != nullptr) ? (uint32_t)(*len) : 0u;
     _kernel_oserror *err = _swix(OS_BinaryToDecimal,
                                  _INR(0,2) | _OUT(2),
                                  (uint32_t)value,
                                  uint32_t(buffer),
                                  r2,
                                  &r2);
-    if (!err && len != NULL) {
+    if (!err && len != nullptr) {
         *len = (int32_t)r2;
     }
     return err;
@@ -260,7 +261,7 @@ _kernel_oserror *XOS_WriteI(uint32_t value) {
 _kernel_oserror *XOS_ReadDynamicArea(int32_t area, void **address_out) {
     uint32_t r0 = (uint32_t)area;
     _kernel_oserror *err = _swix(OS_ReadDynamicArea, _IN(0) | _OUT(0), r0, &r0);
-    if (!err && address_out != NULL) {
+    if (!err && address_out != nullptr) {
         *address_out = (void *)(uintptr_t)r0;
     }
     return err;
@@ -299,10 +300,10 @@ _kernel_oserror *XFont_ReadScaleFactor(int32_t *x, int32_t *y) {
     uint32_t r2 = 0;
     _kernel_oserror *err = _swix(Font_ReadScaleFactor, _OUTR(1,2), &r1, &r2);
     if (!err) {
-        if (x != NULL) {
+        if (x != nullptr) {
             *x = (int32_t)r1;
         }
-        if (y != NULL) {
+        if (y != nullptr) {
             *y = (int32_t)r2;
         }
     }
@@ -322,7 +323,7 @@ _kernel_oserror *XFont_CurrentFont(FontHandle &font, uint32_t &bg, uint32_t &fg,
     fg = v2;
     offset = v3;
 
-    return NULL;
+    return nullptr;
 }
 
 _kernel_oserror *XFont_ReadDefn(FontHandle handle, char *buffer, uint32_t flags,
@@ -339,10 +340,10 @@ _kernel_oserror *XFont_ReadDefn(FontHandle handle, char *buffer, uint32_t flags,
                                  &r4,
                                  &r5);
     if (!err) {
-        if (x_out != NULL) {
+        if (x_out != nullptr) {
             *x_out = (int32_t)r4;
         }
-        if (y_out != NULL) {
+        if (y_out != nullptr) {
             *y_out = (int32_t)r5;
         }
     }
@@ -358,15 +359,15 @@ _kernel_oserror *XFont_ReadDefnSize(int32_t handle, uint32_t flags,
                                  0u,
                                  flags,
                                  &r2);
-    if (!err && size_out != NULL) {
+    if (!err && size_out != nullptr) {
         *size_out = r2;
     }
     return err;
 }
 
 _kernel_oserror *XFont_Converttopoints(int32_t *x_in_out, int32_t *y_in_out) {
-    uint32_t r1 = (x_in_out != NULL) ? (uint32_t)(*x_in_out) : 0u;
-    uint32_t r2 = (y_in_out != NULL) ? (uint32_t)(*y_in_out) : 0u;
+    uint32_t r1 = (x_in_out != nullptr) ? (uint32_t)(*x_in_out) : 0u;
+    uint32_t r2 = (y_in_out != nullptr) ? (uint32_t)(*y_in_out) : 0u;
     _kernel_oserror *err = _swix(Font_Converttopoints,
                                  _INR(1,2) | _OUTR(1,2),
                                  r1,
@@ -374,10 +375,10 @@ _kernel_oserror *XFont_Converttopoints(int32_t *x_in_out, int32_t *y_in_out) {
                                  &r1,
                                  &r2);
     if (!err) {
-        if (x_in_out != NULL) {
+        if (x_in_out != nullptr) {
             *x_in_out = (int32_t)r1;
         }
-        if (y_in_out != NULL) {
+        if (y_in_out != nullptr) {
             *y_in_out = (int32_t)r2;
         }
     }
@@ -388,8 +389,8 @@ _kernel_oserror *XFont_ScanString(FontHandle handle, const uint8_t *str,
                                  uint32_t flags, int32_t *x_in_out,
                                  int32_t *y_in_out, const void *coord_block,
                                  uint32_t length, uint32_t *split_out) {
-    uint32_t r3 = (x_in_out != NULL) ? (uint32_t)(*x_in_out) : 0u;
-    uint32_t r4 = (y_in_out != NULL) ? (uint32_t)(*y_in_out) : 0u;
+    uint32_t r3 = (x_in_out != nullptr) ? (uint32_t)(*x_in_out) : 0u;
+    uint32_t r4 = (y_in_out != nullptr) ? (uint32_t)(*y_in_out) : 0u;
     uint32_t r7 = 0;
     _kernel_oserror *err = _swix(Font_ScanString,
                                  _INR(0,6) | _OUT(3) | _OUT(4) | _OUT(7),
@@ -404,13 +405,13 @@ _kernel_oserror *XFont_ScanString(FontHandle handle, const uint8_t *str,
                                  &r4,
                                  &r7);
     if (!err) {
-        if (x_in_out != NULL) {
+        if (x_in_out != nullptr) {
             *x_in_out = (int32_t)r3;
         }
-        if (y_in_out != NULL) {
+        if (y_in_out != nullptr) {
             *y_in_out = (int32_t)r4;
         }
-        if (split_out != NULL) {
+        if (split_out != nullptr) {
             *split_out = r7;
         }
     }
@@ -423,7 +424,7 @@ _kernel_oserror *XFont_SetFont(FontHandle font) {
 
 _kernel_oserror *XFont_ListFonts(char *buffer, int32_t *context, int32_t path) {
     uint32_t r1 = uint32_t(buffer);
-    uint32_t r2 = (context != NULL) ? (uint32_t)(*context) : 0u;
+    uint32_t r2 = (context != nullptr) ? (uint32_t)(*context) : 0u;
     _kernel_oserror *err = _swix(Font_ListFonts,
                                  _INR(1,3) | _OUT(1) | _OUT(2),
                                  r1,
@@ -431,7 +432,7 @@ _kernel_oserror *XFont_ListFonts(char *buffer, int32_t *context, int32_t path) {
                                  (uint32_t)path,
                                  &r1,
                                  &r2);
-    if (!err && context != NULL) {
+    if (!err && context != nullptr) {
         *context = (int32_t)r2;
     }
     return err;
@@ -450,9 +451,9 @@ _kernel_oserror *XMakePSFont_MakeFont(int32_t handle, const char *font_name,
 
 _kernel_oserror *XPDriver_MiscOp(uint32_t reason, void *buffer, uint32_t *size_in_out,
                                 uint32_t *handle_in_out, uint32_t *flags_in_out) {
-    uint32_t r2 = (size_in_out != NULL) ? *size_in_out : 0u;
-    uint32_t r3 = (handle_in_out != NULL) ? *handle_in_out : 0u;
-    uint32_t r4 = (flags_in_out != NULL) ? *flags_in_out : 0u;
+    uint32_t r2 = (size_in_out != nullptr) ? *size_in_out : 0u;
+    uint32_t r3 = (handle_in_out != nullptr) ? *handle_in_out : 0u;
+    uint32_t r4 = (flags_in_out != nullptr) ? *flags_in_out : 0u;
     _kernel_oserror *err = _swix(PDriver_MiscOp,
                                  _INR(0,4) | _OUT(2) | _OUT(3) | _OUT(4),
                                  reason,
@@ -464,13 +465,13 @@ _kernel_oserror *XPDriver_MiscOp(uint32_t reason, void *buffer, uint32_t *size_i
                                  &r3,
                                  &r4);
     if (!err) {
-        if (size_in_out != NULL) {
+        if (size_in_out != nullptr) {
             *size_in_out = r2;
         }
-        if (handle_in_out != NULL) {
+        if (handle_in_out != nullptr) {
             *handle_in_out = r3;
         }
-        if (flags_in_out != NULL) {
+        if (flags_in_out != nullptr) {
             *flags_in_out = r4;
         }
     }
@@ -535,14 +536,14 @@ _kernel_oserror *XDraw_Stroke(const void *path, uint32_t flags,
                  uint32_t(dash));
 }
 
-_kernel_oserror *XMessageTrans_OpenFile(MessageTransBlock *block, 
+_kernel_oserror *XMessageTrans_OpenFile(MessageTrans::Block *block,
                                         const char* filename)
 {
     return _swix(MessageTrans_OpenFile, _INR(0,3), 
                  block, filename, nullptr);
 }
 
-_kernel_oserror *XMessageTrans_CloseFile(MessageTransBlock *block) {
+_kernel_oserror *XMessageTrans_CloseFile(MessageTrans::Block *block) {
     return _swix(MessageTrans_CloseFile, _IN(0), block);
 }
 
@@ -585,19 +586,19 @@ _kernel_oserror *XJPEG_Info(uint32_t reason, const void *jpeg, uint32_t length,
                                  &r4,
                                  &r5);
     if (!err) {
-        if (width_out != NULL) {
+        if (width_out != nullptr) {
             *width_out = r2;
         }
-        if (height_out != NULL) {
+        if (height_out != nullptr) {
             *height_out = r3;
         }
-        if (flags_out != NULL) {
+        if (flags_out != nullptr) {
             *flags_out = r0;
         }
-        if (xdpi_out != NULL) {
+        if (xdpi_out != nullptr) {
             *xdpi_out = r4;
         }
-        if (ydpi_out != NULL) {
+        if (ydpi_out != nullptr) {
             *ydpi_out = r5;
         }
     }
@@ -628,7 +629,7 @@ _kernel_oserror *XOS_Word(uint32_t reason, void *block) {
 _kernel_oserror *XDraw_ProcessPath(const void *path, uint32_t flags,
                                   const int32_t *matrix, uint32_t flatness,
                                   uint32_t reason_or_buffer, uint32_t *size_out) {
-    uint32_t r5 = (size_out != NULL) ? *size_out : 0u;
+    uint32_t r5 = (size_out != nullptr) ? *size_out : 0u;
     _kernel_oserror *err = _swix(Draw_ProcessPath,
                                  _INR(0,5) | _OUT(5),
                                  uint32_t(path),
@@ -638,7 +639,7 @@ _kernel_oserror *XDraw_ProcessPath(const void *path, uint32_t flags,
                                  reason_or_buffer,
                                  r5,
                                  &r5);
-    if (!err && size_out != NULL) {
+    if (!err && size_out != nullptr) {
         *size_out = r5;
     }
     return err;
@@ -652,7 +653,7 @@ _kernel_oserror *XPDumper_LookupError(const _kernel_oserror *err_block,
                                  r0,
                                  uint32_t(param0),
                                  &r0);
-    if (err != NULL) {
+    if (err != nullptr) {
         return err;
     }
     return (_kernel_oserror *)(uintptr_t)r0;

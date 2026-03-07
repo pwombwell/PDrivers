@@ -47,7 +47,7 @@
 #define UsePDriverPath 1
 
 /* This module uses the shared printer driver Messages file only. */
-#define PrivMessages ""
+// #define PrivMessages "..."
 
 /* Build flags mirrored from PDriverDP.Macros. */
 #define Libra1 1

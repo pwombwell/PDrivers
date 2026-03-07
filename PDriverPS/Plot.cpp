@@ -3,7 +3,6 @@
 
 #include "Colour.h"
 #include "PDriverPS.h"
-#define PDRIVERPS_PRIVATE_NO_COMPAT_MACROS
 #include "Private.h"
 
 #include "Core/Job.h"
@@ -14,204 +13,204 @@
 static _kernel_oserror *plot_setup2points(int32_t handle,
                                          int32_t x2, int32_t y2,
                                          int32_t x1, int32_t y1,
-                                         CoreWS *core_ws) {
-    JobWS *ps_job_ws = (JobWS *)core_ws->currentws;
-    PDriverWS *ps_ws = (PDriverWS *)core_ws;
-    _kernel_oserror *err = NULL;
+                                         CoreWS& ws) {
+    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    PDriverWS& psWS = *(PDriverWS *)&ws;
+    _kernel_oserror *err = nullptr;
 #if PSCoordSpeedUps
-    err = ensure_OScoords(ps_job_ws, ps_ws);
+    err = ensure_OScoords(*ps_job_ws, psWS);
     if (err) {
         return err;
     }
-    err = colour_ensure(core_ws);
+    err = colour_ensure(ws);
     if (err) {
         return err;
     }
 #endif
 
-    err = output_coordpair(x2, y2, ps_ws);
+    err = output_coordpair(x2, y2, psWS);
     if (err) {
         return err;
     }
-    return output_coordpair(x1, y1, ps_ws);
+    return output_coordpair(x1, y1, psWS);
 }
 
 static _kernel_oserror *plot_setup3points(int32_t handle,
                                          int32_t x2, int32_t y2,
                                          int32_t x1, int32_t y1,
                                          int32_t x0, int32_t y0,
-                                         CoreWS *core_ws) {
-    JobWS *ps_job_ws = (JobWS *)core_ws->currentws;
-    PDriverWS *ps_ws = (PDriverWS *)core_ws;
-    _kernel_oserror *err = NULL;
+                                         CoreWS& ws) {
+    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    PDriverWS& psWS = *(PDriverWS *)&ws;
+    _kernel_oserror *err = nullptr;
 #if PSCoordSpeedUps
-    err = ensure_OScoords(ps_job_ws, ps_ws);
+    err = ensure_OScoords(*ps_job_ws, psWS);
     if (err) {
         return err;
     }
-    err = colour_ensure(core_ws);
+    err = colour_ensure(ws);
     if (err) {
         return err;
     }
 #endif
 
-    err = output_coordpair(x2, y2, ps_ws);
+    err = output_coordpair(x2, y2, psWS);
     if (err) {
         return err;
     }
-    err = output_coordpair(x1, y1, ps_ws);
+    err = output_coordpair(x1, y1, psWS);
     if (err) {
         return err;
     }
-    return output_coordpair(x0, y0, ps_ws);
+    return output_coordpair(x0, y0, psWS);
 }
 
 static _kernel_oserror *plot_setupcircle(int32_t handle,
                                         int32_t x2, int32_t y2,
                                         int32_t x1, int32_t y1,
-                                        CoreWS *core_ws) {
-    JobWS *ps_job_ws = (JobWS *)core_ws->currentws;
-    PDriverWS *ps_ws = (PDriverWS *)core_ws;
-    _kernel_oserror *err = NULL;
+                                        CoreWS& ws) {
+    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    PDriverWS& psWS = *(PDriverWS *)&ws;
+    _kernel_oserror *err = nullptr;
 #if PSCoordSpeedUps
-    err = ensure_OScoords(ps_job_ws, ps_ws);
+    err = ensure_OScoords(*ps_job_ws, psWS);
     if (err) {
         return err;
     }
-    err = colour_ensure(core_ws);
+    err = colour_ensure(ws);
     if (err) {
         return err;
     }
 #endif
 
-    err = output_coordpair(x1, y1, ps_ws);
+    err = output_coordpair(x1, y1, psWS);
     if (err) {
         return err;
     }
-    return output_coordpair(x2 - x1, y2 - y1, ps_ws);
+    return output_coordpair(x2 - x1, y2 - y1, psWS);
 }
 
 static _kernel_oserror *plot_setuparc(int32_t handle,
                                      int32_t x2, int32_t y2,
                                      int32_t x1, int32_t y1,
                                      int32_t x0, int32_t y0,
-                                     CoreWS *core_ws) {
-    JobWS *ps_job_ws = (JobWS *)core_ws->currentws;
-    PDriverWS *ps_ws = (PDriverWS *)core_ws;
-    _kernel_oserror *err = NULL;
+                                     CoreWS& ws) {
+    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    PDriverWS& psWS = *(PDriverWS *)&ws;
+    _kernel_oserror *err = nullptr;
 #if PSCoordSpeedUps
-    err = ensure_OScoords(ps_job_ws, ps_ws);
+    err = ensure_OScoords(*ps_job_ws, psWS);
     if (err) {
         return err;
     }
-    err = colour_ensure(core_ws);
+    err = colour_ensure(ws);
     if (err) {
         return err;
     }
 #endif
 
-    err = output_coordpair(x0, y0, ps_ws);
+    err = output_coordpair(x0, y0, psWS);
     if (err) {
         return err;
     }
-    err = output_coordpair(x2 - x0, y2 - y0, ps_ws);
+    err = output_coordpair(x2 - x0, y2 - y0, psWS);
     if (err) {
         return err;
     }
-    return output_coordpair(x1 - x0, y1 - y0, ps_ws);
+    return output_coordpair(x1 - x0, y1 - y0, psWS);
 }
 
 static _kernel_oserror *plot_setupellipse(int32_t handle,
                                          int32_t x2, int32_t y2,
                                          int32_t x1, int32_t y1,
                                          int32_t x0, int32_t y0,
-                                         CoreWS *core_ws) {
-    JobWS *ps_job_ws = (JobWS *)core_ws->currentws;
-    PDriverWS *ps_ws = (PDriverWS *)core_ws;
-    _kernel_oserror *err = NULL;
+                                         CoreWS& ws) {
+    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    PDriverWS& psWS = *(PDriverWS *)&ws;
+    _kernel_oserror *err = nullptr;
 #if PSCoordSpeedUps
-    err = ensure_OScoords(ps_job_ws, ps_ws);
+    err = ensure_OScoords(*ps_job_ws, psWS);
     if (err) {
         return err;
     }
-    err = colour_ensure(core_ws);
+    err = colour_ensure(ws);
     if (err) {
         return err;
     }
 #endif
 
-    err = output_numberspace(x1 - x0, ps_ws);
+    err = output_numberspace(x1 - x0, psWS);
     if (err) {
         return err;
     }
-    err = output_coordpair(x2 - x0, y2 - y0, ps_ws);
+    err = output_coordpair(x2 - x0, y2 - y0, psWS);
     if (err) {
         return err;
     }
-    return output_coordpair(x0, y0, ps_ws);
+    return output_coordpair(x0, y0, psWS);
 }
 
 static _kernel_oserror *plot_line_common(int32_t handle,
                                         int32_t x2, int32_t y2,
                                         int32_t x1, int32_t y1,
-                                        CoreWS *core_ws) {
-    PDriverWS *ps_ws = (PDriverWS *)core_ws;
+                                        CoreWS& ws) {
+    PDriverWS& psWS = *(PDriverWS *)&ws;
     _kernel_oserror *err = plot_setup2points(handle, x2, y2, x1, y1,
-                                            core_ws);
+                                            ws);
     if (err) {
         return err;
     }
-    return output_immstring("Li\n", ps_ws);
+    return output_immstring("Li\n", psWS);
 }
 
 _kernel_oserror *plot_linebothends(int32_t handle,
                                   int32_t x2, int32_t y2,
                                   int32_t x1, int32_t y1,
                                   int32_t x0, int32_t y0,
-                                  CoreWS *core_ws) {
+                                  CoreWS& ws) {
     (void)x0;
     (void)y0;
-    return plot_line_common(handle, x2, y2, x1, y1, core_ws);
+    return plot_line_common(handle, x2, y2, x1, y1, ws);
 }
 
 _kernel_oserror *plot_linestartonly(int32_t handle,
                                    int32_t x2, int32_t y2,
                                    int32_t x1, int32_t y1,
                                    int32_t x0, int32_t y0,
-                                   CoreWS *core_ws) {
+                                   CoreWS& ws) {
     (void)x0;
     (void)y0;
-    return plot_line_common(handle, x2, y2, x1, y1, core_ws);
+    return plot_line_common(handle, x2, y2, x1, y1, ws);
 }
 
 _kernel_oserror *plot_lineendonly(int32_t handle,
                                  int32_t x2, int32_t y2,
                                  int32_t x1, int32_t y1,
                                  int32_t x0, int32_t y0,
-                                 CoreWS *core_ws) {
+                                 CoreWS& ws) {
     (void)x0;
     (void)y0;
-    return plot_line_common(handle, x2, y2, x1, y1, core_ws);
+    return plot_line_common(handle, x2, y2, x1, y1, ws);
 }
 
 _kernel_oserror *plot_linenoends(int32_t handle,
                                 int32_t x2, int32_t y2,
                                 int32_t x1, int32_t y1,
                                 int32_t x0, int32_t y0,
-                                CoreWS *core_ws) {
+                                CoreWS& ws) {
     (void)x0;
     (void)y0;
-    return plot_line_common(handle, x2, y2, x1, y1, core_ws);
+    return plot_line_common(handle, x2, y2, x1, y1, ws);
 }
 
 _kernel_oserror *plot_line(int32_t handle,
                           int32_t x2, int32_t y2,
                           int32_t x1, int32_t y1,
                           int32_t x0, int32_t y0,
-                          CoreWS *core_ws) {
+                          CoreWS& ws) {
     (void)x0;
     (void)y0;
-    return plot_line_common(handle, x2, y2, x1, y1, core_ws);
+    return plot_line_common(handle, x2, y2, x1, y1, ws);
 }
 
 #if defined(RealDottedLines) && RealDottedLines
@@ -219,7 +218,7 @@ _kernel_oserror *plot_dottedbothends(int32_t handle,
                                     int32_t x2, int32_t y2,
                                     int32_t x1, int32_t y1,
                                     int32_t x0, int32_t y0,
-                                    CoreWS *core_ws) {
+                                    CoreWS& ws) {
     (void)handle;
     (void)x2;
     (void)y2;
@@ -227,44 +226,44 @@ _kernel_oserror *plot_dottedbothends(int32_t handle,
     (void)y1;
     (void)x0;
     (void)y0;
-    (void)core_ws;
-    return NULL;
+    (void)ws;
+    return nullptr;
 }
 
 _kernel_oserror *plot_dottedstartonly(int32_t handle,
                                      int32_t x2, int32_t y2,
                                      int32_t x1, int32_t y1,
                                      int32_t x0, int32_t y0,
-                                     CoreWS *core_ws) {
+                                     CoreWS& ws) {
     return plot_dottedbothends(handle, x2, y2, x1, y1, x0, y0,
-                               core_ws);
+                               ws);
 }
 
 _kernel_oserror *plot_dottedendonly(int32_t handle,
                                    int32_t x2, int32_t y2,
                                    int32_t x1, int32_t y1,
                                    int32_t x0, int32_t y0,
-                                   CoreWS *core_ws) {
+                                   CoreWS& ws) {
     return plot_dottedbothends(handle, x2, y2, x1, y1, x0, y0,
-                               core_ws);
+                               ws);
 }
 
 _kernel_oserror *plot_dottednoends(int32_t handle,
                                   int32_t x2, int32_t y2,
                                   int32_t x1, int32_t y1,
                                   int32_t x0, int32_t y0,
-                                  CoreWS *core_ws) {
+                                  CoreWS& ws) {
     return plot_dottedbothends(handle, x2, y2, x1, y1, x0, y0,
-                               core_ws);
+                               ws);
 }
 
 _kernel_oserror *plot_dotted(int32_t handle,
                             int32_t x2, int32_t y2,
                             int32_t x1, int32_t y1,
                             int32_t x0, int32_t y0,
-                            CoreWS *core_ws) {
+                            CoreWS& ws) {
     return plot_dottedbothends(handle, x2, y2, x1, y1, x0, y0,
-                               core_ws);
+                               ws);
 }
 #endif
 
@@ -272,187 +271,187 @@ _kernel_oserror *plot_point(int32_t handle,
                            int32_t x2, int32_t y2,
                            int32_t x1, int32_t y1,
                            int32_t x0, int32_t y0,
-                           CoreWS *core_ws) {
+                           CoreWS& ws) {
     (void)x1;
     (void)y1;
     (void)x0;
     (void)y0;
 
-    JobWS *ps_job_ws = (JobWS *)core_ws->currentws;
-    PDriverWS *ps_ws = (PDriverWS *)core_ws;
-    _kernel_oserror *err = NULL;
+    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    PDriverWS& psWS = *(PDriverWS *)&ws;
+    _kernel_oserror *err = nullptr;
 #if PSCoordSpeedUps
-    err = ensure_OScoords(ps_job_ws, ps_ws);
+    err = ensure_OScoords(*ps_job_ws, psWS);
     if (err) {
         return err;
     }
-    err = colour_ensure(core_ws);
+    err = colour_ensure(ws);
     if (err) {
         return err;
     }
 #endif
 
-    err = output_coordpair(x2, y2, ps_ws);
+    err = output_coordpair(x2, y2, psWS);
     if (err) {
         return err;
     }
-    return output_immstring("Pt\n", ps_ws);
+    return output_immstring("Pt\n", psWS);
 }
 
 _kernel_oserror *plot_triangle(int32_t handle,
                               int32_t x2, int32_t y2,
                               int32_t x1, int32_t y1,
                               int32_t x0, int32_t y0,
-                              CoreWS *core_ws) {
-    PDriverWS *ps_ws = (PDriverWS *)core_ws;
+                              CoreWS& ws) {
+    PDriverWS& psWS = *(PDriverWS *)&ws;
     _kernel_oserror *err = plot_setup3points(handle, x2, y2, x1, y1, x0, y0,
-                                            core_ws);
+                                            ws);
     if (err) {
         return err;
     }
-    return output_immstring("Tr\n", ps_ws);
+    return output_immstring("Tr\n", psWS);
 }
 
 _kernel_oserror *plot_rectangle(int32_t handle,
                                int32_t x2, int32_t y2,
                                int32_t x1, int32_t y1,
                                int32_t x0, int32_t y0,
-                               CoreWS *core_ws) {
+                               CoreWS& ws) {
     (void)x0;
     (void)y0;
-    PDriverWS *ps_ws = (PDriverWS *)core_ws;
+    PDriverWS& psWS = *(PDriverWS *)&ws;
     _kernel_oserror *err = plot_setup2points(handle, x2, y2, x1, y1,
-                                            core_ws);
+                                            ws);
     if (err) {
         return err;
     }
-    return output_immstring("Rc\n", ps_ws);
+    return output_immstring("Rc\n", psWS);
 }
 
 _kernel_oserror *plot_parallelogram(int32_t handle,
                                    int32_t x2, int32_t y2,
                                    int32_t x1, int32_t y1,
                                    int32_t x0, int32_t y0,
-                                   CoreWS *core_ws) {
-    PDriverWS *ps_ws = (PDriverWS *)core_ws;
+                                   CoreWS& ws) {
+    PDriverWS& psWS = *(PDriverWS *)&ws;
     _kernel_oserror *err = plot_setup3points(handle, x2, y2, x1, y1, x0, y0,
-                                            core_ws);
+                                            ws);
     if (err) {
         return err;
     }
-    return output_immstring("Pr\n", ps_ws);
+    return output_immstring("Pr\n", psWS);
 }
 
 _kernel_oserror *plot_strokecircle(int32_t handle,
                                   int32_t x2, int32_t y2,
                                   int32_t x1, int32_t y1,
                                   int32_t x0, int32_t y0,
-                                  CoreWS *core_ws) {
+                                  CoreWS& ws) {
     (void)x0;
     (void)y0;
-    PDriverWS *ps_ws = (PDriverWS *)core_ws;
+    PDriverWS& psWS = *(PDriverWS *)&ws;
     _kernel_oserror *err = plot_setupcircle(handle, x2, y2, x1, y1,
-                                           core_ws);
+                                           ws);
     if (err) {
         return err;
     }
-    return output_immstring("CS\n", ps_ws);
+    return output_immstring("CS\n", psWS);
 }
 
 _kernel_oserror *plot_fillcircle(int32_t handle,
                                 int32_t x2, int32_t y2,
                                 int32_t x1, int32_t y1,
                                 int32_t x0, int32_t y0,
-                                CoreWS *core_ws) {
+                                CoreWS& ws) {
     (void)x0;
     (void)y0;
-    PDriverWS *ps_ws = (PDriverWS *)core_ws;
+    PDriverWS& psWS = *(PDriverWS *)&ws;
     _kernel_oserror *err = plot_setupcircle(handle, x2, y2, x1, y1,
-                                           core_ws);
+                                           ws);
     if (err) {
         return err;
     }
-    return output_immstring("CF\n", ps_ws);
+    return output_immstring("CF\n", psWS);
 }
 
 _kernel_oserror *plot_strokearc(int32_t handle,
                                int32_t x2, int32_t y2,
                                int32_t x1, int32_t y1,
                                int32_t x0, int32_t y0,
-                               CoreWS *core_ws) {
-    PDriverWS *ps_ws = (PDriverWS *)core_ws;
+                               CoreWS& ws) {
+    PDriverWS& psWS = *(PDriverWS *)&ws;
     _kernel_oserror *err = plot_setuparc(handle, x2, y2, x1, y1, x0, y0,
-                                        core_ws);
+                                        ws);
     if (err) {
         return err;
     }
-    return output_immstring("Ac\n", ps_ws);
+    return output_immstring("Ac\n", psWS);
 }
 
 _kernel_oserror *plot_fillchord(int32_t handle,
                                int32_t x2, int32_t y2,
                                int32_t x1, int32_t y1,
                                int32_t x0, int32_t y0,
-                               CoreWS *core_ws) {
-    PDriverWS *ps_ws = (PDriverWS *)core_ws;
+                               CoreWS& ws) {
+    PDriverWS& psWS = *(PDriverWS *)&ws;
     _kernel_oserror *err = plot_setuparc(handle, x2, y2, x1, y1, x0, y0,
-                                        core_ws);
+                                        ws);
     if (err) {
         return err;
     }
-    return output_immstring("Cd\n", ps_ws);
+    return output_immstring("Cd\n", psWS);
 }
 
 _kernel_oserror *plot_fillsector(int32_t handle,
                                 int32_t x2, int32_t y2,
                                 int32_t x1, int32_t y1,
                                 int32_t x0, int32_t y0,
-                                CoreWS *core_ws) {
-    PDriverWS *ps_ws = (PDriverWS *)core_ws;
+                                CoreWS& ws) {
+    PDriverWS& psWS = *(PDriverWS *)&ws;
     _kernel_oserror *err = plot_setuparc(handle, x2, y2, x1, y1, x0, y0,
-                                        core_ws);
+                                        ws);
     if (err) {
         return err;
     }
-    return output_immstring("Sc\n", ps_ws);
+    return output_immstring("Sc\n", psWS);
 }
 
 _kernel_oserror *plot_strokeellipse(int32_t handle,
                                    int32_t x2, int32_t y2,
                                    int32_t x1, int32_t y1,
                                    int32_t x0, int32_t y0,
-                                   CoreWS *core_ws) {
-    PDriverWS *ps_ws = (PDriverWS *)core_ws;
+                                   CoreWS& ws) {
+    PDriverWS& psWS = *(PDriverWS *)&ws;
     _kernel_oserror *err = plot_setupellipse(handle, x2, y2, x1, y1, x0, y0,
-                                            core_ws);
+                                            ws);
     if (err) {
         return err;
     }
-    return output_immstring("ES\n", ps_ws);
+    return output_immstring("ES\n", psWS);
 }
 
 _kernel_oserror *plot_fillellipse(int32_t handle,
                                  int32_t x2, int32_t y2,
                                  int32_t x1, int32_t y1,
                                  int32_t x0, int32_t y0,
-                                 CoreWS *core_ws) {
-    PDriverWS *ps_ws = (PDriverWS *)core_ws;
+                                 CoreWS& ws) {
+    PDriverWS& psWS = *(PDriverWS *)&ws;
     _kernel_oserror *err = plot_setupellipse(handle, x2, y2, x1, y1, x0, y0,
-                                            core_ws);
+                                            ws);
     if (err) {
         return err;
     }
-    return output_immstring("EF\n", ps_ws);
+    return output_immstring("EF\n", psWS);
 }
 
 _kernel_oserror *plot_fillclipbox(int32_t handle,
-                                 CoreWS *core_ws) {
-    PDriverWS *ps_ws = (PDriverWS *)core_ws;
+                                 CoreWS& ws) {
+    PDriverWS& psWS = *(PDriverWS *)&ws;
 #if PSCoordSpeedUps
-    _kernel_oserror *err = colour_ensure(core_ws);
+    _kernel_oserror *err = colour_ensure(ws);
     if (err) {
         return err;
     }
 #endif
-    return output_immstring("CP fill\n", ps_ws);
+    return output_immstring("CP fill\n", psWS);
 }

@@ -58,7 +58,7 @@ static _kernel_oserror *sprite_check_escape(void) {
     if (escaped) {
         return pdriver_escape_error();
     }
-    return NULL;
+    return nullptr;
 }
 
 static uint32_t sprite_ror(uint32_t value, uint32_t shift) {
@@ -72,16 +72,16 @@ static uint32_t sprite_ror(uint32_t value, uint32_t shift) {
 
 static _kernel_oserror *sprite_translateby(int32_t dx,
                                            int32_t dy,
-                                           PDriverWS *ps_ws)
+                                           PDriverWS& psWS)
 {
     if ((dx | dy) == 0)
         return nullptr;
 
-    _kernel_oserror *err = output_coordpair(dx, dy, ps_ws);
+    _kernel_oserror *err = output_coordpair(dx, dy, psWS);
     if (err) {
         return err;
     }
-    return output_immstring("T\n", ps_ws);
+    return output_immstring("T\n", psWS);
 }
 
 #if Medusa
@@ -89,7 +89,7 @@ _kernel_oserror *sprite_output32bpp(const Sprite::Selector& spriteSel,
                                     const Sprite::Info& spriteInfo,
                                     uint32_t mask_flag,
                                    JobWS *ps_job_ws,
-                                   PDriverWS *ps_ws)
+                                   PDriverWS& psWS)
 {
     _kernel_oserror *err;
     Sprite::ResolvedSelector sprite;
@@ -98,7 +98,7 @@ _kernel_oserror *sprite_output32bpp(const Sprite::Selector& spriteSel,
 
 
     if (ps_job_ws->joblevel2 != 0u) {
-        err = ascii85_begin(ps_ws);
+        err = ascii85_begin(psWS);
         if (err) {
             return err;
         }
@@ -131,11 +131,11 @@ _kernel_oserror *sprite_output32bpp(const Sprite::Selector& spriteSel,
         mask += row_index * mask_row_bytes;
     }
 
-    err = output_coordpair(spriteInfo.width(), spriteInfo.height(), ps_ws);
+    err = output_coordpair(spriteInfo.width(), spriteInfo.height(), psWS);
     if (err) {
         return err;
     }
-    err = output_immstring("S32\n", ps_ws);
+    err = output_immstring("S32\n", psWS);
     if (err) {
         return err;
     }
@@ -184,28 +184,28 @@ _kernel_oserror *sprite_output32bpp(const Sprite::Selector& spriteSel,
             }
 
             if (ps_job_ws->joblevel2 != 0u) {
-                err = ascii85_byte((uint8_t)(pixel & 0xFFu), ps_ws);
+                err = ascii85_byte((uint8_t)(pixel & 0xFFu), psWS);
                 if (err) {
                     return err;
                 }
-                err = ascii85_byte((uint8_t)((pixel >> 8) & 0xFFu), ps_ws);
+                err = ascii85_byte((uint8_t)((pixel >> 8) & 0xFFu), psWS);
                 if (err) {
                     return err;
                 }
-                err = ascii85_byte((uint8_t)((pixel >> 16) & 0xFFu), ps_ws);
+                err = ascii85_byte((uint8_t)((pixel >> 16) & 0xFFu), psWS);
                 if (err) {
                     return err;
                 }
             } else {
-                err = output_hexbyte((uint8_t)(pixel & 0xFFu), ps_ws);
+                err = output_hexbyte((uint8_t)(pixel & 0xFFu), psWS);
                 if (err) {
                     return err;
                 }
-                err = output_hexbyte((uint8_t)((pixel >> 8) & 0xFFu), ps_ws);
+                err = output_hexbyte((uint8_t)((pixel >> 8) & 0xFFu), psWS);
                 if (err) {
                     return err;
                 }
-                err = output_hexbyte((uint8_t)((pixel >> 16) & 0xFFu), ps_ws);
+                err = output_hexbyte((uint8_t)((pixel >> 16) & 0xFFu), psWS);
                 if (err) {
                     return err;
                 }
@@ -218,7 +218,7 @@ _kernel_oserror *sprite_output32bpp(const Sprite::Selector& spriteSel,
             }
 
             if (ps_job_ws->joblevel2 == 0u && (pixel_index & 31u) == 0u) {
-                err = output_character('\n', ps_ws);
+                err = output_character('\n', psWS);
                 if (err) {
                     return err;
                 }
@@ -232,16 +232,16 @@ _kernel_oserror *sprite_output32bpp(const Sprite::Selector& spriteSel,
     }
 
     if (ps_job_ws->joblevel2 != 0u) {
-        return ascii85_end(ps_ws);
+        return ascii85_end(psWS);
     }
-    return output_character('\n', ps_ws);
+    return output_character('\n', psWS);
 }
 
 _kernel_oserror *sprite_output16bpp(const Sprite::Selector& spriteSel,
                                     const Sprite::Info& spriteInfo,
                                     uint32_t mask_flag,
                                    JobWS *ps_job_ws,
-                                   PDriverWS *ps_ws)
+                                   PDriverWS& psWS)
 {
     Error* err;
     Sprite::ResolvedSelector sprite;
@@ -249,7 +249,7 @@ _kernel_oserror *sprite_output16bpp(const Sprite::Selector& spriteSel,
         return err;
 
     if (ps_job_ws->joblevel2 != 0u) {
-        err = ascii85_begin(ps_ws);
+        err = ascii85_begin(psWS);
         if (err) {
             return err;
         }
@@ -299,11 +299,11 @@ _kernel_oserror *sprite_output16bpp(const Sprite::Selector& spriteSel,
         mask += row_index * mask_row_bytes;
     }
 
-    err = output_coordpair(spriteInfo.width(), spriteInfo.height(), ps_ws);
+    err = output_coordpair(spriteInfo.width(), spriteInfo.height(), psWS);
     if (err) {
         return err;
     }
-    err = output_immstring("S32\n", ps_ws);
+    err = output_immstring("S32\n", psWS);
     if (err) {
         return err;
     }
@@ -349,28 +349,28 @@ _kernel_oserror *sprite_output16bpp(const Sprite::Selector& spriteSel,
             uint32_t pixel = map_fn(packed_pixel, rgb);
 
             if (ps_job_ws->joblevel2 != 0u) {
-                err = ascii85_byte((uint8_t)(pixel & 0xFFu), ps_ws);
+                err = ascii85_byte((uint8_t)(pixel & 0xFFu), psWS);
                 if (err) {
                     return err;
                 }
-                err = ascii85_byte((uint8_t)((pixel >> 8) & 0xFFu), ps_ws);
+                err = ascii85_byte((uint8_t)((pixel >> 8) & 0xFFu), psWS);
                 if (err) {
                     return err;
                 }
-                err = ascii85_byte((uint8_t)((pixel >> 16) & 0xFFu), ps_ws);
+                err = ascii85_byte((uint8_t)((pixel >> 16) & 0xFFu), psWS);
                 if (err) {
                     return err;
                 }
             } else {
-                err = output_hexbyte((uint8_t)(pixel & 0xFFu), ps_ws);
+                err = output_hexbyte((uint8_t)(pixel & 0xFFu), psWS);
                 if (err) {
                     return err;
                 }
-                err = output_hexbyte((uint8_t)((pixel >> 8) & 0xFFu), ps_ws);
+                err = output_hexbyte((uint8_t)((pixel >> 8) & 0xFFu), psWS);
                 if (err) {
                     return err;
                 }
-                err = output_hexbyte((uint8_t)((pixel >> 16) & 0xFFu), ps_ws);
+                err = output_hexbyte((uint8_t)((pixel >> 16) & 0xFFu), psWS);
                 if (err) {
                     return err;
                 }
@@ -390,7 +390,7 @@ _kernel_oserror *sprite_output16bpp(const Sprite::Selector& spriteSel,
             }
 
             if (ps_job_ws->joblevel2 == 0u && (pixel_index & 31u) == 0u) {
-                err = output_character('\n', ps_ws);
+                err = output_character('\n', psWS);
                 if (err) {
                     return err;
                 }
@@ -404,9 +404,9 @@ _kernel_oserror *sprite_output16bpp(const Sprite::Selector& spriteSel,
     }
 
     if (ps_job_ws->joblevel2 != 0u) {
-        return ascii85_end(ps_ws);
+        return ascii85_end(psWS);
     }
-    return output_character('\n', ps_ws);
+    return output_character('\n', psWS);
 }
 #endif
 
@@ -414,13 +414,13 @@ static _kernel_oserror *sprite_setcolour(uint32_t *colourbounds_base,
                                         uint32_t *colourbounds_entry,
                                         const ColourTransBlock* table,
                                         const Sprite::Palette& palette,
-                                        CoreWS *core_ws)
+                                        CoreWS& ws)
 {
     // FIXME: Share with (at least PDF)
     (void)colourbounds_base;
-    CoreJobWS *core_job_ws = core_ws->currentws;
-    JobWS *ps_job_ws = (JobWS *)core_job_ws;
-    PDriverWS *ps_ws = (PDriverWS *)core_ws;
+    CoreJobWS *core_job_ws = ws.currentws;
+    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    PDriverWS& psWS = *(PDriverWS *)&ws;
 
     uint32_t pixval = (uint32_t)((uintptr_t)colourbounds_entry -
                                  (uintptr_t)colourbounds_base);
@@ -430,7 +430,7 @@ static _kernel_oserror *sprite_setcolour(uint32_t *colourbounds_base,
         rgb = palette[pixval].on;
 #if Medusa
     // Is it our truecolour translation table?
-    } else if (table == ps_ws->m_colourTransAnchor) {
+    } else if (table == psWS.m_colourTransAnchor) {
         // If so, the translation has already been done when we
         // plotted the chunk into the temporary sprite, so just
         // expand this grey level to RGB
@@ -445,24 +445,24 @@ static _kernel_oserror *sprite_setcolour(uint32_t *colourbounds_base,
             rgb = value | (value << 8) | (value << 16);
         }
     } else {
-        rgb = pixval_lookup(pixval >> 2, core_job_ws);
+        rgb = pixval_lookup(pixval >> 2, *core_job_ws);
     }
 
-    _kernel_oserror *err = colour_setrealrgb(rgb, core_ws);
+    _kernel_oserror *err = colour_setrealrgb(rgb, ws);
     if (err) {
         return err;
     }
 #if PSCoordSpeedUps
-    return colour_ensure(core_ws);
+    return colour_ensure(ws);
 #else
-    return NULL;
+    return nullptr;
 #endif
 }
 
 static _kernel_oserror *sprite_scaling(uint32_t sprite_mode,
                                       const int32_t *scale_factors,
                                       CoreJobWS *core_job_ws,
-                                      PDriverWS *ps_ws,
+                                      PDriverWS& psWS,
                                       uint32_t *log2bpc_out)
 {
     int32_t scale_x = 1;
@@ -471,7 +471,7 @@ static _kernel_oserror *sprite_scaling(uint32_t sprite_mode,
     int32_t scale_y_div = 1;
     _kernel_oserror* err;
 
-    if (scale_factors != NULL && scale_factors != (const int32_t *)-1) {
+    if (scale_factors != nullptr && scale_factors != (const int32_t *)-1) {
         scale_x = scale_factors[0];
         scale_y = scale_factors[1];
         scale_x_div = scale_factors[2];
@@ -490,15 +490,15 @@ static _kernel_oserror *sprite_scaling(uint32_t sprite_mode,
     scale_x <<= core_job_ws->screenVars.currxeig;
     scale_y <<= core_job_ws->screenVars.curryeig;
 
-    err = output_coordpair(scale_x, scale_x_div, ps_ws);
+    err = output_coordpair(scale_x, scale_x_div, psWS);
     if (err) {
         return err;
     }
-    err = output_coordpair(scale_y, scale_y_div, ps_ws);
+    err = output_coordpair(scale_y, scale_y_div, psWS);
     if (err) {
         return err;
     }
-    err = output_immstring("SS\n", ps_ws);
+    err = output_immstring("SS\n", psWS);
     if (err) {
         return err;
     }
@@ -508,24 +508,24 @@ static _kernel_oserror *sprite_scaling(uint32_t sprite_mode,
         return err;
 
     uint32_t bits_per_pixel = 1u << log2bpp;
-    err = output_numberspace((int32_t)bits_per_pixel, ps_ws);
+    err = output_numberspace((int32_t)bits_per_pixel, psWS);
     if (err) {
         return err;
     }
-    return output_immstring("SM\n", ps_ws);
+    return output_immstring("SM\n", psWS);
 }
 
 static _kernel_oserror *sprite_createtempsprite(OS::Mode spriteMode,
                                                uint32_t log2bpc,
-                                               PDriverWS *ps_ws)
+                                               PDriverWS& psWS)
 {
     uint32_t widthPixels = 256 >> log2bpc;
     _kernel_oserror* err;
 
-    if ((err = XOS_SpriteInitArea(&ps_ws->sprarea.header)) != nullptr)
+    if ((err = XOS_SpriteInitArea(&psWS.sprarea.header)) != nullptr)
         return err;
 
-    Sprite::Selector tmp(&ps_ws->sprarea.header, "tmp");
+    Sprite::Selector tmp(&psWS.sprarea.header, "tmp");
     Sprite::ResolvedSelector tmpAddress;
 
     if ((err = OSSpriteOp::xcreateSprite(tmp, false, widthPixels, 64,
@@ -534,7 +534,7 @@ static _kernel_oserror *sprite_createtempsprite(OS::Mode spriteMode,
 
 #if Medusa
     // Create a second identical sprite to hold the mask data
-    Sprite::Selector msk(&ps_ws->sprarea.header, "msk");
+    Sprite::Selector msk(&psWS.sprarea.header, "msk");
     Sprite::ResolvedSelector mskAddress;
 
     if ((err = OSSpriteOp::xcreateSprite(msk, false, widthPixels, 64,
@@ -544,7 +544,7 @@ static _kernel_oserror *sprite_createtempsprite(OS::Mode spriteMode,
     if ((err = msk.resolve(mskAddress)) != nullptr)
         return err;
 
-    ps_ws->spritemskaddress = mskAddress.id().header();
+    psWS.spritemskaddress = mskAddress.id().header();
 #else
     // Give the sprite a mask
     if ((err == OSSpriteOp::xcreateMask(tmp) != nullptr)
@@ -554,23 +554,23 @@ static _kernel_oserror *sprite_createtempsprite(OS::Mode spriteMode,
     if ((err = tmp.resolve(tmpAddress)) != nullptr)
         return err;
 
-    ps_ws->globaltempws.spritePlotting.spriteaddress = tmpAddress.id().header();
+    psWS.globaltempws.spritePlotting.spriteaddress = tmpAddress.id().header();
 
     return nullptr;
 }
 
 #if PSSprRLEncode
-static _kernel_oserror *sprite_outputstring(PDriverWS *ps_ws) {
-    uint32_t length = ps_ws->globaltempws.spritePlotting.sprstringlen;
+static _kernel_oserror *sprite_outputstring(PDriverWS& psWS) {
+    uint32_t length = psWS.globaltempws.spritePlotting.sprstringlen;
     if (length == 0)
         return nullptr;
 
-    _kernel_oserror *err = output_numberspace((int32_t)length, ps_ws);
+    _kernel_oserror *err = output_numberspace((int32_t)length, psWS);
     if (err) {
         return err;
     }
 
-    const char *str = ps_ws->globaltempws.spritePlotting.sprstring;
+    const char *str = psWS.globaltempws.spritePlotting.sprstring;
 #if PSSprRLMaxStr > 32
     uint32_t line_count = 33;
 #endif
@@ -578,7 +578,7 @@ static _kernel_oserror *sprite_outputstring(PDriverWS *ps_ws) {
     for (uint32_t i = 0; i < length; ++i) {
 #if PSSprRLMaxStr > 32
         if (--line_count == 0u) {
-            if ((err = output_character('\n', ps_ws)) != nullptr)
+            if ((err = output_character('\n', psWS)) != nullptr)
                 return err;
             if ((err = sprite_check_escape()) != nullptr)
                 return err;
@@ -586,66 +586,66 @@ static _kernel_oserror *sprite_outputstring(PDriverWS *ps_ws) {
             line_count = 32;
         }
 #endif
-        if ((err = output_hexbyte(str[i], ps_ws)) != nullptr)
+        if ((err = output_hexbyte(str[i], psWS)) != nullptr)
             return err;
     }
 
-    if ((err = output_character('\n', ps_ws)) != nullptr)
+    if ((err = output_character('\n', psWS)) != nullptr)
         return err;
     if ((err = sprite_check_escape()) != nullptr)
         return err;
 
-    ps_ws->globaltempws.spritePlotting.sprstringlen = 0;
-    return NULL;
+    psWS.globaltempws.spritePlotting.sprstringlen = 0;
+    return nullptr;
 }
 
 static _kernel_oserror *sprite_outputrun(uint8_t value,
                                         uint32_t count,
-                                    PDriverWS *ps_ws) {
+                                    PDriverWS& psWS) {
     int32_t neg = -(int32_t)count;
-    _kernel_oserror *err = output_numberspace(neg, ps_ws);
+    _kernel_oserror *err = output_numberspace(neg, psWS);
     if (err) {
         return err;
     }
-    err = output_number((int32_t)value, ps_ws);
+    err = output_number((int32_t)value, psWS);
     if (err) {
         return err;
     }
-    err = output_character('\n', ps_ws);
+    err = output_character('\n', psWS);
     if (err) {
         return err;
     }
     return sprite_check_escape();
 }
 
-static _kernel_oserror *sprite_outputstring_L2(PDriverWS *ps_ws) {
-    uint32_t length = ps_ws->globaltempws.spritePlotting.sprstringlen;
+static _kernel_oserror *sprite_outputstring_L2(PDriverWS& psWS) {
+    uint32_t length = psWS.globaltempws.spritePlotting.sprstringlen;
     if (length == 0)
         return nullptr;
 
-    _kernel_oserror *err = ascii85_byte((uint8_t)(length - 1u), ps_ws);
+    _kernel_oserror *err = ascii85_byte((uint8_t)(length - 1u), psWS);
     if (err)
         return err;
 
-    if ((err = ascii85_block((const uint8_t*)ps_ws->globaltempws.spritePlotting.sprstring,
-                             length, ps_ws)) != nullptr)
+    if ((err = ascii85_block((const uint8_t*)psWS.globaltempws.spritePlotting.sprstring,
+                             length, psWS)) != nullptr)
         return err;
 
-    ps_ws->globaltempws.spritePlotting.sprstringlen = 0;
-    return NULL;
+    psWS.globaltempws.spritePlotting.sprstringlen = 0;
+    return nullptr;
 }
 
 static _kernel_oserror *sprite_outputrun_L2(uint8_t value,
                                            uint32_t count,
-                                        PDriverWS *ps_ws) {
+                                        PDriverWS& psWS) {
     while (count > 0u) {
         uint32_t run = count > 128u ? 128u : count;
         uint8_t len_byte = (uint8_t)(257u - run);
-        _kernel_oserror *err = ascii85_byte(len_byte, ps_ws);
+        _kernel_oserror *err = ascii85_byte(len_byte, psWS);
         if (err) {
             return err;
         }
-        err = ascii85_byte(value, ps_ws);
+        err = ascii85_byte(value, psWS);
         if (err) {
             return err;
         }
@@ -655,10 +655,10 @@ static _kernel_oserror *sprite_outputrun_L2(uint8_t value,
 }
 
 static _kernel_oserror *sprite_outputbyte_L2(uint32_t value,
-                                            PDriverWS *ps_ws) {
-    char last = ps_ws->globaltempws.spritePlotting.sprlastbyte;
-    uint8_t stringlen = ps_ws->globaltempws.spritePlotting.sprstringlen;
-    uint32_t repeatcount = ps_ws->globaltempws.spritePlotting.sprrepeatcount;
+                                            PDriverWS& psWS) {
+    char last = psWS.globaltempws.spritePlotting.sprlastbyte;
+    uint8_t stringlen = psWS.globaltempws.spritePlotting.sprstringlen;
+    uint32_t repeatcount = psWS.globaltempws.spritePlotting.sprrepeatcount;
 
     if (value == last) {
         repeatcount += 1u;
@@ -668,7 +668,7 @@ static _kernel_oserror *sprite_outputbyte_L2(uint32_t value,
             goto sprite_outputbyte_L2_extend;
         }
 
-        _kernel_oserror *err = sprite_outputstring_L2(ps_ws);
+        _kernel_oserror *err = sprite_outputstring_L2(psWS);
         if (err) {
             return err;
         }
@@ -678,7 +678,7 @@ static _kernel_oserror *sprite_outputbyte_L2(uint32_t value,
             goto sprite_outputbyte_L2_extend;
         }
 
-        err = sprite_outputrun_L2(last, repeatcount, ps_ws);
+        err = sprite_outputrun_L2(last, repeatcount, psWS);
         if (err) {
             return err;
         }
@@ -691,7 +691,7 @@ static _kernel_oserror *sprite_outputbyte_L2(uint32_t value,
     goto sprite_outputbyte_L2_store;
 
 sprite_outputbyte_L2_extend: {
-        char *str = ps_ws->globaltempws.spritePlotting.sprstring;
+        char *str = psWS.globaltempws.spritePlotting.sprstring;
         while (repeatcount > 0u) {
             str[stringlen++] = last;
             repeatcount -= 1u;
@@ -701,22 +701,22 @@ sprite_outputbyte_L2_extend: {
     }
 
 sprite_outputbyte_L2_store:
-    ps_ws->globaltempws.spritePlotting.sprlastbyte = last;
-    ps_ws->globaltempws.spritePlotting.sprstringlen = stringlen;
-    ps_ws->globaltempws.spritePlotting.sprrepeatcount = repeatcount;
-    return NULL;
+    psWS.globaltempws.spritePlotting.sprlastbyte = last;
+    psWS.globaltempws.spritePlotting.sprstringlen = stringlen;
+    psWS.globaltempws.spritePlotting.sprrepeatcount = repeatcount;
+    return nullptr;
 }
 
 static _kernel_oserror *sprite_outputbyte(uint32_t value,
                                          JobWS *ps_job_ws,
-                                         PDriverWS *ps_ws) {
+                                         PDriverWS& psWS) {
     if (ps_job_ws->joblevel2 != 0u) {
-        return sprite_outputbyte_L2(value, ps_ws);
+        return sprite_outputbyte_L2(value, psWS);
     }
 
-    uint8_t last = ps_ws->globaltempws.spritePlotting.sprlastbyte;
-    uint8_t stringlen = ps_ws->globaltempws.spritePlotting.sprstringlen;
-    uint32_t repeatcount = ps_ws->globaltempws.spritePlotting.sprrepeatcount;
+    uint8_t last = psWS.globaltempws.spritePlotting.sprlastbyte;
+    uint8_t stringlen = psWS.globaltempws.spritePlotting.sprstringlen;
+    uint32_t repeatcount = psWS.globaltempws.spritePlotting.sprrepeatcount;
 
     if (value == last) {
         repeatcount += 1u;
@@ -731,7 +731,7 @@ static _kernel_oserror *sprite_outputbyte(uint32_t value,
     }
 
     {
-        _kernel_oserror *err = sprite_outputstring(ps_ws);
+        _kernel_oserror *err = sprite_outputstring(psWS);
         if (err) {
             return err;
         }
@@ -743,7 +743,7 @@ static _kernel_oserror *sprite_outputbyte(uint32_t value,
     }
 
     {
-        _kernel_oserror *err = sprite_outputrun(last, repeatcount, ps_ws);
+        _kernel_oserror *err = sprite_outputrun(last, repeatcount, psWS);
         if (err) {
             return err;
         }
@@ -754,7 +754,7 @@ static _kernel_oserror *sprite_outputbyte(uint32_t value,
     goto sprite_outputbyte_store;
 
 sprite_outputbyte_extend: {
-        char *str = ps_ws->globaltempws.spritePlotting.sprstring;
+        char *str = psWS.globaltempws.spritePlotting.sprstring;
         while (repeatcount > 0u) {
             str[stringlen++] = last;
             repeatcount -= 1u;
@@ -764,54 +764,54 @@ sprite_outputbyte_extend: {
     }
 
 sprite_outputbyte_store:
-    ps_ws->globaltempws.spritePlotting.sprlastbyte = last;
-    ps_ws->globaltempws.spritePlotting.sprstringlen = stringlen;
-    ps_ws->globaltempws.spritePlotting.sprrepeatcount = repeatcount;
+    psWS.globaltempws.spritePlotting.sprlastbyte = last;
+    psWS.globaltempws.spritePlotting.sprstringlen = stringlen;
+    psWS.globaltempws.spritePlotting.sprrepeatcount = repeatcount;
 
     return nullptr;
 }
 
 static _kernel_oserror *sprite_putmaskbyte(uint32_t *outbits,
                                           JobWS *ps_job_ws,
-                                          PDriverWS *ps_ws) {
+                                          PDriverWS& psWS) {
     uint8_t value = (uint8_t)((*outbits >> 24) & 0xFFu);
 #if PSSprInverted
     value ^= 0xFFu;
 #endif
     *outbits &= 0x00FFFFFFu;
     *outbits |= 0x01000000u;
-    return sprite_outputbyte(value, ps_job_ws, ps_ws);
+    return sprite_outputbyte(value, ps_job_ws, psWS);
 }
 
 static _kernel_oserror *sprite_endoutput(JobWS *ps_job_ws,
-                                        PDriverWS *ps_ws) {
+                                        PDriverWS& psWS) {
     _kernel_oserror *err;
     if (ps_job_ws->joblevel2 != 0u) {
-        err = sprite_outputbyte(0x100u, ps_job_ws, ps_ws);
+        err = sprite_outputbyte(0x100u, ps_job_ws, psWS);
         if (err) {
             return err;
         }
-        err = sprite_outputstring_L2(ps_ws);
+        err = sprite_outputstring_L2(psWS);
         if (err) {
             return err;
         }
-        err = ascii85_byte(128u, ps_ws);
+        err = ascii85_byte(128u, psWS);
         if (err) {
             return err;
         }
-        return ascii85_end(ps_ws);
+        return ascii85_end(psWS);
     }
 
-    err = sprite_outputbyte(0x100u, ps_job_ws, ps_ws);
+    err = sprite_outputbyte(0x100u, ps_job_ws, psWS);
     if (err) {
         return err;
     }
-    return sprite_outputstring(ps_ws);
+    return sprite_outputstring(psWS);
 }
 #else
 static _kernel_oserror *sprite_putmaskbyte(uint32_t *outbits,
                                           JobWS *ps_job_ws,
-                                          PDriverWS *ps_ws) {
+                                          PDriverWS& psWS) {
     (void)ps_job_ws;
     uint8_t value = (uint8_t)((*outbits >> 24) & 0xFFu);
 #if PSSprInverted
@@ -819,7 +819,7 @@ static _kernel_oserror *sprite_putmaskbyte(uint32_t *outbits,
 #endif
     *outbits &= 0x00FFFFFFu;
     *outbits |= 0x01000000u;
-    return output_hexbyte(value, ps_ws);
+    return output_hexbyte(value, psWS);
 }
 #endif
 
@@ -832,28 +832,28 @@ static _kernel_oserror *sprite_putchunk_allatonce(const uint8_t *data_base,
                                                  int32_t height,
                                                 CoreJobWS *core_job_ws,
                                                  JobWS *ps_job_ws,
-                                                 PDriverWS *ps_ws) {
-    uint32_t log2bpp = ps_ws->globaltempws.spritePlotting.spritelog2bpp;
+                                                 PDriverWS& psWS) {
+    uint32_t log2bpp = psWS.globaltempws.spritePlotting.spritelog2bpp;
     int32_t width_pixels = width_bits >> (int32_t)log2bpp;
 
-    _kernel_oserror *err = output_coordpair(width_pixels, height, ps_ws);
+    _kernel_oserror *err = output_coordpair(width_pixels, height, psWS);
     if (err) {
         return err;
     }
-    err = output_immstring("SN\n", ps_ws);
+    err = output_immstring("SN\n", psWS);
     if (err) {
         return err;
     }
 
 #if PSSprRLEncode
     if (ps_job_ws->joblevel2 != 0u) {
-        err = ascii85_begin(ps_ws);
+        err = ascii85_begin(psWS);
         if (err) {
             return err;
         }
     }
-    ps_ws->globaltempws.spritePlotting.sprstringlen = 0;
-    ps_ws->globaltempws.spritePlotting.sprrepeatcount = 0;
+    psWS.globaltempws.spritePlotting.sprstringlen = 0;
+    psWS.globaltempws.spritePlotting.sprrepeatcount = 0;
 #endif
 
     const uint8_t *row = data_base;
@@ -875,7 +875,7 @@ static _kernel_oserror *sprite_putchunk_allatonce(const uint8_t *data_base,
             if (palette.size() > 0) {
                 grey = palette[pixval].on;
 #if Medusa
-            } else if (table == ps_ws->m_colourTransAnchor) {
+            } else if (table == psWS.m_colourTransAnchor) {
                 grey = pixval;
 #endif
             } else if (table != nullptr) {
@@ -883,18 +883,18 @@ static _kernel_oserror *sprite_putchunk_allatonce(const uint8_t *data_base,
                 uint32_t rgb = ((const uint32_t*)table)[pixval * 2u];
                 grey = ColourUtils_rgbtogrey(rgb);
             } else {
-                uint32_t rgb = pixval_lookup(pixval, core_job_ws);
+                uint32_t rgb = pixval_lookup(pixval, *core_job_ws);
                 grey = ColourUtils_rgbtogrey(rgb);
             }
 
 #if PSSprRLEncode
-            err = sprite_outputbyte(grey, ps_job_ws, ps_ws);
+            err = sprite_outputbyte(grey, ps_job_ws, psWS);
             if (err) {
                 return err;
             }
 #else
             if (--line_count == 0) {
-                err = output_character('\n', ps_ws);
+                err = output_character('\n', psWS);
                 if (err) {
                     return err;
                 }
@@ -904,7 +904,7 @@ static _kernel_oserror *sprite_putchunk_allatonce(const uint8_t *data_base,
                 }
                 line_count = 32;
             }
-            err = output_hexbyte((uint8_t)grey, ps_ws);
+            err = output_hexbyte((uint8_t)grey, psWS);
             if (err) {
                 return err;
             }
@@ -915,7 +915,7 @@ static _kernel_oserror *sprite_putchunk_allatonce(const uint8_t *data_base,
         }
 
 #if !PSSprRLEncode
-        err = output_character('\n', ps_ws);
+        err = output_character('\n', psWS);
         if (err) {
             return err;
         }
@@ -929,30 +929,30 @@ static _kernel_oserror *sprite_putchunk_allatonce(const uint8_t *data_base,
     }
 
 #if PSSprRLEncode
-    err = sprite_endoutput(ps_job_ws, ps_ws);
+    err = sprite_endoutput(ps_job_ws, psWS);
     if (err) {
         return err;
     }
 #endif
-    return NULL;
+    return nullptr;
 }
 
 static _kernel_oserror *sprite_fillboundingbox(uint32_t *colourbounds_base,
                                               uint32_t *colourbounds_entry,
                                               const ColourTransBlock* table,
                                         const Sprite::Palette& palette,
-                                            CoreWS *core_ws)
+                                            CoreWS& ws)
 {
-    CoreJobWS *core_job_ws = core_ws->currentws;
-    JobWS *ps_job_ws = (JobWS *)core_job_ws;
-    PDriverWS *ps_ws = (PDriverWS *)core_ws;
+    CoreJobWS *core_job_ws = ws.currentws;
+    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    PDriverWS& psWS = *(PDriverWS *)&ws;
 
     _kernel_oserror *err = sprite_setcolour(colourbounds_base, colourbounds_entry,
-                                           table, palette, core_ws);
+                                           table, palette, ws);
     if (err) {
         return err;
     }
-    err = output_gsave(ps_job_ws, ps_ws);
+    err = output_gsave(*ps_job_ws, psWS);
     if (err) {
         return err;
     }
@@ -963,25 +963,25 @@ static _kernel_oserror *sprite_fillboundingbox(uint32_t *colourbounds_base,
     int32_t bottom = (int32_t)((entry >> 16) & 0xFFu);
     int32_t top = (int32_t)(entry & 0xFFu);
 
-    err = sprite_translateby(left, bottom, ps_ws);
+    err = sprite_translateby(left, bottom, psWS);
     if (err) {
         return err;
     }
 
     int32_t height = top - bottom + 1;
     int32_t width_bits = right - left;
-    uint32_t log2bpp = ps_ws->globaltempws.spritePlotting.spritelog2bpp;
+    uint32_t log2bpp = psWS.globaltempws.spritePlotting.spritelog2bpp;
     int32_t width_pixels = (width_bits >> (int32_t)log2bpp) + 1;
 
-    err = output_coordpair(width_pixels, height, ps_ws);
+    err = output_coordpair(width_pixels, height, psWS);
     if (err) {
         return err;
     }
-    err = output_immstring("SF ", ps_ws);
+    err = output_immstring("SF ", psWS);
     if (err) {
         return err;
     }
-    return output_grestore(ps_job_ws, ps_ws);
+    return output_grestore(*ps_job_ws, psWS);
 }
 
 static _kernel_oserror *sprite_putplane(const uint8_t *data_base,
@@ -993,17 +993,17 @@ static _kernel_oserror *sprite_putplane(const uint8_t *data_base,
                                        uint32_t mask_flags,
                                        const ColourTransBlock* table,
                                        const Sprite::Palette& palette,
-                                    CoreWS *core_ws) {
-    CoreJobWS *core_job_ws = core_ws->currentws;
-    JobWS *ps_job_ws = (JobWS *)core_job_ws;
-    PDriverWS *ps_ws = (PDriverWS *)core_ws;
+                                    CoreWS& ws) {
+    CoreJobWS *core_job_ws = ws.currentws;
+    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    PDriverWS& psWS = *(PDriverWS *)&ws;
 
     _kernel_oserror *err = sprite_setcolour(colourbounds_base, colourbounds_entry,
-                                           table, palette, core_ws);
+                                           table, palette, ws);
     if (err) {
         return err;
     }
-    err = output_gsave(ps_job_ws, ps_ws);
+    err = output_gsave(*ps_job_ws, psWS);
     if (err) {
         return err;
     }
@@ -1016,7 +1016,7 @@ static _kernel_oserror *sprite_putplane(const uint8_t *data_base,
     int32_t bottom = (int32_t)((entry >> 16) & 0xFFu);
     int32_t top = (int32_t)(entry & 0xFFu);
 
-    err = sprite_translateby(left, bottom, ps_ws);
+    err = sprite_translateby(left, bottom, psWS);
     if (err) {
         return err;
     }
@@ -1026,27 +1026,27 @@ static _kernel_oserror *sprite_putplane(const uint8_t *data_base,
 
     int32_t height = top - bottom + 1;
     int32_t width_bits = right - left;
-    uint32_t log2bpp = ps_ws->globaltempws.spritePlotting.spritelog2bpp;
+    uint32_t log2bpp = psWS.globaltempws.spritePlotting.spritelog2bpp;
     int32_t width_pixels = (width_bits >> (int32_t)log2bpp) + 1;
 
-    err = output_coordpair(width_pixels, height, ps_ws);
+    err = output_coordpair(width_pixels, height, psWS);
     if (err) {
         return err;
     }
-    err = output_immstring("S1\n", ps_ws);
+    err = output_immstring("S1\n", psWS);
     if (err) {
         return err;
     }
 
 #if PSSprRLEncode
     if (ps_job_ws->joblevel2 != 0u) {
-        err = ascii85_begin(ps_ws);
+        err = ascii85_begin(psWS);
         if (err) {
             return err;
         }
     }
-    ps_ws->globaltempws.spritePlotting.sprstringlen = 0;
-    ps_ws->globaltempws.spritePlotting.sprrepeatcount = 0;
+    psWS.globaltempws.spritePlotting.sprstringlen = 0;
+    psWS.globaltempws.spritePlotting.sprrepeatcount = 0;
 #endif
 
     for (int32_t row = 0; row < height; ++row) {
@@ -1085,7 +1085,7 @@ static _kernel_oserror *sprite_putplane(const uint8_t *data_base,
             uint32_t carry = outbits & 0x80000000u;
             outbits <<= 1;
             if (carry != 0u) {
-                err = sprite_putmaskbyte(&outbits, ps_job_ws, ps_ws);
+                err = sprite_putmaskbyte(&outbits, ps_job_ws, psWS);
                 if (err) {
                     return err;
                 }
@@ -1100,7 +1100,7 @@ static _kernel_oserror *sprite_putplane(const uint8_t *data_base,
             uint32_t carry = outbits & 0x80000000u;
             outbits <<= 1;
             if (carry != 0u) {
-                err = sprite_putmaskbyte(&outbits, ps_job_ws, ps_ws);
+                err = sprite_putmaskbyte(&outbits, ps_job_ws, psWS);
                 if (err) {
                     return err;
                 }
@@ -1109,7 +1109,7 @@ static _kernel_oserror *sprite_putplane(const uint8_t *data_base,
         }
 
 #if !PSSprRLEncode
-        err = output_character('\n', ps_ws);
+        err = output_character('\n', psWS);
         if (err) {
             return err;
         }
@@ -1124,13 +1124,13 @@ static _kernel_oserror *sprite_putplane(const uint8_t *data_base,
     }
 
 #if PSSprRLEncode
-    err = sprite_endoutput(ps_job_ws, ps_ws);
+    err = sprite_endoutput(ps_job_ws, psWS);
     if (err) {
         return err;
     }
-    return output_grestore(ps_job_ws, ps_ws);
+    return output_grestore(*ps_job_ws, psWS);
 #else
-    return output_grestore(ps_job_ws, ps_ws);
+    return output_grestore(*ps_job_ws, psWS);
 #endif
 }
 
@@ -1144,11 +1144,11 @@ static _kernel_oserror *sprite_putchunk(const Sprite::Selector& sprite,
                                         const Sprite::Palette& palette,
                                        uint32_t mask_flag,
                                        int32_t height_pixels, // of chunk
-                                       CoreWS *core_ws)
+                                       CoreWS& ws)
 {
-    CoreJobWS *core_job_ws = core_ws->currentws;
-    JobWS *ps_job_ws = (JobWS *)core_job_ws;
-    PDriverWS *ps_ws = (PDriverWS *)core_ws;
+    CoreJobWS *core_job_ws = ws.currentws;
+    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    PDriverWS& psWS = *(PDriverWS *)&ws;
     int colour_count = 0;
 
     int32_t left = right_edge - width_pixels;
@@ -1168,11 +1168,11 @@ static _kernel_oserror *sprite_putchunk(const Sprite::Selector& sprite,
     x <<= (int32_t)xEigF;
     y <<= (int32_t)yEigF;
 
-    Sprite::Header *hdr = ps_ws->globaltempws.spritePlotting.spriteaddress;
+    Sprite::Header *hdr = psWS.globaltempws.spritePlotting.spriteaddress;
 
-    Sprite::Selector tmp(&ps_ws->sprarea.header, hdr);
+    Sprite::Selector tmp(&psWS.sprarea.header, hdr);
 
-    OSSpriteOp::VDUContext& context = ps_ws->globaltempws.spritePlotting.oldspritestate;
+    OSSpriteOp::VDUContext& context = psWS.globaltempws.spritePlotting.oldspritestate;
     if ((err = OSSpriteOp::xswitchOutputToSprite(tmp, nullptr, context)) != nullptr)
         return err;
 
@@ -1184,7 +1184,7 @@ static _kernel_oserror *sprite_putchunk(const Sprite::Selector& sprite,
         OSSpriteOp::VDUContext tmpContext;
 
 #ifdef Medusa
-        Sprite::Selector msk(&ps_ws->sprarea.header, ps_ws->spritemskaddress);
+        Sprite::Selector msk(&psWS.sprarea.header, psWS.spritemskaddress);
 
         if ((err = OSSpriteOp::xswitchOutputToSprite(msk, nullptr, tmpContext)) != nullptr)
             goto sprite_putchunk_restore;
@@ -1224,20 +1224,20 @@ sprite_putchunk_restore:
     if ((err = XOS_ReadModeVariable(sprite_mode, VduExt_Log2BPP, log2bpp)) != nullptr)
         return err;
 
-    ps_ws->globaltempws.spritePlotting.spritelog2bpp = log2bpp;
+    psWS.globaltempws.spritePlotting.spritelog2bpp = log2bpp;
     uint32_t bits_per_pixel = 1u << log2bpp;
     uint32_t pixel_mask = bits_per_pixel >= 32u ? 0xFFFFFFFFu : ((1u << bits_per_pixel) - 1u);
 
-    err = output_gsave(ps_job_ws, ps_ws);
+    err = output_gsave(*ps_job_ws, psWS);
     if (err) {
         return err;
     }
-    err = sprite_translateby(left_bits, bottom, ps_ws);
+    err = sprite_translateby(left_bits, bottom, psWS);
     if (err) {
         return err;
     }
 
-    uint32_t *colourbounds = ps_ws->colourbounds;
+    uint32_t *colourbounds = psWS.colourbounds;
 #if PSSprUseBBoxes
     uint32_t init = 0xFFFF0000u;
 #else
@@ -1355,18 +1355,18 @@ sprite_putchunk_restore:
 
     err = sprite_putchunk_allatonce(image_base, width_bits, bits_per_pixel,
                                     table, palette, pixel_mask, height_pixels,
-                                core_job_ws, ps_job_ws, ps_ws);
+                                core_job_ws, ps_job_ws, psWS);
     if (err) {
         return err;
     }
-    return output_grestore(ps_job_ws, ps_ws);
+    return output_grestore(*ps_job_ws, psWS);
 #endif
 
 sprite_putchunk_fillandcols: {
-        uint32_t *skip_entry = NULL;
+        uint32_t *skip_entry = nullptr;
 #if PSSprFillChunk && PSSprUseBBoxes
         uint32_t best_area = 0u;
-        uint32_t *best_ptr = NULL;
+        uint32_t *best_ptr = nullptr;
         for (int i = 0x100; i >= 0; --i) {
             uint32_t entry = colourbounds[i];
             uint32_t low_y = (entry >> 16) & 0xFFu;
@@ -1381,13 +1381,13 @@ sprite_putchunk_fillandcols: {
             int32_t width_bits_local = (int32_t)high_x - (int32_t)low_x;
             int32_t width_bytes = (width_bits_local >> 3) + 1;
             uint32_t area = (uint32_t)width_bytes * (uint32_t)height;
-            if (best_ptr == NULL || area >= best_area) {
+            if (best_ptr == nullptr || area >= best_area) {
                 best_area = area;
                 best_ptr = &colourbounds[i];
             }
         }
-        if (best_ptr != NULL) {
-            err = sprite_fillboundingbox(colourbounds, best_ptr, table, palette, core_ws);
+        if (best_ptr != nullptr) {
+            err = sprite_fillboundingbox(colourbounds, best_ptr, table, palette, ws);
             if (err) {
                 return err;
             }
@@ -1396,7 +1396,7 @@ sprite_putchunk_fillandcols: {
 #else
         for (int i = 0x100; i >= 0; --i) {
             if ((colourbounds[i] & 0x00800000u) == 0u) {
-                err = sprite_fillboundingbox(colourbounds, &colourbounds[i], table, palette, core_ws);
+                err = sprite_fillboundingbox(colourbounds, &colourbounds[i], table, palette, ws);
                 if (err) {
                     return err;
                 }
@@ -1416,12 +1416,12 @@ sprite_putchunk_fillandcols: {
             }
             err = sprite_putplane(image_base, mask_base, colourbounds,
                                   entry_ptr, bits_per_pixel, pixel_mask,
-                                  analysis_flags, table, palette, core_ws);
+                                  analysis_flags, table, palette, ws);
             if (err) {
                 return err;
             }
         }
-        return output_grestore(ps_job_ws, ps_ws);
+        return output_grestore(*ps_job_ws, psWS);
     }
 
 sprite_putchunk_colourbycolour:
@@ -1432,12 +1432,12 @@ sprite_putchunk_colourbycolour:
         }
         err = sprite_putplane(image_base, mask_base, colourbounds,
                               entry_ptr, bits_per_pixel, pixel_mask,
-                              analysis_flags, table, palette, core_ws);
+                              analysis_flags, table, palette, ws);
         if (err) {
             return err;
         }
     }
-    return output_grestore(ps_job_ws, ps_ws);
+    return output_grestore(*ps_job_ws, psWS);
 }
 
 static _kernel_oserror *sprite_maskchunk(const Sprite::Selector& sprite,
@@ -1447,12 +1447,12 @@ static _kernel_oserror *sprite_maskchunk(const Sprite::Selector& sprite,
                                         uint32_t sprite_mode,
                                         bool mask_exists,
                                         int32_t height_pixels,
-                                        CoreWS *core_ws)
+                                        CoreWS& ws)
 {
     // FIXME: Check with comments in Sprite.s (and copy them here!)
-    CoreJobWS *core_job_ws = core_ws->currentws;
-    JobWS *ps_job_ws = (JobWS *)core_job_ws;
-    PDriverWS *ps_ws = (PDriverWS *)core_ws;
+    CoreJobWS *core_job_ws = ws.currentws;
+    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    PDriverWS& psWS = *(PDriverWS *)&ws;
     _kernel_oserror* err;
 
     int32_t left = right_edge - width_pixels;
@@ -1470,21 +1470,21 @@ static _kernel_oserror *sprite_maskchunk(const Sprite::Selector& sprite,
         if ((err = XOS_ReadModeVariable(sprite_mode, VduExt_Log2BPP, log2bpp)) != nullptr)
             return err;
 
-        ps_ws->globaltempws.spritePlotting.spritelog2bpp = log2bpp;
+        psWS.globaltempws.spritePlotting.spritelog2bpp = log2bpp;
 
-        if ((err = output_gsave(ps_job_ws, ps_ws)) != nullptr)
+        if ((err = output_gsave(*ps_job_ws, psWS)) != nullptr)
             return err;
-        if ((err = sprite_translateby(left_bits, bottom, ps_ws)) != nullptr)
+        if ((err = sprite_translateby(left_bits, bottom, psWS)) != nullptr)
             return err;
 
         int32_t width_pix = width_bits >> (int32_t)log2bpp;
 
-        if ((err = output_coordpair(width_pix, height_pixels, ps_ws)) != nullptr)
+        if ((err = output_coordpair(width_pix, height_pixels, psWS)) != nullptr)
             return err;
-        if ((err = output_immstring("SF ", ps_ws)) != nullptr)
+        if ((err = output_immstring("SF ", psWS)) != nullptr)
             return err;
 
-        return output_grestore(ps_job_ws, ps_ws);
+        return output_grestore(*ps_job_ws, psWS);
     }
 
     int32_t plot_x = -left - ps_job_ws->sourceclip_x;
@@ -1502,16 +1502,16 @@ static _kernel_oserror *sprite_maskchunk(const Sprite::Selector& sprite,
     // Transfer the mask data. Technique: switch output to the mask of the sprite
     //  pointed to by 'spriteaddress'. Clear it to zeroes, then plot the mask of
     // the given sprite, using the inverting action.
-    OSSpriteOp::VDUContext& saveContext = ps_ws->globaltempws.spritePlotting.oldspritestate;
-    Sprite::Area* spriteArea = &ps_ws->sprarea.header;
+    OSSpriteOp::VDUContext& saveContext = psWS.globaltempws.spritePlotting.oldspritestate;
+    Sprite::Area* spriteArea = &psWS.sprarea.header;
 
 #if Medusa
-    Sprite::Header* spriteHeader = ps_ws->spritemskaddress;
+    Sprite::Header* spriteHeader = psWS.spritemskaddress;
     Sprite::Selector selector(spriteArea, spriteHeader);
     if ((err = OSSpriteOp::xswitchOutputToSprite(selector, nullptr, saveContext)) != nullptr)
         return err;
 #else
-    Sprite::Header* spriteHeader = ps_ws->globaltempws.spritePlotting.spriteaddress;
+    Sprite::Header* spriteHeader = psWS.globaltempws.spritePlotting.spriteaddress;
     Sprite::Selector selector(spriteArea, spriteHeader);
     if ((err = OSSpriteOp::xswitchOutputToMask(selector, nullptr, saveContext)) != nullptr)
         return err;
@@ -1549,22 +1549,22 @@ sprite_maskchunk_restore:
     uint32_t log2bpp;
     if ((err = XOS_ReadModeVariable(sprite_mode, VduExt_Log2BPP, log2bpp)) != nullptr)
         return err;
-    ps_ws->globaltempws.spritePlotting.spritelog2bpp = log2bpp;
+    psWS.globaltempws.spritePlotting.spritelog2bpp = log2bpp;
 
-    if ((err = output_gsave(ps_job_ws, ps_ws)) != nullptr)
+    if ((err = output_gsave(*ps_job_ws, psWS)) != nullptr)
         return err;
-    if ((err = sprite_translateby(left_bits, bottom, ps_ws)) != nullptr)
+    if ((err = sprite_translateby(left_bits, bottom, psWS)) != nullptr)
         return err;
 
     // The next step is to scan the chunk we are to plot, to find interesting
     // information about the non-zero mask pixels.
 
 #if Medusa
-    const Sprite::Header *header = ps_ws->spritemskaddress;
+    const Sprite::Header *header = psWS.spritemskaddress;
     // The mask data is actually in the image
     const uint8_t* maskBase = header->imagePtr();
 #else
-    const Sprite::Header *header = ps_ws->globaltempws.spritePlotting.spriteaddress;
+    const Sprite::Header *header = psWS.globaltempws.spritePlotting.spriteaddress;
     // Get transparency mask pointer.
     const uint8_t *maskBase = header->maskPtr();
 #endif
@@ -1630,7 +1630,7 @@ sprite_maskchunk_restore:
     }
 
     if (high_x < low_x) {
-        return output_grestore(ps_job_ws, ps_ws);
+        return output_grestore(*ps_job_ws, psWS);
     }
 
     int32_t box_left = low_x;
@@ -1675,7 +1675,7 @@ sprite_maskchunk_restore:
         y -= 1;
     }
     if (opaque == 0u) {
-        return output_grestore(ps_job_ws, ps_ws);
+        return output_grestore(*ps_job_ws, psWS);
     }
     int32_t box_left = 0;
     int32_t box_bottom = 0;
@@ -1683,7 +1683,7 @@ sprite_maskchunk_restore:
     int32_t box_top = height_pixels - 1;
 #endif
 
-    err = sprite_translateby(box_left, box_bottom, ps_ws);
+    err = sprite_translateby(box_left, box_bottom, psWS);
     if (err) {
         return err;
     }
@@ -1692,33 +1692,33 @@ sprite_maskchunk_restore:
     int32_t height = box_top - box_bottom + 1;
     int32_t width_pix = ((box_right - box_left) >> (int32_t)log2bpp) + 1;
 
-    err = output_coordpair(width_pix, height, ps_ws);
+    err = output_coordpair(width_pix, height, psWS);
     if (err) {
         return err;
     }
 
     if (transparent == 0u) {
-        err = output_immstring("SF ", ps_ws);
+        err = output_immstring("SF ", psWS);
         if (err) {
             return err;
         }
-        return output_grestore(ps_job_ws, ps_ws);
+        return output_grestore(*ps_job_ws, psWS);
     }
 
-    err = output_immstring("S1\n", ps_ws);
+    err = output_immstring("S1\n", psWS);
     if (err) {
         return err;
     }
 
 #if PSSprRLEncode
     if (ps_job_ws->joblevel2 != 0u) {
-        err = ascii85_begin(ps_ws);
+        err = ascii85_begin(psWS);
         if (err) {
             return err;
         }
     }
-    ps_ws->globaltempws.spritePlotting.sprstringlen = 0;
-    ps_ws->globaltempws.spritePlotting.sprrepeatcount = 0;
+    psWS.globaltempws.spritePlotting.sprstringlen = 0;
+    psWS.globaltempws.spritePlotting.sprrepeatcount = 0;
 #endif
 
     for (int32_t row = 0; row < height; ++row) {
@@ -1742,7 +1742,7 @@ sprite_maskchunk_restore:
             uint32_t carry = outbits & 0x80000000u;
             outbits <<= 1;
             if (carry != 0u) {
-                err = sprite_putmaskbyte(&outbits, ps_job_ws, ps_ws);
+                err = sprite_putmaskbyte(&outbits, ps_job_ws, psWS);
                 if (err) {
                     return err;
                 }
@@ -1756,7 +1756,7 @@ sprite_maskchunk_restore:
             uint32_t carry = outbits & 0x80000000u;
             outbits <<= 1;
             if (carry != 0u) {
-                err = sprite_putmaskbyte(&outbits, ps_job_ws, ps_ws);
+                err = sprite_putmaskbyte(&outbits, ps_job_ws, psWS);
                 if (err) {
                     return err;
                 }
@@ -1765,7 +1765,7 @@ sprite_maskchunk_restore:
         }
 
 #if !PSSprRLEncode
-        err = output_character('\n', ps_ws);
+        err = output_character('\n', psWS);
         if (err) {
             return err;
         }
@@ -1779,12 +1779,12 @@ sprite_maskchunk_restore:
     }
 
 #if PSSprRLEncode
-    err = sprite_endoutput(ps_job_ws, ps_ws);
+    err = sprite_endoutput(ps_job_ws, psWS);
     if (err) {
         return err;
     }
 #endif
-    return output_grestore(ps_job_ws, ps_ws);
+    return output_grestore(*ps_job_ws, psWS);
 }
 
 _kernel_oserror *sprite_commonoutput(const Sprite::Selector& sprite,
@@ -1795,10 +1795,10 @@ _kernel_oserror *sprite_commonoutput(const Sprite::Selector& sprite,
                                      const Sprite::Palette& palette,
                                     uint32_t mask_flag,
                                     uint32_t log2bpc,
-                                    CoreWS *core_ws)
+                                    CoreWS& ws)
 {
-    PDriverWS *ps_ws = (PDriverWS *)core_ws;
-    _kernel_oserror *err = sprite_createtempsprite(spriteInfo.mode(), log2bpc, ps_ws);
+    PDriverWS& psWS = *(PDriverWS *)&ws;
+    _kernel_oserror *err = sprite_createtempsprite(spriteInfo.mode(), log2bpc, psWS);
     if (err) {
         return err;
     }
@@ -1815,7 +1815,7 @@ _kernel_oserror *sprite_commonoutput(const Sprite::Selector& sprite,
             err = sprite_putchunk(sprite, spriteInfo,
                                   remaining_width, height, width, spriteInfo.mode().toNumber(),
                                   table, palette, mask_flag, chunk_height,
-                                  core_ws);
+                                  ws);
             if (err) {
                 return err;
             }
@@ -1824,7 +1824,7 @@ _kernel_oserror *sprite_commonoutput(const Sprite::Selector& sprite,
         remaining_width -= width;
     }
 
-    return NULL;
+    return nullptr;
 }
 
 _kernel_oserror *sprite_mask_commonoutput(const Sprite::Selector& sprite,
@@ -1832,10 +1832,10 @@ _kernel_oserror *sprite_mask_commonoutput(const Sprite::Selector& sprite,
                                          int32_t width_pixels,
                                          int32_t height_pixels,
                                          uint32_t log2bpc,
-                                         CoreWS *core_ws)
+                                         CoreWS& ws)
 {
-    PDriverWS *ps_ws = (PDriverWS *)core_ws;
-    _kernel_oserror *err = sprite_createtempsprite(spriteInfo.mode().toNumber(), log2bpc, ps_ws);
+    PDriverWS& psWS = *(PDriverWS *)&ws;
+    _kernel_oserror *err = sprite_createtempsprite(spriteInfo.mode().toNumber(), log2bpc, psWS);
     if (err) {
         return err;
     }
@@ -1852,7 +1852,7 @@ _kernel_oserror *sprite_mask_commonoutput(const Sprite::Selector& sprite,
             err = sprite_maskchunk(sprite,
                                    remaining_width, height, width, spriteInfo.mode().toNumber(),
                                    spriteInfo.hasMask(), chunk_height,
-                                   core_ws);
+                                   ws);
             if (err) {
                 return err;
             }
@@ -1870,14 +1870,14 @@ _kernel_oserror *sprite_put(const Sprite::Selector& sprite,
                            uint32_t gcol_action,
                            const int32_t *scale,
                             const ColourTransBlock *table,
-                           CoreWS *core_ws)
+                           CoreWS& ws)
 {
-    CoreJobWS *core_job_ws = core_ws->currentws;
-    JobWS *ps_job_ws = (JobWS *)core_job_ws;
-    PDriverWS *ps_ws = (PDriverWS *)core_ws;
+    CoreJobWS *core_job_ws = ws.currentws;
+    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    PDriverWS& psWS = *(PDriverWS *)&ws;
     _kernel_oserror *err;
     uint32_t action = 0;
-    const int32_t *scale_factors = NULL;
+    const int32_t *scale_factors = nullptr;
     const Sprite::Palette palette;
     Sprite::Info spriteInfo;
     uint32_t spriteMode = 0;
@@ -1888,26 +1888,26 @@ _kernel_oserror *sprite_put(const Sprite::Selector& sprite,
         table = nullptr;
 
 #if Medusa
-    ColourTransBlock32K colourTrans32K(ps_ws->m_colourTransAnchor);
+    ColourTransBlock32K colourTrans32K(psWS.m_colourTransAnchor);
 #endif
 
     ps_job_ws->sourceclip_x = 0;
     ps_job_ws->sourceclip_y = 0;
 
-    AutoPassthrough autoPT(*core_ws, Passthrough_Sprite);
+    AutoPassthrough autoPT(ws, Passthrough_Sprite);
 
 #if PSCoordSpeedUps
-    err = ensure_OScoords(ps_job_ws, ps_ws);
+    err = ensure_OScoords(*ps_job_ws, psWS);
     if (err) {
         goto sprite_put_cleanup;
     }
 #endif
-    err = output_gsave(ps_job_ws, ps_ws);
+    err = output_gsave(*ps_job_ws, psWS);
     if (err) {
         goto sprite_put_cleanup;
     }
 
-    err = sprite_translateby(x, y, ps_ws);
+    err = sprite_translateby(x, y, psWS);
     if (err) {
         goto sprite_put_cleanup;
     }
@@ -1922,14 +1922,14 @@ _kernel_oserror *sprite_put(const Sprite::Selector& sprite,
         goto sprite_put_cleanup;
 
     if (spriteInfo.width() == 0 || spriteInfo.height() == 0) {
-        err = output_grestore(ps_job_ws, ps_ws);
+        err = output_grestore(*ps_job_ws, psWS);
         goto sprite_put_cleanup;
     }
 
     if (spriteInfo.hasMask())
         action &= 7u;
     if ((action & 7u) != 0u) {
-        err = output_grestore(ps_job_ws, ps_ws);
+        err = output_grestore(*ps_job_ws, psWS);
         goto sprite_put_cleanup;
     }
 
@@ -1944,19 +1944,19 @@ _kernel_oserror *sprite_put(const Sprite::Selector& sprite,
             // It's a 16bpp or 32bpp sprite.
 
             if ((core_job_ws->info.features & PDriverInfo::Colour_Colour) != 0u) {
-                err = sprite_scaling(spriteMode, scale_factors, core_job_ws, ps_ws, NULL);
+                err = sprite_scaling(spriteMode, scale_factors, core_job_ws, psWS, nullptr);
                 if (err) {
                     goto sprite_put_cleanup;
                 }
                 if (log2bpp == 5u) {
                     err = sprite_output32bpp(sprite, spriteInfo,
-                                             action, ps_job_ws, ps_ws);
+                                             action, ps_job_ws, psWS);
                 } else {
                     err = sprite_output16bpp(sprite, spriteInfo,
-                                             action, ps_job_ws, ps_ws);
+                                             action, ps_job_ws, psWS);
                 }
                 {
-                    _kernel_oserror *grestore_err = output_grestore(ps_job_ws, ps_ws);
+                    _kernel_oserror *grestore_err = output_grestore(*ps_job_ws, psWS);
                     if (!err) {
                         err = grestore_err;
                     }
@@ -1980,7 +1980,7 @@ _kernel_oserror *sprite_put(const Sprite::Selector& sprite,
     }
 #endif
 
-    err = sprite_scaling(spriteMode, scale_factors, core_job_ws, ps_ws, &log2bpc);
+    err = sprite_scaling(spriteMode, scale_factors, core_job_ws, psWS, &log2bpc);
     if (err) {
         goto sprite_put_cleanup;
     }
@@ -1988,12 +1988,12 @@ _kernel_oserror *sprite_put(const Sprite::Selector& sprite,
     err = sprite_commonoutput(sprite, spriteInfo,
                               spriteInfo.width(), spriteInfo.height(),
                               table, palette, action, log2bpc,
-                              core_ws);
+                              ws);
     if (err) {
         goto sprite_put_cleanup;
     }
 
-    err = output_grestore(ps_job_ws, ps_ws);
+    err = output_grestore(*ps_job_ws, psWS);
 
 sprite_put_cleanup:
     // colourTrans32K will be auto-freed.
@@ -2008,13 +2008,13 @@ _kernel_oserror *sprite_mask(const Sprite::Selector& sprite,
                             uint32_t gcol_action,
                             const int32_t *scale,
                             const ColourTransBlock* table,
-                            CoreWS *core_ws)
+                            CoreWS& ws)
 {
-    CoreJobWS *core_job_ws = core_ws->currentws;
+    CoreJobWS *core_job_ws = ws.currentws;
     (void)gcol_action;
     (void)table;
-    JobWS *ps_job_ws = (JobWS *)core_job_ws;
-    PDriverWS *ps_ws = (PDriverWS *)core_ws;
+    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    PDriverWS& psWS = *(PDriverWS *)&ws;
     _kernel_oserror *err;
     uint32_t log2bpc = 0;
     Sprite::Info spriteInfo;
@@ -2023,24 +2023,24 @@ _kernel_oserror *sprite_mask(const Sprite::Selector& sprite,
     ps_job_ws->sourceclip_x = 0;
     ps_job_ws->sourceclip_y = 0;
 
-    AutoPassthrough autoPT(*core_ws, Passthrough_Sprite);
+    AutoPassthrough autoPT(ws, Passthrough_Sprite);
 
 #if PSCoordSpeedUps
-    err = ensure_OScoords(ps_job_ws, ps_ws);
+    err = ensure_OScoords(*ps_job_ws, psWS);
     if (err) {
         goto sprite_mask_cleanup;
     }
-    err = colour_ensure(core_ws);
+    err = colour_ensure(ws);
     if (err) {
         goto sprite_mask_cleanup;
     }
 #endif
-    err = output_gsave(ps_job_ws, ps_ws);
+    err = output_gsave(*ps_job_ws, psWS);
     if (err) {
         goto sprite_mask_cleanup;
     }
 
-    err = sprite_translateby(x, y, ps_ws);
+    err = sprite_translateby(x, y, psWS);
     if (err) {
         goto sprite_mask_cleanup;
     }
@@ -2051,19 +2051,19 @@ _kernel_oserror *sprite_mask(const Sprite::Selector& sprite,
     spriteMode = spriteInfo.mode().toNumber();
         
     if (spriteInfo.width() == 0 || spriteInfo.height() == 0) {
-        err = output_grestore(ps_job_ws, ps_ws);
+        err = output_grestore(*ps_job_ws, psWS);
         goto sprite_mask_cleanup;
     }
 
-    if ((err = sprite_scaling(spriteMode, scale, core_job_ws, ps_ws, &log2bpc)) != nullptr)
+    if ((err = sprite_scaling(spriteMode, scale, core_job_ws, psWS, &log2bpc)) != nullptr)
         goto sprite_mask_cleanup;
 
     if ((err = sprite_mask_commonoutput(sprite, spriteInfo,
                                         spriteInfo.width(), spriteInfo.height(),
-                                        log2bpc, core_ws)) != nullptr)
+                                        log2bpc, ws)) != nullptr)
         goto sprite_mask_cleanup;
 
-    err = output_grestore(ps_job_ws, ps_ws);
+    err = output_grestore(*ps_job_ws, psWS);
 
 sprite_mask_cleanup:
     // autoPT will be auto-freed.

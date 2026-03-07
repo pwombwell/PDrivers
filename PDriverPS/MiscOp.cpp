@@ -7,17 +7,19 @@
 #include "Core/MsgCode.h"
 #include "Core/Workspace.h"
 
+#include "RLib/Error.h"
+
 /* Device-specific MiscOp handling for the PostScript printer driver.
  * All requests are unsupported, so return the standard bad MiscOp error.
  */
 
 /* Error block from assembler (defined in Core/SWIs.s). */
-extern const _kernel_oserror ErrorBlock_PrintBadMiscOp;
+DECLARE_INTERNAT_ERROR_BLOCK(PrintBadMiscOp);
 
 _kernel_oserror *miscop_decode(uint32_t reason,
-                              CoreWS *core_ws,
+                              CoreWS& ws,
                               _kernel_swi_regs *args) {
     (void)reason;
     (void)args;
-    return LookupSingle(core_ws, &ErrorBlock_PrintBadMiscOp);
+    return LookupSingle(ws, ErrorBlock_PrintBadMiscOp);
 }

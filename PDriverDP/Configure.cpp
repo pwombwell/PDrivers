@@ -10,17 +10,20 @@
 #include "Core/OS.h"
 #include "Core/Workspace.h"
 
+#include "RLib/Error.h"
+
 #include <string.h>
 
 /* Error blocks from assembler. */
-extern const _kernel_oserror ErrorBlock_PrintBadSetPrinter;
-extern const _kernel_oserror ErrorBlock_PrintOverflow;
-extern const _kernel_oserror ErrorBlock_PrintNoColour;
-extern const _kernel_oserror ErrorBlock_PrintBadFeatures;
-extern const _kernel_oserror ErrorBlock_PrintNoScreenDump;
-extern const _kernel_oserror ErrorBlock_PrintBadTransform;
-extern const _kernel_oserror ErrorBlock_PrintNoIncludedFiles;
-extern const _kernel_oserror ErrorBlock_PDumperUndeclared;
+MAKE_INTERNAT_ERROR_BLOCK(PrintBadSetPrinter, "NoPDSet")
+MAKE_INTERNAT_ERROR_BLOCK(PrintOverflow, "BufOFlo")
+DECLARE_INTERNAT_ERROR_BLOCK(PrintNoColour);
+MAKE_INTERNAT_ERROR_BLOCK(PrintBadFeatures, "BadFeat")
+MAKE_INTERNAT_ERROR_BLOCK(PDumperBadStrip, "BadStrp")
+
+DECLARE_INTERNAT_ERROR_BLOCK(PrintNoScreenDump);
+DECLARE_INTERNAT_ERROR_BLOCK(PrintBadTransform);
+DECLARE_INTERNAT_ERROR_BLOCK(PrintNoIncludedFiles);
 
 extern const uint32_t PDriverInfo_TransformedSprites;
 extern const uint32_t PDriverInfo_TransformedFonts;
@@ -31,7 +34,7 @@ extern const uint32_t PDriverInfo_DrawPageFlags;
 extern const uint32_t Service_PDumperStarting;
 extern const uint32_t Service_PDumperDying;
 
-CoreWS *g_pdriverdp_core_ws = NULL;
+CoreWS *g_pdriverdp_ws = nullptr;
 
 static void config_callback(void) {
     // FIXME: cmhg callback
@@ -45,8 +48,8 @@ static const uint8_t setdriver_table[] = {
 
 static const char title_string[] = "PDriverDP";
 
-_kernel_oserror *configure_init(CoreWS *core_ws) {
-    PDriverWS *dp_ws = (PDriverWS *)core_ws;
+_kernel_oserror *configure_init(CoreWS& ws) {
+    PDriverWS *dp_ws = (PDriverWS *)&ws;
 
     dp_ws->printer_pdumper_pointer = 0;
     dp_ws->printer_stringblocksize = 0;
@@ -55,39 +58,39 @@ _kernel_oserror *configure_init(CoreWS *core_ws) {
     dp_ws->pending_pdumper_command[0] = 0;
     dp_ws->printer_pdumper_number = (uint32_t)-1;
 
-    g_pdriverdp_core_ws = core_ws;
+    g_pdriverdp_ws = &ws;
     (void)XOS_AddCallBack((void *)config_callback, Service_PDumperStarting);
 
-    core_ws->globalInfo.pixelResX = 120;
-    core_ws->globalInfo.pixelResY = 180;
+    ws.globalInfo.pixelResX = 120;
+    ws.globalInfo.pixelResY = 180;
     const int features = PDriverInfo::Plotting_TransformedSprites |
                          PDriverInfo::Plotting_TransformedFonts |
                          PDriverInfo::Plotting_DrawPageFlags |
                          PDriverInfo::Features_MiscOp |
                          PDriverInfo::Features_SetDevice;
-    core_ws->globalInfo.features = PDriverInfo::Features(features);
-    core_ws->globalInfo.printerName = nullptr;
-    core_ws->globalInfo.htoneResX = 120;
-    core_ws->globalInfo.htoneResY = 180;
-    core_ws->globalInfo.printer = NULL;
+    ws.globalInfo.features = PDriverInfo::Features(features);
+    ws.globalInfo.printerName = nullptr;
+    ws.globalInfo.htoneResX = 120;
+    ws.globalInfo.htoneResY = 180;
+    ws.globalInfo.printer = nullptr;
 
-    core_ws->pageSize.width = 594960;
-    core_ws->pageSize.height = 841920;
-    core_ws->pageSize.leftX = 17280;
-    core_ws->pageSize.bottomY = 72000 / 2;
-    core_ws->pageSize.rightX = 577680;
-    core_ws->pageSize.topY = 841920 - 36000;
+    ws.pageSize.width = 594960;
+    ws.pageSize.height = 841920;
+    ws.pageSize.leftX = 17280;
+    ws.pageSize.bottomY = 72000 / 2;
+    ws.pageSize.rightX = 577680;
+    ws.pageSize.topY = 841920 - 36000;
 
     dp_ws->printer_dump_depth = 24;
     dp_ws->printer_interlace = 0;
     dp_ws->printer_x_interlace = 0;
     dp_ws->printer_passes_per_line = 255;
 
-    return NULL;
+    return nullptr;
 }
 
-void configure_finalise(CoreWS *core_ws) {
-    PDriverWS *dp_ws = (PDriverWS *)core_ws;
+void configure_finalise(CoreWS& ws) {
+    PDriverWS *dp_ws = (PDriverWS *)&ws;
 
     XOS_ServiceCall(Service_PDumperDying);
 
@@ -99,8 +102,8 @@ void configure_finalise(CoreWS *core_ws) {
     }
 
     (void)dp_ws->pdumper_list.empty();
-    if (g_pdriverdp_core_ws == core_ws) {
-        g_pdriverdp_core_ws = NULL;
+    if (g_pdriverdp_ws == &ws) {
+        g_pdriverdp_ws = nullptr;
     }
 }
 
@@ -108,19 +111,22 @@ _kernel_oserror *configure_vetinfo(int* regs)
 {
 #if !Libra1
     if (regs && (regs[3] & 1u) != 0u) {
-        return LookupError(g_pdriverdp_core_ws, &ErrorBlock_PrintNoColour, title_string);
+        if (!g_pdriverdp_ws) {
+            return nullptr;
+        }
+        return LookupError(*g_pdriverdp_ws, ErrorBlock_PrintNoColour, title_string);
     }
 #else
     UNUSED(regs);
 #endif
 
-    return NULL;
+    return nullptr;
 }
 
 _kernel_oserror *configure_makeerror(uint32_t mask,
                                     uint32_t value,
                                     uint32_t features,
-                                    CoreWS *core_ws) {
+                                    CoreWS& ws) {
     (void)mask;
     uint32_t mismatch = value ^ features;
 
@@ -128,7 +134,7 @@ _kernel_oserror *configure_makeerror(uint32_t mask,
     mismatch &= ~0x700u;        /* ignore plot capability */
 
     if ((mismatch & ~0xE00u) == 0) {
-        return NULL;
+        return nullptr;
     }
 
     /* Skip bits that should not raise errors. */
@@ -136,7 +142,7 @@ _kernel_oserror *configure_makeerror(uint32_t mask,
     mismatch &= ~0x700u;
 
     if (mismatch == 0) {
-        return NULL;
+        return nullptr;
     }
 
     int bit = 0;
@@ -144,59 +150,59 @@ _kernel_oserror *configure_makeerror(uint32_t mask,
         bit++;
     }
 
-    const _kernel_oserror *table[32] = {
-        &ErrorBlock_PrintNoColour,   /* bit 0 */
-        NULL,                        /* bit 1 */
-        NULL,                        /* bit 2 */
-        &ErrorBlock_PrintBadFeatures,/* bit 3 */
-        &ErrorBlock_PrintBadFeatures,/* bit 4 */
-        &ErrorBlock_PrintBadFeatures,/* bit 5 */
-        &ErrorBlock_PrintBadFeatures,/* bit 6 */
-        &ErrorBlock_PrintBadFeatures,/* bit 7 */
-        NULL,                        /* bit 8 */
-        NULL,                        /* bit 9 */
-        NULL,                        /* bit 10 */
-        &ErrorBlock_PrintBadFeatures,/* bit 11 */
-        &ErrorBlock_PrintBadFeatures,/* bit 12 */
-        &ErrorBlock_PrintBadFeatures,/* bit 13 */
-        &ErrorBlock_PrintBadFeatures,/* bit 14 */
-        &ErrorBlock_PrintBadFeatures,/* bit 15 */
-        &ErrorBlock_PrintBadFeatures,/* bit 16 */
-        &ErrorBlock_PrintBadFeatures,/* bit 17 */
-        &ErrorBlock_PrintBadFeatures,/* bit 18 */
-        &ErrorBlock_PrintBadFeatures,/* bit 19 */
-        &ErrorBlock_PrintBadFeatures,/* bit 20 */
-        &ErrorBlock_PrintBadFeatures,/* bit 21 */
-        &ErrorBlock_PrintBadFeatures,/* bit 22 */
-        &ErrorBlock_PrintBadFeatures,/* bit 23 */
-        &ErrorBlock_PrintNoScreenDump,   /* bit 24 */
-        &ErrorBlock_PrintBadTransform,   /* bit 25 */
-        &ErrorBlock_PrintNoIncludedFiles,/* bit 26 */
-        NULL,                            /* bit 27 */
-        &ErrorBlock_PrintBadFeatures,    /* bit 28 */
-        &ErrorBlock_PrintBadFeatures,    /* bit 29 */
-        &ErrorBlock_PrintBadFeatures,    /* bit 30 */
-        &ErrorBlock_PrintBadFeatures     /* bit 31 */
+    const ErrorView* table[32] = {
+        (ErrorView*)&ErrorBlock_PrintNoColour,   /* bit 0 */
+        nullptr,                        /* bit 1 */
+        nullptr,                        /* bit 2 */
+        (ErrorView*)&ErrorBlock_PrintBadFeatures,/* bit 3 */
+        (ErrorView*)&ErrorBlock_PrintBadFeatures,/* bit 4 */
+        (ErrorView*)&ErrorBlock_PrintBadFeatures,/* bit 5 */
+        (ErrorView*)&ErrorBlock_PrintBadFeatures,/* bit 6 */
+        (ErrorView*)&ErrorBlock_PrintBadFeatures,/* bit 7 */
+        nullptr,                        /* bit 8 */
+        nullptr,                        /* bit 9 */
+        nullptr,                        /* bit 10 */
+        (ErrorView*)&ErrorBlock_PrintBadFeatures,/* bit 11 */
+        (ErrorView*)&ErrorBlock_PrintBadFeatures,/* bit 12 */
+        (ErrorView*)&ErrorBlock_PrintBadFeatures,/* bit 13 */
+        (ErrorView*)&ErrorBlock_PrintBadFeatures,/* bit 14 */
+        (ErrorView*)&ErrorBlock_PrintBadFeatures,/* bit 15 */
+        (ErrorView*)&ErrorBlock_PrintBadFeatures,/* bit 16 */
+        (ErrorView*)&ErrorBlock_PrintBadFeatures,/* bit 17 */
+        (ErrorView*)&ErrorBlock_PrintBadFeatures,/* bit 18 */
+        (ErrorView*)&ErrorBlock_PrintBadFeatures,/* bit 19 */
+        (ErrorView*)&ErrorBlock_PrintBadFeatures,/* bit 20 */
+        (ErrorView*)&ErrorBlock_PrintBadFeatures,/* bit 21 */
+        (ErrorView*)&ErrorBlock_PrintBadFeatures,/* bit 22 */
+        (ErrorView*)&ErrorBlock_PrintBadFeatures,/* bit 23 */
+        (ErrorView*)&ErrorBlock_PrintNoScreenDump,   /* bit 24 */
+        (ErrorView*)&ErrorBlock_PrintBadTransform,   /* bit 25 */
+        (ErrorView*)&ErrorBlock_PrintNoIncludedFiles,/* bit 26 */
+        nullptr,                            /* bit 27 */
+        (ErrorView*)&ErrorBlock_PrintBadFeatures,    /* bit 28 */
+        (ErrorView*)&ErrorBlock_PrintBadFeatures,    /* bit 29 */
+        (ErrorView*)&ErrorBlock_PrintBadFeatures,    /* bit 30 */
+        (ErrorView*)&ErrorBlock_PrintBadFeatures     /* bit 31 */
     };
 
-    const _kernel_oserror *err_block = table[bit];
+    const ErrorView *err_block = table[bit];
     if (!err_block) {
-        return NULL;
+        return nullptr;
     }
-    return LookupError(core_ws, err_block, title_string);
+    return LookupError(ws, *err_block, title_string);
 }
 
-_kernel_oserror *configure_setprinter(CoreWS *core_ws) {
-    return LookupSingle(core_ws, &ErrorBlock_PrintBadSetPrinter);
+_kernel_oserror *configure_setprinter(CoreWS& ws) {
+    return LookupSingle(ws, ErrorBlock_PrintBadSetPrinter);
 }
 
 _kernel_oserror *configure_setdriver(const CoreSetDriverArgs *args,
-                                    CoreWS *core_ws) {
-    if (!args || !core_ws) {
-        return NULL;
+                                    CoreWS& ws) {
+    if (!args) {
+        return nullptr;
     }
 
-    PDriverWS *dp_ws = (PDriverWS *)core_ws;
+    PDriverWS *dp_ws = (PDriverWS *)&ws;
 
     uint32_t pdumper_number = args->r1;
     const char *command = (const char *)(uintptr_t)args->r2;
@@ -289,7 +295,7 @@ _kernel_oserror *configure_setdriver(const CoreSetDriverArgs *args,
         call.r4 = (uint32_t)(uintptr_t)config_block;
         call.r5 = dp_ws->printer_configureword;
 
-        _kernel_oserror *err = CallPDumper(core_ws, PDumperReason_SetDriver, &call);
+        _kernel_oserror *err = CallPDumper(ws, PDumperReason_SetDriver, &call);
         dp_ws->pending_info_flag = 0;
         return err;
     }
@@ -309,7 +315,7 @@ _kernel_oserror *configure_setdriver(const CoreSetDriverArgs *args,
             dp_ws->pending_pdumper_command[i] = (uint8_t)ch;
         }
         if (i >= sizeof(dp_ws->pending_pdumper_command)) {
-            return LookupSingle(core_ws, &ErrorBlock_PrintOverflow);
+            return LookupSingle(ws, ErrorBlock_PrintOverflow);
         }
     } else {
         dp_ws->pending_pdumper_command[0] = 0;
@@ -319,5 +325,5 @@ _kernel_oserror *configure_setdriver(const CoreSetDriverArgs *args,
         memcpy(dp_ws->pending_info_data, pdumper_data, sizeof(dp_ws->pending_info_data));
     }
 
-    return NULL;
+    return nullptr;
 }

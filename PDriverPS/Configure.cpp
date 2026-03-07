@@ -8,14 +8,16 @@
 #include "Core/OS.h"
 #include "Core/Workspace.h"
 
+#include "RLib/Error.h"
+
 #include <string.h>
 
 /* Error blocks from assembler. */
-extern const _kernel_oserror ErrorBlock_PrintBadSetPrinter;
-extern const _kernel_oserror ErrorBlock_PrintColourNotConfig;
-extern const _kernel_oserror ErrorBlock_PrintNoScreenDump;
-extern const _kernel_oserror ErrorBlock_PrintNoIncludedFiles;
-extern const _kernel_oserror ErrorBlock_PrintBadFeatures;
+DECLARE_INTERNAT_ERROR_BLOCK(PrintBadSetPrinter);
+DECLARE_INTERNAT_ERROR_BLOCK(PrintColourNotConfig);
+DECLARE_INTERNAT_ERROR_BLOCK(PrintNoScreenDump);
+DECLARE_INTERNAT_ERROR_BLOCK(PrintNoIncludedFiles);
+DECLARE_INTERNAT_ERROR_BLOCK(PrintBadFeatures);
 
 extern const uint32_t VarType_String;
 
@@ -51,17 +53,17 @@ static _kernel_oserror *ensure_var_default(const char *name, const char *value)
         return OS::xsetVarVal(name, value, strlen(value), 0, OS::VarType_String,
                               context, type);
 
-        return NULL;
+        return nullptr;
 }
 
-_kernel_oserror *configure_init(CoreWS *core_ws)
+_kernel_oserror *configure_init(CoreWS& ws)
 {
-    PDriverWS* ps_ws = (PDriverWS *)core_ws;
+    PDriverWS* psWS = (PDriverWS *)&ws;
     _kernel_oserror* err;
 
     /* Initialise data for PDriver_Info and PDriver_PageSize calls. */
-    core_ws->globalInfo.pixelResX = 300;
-    core_ws->globalInfo.pixelResY = 300;
+    ws.globalInfo.pixelResX = 300;
+    ws.globalInfo.pixelResY = 300;
 
     const int features = PDriverInfo::Colour_Colour |
                          PDriverInfo::Plotting_TransformedSprites |
@@ -71,29 +73,29 @@ _kernel_oserror *configure_init(CoreWS *core_ws)
                          PDriverInfo::Features_MiscOp |
                          PDriverInfo::Features_SetDevice |
                          PDriverInfo::Features_DeclareFont;
-    core_ws->globalInfo.features = PDriverInfo::Features(features); 
+    ws.globalInfo.features = PDriverInfo::Features(features); 
 
-    core_ws->globalInfo.printerName = nullptr;
-    core_ws->globalInfo.htoneResX = 40;
-    core_ws->globalInfo.htoneResY = 40;
-    core_ws->globalInfo.printer = nullptr;
+    ws.globalInfo.printerName = nullptr;
+    ws.globalInfo.htoneResX = 40;
+    ws.globalInfo.htoneResY = 40;
+    ws.globalInfo.printer = nullptr;
 
-    core_ws->pageSize.width = 594960;
-    core_ws->pageSize.height = 841920;
-    core_ws->pageSize.leftX = 17280;
-    core_ws->pageSize.bottomY = 22080;
-    core_ws->pageSize.rightX = 577680;
-    core_ws->pageSize.topY = 819840;
+    ws.pageSize.width = 594960;
+    ws.pageSize.height = 841920;
+    ws.pageSize.leftX = 17280;
+    ws.pageSize.bottomY = 22080;
+    ws.pageSize.rightX = 577680;
+    ws.pageSize.topY = 819840;
 
     /* Initialise to not adding CTRL-D's to the ends of jobs, to not doing
      * auto-accent generation, and to not Level2.
      */
-    ps_ws->globalusectrld = 0;
-    ps_ws->globalaccents = 0;
-    ps_ws->globallevel2 = 0;
+    psWS->globalusectrld = 0;
+    psWS->globalaccents = 0;
+    psWS->globallevel2 = 0;
 
     /* Initialise to inteligent prologue generation. */
-    ps_ws->globalverbose = 0;
+    psWS->globalverbose = 0;
 
     /* Set up default values (if necessary) for the environment variables. */
     if ((err = ensure_var_default(prologue_name, prologue_val)) != nullptr)
@@ -106,41 +108,41 @@ _kernel_oserror *configure_init(CoreWS *core_ws)
         return err;
 
     /* Initialise the temporary sprite area. */
-    ps_ws->sprarea.header.initialiseCheekily(sizeof(ps_ws->sprarea));
+    psWS->sprarea.header.initialiseCheekily(sizeof(psWS->sprarea));
 
     return nullptr;
 }
 
-void configure_finalise(CoreWS *core_ws) {
-    (void)core_ws;
+void configure_finalise(CoreWS& ws) {
+    (void)ws;
     /* Debug close only in assembler builds; nothing to do here. */
 }
 
-_kernel_oserror *configure_setprinter(CoreWS *core_ws) {
-    return LookupSingle(core_ws, &ErrorBlock_PrintBadSetPrinter);
+_kernel_oserror *configure_setprinter(CoreWS& ws) {
+    return LookupSingle(ws, ErrorBlock_PrintBadSetPrinter);
 }
 
 _kernel_oserror *configure_setdriver(const CoreSetDriverArgs *args,
-                                    CoreWS *core_ws) {
-    PDriverWS *ps_ws = (PDriverWS *)core_ws;
+                                    CoreWS& ws) {
+    PDriverWS& psWS = *(PDriverWS *)&ws;
     uint32_t flags = args ? args->r1 : 0;
-    ps_ws->globalusectrld = (flags & 0x1u) ? 0xFFu : 0;
-    ps_ws->globalverbose = (flags & 0x2u) ? 0xFFu : 0;
-    ps_ws->globalaccents = (flags & 0x4u) ? 0xFFu : 0;
-    ps_ws->globallevel2 = (flags & 0x8u) ? 0xFFu : 0;
-    return NULL;
+    psWS.globalusectrld = (flags & 0x1u) ? 0xFFu : 0;
+    psWS.globalverbose = (flags & 0x2u) ? 0xFFu : 0;
+    psWS.globalaccents = (flags & 0x4u) ? 0xFFu : 0;
+    psWS.globallevel2 = (flags & 0x8u) ? 0xFFu : 0;
+    return nullptr;
 }
 
 _kernel_oserror *configure_vetinfo(int* regs)
 {
     // Nothing to vet.
-    return NULL;
+    return nullptr;
 }
 
 _kernel_oserror *configure_makeerror(uint32_t mask,
                                     uint32_t value,
                                     uint32_t features,
-                                    CoreWS *core_ws) {
+                                    CoreWS& ws) {
     uint32_t mismatch = value ^ features;
 
     /* If configured for colour, ignore colour request mismatch. */
@@ -158,11 +160,11 @@ _kernel_oserror *configure_makeerror(uint32_t mask,
     mismatch &= ~0x2000000u;
 
     if (mismatch == 0) {
-        return NULL;
+        return nullptr;
     }
 
     /* Match the assembler's conditional selection of the error token. */
-    const _kernel_oserror *err_block = &ErrorBlock_PrintColourNotConfig;
+    const ErrorView *err_block = &ErrorBlock_PrintColourNotConfig;
     if ((mismatch & 0x1u) == 0) {
         err_block = &ErrorBlock_PrintNoScreenDump;
         if ((mismatch & 0x1000000u) == 0) {
@@ -173,5 +175,5 @@ _kernel_oserror *configure_makeerror(uint32_t mask,
         }
     }
 
-    return LookupError(core_ws, err_block, title_string);
+    return LookupError(ws, *err_block, title_string);
 }

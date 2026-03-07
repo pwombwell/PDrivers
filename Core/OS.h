@@ -7,13 +7,7 @@
 
 typedef void* EnvironmentHandler[3];
 
-struct MessageTransBlock {
-    uint32_t block[4];
-};
-
-struct SharedMessages : MessageTransBlock {
-    uint32_t count;
-};
+class SharedMessages;
 
 // Note no constructors are called with rma_claim*().
 _kernel_oserror* rma_claim(size_t size, void*& block);
@@ -122,17 +116,6 @@ _kernel_oserror *XDraw_Stroke(const void *path, uint32_t flags,
                              const int32_t *matrix, int32_t flatness,
                              int32_t thickness, const uint32_t *cap_join,
                              const uint32_t *dash);
-_kernel_oserror *XMessageTrans_OpenFile(MessageTransBlock *block, const char* filename);
-_kernel_oserror *XMessageTrans_CloseFile(MessageTransBlock *block);
-_kernel_oserror *XMessageTrans_ErrorLookup(uint32_t *r0, uint32_t *r1, uint32_t *r2,
-                                          uint32_t *r3, uint32_t *r4, uint32_t *r5,
-                                          uint32_t *r6, uint32_t *r7);
-_kernel_oserror *XMessageTrans_GSLookup(uint32_t *r0, uint32_t *r1, uint32_t *r2,
-                                       uint32_t *r3, uint32_t *r4, uint32_t *r5,
-                                       uint32_t *r6, uint32_t *r7);
-_kernel_oserror *XMessageTrans_Lookup(uint32_t *r0, uint32_t *r1, uint32_t *r2,
-                                     uint32_t *r3, uint32_t *r4, uint32_t *r5,
-                                     uint32_t *r6, uint32_t *r7);
 _kernel_oserror *XJPEG_Info(uint32_t reason, const void *jpeg, uint32_t length,
                            uint32_t *width_out, uint32_t *height_out,
                            uint32_t *flags_out, uint32_t *xdpi_out, uint32_t *ydpi_out);

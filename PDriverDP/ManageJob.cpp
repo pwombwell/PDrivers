@@ -15,12 +15,15 @@
 #include "Core/Sprite.h"
 #include "Core/Workspace.h"
 
+#include "RLib/Error.h"
+
 #include <stddef.h>
 #include <string.h>
 
 /* Error blocks from assembler. */
-extern const _kernel_oserror ErrorBlock_PDumperUndeclared;
-extern const _kernel_oserror ErrorBlock_PrintBadHalftone;
+MAKE_INTERNAT_ERROR_BLOCK(PrintBadHalftone, "BadHton");
+
+DECLARE_INTERNAT_ERROR_BLOCK(PDumperUndeclared);
 
 #if Medusa
 void sprite_clear32Ktable(void);
@@ -46,10 +49,10 @@ static _kernel_oserror *restore_printer_ignore(JobWS *job_ws) {
 }
 
 static _kernel_oserror *losebuffersprite(JobWS *job_ws,
-                                        CoreWS *core_ws,
+                                        CoreWS& ws,
                                         Sprite::Id& name)
 {
-    AutoPassthrough autoPT(*core_ws, Passthrough_Sprite);
+    AutoPassthrough autoPT(ws, Passthrough_Sprite);
 
     Sprite::Selector selector(myspriteop(job_ws, name));
 
@@ -57,10 +60,10 @@ static _kernel_oserror *losebuffersprite(JobWS *job_ws,
 }
 
 static _kernel_oserror *managejob_abortalt(JobWS *job_ws,
-                                          CoreWS *core_ws,
+                                          CoreWS& ws,
                                           uint32_t fatality_flags) {
     _kernel_oserror *first_err = restore_printer_ignore(job_ws);
-    _kernel_oserror *err = restore_output_state(job_ws, core_ws);
+    _kernel_oserror *err = restore_output_state(job_ws, ws);
     if (!first_err && err) {
         first_err = err;
     }
@@ -87,7 +90,7 @@ static _kernel_oserror *managejob_abortalt(JobWS *job_ws,
         call.r4 = (uint32_t)(uintptr_t)&job_ws->job_dump_depth;
     }
 #endif
-    err = CallPDumperForJob(job_ws, core_ws, PDumperReason_AbortJob, &call);
+    err = CallPDumperForJob(job_ws, ws, PDumperReason_AbortJob, &call);
     if (!first_err && err) {
         first_err = err;
     }
@@ -110,15 +113,15 @@ static _kernel_oserror *managejob_abortalt(JobWS *job_ws,
         }
 
         while (passes > 0) {
-            (void)losebuffersprite(job_ws, core_ws, job_ws->job_linebuffer[passes-1]);
+            (void)losebuffersprite(job_ws, ws, job_ws->job_linebuffer[passes-1]);
             passes--;
         }
     }
 #else
-    (void)losebuffersprite(job_ws, core_ws, job_ws->job_linebuffer);
+    (void)losebuffersprite(job_ws, ws, job_ws->job_linebuffer);
 #endif
 
-    (void)losebuffersprite(job_ws, core_ws, job_ws->job_rotationbuffer);
+    (void)losebuffersprite(job_ws, ws, job_ws->job_rotationbuffer);
 
     if (job_ws->job_VDUsavearea != nullptr) {
         (void)rma_free(job_ws->job_VDUsavearea);
@@ -142,14 +145,10 @@ static _kernel_oserror *managejob_abortalt(JobWS *job_ws,
     return first_err;
 }
 
-_kernel_oserror *managejob_allocate(const CoreWS *core_ws,
+_kernel_oserror *managejob_allocate(const CoreWS& ws,
                                    int32_t handle,
                                    CoreJobWS **job_ws_out) {
-    if (!core_ws) {
-        return NULL;
-    }
-
-    PDriverWS *dp_ws = (PDriverWS *)core_ws;
+    PDriverWS *dp_ws = (PDriverWS *)&ws;
 
     if (dp_ws->printer_pdumper_pointer == 0) {
         const char *cmd = (const char *)(uintptr_t)dp_ws->pending_pdumper_command;
@@ -160,8 +159,8 @@ _kernel_oserror *managejob_allocate(const CoreWS *core_ws,
             }
         }
         if (dp_ws->printer_pdumper_pointer == 0) {
-            return LookupSingle((CoreWS *)core_ws,
-                                &ErrorBlock_PDumperUndeclared);
+            return LookupSingle(*(CoreWS *)&ws,
+                                ErrorBlock_PDumperUndeclared);
         }
     }
 
@@ -187,7 +186,7 @@ _kernel_oserror *managejob_allocate(const CoreWS *core_ws,
     call.r0 = (uint32_t)(uintptr_t)&job_ws->job_pdumper_word;
     call.r1 = (uint32_t)handle;
     call.r2 = job_ws->job_strip_type;
-    err = CallPDumperForJob(job_ws, (CoreWS *)core_ws, PDumperReason_StartJob, &call);
+    err = CallPDumperForJob(job_ws, *(CoreWS *)&ws, PDumperReason_StartJob, &call);
     if (err) {
         return err;
     }
@@ -196,17 +195,17 @@ _kernel_oserror *managejob_allocate(const CoreWS *core_ws,
     sprite_clear32Ktable();
 #endif
 
-    return NULL;
+    return nullptr;
 }
 
 _kernel_oserror *managejob_init(int32_t handle,
                                const char *title,
                                CoreJobWS *job_ws_base,
-                               CoreWS *core_ws) {
+                               CoreWS& ws) {
     (void)title;
     (void)handle;
-    if (!job_ws_base || !core_ws) {
-        return NULL;
+    if (!job_ws_base) {
+        return nullptr;
     }
 
     JobWS *job_ws = (JobWS *)job_ws_base;
@@ -218,54 +217,54 @@ _kernel_oserror *managejob_init(int32_t handle,
     job_ws->job_sarea_change = 0;
     job_ws->job_htonealign = 0;
 
-    (void)font_fontslost(core_ws);
+    (void)font_fontslost(ws);
 
     job_ws->job_spritearea = (Sprite::Area*)-1;
 
     int32_t halftone = Divide((int32_t)job_ws_base->info.pixelResX,
                               (int32_t)job_ws_base->info.htoneResX);
     if (halftone >= 256) {
-        return LookupSingle(core_ws, &ErrorBlock_PrintBadHalftone);
+        return LookupSingle(ws, ErrorBlock_PrintBadHalftone);
     }
     job_ws->job_halftoneX = (uint8_t)halftone;
 
     halftone = Divide((int32_t)job_ws_base->info.pixelResY,
                       (int32_t)job_ws_base->info.htoneResY);
     if (halftone >= 256) {
-        return LookupSingle(core_ws, &ErrorBlock_PrintBadHalftone);
+        return LookupSingle(ws, ErrorBlock_PrintBadHalftone);
     }
     job_ws->job_halftoneY = (uint8_t)halftone;
 
-    return NULL;
+    return nullptr;
 }
 
 _kernel_oserror *managejob_finalise(int32_t handle,
                                    CoreJobWS *job_ws_base,
-                                   CoreWS *core_ws) {
+                                   CoreWS& ws) {
     (void)handle;
-    if (!job_ws_base || !core_ws) {
-        return NULL;
+    if (!job_ws_base) {
+        return nullptr;
     }
     JobWS *job_ws = (JobWS *)job_ws_base;
-    return managejob_abortalt(job_ws, core_ws, 1);
+    return managejob_abortalt(job_ws, ws, 1);
 }
 
 _kernel_oserror *managejob_suspend(CoreJobWS *job_ws_base,
-                                  CoreWS *core_ws) {
-    if (!job_ws_base || !core_ws) {
-        return NULL;
+                                  CoreWS& ws) {
+    if (!job_ws_base) {
+        return nullptr;
     }
     JobWS *job_ws = (JobWS *)job_ws_base;
 
     _kernel_oserror *err = restore_printer_ignore(job_ws);
     if (err) {
-        (void)makepersistenterror(core_ws, err);
+        (void)makepersistenterror(ws, err);
         return err;
     }
 
-    err = restore_output_state(job_ws, core_ws);
+    err = restore_output_state(job_ws, ws);
     if (err) {
-        (void)makepersistenterror(core_ws, err);
+        (void)makepersistenterror(ws, err);
         return err;
     }
 
@@ -275,30 +274,30 @@ _kernel_oserror *managejob_suspend(CoreJobWS *job_ws_base,
 }
 
 void managejob_resume(CoreJobWS *job_ws_base,
-                      CoreWS *core_ws) {
-    if (!job_ws_base || !core_ws) {
+                      CoreWS& ws) {
+    if (!job_ws_base) {
         return;
     }
     JobWS *job_ws = (JobWS *)job_ws_base;
 
     if ((int32_t)job_ws->job_spritearea != -1) {
-        _kernel_oserror *err = redirect_output(job_ws, core_ws);
+        _kernel_oserror *err = redirect_output(job_ws, ws);
         if (err) {
-            (void)makepersistenterror(core_ws, err);
+            (void)makepersistenterror(ws, err);
             return;
         }
     }
 
     _kernel_oserror *err = set_printer_ignore(job_ws);
     if (err) {
-        (void)makepersistenterror(core_ws, err);
+        (void)makepersistenterror(ws, err);
     }
 }
 
 _kernel_oserror *managejob_abort(CoreJobWS *job_ws_base,
-                                CoreWS *core_ws) {
-    if (!job_ws_base || !core_ws) {
-        return NULL;
+                                CoreWS& ws) {
+    if (!job_ws_base) {
+        return nullptr;
     }
     JobWS *job_ws = (JobWS *)job_ws_base;
 
@@ -306,5 +305,5 @@ _kernel_oserror *managejob_abort(CoreJobWS *job_ws_base,
 #if Libra1
     fatality |= (1u << 24);
 #endif
-    return managejob_abortalt(job_ws, core_ws, fatality);
+    return managejob_abortalt(job_ws, ws, fatality);
 }

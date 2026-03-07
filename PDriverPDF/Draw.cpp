@@ -10,24 +10,26 @@
 #include "Core/OS.h"
 #include "Core/Workspace.h"
 
+#include "RLib/Error.h"
+
 #include <stddef.h>
 #include <stdint.h>
 
 /* Error blocks from assembler. */
-extern const _kernel_oserror ErrorBlock_BadPathElement;
-extern const _kernel_oserror ErrorBlock_BadPathSequence;
+DECLARE_INTERNAT_ERROR_BLOCK(BadPathElement);
+DECLARE_INTERNAT_ERROR_BLOCK(BadPathSequence);
 
 _kernel_oserror *pdriver_escape_error(void);
 
 /* Draw call handling routines for the PDF printer driver. */
 
-static const int32_t *draw_matrix_ptr = NULL;
+static const int32_t *draw_matrix_ptr = nullptr;
 static int32_t draw_offset_x = 0;
 static int32_t draw_offset_y = 0;
 
 static _kernel_oserror *draw_output_fixed24_8_space(int64_t value_24_8,
                                                     int32_t offset_os,
-                                                    PDriverWS *ps_ws)
+                                                    PDriverWS& psWS)
 {
     /* Draw internal units are 24.8 fixed in OS units (1/256th OS unit). */
     const int64_t denom = 256;
@@ -51,15 +53,15 @@ static _kernel_oserror *draw_output_fixed24_8_space(int64_t value_24_8,
         }
     }
 
-    _kernel_oserror *err = NULL;
+    _kernel_oserror *err = nullptr;
     if (sign) {
-        err = output_character('-', ps_ws);
+        err = output_character('-', psWS);
         if (err) {
             return err;
         }
     }
 
-    err = output_number((int32_t)integer, ps_ws);
+    err = output_number((int32_t)integer, psWS);
     if (err) {
         return err;
     }
@@ -79,45 +81,45 @@ static _kernel_oserror *draw_output_fixed24_8_space(int64_t value_24_8,
             --end;
         }
 
-        err = output_immstring(buf, ps_ws);
+        err = output_immstring(buf, psWS);
         if (err) {
             return err;
         }
     }
 
-    return output_character(' ', ps_ws);
+    return output_character(' ', psWS);
 }
 
 static _kernel_oserror *draw_output_fixed24_8_space_no_offset(int64_t value_24_8,
-                                                             PDriverWS *ps_ws)
+                                                             PDriverWS& psWS)
 {
-    return draw_output_fixed24_8_space(value_24_8, 0, ps_ws);
+    return draw_output_fixed24_8_space(value_24_8, 0, psWS);
 }
 
 static _kernel_oserror *pdf_setlinewidth(int32_t width,
-                                         PDriverWS *ps_ws)
+                                         PDriverWS& psWS)
 {
-    _kernel_oserror *err = draw_output_fixed24_8_space_no_offset(width, ps_ws);
+    _kernel_oserror *err = draw_output_fixed24_8_space_no_offset(width, psWS);
     if (err) {
         return err;
     }
-    return output_immstring("w\n", ps_ws);
+    return output_immstring("w\n", psWS);
 }
 
-static _kernel_oserror *pdf_stroke(PDriverWS *ps_ws) {
-    return output_immstring("S\n", ps_ws);
+static _kernel_oserror *pdf_stroke(PDriverWS& psWS) {
+    return output_immstring("S\n", psWS);
 }
 
-static _kernel_oserror *pdf_fill(PDriverWS *ps_ws) {
-    return output_immstring("f\n", ps_ws);
+static _kernel_oserror *pdf_fill(PDriverWS& psWS) {
+    return output_immstring("f\n", psWS);
 }
 
-static _kernel_oserror *pdf_fill_eo(PDriverWS *ps_ws) {
-    return output_immstring("f*\n", ps_ws);
+static _kernel_oserror *pdf_fill_eo(PDriverWS& psWS) {
+    return output_immstring("f*\n", psWS);
 }
 
-static inline CoreWS *core_ws_from_ps(PDriverWS *ps_ws) {
-    return (CoreWS *)ps_ws;
+static inline CoreWS& ws_from_ps(PDriverWS& psWS) {
+    return *(CoreWS *)&psWS;
 }
 
 enum {
@@ -156,11 +158,11 @@ static _kernel_oserror *draw_check_escape(void) {
     if (escaped) {
         return pdriver_escape_error();
     }
-    return NULL;
+    return nullptr;
 }
 
 static _kernel_oserror *draw_outputcoords(int32_t x, int32_t y,
-                                          PDriverWS *ps_ws)
+                                          PDriverWS& psWS)
 {
     int64_t x_out = x;
     int64_t y_out = y;
@@ -179,22 +181,22 @@ static _kernel_oserror *draw_outputcoords(int32_t x, int32_t y,
         y_out += f;
     }
 
-    _kernel_oserror *err = draw_output_fixed24_8_space(x_out, draw_offset_x, ps_ws);
+    _kernel_oserror *err = draw_output_fixed24_8_space(x_out, draw_offset_x, psWS);
     if (err) {
         return err;
     }
-    return draw_output_fixed24_8_space(y_out, draw_offset_y, ps_ws);
+    return draw_output_fixed24_8_space(y_out, draw_offset_y, psWS);
 }
 
 static _kernel_oserror *draw_moveto(int32_t x,
                                     int32_t y,
-                                    PDriverWS *ps_ws)
+                                    PDriverWS& psWS)
 {
-    _kernel_oserror *err = draw_outputcoords(x, y, ps_ws);
+    _kernel_oserror *err = draw_outputcoords(x, y, psWS);
     if (err) {
         return err;
     }
-    err = output_immstring("m\n", ps_ws);
+    err = output_immstring("m\n", psWS);
     if (err) {
         return err;
     }
@@ -203,13 +205,13 @@ static _kernel_oserror *draw_moveto(int32_t x,
 
 static _kernel_oserror *draw_lineto(int32_t x,
                                     int32_t y,
-                                    PDriverWS *ps_ws)
+                                    PDriverWS& psWS)
 {
-    _kernel_oserror *err = draw_outputcoords(x, y, ps_ws);
+    _kernel_oserror *err = draw_outputcoords(x, y, psWS);
     if (err) {
         return err;
     }
-    err = output_immstring("l\n", ps_ws);
+    err = output_immstring("l\n", psWS);
     if (err) {
         return err;
     }
@@ -217,29 +219,29 @@ static _kernel_oserror *draw_lineto(int32_t x,
 }
 
 static _kernel_oserror *draw_curveto(int32_t x, int32_t y,
-                                     PDriverWS *ps_ws)
+                                     PDriverWS& psWS)
 {
-    _kernel_oserror *err = draw_outputcoords(x, y, ps_ws);
+    _kernel_oserror *err = draw_outputcoords(x, y, psWS);
     if (err) {
         return err;
     }
-    err = output_immstring("c\n", ps_ws);
-    if (err) {
-        return err;
-    }
-    return draw_check_escape();
-}
-
-static _kernel_oserror *draw_closepath(PDriverWS *ps_ws) {
-    _kernel_oserror *err = output_immstring("h\n", ps_ws);
+    err = output_immstring("c\n", psWS);
     if (err) {
         return err;
     }
     return draw_check_escape();
 }
 
-static _kernel_oserror *draw_closeandfillpath(PDriverWS *ps_ws) {
-    _kernel_oserror *err = output_immstring("h\nf\n", ps_ws);
+static _kernel_oserror *draw_closepath(PDriverWS& psWS) {
+    _kernel_oserror *err = output_immstring("h\n", psWS);
+    if (err) {
+        return err;
+    }
+    return draw_check_escape();
+}
+
+static _kernel_oserror *draw_closeandfillpath(PDriverWS& psWS) {
+    _kernel_oserror *err = output_immstring("h\nf\n", psWS);
     if (err) {
         return err;
     }
@@ -248,13 +250,13 @@ static _kernel_oserror *draw_closeandfillpath(PDriverWS *ps_ws) {
 
 /* Output the dash pattern pointed to by dash. */
 static _kernel_oserror *draw_outputdashpattern(const uint32_t *dash,
-                                               PDriverWS *ps_ws) 
+                                               PDriverWS& psWS) 
 {
-    if (dash == NULL) {
-        return NULL;
+    if (dash == nullptr) {
+        return nullptr;
     }
 
-    _kernel_oserror *err = output_immstring("[ ", ps_ws);
+    _kernel_oserror *err = output_immstring("[ ", psWS);
     if (err) {
         return err;
     }
@@ -262,55 +264,55 @@ static _kernel_oserror *draw_outputdashpattern(const uint32_t *dash,
     uint32_t count = dash[1];
     const uint32_t *p = dash + 2;
     for (uint32_t i = 0; i < count; ++i) {
-        err = draw_output_fixed24_8_space_no_offset((int64_t)p[i], ps_ws);
+        err = draw_output_fixed24_8_space_no_offset((int64_t)p[i], psWS);
         if (err) {
             return err;
         }
     }
 
-    err = output_immstring("] ", ps_ws);
+    err = output_immstring("] ", psWS);
     if (err) {
         return err;
     }
 
-    err = draw_output_fixed24_8_space_no_offset((int64_t)dash[0], ps_ws);
+    err = draw_output_fixed24_8_space_no_offset((int64_t)dash[0], psWS);
     if (err) {
         return err;
     }
 
-    return output_immstring("d\n", ps_ws);
+    return output_immstring("d\n", psWS);
 }
 
 /* Output the cap and join specification. */
 static _kernel_oserror *draw_outputcapandjoin(const uint32_t *cap_join,
-                                              PDriverWS *ps_ws)
+                                              PDriverWS& psWS)
 {
     uint32_t cap_join_word = cap_join[0];
     uint32_t miter = cap_join[1];
     int32_t cap = (int32_t)(cap_join_word & 0xFF);
     int32_t join = (int32_t)((cap_join_word >> 8) & 0xFF);
 
-    _kernel_oserror *err = output_numberspace(cap, ps_ws);
+    _kernel_oserror *err = output_numberspace(cap, psWS);
     if (err) {
         return err;
     }
-    err = output_immstring("J\n", ps_ws);
+    err = output_immstring("J\n", psWS);
     if (err) {
         return err;
     }
-    err = output_numberspace(join, ps_ws);
+    err = output_numberspace(join, psWS);
     if (err) {
         return err;
     }
-    err = output_immstring("j\n", ps_ws);
+    err = output_immstring("j\n", psWS);
     if (err) {
         return err;
     }
-    err = output_numberspace((int32_t)miter, ps_ws);
+    err = output_numberspace((int32_t)miter, psWS);
     if (err) {
         return err;
     }
-    return output_immstring("M\n", ps_ws);
+    return output_immstring("M\n", psWS);
 }
 
 /* Output the Draw transformation (matrix then origin-usersoffset) and flatness.
@@ -318,29 +320,29 @@ static _kernel_oserror *draw_outputcapandjoin(const uint32_t *cap_join,
  */
 static _kernel_oserror *draw_outputtransformandflatness(const int32_t *matrix,
                                                        int32_t flatness,
-                                                       CoreWS *core_ws) {
-    CoreJobWS *core_job_ws = core_ws->currentws;
-    JobWS *ps_job_ws = (JobWS *)core_job_ws;
-    PDriverWS *ps_ws = (PDriverWS *)core_ws;
+                                                       CoreWS& ws) {
+    CoreJobWS *core_job_ws = ws.currentws;
+    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    PDriverWS& psWS = *(PDriverWS *)&ws;
     static const int32_t default_matrix[6] = {
         0x10000, 0, 0, 0x10000, 0, 0
     };
 
 #if PSCoordSpeedUps
-    _kernel_oserror *err = ensure_OScoords(ps_job_ws, ps_ws);
+    _kernel_oserror *err = ensure_OScoords(*ps_job_ws, psWS);
     if (err) {
         return err;
     }
-    err = colour_ensure(core_ws);
+    err = colour_ensure(ws);
     if (err) {
         return err;
     }
-    err = output_gsave(ps_job_ws, ps_ws);
+    err = output_gsave(*ps_job_ws, psWS);
     if (err) {
         return err;
     }
 #else
-    _kernel_oserror *err = output_gsave(ps_job_ws, ps_ws);
+    _kernel_oserror *err = output_gsave(*ps_job_ws, psWS);
     if (err) {
         return err;
     }
@@ -350,12 +352,12 @@ static _kernel_oserror *draw_outputtransformandflatness(const int32_t *matrix,
     draw_offset_x = core_job_ws->origin[0] - core_job_ws->usersoffset[0];
     draw_offset_y = core_job_ws->origin[1] - core_job_ws->usersoffset[1];
     (void)flatness;
-    return NULL;
+    return nullptr;
 }
 
 /* Ignore special segments, close open subpaths, and treat gaps as lines. */
 static _kernel_oserror *draw_outputpathforfill(const uint8_t *path,
-                                              PDriverWS *ps_ws) {
+                                              PDriverWS& psWS) {
     const uint8_t *p = path;
     uint32_t open = 0;
 
@@ -364,25 +366,25 @@ static _kernel_oserror *draw_outputpathforfill(const uint8_t *path,
         p += 4;
 
         if (type > DrawPath_Line) {
-            return LookupSingle(core_ws_from_ps(ps_ws), &ErrorBlock_BadPathElement);
+            return LookupSingle(ws_from_ps(psWS), ErrorBlock_BadPathElement);
         }
 
         switch (type) {
         case DrawPath_End:
             if (open == 2) {
-                _kernel_oserror *err = draw_closepath(ps_ws);
+                _kernel_oserror *err = draw_closepath(psWS);
                 if (err) {
                     return err;
                 }
             }
-            return NULL;
+            return nullptr;
         case DrawPath_Continue:
             p = *(const uint8_t * const *)p;
             break;
         case DrawPath_Move:
         case DrawPath_SpecialMove: {
             if (open == 2) {
-                _kernel_oserror *err = draw_closepath(ps_ws);
+                _kernel_oserror *err = draw_closepath(psWS);
                 if (err) {
                     return err;
                 }
@@ -392,7 +394,7 @@ static _kernel_oserror *draw_outputpathforfill(const uint8_t *path,
             p += 8;
             open = type;
             if (open <= 2) {
-                _kernel_oserror *err = draw_moveto(x, y, ps_ws);
+                _kernel_oserror *err = draw_moveto(x, y, psWS);
                 if (err) {
                     return err;
                 }
@@ -402,7 +404,7 @@ static _kernel_oserror *draw_outputpathforfill(const uint8_t *path,
         case DrawPath_CloseWithGap:
         case DrawPath_CloseWithLine: {
             if (open == 2) {
-                _kernel_oserror *err = draw_closepath(ps_ws);
+                _kernel_oserror *err = draw_closepath(psWS);
                 if (err) {
                     return err;
                 }
@@ -412,7 +414,7 @@ static _kernel_oserror *draw_outputpathforfill(const uint8_t *path,
         }
         case DrawPath_Bezier: {
             if (open < 2) {
-                return LookupSingle(core_ws_from_ps(ps_ws), &ErrorBlock_BadPathSequence);
+                return LookupSingle(ws_from_ps(psWS), ErrorBlock_BadPathSequence);
             }
             if (open > 2) {
                 p += 24;
@@ -422,7 +424,7 @@ static _kernel_oserror *draw_outputpathforfill(const uint8_t *path,
             int32_t x1 = *(const int32_t *)p;
             int32_t y1 = *(const int32_t *)(p + 4);
             p += 8;
-            _kernel_oserror *err = draw_outputcoords(x1, y1, ps_ws);
+            _kernel_oserror *err = draw_outputcoords(x1, y1, psWS);
             if (err) {
                 return err;
             }
@@ -430,7 +432,7 @@ static _kernel_oserror *draw_outputpathforfill(const uint8_t *path,
             int32_t x2 = *(const int32_t *)p;
             int32_t y2 = *(const int32_t *)(p + 4);
             p += 8;
-            err = draw_outputcoords(x2, y2, ps_ws);
+            err = draw_outputcoords(x2, y2, psWS);
             if (err) {
                 return err;
             }
@@ -438,7 +440,7 @@ static _kernel_oserror *draw_outputpathforfill(const uint8_t *path,
             int32_t x3 = *(const int32_t *)p;
             int32_t y3 = *(const int32_t *)(p + 4);
             p += 8;
-            err = draw_curveto(x3, y3, ps_ws);
+            err = draw_curveto(x3, y3, psWS);
             if (err) {
                 return err;
             }
@@ -447,13 +449,13 @@ static _kernel_oserror *draw_outputpathforfill(const uint8_t *path,
         case DrawPath_Gap:
         case DrawPath_Line: {
             if (open < 2) {
-                return LookupSingle(core_ws_from_ps(ps_ws), &ErrorBlock_BadPathSequence);
+                return LookupSingle(ws_from_ps(psWS), ErrorBlock_BadPathSequence);
             }
             int32_t x = *(const int32_t *)p;
             int32_t y = *(const int32_t *)(p + 4);
             p += 8;
             if (open == 2) {
-                _kernel_oserror *err = draw_lineto(x, y, ps_ws);
+                _kernel_oserror *err = draw_lineto(x, y, psWS);
                 if (err) {
                     return err;
                 }
@@ -461,14 +463,14 @@ static _kernel_oserror *draw_outputpathforfill(const uint8_t *path,
             break;
         }
         default:
-            return LookupSingle(core_ws_from_ps(ps_ws), &ErrorBlock_BadPathElement);
+            return LookupSingle(ws_from_ps(psWS), ErrorBlock_BadPathElement);
         }
     }
 }
 
 /* As draw_outputpathforfill, but fill each subpath as it completes. */
 static _kernel_oserror *draw_outputbysubpaths(const uint8_t *path,
-                                              PDriverWS *ps_ws)
+                                              PDriverWS& psWS)
 {
     const uint8_t *p = path;
     uint32_t open = 0;
@@ -478,25 +480,25 @@ static _kernel_oserror *draw_outputbysubpaths(const uint8_t *path,
         p += 4;
 
         if (type > DrawPath_Line) {
-            return LookupSingle(core_ws_from_ps(ps_ws), &ErrorBlock_BadPathElement);
+            return LookupSingle(ws_from_ps(psWS), ErrorBlock_BadPathElement);
         }
 
         switch (type) {
         case DrawPath_End:
             if (open == 2) {
-                _kernel_oserror *err = draw_closeandfillpath(ps_ws);
+                _kernel_oserror *err = draw_closeandfillpath(psWS);
                 if (err) {
                     return err;
                 }
             }
-            return NULL;
+            return nullptr;
         case DrawPath_Continue:
             p = *(const uint8_t * const *)p;
             break;
         case DrawPath_Move:
         case DrawPath_SpecialMove: {
             if (open == 2) {
-                _kernel_oserror *err = draw_closeandfillpath(ps_ws);
+                _kernel_oserror *err = draw_closeandfillpath(psWS);
                 if (err) {
                     return err;
                 }
@@ -506,7 +508,7 @@ static _kernel_oserror *draw_outputbysubpaths(const uint8_t *path,
             p += 8;
             open = type;
             if (open <= 2) {
-                _kernel_oserror *err = draw_moveto(x, y, ps_ws);
+                _kernel_oserror *err = draw_moveto(x, y, psWS);
                 if (err) {
                     return err;
                 }
@@ -516,7 +518,7 @@ static _kernel_oserror *draw_outputbysubpaths(const uint8_t *path,
         case DrawPath_CloseWithGap:
         case DrawPath_CloseWithLine: {
             if (open == 2) {
-                _kernel_oserror *err = draw_closeandfillpath(ps_ws);
+                _kernel_oserror *err = draw_closeandfillpath(psWS);
                 if (err) {
                     return err;
                 }
@@ -526,7 +528,7 @@ static _kernel_oserror *draw_outputbysubpaths(const uint8_t *path,
         }
         case DrawPath_Bezier: {
             if (open < 2) {
-                return LookupSingle(core_ws_from_ps(ps_ws), &ErrorBlock_BadPathSequence);
+                return LookupSingle(ws_from_ps(psWS), ErrorBlock_BadPathSequence);
             }
             if (open > 2) {
                 p += 24;
@@ -536,7 +538,7 @@ static _kernel_oserror *draw_outputbysubpaths(const uint8_t *path,
             int32_t x1 = *(const int32_t *)p;
             int32_t y1 = *(const int32_t *)(p + 4);
             p += 8;
-            _kernel_oserror *err = draw_outputcoords(x1, y1, ps_ws);
+            _kernel_oserror *err = draw_outputcoords(x1, y1, psWS);
             if (err) {
                 return err;
             }
@@ -544,7 +546,7 @@ static _kernel_oserror *draw_outputbysubpaths(const uint8_t *path,
             int32_t x2 = *(const int32_t *)p;
             int32_t y2 = *(const int32_t *)(p + 4);
             p += 8;
-            err = draw_outputcoords(x2, y2, ps_ws);
+            err = draw_outputcoords(x2, y2, psWS);
             if (err) {
                 return err;
             }
@@ -552,7 +554,7 @@ static _kernel_oserror *draw_outputbysubpaths(const uint8_t *path,
             int32_t x3 = *(const int32_t *)p;
             int32_t y3 = *(const int32_t *)(p + 4);
             p += 8;
-            err = draw_curveto(x3, y3, ps_ws);
+            err = draw_curveto(x3, y3, psWS);
             if (err) {
                 return err;
             }
@@ -561,13 +563,13 @@ static _kernel_oserror *draw_outputbysubpaths(const uint8_t *path,
         case DrawPath_Gap:
         case DrawPath_Line: {
             if (open < 2) {
-                return LookupSingle(core_ws_from_ps(ps_ws), &ErrorBlock_BadPathSequence);
+                return LookupSingle(ws_from_ps(psWS), ErrorBlock_BadPathSequence);
             }
             int32_t x = *(const int32_t *)p;
             int32_t y = *(const int32_t *)(p + 4);
             p += 8;
             if (open == 2) {
-                _kernel_oserror *err = draw_lineto(x, y, ps_ws);
+                _kernel_oserror *err = draw_lineto(x, y, psWS);
                 if (err) {
                     return err;
                 }
@@ -575,7 +577,7 @@ static _kernel_oserror *draw_outputbysubpaths(const uint8_t *path,
             break;
         }
         default:
-            return LookupSingle(core_ws_from_ps(ps_ws), &ErrorBlock_BadPathElement);
+            return LookupSingle(ws_from_ps(psWS), ErrorBlock_BadPathElement);
         }
     }
 }
@@ -587,12 +589,12 @@ static _kernel_oserror *draw_outputbysubpaths(const uint8_t *path,
  */
 static _kernel_oserror *draw_outputpathforstroke(const uint8_t *path,
                                                 int close_open,
-                                                PDriverWS *ps_ws) {
+                                                PDriverWS& psWS) {
     const uint8_t *r1 = path;
     const uint8_t *gap_none = (const uint8_t *)(uintptr_t)0x80000000u;
 
     for (;;) {
-        const uint8_t *r2 = NULL;
+        const uint8_t *r2 = nullptr;
         const uint8_t *r3 = gap_none;
         int r5 = 0;
 
@@ -601,13 +603,13 @@ static _kernel_oserror *draw_outputpathforstroke(const uint8_t *path,
             r1 += 4;
 
             if (type > DrawPath_Line) {
-                return LookupSingle(core_ws_from_ps(ps_ws), &ErrorBlock_BadPathElement);
+                return LookupSingle(ws_from_ps(psWS), ErrorBlock_BadPathElement);
             }
 
             switch (type) {
             case DrawPath_End:
-                if (r2 == NULL) {
-                    return NULL;
+                if (r2 == nullptr) {
+                    return nullptr;
                 }
                 r1 -= 4;
                 r5 = close_open;
@@ -617,7 +619,7 @@ static _kernel_oserror *draw_outputpathforstroke(const uint8_t *path,
                 break;
             case DrawPath_Move:
             case DrawPath_SpecialMove:
-                if (r2 != NULL) {
+                if (r2 != nullptr) {
                     r1 -= 4;
                     r5 = close_open;
                     goto component_found;
@@ -627,39 +629,39 @@ static _kernel_oserror *draw_outputpathforstroke(const uint8_t *path,
                 r3 = gap_none;
                 break;
             case DrawPath_CloseWithGap:
-                if (r2 != NULL) {
+                if (r2 != nullptr) {
                     r3 = r1 - 4;
                     r5 = 0;
                     goto component_found;
                 }
-                return LookupSingle(core_ws_from_ps(ps_ws), &ErrorBlock_BadPathSequence);
+                return LookupSingle(ws_from_ps(psWS), ErrorBlock_BadPathSequence);
             case DrawPath_CloseWithLine:
-                if (r2 == NULL) {
-                    return LookupSingle(core_ws_from_ps(ps_ws), &ErrorBlock_BadPathSequence);
+                if (r2 == nullptr) {
+                    return LookupSingle(ws_from_ps(psWS), ErrorBlock_BadPathSequence);
                 }
                 r5 = -1;
                 goto component_found;
             case DrawPath_Bezier:
-                if (r2 != NULL) {
+                if (r2 != nullptr) {
                     r1 += 24;
                     break;
                 }
-                return LookupSingle(core_ws_from_ps(ps_ws), &ErrorBlock_BadPathSequence);
+                return LookupSingle(ws_from_ps(psWS), ErrorBlock_BadPathSequence);
             case DrawPath_Gap:
-                if (r2 != NULL) {
+                if (r2 != nullptr) {
                     r3 = r1 - 4;
                     r1 += 8;
                     break;
                 }
-                return LookupSingle(core_ws_from_ps(ps_ws), &ErrorBlock_BadPathSequence);
+                return LookupSingle(ws_from_ps(psWS), ErrorBlock_BadPathSequence);
             case DrawPath_Line:
-                if (r2 != NULL) {
+                if (r2 != nullptr) {
                     r1 += 8;
                     break;
                 }
-                return LookupSingle(core_ws_from_ps(ps_ws), &ErrorBlock_BadPathSequence);
+                return LookupSingle(ws_from_ps(psWS), ErrorBlock_BadPathSequence);
             default:
-                return LookupSingle(core_ws_from_ps(ps_ws), &ErrorBlock_BadPathElement);
+                return LookupSingle(ws_from_ps(psWS), ErrorBlock_BadPathElement);
             }
         }
 
@@ -671,7 +673,7 @@ component_found: {
                 r6 += 4;
 
                 if (type > DrawPath_Line) {
-                    return LookupSingle(core_ws_from_ps(ps_ws), &ErrorBlock_BadPathElement);
+                    return LookupSingle(ws_from_ps(psWS), ErrorBlock_BadPathElement);
                 }
 
                 switch (type) {
@@ -684,12 +686,12 @@ component_found: {
                     int32_t y = *(const int32_t *)(r6 + 4);
                     r6 += 8;
                     if ((r5 != 0) && (r3 != gap_none)) {
-                        _kernel_oserror *err = draw_lineto(x, y, ps_ws);
+                        _kernel_oserror *err = draw_lineto(x, y, psWS);
                         if (err) {
                             return err;
                         }
                     } else {
-                        _kernel_oserror *err = draw_moveto(x, y, ps_ws);
+                        _kernel_oserror *err = draw_moveto(x, y, psWS);
                         if (err) {
                             return err;
                         }
@@ -703,7 +705,7 @@ component_found: {
                     int32_t x1 = *(const int32_t *)r6;
                     int32_t y1 = *(const int32_t *)(r6 + 4);
                     r6 += 8;
-                    _kernel_oserror *err = draw_outputcoords(x1, y1, ps_ws);
+                    _kernel_oserror *err = draw_outputcoords(x1, y1, psWS);
                     if (err) {
                         return err;
                     }
@@ -711,7 +713,7 @@ component_found: {
                     int32_t x2 = *(const int32_t *)r6;
                     int32_t y2 = *(const int32_t *)(r6 + 4);
                     r6 += 8;
-                    err = draw_outputcoords(x2, y2, ps_ws);
+                    err = draw_outputcoords(x2, y2, psWS);
                     if (err) {
                         return err;
                     }
@@ -719,7 +721,7 @@ component_found: {
                     int32_t x3 = *(const int32_t *)r6;
                     int32_t y3 = *(const int32_t *)(r6 + 4);
                     r6 += 8;
-                    err = draw_curveto(x3, y3, ps_ws);
+                    err = draw_curveto(x3, y3, psWS);
                     if (err) {
                         return err;
                     }
@@ -729,7 +731,7 @@ component_found: {
                     int32_t x = *(const int32_t *)r6;
                     int32_t y = *(const int32_t *)(r6 + 4);
                     r6 += 8;
-                    _kernel_oserror *err = draw_moveto(x, y, ps_ws);
+                    _kernel_oserror *err = draw_moveto(x, y, psWS);
                     if (err) {
                         return err;
                     }
@@ -739,7 +741,7 @@ component_found: {
                     int32_t x = *(const int32_t *)r6;
                     int32_t y = *(const int32_t *)(r6 + 4);
                     r6 += 8;
-                    _kernel_oserror *err = draw_lineto(x, y, ps_ws);
+                    _kernel_oserror *err = draw_lineto(x, y, psWS);
                     if (err) {
                         return err;
                     }
@@ -749,7 +751,7 @@ component_found: {
                     r6 = r1;
                     break;
                 default:
-                    return LookupSingle(core_ws_from_ps(ps_ws), &ErrorBlock_BadPathElement);
+                    return LookupSingle(ws_from_ps(psWS), ErrorBlock_BadPathElement);
                 }
 
                 if (r6 == r1) {
@@ -757,7 +759,7 @@ component_found: {
                         r6 = r2;
                     } else {
                         if (r5 != 0) {
-                            _kernel_oserror *err = draw_closepath(ps_ws);
+                            _kernel_oserror *err = draw_closepath(psWS);
                             if (err) {
                                 return err;
                             }
@@ -775,101 +777,98 @@ component_found: {
 }
 
 static _kernel_oserror *draw_outputpathforopenstroke(const uint8_t *path,
-                                                    PDriverWS *ps_ws) {
-    return draw_outputpathforstroke(path, 0, ps_ws);
+                                                    PDriverWS& psWS) {
+    return draw_outputpathforstroke(path, 0, psWS);
 }
 
 static _kernel_oserror *draw_outputpathforclosedstroke(const uint8_t *path,
-                                                      PDriverWS *ps_ws) {
-    return draw_outputpathforstroke(path, -1, ps_ws);
+                                                      PDriverWS& psWS) {
+    return draw_outputpathforstroke(path, -1, psWS);
 }
 
-static _kernel_oserror *release_temp_rma_block(CoreWS *core_ws) {
-    if (!core_ws->temprmablock) {
-        return NULL;
+static _kernel_oserror *release_temp_rma_block(CoreWS& ws) {
+    if (!ws.temprmablock) {
+        return nullptr;
     }
-    void *block = core_ws->temprmablock;
-    core_ws->temprmablock = NULL;
+    void *block = ws.temprmablock;
+    ws.temprmablock = nullptr;
     return rma_free(block);
 }
 
 _kernel_oserror *draw_boundaryonly(const uint8_t *path,
                                   const int32_t *matrix,
                                   int32_t flatness,
-                                  CoreWS *core_ws) {
-    CoreJobWS *core_job_ws = core_ws->currentws;
-    JobWS *ps_job_ws = (JobWS *)core_job_ws;
-    PDriverWS *ps_ws = (PDriverWS *)core_ws;
+                                  CoreWS& ws) {
+    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    PDriverWS& psWS = *(PDriverWS *)&ws;
     _kernel_oserror *err = draw_outputtransformandflatness(matrix, flatness,
-                                                          core_ws);
+                                                          ws);
     if (err) {
         return err;
     }
-    err = draw_outputpathforclosedstroke(path, ps_ws);
+    err = draw_outputpathforclosedstroke(path, psWS);
     if (err) {
         return err;
     }
-    err = pdf_setlinewidth(0, ps_ws);
+    err = pdf_setlinewidth(0, psWS);
     if (err) {
         return err;
     }
-    err = pdf_stroke(ps_ws);
+    err = pdf_stroke(psWS);
     if (err) {
         return err;
     }
-    return output_grestore(ps_job_ws, ps_ws);
+    return output_grestore(*ps_job_ws, psWS);
 }
 
 _kernel_oserror *draw_interiornobdry(const uint8_t *path,
                                     uint32_t flags,
                                     const int32_t *matrix,
                                     int32_t flatness,
-                                    CoreWS *core_ws) {
-    return draw_interior(path, flags, matrix, flatness, core_ws);
+                                    CoreWS& ws) {
+    return draw_interior(path, flags, matrix, flatness, ws);
 }
 
 _kernel_oserror *draw_interior(const uint8_t *path,
                               uint32_t flags,
                               const int32_t *matrix,
                               int32_t flatness,
-                              CoreWS *core_ws) {
-    CoreJobWS *core_job_ws = core_ws->currentws;
-    JobWS *ps_job_ws = (JobWS *)core_job_ws;
-    PDriverWS *ps_ws = (PDriverWS *)core_ws;
+                              CoreWS& ws) {
+    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    PDriverWS& psWS = *(PDriverWS *)&ws;
     _kernel_oserror *err = draw_outputtransformandflatness(matrix, flatness,
-                                                          core_ws);
+                                                          ws);
     if (err) {
         return err;
     }
-    err = draw_outputpathforfill(path, ps_ws);
+    err = draw_outputpathforfill(path, psWS);
     if (err) {
         return err;
     }
     if ((flags & 2u) != 0) {
-        err = pdf_fill_eo(ps_ws);
+        err = pdf_fill_eo(psWS);
         if (err) {
             return err;
         }
     } else {
-        err = pdf_fill(ps_ws);
+        err = pdf_fill(psWS);
         if (err) {
             return err;
         }
     }
-    return output_grestore(ps_job_ws, ps_ws);
+    return output_grestore(*ps_job_ws, psWS);
 }
 
 _kernel_oserror *draw_interiorwithbdry(const uint8_t *path,
                                       uint32_t flags,
                                       const int32_t *matrix,
                                       int32_t flatness,
-                                      CoreWS *core_ws) {
-    _kernel_oserror *err = draw_interior(path, flags, matrix, flatness,
-                                        core_ws);
+                                      CoreWS& ws) {
+    _kernel_oserror *err = draw_interior(path, flags, matrix, flatness, ws);
     if (err) {
         return err;
     }
-    return draw_boundaryonly(path, matrix, flatness, core_ws);
+    return draw_boundaryonly(path, matrix, flatness, ws);
 }
 
 static int draw_stroke_is_easy(const uint32_t *cap_join) {
@@ -889,9 +888,9 @@ _kernel_oserror *draw_strokenobdry(const uint8_t *path,
                                   int32_t thickness,
                                   const uint32_t *cap_join,
                                   const uint32_t *dash,
-                                  CoreWS *core_ws) {
+                                  CoreWS& ws) {
     return draw_stroke(path, matrix, flatness, thickness, cap_join, dash,
-                       core_ws);
+                       ws);
 }
 
 _kernel_oserror *draw_strokewithbdry(const uint8_t *path,
@@ -900,9 +899,9 @@ _kernel_oserror *draw_strokewithbdry(const uint8_t *path,
                                     int32_t thickness,
                                     const uint32_t *cap_join,
                                     const uint32_t *dash,
-                                    CoreWS *core_ws) {
+                                    CoreWS& ws) {
     return draw_stroke(path, matrix, flatness, thickness, cap_join, dash,
-                       core_ws);
+                       ws);
 }
 
 _kernel_oserror *draw_stroke(const uint8_t *path,
@@ -911,10 +910,9 @@ _kernel_oserror *draw_stroke(const uint8_t *path,
                             int32_t thickness,
                             const uint32_t *cap_join,
                             const uint32_t *dash,
-                            CoreWS *core_ws) {
-    CoreJobWS *core_job_ws = core_ws->currentws;
-    JobWS *ps_job_ws = (JobWS *)core_job_ws;
-    PDriverWS *ps_ws = (PDriverWS *)core_ws;
+                            CoreWS& ws) {
+    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    PDriverWS& psWS = *(PDriverWS *)&ws;
     if (!draw_stroke_is_easy(cap_join)) {
 #if PSFreeFlatness
         if (flatness == 0) {
@@ -929,7 +927,7 @@ _kernel_oserror *draw_stroke(const uint8_t *path,
         uint32_t size = 0;
         _kernel_oserror *err = XDraw_ProcessPath(path,
                                                 ProcessPath_Flatten + ProcessPath_Thicken,
-                                                NULL,
+                                                nullptr,
                                                 (uint32_t)flatness,
                                                 DrawSpec_Count,
                                                 &size);
@@ -942,7 +940,7 @@ _kernel_oserror *draw_stroke(const uint8_t *path,
         if (err) {
             return err;
         }
-        core_ws->temprmablock = block;
+        ws.temprmablock = block;
 
         uint32_t *header = (uint32_t *)block;
         header[0] = 0;
@@ -950,94 +948,93 @@ _kernel_oserror *draw_stroke(const uint8_t *path,
 
         err = XDraw_ProcessPath(path,
                                 ProcessPath_Flatten + ProcessPath_Thicken,
-                                NULL,
+                                nullptr,
                                 (uint32_t)flatness,
                                 (uint32_t)(uintptr_t)block,
-                                NULL);
+                                nullptr);
         if (err) {
-            _kernel_oserror *release_err = release_temp_rma_block(core_ws);
+            _kernel_oserror *release_err = release_temp_rma_block(ws);
             return release_err ? release_err : err;
         }
 
         err = draw_outputtransformandflatness(matrix, flatness,
-                                              core_ws);
+                                              ws);
         if (err) {
-            _kernel_oserror *release_err = release_temp_rma_block(core_ws);
+            _kernel_oserror *release_err = release_temp_rma_block(ws);
             return release_err ? release_err : err;
         }
 
-        err = draw_outputbysubpaths((const uint8_t *)block, ps_ws);
+        err = draw_outputbysubpaths((const uint8_t *)block, psWS);
         if (err) {
-            _kernel_oserror *release_err = release_temp_rma_block(core_ws);
+            _kernel_oserror *release_err = release_temp_rma_block(ws);
             return release_err ? release_err : err;
         }
 
-        err = output_grestore(ps_job_ws, ps_ws);
+        err = output_grestore(*ps_job_ws, psWS);
         if (err) {
-            _kernel_oserror *release_err = release_temp_rma_block(core_ws);
+            _kernel_oserror *release_err = release_temp_rma_block(ws);
             return release_err ? release_err : err;
         }
 
-        _kernel_oserror *release_err = release_temp_rma_block(core_ws);
-        return release_err ? release_err : NULL;
+        _kernel_oserror *release_err = release_temp_rma_block(ws);
+        return release_err ? release_err : nullptr;
     }
 
     _kernel_oserror *err = draw_outputtransformandflatness(matrix, flatness,
-                                                          core_ws);
+                                                          ws);
     if (err) {
         return err;
     }
-    err = draw_outputpathforopenstroke(path, ps_ws);
+    err = draw_outputpathforopenstroke(path, psWS);
     if (err) {
         return err;
     }
-    err = draw_outputdashpattern(dash, ps_ws);
+    err = draw_outputdashpattern(dash, psWS);
     if (err) {
         return err;
     }
-    err = draw_outputcapandjoin(cap_join, ps_ws);
+    err = draw_outputcapandjoin(cap_join, psWS);
     if (err) {
         return err;
     }
-    err = pdf_setlinewidth(thickness, ps_ws);
+    err = pdf_setlinewidth(thickness, psWS);
     if (err) {
         return err;
     }
-    err = pdf_stroke(ps_ws);
+    err = pdf_stroke(psWS);
     if (err) {
         return err;
     }
-    return output_grestore(ps_job_ws, ps_ws);
+    return output_grestore(*ps_job_ws, psWS);
 }
 
 _kernel_oserror *draw_thinstroke(const uint8_t *path,
                                 const int32_t *matrix,
                                 int32_t flatness,
                                 const uint32_t *dash,
-                                CoreWS *core_ws) {
-    CoreJobWS *core_job_ws = core_ws->currentws;
-    JobWS *ps_job_ws = (JobWS *)core_job_ws;
-    PDriverWS *ps_ws = (PDriverWS *)core_ws;
+                                CoreWS& ws) {
+    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    PDriverWS& psWS = *(PDriverWS *)&ws;
     _kernel_oserror *err = draw_outputtransformandflatness(matrix, flatness,
-                                                          core_ws);
+                                                          ws);
     if (err) {
         return err;
     }
-    err = draw_outputpathforopenstroke(path, ps_ws);
+    err = draw_outputpathforopenstroke(path, psWS);
     if (err) {
         return err;
     }
-    err = draw_outputdashpattern(dash, ps_ws);
+    err = draw_outputdashpattern(dash, psWS);
     if (err) {
         return err;
     }
-    err = pdf_setlinewidth(0, ps_ws);
+    err = pdf_setlinewidth(0, psWS);
     if (err) {
         return err;
     }
-    err = pdf_stroke(ps_ws);
+    err = pdf_stroke(psWS);
     if (err) {
         return err;
     }
-    return output_grestore(ps_job_ws, ps_ws);
+    return output_grestore(*ps_job_ws, psWS);
 }

@@ -18,12 +18,12 @@ _kernel_oserror *sprite_commonoutput(const Sprite::Selector& spriteIn,
                                      const Sprite::Palette& palette,
                                      uint32_t mask_flag,
                                      uint32_t log2bpc,
-                                     CoreWS *core_ws);
+                                     CoreWS& ws);
 
 _kernel_oserror *sprite_mask_commonoutput(const Sprite::Selector& spriteIn,
                                                  const Sprite::Info& spriteInfo,
                                                  const Size& clip,
-                                                 CoreWS *core_ws);
+                                                 CoreWS& ws);
 
 
 #endif

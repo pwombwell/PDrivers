@@ -18,34 +18,34 @@ static _kernel_oserror *pdf_rect(int32_t x,
                                 int32_t y,
                                 int32_t w,
                                 int32_t h,
-                            PDriverWS *ps_ws) {
-    _kernel_oserror *err = output_numberspace(x, ps_ws);
+                            PDriverWS& psWS) {
+    _kernel_oserror *err = output_numberspace(x, psWS);
     if (err) {
         return err;
     }
-    err = output_numberspace(y, ps_ws);
+    err = output_numberspace(y, psWS);
     if (err) {
         return err;
     }
-    err = output_numberspace(w, ps_ws);
+    err = output_numberspace(w, psWS);
     if (err) {
         return err;
     }
-    err = output_numberspace(h, ps_ws);
+    err = output_numberspace(h, psWS);
     if (err) {
         return err;
     }
-    return output_immstring("re\n", ps_ws);
+    return output_immstring("re\n", psWS);
 }
 
 static _kernel_oserror *output_realspace(int32_t numerator,
                                         int32_t denominator,
-                                    PDriverWS *ps_ws) {
-    _kernel_oserror *err = output_real(numerator, denominator, ps_ws);
+                                    PDriverWS& psWS) {
+    _kernel_oserror *err = output_real(numerator, denominator, psWS);
     if (err) {
         return err;
     }
-    return output_character(' ', ps_ws);
+    return output_character(' ', psWS);
 }
 
 static int32_t pagebox_mp_to_units(int32_t mp_value) {
@@ -57,23 +57,23 @@ static int32_t pagebox_mp_to_units(int32_t mp_value) {
 }
 
 static _kernel_oserror *pagebox_clearclips(JobWS *ps_job_ws,
-                                          PDriverWS *ps_ws) {
-    _kernel_oserror *err = NULL;
+                                          PDriverWS& psWS) {
+    _kernel_oserror *err = nullptr;
     if (ps_job_ws->jobclipped != 0) {
-        err = output_immstring("Q\n", ps_ws);
+        err = output_immstring("Q\n", psWS);
         if (err) {
             return err;
         }
         ps_job_ws->jobclipped = 0;
     }
     while (ps_job_ws->jobbaseclip != 0) {
-        err = output_immstring("Q\n", ps_ws);
+        err = output_immstring("Q\n", psWS);
         if (err) {
             return err;
         }
         ps_job_ws->jobbaseclip -= 1;
     }
-    return NULL;
+    return nullptr;
 }
 
 /* Merge a rectangle-space point into the page bounding box.
@@ -145,18 +145,18 @@ static void pagebox_mergepointintopagebbox(int32_t x,
 _kernel_oserror *pagebox_setup(int32_t copies,
                               uint32_t page_sequence,
                               const char *page_number,
-                              CoreWS *core_ws) {
-    CoreJobWS *core_job_ws = core_ws->currentws;
-    JobWS *ps_job_ws = (JobWS *)core_job_ws;
-    PDriverWS *ps_ws = (PDriverWS *)core_ws;
+                              CoreWS& ws) {
+    CoreJobWS *core_job_ws = ws.currentws;
+    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    PDriverWS& psWS = *(PDriverWS *)&ws;
     (void)copies;
     (void)page_sequence;
     (void)page_number;
 
-    core_ws->counting_pass = 0u;
+    ws.counting_pass = 0u;
 
 #if PSDebugPageBox
-    _kernel_oserror *err = output_immstring(handle, ps_ws, "% pagebox_setup\n");
+    _kernel_oserror *err = output_immstring("% pagebox_setup\n", psWS);
     if (err) {
         return err;
     }
@@ -172,7 +172,7 @@ _kernel_oserror *pagebox_setup(int32_t copies,
     int32_t top = (int32_t)0x80000000u;
 
     const UserRectangle *rect = core_job_ws->rectlist.head();
-    while (rect != NULL) {
+    while (rect != nullptr) {
         pagebox_mergepointintopagebbox(0, 0, rect, &left, &bottom, &right, &top);
         pagebox_mergepointintopagebbox(rect->rectbox[0], 0, rect,
                                        &left, &bottom, &right, &top);
@@ -199,7 +199,7 @@ _kernel_oserror *pagebox_setup(int32_t copies,
     return pdf_begin_page(0, 0,
                           (int32_t)core_job_ws->pageSize.width,
                           (int32_t)core_job_ws->pageSize.height,
-                          ps_job_ws, ps_ws);
+                          *ps_job_ws, psWS);
 }
 
 _kernel_oserror *pagebox_nextbox(int32_t copies_in,
@@ -209,38 +209,38 @@ _kernel_oserror *pagebox_nextbox(int32_t copies_in,
                                 int32_t *bottom_out,
                                 int32_t *right_out,
                                 int32_t *top_out,
-                                CoreWS *core_ws) {
-    CoreJobWS *core_job_ws = core_ws->currentws;
-    JobWS *ps_job_ws = (JobWS *)core_job_ws;
-    PDriverWS *ps_ws = (PDriverWS *)core_ws;
+                                CoreWS& ws) {
+    CoreJobWS *core_job_ws = ws.currentws;
+    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    PDriverWS& psWS = *(PDriverWS *)&ws;
 #if PSDebugPageBox
-    _kernel_oserror *err = output_immstring(handle, ps_ws, "% pagebox_nextbox\n");
+    _kernel_oserror *err = output_immstring("% pagebox_nextbox\n", psWS);
     if (err) {
         return err;
     }
 #endif
 
     UserRectangle *rect = ps_job_ws->currentrect;
-    if (rect != NULL) {
+    if (rect != nullptr) {
         ps_job_ws->currentrect = rect->next();
     }
 
-    if (rect == NULL) {
-        _kernel_oserror *err = pagebox_clearclips(ps_job_ws, ps_ws);
+    if (rect == nullptr) {
+        _kernel_oserror *err = pagebox_clearclips(ps_job_ws, psWS);
         if (err) {
             return err;
         }
-        err = pdf_end_page(ps_job_ws, ps_ws);
+        err = pdf_end_page(*ps_job_ws, psWS);
         if (err) {
             return err;
         }
         if (copies_out) {
             *copies_out = 0;
         }
-        return NULL;
+        return nullptr;
     }
 
-    vdu5_changed(core_ws, (uint32_t)-1);
+    vdu5_changed(ws, (uint32_t)-1);
 
     core_job_ws->usersbg = rect->rectanglebg;
 
@@ -257,7 +257,7 @@ _kernel_oserror *pagebox_nextbox(int32_t copies_in,
     core_job_ws->usersbox[0] = rect->rectbox[0];
     core_job_ws->usersbox[1] = rect->rectbox[1];
 
-    _kernel_oserror *err = pagebox_setmaxbox(core_ws);
+    _kernel_oserror *err = pagebox_setmaxbox(ws);
     if (err) {
         return err;
     }
@@ -281,26 +281,26 @@ _kernel_oserror *pagebox_nextbox(int32_t copies_in,
         *top_out = rect->rectbox[1];
     }
 
-    return NULL;
+    return nullptr;
 }
 
-_kernel_oserror *pagebox_setmaxbox(CoreWS *core_ws) {
-    CoreJobWS *core_job_ws = core_ws->currentws;
-    JobWS *ps_job_ws = (JobWS *)core_job_ws;
-    PDriverWS *ps_ws = (PDriverWS *)core_ws;
+_kernel_oserror *pagebox_setmaxbox(CoreWS& ws) {
+    CoreJobWS *core_job_ws = ws.currentws;
+    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    PDriverWS& psWS = *(PDriverWS *)&ws;
 #if PSDebugPageBox
-    _kernel_oserror *err = output_immstring("% pagebox_setmaxbox\n", ps_ws);
+    _kernel_oserror *err = output_immstring("% pagebox_setmaxbox\n", psWS);
     if (err) {
         return err;
     }
 #endif
 
-    _kernel_oserror *err = pagebox_clearclips(ps_job_ws, ps_ws);
+    _kernel_oserror *err = pagebox_clearclips(ps_job_ws, psWS);
     if (err) {
         return err;
     }
 
-    err = output_immstring("q\n", ps_ws);
+    err = output_immstring("q\n", psWS);
     if (err) {
         return err;
     }
@@ -310,105 +310,105 @@ _kernel_oserror *pagebox_setmaxbox(CoreWS *core_ws) {
     int32_t width = pagebox_mp_to_units((int32_t)(core_job_ws->pageSize.rightX - core_job_ws->pageSize.leftX));
     int32_t height = pagebox_mp_to_units((int32_t)(core_job_ws->pageSize.topY - core_job_ws->pageSize.bottomY));
 
-    err = pdf_rect(left, bottom, width, height, ps_ws);
+    err = pdf_rect(left, bottom, width, height, psWS);
     if (err) {
         return err;
     }
-    err = output_immstring("W\nn\n", ps_ws);
-    if (err) {
-        return err;
-    }
-
-    err = output_immstring("q\n", ps_ws);
+    err = output_immstring("W\nn\n", psWS);
     if (err) {
         return err;
     }
 
-    err = output_realspace(core_job_ws->userstransform[0], 65536, ps_ws);
+    err = output_immstring("q\n", psWS);
     if (err) {
         return err;
     }
-    err = output_realspace(core_job_ws->userstransform[1], 65536, ps_ws);
+
+    err = output_realspace(core_job_ws->userstransform[0], 65536, psWS);
     if (err) {
         return err;
     }
-    err = output_realspace(core_job_ws->userstransform[2], 65536, ps_ws);
+    err = output_realspace(core_job_ws->userstransform[1], 65536, psWS);
     if (err) {
         return err;
     }
-    err = output_realspace(core_job_ws->userstransform[3], 65536, ps_ws);
+    err = output_realspace(core_job_ws->userstransform[2], 65536, psWS);
+    if (err) {
+        return err;
+    }
+    err = output_realspace(core_job_ws->userstransform[3], 65536, psWS);
     if (err) {
         return err;
     }
 
     int32_t trans_x = pagebox_mp_to_units(core_job_ws->usersbottomleft[0]);
     int32_t trans_y = pagebox_mp_to_units(core_job_ws->usersbottomleft[1]);
-    err = output_numberspace(trans_x, ps_ws);
+    err = output_numberspace(trans_x, psWS);
     if (err) {
         return err;
     }
-    err = output_numberspace(trans_y, ps_ws);
+    err = output_numberspace(trans_y, psWS);
     if (err) {
         return err;
     }
-    err = output_immstring("cm\n", ps_ws);
+    err = output_immstring("cm\n", psWS);
     if (err) {
         return err;
     }
 
     int32_t box_w = core_job_ws->usersbox[0];
     int32_t box_h = core_job_ws->usersbox[1];
-    err = pdf_rect(0, 0, box_w, box_h, ps_ws);
+    err = pdf_rect(0, 0, box_w, box_h, psWS);
     if (err) {
         return err;
     }
-    err = output_immstring("W\nn\n", ps_ws);
+    err = output_immstring("W\nn\n", psWS);
     if (err) {
         return err;
     }
 
     ps_job_ws->jobbaseclip = 2;
-    return NULL;
+    return nullptr;
 }
 
-_kernel_oserror *pagebox_cleartobg(CoreWS *core_ws) {
-    CoreJobWS *core_job_ws = core_ws->currentws;
-    JobWS *ps_job_ws = (JobWS *)core_job_ws;
-    PDriverWS *ps_ws = (PDriverWS *)core_ws;
+_kernel_oserror *pagebox_cleartobg(CoreWS& ws) {
+    CoreJobWS *core_job_ws = ws.currentws;
+    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    PDriverWS& psWS = *(PDriverWS *)&ws;
 #if PSDebugPageBox
-    _kernel_oserror *err = output_immstring("% pagebox_cleartobg\n", ps_ws);
+    _kernel_oserror *err = output_immstring("% pagebox_cleartobg\n", psWS);
     if (err) {
         return err;
     }
 #endif
 
-    _kernel_oserror *err = colour_setrealrgb(core_job_ws->usersbg, core_ws);
+    _kernel_oserror *err = colour_setrealrgb(core_job_ws->usersbg, ws);
     if (err) {
         return err;
     }
-    return plot_fillclipbox(core_ws);
+    return plot_fillclipbox(ws);
 }
 
 _kernel_oserror *pagebox_setnewbox(int32_t left,
                                   int32_t bottom,
                                   int32_t right,
                                   int32_t top,
-                                  CoreWS *core_ws) {
-    CoreJobWS *core_job_ws = core_ws->currentws;
-    JobWS *ps_job_ws = (JobWS *)core_job_ws;
-    PDriverWS *ps_ws = (PDriverWS *)core_ws;
+                                  CoreWS& ws) {
+    CoreJobWS *core_job_ws = ws.currentws;
+    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    PDriverWS& psWS = *(PDriverWS *)&ws;
 #if PSDebugPageBox
-    _kernel_oserror *err = output_immstring("% pagebox_setnewbox\n", ps_ws);
+    _kernel_oserror *err = output_immstring("% pagebox_setnewbox\n", psWS);
     if (err) {
         return err;
     }
 #endif
 
-    _kernel_oserror *err = pagebox_setmaxbox(core_ws);
+    _kernel_oserror *err = pagebox_setmaxbox(ws);
     if (err) {
         return err;
     }
-    err = output_immstring("q\n", ps_ws);
+    err = output_immstring("q\n", psWS);
     if (err) {
         return err;
     }
@@ -416,11 +416,11 @@ _kernel_oserror *pagebox_setnewbox(int32_t left,
 
     int32_t width = right - left;
     int32_t height = top - bottom;
-    err = pdf_rect(left, bottom, width, height, ps_ws);
+    err = pdf_rect(left, bottom, width, height, psWS);
     if (err) {
         return err;
     }
-    return output_immstring("W\nn\n", ps_ws);
+    return output_immstring("W\nn\n", psWS);
 }
 
 /* PDF backend does not emit PS prologues. */

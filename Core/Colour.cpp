@@ -11,9 +11,9 @@
 extern uint32_t intcolour_readpalette(uint32_t pixval, uint32_t entries);
 
 /* Routine to work out the RGB value that corresponds to a particular GCOL/tint. */
-uint32_t gcol_lookup(uint32_t gcol_tint, const CoreJobWS *core_job_ws)
+uint32_t gcol_lookup(uint32_t gcol_tint, const CoreJobWS& jobWS)
 {
-    uint32_t lgbpp = (uint32_t)core_job_ws->screenVars.lgbpp;
+    uint32_t lgbpp = (uint32_t)jobWS.screenVars.lgbpp;
 
 #if Medusa
     if (lgbpp == 4u || lgbpp == 5u) {
@@ -54,8 +54,8 @@ uint32_t gcol_lookup(uint32_t gcol_tint, const CoreJobWS *core_job_ws)
 }
 
 /* Lookup the RGB value for a pixel value in bits 0-7. */
-uint32_t pixval_lookup(uint32_t pixval, const CoreJobWS *core_job_ws) {
-    (void)core_job_ws;
+uint32_t pixval_lookup(uint32_t pixval, const CoreJobWS& jobWS)
+{
     return intcolour_readpalette(pixval, 16);
 }
 
@@ -64,16 +64,16 @@ static int gcol_lookupcommon(int32_t mode,
                              int32_t rgb,
                              uint32_t disabled_mask,
                              uint32_t *rgb_out,
-                            CoreJobWS *core_job_ws)
+                            CoreJobWS& jobWS)
 {
-    uint8_t disabled = core_job_ws->disabled;
+    uint8_t disabled = jobWS.disabled;
 
     if ((mode & 7) != 0) {
         disabled |= (uint8_t)disabled_colour;
     } else {
         disabled &= (uint8_t)~disabled_colour;
     }
-    core_job_ws->disabled = disabled;
+    jobWS.disabled = disabled;
 
     if ((disabled & (uint8_t)~disabled_mask) != 0) {
         return 0;
@@ -83,7 +83,7 @@ static int gcol_lookupcommon(int32_t mode,
     if (gcol_tint < 0) {
         result = (uint32_t)rgb;
     } else {
-        result = gcol_lookup((uint32_t)gcol_tint, core_job_ws);
+        result = gcol_lookup((uint32_t)gcol_tint, jobWS);
     }
 
     if (rgb_out) {
@@ -95,31 +95,33 @@ static int gcol_lookupcommon(int32_t mode,
 int gcol_lookupfgorbg(int want_background,
                       uint32_t disabled_mask,
                       uint32_t *rgb_out,
-                    CoreJobWS *core_job_ws) {
+                    CoreJobWS& jobWS) {
     if (want_background) {
-        return gcol_lookupbg(disabled_mask, rgb_out, core_job_ws);
+        return gcol_lookupbg(disabled_mask, rgb_out, jobWS);
     }
-    return gcol_lookupfg(disabled_mask, rgb_out, core_job_ws);
+    return gcol_lookupfg(disabled_mask, rgb_out, jobWS);
 }
 
 int gcol_lookupfg(uint32_t disabled_mask,
                   uint32_t *rgb_out,
-                CoreJobWS *core_job_ws) {
-    return gcol_lookupcommon(core_job_ws->screenVars.fgmode,
-                             core_job_ws->screenVars.fggcol,
-                             core_job_ws->screenVars.fgrgb,
+                CoreJobWS& jobWS)
+{
+    return gcol_lookupcommon(jobWS.screenVars.fgmode,
+                             jobWS.screenVars.fggcol,
+                             jobWS.screenVars.fgrgb,
                              disabled_mask,
                              rgb_out,
-                            core_job_ws);
+                            jobWS);
 }
 
 int gcol_lookupbg(uint32_t disabled_mask,
                   uint32_t *rgb_out,
-                CoreJobWS *core_job_ws) {
-    return gcol_lookupcommon(core_job_ws->screenVars.bgmode,
-                             core_job_ws->screenVars.bggcol,
-                             core_job_ws->screenVars.bgrgb,
+                CoreJobWS& jobWS)
+{
+    return gcol_lookupcommon(jobWS.screenVars.bgmode,
+                             jobWS.screenVars.bggcol,
+                             jobWS.screenVars.bgrgb,
                              disabled_mask,
                              rgb_out,
-                            core_job_ws);
+                            jobWS);
 }

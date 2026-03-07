@@ -13,14 +13,14 @@ Error *OSSpriteOp::xreadSpriteInfo(Flags flags, Area const* area, Id id,
                                  uint32_t(area),
                                  uint32_t(id_ptr),
                                  &r3, &r4, &r5, &r6);
-    if (err != NULL)
+    if (err != nullptr)
         return err;
 
     width = (int)r3;
     height = (int)r4;
     mask = r5 != 0u;
     mode = OS::Mode(r6);
-    return NULL;
+    return nullptr;
 }
 
 Error *OSSpriteOp::xselectSprite(Flags flags, Area const* area, Id id, Header*& header)
@@ -34,9 +34,9 @@ Error *OSSpriteOp::xselectSprite(Flags flags, Area const* area, Id id, Header*& 
                                  uint32_t(area),
                                  uint32_t(id_ptr),
                                  &r2);
-    if (err != NULL)
+    if (err != nullptr)
         return err;
 
     header = (Header *)(uintptr_t)r2;
-    return NULL;
+    return nullptr;
 }

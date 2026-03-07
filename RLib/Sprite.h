@@ -71,7 +71,6 @@ public:
     Area() { (void)*this; }
     Area(uint32_t size) : m_size(size) { } // Does not initialise it
 
-
     Header* firstSprite() const { return (Header*)((uint8_t*)(this) + m_first); }
 
     // Initialise, or clear, a sprite area of given size. Any extensions block is
@@ -113,7 +112,7 @@ private:
     size_t paletteSize() const { return (RLib::min(m_imageOffset,m_maskOffset)-sizeof(Header)); }
 
 private:
-    uint32_t m_size;        // Offset to next sprite.
+    uint32_t m_next;        // Offset to next sprite.
     char     m_name[12];    // Sprite name, up to 12 characters with trailing zeroes.
     uint32_t m_widthWordsM1;// Width in words -1.
     uint32_t m_heightM1;    // Height in pixels -1.
@@ -122,6 +121,7 @@ private:
     uint32_t m_imageOffset; // Offset to sprite image.
     uint32_t m_maskOffset;  // Offset to mask or =imageOffset if no mask.
     OS::Mode m_mode;        // Mode sprite was defined in.
+    //... any palette follows immediately after the header.
 };
 
 // Area value to add to r0 on calls to OS_SpriteOp.

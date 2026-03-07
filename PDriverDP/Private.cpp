@@ -10,45 +10,47 @@
 #include "Core/MsgCode.h"
 #include "Core/Workspace.h"
 
+#include "RLib/Error.h"
 #include "RLib/Sprite.h"
 
 #include <string.h>
 
 /* ---- VDU helpers ---- */
+DECLARE_INTERNAT_ERROR_BLOCK(PDumperBadStrip);
 
-_kernel_oserror *vdu_char(CoreWS *core_ws, uint8_t ch) {
-    uint8_t saved = core_ws->passthrough;
-    core_ws->passthrough = (uint8_t)(saved | passthrough_wrch);
+_kernel_oserror *vdu_char(CoreWS& ws, uint8_t ch) {
+    uint8_t saved = ws.passthrough;
+    ws.passthrough = (uint8_t)(saved | passthrough_wrch);
     _kernel_oserror *err = XOS_WriteC((uint32_t)ch);
-    core_ws->passthrough = saved;
+    ws.passthrough = saved;
     return err;
 }
 
-_kernel_oserror *vdu_stringN(CoreWS *core_ws,
+_kernel_oserror *vdu_stringN(CoreWS& ws,
                             const uint8_t *data,
                             uint32_t len) {
-    uint8_t saved = core_ws->passthrough;
-    core_ws->passthrough = (uint8_t)(saved | passthrough_wrch);
+    uint8_t saved = ws.passthrough;
+    ws.passthrough = (uint8_t)(saved | passthrough_wrch);
     _kernel_oserror *err = XOS_WriteN(data, len);
-    core_ws->passthrough = saved;
+    ws.passthrough = saved;
     return err;
 }
 
-_kernel_oserror *vdu_pair(CoreWS *core_ws, uint32_t value) {
-    _kernel_oserror *err = vdu_char(core_ws, (uint8_t)(value & 0xFFu));
+_kernel_oserror *vdu_pair(CoreWS& ws, uint32_t value) {
+    _kernel_oserror *err = vdu_char(ws, (uint8_t)(value & 0xFFu));
     if (err) {
         return err;
     }
-    return vdu_char(core_ws, (uint8_t)((value >> 8) & 0xFFu));
+    return vdu_char(ws, (uint8_t)((value >> 8) & 0xFFu));
 }
 
-_kernel_oserror *vdu_counted_string(CoreWS *core_ws,
+_kernel_oserror *vdu_counted_string(CoreWS& ws,
                                    const uint8_t *data) {
     if (!data) {
-        return NULL;
+        return nullptr;
     }
     uint32_t len = data[0];
-    return vdu_stringN(core_ws, data + 1, len);
+    return vdu_stringN(ws, data + 1, len);
 }
 
 /* ---- Coordinate scaling ---- */
@@ -87,20 +89,17 @@ static _kernel_oserror *call_pdumper_entry(PDumperRecord *pdumper,
                                           uint32_t reason,
                                           PDumperCall *call) {
     if (!pdumper || !pdumper->branch_table) {
-        return NULL;
+        return nullptr;
     }
     PDumperEntry entry = (PDumperEntry)pdumper->branch_table;
     return entry(pdumper->workspace, reason, call);
 }
 
-_kernel_oserror *CallPDumper(CoreWS *core_ws,
+_kernel_oserror *CallPDumper(CoreWS& ws,
                             uint32_t reason,
                             PDumperCall *call) {
-    if (!core_ws) {
-        return NULL;
-    }
-    PDriverWS *dp_ws = (PDriverWS *)core_ws;
-    _kernel_oserror *err = enableescapes(core_ws);
+    PDriverWS *dp_ws = (PDriverWS *)&ws;
+    _kernel_oserror *err = enableescapes(ws);
     if (err) {
         return err;
     }
@@ -118,8 +117,7 @@ _kernel_oserror *CallPDumper(CoreWS *core_ws,
         }
         uint32_t mask = 1u << strip_type;
         if ((pdumper->striptypemask & mask) == 0u) {
-            extern const _kernel_oserror ErrorBlock_PDumperBadStrip;
-            return XPDumper_LookupError(&ErrorBlock_PDumperBadStrip, "PDriverDP");
+            return XPDumper_LookupError(ErrorBlock_PDumperBadStrip.toError(), "PDriverDP");
         }
     }
 #endif
@@ -128,7 +126,7 @@ _kernel_oserror *CallPDumper(CoreWS *core_ws,
     {
         uint32_t r0 = UpCall_PDumperAction;
         uint32_t r1 = 0;
-        XOS_UpCall(r0, r1, NULL);
+        XOS_UpCall(r0, r1, nullptr);
     }
 #endif
 
@@ -141,25 +139,25 @@ _kernel_oserror *CallPDumper(CoreWS *core_ws,
         if (err) {
             r1 |= 2u;
         }
-        XOS_UpCall(r0, r1, NULL);
+        XOS_UpCall(r0, r1, nullptr);
         if (r1 & 2u) {
             /* Preserve error if signalled. */
         }
     }
 #endif
 
-    _kernel_oserror *err2 = disableandcheckescapes(core_ws);
+    _kernel_oserror *err2 = disableandcheckescapes(ws);
     return err ? err : err2;
 }
 
 _kernel_oserror *CallPDumperForJob(JobWS *job_ws,
-                                  CoreWS *core_ws,
+                                  CoreWS& ws,
                                   uint32_t reason,
                                   PDumperCall *call) {
-    if (!job_ws || !core_ws) {
-        return NULL;
+    if (!job_ws) {
+        return nullptr;
     }
-    _kernel_oserror *err = enableescapes(core_ws);
+    _kernel_oserror *err = enableescapes(ws);
     if (err) {
         return err;
     }
@@ -177,8 +175,7 @@ _kernel_oserror *CallPDumperForJob(JobWS *job_ws,
         }
         uint32_t mask = 1u << strip_type;
         if ((pdumper->striptypemask & mask) == 0u) {
-            extern const _kernel_oserror ErrorBlock_PDumperBadStrip;
-            return XPDumper_LookupError(&ErrorBlock_PDumperBadStrip, "PDriverDP");
+            return XPDumper_LookupError(ErrorBlock_PDumperBadStrip.toError(), "PDriverDP");
         }
     }
 #endif
@@ -187,7 +184,7 @@ _kernel_oserror *CallPDumperForJob(JobWS *job_ws,
     {
         uint32_t r0 = UpCall_PDumperAction;
         uint32_t r1 = 0;
-        XOS_UpCall(r0, r1, NULL);
+        XOS_UpCall(r0, r1, nullptr);
     }
 #endif
 
@@ -200,14 +197,14 @@ _kernel_oserror *CallPDumperForJob(JobWS *job_ws,
         if (err) {
             r1 |= 2u;
         }
-        XOS_UpCall(r0, r1, NULL);
+        XOS_UpCall(r0, r1, nullptr);
         if (r1 & 2u) {
             /* Preserve error if signalled. */
         }
     }
 #endif
 
-    _kernel_oserror *err2 = disableandcheckescapes(core_ws);
+    _kernel_oserror *err2 = disableandcheckescapes(ws);
     return err ? err : err2;
 }
 
@@ -220,7 +217,7 @@ Sprite::Selector myspriteop(JobWS *job_ws, Sprite::Id& name)
 }
 
 // swap output to the sprite at the start of the job_currentbuffer sprite area
-_kernel_oserror *redirect_output(JobWS *job_ws, CoreWS *core_ws)
+_kernel_oserror *redirect_output(JobWS *job_ws, CoreWS& ws)
 {
     _kernel_oserror* err;
     Sprite::Area* spriteArea = job_ws->job_spritearea;
@@ -242,7 +239,7 @@ _kernel_oserror *redirect_output(JobWS *job_ws, CoreWS *core_ws)
     Sprite::Selector selector(spriteArea, spriteId->name());
 
     {
-        AutoPassthrough autoPT(*core_ws, Passthrough_Sprite);
+        AutoPassthrough autoPT(ws, Passthrough_Sprite);
         if ((err = selector.resolve(resolved)) != nullptr)
             return err;
 
@@ -259,7 +256,7 @@ _kernel_oserror *redirect_output(JobWS *job_ws, CoreWS *core_ws)
         // job_savedVDUstate contains the previous VDUContext, for restore_output_state to use.
     }
 
-    if ((err = vdu_char(core_ws, 5)) != nullptr)
+    if ((err = vdu_char(ws, 5)) != nullptr)
         return err;
 
     // we must invalidate ColourTrans's cache, as output bitmap is changing
@@ -269,7 +266,7 @@ _kernel_oserror *redirect_output(JobWS *job_ws, CoreWS *core_ws)
 }
 
 // Swap output away from our sprite.
-_kernel_oserror *restore_output_state(JobWS *job_ws, CoreWS *core_ws)
+_kernel_oserror *restore_output_state(JobWS *job_ws, CoreWS& ws)
 {
     _kernel_oserror* err;
 
@@ -277,7 +274,7 @@ _kernel_oserror *restore_output_state(JobWS *job_ws, CoreWS *core_ws)
         return nullptr;
 
     {
-        AutoPassthrough autoPT(*core_ws, Passthrough_Sprite);
+        AutoPassthrough autoPT(ws, Passthrough_Sprite);
         job_ws->job_savedVDUstate.restore();
     }
 
@@ -430,12 +427,12 @@ uint32_t BigSquareRoot(uint32_t hi, uint32_t lo) {
 /* ---- Rotation helpers ---- */
 
 _kernel_oserror *copysprite_withrotate(JobWS *job_ws,
-                                      CoreWS *core_ws,
+                                      CoreWS& ws,
                                       uint32_t sprite_ptr,
                                       int32_t rotation) {
     (void)job_ws;
-    (void)core_ws;
+    (void)ws;
     (void)sprite_ptr;
     (void)rotation;
-    return NULL;
+    return nullptr;
 }

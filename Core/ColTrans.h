@@ -8,7 +8,7 @@ class CoreWS;
 /* ColourV interception handler.
  * pass_on is set non-zero if the call should be passed to the previous owner.
  */
-_kernel_oserror *interceptcolour(CoreWS *core_ws,
+_kernel_oserror *interceptcolour(CoreWS& ws,
                                 int* regs,
                                 int *pass_on);
 

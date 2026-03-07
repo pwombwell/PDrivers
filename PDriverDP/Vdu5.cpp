@@ -13,42 +13,42 @@ _kernel_oserror *vdu5_char(int32_t handle,
                           uint8_t ch,
                           int32_t x,
                           int32_t y,
-                          CoreWS *core_ws) {
+                          CoreWS& ws) {
     (void)handle;
-    CoreJobWS *core_job_ws = core_ws->currentws;
+    CoreJobWS *core_job_ws = ws.currentws;
     if (core_job_ws->disabled & disabled_nullclip) {
-        return NULL;
+        return nullptr;
     }
 
-    JobWS *job_ws = (JobWS *)core_job_ws;
-    uint8_t saved = core_ws->passthrough;
-    core_ws->passthrough = (uint8_t)(saved | passthrough_spr);
+    JobWS *job_ws = (JobWS *)ws.currentws;
+    uint8_t saved = ws.passthrough;
+    ws.passthrough = (uint8_t)(saved | passthrough_spr);
 
-    _kernel_oserror *err = vdu_counted_string(core_ws, set_text_width_string);
+    _kernel_oserror *err = vdu_counted_string(ws, set_text_width_string);
     if (err) {
-        core_ws->passthrough = saved;
+        ws.passthrough = saved;
         return err;
     }
 
     int32_t size_x = XScale(job_ws, core_job_ws->vdu5charsize[0]);
     size_x >>= bufferpix_l2size;
-    err = vdu_pair(core_ws, (uint32_t)size_x);
+    err = vdu_pair(ws, (uint32_t)size_x);
     if (err) {
-        core_ws->passthrough = saved;
+        ws.passthrough = saved;
         return err;
     }
 
     int32_t size_y = YScale(job_ws, core_job_ws->vdu5charsize[1]);
     size_y >>= bufferpix_l2size;
-    err = vdu_pair(core_ws, (uint32_t)size_y);
+    err = vdu_pair(ws, (uint32_t)size_y);
     if (err) {
-        core_ws->passthrough = saved;
+        ws.passthrough = saved;
         return err;
     }
 
-    err = vdu_pair(core_ws, 0);
+    err = vdu_pair(ws, 0);
     if (err) {
-        core_ws->passthrough = saved;
+        ws.passthrough = saved;
         return err;
     }
 
@@ -61,51 +61,51 @@ _kernel_oserror *vdu5_char(int32_t handle,
     int32_t y_pos = y_scaled >> 8;
     y_pos -= (1 << bufferpix_l2size);
 
-    err = vdu_pair(core_ws, 25 + (4 << 8));
+    err = vdu_pair(ws, 25 + (4 << 8));
     if (err) {
-        core_ws->passthrough = saved;
+        ws.passthrough = saved;
         return err;
     }
-    err = vdu_pair(core_ws, (uint32_t)x_pos);
+    err = vdu_pair(ws, (uint32_t)x_pos);
     if (err) {
-        core_ws->passthrough = saved;
+        ws.passthrough = saved;
         return err;
     }
-    err = vdu_pair(core_ws, (uint32_t)y_pos);
+    err = vdu_pair(ws, (uint32_t)y_pos);
     if (err) {
-        core_ws->passthrough = saved;
+        ws.passthrough = saved;
         return err;
     }
 
-    err = vdu_char(core_ws, ch);
-    core_ws->passthrough = saved;
+    err = vdu_char(ws, ch);
+    ws.passthrough = saved;
     return err;
 }
 
 _kernel_oserror *vdu5_delete(int32_t handle,
                             int32_t x,
                             int32_t y,
-                            CoreWS *core_ws) {
-    _kernel_oserror *err = vdu5_char(handle, (uint8_t)' ', x, y, core_ws);
+                            CoreWS& ws) {
+    _kernel_oserror *err = vdu5_char(handle, (uint8_t)' ', x, y, ws);
     if (err) {
         return err;
     }
 
-    uint8_t saved = core_ws->passthrough;
-    core_ws->passthrough = (uint8_t)(saved | passthrough_spr);
-    err = vdu_char(core_ws, 127);
-    core_ws->passthrough = saved;
+    uint8_t saved = ws.passthrough;
+    ws.passthrough = (uint8_t)(saved | passthrough_spr);
+    err = vdu_char(ws, 127);
+    ws.passthrough = saved;
     return err;
 }
 
 _kernel_oserror *vdu5_flush(int32_t handle,
-                           CoreWS *core_ws) {
+                           CoreWS& ws) {
     (void)handle;
-    (void)core_ws;
-    return NULL;
+    (void)ws;
+    return nullptr;
 }
 
-void vdu5_changed(CoreWS *core_ws, uint32_t code) {
-    (void)core_ws;
+void vdu5_changed(CoreWS& ws, uint32_t code) {
+    (void)ws;
     (void)code;
 }

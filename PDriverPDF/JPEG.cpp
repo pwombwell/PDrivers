@@ -12,30 +12,30 @@
 #include <stddef.h>
 
 static _kernel_oserror *jpeg_output_realspace(int32_t handle,
-                                             PDriverWS *ps_ws,
+                                             PDriverWS& psWS,
                                              int32_t numerator,
                                              int32_t denominator) {
-    _kernel_oserror *err = output_real(numerator, denominator, ps_ws);
+    _kernel_oserror *err = output_real(numerator, denominator, psWS);
     if (err) {
         return err;
     }
-    return output_character(' ', ps_ws);
+    return output_character(' ', psWS);
 }
 
 static _kernel_oserror *jpeg_output_fixed16_16_space(int32_t handle,
-                                                    PDriverWS *ps_ws,
+                                                    PDriverWS& psWS,
                                                     int32_t value) {
-    return jpeg_output_realspace(handle, ps_ws, value, 65536);
+    return jpeg_output_realspace(handle, psWS, value, 65536);
 }
 
 static _kernel_oserror *jpeg_output_fixed24_8_space(int32_t handle,
-                                                   PDriverWS *ps_ws,
+                                                   PDriverWS& psWS,
                                                    int32_t value) {
-    return jpeg_output_realspace(handle, ps_ws, value, 256);
+    return jpeg_output_realspace(handle, psWS, value, 256);
 }
 
 _kernel_oserror *jpeg_ctrans_handle(void) {
-    return NULL;
+    return nullptr;
 }
 
 _kernel_oserror *jpeg_plotscaled(int32_t handle,
@@ -45,15 +45,15 @@ _kernel_oserror *jpeg_plotscaled(int32_t handle,
                                 const int32_t *scale,
                                 uint32_t length,
                                 uint32_t flags,
-                                CoreWS *core_ws) {
-    CoreJobWS *core_job_ws = core_ws->currentws;
-    JobWS *ps_job_ws = (JobWS *)core_job_ws;
-    PDriverWS *ps_ws = (PDriverWS *)core_ws;
+                                CoreWS& ws) {
+    CoreJobWS *core_job_ws = ws.currentws;
+    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    PDriverWS& psWS = *(PDriverWS *)&ws;
     (void)flags;
-    _kernel_oserror *err = NULL;
+    _kernel_oserror *err = nullptr;
 
-    if (core_ws->counting_pass != 0u) {
-        return NULL;
+    if (ws.counting_pass != 0u) {
+        return nullptr;
     }
 
     uint32_t width = 0;
@@ -70,8 +70,7 @@ _kernel_oserror *jpeg_plotscaled(int32_t handle,
 
     uint32_t xobj_id = 0;
     err = pdf_register_image(jpeg, length, width, height,
-                             info_flags & 1u, &xobj_id,
-                             ps_job_ws, ps_ws);
+                             info_flags & 1u, &xobj_id, *ps_job_ws, psWS);
     if (err) {
         return err;
     }
@@ -97,31 +96,31 @@ _kernel_oserror *jpeg_plotscaled(int32_t handle,
     int32_t draw_x = x;
     int32_t draw_y = y;
 
-    if ((err = output_immstring("q\n", ps_ws)) != nullptr)
+    if ((err = output_immstring("q\n", psWS)) != nullptr)
         return err;
-    if ((err = output_numberspace(draw_w, ps_ws)) != nullptr)
+    if ((err = output_numberspace(draw_w, psWS)) != nullptr)
         return err;
-    if ((err = output_numberspace(0, ps_ws)) != nullptr)
+    if ((err = output_numberspace(0, psWS)) != nullptr)
         return err;
-    if ((err = output_numberspace(0, ps_ws)) != nullptr)
+    if ((err = output_numberspace(0, psWS)) != nullptr)
         return err;
-    if ((err = output_numberspace(draw_h, ps_ws)) != nullptr)
+    if ((err = output_numberspace(draw_h, psWS)) != nullptr)
         return err;
-    if ((err = output_numberspace(draw_x, ps_ws)) != nullptr)
+    if ((err = output_numberspace(draw_x, psWS)) != nullptr)
         return err;
-    if ((err = output_numberspace(draw_y, ps_ws)) != nullptr)
+    if ((err = output_numberspace(draw_y, psWS)) != nullptr)
         return err;
-    if ((err = output_immstring("cm\n", ps_ws)) != nullptr)
-        return err;
-
-    if ((err = output_immstring("/Im", ps_ws)) != nullptr)
-        return err;
-    if ((err = output_number((int32_t)xobj_id, ps_ws)) != nullptr)
-        return err;
-    if ((err = output_immstring(" Do\nQ\n", ps_ws)) != nullptr)
+    if ((err = output_immstring("cm\n", psWS)) != nullptr)
         return err;
 
-    return NULL;
+    if ((err = output_immstring("/Im", psWS)) != nullptr)
+        return err;
+    if ((err = output_number((int32_t)xobj_id, psWS)) != nullptr)
+        return err;
+    if ((err = output_immstring(" Do\nQ\n", psWS)) != nullptr)
+        return err;
+
+    return nullptr;
 }
 
 _kernel_oserror *jpeg_plottransformed(int32_t handle,
@@ -129,14 +128,14 @@ _kernel_oserror *jpeg_plottransformed(int32_t handle,
                                      uint32_t flags,
                                      const int32_t *matrix_or_coords,
                                      uint32_t length,
-                                     CoreWS *core_ws) {
-    CoreJobWS *core_job_ws = core_ws->currentws;
-    JobWS *ps_job_ws = (JobWS *)core_job_ws;
-    PDriverWS *ps_ws = (PDriverWS *)core_ws;
-    _kernel_oserror *err = NULL;
+                                     CoreWS& ws) {
+    CoreJobWS *core_job_ws = ws.currentws;
+    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    PDriverWS& psWS = *(PDriverWS *)&ws;
+    _kernel_oserror *err = nullptr;
 
-    if (core_ws->counting_pass != 0u) {
-        return NULL;
+    if (ws.counting_pass != 0u) {
+        return nullptr;
     }
 
     uint32_t width = 0;
@@ -151,13 +150,12 @@ _kernel_oserror *jpeg_plottransformed(int32_t handle,
 
     uint32_t xobj_id = 0;
     err = pdf_register_image(jpeg, length, width, height,
-                             info_flags & 1u, &xobj_id,
-                             ps_job_ws, ps_ws);
+                             info_flags & 1u, &xobj_id, *ps_job_ws, psWS);
     if (err) {
         return err;
     }
 
-    err = output_immstring("q\n", ps_ws);
+    err = output_immstring("q\n", psWS);
     if (err) {
         return err;
     }
@@ -178,33 +176,33 @@ _kernel_oserror *jpeg_plottransformed(int32_t handle,
         int32_t e = x0;
         int32_t f = y0;
 
-        if ((err = jpeg_output_fixed24_8_space(handle, ps_ws, a)) != nullptr)
+        if ((err = jpeg_output_fixed24_8_space(handle, psWS, a)) != nullptr)
             return err;
-        if ((err = jpeg_output_fixed24_8_space(handle, ps_ws, b)) != nullptr)
+        if ((err = jpeg_output_fixed24_8_space(handle, psWS, b)) != nullptr)
             return err;
-        if ((err = jpeg_output_fixed24_8_space(handle, ps_ws, c)) != nullptr)
+        if ((err = jpeg_output_fixed24_8_space(handle, psWS, c)) != nullptr)
             return err;
-        if ((err = jpeg_output_fixed24_8_space(handle, ps_ws, d)) != nullptr)
+        if ((err = jpeg_output_fixed24_8_space(handle, psWS, d)) != nullptr)
             return err;
-        if ((err = jpeg_output_fixed24_8_space(handle, ps_ws, e)) != nullptr)
+        if ((err = jpeg_output_fixed24_8_space(handle, psWS, e)) != nullptr)
             return err;
-        if ((err = jpeg_output_fixed24_8_space(handle, ps_ws, f)) != nullptr)
+        if ((err = jpeg_output_fixed24_8_space(handle, psWS, f)) != nullptr)
             return err;
     } else {
         const int32_t *p = matrix_or_coords;
-        if ((err = jpeg_output_fixed16_16_space(handle, ps_ws, p[0])) != nullptr)
+        if ((err = jpeg_output_fixed16_16_space(handle, psWS, p[0])) != nullptr)
             return err;
-        if ((err = jpeg_output_fixed16_16_space(handle, ps_ws, p[1])) != nullptr)
+        if ((err = jpeg_output_fixed16_16_space(handle, psWS, p[1])) != nullptr)
             return err;
-        if ((err = jpeg_output_fixed16_16_space(handle, ps_ws, p[2])) != nullptr)
+        if ((err = jpeg_output_fixed16_16_space(handle, psWS, p[2])) != nullptr)
             return err;
-        if ((err = jpeg_output_fixed16_16_space(handle, ps_ws, p[3])) != nullptr)
+        if ((err = jpeg_output_fixed16_16_space(handle, psWS, p[3])) != nullptr)
             return err;
-        if ((err = jpeg_output_fixed24_8_space(handle, ps_ws, p[4])) != nullptr)
+        if ((err = jpeg_output_fixed24_8_space(handle, psWS, p[4])) != nullptr)
             return err;
-        if ((err = jpeg_output_fixed24_8_space(handle, ps_ws, p[5])) != nullptr)
+        if ((err = jpeg_output_fixed24_8_space(handle, psWS, p[5])) != nullptr)
             return err;
-        if ((err = output_immstring("cm\n", ps_ws)) != nullptr)
+        if ((err = output_immstring("cm\n", psWS)) != nullptr)
             return err;
 
         uint32_t xdpi_scale = xdpi;
@@ -216,43 +214,43 @@ _kernel_oserror *jpeg_plottransformed(int32_t handle,
             ydpi_scale = 180u;
         }
 
-        if ((err = jpeg_output_realspace(handle, ps_ws, 180, (int32_t)xdpi_scale)) != nullptr)
+        if ((err = jpeg_output_realspace(handle, psWS, 180, (int32_t)xdpi_scale)) != nullptr)
             return err;
-        if ((err = output_numberspace(0, ps_ws)) != nullptr)
+        if ((err = output_numberspace(0, psWS)) != nullptr)
             return err;
-        if ((err = output_numberspace(0, ps_ws)) != nullptr)
+        if ((err = output_numberspace(0, psWS)) != nullptr)
             return err;
-        if ((err = jpeg_output_realspace(handle, ps_ws, 180, (int32_t)ydpi_scale)) != nullptr)
+        if ((err = jpeg_output_realspace(handle, psWS, 180, (int32_t)ydpi_scale)) != nullptr)
             return err;
-        if ((err = output_numberspace(0, ps_ws)) != nullptr)
+        if ((err = output_numberspace(0, psWS)) != nullptr)
             return err;
-        if ((err = output_numberspace(0, ps_ws)) != nullptr)
+        if ((err = output_numberspace(0, psWS)) != nullptr)
             return err;
-        if ((err = output_immstring("cm\n", ps_ws)) != nullptr)
+        if ((err = output_immstring("cm\n", psWS)) != nullptr)
             return err;
 
-        if ((err = output_numberspace((int32_t)width, ps_ws)) != nullptr)
+        if ((err = output_numberspace((int32_t)width, psWS)) != nullptr)
             return err;
-        if ((err = output_numberspace(0, ps_ws)) != nullptr)
+        if ((err = output_numberspace(0, psWS)) != nullptr)
             return err;
-        if ((err = output_numberspace(0, ps_ws)) != nullptr)
+        if ((err = output_numberspace(0, psWS)) != nullptr)
             return err;
-        if ((err = output_numberspace((int32_t)height, ps_ws)) != nullptr)
+        if ((err = output_numberspace((int32_t)height, psWS)) != nullptr)
             return err;
-        if ((err = output_numberspace(0, ps_ws)) != nullptr)
+        if ((err = output_numberspace(0, psWS)) != nullptr)
             return err;
-        if ((err = output_numberspace(0, ps_ws)) != nullptr)
+        if ((err = output_numberspace(0, psWS)) != nullptr)
             return err;
     }
 
-    if ((err = output_immstring("cm\n", ps_ws)) != nullptr)
+    if ((err = output_immstring("cm\n", psWS)) != nullptr)
         return err;
-    if ((err = output_immstring("/Im", ps_ws)) != nullptr)
+    if ((err = output_immstring("/Im", psWS)) != nullptr)
         return err;
-    if ((err = output_number((int32_t)xobj_id, ps_ws)) != nullptr)
+    if ((err = output_number((int32_t)xobj_id, psWS)) != nullptr)
         return err;
-    if ((err = output_immstring(" Do\nQ\n", ps_ws)) != nullptr)
+    if ((err = output_immstring(" Do\nQ\n", psWS)) != nullptr)
         return err;
 
-    return NULL;
+    return nullptr;
 }

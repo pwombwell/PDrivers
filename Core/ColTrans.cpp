@@ -13,17 +13,17 @@
 
 
 /* Printer-specific helpers. */
-extern uint8_t colour_rgbtopixval(CoreWS *core_ws,
-                                  uint32_t bbGGRR00);
-extern void colour_rgbtopixvalwide(CoreWS *core_ws,
-                                   uint32_t bbGGRR00,
+extern uint8_t colour_rgbtopixval(uint32_t bbGGRR00,
+                                  CoreWS& ws);
+extern void colour_rgbtopixvalwide(uint32_t bbGGRR00,
                                    uint32_t *value_out,
-                                   uint32_t *bytes_out);
+                                   uint32_t *bytes_out,
+                                   CoreWS& ws);
 extern _kernel_oserror *jpeg_ctrans_handle(void);
-extern _kernel_oserror *vdu5_flush(CoreWS *core_ws);
-extern _kernel_oserror *font_absbg(uint32_t bbGGRR00, CoreWS *core_ws);
-extern _kernel_oserror *font_absfg(uint32_t bbGGRR00, CoreWS *core_ws);
-extern _kernel_oserror *font_coloffset(int32_t offset, CoreWS *core_ws);
+extern _kernel_oserror *vdu5_flush(CoreWS& ws);
+extern _kernel_oserror *font_absbg(uint32_t bbGGRR00, CoreWS& ws);
+extern _kernel_oserror *font_absfg(uint32_t bbGGRR00, CoreWS& ws);
+extern _kernel_oserror *font_coloffset(int32_t offset, CoreWS& ws);
 
 
 extern _kernel_oserror *XColourTrans_GenerateTableGetSize(const _kernel_swi_regs& regs, size_t& size);
@@ -37,7 +37,7 @@ extern const uint32_t paletteV_Complete;
 extern const uint32_t SpriteReason_ReadSpriteSize;
 
 #if VectorErrors
-extern const _kernel_oserror ErrorBlock_PrintCantUnkColV;
+MAKE_INTERNAT_ERROR_BLOCK(PrintCantUnkColV);
 #endif
 
 #define ARRAY_SIZE(a) (sizeof(a) / sizeof((a)[0]))
@@ -82,24 +82,24 @@ enum {
 };
 
 typedef struct ColTransContext {
-    CoreWS *core_ws;
-    CoreJobWS *core_job_ws;
+    CoreWS& ws;
+    CoreJobWS& jobWS;
     int32_t handle;
 } ColTransContext;
 
 
-static _kernel_oserror *coltrans_return(ColTransContext *ctx, _kernel_oserror *err) {
-    _kernel_oserror *escape_err = disableandcheckescapes(ctx->core_ws);
+static _kernel_oserror *coltrans_return(ColTransContext& ctx, _kernel_oserror *err) {
+    _kernel_oserror *escape_err = disableandcheckescapes(ctx.ws);
     if (escape_err) {
         err = escape_err;
     }
     if (err) {
-        err = makepersistenterror(ctx->core_ws, err);
+        err = makepersistenterror(ctx.ws, err);
     }
     return err;
 }
 
-static _kernel_oserror *intcolour_passon(ColTransContext *ctx,
+static _kernel_oserror *intcolour_passon(ColTransContext& ctx,
                                         _kernel_swi_regs& regs,
                                         int *pass_on,
                                         int *return_handled) {
@@ -109,16 +109,16 @@ static _kernel_oserror *intcolour_passon(ColTransContext *ctx,
         *return_handled = 1;
     }
 
-    _kernel_oserror *err = disableandcheckescapes(ctx->core_ws);
+    _kernel_oserror *err = disableandcheckescapes(ctx.ws);
     if (err) {
-        err = makepersistenterror(ctx->core_ws, err);
+        err = makepersistenterror(ctx.ws, err);
         return err;
     }
 
     if (pass_on) {
         *pass_on = 1;
     }
-    return NULL;
+    return nullptr;
 }
 
 #if Medusa
@@ -223,12 +223,12 @@ static _kernel_oserror *intcolour_16or32(uintptr_t spriteOrMode,
 }
 #endif
 
-static _kernel_oserror *intcolour_table_generate(ColTransContext *ctx,
+static _kernel_oserror *intcolour_table_generate(ColTransContext& ctx,
                                                 _kernel_swi_regs& regs,
                                                 int *pass_on,
                                                 int *return_handled);
 
-static _kernel_oserror *intcolour_selecttable(ColTransContext *ctx,
+static _kernel_oserror *intcolour_selecttable(ColTransContext& ctx,
                                              _kernel_swi_regs& regs,
                                              int *pass_on,
                                              int *return_handled)
@@ -241,7 +241,7 @@ static _kernel_oserror *intcolour_selecttable(ColTransContext *ctx,
     uint32_t effectiveR5 = isSpriteAreaPtr(regs.r[0]) ? regs.r[5] : 0;
 
     // store the R5 flags value (zapped to 0 as appropriate)    
-    ctx->core_ws->ctrans_selgentab_R5 = effectiveR5;
+    ctx.ws.ctrans_selgentab_R5 = effectiveR5;
 
 #if Medusa
     
@@ -251,7 +251,7 @@ static _kernel_oserror *intcolour_selecttable(ColTransContext *ctx,
         return err;
 
     if (is_16_or_32) {
-        if (ctx->core_ws->jpeg_ctransflag == 0u) {
+        if (ctx.ws.jpeg_ctransflag == 0u) {
             return intcolour_passon(ctx, regs, pass_on, return_handled);
         }
     }
@@ -261,7 +261,7 @@ static _kernel_oserror *intcolour_selecttable(ColTransContext *ctx,
     return intcolour_table_generate(ctx, regs, pass_on, return_handled);
 }
 
-static _kernel_oserror *intcolour_generatetable(ColTransContext *ctx,
+static _kernel_oserror *intcolour_generatetable(ColTransContext& ctx,
                                                _kernel_swi_regs& regs,
                                                int *pass_on,
                                                int *return_handled) {
@@ -270,7 +270,7 @@ static _kernel_oserror *intcolour_generatetable(ColTransContext *ctx,
         return intcolour_passon(ctx, regs, pass_on, return_handled);
     }
 
-    ctx->core_ws->ctrans_selgentab_R5 = regs.r[5];
+    ctx.ws.ctrans_selgentab_R5 = regs.r[5];
 
 #if Medusa
     // Is source mode 16 or 32bpp?
@@ -280,7 +280,7 @@ static _kernel_oserror *intcolour_generatetable(ColTransContext *ctx,
         return err;
 
     if (is16or32) {
-        if (ctx->core_ws->jpeg_ctransflag == 0)
+        if (ctx.ws.jpeg_ctransflag == 0)
             return intcolour_passon(ctx, regs, pass_on, return_handled);
     }
 #endif
@@ -288,7 +288,7 @@ static _kernel_oserror *intcolour_generatetable(ColTransContext *ctx,
     return intcolour_table_generate(ctx, regs, pass_on, return_handled);
 }
 
-static _kernel_oserror *intcolour_table_generate(ColTransContext *ctx,
+static _kernel_oserror *intcolour_table_generate(ColTransContext& ctx,
                                                 _kernel_swi_regs &regs,
                                                 int *pass_on,
                                                 int *return_handled) {
@@ -296,10 +296,10 @@ static _kernel_oserror *intcolour_table_generate(ColTransContext *ctx,
     (void)return_handled;
 
     uint32_t callerR4 = regs.r[4];
-    uint32_t callerR5 = regs.r[5]; // can probably bin ctx->core_ws->ctrans_selgentab_R5
+    uint32_t callerR5 = regs.r[5]; // can probably bin ctx.ws.ctrans_selgentab_R5
 
     // check for jpeg request
-    if (ctx->core_ws->jpeg_ctransflag != 0u) {
+    if (ctx.ws.jpeg_ctransflag != 0u) {
         // != 0 if jpeg
         if (regs.r[4] == 0u) { // is it asking for buffer size?
             // size of 32k table descriptor block
@@ -316,7 +316,7 @@ static _kernel_oserror *intcolour_table_generate(ColTransContext *ctx,
     _kernel_oserror *err;
 
     // Allow ColourTrans calls.. preserving the old state of the flags word
-    AutoPassthrough autoPT(*ctx->core_ws, Passthrough_ColTrans);
+    AutoPassthrough autoPT(ctx.ws, Passthrough_ColTrans);
 
     uint8_t *out_table = (uint8_t *)(uintptr_t)regs.r[4];   // Return buffer to be filled
     void *temp_table = nullptr;                             // No temporary store allocated yet
@@ -336,7 +336,7 @@ static _kernel_oserror *intcolour_table_generate(ColTransContext *ctx,
     }
 
     if (!err) {
-        uint32_t effective_r5 = ctx->core_ws->ctrans_selgentab_R5;
+        uint32_t effective_r5 = ctx.ws.ctrans_selgentab_R5;
         const uint32_t wide_bit = 0x10u;
         uint32_t total_bytes = 0;
         uint32_t entries = temp_table_bytes >> 2;
@@ -348,8 +348,7 @@ static _kernel_oserror *intcolour_table_generate(ColTransContext *ctx,
                 uint32_t value = 0;
                 uint32_t bytes = 0;
 
-                colour_rgbtopixvalwide(ctx->core_ws, rgb,
-                                       &value, &bytes);
+                colour_rgbtopixvalwide(rgb, &value, &bytes, ctx.ws);
                 if (out_table) {
                     size_t offset = (size_t)index * bytes;
                     if (bytes == 1u) {
@@ -363,7 +362,7 @@ static _kernel_oserror *intcolour_table_generate(ColTransContext *ctx,
                 }
                 total_bytes += bytes;
             } else {
-                uint8_t value = colour_rgbtopixval(ctx->core_ws, rgb);
+                uint8_t value = colour_rgbtopixval(rgb, ctx.ws);
                 if (out_table) {
                     out_table[index] = value;
                 }
@@ -425,11 +424,11 @@ uint32_t intcolour_readpalette(uint32_t pixval, uint32_t entries) {
     return firstFlash;
 }
 
-static _kernel_oserror *intcolour_setgcol(ColTransContext *ctx,
+static _kernel_oserror *intcolour_setgcol(ColTransContext& ctx,
                                          _kernel_swi_regs& regs,
                                          int *pass_on,
                                          int *return_handled) {
-    _kernel_oserror *err = vdu5_flush(ctx->core_ws);
+    _kernel_oserror *err = vdu5_flush(ctx.ws);
     if (err) {
         return err;
     }
@@ -438,17 +437,17 @@ static _kernel_oserror *intcolour_setgcol(ColTransContext *ctx,
     uint32_t rgb = original_r0 & ~0xFFu;
 
     if (regs.r[3] & 0x80u) {
-        ctx->core_job_ws->screenVars.bgmode = (int32_t)regs.r[4];
-        ctx->core_job_ws->screenVars.bgrgb = (int32_t)rgb;
-        uint32_t gcol = (uint32_t)ctx->core_job_ws->screenVars.bggcol;
+        ctx.jobWS.screenVars.bgmode = (int32_t)regs.r[4];
+        ctx.jobWS.screenVars.bgrgb = (int32_t)rgb;
+        uint32_t gcol = (uint32_t)ctx.jobWS.screenVars.bggcol;
         gcol = (gcol & 0x00FFFFFFu) | 0x80000000u;
-        ctx->core_job_ws->screenVars.bggcol = (int32_t)gcol;
+        ctx.jobWS.screenVars.bggcol = (int32_t)gcol;
     } else {
-        ctx->core_job_ws->screenVars.fgmode = (int32_t)regs.r[4];
-        ctx->core_job_ws->screenVars.fgrgb = (int32_t)rgb;
-        uint32_t gcol = (uint32_t)ctx->core_job_ws->screenVars.fggcol;
+        ctx.jobWS.screenVars.fgmode = (int32_t)regs.r[4];
+        ctx.jobWS.screenVars.fgrgb = (int32_t)rgb;
+        uint32_t gcol = (uint32_t)ctx.jobWS.screenVars.fggcol;
         gcol = (gcol & 0x00FFFFFFu) | 0x80000000u;
-        ctx->core_job_ws->screenVars.fggcol = (int32_t)gcol;
+        ctx.jobWS.screenVars.fggcol = (int32_t)gcol;
     }
 
     regs.r[8] = ColourTrans_ReturnGCOL;
@@ -478,18 +477,18 @@ static uint32_t intcolour_opposite(uint32_t bbGGRR00) {
     return bbGGRR00;
 }
 
-static _kernel_oserror *intcolour_retcn(ColTransContext *ctx,
+static _kernel_oserror *intcolour_retcn(ColTransContext& ctx,
                                        _kernel_swi_regs& regs,
                                        int *pass_on,
                                        int *return_handled) {
     (void)pass_on;
     (void)return_handled;
 
-    regs.r[0] = (uint32_t)colour_rgbtopixval(ctx->core_ws, regs.r[0]);
-    return NULL;
+    regs.r[0] = (uint32_t)colour_rgbtopixval(regs.r[0], ctx.ws);
+    return nullptr;
 }
 
-static _kernel_oserror *intcolour_retmodecn(ColTransContext *ctx,
+static _kernel_oserror *intcolour_retmodecn(ColTransContext& ctx,
                                            _kernel_swi_regs& regs,
                                            int *pass_on,
                                            int *return_handled) {
@@ -499,11 +498,11 @@ static _kernel_oserror *intcolour_retmodecn(ColTransContext *ctx,
     return intcolour_retcn(ctx, regs, pass_on, return_handled);
 }
 
-static _kernel_oserror *intcolour_setopgcol(ColTransContext *ctx,
+static _kernel_oserror *intcolour_setopgcol(ColTransContext& ctx,
                                            _kernel_swi_regs& regs,
                                            int *pass_on,
                                            int *return_handled) {
-    _kernel_oserror *err = vdu5_flush(ctx->core_ws);
+    _kernel_oserror *err = vdu5_flush(ctx.ws);
     if (err) {
         return err;
     }
@@ -513,17 +512,17 @@ static _kernel_oserror *intcolour_setopgcol(ColTransContext *ctx,
     rgb = intcolour_opposite(rgb);
 
     if (regs.r[3] & 0x80u) {
-        ctx->core_job_ws->screenVars.bgmode = (int32_t)regs.r[4];
-        ctx->core_job_ws->screenVars.bgrgb = (int32_t)rgb;
-        uint32_t gcol = (uint32_t)ctx->core_job_ws->screenVars.bggcol;
+        ctx.jobWS.screenVars.bgmode = (int32_t)regs.r[4];
+        ctx.jobWS.screenVars.bgrgb = (int32_t)rgb;
+        uint32_t gcol = (uint32_t)ctx.jobWS.screenVars.bggcol;
         gcol = (gcol & 0x00FFFFFFu) | 0x80000000u;
-        ctx->core_job_ws->screenVars.bggcol = (int32_t)gcol;
+        ctx.jobWS.screenVars.bggcol = (int32_t)gcol;
     } else {
-        ctx->core_job_ws->screenVars.fgmode = (int32_t)regs.r[4];
-        ctx->core_job_ws->screenVars.fgrgb = (int32_t)rgb;
-        uint32_t gcol = (uint32_t)ctx->core_job_ws->screenVars.fggcol;
+        ctx.jobWS.screenVars.fgmode = (int32_t)regs.r[4];
+        ctx.jobWS.screenVars.fgrgb = (int32_t)rgb;
+        uint32_t gcol = (uint32_t)ctx.jobWS.screenVars.fggcol;
         gcol = (gcol & 0x00FFFFFFu) | 0x80000000u;
-        ctx->core_job_ws->screenVars.fggcol = (int32_t)gcol;
+        ctx.jobWS.screenVars.fggcol = (int32_t)gcol;
     }
 
     regs.r[8] = ColourTrans_ReturnOppGCOL;
@@ -531,7 +530,7 @@ static _kernel_oserror *intcolour_setopgcol(ColTransContext *ctx,
     return intcolour_passon(ctx, regs, pass_on, return_handled);
 }
 
-static _kernel_oserror *intcolour_retoppcn(ColTransContext *ctx,
+static _kernel_oserror *intcolour_retoppcn(ColTransContext& ctx,
                                           _kernel_swi_regs& regs,
                                           int *pass_on,
                                           int *return_handled) {
@@ -539,11 +538,11 @@ static _kernel_oserror *intcolour_retoppcn(ColTransContext *ctx,
     (void)return_handled;
 
     uint32_t rgb = intcolour_opposite(regs.r[0]);
-    regs.r[0] = (uint32_t)colour_rgbtopixval(ctx->core_ws, rgb);
-    return NULL;
+    regs.r[0] = (uint32_t)colour_rgbtopixval(rgb, ctx.ws);
+    return nullptr;
 }
 
-static _kernel_oserror *intcolour_retmodeoppcn(ColTransContext *ctx,
+static _kernel_oserror *intcolour_retmodeoppcn(ColTransContext& ctx,
                                               _kernel_swi_regs& regs,
                                               int *pass_on,
                                               int *return_handled) {
@@ -553,7 +552,7 @@ static _kernel_oserror *intcolour_retmodeoppcn(ColTransContext *ctx,
     return intcolour_retoppcn(ctx, regs, pass_on, return_handled);
 }
 
-static _kernel_oserror *intcolour_setfontcols(ColTransContext *ctx,
+static _kernel_oserror *intcolour_setfontcols(ColTransContext& ctx,
                                              _kernel_swi_regs& regs,
                                              int *pass_on,
                                              int *return_handled) {
@@ -564,7 +563,7 @@ static _kernel_oserror *intcolour_setfontcols(ColTransContext *ctx,
      * The ColourV handler runs in SVC in 32-bit builds, so we don't mirror
      * that mode-switching trick in C.
      */
-    _kernel_oserror *err = vdu5_flush(ctx->core_ws);
+    _kernel_oserror *err = vdu5_flush(ctx.ws);
     if (err) {
         return err;
     }
@@ -578,28 +577,28 @@ static _kernel_oserror *intcolour_setfontcols(ColTransContext *ctx,
     // it used to only check for handles of zero - just like the manuals document.
     FontHandle font_handle = (FontHandle)regs.r[0];
     if ((int32_t)font_handle <= 0) {
-        if ((err = XFont_CurrentFont(font_handle, bg, fg, offset)) != NULL)
+        if ((err = XFont_CurrentFont(font_handle, bg, fg, offset)) != nullptr)
             return err;
     }
 
-    if ((err = XFont_SetFont(font_handle)) != NULL)
+    if ((err = XFont_SetFont(font_handle)) != nullptr)
         return err;
 
     regs.r[0] = 0; // Further calls should not change the handle
 #endif
 
-    err = font_absbg(bg, ctx->core_ws);
+    err = font_absbg(bg, ctx.ws);
     if (err) {
         return err;
     }
 
-    err = font_absfg(fg, ctx->core_ws);
+    err = font_absfg(fg, ctx.ws);
     if (err) {
         return err;
     }
 
-    ctx->core_job_ws->fontcoloffset = offset;
-    err = font_coloffset((int32_t)offset, ctx->core_ws);
+    ctx.jobWS.fontcoloffset = offset;
+    err = font_coloffset((int32_t)offset, ctx.ws);
     if (err) {
         return err;
     }
@@ -618,10 +617,10 @@ static _kernel_oserror *intcolour_setfontcols(ColTransContext *ctx,
     }
 #endif
 
-    return NULL;
+    return nullptr;
 }
 
-typedef _kernel_oserror *(*ColTransHandler)(ColTransContext *, _kernel_swi_regs&,
+typedef _kernel_oserror *(*ColTransHandler)(ColTransContext&, _kernel_swi_regs&,
                                            int *pass_on, int *return_handled);
 
 static const ColTransHandler intcolour_table[] = {
@@ -637,11 +636,11 @@ static const ColTransHandler intcolour_table[] = {
     intcolour_retoppcn,      /* ReturnOppColourNumber */
     intcolour_passon,        /* ReturnOppGCOLForMode */
     intcolour_retmodeoppcn,  /* ReturnOppColourNumberForMode */
-    NULL,                    /* GCOLToColourNumber */
-    NULL,                    /* ColourNumberToGCOL */
+    nullptr,                    /* GCOLToColourNumber */
+    nullptr,                    /* ColourNumberToGCOL */
     intcolour_passon,        /* ReturnFontColours */
     intcolour_setfontcols,   /* SetFontColours */
-    NULL,                    /* InvalidateCache */
+    nullptr,                    /* InvalidateCache */
     intcolour_passon,        /* SetCalibration */
     intcolour_passon,        /* ReadCalibration */
     intcolour_passon,        /* ConvertDeviceColour */
@@ -656,17 +655,17 @@ static const ColTransHandler intcolour_table[] = {
     intcolour_passon,        /* ReadPalette */
     intcolour_passon,        /* SetPalette */
     intcolour_passon,        /* SetColour */
-    NULL,                    /* MiscOp */
+    nullptr,                    /* MiscOp */
     intcolour_passon,        /* WriteLoadingsToFile */
-    NULL,                    /* SetTextColour */
-    NULL,                    /* SetOppTextColour */
+    nullptr,                    /* SetTextColour */
+    nullptr,                    /* SetOppTextColour */
     intcolour_generatetable  /* GenerateTable */
 };
 
 /*
  * The ColourV interception routine.
  */
-_kernel_oserror *interceptcolour(CoreWS *core_ws,
+_kernel_oserror *interceptcolour(CoreWS *ws,
                                 int* r,
                                 int *pass_on) {
     if (pass_on) {
@@ -676,44 +675,49 @@ _kernel_oserror *interceptcolour(CoreWS *core_ws,
     _kernel_swi_regs& regs = (_kernel_swi_regs&)r;
 
     /* Is this a ColourTrans call we're not interested in? */
-    if ((core_ws->passthrough & Passthrough_ColTrans) != 0u) {
+    if ((ws->passthrough & Passthrough_ColTrans) != 0u) {
         if (pass_on) {
             *pass_on = 1;
         }
-        return NULL;
+        return nullptr;
     }
 
     /* Pass on if it is a counting pass. */
-    if (core_ws->counting_pass != 0u) {
+    if (ws->counting_pass != 0u) {
         if (pass_on) {
             *pass_on = 1;
         }
-        return NULL;
+        return nullptr;
     }
 
     if (regs.r[8] < ARRAY_SIZE(intcolour_table)) {
-        if (intcolour_table[regs.r[8]] == NULL) {
+        if (intcolour_table[regs.r[8]] == nullptr) {
             if (pass_on) {
                 *pass_on = 1;
             }
-            return NULL;
+            return nullptr;
         }
     }
 
-    ColTransContext ctx;
-    ctx.core_ws = core_ws;
-    ctx.handle = (int32_t)core_ws->currenthandle;
-    ctx.core_job_ws = core_ws->currentws;
+    CoreJobWS *job_ws = ws->currentws;
+    if (job_ws == nullptr) {
+        if (pass_on) {
+            *pass_on = 1;
+        }
+        return nullptr;
+    }
 
-    _kernel_oserror *err = checkpersistenterror(ctx.core_ws);
+    ColTransContext ctx = { *ws, *job_ws, (int32_t)ws->currenthandle };
+
+    _kernel_oserror *err = checkpersistenterror(ctx.ws);
     if (err) {
         regs.r[0] = (uint32_t)(uintptr_t)err;
         return err;
     }
 
-    err = enableescapes(ctx.core_ws);
+    err = enableescapes(ctx.ws);
     if (err) {
-        err = coltrans_return(&ctx, err);
+        err = coltrans_return(ctx, err);
         if (err) {
             regs.r[0] = (uint32_t)(uintptr_t)err;
         }
@@ -722,14 +726,14 @@ _kernel_oserror *interceptcolour(CoreWS *core_ws,
 
     if (regs.r[8] >= ARRAY_SIZE(intcolour_table)) {
 #if VectorErrors
-        err = LookupSingle(core_ws, &ErrorBlock_PrintCantUnkColV);
-        err = coltrans_return(&ctx, err);
+        err = LookupSingle(ws, &ErrorBlock_PrintCantUnkColV);
+        err = coltrans_return(ctx, err);
         if (err) {
             regs.r[0] = (uint32_t)(uintptr_t)err;
         }
         return err;
 #else
-        err = coltrans_return(&ctx, NULL);
+        err = coltrans_return(ctx, nullptr);
         if (err) {
             regs.r[0] = (uint32_t)(uintptr_t)err;
         }
@@ -739,7 +743,7 @@ _kernel_oserror *interceptcolour(CoreWS *core_ws,
 
     int return_handled = 0;
     ColTransHandler handler = intcolour_table[regs.r[8]];
-    err = handler(&ctx, regs, pass_on, &return_handled);
+    err = handler(ctx, regs, pass_on, &return_handled);
 
     if (return_handled) {
         if (err) {
@@ -748,7 +752,7 @@ _kernel_oserror *interceptcolour(CoreWS *core_ws,
         return err;
     }
 
-    err = coltrans_return(&ctx, err);
+    err = coltrans_return(ctx, err);
     if (err) {
         regs.r[0] = (uint32_t)(uintptr_t)err;
     }

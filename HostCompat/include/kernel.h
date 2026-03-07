@@ -1,6 +1,10 @@
 #ifndef HOSTCOMPAT_KERNEL_H
 #define HOSTCOMPAT_KERNEL_H
 
+#ifndef __kernel_h
+#define __kernel_h
+#endif
+
 #include <stdint.h>
 
 typedef struct _kernel_oserror {

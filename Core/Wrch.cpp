@@ -14,33 +14,35 @@
 #include "Vdu5.h"
 #include "Workspace.h"
 
+#include "RLib/Error.h"
+
 #define ARRAY_SIZE(a) (sizeof(a) / sizeof((a)[0]))
 
 /* Vector number from Hdr/WrchV. */
 extern const uint32_t WrchV;
 
 /* Error blocks from assembly. */
-extern const _kernel_oserror ErrorBlock_PrintCantPrinterVDU;
-extern const _kernel_oserror ErrorBlock_PrintCantVDU4;
-extern const _kernel_oserror ErrorBlock_PrintCantModeChange;
-extern const _kernel_oserror ErrorBlock_PrintCantThisVDU23;
-extern const _kernel_oserror ErrorBlock_PrintCantHorizFill;
-extern const _kernel_oserror ErrorBlock_PrintCantFloodFill;
-extern const _kernel_oserror ErrorBlock_PrintCantCopyMove;
-extern const _kernel_oserror ErrorBlock_PrintCantUndefPlot;
+MAKE_INTERNAT_ERROR_BLOCK(PrintCantPrinterVDU, "NoVDU");
+MAKE_INTERNAT_ERROR_BLOCK(PrintCantVDU4, "NoVDU4");
+MAKE_INTERNAT_ERROR_BLOCK(PrintCantModeChange, "NoModCh");
+MAKE_INTERNAT_ERROR_BLOCK(PrintCantThisVDU23, "NoVDU23");
+MAKE_INTERNAT_ERROR_BLOCK(PrintCantHorizFill, "NoHFill");
+MAKE_INTERNAT_ERROR_BLOCK(PrintCantFloodFill, "NoFFill");
+MAKE_INTERNAT_ERROR_BLOCK(PrintCantCopyMove, "NoBlkOp");
+MAKE_INTERNAT_ERROR_BLOCK(PrintCantUndefPlot, "NoUPlot");
 #if !DoFontSpriteVdu
-extern const _kernel_oserror ErrorBlock_PrintCantFontSpriteVDU;
+MAKE_INTERNAT_ERROR_BLOCK(PrintCantFontSpriteVDU, "NoFSVDU");
 #endif
 #if DoFontSpriteVdu
-extern const _kernel_oserror ErrorBlock_FontTooLong;
-extern const _kernel_oserror ErrorBlock_PrintNoCurrentSprite;
+DECLARE_INTERNAT_ERROR_BLOCK(FontTooLong);
+DECLARE_INTERNAT_ERROR_BLOCK(PrintNoCurrentSprite);
 #endif
 
 /* Helpers from other core modules. */
-extern void broadcast_vdu5_changed(CoreWS *core_ws, uint32_t code);
+extern void broadcast_vdu5_changed(CoreWS& ws, uint32_t code);
 
 typedef struct WrchContext {
-    CoreWS *core_ws;
+    CoreWS& ws;
     CoreJobWS *core_job_ws;
     int32_t handle;
 } WrchContext;
@@ -48,11 +50,11 @@ typedef struct WrchContext {
 typedef _kernel_oserror *(*PlotFn)(int32_t x2, int32_t y2,
                                   int32_t x1, int32_t y1,
                                   int32_t x0, int32_t y0,
-                                  CoreWS *core_ws);
+                                  CoreWS& ws);
 
 typedef struct PlotDispatch {
     PlotFn fn;
-    const _kernel_oserror *err;
+    const ErrorView *err;
 } PlotDispatch;
 
 static int32_t wrch_horizontalcharorg(const CoreJobWS *core_job_ws,
@@ -61,12 +63,12 @@ static int32_t wrch_verticalcharorg(const CoreJobWS *core_job_ws,
                                     uint8_t cursorcontrol);
 
 static _kernel_oserror *wrch_return(WrchContext *ctx, _kernel_oserror *err) {
-    _kernel_oserror *escape_err = disableandcheckescapes(ctx->core_ws);
+    _kernel_oserror *escape_err = disableandcheckescapes(ctx->ws);
     if (escape_err) {
         err = escape_err;
     }
     if (err) {
-        err = makepersistenterror(ctx->core_ws, err);
+        err = makepersistenterror(ctx->ws, err);
     }
     return err;
 }
@@ -143,13 +145,13 @@ static int32_t wrch_verticalcharorg(const CoreJobWS *core_job_ws,
 static _kernel_oserror *wrch_passdownchar(WrchContext *ctx, uint8_t ch) {
     /* In assembler this uses saved vector params. In C, approximate using
      * with passthrough set to avoid recursion. */
-    uint8_t old_passthrough = ctx->core_ws->passthrough;
-    ctx->core_ws->passthrough |= (uint8_t)Passthrough_Wrch;
+    uint8_t old_passthrough = ctx->ws.passthrough;
+    ctx->ws.passthrough |= (uint8_t)Passthrough_Wrch;
 
 
     // FIXME: NYI
 
-    ctx->core_ws->passthrough = old_passthrough;
+    ctx->ws.passthrough = old_passthrough;
     return nullptr; //err;
 }
 
@@ -162,18 +164,18 @@ static _kernel_oserror *wrch_passdownstring(WrchContext *ctx,
             return err;
         }
     }
-    return NULL;
+    return nullptr;
 }
 
 static _kernel_oserror *wrch_passcontrolseq(WrchContext *ctx, uint8_t initial);
 static _kernel_oserror *wrch_controlsequence(WrchContext *ctx, uint8_t initial);
 
 static _kernel_oserror *wrch_noprintercontrol(WrchContext *ctx) {
-    return LookupSingle(ctx->core_ws, &ErrorBlock_PrintCantPrinterVDU);
+    return LookupSingle(ctx->ws, ErrorBlock_PrintCantPrinterVDU);
 }
 
 static _kernel_oserror *wrch_noVDU4chars(WrchContext *ctx) {
-    return LookupSingle(ctx->core_ws, &ErrorBlock_PrintCantVDU4);
+    return LookupSingle(ctx->ws, ErrorBlock_PrintCantVDU4);
 }
 
 static void wrch_enable(CoreJobWS *core_job_ws) {
@@ -210,14 +212,14 @@ static void wrch_lineback(CoreJobWS *core_job_ws) {
 
 static _kernel_oserror *wrch_clearbox(WrchContext *ctx) {
     uint32_t rgb = 0;
-    if (!gcol_lookupbg(0u, &rgb, ctx->core_job_ws)) {
-        return NULL;
+    if (!gcol_lookupbg(0u, &rgb, *ctx->core_job_ws)) {
+        return nullptr;
     }
-    _kernel_oserror *err = colour_setrealrgb(rgb, ctx->core_ws);
+    _kernel_oserror *err = colour_setrealrgb(rgb, ctx->ws);
     if (err) {
         return err;
     }
-    return plot_fillclipbox(ctx->core_ws);
+    return plot_fillclipbox(ctx->ws);
 }
 
 static void wrch_carriagereturn(CoreJobWS *core_job_ws) {
@@ -247,20 +249,20 @@ static void wrch_setgcol(CoreJobWS *core_job_ws, uint8_t colour,
 }
 
 static _kernel_oserror *wrch_nomodechanges(WrchContext *ctx) {
-    return LookupSingle(ctx->core_ws, &ErrorBlock_PrintCantModeChange);
+    return LookupSingle(ctx->ws, ErrorBlock_PrintCantModeChange);
 }
 
 static _kernel_oserror *wrch_cannothandlevdu23(WrchContext *ctx) {
-    return LookupSingle(ctx->core_ws, &ErrorBlock_PrintCantThisVDU23);
+    return LookupSingle(ctx->ws, ErrorBlock_PrintCantThisVDU23);
 }
 
 static _kernel_oserror *wrch_delete(WrchContext *ctx) {
     uint32_t rgb = 0;
-    if (!gcol_lookupbg(0u, &rgb, ctx->core_job_ws)) {
-        return NULL;
+    if (!gcol_lookupbg(0u, &rgb, *ctx->core_job_ws)) {
+        return nullptr;
     }
 
-    _kernel_oserror *err = colour_setrealrgb(rgb, ctx->core_ws);
+    _kernel_oserror *err = colour_setrealrgb(rgb, ctx->ws);
     if (err) {
         return err;
     }
@@ -282,7 +284,7 @@ static _kernel_oserror *wrch_delete(WrchContext *ctx) {
     x -= ctx->core_job_ws->usersoffset[0];
     y -= ctx->core_job_ws->usersoffset[1];
 
-    return vdu5_delete(x, y, ctx->core_ws);
+    return vdu5_delete(x, y, ctx->ws);
 }
 
 static _kernel_oserror *wrch_passcontrolseq(WrchContext *ctx, uint8_t initial) {
@@ -311,11 +313,11 @@ static _kernel_oserror *wrch_setdotpattern(WrchContext *ctx) {
     const uint8_t *queue_end = wrch_queue_end(ctx->core_job_ws);
     memcpy(ctx->core_job_ws->dottedpattern, queue_end - 8,
            sizeof(ctx->core_job_ws->dottedpattern));
-    return NULL;
+    return nullptr;
 }
 
 static _kernel_oserror *wrch_setcursorcontrol(WrchContext *ctx) {
-    _kernel_oserror *err = vdu5_flush(ctx->core_ws);
+    _kernel_oserror *err = vdu5_flush(ctx->ws);
     if (err) {
         return err;
     }
@@ -328,23 +330,23 @@ static _kernel_oserror *wrch_setcursorcontrol(WrchContext *ctx) {
     ctx->core_job_ws->cursorcontrol = cursorcontrol;
 
     adjustvdu5advances(ctx->core_job_ws);
-    return NULL;
+    return nullptr;
 }
 
 static _kernel_oserror *wrch_setfgtint(WrchContext *ctx) {
     uint8_t *queue_end = wrch_queue_end(ctx->core_job_ws);
     ((uint8_t *)&ctx->core_job_ws->screenVars.fggcol)[0] = queue_end[-7];
-    return NULL;
+    return nullptr;
 }
 
 static _kernel_oserror *wrch_setbgtint(WrchContext *ctx) {
     uint8_t *queue_end = wrch_queue_end(ctx->core_job_ws);
     ((uint8_t *)&ctx->core_job_ws->screenVars.bggcol)[0] = queue_end[-7];
-    return NULL;
+    return nullptr;
 }
 
 static _kernel_oserror *wrch_changecharsize(WrchContext *ctx) {
-    _kernel_oserror *err = vdu5_flush(ctx->core_ws);
+    _kernel_oserror *err = vdu5_flush(ctx->ws);
     if (err) {
         return err;
     }
@@ -373,7 +375,7 @@ static _kernel_oserror *wrch_changecharsize(WrchContext *ctx) {
     }
 
     adjustvdu5advances(ctx->core_job_ws);
-    return NULL;
+    return nullptr;
 }
 
 static _kernel_oserror *wrch_vdu23_17(WrchContext *ctx) {
@@ -384,7 +386,7 @@ static _kernel_oserror *wrch_vdu23_17(WrchContext *ctx) {
     case 0:
     case 1:
     case 5:
-        return NULL;
+        return nullptr;
     case 2:
         return wrch_setfgtint(ctx);
     case 3:
@@ -409,7 +411,7 @@ static _kernel_oserror *wrch_vdu23(WrchContext *ctx) {
     uint8_t reason = queue_end[-9];
 
     if (reason >= 32u) {
-        broadcast_vdu5_changed(ctx->core_ws, reason);
+        broadcast_vdu5_changed(ctx->ws, reason);
         return wrch_passcontrolseq(ctx, 23);
     }
 
@@ -458,7 +460,7 @@ static _kernel_oserror *wrch_vdu23(WrchContext *ctx) {
     case 25:
     case 26:
     case 27:
-        return LookupSingle(ctx->core_ws, &ErrorBlock_PrintCantFontSpriteVDU);
+        return LookupSingle(ctx->ws, ErrorBlock_PrintCantFontSpriteVDU);
 #endif
     default:
         return wrch_cannothandlevdu23(ctx);
@@ -492,44 +494,44 @@ static _kernel_oserror *wrch_setclipbox(WrchContext *ctx) {
     right -= ctx->core_job_ws->usersoffset[0];
     top -= ctx->core_job_ws->usersoffset[1];
 
-    return pagebox_setnewbox(left, bottom, right, top, ctx->core_ws);
+    return pagebox_setnewbox(left, bottom, right, top, ctx->ws);
 }
 
 #if DoFontSpriteVdu
 static _kernel_oserror *wrch_plot_fontcall_dispatch(int32_t x2, int32_t y2,
                                                    int32_t x1, int32_t y1,
                                                    int32_t x0, int32_t y0,
-                                                   CoreWS *core_ws) {
+                                                   CoreWS& ws) {
     (void)x2;
     (void)y2;
     (void)x1;
     (void)y1;
     (void)x0;
     (void)y0;
-    CoreJobWS *core_job_ws = core_ws->currentws;
+    CoreJobWS *core_job_ws = ws.currentws;
     uint8_t *queue_end = wrch_queue_end(core_job_ws);
     uint8_t plot_type = queue_end[-5];
     core_job_ws->doingfontplot = (uint8_t)(plot_type | 0x10u);
     core_job_ws->fontplotseqlen = 0;
-    return NULL;
+    return nullptr;
 }
 
 static _kernel_oserror *wrch_plot_spritecall_dispatch(int32_t x2, int32_t y2,
                                                      int32_t x1, int32_t y1,
                                                      int32_t x0, int32_t y0,
-                                                     CoreWS *core_ws) {
+                                                     CoreWS& ws) {
     (void)x2;
     (void)y2;
     (void)x1;
     (void)y1;
     (void)x0;
     (void)y0;
-    CoreJobWS *core_job_ws = core_ws->currentws;
+    CoreJobWS *core_job_ws = ws.currentws;
     uint8_t *queue_end = wrch_queue_end(core_job_ws);
     uint8_t plot_type = queue_end[-5];
     uint8_t action = (uint8_t)(plot_type & 0x03u);
     if (action == 0u) {
-        return NULL;
+        return nullptr;
     }
 
     uint32_t r0 = core_job_ws->currentsprite[0];
@@ -537,11 +539,11 @@ static _kernel_oserror *wrch_plot_spritecall_dispatch(int32_t x2, int32_t y2,
     uint32_t r2 = core_job_ws->currentsprite[2];
 
     if (r0 == 0u) {
-        return LookupSingle(core_ws, &ErrorBlock_PrintNoCurrentSprite);
+        return LookupSingle(ws, ErrorBlock_PrintNoCurrentSprite);
     }
 
     if (action == 2u) {
-        return NULL;
+        return nullptr;
     }
 
     uint32_t r5;
@@ -561,62 +563,64 @@ static _kernel_oserror *wrch_plot_spritecall_dispatch(int32_t x2, int32_t y2,
 }
 #endif
 
-static _kernel_oserror *wrch_plot_dispatch_error(CoreWS *core_ws,
-                                                const _kernel_oserror *err_block) {
-    return LookupSingle(core_ws, err_block);
+static _kernel_oserror *wrch_plot_dispatch_error(CoreWS& ws,
+                                                const ErrorView& err_block) {
+    return LookupSingle(ws, err_block);
 }
 
+#define ERRVIEW_PTR(e) ((const ErrorView *)&(e))
+
 static const PlotDispatch wrch_plot_dispatch[] = {
-    { plot_linebothends, NULL },        /* 0 */
-    { plot_linestartonly, NULL },       /* 1 */
+    { plot_linebothends, nullptr },        /* 0 */
+    { plot_linestartonly, nullptr },       /* 1 */
 #if RealDottedLines
-    { plot_dottedbothends, NULL },      /* 2 */
-    { plot_dottedstartonly, NULL },     /* 3 */
+    { plot_dottedbothends, nullptr },      /* 2 */
+    { plot_dottedstartonly, nullptr },     /* 3 */
 #else
-    { plot_linebothends, NULL },        /* 2 */
-    { plot_linestartonly, NULL },       /* 3 */
+    { plot_linebothends, nullptr },        /* 2 */
+    { plot_linestartonly, nullptr },       /* 3 */
 #endif
-    { plot_lineendonly, NULL },         /* 4 */
-    { plot_linenoends, NULL },          /* 5 */
+    { plot_lineendonly, nullptr },         /* 4 */
+    { plot_linenoends, nullptr },          /* 5 */
 #if RealDottedLines
-    { plot_dottedendonly, NULL },       /* 6 */
-    { plot_dottednoends, NULL },        /* 7 */
+    { plot_dottedendonly, nullptr },       /* 6 */
+    { plot_dottednoends, nullptr },        /* 7 */
 #else
-    { plot_lineendonly, NULL },         /* 6 */
-    { plot_linenoends, NULL },          /* 7 */
+    { plot_lineendonly, nullptr },         /* 6 */
+    { plot_linenoends, nullptr },          /* 7 */
 #endif
-    { plot_point, NULL },               /* 8 */
-    { NULL, &ErrorBlock_PrintCantHorizFill }, /* 9 */
-    { plot_triangle, NULL },            /* 10 */
-    { NULL, &ErrorBlock_PrintCantHorizFill }, /* 11 */
-    { plot_rectangle, NULL },           /* 12 */
-    { NULL, &ErrorBlock_PrintCantHorizFill }, /* 13 */
-    { plot_parallelogram, NULL },       /* 14 */
-    { NULL, &ErrorBlock_PrintCantHorizFill }, /* 15 */
-    { NULL, &ErrorBlock_PrintCantFloodFill }, /* 16 */
-    { NULL, &ErrorBlock_PrintCantFloodFill }, /* 17 */
-    { plot_strokecircle, NULL },        /* 18 */
-    { plot_fillcircle, NULL },          /* 19 */
-    { plot_strokearc, NULL },           /* 20 */
-    { plot_fillchord, NULL },           /* 21 */
-    { plot_fillsector, NULL },          /* 22 */
-    { NULL, &ErrorBlock_PrintCantCopyMove },  /* 23 */
-    { plot_strokeellipse, NULL },       /* 24 */
-    { plot_fillellipse, NULL },         /* 25 */
+    { plot_point, nullptr },               /* 8 */
+    { nullptr, ERRVIEW_PTR(ErrorBlock_PrintCantHorizFill) }, /* 9 */
+    { plot_triangle, nullptr },            /* 10 */
+    { nullptr, ERRVIEW_PTR(ErrorBlock_PrintCantHorizFill) }, /* 11 */
+    { plot_rectangle, nullptr },           /* 12 */
+    { nullptr, ERRVIEW_PTR(ErrorBlock_PrintCantHorizFill) }, /* 13 */
+    { plot_parallelogram, nullptr },       /* 14 */
+    { nullptr, ERRVIEW_PTR(ErrorBlock_PrintCantHorizFill) }, /* 15 */
+    { nullptr, ERRVIEW_PTR(ErrorBlock_PrintCantFloodFill) }, /* 16 */
+    { nullptr, ERRVIEW_PTR(ErrorBlock_PrintCantFloodFill) }, /* 17 */
+    { plot_strokecircle, nullptr },        /* 18 */
+    { plot_fillcircle, nullptr },          /* 19 */
+    { plot_strokearc, nullptr },           /* 20 */
+    { plot_fillchord, nullptr },           /* 21 */
+    { plot_fillsector, nullptr },          /* 22 */
+    { nullptr, ERRVIEW_PTR(ErrorBlock_PrintCantCopyMove) },  /* 23 */
+    { plot_strokeellipse, nullptr },       /* 24 */
+    { plot_fillellipse, nullptr },         /* 25 */
 #if DoFontSpriteVdu
-    { wrch_plot_fontcall_dispatch, NULL }, /* 26 */
+    { wrch_plot_fontcall_dispatch, nullptr }, /* 26 */
 #else
-    { NULL, &ErrorBlock_PrintCantFontSpriteVDU }, /* 26 */
+    { nullptr, ERRVIEW_PTR(ErrorBlock_PrintCantFontSpriteVDU) }, /* 26 */
 #endif
-    { NULL, &ErrorBlock_PrintCantUndefPlot }, /* 27 */
-    { NULL, &ErrorBlock_PrintCantUndefPlot }, /* 28 */
+    { nullptr, ERRVIEW_PTR(ErrorBlock_PrintCantUndefPlot) }, /* 27 */
+    { nullptr, ERRVIEW_PTR(ErrorBlock_PrintCantUndefPlot) }, /* 28 */
 #if DoFontSpriteVdu
-    { wrch_plot_spritecall_dispatch, NULL }, /* 29 */
+    { wrch_plot_spritecall_dispatch, nullptr }, /* 29 */
 #else
-    { NULL, &ErrorBlock_PrintCantFontSpriteVDU }, /* 29 */
+    { nullptr, ERRVIEW_PTR(ErrorBlock_PrintCantFontSpriteVDU) }, /* 29 */
 #endif
-    { NULL, &ErrorBlock_PrintCantUndefPlot }, /* 30 */
-    { NULL, &ErrorBlock_PrintCantUndefPlot }  /* 31 */
+    { nullptr, ERRVIEW_PTR(ErrorBlock_PrintCantUndefPlot) }, /* 30 */
+    { nullptr, ERRVIEW_PTR(ErrorBlock_PrintCantUndefPlot) }  /* 31 */
 };
 
 static _kernel_oserror *wrch_plot(WrchContext *ctx) {
@@ -624,7 +628,7 @@ static _kernel_oserror *wrch_plot(WrchContext *ctx) {
     uint8_t plot_type = queue_end[-5];
     uint32_t rgb = 0;
     int want_background = 0;
-    _kernel_oserror *err = NULL;
+    _kernel_oserror *err = nullptr;
 
     if (plot_type == 0xB8u || plot_type == 0xBCu) {
         plot_type &= (uint8_t)~0xF8u;
@@ -632,13 +636,13 @@ static _kernel_oserror *wrch_plot(WrchContext *ctx) {
 
     uint32_t group = (uint32_t)plot_type >> 3;
     if (group >= ARRAY_SIZE(wrch_plot_dispatch)) {
-        return wrch_plot_dispatch_error(ctx->core_ws,
-                                        &ErrorBlock_PrintCantUndefPlot);
+        return wrch_plot_dispatch_error(ctx->ws,
+                                        ErrorBlock_PrintCantUndefPlot);
     }
 
     PlotDispatch dispatch = wrch_plot_dispatch[group];
-    if (dispatch.err != NULL) {
-        return wrch_plot_dispatch_error(ctx->core_ws, dispatch.err);
+    if (dispatch.err != nullptr) {
+        return wrch_plot_dispatch_error(ctx->ws, *dispatch.err);
     }
 
     uint32_t word = wrch_queue_word(ctx->core_job_ws, 4);
@@ -676,16 +680,16 @@ static _kernel_oserror *wrch_plot(WrchContext *ctx) {
     }
 
     want_background = (colour_type == 3u);
-    if (!gcol_lookupfgorbg(want_background, 0u, &rgb, ctx->core_job_ws)) {
+    if (!gcol_lookupfgorbg(want_background, 0u, &rgb, *ctx->core_job_ws)) {
         goto normal_return;
     }
 
-    err = colour_setrealrgb(rgb, ctx->core_ws);
+    err = colour_setrealrgb(rgb, ctx->ws);
     if (err) {
         return err;
     }
 
-    err = dispatch.fn(x2, y2, x1, y1, x0, y0, ctx->core_ws);
+    err = dispatch.fn(x2, y2, x1, y1, x0, y0, ctx->ws);
     if (err) {
         return err;
     }
@@ -710,73 +714,73 @@ normal_return:
         ctx->core_job_ws->oldestpoint[1] = older_y;
     }
 
-    return NULL;
+    return nullptr;
 }
 
 static _kernel_oserror *wrch_controlsequence(WrchContext *ctx,
                                             uint8_t initial) {
-    _kernel_oserror *err = vdu5_flush(ctx->core_ws);
+    _kernel_oserror *err = vdu5_flush(ctx->ws);
     if (err) {
         return err;
     }
 
     if ((ctx->core_job_ws->disabled & disabled_vdu) != 0u &&
         initial != 6u) {
-        return NULL;
+        return nullptr;
     }
 
     switch (initial) {
     case 0:
-        return NULL;
+        return nullptr;
     case 1:
     case 2:
         return wrch_noprintercontrol(ctx);
     case 3:
-        return NULL;
+        return nullptr;
     case 4:
         return wrch_noVDU4chars(ctx);
     case 5:
-        return NULL;
+        return nullptr;
     case 6:
         wrch_enable(ctx->core_job_ws);
-        return NULL;
+        return nullptr;
     case 7:
         return wrch_passcontrolseq(ctx, initial);
     case 8:
         wrch_backspace(ctx->core_job_ws);
-        return NULL;
+        return nullptr;
     case 9:
         wrch_forwardspace(ctx->core_job_ws);
-        return NULL;
+        return nullptr;
     case 10:
         wrch_linefeed(ctx->core_job_ws);
-        return NULL;
+        return nullptr;
     case 11:
         wrch_lineback(ctx->core_job_ws);
-        return NULL;
+        return nullptr;
     case 12:
         return wrch_clearbox(ctx);
     case 13:
         wrch_carriagereturn(ctx->core_job_ws);
-        return NULL;
+        return nullptr;
     case 14:
     case 15:
-        return NULL;
+        return nullptr;
     case 16:
         return wrch_clearbox(ctx);
     case 17:
-        return NULL;
+        return nullptr;
     case 18: {
         uint8_t *queue_end = wrch_queue_end(ctx->core_job_ws);
         wrch_setgcol(ctx->core_job_ws, queue_end[-1], queue_end[-2]);
-        return NULL;
+        return nullptr;
     }
     case 19:
     case 20:
         return wrch_passcontrolseq(ctx, initial);
     case 21:
         wrch_disable(ctx->core_job_ws);
-        return NULL;
+        return nullptr;
     case 22:
         return wrch_nomodechanges(ctx);
     case 23:
@@ -786,38 +790,38 @@ static _kernel_oserror *wrch_controlsequence(WrchContext *ctx,
     case 25:
         return wrch_plot(ctx);
     case 26:
-        return wrch_defaultbox(ctx->core_ws);
+        return wrch_defaultbox(ctx->ws);
     case 27:
     case 28:
-        return NULL;
+        return nullptr;
     case 29: {
         uint32_t word = wrch_queue_word(ctx->core_job_ws, 4);
         ctx->core_job_ws->origin[0] = (int16_t)(word & 0xFFFFu);
         ctx->core_job_ws->origin[1] = (int16_t)(word >> 16);
-        return NULL;
+        return nullptr;
     }
     case 30:
         wrch_tabcursor_common(ctx->core_job_ws, 0, 0);
-        return NULL;
+        return nullptr;
     case 31: {
         uint8_t *queue_end = wrch_queue_end(ctx->core_job_ws);
         uint8_t tabx = queue_end[-2];
         uint8_t taby = queue_end[-1];
         wrch_tabcursor_common(ctx->core_job_ws, tabx, taby);
-        return NULL;
+        return nullptr;
     }
     case 32:
         return wrch_delete(ctx);
     default:
-        return NULL;
+        return nullptr;
     }
 }
 
-_kernel_oserror *wrch_defaultbox(CoreWS *core_ws) {
+_kernel_oserror *wrch_defaultbox(CoreWS& ws) {
     WrchContext ctx;
-    ctx.core_ws = core_ws;
-    ctx.core_job_ws = core_ws->currentws;
-    ctx.handle = (int32_t)core_ws->currenthandle;
+    ctx.ws = ws;
+    ctx.core_job_ws = ws.currentws;
+    ctx.handle = (int32_t)ws.currenthandle;
 
     ctx.core_job_ws->origin[0] = 0;
     ctx.core_job_ws->origin[1] = 0;
@@ -847,45 +851,45 @@ _kernel_oserror *wrch_defaultbox(CoreWS *core_ws) {
     ctx.core_job_ws->graphicswindow[2] = right;
     ctx.core_job_ws->graphicswindow[3] = top;
 
-    return pagebox_setmaxbox(ctx.core_ws);
+    return pagebox_setmaxbox(ctx.ws);
 }
 
-_kernel_oserror *wrch_selectsprite(CoreWS *core_ws,
+_kernel_oserror *wrch_selectsprite(CoreWS& ws,
                                   const void *sprite_area,
                                   const void *sprite_name) {
     (void)sprite_area;
     (void)sprite_name;
 #if DoFontSpriteVdu
-    (void)core_ws;
+    (void)ws;
     /* TODO: still to be implemented. */
-    return NULL;
+    return nullptr;
 #else
-    return LookupSingle(core_ws, &ErrorBlock_PrintCantFontSpriteVDU);
+    return LookupSingle(ws, ErrorBlock_PrintCantFontSpriteVDU);
 #endif
 }
 
-_kernel_oserror *interceptwrch(CoreWS *core_ws, uint8_t ch) {
+_kernel_oserror *interceptwrch(CoreWS& ws, uint8_t ch) {
     /* Is this VDU output we're not interested in? */
-    if ((core_ws->passthrough & Passthrough_Wrch) != 0u) {
-        return NULL;
+    if ((ws.passthrough & Passthrough_Wrch) != 0u) {
+        return nullptr;
     }
 
     /* intercept but do precisely nothing if it is a counting pass */
-    if (core_ws->counting_pass != 0u) {
-        return NULL;
+    if (ws.counting_pass != 0u) {
+        return nullptr;
     }
 
     WrchContext ctx;
-    ctx.core_ws = core_ws;
-    ctx.core_job_ws = core_ws->currentws;
-    ctx.handle = (int32_t)core_ws->currenthandle;
+    ctx.ws = ws;
+    ctx.core_job_ws = ws.currentws;
+    ctx.handle = (int32_t)ws.currenthandle;
 
-    _kernel_oserror *err = checkpersistenterror(core_ws);
+    _kernel_oserror *err = checkpersistenterror(ws);
     if (err) {
         return err;
     }
 
-    err = enableescapes(core_ws);
+    err = enableescapes(ws);
     if (err) {
         return wrch_return(&ctx, err);
     }
@@ -914,7 +918,7 @@ _kernel_oserror *interceptwrch(CoreWS *core_ws, uint8_t ch) {
         if (length != 0u) {
             core_job_ws->wrchinitchar = ch;
             core_job_ws->wrchqueuepos = length;
-            return wrch_return(&ctx, NULL);
+            return wrch_return(&ctx, nullptr);
         }
         err = wrch_controlsequence(&ctx, ch);
         return wrch_return(&ctx, err);
@@ -927,12 +931,12 @@ _kernel_oserror *interceptwrch(CoreWS *core_ws, uint8_t ch) {
 
     /* This is a text character. First set the correct colour. */
     uint32_t rgb = 0;
-    if (!gcol_lookupfg(0u, &rgb, core_job_ws)) {
+    if (!gcol_lookupfg(0u, &rgb, *core_job_ws)) {
         wrch_autoadvance(core_job_ws);
-        return wrch_return(&ctx, NULL);
+        return wrch_return(&ctx, nullptr);
     }
 
-    err = colour_setrealrgb(rgb, ctx.core_ws);
+    err = colour_setrealrgb(rgb, ctx.ws);
     if (err) {
         return wrch_return(&ctx, err);
     }
@@ -950,11 +954,11 @@ _kernel_oserror *interceptwrch(CoreWS *core_ws, uint8_t ch) {
     x -= core_job_ws->usersoffset[0];
     y -= core_job_ws->usersoffset[1];
 
-    err = vdu5_char(ch, x, y, ctx.core_ws);
+    err = vdu5_char(ch, x, y, ctx.ws);
     if (err) {
         return wrch_return(&ctx, err);
     }
 
     wrch_autoadvance(core_job_ws);
-    return wrch_return(&ctx, NULL);
+    return wrch_return(&ctx, nullptr);
 }

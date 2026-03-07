@@ -7,119 +7,127 @@
 #include "OS.h"
 #include "Workspace.h"
 
+#include "RLib/Error.h"
+
 #include <string.h>
 
 /* SWI/system constants. */
 extern const uint32_t EscapeHandler;
 
 /* Error blocks from assembly. */
-extern const _kernel_oserror ErrorBlock_Escape;
+DECLARE_INTERNAT_ERROR_BLOCK(Escape);
 
-static const char kCancelSuffixToken[] = "CanSuff";
+static const char s_cancelSuffixToken[] = "CanSuff";
 
-_kernel_oserror *makepersistenterror(CoreWS *core_ws,
-                                    _kernel_oserror *err) {
-    CoreJobWS *core_job_ws = core_ws->currentws;
-    if (!err) {
-        return NULL;
+class AutoCloseMessages {
+public:
+    AutoCloseMessages(CoreWS& ws) : m_ws(ws), m_open(false) { }
+    ~AutoCloseMessages() {
+        if (m_open) {
+            CloseMessages(m_ws);
+        }
+    }
+    _kernel_oserror* open() {
+        _kernel_oserror* e = OpenMessages(m_ws);
+        if (!e) m_open = true;
+        return e;
     }
 
-    if (core_job_ws->persistenterror != 0u) {
+private:
+    CoreWS& m_ws;
+    bool    m_open;
+};
+
+// Subroutine to make a persistent error, normally adding a suffix.
+_kernel_oserror* makepersistenterror(CoreWS& ws, Error* srcError)
+{
+    _kernel_oserror* err;
+    CoreJobWS& job = *ws.currentws;
+
+    // is there a pending persistent error? If yes, don't disturb it.
+    if (job.persistenterror)
+        return srcError;
+
+    AutoCloseMessages msgs(ws);
+    if ((err = msgs.open()) != nullptr)
         return err;
+
+    const char* suffix;
+    uint32_t suffixLen;
+    if ((err = LookupToken(ws, s_cancelSuffixToken, suffix, suffixLen)) != nullptr)
+        return err;
+
+    // We want srcError's string to be copied and terminated with the
+    // suffix that's " (print cancelled)" (by default). It it doesn't fit,
+    // truncate srcError's string with ellipses, and ensure the suffix is
+    // appended.
+    //
+    // eg:
+    //   "Some Error." should be come "Some Error. (print cancelled)"
+    //   "Truncated Error." should be come "Truncated Er... (print cancelled)"
+
+    // Keep room for the looked-up suffix and the final terminator.
+    const uint32_t errMessSize = sizeof(srcError->errmess);
+    if (suffixLen >= errMessSize)
+        return makepersistentnosuffix(ws, srcError);
+
+    const uint32_t maxPrefixChars = errMessSize - suffixLen - 1;
+
+    // Temporary prefix buffer. ARM version claimed from the RMA.
+    char temp[sizeof(srcError->errmess)];
+    uint32_t copied = 0u;
+    while (copied < maxPrefixChars && srcError->errmess[copied] != '\0') {
+        temp[copied] = srcError->errmess[copied];
+        ++copied;
     }
 
-    const char *suffix = NULL;
-    uint32_t suffix_len = 0;
-    _kernel_oserror *lookup_err = LookupToken(core_ws,
-                                             kCancelSuffixToken,
-                                             &suffix,
-                                             &suffix_len);
-    if (lookup_err) {
-        return lookup_err;
+    // Copy srcError's string to temp buffer, terminating if we reach either
+    // the end of destination buffer, or '\0'.
+
+    // The ARM original is broken - its clearly intended to copy to a max
+    // size, but r3 is never modified. It only checks for '\0' so can overrun
+    // both src and dst buffers when adding the ellipsis.
+
+    const bool truncated = srcError->errmess[copied] != '\0';
+    if (truncated) {
+        // The ARM version appends four dots, because that's normal.
+        if (maxPrefixChars >= 4u) {
+            copied = maxPrefixChars;
+            temp[copied - 4u] = '.';
+            temp[copied - 3u] = '.';
+            temp[copied - 2u] = '.';
+            temp[copied - 1u] = '.';
+        } else {
+            copied = maxPrefixChars;
+            for (uint32_t i = 0u; i < copied; ++i)
+                temp[i] = '.';
+        }
     }
 
-#if Medusa
-    uint8_t *error_buffer = (uint8_t *)&core_ws->globalerrorbuffer;
-    uint32_t buffer_len = globalerrorbufferlen;
+    temp[copied] = '\0';
+
+    #if Medusa
+    _kernel_oserror& dst = ws.globalerrorbuffer;
 #else
-    uint8_t *error_buffer = (uint8_t *)&core_job_ws->errorbuffer.error;
-    uint32_t buffer_len = errorbufferlen;
+    _kernel_oserror& dst = job.errorbuffer.error;
 #endif
 
-    uint32_t temp_bytes = buffer_len - 4u;
-    if (suffix_len >= temp_bytes) {
-        temp_bytes = 0;
-    } else {
-        temp_bytes -= suffix_len;
-    }
-    if (temp_bytes > errorbufferlen) {
-        temp_bytes = errorbufferlen;
-    }
+    dst.errnum = srcError->errnum;
+    int used = 0;
+    if ((err = MessageTrans::xlookup(*ws.sharedMessages, s_cancelSuffixToken,
+                                     dst.errmess, sizeof(dst.errmess),
+                                     used, temp)) != nullptr)
+        return err;
 
-    char temp[errorbufferlen];
-    const char *src = err->errmess;
-    uint32_t max_copy = (temp_bytes > 3u) ? (temp_bytes - 3u) : 0u;
-    uint32_t copied = 0;
-
-    if (temp_bytes == 0u) {
-        temp[0] = '\0';
-    }
-
-    while (copied < max_copy && src[copied] != '\0') {
-        temp[copied] = src[copied];
-        copied++;
-    }
-
-    if (src[copied] != '\0') {
-        for (uint32_t i = 0; i < 4u && copied < temp_bytes; ++i) {
-            temp[copied++] = '.';
-        }
-    }
-
-    if (temp_bytes > 0u) {
-        if (copied >= temp_bytes) {
-            temp[temp_bytes - 1u] = '\0';
-        } else {
-            temp[copied] = '\0';
-        }
-    }
-
-    _kernel_oserror *result = NULL;
-    _kernel_oserror *open_err = OpenMessages(core_ws);
-    if (!open_err) {
-        memcpy(error_buffer, &err->errnum, sizeof(err->errnum));
-
-        uint32_t r0 = (uint32_t)(uintptr_t)core_ws->SharedMessages;
-        uint32_t r1 = (uint32_t)(uintptr_t)kCancelSuffixToken;
-        uint32_t r2 = (uint32_t)(uintptr_t)(error_buffer + 4u);
-        uint32_t r3 = buffer_len - 4u;
-        uint32_t r4 = (uint32_t)(uintptr_t)temp;
-        uint32_t r5 = 0;
-        uint32_t r6 = 0;
-        uint32_t r7 = 0;
-
-        _kernel_oserror *lookup_err2 =
-            XMessageTrans_Lookup(&r0, &r1, &r2, &r3, &r4, &r5, &r6, &r7);
-        if (!lookup_err2) {
-            core_job_ws->persistenterror = 1u;
-            result = (_kernel_oserror *)(uintptr_t)error_buffer;
-        } else {
-            result = lookup_err2;
-        }
-
-        CloseMessages(core_ws);
-    } else {
-        result = open_err;
-    }
-
-    return result ? result : err;
+    job.persistenterror = 1u;
+    return &dst;
 }
 
-_kernel_oserror *makepersistentnosuffix(CoreWS *core_ws,
+_kernel_oserror *makepersistentnosuffix(CoreWS& ws,
                                        _kernel_oserror *err) {
-    CoreJobWS *core_job_ws = core_ws->currentws;
+    CoreJobWS *core_job_ws = ws.currentws;
     if (!err) {
-        return NULL;
+        return nullptr;
     }
 
     if (core_job_ws->persistenterror != 0u) {
@@ -127,7 +135,7 @@ _kernel_oserror *makepersistentnosuffix(CoreWS *core_ws,
     }
 
 #if Medusa
-    uint8_t *error_buffer = (uint8_t *)&core_ws->globalerrorbuffer;
+    uint8_t *error_buffer = (uint8_t *)&ws.globalerrorbuffer;
     uint32_t buffer_len = globalerrorbufferlen;
 #else
     uint8_t *error_buffer = (uint8_t *)&core_job_ws->errorbuffer.error;
@@ -159,27 +167,29 @@ _kernel_oserror *makepersistentnosuffix(CoreWS *core_ws,
     return (_kernel_oserror *)(uintptr_t)error_buffer;
 }
 
-_kernel_oserror *checkpersistenterror(CoreWS *core_ws) {
-    CoreJobWS *core_job_ws = core_ws->currentws;
-    if (core_job_ws->persistenterror == 0)
-        return NULL;
+_kernel_oserror* checkpersistenterror(CoreWS& ws)
+{
+    CoreJobWS* job = ws.currentws;
+
+    if (!job->persistenterror)
+        return nullptr;
 
 #if Medusa
-    return &core_ws->globalerrorbuffer;
+    return &ws.globalerrorbuffer;
 #else
-    return &core_job_ws->errorbuffer.error;
+    return &job->errorbuffer.error;
 #endif
 }
 
 
-_kernel_oserror *enableescapes(CoreWS *core_ws) {
-    uint8_t depth = (uint8_t)(core_ws->escapedepth + 1u);
-    core_ws->escapedepth = depth;
+_kernel_oserror *enableescapes(CoreWS& ws) {
+    uint8_t depth = (uint8_t)(ws.escapedepth + 1u);
+    ws.escapedepth = depth;
     if (depth != 1u) {
-        return NULL;
+        return nullptr;
     }
 
-    core_ws->passthrough = (uint8_t)Passthrough_Wrch;
+    ws.passthrough = (uint8_t)Passthrough_Wrch;
 
     uint32_t r0 = 0xE5u;
     uint32_t r1 = 0u;
@@ -188,7 +198,7 @@ _kernel_oserror *enableescapes(CoreWS *core_ws) {
     if (err) {
         return err;
     }
-    core_ws->oldescapestate = (uint8_t)r1;
+    ws.oldescapestate = (uint8_t)r1;
 
     r0 = 0xE6u;
     r1 = 0u;
@@ -197,25 +207,26 @@ _kernel_oserror *enableescapes(CoreWS *core_ws) {
     if (err) {
         return err;
     }
-    core_ws->oldescapeeffect = (uint8_t)r1;
+    ws.oldescapeeffect = (uint8_t)r1;
 
-    if ((err = changeEscapeHandler(core_ws->oldescapehandler)) != nullptr)
+    if ((err = changeEscapeHandler(ws.oldescapehandler)) != nullptr)
         return err;
 
-    return NULL;
+    return nullptr;
 }
 
-_kernel_oserror *disableandcheckescapes(CoreWS *core_ws) {
-    uint8_t depth = (uint8_t)(core_ws->escapedepth - 1u);
-    core_ws->escapedepth = depth;
+_kernel_oserror* disableandcheckescapes(CoreWS& ws)
+{
+    uint8_t depth = (uint8_t)(ws.escapedepth - 1u);
+    ws.escapedepth = depth;
     if (depth != 0u) {
-        return NULL;
+        return nullptr;
     }
 
-    core_ws->passthrough = 0u;
+    ws.passthrough = 0u;
 
     uint32_t r0 = 0xE5u;
-    uint32_t r1 = (uint32_t)core_ws->oldescapestate;
+    uint32_t r1 = (uint32_t)ws.oldescapestate;
     uint32_t r2 = 0u;
     _kernel_oserror *err = XOS_Byte(&r0, &r1, &r2);
     if (err) {
@@ -223,7 +234,7 @@ _kernel_oserror *disableandcheckescapes(CoreWS *core_ws) {
     }
 
     r0 = 0xE6u;
-    r1 = (uint32_t)core_ws->oldescapeeffect;
+    r1 = (uint32_t)ws.oldescapeeffect;
     r2 = 0u;
     err = XOS_Byte(&r0, &r1, &r2);
     if (err) {
@@ -237,12 +248,12 @@ _kernel_oserror *disableandcheckescapes(CoreWS *core_ws) {
     }
     uint32_t escape_pending = r1;
 
-    if ((err = restoreEscapeHandler(core_ws->oldescapehandler)) != nullptr)
+    if ((err = restoreEscapeHandler(ws.oldescapehandler)) != nullptr)
         return err;
 
     if (escape_pending == 0u) {
-        return NULL;
+        return nullptr;
     }
 
-    return LookupSingle(core_ws, &ErrorBlock_Escape);
+    return LookupSingle(ws, ErrorBlock_Escape);
 }

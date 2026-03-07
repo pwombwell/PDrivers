@@ -70,7 +70,7 @@ public:
     uint8_t wrchqueue[9];
 
     uint8_t disabled;
-    uint8_t persistenterror;
+    bool persistenterror;
     uint8_t illustrationjob;
 
 #if DoFontSpriteVdu

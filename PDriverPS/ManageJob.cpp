@@ -57,26 +57,26 @@ static void managejob_allocate_inittable(uint32_t *pixelvalues) {
 }
 
 static _kernel_oserror *managejob_outputfontcomment(uint32_t supplied,
-                                                   PDriverWS *ps_ws)
+                                                   PDriverWS& psWS)
 {
     _kernel_oserror *err;
 
-    err = output_immstring("%%Document", ps_ws);
+    err = output_immstring("%%Document", psWS);
     if (err) {
         return err;
     }
     if (supplied != 0) {
-        err = output_immstring("Supplied", ps_ws);
+        err = output_immstring("Supplied", psWS);
         if (err) {
             return err;
         }
     }
-    err = output_immstring("Fonts: ", ps_ws);
+    err = output_immstring("Fonts: ", psWS);
     if (err) {
         return err;
     }
 
-    uint8_t *enum_buf = (uint8_t *)ps_ws->globaltempws.fontPlotting.enumeration_buf;
+    uint8_t *enum_buf = (uint8_t *)psWS.globaltempws.fontPlotting.enumeration_buf;
     uint32_t handle_state = 0;
     uint32_t flags_state = 0;
     uint32_t line = 0;
@@ -105,18 +105,18 @@ static _kernel_oserror *managejob_outputfontcomment(uint32_t supplied,
         }
 
         if (line != 0) {
-            err = output_immstring("%%+ ", ps_ws);
+            err = output_immstring("%%+ ", psWS);
             if (err) {
                 break;
             }
         }
         line++;
 
-        err = output_string(name, 32, 126, ps_ws);
+        err = output_string(name, 32, 126, psWS);
         if (err) {
             break;
         }
-        err = output_character('\n', ps_ws);
+        err = output_character('\n', psWS);
         if (err) {
             break;
         }
@@ -126,12 +126,12 @@ static _kernel_oserror *managejob_outputfontcomment(uint32_t supplied,
         return err;
     }
 
-    return output_character('\n', ps_ws);
+    return output_character('\n', psWS);
 }
 
-_kernel_oserror* managejob_allocate(const CoreWS* core_ws,
-                             CoreJobWS*& job_ws_out) {
-    bool colour = !!(core_ws->globalInfo.features & PDriverInfo::Colour_Colour);
+_kernel_oserror* managejob_allocate(const CoreWS& ws,
+                                    CoreJobWS **job_ws_out) {
+    bool colour = !!(ws.globalInfo.features & PDriverInfo::Colour_Colour);
 
     size_t size = sizeof(JobWS);
     if (colour)
@@ -143,7 +143,7 @@ _kernel_oserror* managejob_allocate(const CoreWS* core_ws,
         return err;
 
     JobWS* ps_job_ws = (JobWS*)block;
-    job_ws_out = ps_job_ws;
+    *job_ws_out = ps_job_ws;
 
     if (colour)
         managejob_allocate_inittable(ps_job_ws->getPixelValuesTable());
@@ -153,13 +153,13 @@ _kernel_oserror* managejob_allocate(const CoreWS* core_ws,
 
 _kernel_oserror *managejob_init(const char *title,
                                CoreJobWS *job_ws,
-                               CoreWS *core_ws) {
-    JobWS *ps_job_ws = (JobWS *)job_ws;
-    PDriverWS *ps_ws = (PDriverWS *)core_ws;
+                               CoreWS& ws) {
+        JobWS *ps_job_ws = (JobWS *)job_ws;
+    PDriverWS& psWS = *(PDriverWS *)&ws;
     _kernel_oserror *err;
 
 #if PSDebugManageJ
-    err = output_immstring(handle, ps_ws, "% managejob_init\n");
+    err = output_immstring(handle, psWS, "% managejob_init\n");
     if (err) {
         return err;
     }
@@ -173,13 +173,13 @@ _kernel_oserror *managejob_init(const char *title,
     }
 
     /* Record the prologue verbosity. */
-    ps_job_ws->jobverbose = ps_ws->globalverbose;
+    ps_job_ws->jobverbose = psWS.globalverbose;
 
     /* Record whether accent generation is needed. */
-    ps_job_ws->jobaccents = ps_ws->globalaccents;
+    ps_job_ws->jobaccents = psWS.globalaccents;
 
     /* Record whether Level 2. */
-    ps_job_ws->joblevel2 = ps_ws->globallevel2;
+    ps_job_ws->joblevel2 = psWS.globallevel2;
 
     /* Current colour is unknown. */
     ps_job_ws->currentcolptr = (uint32_t)(uintptr_t)&ps_job_ws->currentcols[0];
@@ -201,73 +201,73 @@ _kernel_oserror *managejob_init(const char *title,
     memset(ps_job_ws->fontmapping, 0, sizeof(ps_job_ws->fontmapping));
 
     /* Initialise bput buffering. */
-    ps_ws->bputNbuff = 0;
+    psWS.bputNbuff = 0;
 
     /* Output print job header comments. */
-    err = (output_immstring)("%!PS-Adobe-2.0", ps_ws);
+    err = (output_immstring)("%!PS-Adobe-2.0", psWS);
     if (err) {
         return err;
     }
     if (job_ws->illustrationjob != 0) {
-        err = output_immstring(" EPSF-1.2", ps_ws);
+        err = output_immstring(" EPSF-1.2", psWS);
         if (err) {
             return err;
         }
     }
-    err = output_character('\n', ps_ws);
+    err = output_character('\n', psWS);
     if (err) {
         return err;
     }
 
-    err = output_immstring("%%Creator: RISC OS PDriverPS $Module_FullVersion", ps_ws);
+    err = output_immstring("%%Creator: RISC OS PDriverPS $Module_FullVersion", psWS);
     if (err) {
         return err;
     }
-    err = output_character('\n', ps_ws);
+    err = output_character('\n', psWS);
     if (err) {
         return err;
     }
 
-    err = output_immstring("%%CreationDate: ", ps_ws);
+    err = output_immstring("%%CreationDate: ", psWS);
     if (err) {
         return err;
     }
-    err = output_variable("Sys$Time", ps_ws);
+    err = output_variable("Sys$Time", psWS);
     if (err) {
         return err;
     }
-    err = output_immstring(" ", ps_ws);
+    err = output_immstring(" ", psWS);
     if (err) {
         return err;
     }
-    err = output_variable("Sys$Date", ps_ws);
+    err = output_variable("Sys$Date", psWS);
     if (err) {
         return err;
     }
-    err = output_immstring(" ", ps_ws);
+    err = output_immstring(" ", psWS);
     if (err) {
         return err;
     }
-    err = output_variable("Sys$Year", ps_ws);
+    err = output_variable("Sys$Year", psWS);
     if (err) {
         return err;
     }
-    err = output_character('\n', ps_ws);
+    err = output_character('\n', psWS);
     if (err) {
         return err;
     }
 
     /* Next the title string pointed to by R1, if it exists. */
-    if (title != NULL) {
-        err = output_immstring("%%Title: ", ps_ws);
+    if (title != nullptr) {
+        err = output_immstring("%%Title: ", psWS);
         if (err) {
             return err;
         }
-        err = output_string(title, 32, 126, ps_ws);
+        err = output_string(title, 32, 126, psWS);
         if (err) {
             return err;
         }
-        err = output_character('\n', ps_ws);
+        err = output_character('\n', psWS);
         if (err) {
             return err;
         }
@@ -275,11 +275,11 @@ _kernel_oserror *managejob_init(const char *title,
 
     /* Now the intended recipient in PDriver$For, if it exists. */
     if (varExists("PDriver$For")) {
-        err = output_gstring("%%For: <PDriver$For>", ps_ws);
+        err = output_gstring("%%For: <PDriver$For>", psWS);
         if (err) {
             return err;
         }
-        err = output_character('\n', ps_ws);
+        err = output_character('\n', psWS);
         if (err) {
             return err;
         }
@@ -287,45 +287,45 @@ _kernel_oserror *managejob_init(const char *title,
 
     /* And the intended address/routing in PDriver$Address, if that exists. */
     if (varExists("PDriver$Address")) {
-        err = output_gstring("%%Routing: <PDriver$Address>", ps_ws);
+        err = output_gstring("%%Routing: <PDriver$Address>", psWS);
         if (err) {
             return err;
         }
-        err = output_character('\n', ps_ws);
+        err = output_character('\n', psWS);
         if (err) {
             return err;
         }
     }
 
-    err = output_immstring("%%Pages: (atend)", ps_ws);
+    err = output_immstring("%%Pages: (atend)", psWS);
     if (err) {
         return err;
     }
-    err = output_character('\n', ps_ws);
+    err = output_character('\n', psWS);
     if (err) {
         return err;
     }
-    err = output_immstring("%%BoundingBox: (atend)", ps_ws);
+    err = output_immstring("%%BoundingBox: (atend)", psWS);
     if (err) {
         return err;
     }
-    err = output_character('\n', ps_ws);
+    err = output_character('\n', psWS);
     if (err) {
         return err;
     }
-    err = output_immstring("%%DocumentFonts: (atend)", ps_ws);
+    err = output_immstring("%%DocumentFonts: (atend)", psWS);
     if (err) {
         return err;
     }
-    err = output_character('\n', ps_ws);
+    err = output_character('\n', psWS);
     if (err) {
         return err;
     }
-    err = output_immstring("%%DocumentSuppliedFonts: (atend)", ps_ws);
+    err = output_immstring("%%DocumentSuppliedFonts: (atend)", psWS);
     if (err) {
         return err;
     }
-    err = output_character('\n', ps_ws);
+    err = output_character('\n', psWS);
     if (err) {
         return err;
     }
@@ -336,42 +336,42 @@ _kernel_oserror *managejob_init(const char *title,
     ps_job_ws->jobboundingbox[2] = (int32_t)0x80000000u;
     ps_job_ws->jobboundingbox[3] = (int32_t)0x80000000u;
 
-    return NULL;
+    return nullptr;
 }
 
 _kernel_oserror *managejob_finalise(CoreJobWS *job_ws,
-                                   CoreWS *core_ws) {
-    JobWS *ps_job_ws = (JobWS *)job_ws;
-    PDriverWS *ps_ws = (PDriverWS *)core_ws;
+                                   CoreWS& ws) {
+        JobWS *ps_job_ws = (JobWS *)job_ws;
+    PDriverWS& psWS = *(PDriverWS *)&ws;
     _kernel_oserror *err;
 
 #if PSDebugManageJ
-    err = (output_immstring)("% managejob_finalise\n", ps_ws);
+    err = (output_immstring)("% managejob_finalise\n", psWS);
     if (err) {
         return err;
     }
 #endif
 
     /* Start the trailer section. */
-    err = (output_immstring)("%%Trailer", ps_ws);
+    err = (output_immstring)("%%Trailer", psWS);
     if (err) {
         return err;
     }
-    err = (output_character)('\n', ps_ws);
+    err = (output_character)('\n', psWS);
     if (err) {
         return err;
     }
 
     /* Give the number of pages produced. */
-    err = (output_immstring)("%%Pages: ", ps_ws);
+    err = (output_immstring)("%%Pages: ", psWS);
     if (err) {
         return err;
     }
-    err = (output_number)((int32_t)job_ws->numberofpages, ps_ws);
+    err = (output_number)((int32_t)job_ws->numberofpages, psWS);
     if (err) {
         return err;
     }
-    err = (output_character)('\n', ps_ws);
+    err = (output_character)('\n', psWS);
     if (err) {
         return err;
     }
@@ -389,47 +389,47 @@ _kernel_oserror *managejob_finalise(CoreJobWS *job_ws,
         top = 0;
     }
 
-    err = output_immstring("%%BoundingBox: ", ps_ws);
+    err = output_immstring("%%BoundingBox: ", psWS);
     if (err) {
         return err;
     }
-    err = output_coordpair(left, bottom, ps_ws);
+    err = output_coordpair(left, bottom, psWS);
     if (err) {
         return err;
     }
-    err = output_numberspace(right, ps_ws);
+    err = output_numberspace(right, psWS);
     if (err) {
         return err;
     }
-    err = output_number(top, ps_ws);
+    err = output_number(top, psWS);
     if (err) {
         return err;
     }
-    err = output_character('\n', ps_ws);
+    err = output_character('\n', psWS);
     if (err) {
         return err;
     }
 
     /* Output the DocumentFonts stuff (if not verbose). */
     if (ps_job_ws->declaredfonts.head() != nullptr) {
-        err = managejob_outputfontcomment(0, ps_ws);
+        err = managejob_outputfontcomment(0, psWS);
         if (err) {
             return err;
         }
-        err = managejob_outputfontcomment(1, ps_ws);
+        err = managejob_outputfontcomment(1, psWS);
         if (err) {
             return err;
         }
     }
 
     /* Output the Epilogue file (if present) - ignore errors. */
-    if (err == NULL) {
-        (void)pagebox_insertfile(epilogue_filename, core_ws);
+    if (err == nullptr) {
+        (void)pagebox_insertfile(epilogue_filename, ws);
     }
 
     /* And terminate with a CTRL-D if required. */
     if (ps_job_ws->jobusectrld != 0) {
-        err = (output_character)(4, ps_ws);
+        err = (output_character)(4, psWS);
         if (err) {
             return err;
         }
@@ -441,25 +441,25 @@ _kernel_oserror *managejob_finalise(CoreJobWS *job_ws,
         return err;
 
     /* Make sure output is flushed. */
-    err = bput_flush(ps_ws);
+    err = bput_flush(psWS);
     return err;
 }
 
 _kernel_oserror *managejob_suspend(CoreJobWS *job_ws,
-                                  CoreWS *core_ws) {
-    PDriverWS *ps_ws = (PDriverWS *)core_ws;
-    return bput_flush(ps_ws);
+                                  CoreWS& ws) {
+        PDriverWS& psWS = *(PDriverWS *)&ws;
+    return bput_flush(psWS);
 }
 
 void managejob_resume(CoreJobWS *job_ws,
-                      CoreWS *core_ws) {
+                      CoreWS& ws) {
     (void)job_ws;
-    (void)core_ws;
+    (void)ws;
 }
 
 _kernel_oserror *managejob_abort(CoreJobWS *job_ws,
-                                CoreWS *core_ws) {
-    (void)core_ws;
+                                CoreWS& ws) {
+    (void)ws;
     /* Set the output stream to 0 if the job is aborted. */
     int32_t handle = (int32_t)job_ws->jobhandle;
     return XOS_Args(3, handle, 0);

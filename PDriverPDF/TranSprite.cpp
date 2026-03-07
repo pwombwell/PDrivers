@@ -23,23 +23,23 @@ struct ColourTransBlock;
 
 static _kernel_oserror *transsprite_output_realspace(int32_t numerator,
                                                     int32_t denominator,
-                                                PDriverWS *ps_ws)
+                                                PDriverWS& psWS)
 {
-    _kernel_oserror *err = output_real(numerator, denominator, ps_ws);
+    _kernel_oserror *err = output_real(numerator, denominator, psWS);
     if (err)
         return err;
 
-    return output_character(' ', ps_ws);
+    return output_character(' ', psWS);
 }
 
 static _kernel_oserror *transsprite_output_fixed16_16_space(int32_t value,
-                                                           PDriverWS *ps_ws) {
-    return transsprite_output_realspace(value, 65536, ps_ws);
+                                                           PDriverWS& psWS) {
+    return transsprite_output_realspace(value, 65536, psWS);
 }
 
 static _kernel_oserror *transsprite_output_fixed24_8_space(int32_t value,
-                                                        PDriverWS *ps_ws) {
-    return transsprite_output_realspace(value, 256, ps_ws);
+                                                        PDriverWS& psWS) {
+    return transsprite_output_realspace(value, 256, psWS);
 }
 
 static _kernel_oserror *transsprite_output_integer_cm(int32_t a,
@@ -48,33 +48,33 @@ static _kernel_oserror *transsprite_output_integer_cm(int32_t a,
                                                      int32_t d,
                                                      int32_t e,
                                                      int32_t f,
-                                                    PDriverWS *ps_ws)
+                                                    PDriverWS& psWS)
 {
-    _kernel_oserror *err = output_numberspace(a, ps_ws);
+    _kernel_oserror *err = output_numberspace(a, psWS);
     if (err) {
         return err;
     }
-    err = output_numberspace(b, ps_ws);
+    err = output_numberspace(b, psWS);
     if (err) {
         return err;
     }
-    err = output_numberspace(c, ps_ws);
+    err = output_numberspace(c, psWS);
     if (err) {
         return err;
     }
-    err = output_numberspace(d, ps_ws);
+    err = output_numberspace(d, psWS);
     if (err) {
         return err;
     }
-    err = output_numberspace(e, ps_ws);
+    err = output_numberspace(e, psWS);
     if (err) {
         return err;
     }
-    err = output_numberspace(f, ps_ws);
+    err = output_numberspace(f, psWS);
     if (err) {
         return err;
     }
-    return output_immstring("cm\n", ps_ws);
+    return output_immstring("cm\n", psWS);
 }
 
 static _kernel_oserror *transsprite_plot(uint32_t reason,
@@ -84,11 +84,11 @@ static _kernel_oserror *transsprite_plot(uint32_t reason,
                                          uint32_t gcol_action,
                                          const int32_t *matrix_or_coords,
                                          const ColourTransBlock* table,
-                                         CoreWS *core_ws)
+                                         CoreWS& ws)
 {
-    CoreJobWS *core_job_ws = core_ws->currentws;
-    JobWS *ps_job_ws = (JobWS *)core_job_ws;
-    PDriverWS *ps_ws = (PDriverWS *)core_ws;
+    CoreJobWS *core_job_ws = ws.currentws;
+    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    PDriverWS& psWS = *(PDriverWS *)&ws;
     _kernel_oserror *err;
     int gsave_active = 0;
     const Sprite::Palette palette;
@@ -112,9 +112,9 @@ static _kernel_oserror *transsprite_plot(uint32_t reason,
     ColourTransBlock32K colourTrans32K;
 #endif
 
-    uint8_t old_passthrough = core_ws->passthrough;
-    ps_ws->globaltempws.spritePlotting.sprpassthrough = old_passthrough;
-    core_ws->passthrough = (uint8_t)(old_passthrough | Passthrough_Sprite);
+    uint8_t old_passthrough = ws.passthrough;
+    psWS.globaltempws.spritePlotting.sprpassthrough = old_passthrough;
+    ws.passthrough = (uint8_t)(old_passthrough | Passthrough_Sprite);
 
     int32_t spriteWidth = spriteInfo.width();
     int32_t spriteHeight = spriteInfo.height();
@@ -163,19 +163,19 @@ static _kernel_oserror *transsprite_plot(uint32_t reason,
     Size clip(spriteWidth, spriteHeight); // potentially clipped size
 
 #if PSCoordSpeedUps
-    err = ensure_OScoords(ps_job_ws, ps_ws);
+    err = ensure_OScoords(*ps_job_ws, psWS);
     if (err) {
         goto transsprite_cleanup;
     }
 #endif
-    err = output_gsave(ps_job_ws, ps_ws);
+    err = output_gsave(*ps_job_ws, psWS);
     if (err) {
         goto transsprite_cleanup;
     }
     gsave_active = 1;
 
     if (spriteWidth == 0 || spriteHeight == 0) {
-        err = output_grestore(ps_job_ws, ps_ws);
+        err = output_grestore(*ps_job_ws, psWS);
         gsave_active = 0;
         goto transsprite_cleanup;
     }
@@ -189,7 +189,7 @@ static _kernel_oserror *transsprite_plot(uint32_t reason,
             action &= 7u;
         }
         if ((action & 7u) != 0u) {
-            err = output_grestore(ps_job_ws, ps_ws);
+            err = output_grestore(*ps_job_ws, psWS);
             gsave_active = 0;
             goto transsprite_cleanup;
         }
@@ -254,36 +254,36 @@ static _kernel_oserror *transsprite_plot(uint32_t reason,
         int32_t e = x0;
         int32_t f = y0;
 
-        if ((err = transsprite_output_fixed24_8_space(a, ps_ws)) != nullptr)
+        if ((err = transsprite_output_fixed24_8_space(a, psWS)) != nullptr)
             goto transsprite_cleanup;
-        if ((err = transsprite_output_fixed24_8_space(b, ps_ws)) != nullptr)
+        if ((err = transsprite_output_fixed24_8_space(b, psWS)) != nullptr)
             goto transsprite_cleanup;
-        if ((err = transsprite_output_fixed24_8_space(c, ps_ws)) != nullptr)
+        if ((err = transsprite_output_fixed24_8_space(c, psWS)) != nullptr)
             goto transsprite_cleanup;
-        if ((err = transsprite_output_fixed24_8_space(d, ps_ws)) != nullptr)
+        if ((err = transsprite_output_fixed24_8_space(d, psWS)) != nullptr)
             goto transsprite_cleanup;
-        if ((err = transsprite_output_fixed24_8_space(e, ps_ws)) != nullptr)
+        if ((err = transsprite_output_fixed24_8_space(e, psWS)) != nullptr)
             goto transsprite_cleanup;
-        if ((err = transsprite_output_fixed24_8_space(f, ps_ws)) != nullptr)
+        if ((err = transsprite_output_fixed24_8_space(f, psWS)) != nullptr)
             goto transsprite_cleanup;
-        if ((err = output_immstring("cm\n", ps_ws)) != nullptr)
+        if ((err = output_immstring("cm\n", psWS)) != nullptr)
             goto transsprite_cleanup;
     } else {
         const int32_t *p = matrix_or_coords;
 
-        if ((err = transsprite_output_fixed16_16_space(p[0], ps_ws)) != nullptr)
+        if ((err = transsprite_output_fixed16_16_space(p[0], psWS)) != nullptr)
             goto transsprite_cleanup;
-        if ((err = transsprite_output_fixed16_16_space(p[1], ps_ws)) != nullptr)
+        if ((err = transsprite_output_fixed16_16_space(p[1], psWS)) != nullptr)
             goto transsprite_cleanup;
-        if ((err = transsprite_output_fixed16_16_space(p[2], ps_ws)) != nullptr)
+        if ((err = transsprite_output_fixed16_16_space(p[2], psWS)) != nullptr)
             goto transsprite_cleanup;
-        if ((err = transsprite_output_fixed16_16_space(p[3], ps_ws)) != nullptr)
+        if ((err = transsprite_output_fixed16_16_space(p[3], psWS)) != nullptr)
             goto transsprite_cleanup;
-        if ((err = transsprite_output_fixed24_8_space(p[4], ps_ws)) != nullptr)
+        if ((err = transsprite_output_fixed24_8_space(p[4], psWS)) != nullptr)
             goto transsprite_cleanup;
-        if ((err = transsprite_output_fixed24_8_space(p[5], ps_ws)) != nullptr)
+        if ((err = transsprite_output_fixed24_8_space(p[5], psWS)) != nullptr)
             goto transsprite_cleanup;
-        if ((err = output_immstring("cm\n", ps_ws)) != nullptr)
+        if ((err = output_immstring("cm\n", psWS)) != nullptr)
             goto transsprite_cleanup;
 
         int32_t eigX, eigY;
@@ -296,37 +296,37 @@ static _kernel_oserror *transsprite_plot(uint32_t reason,
         int32_t eigScaleX = (int32_t)(1u << eigX);
         int32_t eigScaleY = (int32_t)(1u << eigY);
 
-        if ((err = transsprite_output_integer_cm(eigScaleX, 0, 0, eigScaleY, 0, 0, ps_ws)) != nullptr)
+        if ((err = transsprite_output_integer_cm(eigScaleX, 0, 0, eigScaleY, 0, 0, psWS)) != nullptr)
             goto transsprite_cleanup;
 
         if (ps_job_ws->sourceclip_x != 0 || ps_job_ws->sourceclip_y != 0) {
             if ((err = transsprite_output_integer_cm(1, 0, 0, 1,
                                                      ps_job_ws->sourceclip_x,
-                                                     ps_job_ws->sourceclip_y, ps_ws)) != nullptr)
+                                                     ps_job_ws->sourceclip_y, psWS)) != nullptr)
                 goto transsprite_cleanup;
         }
 
-        if ((err = transsprite_output_integer_cm(spriteWidth, 0, 0, spriteHeight, 0, 0, ps_ws)) != nullptr)
+        if ((err = transsprite_output_integer_cm(spriteWidth, 0, 0, spriteHeight, 0, 0, psWS)) != nullptr)
             goto transsprite_cleanup;
     }
 
     if (is_mask) {
-        err = sprite_mask_commonoutput(sprite, spriteInfo, clip, core_ws);
+        err = sprite_mask_commonoutput(sprite, spriteInfo, clip, ws);
     } else {
         err = sprite_commonoutput(sprite, spriteInfo, clip,
                                   table, palette, action, 0,
-                                  core_ws);
+                                  ws);
     }
     if (err) {
         goto transsprite_cleanup;
     }
 
-    err = output_grestore(ps_job_ws, ps_ws);
+    err = output_grestore(*ps_job_ws, psWS);
     gsave_active = 0;
 
 transsprite_cleanup:
     if (gsave_active) {
-        _kernel_oserror *grestore_err = output_grestore(ps_job_ws, ps_ws);
+        _kernel_oserror *grestore_err = output_grestore(*ps_job_ws, psWS);
         if (!err) {
             err = grestore_err;
         }
@@ -334,7 +334,7 @@ transsprite_cleanup:
 #if Medusa
     // colourTrans32K will free up in its destructor.
 #endif
-    core_ws->passthrough = old_passthrough;
+    ws.passthrough = old_passthrough;
     return err;
 }
 
@@ -346,11 +346,11 @@ _kernel_oserror *sprite_plotmasktransformed(uint32_t reason,
                                             uint32_t gcol_action,
                                             const int32_t *matrix_or_coords,
                                             const ColourTransBlock *table,
-                                            CoreWS *core_ws)
+                                            CoreWS& ws)
 {
     return transsprite_plot(reason, sprite, flags,
                             sourceRect, gcol_action, matrix_or_coords,
-                            table, core_ws);
+                            table, ws);
 }
 
 // Entry point from Device.h
@@ -361,9 +361,9 @@ _kernel_oserror *sprite_plotspritetransformed(uint32_t reason,
                                               uint32_t gcol_action,
                                               const int32_t *matrix_or_coords,
                                               const ColourTransBlock* table,
-                                              CoreWS *core_ws)
+                                              CoreWS& ws)
 {
     return transsprite_plot(reason, sprite, flags,
                             sourceRect, gcol_action, matrix_or_coords,
-                            table, core_ws);
+                            table, ws);
 }

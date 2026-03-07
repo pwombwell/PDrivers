@@ -22,21 +22,21 @@ static uint8_t *vducharsdefined_base(JobWS *ps_job_ws) {
 
 static _kernel_oserror *vdu5_define(uint8_t ch,
                                    JobWS *ps_job_ws,
-                                   PDriverWS *ps_ws) {
+                                   PDriverWS& psWS) {
     if (ch == 127) {
-        return NULL;
+        return nullptr;
     }
 
-    _kernel_oserror *err = output_numberspace(ch, ps_ws);
+    _kernel_oserror *err = output_numberspace(ch, psWS);
     if (err) {
         return err;
     }
-    err = output_immstring("DC ", ps_ws);
+    err = output_immstring("DC ", psWS);
     if (err) {
         return err;
     }
 
-    uint8_t *block = (uint8_t *)ps_ws->globaltempws.vdu5Plotting.chardefnblock;
+    uint8_t *block = (uint8_t *)psWS.globaltempws.vdu5Plotting.chardefnblock;
     block[0] = ch;
     err = XOS_Word(0x0A, block);
     if (err) {
@@ -44,12 +44,12 @@ static _kernel_oserror *vdu5_define(uint8_t ch,
     }
 
     for (int i = 8; i >= 1; --i) {
-        err = output_hexbyte(block[i], ps_ws);
+        err = output_hexbyte(block[i], psWS);
         if (err) {
             return err;
         }
     }
-    err = output_immstring("\n", ps_ws);
+    err = output_immstring("\n", psWS);
     if (err) {
         return err;
     }
@@ -58,32 +58,32 @@ static _kernel_oserror *vdu5_define(uint8_t ch,
     uint32_t index = ch >> 3;
     uint8_t mask = (uint8_t)(1u << (ch & 7u));
     base[index] |= mask;
-    return NULL;
+    return nullptr;
 }
 
 static _kernel_oserror *vdu5_emptybuffer(uint32_t count,
-                                        CoreWS *core_ws) {
+                                        CoreWS& ws) {
     if (count == 0) {
-        return NULL;
+        return nullptr;
     }
 
-    CoreJobWS *core_job_ws = core_ws->currentws;
-    JobWS *ps_job_ws = (JobWS *)core_job_ws;
-    PDriverWS *ps_ws = (PDriverWS *)core_ws;
+    CoreJobWS *core_job_ws = ws.currentws;
+    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    PDriverWS& psWS = (PDriverWS&)ws;
     int32_t size_x = core_job_ws->vdu5charsize[0];
     int32_t size_y = core_job_ws->vdu5charsize[1];
-    _kernel_oserror *err = NULL;
+    _kernel_oserror *err = nullptr;
     if (size_x == 0 || size_y == 0) {
         core_job_ws->textbufferpos = 0;
-        return NULL;
+        return nullptr;
     }
 
 #if PSCoordSpeedUps
-    err = ensure_OScoords(ps_job_ws, ps_ws);
+    err = ensure_OScoords(*ps_job_ws, psWS);
     if (err) {
         return err;
     }
-    err = colour_ensure(core_ws);
+    err = colour_ensure(ws);
     if (err) {
         return err;
     }
@@ -99,47 +99,47 @@ static _kernel_oserror *vdu5_emptybuffer(uint32_t count,
         if ((base[index] & mask) != 0) {
             continue;
         }
-        _kernel_oserror *define_err = vdu5_define(ch, ps_job_ws, ps_ws);
+        _kernel_oserror *define_err = vdu5_define(ch, ps_job_ws, psWS);
         if (define_err) {
             return define_err;
         }
     }
 
-    err = output_PSstring(buf, count, ps_ws);
+    err = output_PSstring(buf, count, psWS);
     if (err) {
         return err;
     }
 
     err = output_coordpair(ps_job_ws->startofvdu5str[0],
-                           ps_job_ws->startofvdu5str[1], ps_ws);
+                           ps_job_ws->startofvdu5str[1], psWS);
     if (err) {
         return err;
     }
     err = output_coordpair(core_job_ws->vdu5charsize[0],
-                           core_job_ws->vdu5charsize[1], ps_ws);
+                           core_job_ws->vdu5charsize[1], psWS);
     if (err) {
         return err;
     }
     err = output_coordpair(core_job_ws->vdu5autoadvance[0],
-                           core_job_ws->vdu5autoadvance[1], ps_ws);
+                           core_job_ws->vdu5autoadvance[1], psWS);
     if (err) {
         return err;
     }
-    err = output_immstring("V\n", ps_ws);
+    err = output_immstring("V\n", psWS);
     if (err) {
         return err;
     }
 
     core_job_ws->textbufferpos = 0;
-    return NULL;
+    return nullptr;
 }
 
 _kernel_oserror *vdu5_char(uint8_t ch,
                           int32_t x,
                           int32_t y,
-                          CoreWS *core_ws) {
-    CoreJobWS *core_job_ws = core_ws->currentws;
-    JobWS *ps_job_ws = (JobWS *)core_job_ws;
+                          CoreWS& ws) {
+    CoreJobWS *core_job_ws = ws.currentws;
+    JobWS *ps_job_ws = (JobWS *)ws.currentws;
     uint32_t pos = core_job_ws->textbufferpos;
     if (pos == 0) {
         ps_job_ws->startofvdu5str[0] = x;
@@ -152,57 +152,58 @@ _kernel_oserror *vdu5_char(uint8_t ch,
     core_job_ws->textbufferpos = (uint8_t)pos;
 
     if (pos >= textbufferlen) {
-        return vdu5_emptybuffer(pos, core_ws);
+        return vdu5_emptybuffer(pos, ws);
     }
-    return NULL;
+    return nullptr;
 }
 
 _kernel_oserror *vdu5_delete(int32_t x,
                             int32_t y,
-                            CoreWS *core_ws) {
-    CoreJobWS *core_job_ws = core_ws->currentws;
-    JobWS *ps_job_ws = (JobWS *)core_job_ws;
-    PDriverWS *ps_ws = (PDriverWS *)core_ws;
-    _kernel_oserror *err = NULL;
+                            CoreWS& ws) {
+    CoreJobWS *core_job_ws = ws.currentws;
+    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    PDriverWS& psWS = (PDriverWS&)ws;
+    _kernel_oserror *err = nullptr;
 #if PSCoordSpeedUps
-    err = ensure_OScoords(ps_job_ws, ps_ws);
+    err = ensure_OScoords(*ps_job_ws, psWS);
     if (err) {
         return err;
     }
-    err = colour_ensure(core_ws);
+    err = colour_ensure(ws);
     if (err) {
         return err;
     }
 #endif
 
-    err = output_immstring("(\\177) ", ps_ws);
+    err = output_immstring("(\\177) ", psWS);
     if (err) {
         return err;
     }
-    err = output_coordpair(x, y, ps_ws);
+    err = output_coordpair(x, y, psWS);
     if (err) {
         return err;
     }
     err = output_coordpair(core_job_ws->vdu5charsize[0],
-                           core_job_ws->vdu5charsize[1], ps_ws);
+                           core_job_ws->vdu5charsize[1], psWS);
     if (err) {
         return err;
     }
-    return output_immstring("0 0 V\n", ps_ws);
+    return output_immstring("0 0 V\n", psWS);
 }
 
-_kernel_oserror *vdu5_flush(CoreWS *core_ws) {
-    CoreJobWS *core_job_ws = core_ws->currentws;
+_kernel_oserror *vdu5_flush(CoreWS& ws) {
+    CoreJobWS *core_job_ws = ws.currentws;
     uint8_t count = core_job_ws->textbufferpos;
     if (count == 0) {
-        return NULL;
+        return nullptr;
     }
-    return vdu5_emptybuffer(count, core_ws);
+    return vdu5_emptybuffer(count, ws);
 }
 
-void vdu5_changed(CoreWS *core_ws, uint32_t code) {
-    CoreJobWS *core_job_ws = core_ws->currentws;
-    JobWS *ps_job_ws = (JobWS *)core_job_ws;
+void vdu5_changed(CoreWS& ws, uint32_t code) {
+    CoreJobWS *core_job_ws = ws.currentws;
+    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    (void)core_job_ws;
     if ((code & ~0xFFu) != 0) {
         memset(ps_job_ws->vducharsdefined, 0, sizeof(ps_job_ws->vducharsdefined));
         return;

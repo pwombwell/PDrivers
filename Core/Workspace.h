@@ -6,10 +6,17 @@
 #include "OS.h"
 #include "FontBlock.h"
 
+#include "RLib/MessageTrans.h"
+
 struct CoreJobWS;
 struct UserRectangle;
 
 class PDriverWS;
+
+typedef MessageTrans::Block MessageTransBlockBase; // For Norcroft.
+struct SharedMessages : MessageTransBlockBase {
+    uint32_t refCount;
+};
 
 class CoreWS {
 public:
@@ -18,7 +25,7 @@ public:
 
     /* current print job handle/workspace and list head */
     FileHandle currenthandle;
-    struct CoreJobWS *currentws; /* NULL if there is no current job. */
+    struct CoreJobWS *currentws; /* nullptr if there is no current job. */
     struct CoreJobWS *printjoblist;
 
     /* intercept/passthrough flags */
@@ -27,11 +34,16 @@ public:
     uint8_t passthrough; // Should be Passthrough, but that's currently 32bit.
     uint8_t wimpreportflag;
 
-    /* MessageTrans workspace (4 words + bool to flag if open) */
-    bool MessagesOpen : 1;
-    MessageTransBlock MessagesBlock;
+#if 0
+    // MessageTrans workspace (4 words + bool to flag if open - in BlockState)
+    // Only used if PrivMesssages <> "" (or, in C++, #ifndef). However, this
+    // code path is nonsense in the original ARM code - it corrupts, and
+    // uses incorrect, registers.
+    MessageTrans::BlockState privateMessages;
+#endif
+
     /* Pointer to shared messages (between all loaded PDriver modules). */
-    struct SharedMessages *SharedMessages;
+    struct SharedMessages *sharedMessages;
 
     /* Last parameters used to switch output to a sprite. */
     uint32_t spriteparams[4];

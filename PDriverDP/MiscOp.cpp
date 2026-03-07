@@ -12,24 +12,27 @@
 #include "Core/OS.h"
 #include "Core/Workspace.h"
 
+#include "RLib/Error.h"
+
 /* Error blocks from assembler. */
-extern const _kernel_oserror ErrorBlock_PrintBadMiscOp;
-extern const _kernel_oserror ErrorBlock_PDumperTooOld;
-extern const _kernel_oserror ErrorBlock_PDumperDuplicateModule;
-extern const _kernel_oserror ErrorBlock_PDumperUndeclared;
-extern const _kernel_oserror ErrorBlock_PDumperInUse;
+DECLARE_INTERNAT_ERROR_BLOCK(PrintBadMiscOp);
+
+MAKE_INTERNAT_ERROR_BLOCK(PDumperTooOld, "TooOld");
+MAKE_INTERNAT_ERROR_BLOCK(PDumperDuplicateModule, "DupPDNo");
+MAKE_INTERNAT_ERROR_BLOCK(PDumperUndeclared, "PDUndec");
+MAKE_INTERNAT_ERROR_BLOCK(PDumperInUse, "PDuUsed");
 
 extern const uint32_t Module_Version;
 
 extern const uint32_t PDriverMiscOp_DriverSpecific;
 extern const uint32_t PDumperMiscOp_DumperSpecific;
 
-static _kernel_oserror *miscop_removepdumper(CoreWS *core_ws,
+static _kernel_oserror *miscop_removepdumper(CoreWS& ws,
                                            _kernel_swi_regs *args);
 
-static _kernel_oserror *miscop_addpdumper(CoreWS *core_ws,
+static _kernel_oserror *miscop_addpdumper(CoreWS& ws,
                                         _kernel_swi_regs *args) {
-    PDriverWS *dp_ws = (PDriverWS *)core_ws;
+    PDriverWS *dp_ws = (PDriverWS *)&ws;
 
     uint32_t pdumper_number = args->r[1];
     uint32_t required_version = args->r[2];
@@ -39,10 +42,10 @@ static _kernel_oserror *miscop_addpdumper(CoreWS *core_ws,
     uint32_t strip_mask = args->r[6];
 
     if (required_version > Module_Version) {
-        return LookupSingle(core_ws, &ErrorBlock_PDumperTooOld);
+        return LookupSingle(ws, ErrorBlock_PDumperTooOld);
     }
 
-    _kernel_oserror *err = miscop_removepdumper(core_ws, args);
+    _kernel_oserror *err = miscop_removepdumper(ws, args);
     if (err && err->errnum != ErrorBlock_PDumperUndeclared.errnum) {
         return err;
     }
@@ -50,7 +53,7 @@ static _kernel_oserror *miscop_addpdumper(CoreWS *core_ws,
     PDumperRecord *iter = dp_ws->pdumper_list.head();
     while (iter) {
         if (iter->number == pdumper_number) {
-            return LookupSingle(core_ws, &ErrorBlock_PDumperDuplicateModule);
+            return LookupSingle(ws, ErrorBlock_PDumperDuplicateModule);
         }
         iter = iter->next();
     }
@@ -82,7 +85,7 @@ static _kernel_oserror *miscop_addpdumper(CoreWS *core_ws,
                 (uint32_t)(uintptr_t)&dp_ws->printer_dump_depth,
                 dp_ws->printer_configureword
             };
-            err = configure_setdriver(&sd, core_ws);
+            err = configure_setdriver(&sd, ws);
             if (err) {
                 return err;
             }
@@ -90,20 +93,20 @@ static _kernel_oserror *miscop_addpdumper(CoreWS *core_ws,
         }
     }
 
-    return NULL;
+    return nullptr;
 }
 
-static _kernel_oserror *miscop_removepdumper(CoreWS *core_ws,
+static _kernel_oserror *miscop_removepdumper(CoreWS& ws,
                                            _kernel_swi_regs *args) {
-    PDriverWS *dp_ws = (PDriverWS *)core_ws;
+    PDriverWS *dp_ws = (PDriverWS *)&ws;
     uint32_t pdumper_number = args->r[1];
 
     /* Check if the dumper is in use by any job. */
-    CoreJobWS *job = core_ws->printjoblist;
+    CoreJobWS *job = ws.printjoblist;
     while (job) {
         JobWS *dp_job = (JobWS *)job;
         if (dp_job->job_pdumper_number == pdumper_number) {
-            return LookupSingle(core_ws, &ErrorBlock_PDumperInUse);
+            return LookupSingle(ws, ErrorBlock_PDumperInUse);
         }
         job = job->joblink;
     }
@@ -117,7 +120,7 @@ static _kernel_oserror *miscop_removepdumper(CoreWS *core_ws,
     }
 
     if (!iter) {
-        return LookupSingle(core_ws, &ErrorBlock_PDumperUndeclared);
+        return LookupSingle(ws, ErrorBlock_PDumperUndeclared);
     }
 
     _kernel_oserror *err = dp_ws->pdumper_list.remove(iter);
@@ -131,12 +134,12 @@ static _kernel_oserror *miscop_removepdumper(CoreWS *core_ws,
         dp_ws->pending_pdumper_command[0] = 0;
     }
 
-    return NULL;
+    return nullptr;
 }
 
-static void miscop_getpdumperstriptypemask(CoreWS *core_ws,
+static void miscop_getpdumperstriptypemask(CoreWS& ws,
                                            _kernel_swi_regs *args) {
-    PDriverWS *dp_ws = (PDriverWS *)core_ws;
+    PDriverWS *dp_ws = (PDriverWS *)&ws;
     uint32_t pdumper_number = args->r[1];
 
     PDumperRecord *iter = dp_ws->pdumper_list.head();
@@ -150,7 +153,7 @@ static void miscop_getpdumperstriptypemask(CoreWS *core_ws,
 }
 
 _kernel_oserror *miscop_decode(uint32_t reason,
-                              CoreWS *core_ws,
+                              CoreWS& ws,
                               _kernel_swi_regs *args) {
     uint32_t r0 = reason & ~TopBit;
 
@@ -168,12 +171,12 @@ _kernel_oserror *miscop_decode(uint32_t reason,
             call.r7 = args->r[7];
         }
 
-        _kernel_oserror *err = NULL;
-        if (core_ws->currenthandle != 0u && core_ws->currentws) {
-            JobWS *job_ws = (JobWS *)core_ws->currentws;
-            err = CallPDumperForJob(job_ws, core_ws, PDumperReason_MiscOp, &call);
+        _kernel_oserror *err = nullptr;
+        if (ws.currenthandle != 0u && ws.currentws) {
+            JobWS *job_ws = (JobWS *)ws.currentws;
+            err = CallPDumperForJob(job_ws, ws, PDumperReason_MiscOp, &call);
         } else {
-            err = CallPDumper(core_ws, PDumperReason_MiscOp, &call);
+            err = CallPDumper(ws, PDumperReason_MiscOp, &call);
         }
 
         if (args) {
@@ -191,13 +194,13 @@ _kernel_oserror *miscop_decode(uint32_t reason,
 
     switch (r0) {
     case 0:
-        return miscop_addpdumper(core_ws, args);
+        return miscop_addpdumper(ws, args);
     case 1:
-        return miscop_removepdumper(core_ws, args);
+        return miscop_removepdumper(ws, args);
     case 2:
-        miscop_getpdumperstriptypemask(core_ws, args);
-        return NULL;
+        miscop_getpdumperstriptypemask(ws, args);
+        return nullptr;
     default:
-        return LookupSingle(core_ws, &ErrorBlock_PrintBadMiscOp);
+        return LookupSingle(ws, ErrorBlock_PrintBadMiscOp);
     }
 }

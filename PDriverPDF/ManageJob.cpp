@@ -47,19 +47,19 @@ static void managejob_allocate_inittable(uint32_t *pixelvalues) {
 }
 
 static _kernel_oserror *managejob_outputfontcomment(uint32_t supplied,
-                                                   PDriverWS *ps_ws) {
+                                                   PDriverWS& psWS) {
     _kernel_oserror *err;
 
-    if ((err = output_immstring("%%Document", ps_ws)) != nullptr)
+    if ((err = output_immstring("%%Document", psWS)) != nullptr)
         return err;
     if (supplied != 0) {
-        if ((err = output_immstring("Supplied", ps_ws)) != nullptr)
+        if ((err = output_immstring("Supplied", psWS)) != nullptr)
             return err;
     }
-    if ((err = output_immstring("Fonts: ", ps_ws)) != nullptr)
+    if ((err = output_immstring("Fonts: ", psWS)) != nullptr)
         return err;
 
-    uint8_t *enum_buf = (uint8_t *)ps_ws->globaltempws.fontPlotting.enumeration_buf;
+    uint8_t *enum_buf = (uint8_t *)psWS.globaltempws.fontPlotting.enumeration_buf;
     uint32_t handle_state = 0;
     uint32_t flags_state = 0;
     uint32_t line = 0;
@@ -88,18 +88,18 @@ static _kernel_oserror *managejob_outputfontcomment(uint32_t supplied,
         }
 
         if (line != 0) {
-            err = output_immstring("%%+ ", ps_ws);
+            err = output_immstring("%%+ ", psWS);
             if (err) {
                 break;
             }
         }
         line++;
 
-        err = output_string(name, 32, 126, ps_ws);
+        err = output_string(name, 32, 126, psWS);
         if (err) {
             break;
         }
-        err = output_character('\n', ps_ws);
+        err = output_character('\n', psWS);
         if (err) {
             break;
         }
@@ -109,13 +109,13 @@ static _kernel_oserror *managejob_outputfontcomment(uint32_t supplied,
         return err;
     }
 
-    return output_character('\n', ps_ws);
+    return output_character('\n', psWS);
 }
 
-_kernel_oserror *managejob_allocate(const CoreWS* core_ws,
+_kernel_oserror *managejob_allocate(const CoreWS* ws,
                                     CoreJobWS*& job_ws_out)
 {
-    bool colour = !!(core_ws->globalInfo.features & PDriverInfo::Colour_Colour);
+    bool colour = !!(ws->globalInfo.features & PDriverInfo::Colour_Colour);
 
     size_t size = sizeof(JobWS);
     if (colour)
@@ -138,13 +138,13 @@ _kernel_oserror *managejob_allocate(const CoreWS* core_ws,
 _kernel_oserror *managejob_init(int32_t handle,
                                const char *title,
                                CoreJobWS *job_ws,
-                               CoreWS *core_ws) {
+                               CoreWS& ws) {
     JobWS *ps_job_ws = (JobWS *)job_ws;
-    PDriverWS *ps_ws = (PDriverWS *)core_ws;
+    PDriverWS& psWS = *(PDriverWS *)&ws;
     _kernel_oserror *err;
 
 #if PSDebugManageJ
-    err = output_immstring(handle, ps_ws, "% managejob_init\n");
+    err = output_immstring(handle, psWS, "% managejob_init\n");
     if (err) {
         return err;
     }
@@ -182,9 +182,9 @@ _kernel_oserror *managejob_init(int32_t handle,
     memset(ps_job_ws->vduchardata, 0, sizeof(ps_job_ws->vduchardata));
 
     /* Initialise bput buffering. */
-    ps_ws->bputNbuff = 0;
+    psWS.bputNbuff = 0;
 
-    err = pdf_begin_document(ps_job_ws, ps_ws, title);
+    err = pdf_begin_document(*ps_job_ws, psWS, title);
     if (err) {
         return err;
     }
@@ -195,24 +195,24 @@ _kernel_oserror *managejob_init(int32_t handle,
     ps_job_ws->jobboundingbox[2] = (int32_t)0x80000000u;
     ps_job_ws->jobboundingbox[3] = (int32_t)0x80000000u;
 
-    return NULL;
+    return nullptr;
 }
 
 _kernel_oserror *managejob_finalise(int32_t handle,
                                    CoreJobWS *job_ws,
-                                   CoreWS *core_ws) {
+                                   CoreWS& ws) {
     JobWS *ps_job_ws = (JobWS *)job_ws;
-    PDriverWS *ps_ws = (PDriverWS *)core_ws;
+    PDriverWS& psWS = *(PDriverWS *)&ws;
     _kernel_oserror *err;
 
 #if PSDebugManageJ
-    err = output_immstring(handle, ps_ws, "% managejob_finalise\n");
+    err = output_immstring(handle, psWS, "% managejob_finalise\n");
     if (err) {
         return err;
     }
 #endif
 
-    err = pdf_end_document(ps_job_ws, ps_ws);
+    err = pdf_end_document(*ps_job_ws, psWS);
     if (err) {
         return err;
     }
@@ -223,33 +223,33 @@ _kernel_oserror *managejob_finalise(int32_t handle,
         return err;
     if (ps_job_ws->pdf_pages) {
         (void)rma_free(ps_job_ws->pdf_pages);
-        ps_job_ws->pdf_pages = NULL;
+        ps_job_ws->pdf_pages = nullptr;
         ps_job_ws->pdf_pages_cap = 0;
         ps_job_ws->pdf_pages_count = 0;
     }
     if (ps_job_ws->pdf_obj_offsets) {
         (void)rma_free(ps_job_ws->pdf_obj_offsets);
-        ps_job_ws->pdf_obj_offsets = NULL;
+        ps_job_ws->pdf_obj_offsets = nullptr;
         ps_job_ws->pdf_obj_offsets_cap = 0;
     }
-    return NULL;
+    return nullptr;
 }
 
 _kernel_oserror *managejob_suspend(CoreJobWS *job_ws,
-                                  CoreWS *core_ws) {
-    PDriverWS *ps_ws = (PDriverWS *)core_ws;
-    return bput_flush(ps_ws);
+                                  CoreWS& ws) {
+    PDriverWS& psWS = *(PDriverWS *)&ws;
+    return bput_flush(psWS);
 }
 
 void managejob_resume(CoreJobWS *job_ws,
-                      CoreWS *core_ws) {
+                      CoreWS& ws) {
     (void)job_ws;
-    (void)core_ws;
+    (void)ws;
 }
 
 _kernel_oserror *managejob_abort(CoreJobWS *job_ws,
-                                CoreWS *core_ws) {
-    (void)core_ws;
+                                CoreWS& ws) {
+    (void)ws;
     /* Set the output stream to 0 if the job is aborted. */
     int32_t handle = (int32_t)job_ws->jobhandle;
     return XOS_Args(3, handle, 0);

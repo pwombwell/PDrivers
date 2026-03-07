@@ -57,6 +57,7 @@
 #define debugFont 0
 #define debugColour 0
 
-#define PrivMessages ""
+/* This module uses the shared printer driver Messages file only. */
+// #define PrivMessages "..."
 
 #endif

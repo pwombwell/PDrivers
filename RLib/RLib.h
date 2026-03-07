@@ -4,7 +4,7 @@
 #include <stdint.h>
 
 #ifndef __kernel_h
-typedef struct {
+typedef struct _kernel_oserror {
    int errnum;           /* error number */
    char errmess[252];    /* error message (zero terminated) */
 } _kernel_oserror;

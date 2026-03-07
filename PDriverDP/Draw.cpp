@@ -65,20 +65,20 @@ static _kernel_oserror *draw_fill(const uint8_t *path,
                                  uint32_t flags,
                                  const int32_t *matrix,
                                  int32_t flatness,
-                                 CoreWS *core_ws) {
-    CoreJobWS *core_job_ws = core_ws->currentws;
+                                 CoreWS& ws) {
+    CoreJobWS *core_job_ws = ws.currentws;
     if (core_job_ws->disabled & disabled_nullclip) {
-        return NULL;
+        return nullptr;
     }
 
-    JobWS *job_ws = (JobWS *)core_job_ws;
+    JobWS *job_ws = (JobWS *)ws.currentws;
     int32_t flat = compute_flatness(job_ws, flatness);
     const int32_t *draw_matrix = prepare_draw_matrix(core_job_ws, job_ws, matrix);
 
-    uint8_t saved = core_ws->passthrough;
-    core_ws->passthrough = (uint8_t)(saved | Passthrough_Draw);
+    uint8_t saved = ws.passthrough;
+    ws.passthrough = (uint8_t)(saved | Passthrough_Draw);
     _kernel_oserror *err = XDraw_Fill(path, flags, draw_matrix, flat);
-    core_ws->passthrough = saved;
+    ws.passthrough = saved;
     return err;
 }
 
@@ -89,21 +89,21 @@ static _kernel_oserror *draw_stroke_internal(const uint8_t *path,
                                             int32_t thickness,
                                             const uint32_t *cap_join,
                                             const uint32_t *dash,
-                                            CoreWS *core_ws) {
-    CoreJobWS *core_job_ws = core_ws->currentws;
+                                            CoreWS& ws) {
+    CoreJobWS *core_job_ws = ws.currentws;
     if (core_job_ws->disabled & disabled_nullclip) {
-        return NULL;
+        return nullptr;
     }
 
-    JobWS *job_ws = (JobWS *)core_job_ws;
+    JobWS *job_ws = (JobWS *)ws.currentws;
     int32_t flat = compute_flatness(job_ws, flatness);
     const int32_t *draw_matrix = prepare_draw_matrix(core_job_ws, job_ws, matrix);
 
-    uint8_t saved = core_ws->passthrough;
-    core_ws->passthrough = (uint8_t)(saved | Passthrough_Draw);
+    uint8_t saved = ws.passthrough;
+    ws.passthrough = (uint8_t)(saved | Passthrough_Draw);
     _kernel_oserror *err = XDraw_Stroke(path, flags, draw_matrix, flat,
                                        thickness, cap_join, dash);
-    core_ws->passthrough = saved;
+    ws.passthrough = saved;
     return err;
 }
 
@@ -111,36 +111,36 @@ _kernel_oserror *draw_boundaryonly(const uint8_t *path,
                                   uint32_t flags,
                                   const int32_t *matrix,
                                   int32_t flatness,
-                                  CoreWS *core_ws) {
+                                  CoreWS& ws) {
     (void)flags;
-    return draw_fill(path, 0x18u, matrix, flatness, core_ws);
+    return draw_fill(path, 0x18u, matrix, flatness, ws);
 }
 
 _kernel_oserror *draw_interiornobdry(const uint8_t *path,
                                     uint32_t flags,
                                     const int32_t *matrix,
                                     int32_t flatness,
-                                    CoreWS *core_ws) {
+                                    CoreWS& ws) {
     uint32_t fill_flags = flags | 0x20u;
-    return draw_fill(path, fill_flags, matrix, flatness, core_ws);
+    return draw_fill(path, fill_flags, matrix, flatness, ws);
 }
 
 _kernel_oserror *draw_interior(const uint8_t *path,
                               uint32_t flags,
                               const int32_t *matrix,
                               int32_t flatness,
-                              CoreWS *core_ws) {
+                              CoreWS& ws) {
     uint32_t fill_flags = flags | 0x30u;
-    return draw_fill(path, fill_flags, matrix, flatness, core_ws);
+    return draw_fill(path, fill_flags, matrix, flatness, ws);
 }
 
 _kernel_oserror *draw_interiorwithbdry(const uint8_t *path,
                                       uint32_t flags,
                                       const int32_t *matrix,
                                       int32_t flatness,
-                                      CoreWS *core_ws) {
+                                      CoreWS& ws) {
     uint32_t fill_flags = flags | 0x38u;
-    return draw_fill(path, fill_flags, matrix, flatness, core_ws);
+    return draw_fill(path, fill_flags, matrix, flatness, ws);
 }
 
 _kernel_oserror *draw_strokenobdry(const uint8_t *path,
@@ -149,9 +149,9 @@ _kernel_oserror *draw_strokenobdry(const uint8_t *path,
                                   int32_t thickness,
                                   const uint32_t *cap_join,
                                   const uint32_t *dash,
-                                  CoreWS *core_ws) {
+                                  CoreWS& ws) {
     return draw_stroke_internal(path, 0x20u, matrix, flatness,
-                                thickness, cap_join, dash, core_ws);
+                                thickness, cap_join, dash, ws);
 }
 
 _kernel_oserror *draw_stroke(const uint8_t *path,
@@ -160,9 +160,9 @@ _kernel_oserror *draw_stroke(const uint8_t *path,
                             int32_t thickness,
                             const uint32_t *cap_join,
                             const uint32_t *dash,
-                            CoreWS *core_ws) {
+                            CoreWS& ws) {
     return draw_stroke_internal(path, 0x30u, matrix, flatness,
-                                thickness, cap_join, dash, core_ws);
+                                thickness, cap_join, dash, ws);
 }
 
 _kernel_oserror *draw_strokewithbdry(const uint8_t *path,
@@ -171,16 +171,16 @@ _kernel_oserror *draw_strokewithbdry(const uint8_t *path,
                                     int32_t thickness,
                                     const uint32_t *cap_join,
                                     const uint32_t *dash,
-                                    CoreWS *core_ws) {
+                                    CoreWS& ws) {
     return draw_stroke_internal(path, 0x38u, matrix, flatness,
-                                thickness, cap_join, dash, core_ws);
+                                thickness, cap_join, dash, ws);
 }
 
 _kernel_oserror *draw_thinstroke(const uint8_t *path,
                                 const int32_t *matrix,
                                 int32_t flatness,
                                 const uint32_t *dash,
-                                CoreWS *core_ws) {
+                                CoreWS& ws) {
     return draw_stroke_internal(path, 0u, matrix, flatness, 0,
-                                NULL, dash, core_ws);
+                                nullptr, dash, ws);
 }

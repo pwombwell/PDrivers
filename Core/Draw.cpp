@@ -9,71 +9,72 @@
 #include "MsgCode.h"
 #include "Workspace.h"
 
+#include "RLib/Error.h"
+
 #include <stdio.h>
 
 /* Error blocks from assembly. */
-extern const _kernel_oserror ErrorBlock_PrintCantDrawPlot;
-extern const _kernel_oserror ErrorBlock_PrintCantThisFill;
+MAKE_INTERNAT_ERROR_BLOCK(PrintCantDrawPlot, "NoDPlot");
+MAKE_INTERNAT_ERROR_BLOCK(PrintCantThisFill, "NoFill");
 
-static _kernel_oserror *intdraw_return(CoreWS *core_ws,
+static _kernel_oserror *intdraw_return(CoreWS& ws,
                                       _kernel_oserror *err) {
-    _kernel_oserror *escape_err = disableandcheckescapes(core_ws);
+    _kernel_oserror *escape_err = disableandcheckescapes(ws);
     if (escape_err) {
         err = escape_err;
     }
     if (err) {
-        err = makepersistenterror(core_ws, err);
+        err = makepersistenterror(ws, err);
     }
     return err;
 }
 
-static _kernel_oserror *intdraw_processpath(CoreWS *core_ws,
-                                           DrawRegs *regs,
-                                           int *pass_on) {
-    /* Hand off to Draw if it isn't meant to produce screen output. */
+static _kernel_oserror* intdraw_processpath(CoreWS& ws,
+                                            DrawRegs *regs,
+                                            int *pass_on)
+{
+    // This is a Draw_ProcessPath call. We can hand it on to the Draw module if
+    // it isn't meant to produce screen output. Otherwise, we produce an error.
     uint32_t reason = regs->r7;
-    uint32_t reason_minus_one = reason - 1u;
-    if (reason_minus_one > 1u) {
+    uint32_t reason_minus_one = reason - 1;
+
+    if (reason_minus_one > 1) {
         if (pass_on) {
             *pass_on = 1;
         }
-        return NULL;
+
+        return nullptr;
     }
 
-    CoreJobWS *core_job_ws = core_ws->currentws;
-    _kernel_oserror *err = checkpersistenterror(core_ws);
-    if (err) {
-        regs->r0 = (uint32_t)(uintptr_t)err;
+    _kernel_oserror* err;
+    if ((err = checkpersistenterror(ws)) != nullptr)
         return err;
-    }
 
-    err = LookupSingle(core_ws, &ErrorBlock_PrintCantDrawPlot);
-    err = makepersistenterror(core_ws, err);
-    if (err) {
-        regs->r0 = (uint32_t)(uintptr_t)err;
-    }
+    err = LookupSingle(ws, ErrorBlock_PrintCantDrawPlot);
+    err = makepersistenterror(ws, err);
+
     return err;
 }
 
-static _kernel_oserror *intdraw_fill(CoreWS *core_ws,
+static _kernel_oserror* intdraw_fill(CoreWS& ws,
                                     DrawRegs *regs) {
-    CoreJobWS *core_job_ws = core_ws->currentws;
+    CoreJobWS& jobWS = *ws.currentws;
     _kernel_oserror *err;
     
-    if ((err = checkpersistenterror(core_ws)) != NULL)
+    if ((err = checkpersistenterror(ws)) != nullptr)
         return err;
 
     uint32_t fill_style = 0;
     uint32_t selector = 0;
     uint32_t tmp = 0;
-    const uint8_t *path = NULL;
-    const int32_t *matrix = NULL;
+    const uint8_t *path = nullptr;
+    const int32_t *matrix = nullptr;
     int32_t flatness = 0;
 
-    if ((err = enableescapes(core_ws)) != NULL)
+    if ((err = enableescapes(ws)) != nullptr)
         goto cleanup;
 
-    if ((err = vdu5_flush(core_ws)) != NULL)
+    if ((err = vdu5_flush(ws)) != nullptr)
         goto cleanup;
 
     fill_style = regs->r1;
@@ -85,11 +86,11 @@ static _kernel_oserror *intdraw_fill(CoreWS *core_ws,
 #endif
     {
         uint32_t rgb = 0;
-        if (!gcol_lookupfg(disabled_vdu, &rgb, core_job_ws)) {
-            err = NULL;
+        if (!gcol_lookupfg(disabled_vdu, &rgb, jobWS)) {
+            err = nullptr;
             goto cleanup;
         }
-        err = colour_setrealrgb(rgb, core_ws);
+        err = colour_setrealrgb(rgb, ws);
         if (err) {
             goto cleanup;
         }
@@ -108,61 +109,61 @@ static _kernel_oserror *intdraw_fill(CoreWS *core_ws,
     switch (selector) {
     case 0x00u: /* 2_0000X0 */
         if (fill_style == 0u) {
-            err = draw_interior(path, 0x30u, matrix, flatness, core_ws);
+            err = draw_interior(path, 0x30u, matrix, flatness, ws);
         }
         break;
     case 0x18u: /* 2_0110X0 */
-        err = draw_boundaryonly(path, matrix, flatness, core_ws);
+        err = draw_boundaryonly(path, matrix, flatness, ws);
         break;
     case 0x20u: /* 2_1000X0 */
-        err = draw_interiornobdry(path, fill_style, matrix, flatness, core_ws);
+        err = draw_interiornobdry(path, fill_style, matrix, flatness, ws);
         break;
     case 0x30u: /* 2_1100X0 */
-        err = draw_interior(path, fill_style, matrix, flatness, core_ws);
+        err = draw_interior(path, fill_style, matrix, flatness, ws);
         break;
     case 0x38u: /* 2_1110X0 */
-        err = draw_interiorwithbdry(path, fill_style, matrix, flatness, core_ws);
+        err = draw_interiorwithbdry(path, fill_style, matrix, flatness, ws);
         break;
     case 0x3Cu: /* 2_1111X0 */
-        err = plot_fillclipbox(core_ws);
+        err = plot_fillclipbox(ws);
         break;
     default:
-        err = LookupSingle(core_ws, &ErrorBlock_PrintCantThisFill);
+        err = LookupSingle(ws, ErrorBlock_PrintCantThisFill);
         break;
     }
 
 cleanup:
-    err = intdraw_return(core_ws, err);
+    err = intdraw_return(ws, err);
     if (err) {
         regs->r0 = (uint32_t)(uintptr_t)err;
     }
     return err;
 }
 
-static _kernel_oserror *intdraw_stroke(CoreWS *core_ws,
+static _kernel_oserror *intdraw_stroke(CoreWS& ws,
                                       DrawRegs *regs) {
-    CoreJobWS *core_job_ws = core_ws->currentws;
-    _kernel_oserror *err = checkpersistenterror(core_ws);
+    CoreJobWS& jobWS = *ws.currentws;
+    _kernel_oserror *err = checkpersistenterror(ws);
     uint32_t fill_style = 0;
     uint32_t selector = 0;
     uint32_t tmp = 0;
-    const uint8_t *path = NULL;
-    const int32_t *matrix = NULL;
+    const uint8_t *path = nullptr;
+    const int32_t *matrix = nullptr;
     int32_t flatness = 0;
     int32_t thickness = 0;
-    const uint32_t *cap_join = NULL;
-    const uint32_t *dash = NULL;
+    const uint32_t *cap_join = nullptr;
+    const uint32_t *dash = nullptr;
     if (err) {
         regs->r0 = (uint32_t)(uintptr_t)err;
         return err;
     }
 
-    err = enableescapes(core_ws);
+    err = enableescapes(ws);
     if (err) {
         goto cleanup;
     }
 
-    err = vdu5_flush(core_ws);
+    err = vdu5_flush(ws);
     if (err) {
         goto cleanup;
     }
@@ -176,11 +177,11 @@ static _kernel_oserror *intdraw_stroke(CoreWS *core_ws,
 #endif
     {
         uint32_t rgb = 0;
-        if (!gcol_lookupfg(disabled_vdu, &rgb, core_job_ws)) {
-            err = NULL;
+        if (!gcol_lookupfg(disabled_vdu, &rgb, jobWS)) {
+            err = nullptr;
             goto cleanup;
         }
-        err = colour_setrealrgb(rgb, core_ws);
+        err = colour_setrealrgb(rgb, ws);
         if (err) {
             goto cleanup;
         }
@@ -202,22 +203,22 @@ static _kernel_oserror *intdraw_stroke(CoreWS *core_ws,
 
         switch (selector) {
         case 0x00u: /* 2_000000 */
-            err = draw_stroke(path, matrix, flatness, thickness, cap_join, dash, core_ws);
+            err = draw_stroke(path, matrix, flatness, thickness, cap_join, dash, ws);
             break;
         case 0x20u: /* 2_100000 */
-            err = draw_strokenobdry(path, matrix, flatness, thickness, cap_join, dash, core_ws);
+            err = draw_strokenobdry(path, matrix, flatness, thickness, cap_join, dash, ws);
             break;
         case 0x30u: /* 2_110000 */
-            err = draw_stroke(path, matrix, flatness, thickness, cap_join, dash, core_ws);
+            err = draw_stroke(path, matrix, flatness, thickness, cap_join, dash, ws);
             break;
         case 0x38u: /* 2_111000 */
-            err = draw_strokewithbdry(path, matrix, flatness, thickness, cap_join, dash, core_ws);
+            err = draw_strokewithbdry(path, matrix, flatness, thickness, cap_join, dash, ws);
             break;
         case 0x3Cu: /* 2_111100 */
-            err = plot_fillclipbox(core_ws);
+            err = plot_fillclipbox(ws);
             break;
         default:
-            err = LookupSingle(core_ws, &ErrorBlock_PrintCantThisFill);
+            err = LookupSingle(ws, ErrorBlock_PrintCantThisFill);
             break;
         }
     } else {
@@ -238,19 +239,19 @@ static _kernel_oserror *intdraw_stroke(CoreWS *core_ws,
         case 0x00u: /* 2_XX00XX */
             break;
         case 0x08u: /* 2_XX10XX */
-            err = draw_thinstroke(path, matrix, flatness, dash, core_ws);
+            err = draw_thinstroke(path, matrix, flatness, dash, ws);
             break;
         case 0x0Cu: /* 2_XX11XX */
-            err = plot_fillclipbox(core_ws);
+            err = plot_fillclipbox(ws);
             break;
         default:
-            err = LookupSingle(core_ws, &ErrorBlock_PrintCantThisFill);
+            err = LookupSingle(ws, ErrorBlock_PrintCantThisFill);
             break;
         }
     }
 
 cleanup:
-    err = intdraw_return(core_ws, err);
+    err = intdraw_return(ws, err);
     if (err) {
         regs->r0 = (uint32_t)(uintptr_t)err;
     }
@@ -260,7 +261,7 @@ cleanup:
 /*
  * The DrawV interception routine.
  */
-_kernel_oserror *interceptdraw(CoreWS *core_ws,
+_kernel_oserror *interceptdraw(CoreWS& ws,
                               DrawRegs *regs,
                               int *pass_on) {
     if (pass_on) {
@@ -268,30 +269,30 @@ _kernel_oserror *interceptdraw(CoreWS *core_ws,
     }
 
     /* Is this Draw output we're not interested in? */
-    if ((core_ws->passthrough & Passthrough_Draw) != 0u) {
+    if ((ws.passthrough & Passthrough_Draw) != 0u) {
         if (pass_on) {
             *pass_on = 1;
         }
-        return NULL;
+        return nullptr;
     }
 
     /* Intercept but do precisely nothing if it is a counting pass. */
-    if (core_ws->counting_pass != 0u) {
-        return NULL;
+    if (ws.counting_pass != 0u) {
+        return nullptr;
     }
 
     if (regs->r8 == DrawReas_Fill) {
-        return intdraw_fill(core_ws, regs);
+        return intdraw_fill(ws, regs);
     }
     if (regs->r8 == DrawReas_Stroke) {
-        return intdraw_stroke(core_ws, regs);
+        return intdraw_stroke(ws, regs);
     }
     if (regs->r8 == DrawReas_ProcessPath) {
-        return intdraw_processpath(core_ws, regs, pass_on);
+        return intdraw_processpath(ws, regs, pass_on);
     }
 
     if (pass_on) {
         *pass_on = 1;
     }
-    return NULL;
+    return nullptr;
 }

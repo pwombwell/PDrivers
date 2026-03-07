@@ -25,12 +25,12 @@ typedef _kernel_oserror *(*PDumperEntry)(void *workspace,
                                         PDumperCall *call);
 
 /* Common VDU output helpers (passthrough aware). */
-_kernel_oserror *vdu_char(CoreWS *core_ws, uint8_t ch);
-_kernel_oserror *vdu_stringN(CoreWS *core_ws,
+_kernel_oserror *vdu_char(CoreWS& ws, uint8_t ch);
+_kernel_oserror *vdu_stringN(CoreWS& ws,
                             const uint8_t *data,
                             uint32_t len);
-_kernel_oserror *vdu_pair(CoreWS *core_ws, uint32_t value);
-_kernel_oserror *vdu_counted_string(CoreWS *core_ws,
+_kernel_oserror *vdu_pair(CoreWS& ws, uint32_t value);
+_kernel_oserror *vdu_counted_string(CoreWS& ws,
                                    const uint8_t *data);
 
 /* Coordinate scaling helpers. */
@@ -39,19 +39,19 @@ int32_t YScale(JobWS *job_ws, int32_t value);
 int32_t Divide(int32_t value, int32_t divisor);
 
 /* PDumper call helpers. */
-_kernel_oserror *CallPDumper(CoreWS *core_ws,
+_kernel_oserror *CallPDumper(CoreWS& ws,
                             uint32_t reason,
                             PDumperCall *call);
 _kernel_oserror *CallPDumperForJob(JobWS *job_ws,
-                                  CoreWS *core_ws,
+                                  CoreWS& ws,
                                   uint32_t reason,
                                   PDumperCall *call);
 
 /* Sprite redirection helpers. */
 _kernel_oserror *redirect_output(JobWS *job_ws,
-                                CoreWS *core_ws);
+                                CoreWS& ws);
 _kernel_oserror *restore_output_state(JobWS *job_ws,
-                                     CoreWS *core_ws);
+                                     CoreWS& ws);
 
 // Combine Sprite::Id with Sprite::Header.
 // Retained .s name for clarity, despite different purpose.
@@ -76,7 +76,7 @@ uint32_t BigSquareRoot(uint32_t hi, uint32_t lo);
 
 /* Rotation helpers (still provided in assembler if not converted). */
 _kernel_oserror *copysprite_withrotate(JobWS *job_ws,
-                                      CoreWS *core_ws,
+                                      CoreWS& ws,
                                       uint32_t sprite_ptr,
                                       int32_t rotation);
 

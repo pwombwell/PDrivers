@@ -105,16 +105,15 @@ static const uint8_t eightbyeightECFbytes[] = {
 };
 
 uint32_t colour_rgbto256colpixval(uint32_t bbGGRR00,
-                                  CoreWS *core_ws) {
-    CoreJobWS *core_job_ws = core_ws->currentws;
-    JobWS *job_ws = (JobWS *)core_job_ws;
+                                  CoreWS& ws) {
+    JobWS *job_ws = (JobWS *)ws.currentws;
     PDumperCall call = {0};
     call.r0 = bbGGRR00;
     call.r2 = job_ws->job_strip_type;
     call.r3 = (uint32_t)(uintptr_t)&job_ws->job_pdumper_word;
     call.r4 = *(uint32_t *)(uintptr_t)&job_ws->job_halftoneX;
 
-    _kernel_oserror *err = CallPDumperForJob(job_ws, core_ws,
+    _kernel_oserror *err = CallPDumperForJob(job_ws, ws,
                                             PDumperReason_ColourSet,
                                             &call);
     if (err) {
@@ -123,10 +122,9 @@ uint32_t colour_rgbto256colpixval(uint32_t bbGGRR00,
     return call.r3;
 }
 
-uint8_t colour_rgbtopixval(CoreWS *core_ws,
+uint8_t colour_rgbtopixval(CoreWS& ws,
                            uint32_t bbGGRR00) {
-    CoreJobWS *core_job_ws = core_ws->currentws;
-    JobWS *job_ws = (JobWS *)core_job_ws;
+    JobWS *job_ws = (JobWS *)ws.currentws;
 
 #if Libra1
     if (job_ws->job_strip_type == 4 || job_ws->job_strip_type == 5) {
@@ -138,15 +136,14 @@ uint8_t colour_rgbtopixval(CoreWS *core_ws,
     }
 #endif
 
-    return (uint8_t)(colour_rgbto256colpixval(bbGGRR00, core_ws) & 0xFFu);
+    return (uint8_t)(colour_rgbto256colpixval(bbGGRR00, ws) & 0xFFu);
 }
 
-void colour_rgbtopixvalwide(CoreWS *core_ws,
+void colour_rgbtopixvalwide(CoreWS& ws,
                             uint32_t bbGGRR00,
                             uint32_t *value_out,
                             uint32_t *bytes_out) {
-    CoreJobWS *core_job_ws = core_ws->currentws;
-    JobWS *job_ws = (JobWS *)core_job_ws;
+    JobWS *job_ws = (JobWS *)ws.currentws;
 
 #if Libra1
     if (job_ws->job_strip_type == 4 || job_ws->job_strip_type == 5) {
@@ -178,7 +175,7 @@ void colour_rgbtopixvalwide(CoreWS *core_ws,
 #endif
 
     if (value_out) {
-        *value_out = colour_rgbto256colpixval(bbGGRR00, core_ws) & 0xFFu;
+        *value_out = colour_rgbto256colpixval(bbGGRR00, ws) & 0xFFu;
     }
     if (bytes_out) {
         *bytes_out = 1;
@@ -186,20 +183,19 @@ void colour_rgbtopixvalwide(CoreWS *core_ws,
 }
 
 _kernel_oserror *colour_setrealrgb(int32_t handle,
-                                  CoreWS *core_ws,
+                                  CoreWS& ws,
                                   uint32_t bbGGRR00) {
     (void)handle;
-    CoreJobWS *core_job_ws = core_ws->currentws;
-    JobWS *job_ws = (JobWS *)core_job_ws;
+    JobWS *job_ws = (JobWS *)ws.currentws;
 
 #if Libra1
     if (job_ws->job_strip_type == 4 || job_ws->job_strip_type == 5) {
-        uint32_t pixval = colour_rgbto256colpixval(bbGGRR00, core_ws);
+        uint32_t pixval = colour_rgbto256colpixval(bbGGRR00, ws);
         return XOS_SetColour(0, pixval);
     }
 #endif
 
-    uint32_t pixval = colour_rgbto256colpixval(bbGGRR00, core_ws);
+    uint32_t pixval = colour_rgbto256colpixval(bbGGRR00, ws);
 
 #if NbppBufferOK
     if (job_ws->job_output_bpp == 8) {
@@ -210,31 +206,31 @@ _kernel_oserror *colour_setrealrgb(int32_t handle,
 #else
         uint32_t r1 = pixval;
         uint32_t gcol = (r1 & 0x87u) | ((r1 & 0x70u) >> 1) | ((r1 & 0x08u) << 3);
-        if ((err = vdu_pair(core_ws, 18)) != nullptr)
+        if ((err = vdu_pair(ws, 18)) != nullptr)
             return err;
 
-        if ((err = vdu_char(core_ws, (uint8_t)(gcol >> 2))) != nullptr)
+        if ((err = vdu_char(ws, (uint8_t)(gcol >> 2))) != nullptr)
             return err;
 #endif
-        if ((err = vdu_counted_string(core_ws, colour_foretint)) != nullptr)
+        if ((err = vdu_counted_string(ws, colour_foretint)) != nullptr)
             return err;
 
-        if ((err = vdu_char(core_ws, (uint8_t)((pixval << 6) & 0xFFu))) != nullptr)
+        if ((err = vdu_char(ws, (uint8_t)((pixval << 6) & 0xFFu))) != nullptr)
             return err;
 
-        if ((err = vdu_pair(core_ws, 0)) != nullptr)
+        if ((err = vdu_pair(ws, 0)) != nullptr)
             return err;
 
-        if ((err = vdu_pair(core_ws, 0)) != nullptr)
+        if ((err = vdu_pair(ws, 0)) != nullptr)
             return err;
 
-        return vdu_pair(core_ws, 0);
+        return vdu_pair(ws, 0);
     }
 #else
     (void)job_ws;
 #endif
 
-    const uint8_t *table = NULL;
+    const uint8_t *table = nullptr;
     uint32_t idx = 0;
     if (job_ws->job_halftoneX == 4) {
         table = fourbyfourECFbytes;
@@ -245,7 +241,7 @@ _kernel_oserror *colour_setrealrgb(int32_t handle,
     }
 
     const uint8_t *entry = table + (idx * 8u);
-    _kernel_oserror *err = vdu_counted_string(core_ws, setcolourandECF);
+    _kernel_oserror *err = vdu_counted_string(ws, setcolourandECF);
     if (err) {
         return err;
     }
@@ -255,17 +251,17 @@ _kernel_oserror *colour_setrealrgb(int32_t handle,
     uint32_t word1 = (uint32_t)entry[4] | ((uint32_t)entry[5] << 8) |
                      ((uint32_t)entry[6] << 16) | ((uint32_t)entry[7] << 24);
 
-    err = vdu_pair(core_ws, word0 & 0xFFFFu);
+    err = vdu_pair(ws, word0 & 0xFFFFu);
     if (err) {
         return err;
     }
-    err = vdu_pair(core_ws, (word0 >> 16) & 0xFFFFu);
+    err = vdu_pair(ws, (word0 >> 16) & 0xFFFFu);
     if (err) {
         return err;
     }
-    err = vdu_pair(core_ws, word1 & 0xFFFFu);
+    err = vdu_pair(ws, word1 & 0xFFFFu);
     if (err) {
         return err;
     }
-    return vdu_pair(core_ws, (word1 >> 16) & 0xFFFFu);
+    return vdu_pair(ws, (word1 >> 16) & 0xFFFFu);
 }

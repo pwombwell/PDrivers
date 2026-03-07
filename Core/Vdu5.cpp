@@ -5,27 +5,29 @@
 #include "Job.h"
 #include "Workspace.h"
 
-_kernel_oserror *initvdu5info(CoreWS *core_ws) {
-    _kernel_oserror *err = vdu5_flush(core_ws);
+_kernel_oserror *initvdu5info(CoreWS& ws)
+{
+    _kernel_oserror *err = vdu5_flush(ws);
     if (err) {
         return err;
     }
 
-    CoreJobWS *core_job_ws = core_ws->currentws;
-    core_job_ws->vdu5charsize[0] = 16;
-    core_job_ws->vdu5charsize[1] = 32;
-    core_job_ws->vdu5charspace[0] = 16;
-    core_job_ws->vdu5charspace[1] = 32;
-    core_job_ws->cursorcontrol = 0x40u;
+    CoreJobWS* jobWS = ws.currentws;
+    jobWS->vdu5charsize[0] = 16;
+    jobWS->vdu5charsize[1] = 32;
+    jobWS->vdu5charspace[0] = 16;
+    jobWS->vdu5charspace[1] = 32;
+    jobWS->cursorcontrol = 0x40u;
 
-    adjustvdu5advances(core_job_ws);
-    return NULL;
+    adjustvdu5advances(jobWS);
+    return nullptr;
 }
 
-void adjustvdu5advances(CoreJobWS *core_job_ws) {
-    int32_t x = core_job_ws->vdu5charspace[0];
-    int32_t y = core_job_ws->vdu5charspace[1];
-    uint8_t cursorcontrol = core_job_ws->cursorcontrol;
+void adjustvdu5advances(CoreJobWS& jobWS)
+{
+    int32_t x = jobWS.vdu5charspace[0];
+    int32_t y = jobWS.vdu5charspace[1];
+    uint8_t cursorcontrol = jobWS.cursorcontrol;
 
     if ((cursorcontrol & 0x02u) != 0u) {
         x = -x;
@@ -52,10 +54,10 @@ void adjustvdu5advances(CoreJobWS *core_job_ws) {
         auto_y = 0;
     }
 
-    core_job_ws->vdu5charadvance[0] = x;
-    core_job_ws->vdu5charadvance[1] = y;
-    core_job_ws->vdu5lineadvance[0] = line_x;
-    core_job_ws->vdu5lineadvance[1] = line_y;
-    core_job_ws->vdu5autoadvance[0] = auto_x;
-    core_job_ws->vdu5autoadvance[1] = auto_y;
+    jobWS.vdu5charadvance[0] = x;
+    jobWS.vdu5charadvance[1] = y;
+    jobWS.vdu5lineadvance[0] = line_x;
+    jobWS.vdu5lineadvance[1] = line_y;
+    jobWS.vdu5autoadvance[0] = auto_x;
+    jobWS.vdu5autoadvance[1] = auto_y;
 }
