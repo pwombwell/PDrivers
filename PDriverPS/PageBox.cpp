@@ -3,6 +3,8 @@
 
 #include "Colour.h"
 #include "Font.h"
+#include "GlobalWS.h"
+#include "JobWS.h"
 #include "PDriverPS.h"
 #include "Private.h"
 #include "Vdu5.h"

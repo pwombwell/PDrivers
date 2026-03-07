@@ -4,6 +4,7 @@
 #include <stdint.h>
 
 #include "PDriverPDF.h"
+#include "Common/Ascii85.h"
 #include "Core/Workspace.h"
 
 #include "Core/ColTrans.h"
@@ -76,12 +77,13 @@ public:
     uint8_t globalaccents;
     uint8_t globallevel2;
 
-    /* ASCII85 encoding workspace (Level 2). */
-    uint32_t a85pending;
-    uint8_t a85Npending;
-    uint8_t a85Ncolumns;
     uint8_t bputNbuff;
-    uint8_t a85linebuffer[93];
+
+    /* bput and ASCII85 line buffers are overlaid. */
+    union {
+        BPutBuffer bputBuffer;
+        Ascii85LineBuffer ascii85LineBuffer;
+    } buffers;
 
 #if Medusa
     ColourTransBlock32K* m_colourTransAnchor; // To determine if it's our lookup table.
@@ -106,7 +108,11 @@ public:
 #endif
     } sprarea;
 
-    /* Bounds for the position of each colour in current sprite chunk. */
+    // An array containing bounds for the position of each colour in the current
+    // sprite chunk, used to cut down the amount of output produced. The data
+    // concerned is squashed into a word per possible colour, the four bytes of
+    // the word containing the left, bottom, right and top bounds in most to
+    // least significant order.
     uint32_t colourbounds[0x101];
 };
 

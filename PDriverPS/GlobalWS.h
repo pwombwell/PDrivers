@@ -4,6 +4,7 @@
 #include <stdint.h>
 
 #include "PDriverPS.h"
+#include "Common/Ascii85.h"
 #include "Core/Workspace.h"
 
 #include "RLib/Sprite.h"
@@ -74,15 +75,12 @@ public:
     uint8_t globalaccents;
     uint8_t globallevel2;
 
-    /* ASCII85 encoding workspace (Level 2). */
-    uint32_t a85pending;
-    uint8_t a85Npending;
-    uint8_t a85Ncolumns;
     uint8_t bputNbuff;
 
+    /* bput and ASCII85 line buffers are overlaid. */
     union {
-        char    bputbuff[93];
-        uint8_t a85linebuffer[93]; // enough for at least 85 chars + "~>" + linefeed
+        BPutBuffer bputBuffer;
+        Ascii85LineBuffer ascii85LineBuffer;
     } buffers;
 
 #if Medusa

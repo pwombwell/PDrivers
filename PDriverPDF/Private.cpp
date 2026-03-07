@@ -21,10 +21,6 @@ extern const uint32_t SpriteType_RISCOS5;
 extern const uint32_t SpriteType_New8bpp;
 #endif
 
-static FileHandle current_handle(PDriverWS& ws) {
-    return ws.currenthandle;
-}
-
 #if PSDebugEscapes
 static _kernel_oserror *readescapestate(int *escaped) {
     _kernel_oserror *err = XOS_ReadEscapeState(escaped);
@@ -514,26 +510,24 @@ _kernel_oserror *bput(char ch, PDriverWS& ws) {
         }
     }
 
-    uint8_t *buf = ws.a85linebuffer;
-    uint32_t count = ws.bputNbuff;
-
-    buf[count++] = ch;
-
 #if PSFlushAtEOL
-    if (ch != '\n' && count < 90) {
-        ws.bputNbuff = (uint8_t)count;
+    if (ch != '\n' && ws.bputNbuff < 89u) {
+        ws.buffers.bputBuffer.m_bytes[ws.bputNbuff++] = (char)ch;
         return nullptr;
     }
 #else
-    if (count < 90) {
-        ws.bputNbuff = (uint8_t)count;
+    if (ws.bputNbuff < 89u) {
+        ws.buffers.bputBuffer.m_bytes[ws.bputNbuff++] = (char)ch;
         return nullptr;
     }
 #endif
 
+    ws.buffers.bputBuffer.m_bytes[ws.bputNbuff++] = (char)ch;
+    uint32_t length = ws.bputNbuff;
     ws.bputNbuff = 0;
+
     int unwritten;
-    return OSGBPB::xwrite(ws.currenthandle, buf, count, unwritten);
+    return OSGBPB::xwrite(ws.currenthandle, ws.buffers.bputBuffer.m_bytes, length, unwritten);
 }
 
 _kernel_oserror *bput_flush(PDriverWS& ws) {
@@ -541,16 +535,11 @@ _kernel_oserror *bput_flush(PDriverWS& ws) {
     if (length == 0)
         return nullptr;
 
-    uint8_t *buf = ws.a85linebuffer;
     ws.bputNbuff = 0;
 
     int unwritten;
-    return OSGBPB::xwrite(ws.currenthandle, buf, length, unwritten);
+    return OSGBPB::xwrite(ws.currenthandle, ws.buffers.bputBuffer.m_bytes, length, unwritten);
 }
-
-#define ASCII85_POW4 (85u * 85u * 85u * 85u)
-#define ASCII85_POW3 (85u * 85u * 85u)
-#define ASCII85_POW2 (85u * 85u)
 
 static uint8_t pdf_lower_ascii(uint8_t ch) {
     if (ch >= 'A' && ch <= 'Z') {
@@ -1331,166 +1320,4 @@ void arith_dpdivmod(int32_t dividend_lo, int32_t dividend_hi, uint32_t divisor,
     if (remainder) {
         *remainder = (uint32_t)r;
     }
-}
-
-/* ----- ascii85_begin ----
- * Set up for PostScript ASCII85 encoding.
- */
-_kernel_oserror *ascii85_begin(PDriverWS& ws) {
-    _kernel_oserror *err = bput_flush(ws);
-    if (err) {
-        return err;
-    }
-    ws.a85pending = 0;
-    ws.a85Npending = 0;
-    ws.a85Ncolumns = 0;
-    return nullptr;
-}
-
-/* ----- ascii85_encode -----
- * Encode and output count (1..4) bytes to (usually) count+1 base-85 digits.
- * value holds up to 4 bytes, least significant byte is rightmost. columns is
- * the output buffer count; a linefeed is appended and the buffer flushed about
- * every 80 chars.
- */
-static _kernel_oserror *ascii85_encode(int32_t handle,
-                                      uint8_t *buffer,
-                                      uint32_t *columns,
-                                      uint32_t value,
-                                      uint32_t count) {
-    if (value == 0 && count == 4) {
-        buffer[(*columns)++] = 'z';
-    } else {
-        uint32_t v = value;
-        uint32_t digits[5];
-        digits[0] = v / ASCII85_POW4;
-        v %= ASCII85_POW4;
-        digits[1] = v / ASCII85_POW3;
-        v %= ASCII85_POW3;
-        digits[2] = v / ASCII85_POW2;
-        v %= ASCII85_POW2;
-        digits[3] = v / 85u;
-        digits[4] = v % 85u;
-
-        for (uint32_t i = 0; i < count + 1; ++i) {
-            buffer[(*columns)++] = (uint8_t)('!' + digits[i]);
-        }
-    }
-
-    if (*columns >= 80) {
-        buffer[(*columns)++] = '\n';
-        
-        int unwritten;
-        _kernel_oserror *err = OSGBPB::xwrite(handle, buffer, *columns, unwritten);
-
-        *columns = 0;
-
-        if (err)
-            return err;
-    }
-
-    return nullptr;
-}
-
-/* ---- ascii85_block ----
- * Output a block of data as PostScript ASCII85 encoded data.
- * data points to the input buffer, length is the number of bytes.
- */
-_kernel_oserror *ascii85_block(const uint8_t *data, uint32_t length,
-                              PDriverWS& ws) {
-    FileHandle handle = current_handle(ws);
-    uint32_t pending = ws.a85pending;
-    uint32_t npending = ws.a85Npending;
-    uint32_t columns = ws.a85Ncolumns;
-    const uint32_t orig_pending = pending;
-    uint8_t *buffer = ws.a85linebuffer;
-
-    for (uint32_t i = 0; i < length; ++i) {
-        pending = (pending << 8) | data[i];
-        npending += 1;
-        if (npending == 4) {
-            _kernel_oserror *err = ascii85_encode(handle, buffer, &columns, pending, 4);
-            pending = 0;
-            npending = 0;
-            if (err) {
-                ws.a85Ncolumns = (uint8_t)columns;
-                ws.a85Npending = (uint8_t)npending;
-                ws.a85pending = orig_pending;
-                return err;
-            }
-        }
-    }
-
-    ws.a85pending = pending;
-    ws.a85Npending = (uint8_t)npending;
-    ws.a85Ncolumns = (uint8_t)columns;
-    return nullptr;
-}
-
-/* ---- ascii85_byte ----
- * Output a single byte as PostScript ASCII85 encoded data.
- */
-_kernel_oserror *ascii85_byte(uint8_t value, PDriverWS& ws) {
-    FileHandle handle = current_handle(ws);
-    const uint32_t orig_pending = ws.a85pending;
-    const uint32_t orig_npending = ws.a85Npending;
-    uint32_t pending = orig_pending;
-    uint32_t npending = orig_npending;
-    uint32_t columns = ws.a85Ncolumns;
-    uint8_t *buffer = ws.a85linebuffer;
-
-    pending = (pending << 8) | value;
-    npending += 1;
-
-    if (npending == 4) {
-        _kernel_oserror *err = ascii85_encode(handle, buffer, &columns, pending, 4);
-        ws.a85Ncolumns = (uint8_t)columns;
-        if (err) {
-            ws.a85pending = orig_pending;
-            ws.a85Npending = (uint8_t)orig_npending;
-            return err;
-        }
-        pending = 0;
-        npending = 0;
-    }
-
-    ws.a85pending = pending;
-    ws.a85Npending = (uint8_t)npending;
-    ws.a85Ncolumns = (uint8_t)columns;
-    return nullptr;
-}
-
-/* ---- ascii85_end ----
- * Flush and output end of data for ASCII85.
- */
-_kernel_oserror *ascii85_end(PDriverWS& ws) {
-    FileHandle handle = current_handle(ws);
-    uint32_t pending = ws.a85pending;
-    uint32_t npending = ws.a85Npending;
-    uint32_t columns = ws.a85Ncolumns;
-    uint8_t *buffer = ws.a85linebuffer;
-    _kernel_oserror *err;
-
-    if (npending != 0) {
-        if (npending < 4) {
-            uint32_t shift = (4 - npending) * 8;
-            pending <<= shift;
-        }
-        if ((err = ascii85_encode(handle, buffer, &columns, pending, npending)) != nullptr)
-            return err;
-    }
-
-    buffer[columns++] = '~';
-    buffer[columns++] = '>';
-    buffer[columns++] = '\n';
-
-    int unwritten;
-    if ((err = OSGBPB::xwrite(handle, buffer, columns, unwritten)) != nullptr)
-        return err;
-
-    ws.a85Ncolumns = 0;
-    ws.a85Npending = 0;
-    ws.a85pending = 0;
-
-    return nullptr;
 }

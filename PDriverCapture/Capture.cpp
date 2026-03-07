@@ -185,11 +185,11 @@ _kernel_oserror* managejob_allocate(const CoreWS& ws,
 }
 
 _kernel_oserror* managejob_init(const char* title,
-                               CoreJobWS* job_ws,
+                               CoreJobWS& jobWS,
                                CoreWS& ws)
 {
     UNUSED(title);
-    UNUSED(job_ws);
+    UNUSED(jobWS);
     return captureLog(ws, "managejob_init");
 }
 

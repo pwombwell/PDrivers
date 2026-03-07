@@ -1,6 +1,8 @@
 #include "Core/PDriver.h"
 #include "ManageJob.h"
 
+#include "GlobalWS.h"
+#include "JobWS.h"
 #include "PDriverPS.h"
 #include "PageBox.h"
 #include "Private.h"
@@ -130,7 +132,7 @@ static _kernel_oserror *managejob_outputfontcomment(uint32_t supplied,
 }
 
 _kernel_oserror* managejob_allocate(const CoreWS& ws,
-                                    CoreJobWS **job_ws_out) {
+                                    CoreJobWS*& jobWS) {
     bool colour = !!(ws.globalInfo.features & PDriverInfo::Colour_Colour);
 
     size_t size = sizeof(JobWS);
@@ -143,7 +145,7 @@ _kernel_oserror* managejob_allocate(const CoreWS& ws,
         return err;
 
     JobWS* ps_job_ws = (JobWS*)block;
-    *job_ws_out = ps_job_ws;
+    jobWS = ps_job_ws;
 
     if (colour)
         managejob_allocate_inittable(ps_job_ws->getPixelValuesTable());
@@ -152,21 +154,21 @@ _kernel_oserror* managejob_allocate(const CoreWS& ws,
 }
 
 _kernel_oserror *managejob_init(const char *title,
-                               CoreJobWS *job_ws,
+                               CoreJobWS& coreJobWS,
                                CoreWS& ws) {
-        JobWS *ps_job_ws = (JobWS *)job_ws;
+    JobWS *ps_job_ws = (JobWS *)&coreJobWS;
     PDriverWS& psWS = *(PDriverWS *)&ws;
     _kernel_oserror *err;
 
 #if PSDebugManageJ
-    err = output_immstring(handle, psWS, "% managejob_init\n");
+    err = output_immstring("% managejob_init\n", psWS);
     if (err) {
         return err;
     }
 #endif
 
     /* Record whether this job requires a CTRL-D at its end. */
-    if (job_ws->illustrationjob == 0) {
+    if (coreJobWS.illustrationjob == 0) {
         ps_job_ws->jobusectrld = 0xFF;
     } else {
         ps_job_ws->jobusectrld = 0;
@@ -200,7 +202,7 @@ _kernel_oserror *managejob_init(const char *title,
     /* Zero the font mapping table. */
     memset(ps_job_ws->fontmapping, 0, sizeof(ps_job_ws->fontmapping));
 
-    /* Initialise bput buffering. */
+    /* Initialise bput and ASCII85 workspaces. */
     psWS.bputNbuff = 0;
 
     /* Output print job header comments. */
@@ -208,7 +210,7 @@ _kernel_oserror *managejob_init(const char *title,
     if (err) {
         return err;
     }
-    if (job_ws->illustrationjob != 0) {
+    if (coreJobWS.illustrationjob != 0) {
         err = output_immstring(" EPSF-1.2", psWS);
         if (err) {
             return err;
@@ -341,7 +343,10 @@ _kernel_oserror *managejob_init(const char *title,
 
 _kernel_oserror *managejob_finalise(CoreJobWS *job_ws,
                                    CoreWS& ws) {
-        JobWS *ps_job_ws = (JobWS *)job_ws;
+    if (job_ws == nullptr) {
+        return nullptr;
+    }
+    JobWS *ps_job_ws = (JobWS *)job_ws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
     _kernel_oserror *err;
 
@@ -447,7 +452,8 @@ _kernel_oserror *managejob_finalise(CoreJobWS *job_ws,
 
 _kernel_oserror *managejob_suspend(CoreJobWS *job_ws,
                                   CoreWS& ws) {
-        PDriverWS& psWS = *(PDriverWS *)&ws;
+    (void)job_ws;
+    PDriverWS& psWS = *(PDriverWS *)&ws;
     return bput_flush(psWS);
 }
 
@@ -460,6 +466,9 @@ void managejob_resume(CoreJobWS *job_ws,
 _kernel_oserror *managejob_abort(CoreJobWS *job_ws,
                                 CoreWS& ws) {
     (void)ws;
+    if (job_ws == nullptr) {
+        return nullptr;
+    }
     /* Set the output stream to 0 if the job is aborted. */
     int32_t handle = (int32_t)job_ws->jobhandle;
     return XOS_Args(3, handle, 0);

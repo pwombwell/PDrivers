@@ -113,11 +113,12 @@ static _kernel_oserror *managejob_outputfontcomment(uint32_t supplied,
 }
 
 _kernel_oserror *managejob_allocate(const CoreWS* ws,
-                                    CoreJobWS*& job_ws_out)
+                                    CoreJobWS*& jobWS)
 {
     bool colour = !!(ws->globalInfo.features & PDriverInfo::Colour_Colour);
 
     size_t size = sizeof(JobWS);
+    // After the block is colour info.
     if (colour)
         size += 256 * sizeof(uint32_t);
 
@@ -126,131 +127,138 @@ _kernel_oserror *managejob_allocate(const CoreWS* ws,
     if (err)
         return err;
 
-    JobWS* ps_job_ws = (JobWS*)block;
-    job_ws_out = ps_job_ws;
+    JobWS *pdfJobWS = (JobWS*)block;
+    jobWS = pdfJobWS;
 
     if (colour)
-        managejob_allocate_inittable(ps_job_ws->getPixelValuesTable());
+        managejob_allocate_inittable(pdfJobWS->getPixelValuesTable());
 
     return nullptr;
 }
 
-_kernel_oserror *managejob_init(int32_t handle,
-                               const char *title,
-                               CoreJobWS *job_ws,
-                               CoreWS& ws) {
-    JobWS *ps_job_ws = (JobWS *)job_ws;
-    PDriverWS& psWS = *(PDriverWS *)&ws;
+_kernel_oserror *managejob_init(const char* title,
+                               CoreJobWS& coreJobWS,
+                               CoreWS& ws)
+{
+    JobWS& jobWS(toJobWS(coreJobWS));
+    PDriverWS& psWS = (PDriverWS&)ws;
     _kernel_oserror *err;
 
 #if PSDebugManageJ
-    err = output_immstring(handle, psWS, "% managejob_init\n");
+    err = output_immstring("% managejob_init\n", psWS);
     if (err) {
         return err;
     }
 #endif
 
     /* PDF output never uses CTRL-D/prologues. */
-    ps_job_ws->jobusectrld = 0;
-    ps_job_ws->jobverbose = 0;
-    ps_job_ws->jobaccents = 0;
-    ps_job_ws->joblevel2 = 0;
+    jobWS.jobusectrld = 0;
+    jobWS.jobverbose = 0;
+    jobWS.jobaccents = 0;
+    jobWS.joblevel2 = 0;
 
     /* Current colour is unknown. */
-    ps_job_ws->currentcolptr = &ps_job_ws->currentcols[0];
-    ps_job_ws->currentcols[0] = 0xFFFFFFFFu;
-    ps_job_ws->jobclipped = 0;
-    ps_job_ws->jobbaseclip = 0;
+    jobWS.currentcolptr = &jobWS.currentcols[0];
+    jobWS.currentcols[0] = 0xFFFFFFFFu;
+    jobWS.jobclipped = 0;
+    jobWS.jobbaseclip = 0;
 
     /* Initialise the list of declared fonts to "no list". */
-    ps_job_ws->declaredfonts.init();
+    jobWS.declaredfonts.init();
 
     /* No PostScript prologue in PDF output. */
-    ps_job_ws->sendprologue = 0;
+    jobWS.sendprologue = 0;
 
 #if PSTextSpeedUps
     /* Current font is unknown. */
-    ps_job_ws->currentfontptr = &ps_job_ws->currentfonts[0];
-    ps_job_ws->currentfonts[0] = 0xFFFFFFFFu;
+    jobWS.currentfontptr = &jobWS.currentfonts[0];
+    jobWS.currentfonts[0] = 0xFFFFFFFFu;
 #endif
 
     /* Zero the font mapping table. */
-    memset(ps_job_ws->fontmapping, 0, sizeof(ps_job_ws->fontmapping));
+    memset(jobWS.fontmapping, 0, sizeof(jobWS.fontmapping));
 
     /* VDU5 character cache starts empty. */
-    memset(ps_job_ws->vducharsdefined, 0, sizeof(ps_job_ws->vducharsdefined));
-    memset(ps_job_ws->vduchardata, 0, sizeof(ps_job_ws->vduchardata));
+    memset(jobWS.vducharsdefined, 0, sizeof(jobWS.vducharsdefined));
+    memset(jobWS.vduchardata, 0, sizeof(jobWS.vduchardata));
 
-    /* Initialise bput buffering. */
+    /* Initialise bput workspace. */
     psWS.bputNbuff = 0;
 
-    err = pdf_begin_document(*ps_job_ws, psWS, title);
+    err = pdf_begin_document(jobWS, psWS, title);
     if (err) {
         return err;
     }
 
     /* Initialise job bounding boxes. */
-    ps_job_ws->jobboundingbox[0] = (int32_t)0x7FFFFFFF;
-    ps_job_ws->jobboundingbox[1] = (int32_t)0x7FFFFFFF;
-    ps_job_ws->jobboundingbox[2] = (int32_t)0x80000000u;
-    ps_job_ws->jobboundingbox[3] = (int32_t)0x80000000u;
+    jobWS.jobboundingbox[0] = (int32_t)0x7FFFFFFF;
+    jobWS.jobboundingbox[1] = (int32_t)0x7FFFFFFF;
+    jobWS.jobboundingbox[2] = (int32_t)0x80000000u;
+    jobWS.jobboundingbox[3] = (int32_t)0x80000000u;
 
     return nullptr;
 }
 
-_kernel_oserror *managejob_finalise(int32_t handle,
-                                   CoreJobWS *job_ws,
+_kernel_oserror *managejob_finalise(CoreJobWS *coreJobWS,
                                    CoreWS& ws) {
-    JobWS *ps_job_ws = (JobWS *)job_ws;
-    PDriverWS& psWS = *(PDriverWS *)&ws;
+    if (coreJobWS == nullptr)
+        return nullptr;
+
+    JobWS& jobWS(toJobWS(*coreJobWS));
+    PDriverWS& psWS = (PDriverWS&)ws;
     _kernel_oserror *err;
 
 #if PSDebugManageJ
-    err = output_immstring(handle, psWS, "% managejob_finalise\n");
+    err = output_immstring("% managejob_finalise\n", psWS);
     if (err) {
         return err;
     }
 #endif
 
-    err = pdf_end_document(*ps_job_ws, psWS);
+    err = pdf_end_document(jobWS, psWS);
     if (err) {
         return err;
     }
 
     /* Now free the list of declared fonts. */
-    err = ps_job_ws->declaredfonts.empty();
+    err = jobWS.declaredfonts.empty();
     if (err)
         return err;
-    if (ps_job_ws->pdf_pages) {
-        (void)rma_free(ps_job_ws->pdf_pages);
-        ps_job_ws->pdf_pages = nullptr;
-        ps_job_ws->pdf_pages_cap = 0;
-        ps_job_ws->pdf_pages_count = 0;
+    if (jobWS.pdf_pages) {
+        (void)rma_free(jobWS.pdf_pages);
+        jobWS.pdf_pages = nullptr;
+        jobWS.pdf_pages_cap = 0;
+        jobWS.pdf_pages_count = 0;
     }
-    if (ps_job_ws->pdf_obj_offsets) {
-        (void)rma_free(ps_job_ws->pdf_obj_offsets);
-        ps_job_ws->pdf_obj_offsets = nullptr;
-        ps_job_ws->pdf_obj_offsets_cap = 0;
+    if (jobWS.pdf_obj_offsets) {
+        (void)rma_free(jobWS.pdf_obj_offsets);
+        jobWS.pdf_obj_offsets = nullptr;
+        jobWS.pdf_obj_offsets_cap = 0;
     }
     return nullptr;
 }
 
-_kernel_oserror *managejob_suspend(CoreJobWS *job_ws,
-                                  CoreWS& ws) {
-    PDriverWS& psWS = *(PDriverWS *)&ws;
+_kernel_oserror *managejob_suspend(CoreJobWS *jobWS, CoreWS& ws)
+{
+    (void)jobWS;
+    PDriverWS& psWS = (PDriverWS&)ws;
     return bput_flush(psWS);
 }
 
-void managejob_resume(CoreJobWS *job_ws,
-                      CoreWS& ws) {
-    (void)job_ws;
+void managejob_resume(CoreJobWS *jobWS, CoreWS& ws)
+{
+    (void)jobWS;
     (void)ws;
 }
 
-_kernel_oserror *managejob_abort(CoreJobWS *job_ws,
-                                CoreWS& ws) {
+_kernel_oserror* managejob_abort(CoreJobWS *jobWS, CoreWS& ws)
+{
     (void)ws;
+
+    if (jobWS == nullptr)
+        return nullptr;
+
     /* Set the output stream to 0 if the job is aborted. */
-    int32_t handle = (int32_t)job_ws->jobhandle;
+    int32_t handle = (int32_t)jobWS->jobhandle;
     return XOS_Args(3, handle, 0);
 }

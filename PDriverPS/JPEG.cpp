@@ -1,6 +1,8 @@
 #include "Core/PDriver.h"
 #include "JPEG.h"
 
+#include "GlobalWS.h"
+#include "JobWS.h"
 #include "PDriverPS.h"
 #include "Private.h"
 
@@ -205,42 +207,42 @@ static _kernel_oserror *jpeg_do_outputL2(const uint8_t *jpeg,
                                         uint32_t width,
                                         uint32_t height,
                                         uint32_t flags,
-                                        PDriverWS& psWS) {
+                                        PDriverWS& psWS)
+{
     _kernel_oserror *err = output_coordpair((int32_t)width, (int32_t)height, psWS);
-    if (err) {
+    if (err)
         return err;
-    }
 
     if ((flags & 1u) != 0) {
-        err = output_immstring("J8\n", psWS);
-        if (err) {
+        if ((err = output_immstring("J8\n", psWS)) != nullptr)
             return err;
-        }
-        err = ascii85_begin(psWS);
-        if (err) {
+
+        Ascii85 ascii85(psWS.buffers.ascii85LineBuffer, psWS.currenthandle);
+
+        // Somehow, force a bput_flush() - it's easily done, but can I
+        // ensure it's done without forgetting?  There're no asserts
+        // and no exceptions. c++98, but bput_flush() could error.
+        if ((err = bput_flush(psWS)) != nullptr)
             return err;
-        }
-        err = ascii85_block(jpeg, length, psWS);
-        if (err) {
+
+        if ((err = ascii85.output(jpeg, length)) != nullptr)
             return err;
-        }
-        return ascii85_end(psWS);
+
+        return ascii85.end();
     }
 
     if (flags == 0) {
-        err = output_immstring("J32\n", psWS);
-        if (err) {
+        if ((err = output_immstring("J32\n", psWS)) != nullptr)
             return err;
-        }
-        err = ascii85_begin(psWS);
-        if (err) {
+
+        Ascii85 ascii85(psWS.buffers.ascii85LineBuffer, psWS.currenthandle);
+
+        if ((err = bput_flush(psWS)) != nullptr)
             return err;
-        }
-        err = ascii85_block(jpeg, length, psWS);
-        if (err) {
+        if ((err = ascii85.output(jpeg, length)) != nullptr)
             return err;
-        }
-        return ascii85_end(psWS);
+
+        return ascii85.end();
     }
 
     err = output_immstring("J8G\n", psWS);
@@ -259,11 +261,11 @@ static _kernel_oserror *jpeg_do_output(const uint8_t *jpeg,
                                       uint32_t width,
                                       uint32_t height,
                                       uint32_t flags,
-                                      JobWS *ps_job_ws,
+                                      JobWS& jobWS,
                                       PDriverWS& psWS) {
     _kernel_oserror *err = nullptr;
 
-    if (ps_job_ws->joblevel2 != 0) {
+    if (jobWS.joblevel2 != 0) {
         err = jpeg_do_outputL2(jpeg, length, width, height, flags, psWS);
         if (err) {
             return err;
@@ -291,7 +293,7 @@ static _kernel_oserror *jpeg_do_output(const uint8_t *jpeg,
         }
     }
 
-    err = output_grestore(*ps_job_ws, psWS);
+    err = output_grestore(jobWS, psWS);
     if (err) {
         return err;
     }
@@ -385,7 +387,7 @@ _kernel_oserror *jpeg_plotscaled(const uint8_t *jpeg,
         type_flags |= 2u;
     }
 
-    err = jpeg_do_output(jpeg, length, width, height, type_flags, ps_job_ws, psWS);
+    err = jpeg_do_output(jpeg, length, width, height, type_flags, *ps_job_ws, psWS);
 
 cleanup:
     jpeg_release_buffersprite(psWS);
@@ -475,7 +477,7 @@ _kernel_oserror *jpeg_plottransformed(const uint8_t *jpeg,
         }
 
         err = jpeg_do_output(jpeg, length, width, height, type_flags,
-                             ps_job_ws, psWS);
+                             *ps_job_ws, psWS);
         goto cleanup;
     }
 
@@ -496,7 +498,7 @@ _kernel_oserror *jpeg_plottransformed(const uint8_t *jpeg,
             goto cleanup;
         }
         err = jpeg_do_output(jpeg, length, width, height, type_flags,
-                             ps_job_ws, psWS);
+                             *ps_job_ws, psWS);
     }
 
 cleanup:

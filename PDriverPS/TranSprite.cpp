@@ -61,7 +61,7 @@ static _kernel_oserror *transsprite_output_parallelogram_scaling(Sprite::ModeWor
 
 static _kernel_oserror *transsprite_outputscaling(Sprite::ModeWord spriteMode,
                                                 uint32_t *log2bpc_out,
-                                                 JobWS *ps_job_ws,
+                                                 JobWS& jobWS,
                                                  PDriverWS& psWS)
 {
     _kernel_oserror* err;
@@ -104,14 +104,14 @@ static _kernel_oserror *transsprite_outputscaling(Sprite::ModeWord spriteMode,
     if (log2bpc_out)
         *log2bpc_out = log2bpc;
 
-    if (ps_job_ws->sourceclip_x != 0 || ps_job_ws->sourceclip_y != 0) {
-        if ((err = output_numberspace(ps_job_ws->sourceclip_x, psWS)) != nullptr)
+    if (jobWS.sourceclip_x != 0 || jobWS.sourceclip_y != 0) {
+        if ((err = output_numberspace(jobWS.sourceclip_x, psWS)) != nullptr)
             return err;
         if ((err = output_numberspace((int32_t)bits_per_pixel, psWS)) != nullptr)
             return err;
         if ((err = output_immstring("mul ", psWS)) != nullptr)
             return err;
-        if ((err = output_numberspace(ps_job_ws->sourceclip_y, psWS)) != nullptr)
+        if ((err = output_numberspace(jobWS.sourceclip_y, psWS)) != nullptr)
             return err;
         if ((err = output_immstring("T\n", psWS)) != nullptr)
             return err;
@@ -243,11 +243,11 @@ static _kernel_oserror *transsprite_plot(uint32_t reason,
                     if (log2bpp == 5u) {
                         err = output_immstring("1 32 1 1 SS  32 SM\n", psWS);
                         if (!err)
-                            err = sprite_output32bpp(sprite, spriteInfo, action, ps_job_ws, psWS);
+                            err = sprite_output32bpp(sprite, spriteInfo, action, *ps_job_ws, psWS);
                     } else {
                         err = output_immstring("1 16 1 1 SS  16 SM\n", psWS);
                         if (!err)
-                            err = sprite_output16bpp(sprite, spriteInfo, action, ps_job_ws, psWS);
+                            err = sprite_output16bpp(sprite, spriteInfo, action, *ps_job_ws, psWS);
                     }
                     {
                         _kernel_oserror *grestore_err = output_grestore(*ps_job_ws, psWS);
@@ -317,12 +317,12 @@ static _kernel_oserror *transsprite_plot(uint32_t reason,
         if (log2bpp == 4u || log2bpp == 5u) {
             if ((core_job_ws->info.features & PDriverInfo::Colour_Colour) != 0u) {
                 uint32_t tmpLog2bpc = 0;
-                if ((err = transsprite_outputscaling(spriteMode, &tmpLog2bpc, ps_job_ws, psWS)) != nullptr)
+                if ((err = transsprite_outputscaling(spriteMode, &tmpLog2bpc, *ps_job_ws, psWS)) != nullptr)
                     goto transsprite_cleanup;
                 if (log2bpp == 5u) {
-                    err = sprite_output32bpp(sprite, spriteInfo, action, ps_job_ws, psWS);
+                    err = sprite_output32bpp(sprite, spriteInfo, action, *ps_job_ws, psWS);
                 } else {
-                    err = sprite_output16bpp(sprite, spriteInfo, action, ps_job_ws, psWS);
+                    err = sprite_output16bpp(sprite, spriteInfo, action, *ps_job_ws, psWS);
                 }
                 {
                     _kernel_oserror *grestore_err = output_grestore(*ps_job_ws, psWS);
@@ -345,7 +345,7 @@ static _kernel_oserror *transsprite_plot(uint32_t reason,
     }
 #endif
 
-    if ((err = transsprite_outputscaling(spriteMode, &log2bpc, ps_job_ws, psWS)) != nullptr)
+    if ((err = transsprite_outputscaling(spriteMode, &log2bpc, *ps_job_ws, psWS)) != nullptr)
         goto transsprite_cleanup;
 
     if (is_mask) {

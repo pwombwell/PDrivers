@@ -131,12 +131,4 @@ void arith_dpmult(int32_t a, int32_t b, int32_t *lo, int32_t *hi);
 void arith_dpdivmod(int32_t dividend_lo, int32_t dividend_hi, uint32_t divisor,
                     int32_t *quotient, uint32_t *remainder);
 
-
-/* PostScript Level 2 ASCII85 encoding. */
-_kernel_oserror *ascii85_begin(PDriverWS& ws);
-_kernel_oserror *ascii85_block(const uint8_t *data, uint32_t length,
-                               PDriverWS& ws);
-_kernel_oserror *ascii85_byte(uint8_t value, PDriverWS& ws);
-_kernel_oserror *ascii85_end(PDriverWS& ws);
-
 #endif

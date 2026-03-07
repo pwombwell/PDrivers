@@ -352,19 +352,19 @@ static _kernel_oserror *selectjob_common(_kernel_swi_regs *regs,
                                         uint8_t illustration) {
     uint32_t new_handle = regs->r[0];
     uint32_t old_handle = ws.currenthandle;
-    CoreJobWS *old_ws = ws.currentws;
-    CoreJobWS *job_ws = nullptr;
-    CoreJobWS **link_ptr = nullptr;
-    CoreJobWS *new_job = nullptr;
+    CoreJobWS* old_ws = ws.currentws;
+    CoreJobWS* job_ws = nullptr;
+    CoreJobWS** link_ptr = nullptr;
+    CoreJobWS* new_job = nullptr;
     size_t i = 0;
     uint32_t r0 = 0;
     uint32_t r1 = 0;
     uint32_t r2 = 0;
     uint32_t r3 = 0;
 
-    if (new_handle == old_handle) {
+    if (new_handle == old_handle)
         return nullptr;
-    }
+
 
     _kernel_oserror *err = nullptr;
 
@@ -404,7 +404,7 @@ static _kernel_oserror *selectjob_common(_kernel_swi_regs *regs,
         return err;
     }
 
-    err = managejob_allocate(ws, &new_job);
+    err = managejob_allocate(ws, new_job);
     if (err)
         goto selectjob_previousjob;
 
@@ -487,7 +487,7 @@ static _kernel_oserror *selectjob_common(_kernel_swi_regs *regs,
     }
     if (!err) {
         err = managejob_init((const char *)(uintptr_t)regs->r[1],
-                             new_job,
+                             *new_job,
                              ws);
     }
     if (!err) {

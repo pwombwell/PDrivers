@@ -2,6 +2,8 @@
 #include "Vdu5.h"
 
 #include "Colour.h"
+#include "GlobalWS.h"
+#include "JobWS.h"
 #include "PDriverPS.h"
 #include "Private.h"
 
@@ -21,7 +23,7 @@ static uint8_t *vducharsdefined_base(JobWS *ps_job_ws) {
 }
 
 static _kernel_oserror *vdu5_define(uint8_t ch,
-                                   JobWS *ps_job_ws,
+                                   JobWS& jobWS,
                                    PDriverWS& psWS) {
     if (ch == 127) {
         return nullptr;
@@ -54,7 +56,7 @@ static _kernel_oserror *vdu5_define(uint8_t ch,
         return err;
     }
 
-    uint8_t *base = vducharsdefined_base(ps_job_ws);
+    uint8_t *base = vducharsdefined_base(&jobWS);
     uint32_t index = ch >> 3;
     uint8_t mask = (uint8_t)(1u << (ch & 7u));
     base[index] |= mask;
@@ -99,7 +101,7 @@ static _kernel_oserror *vdu5_emptybuffer(uint32_t count,
         if ((base[index] & mask) != 0) {
             continue;
         }
-        _kernel_oserror *define_err = vdu5_define(ch, ps_job_ws, psWS);
+        _kernel_oserror *define_err = vdu5_define(ch, *ps_job_ws, psWS);
         if (define_err) {
             return define_err;
         }
@@ -201,9 +203,7 @@ _kernel_oserror *vdu5_flush(CoreWS& ws) {
 }
 
 void vdu5_changed(CoreWS& ws, uint32_t code) {
-    CoreJobWS *core_job_ws = ws.currentws;
     JobWS *ps_job_ws = (JobWS *)ws.currentws;
-    (void)core_job_ws;
     if ((code & ~0xFFu) != 0) {
         memset(ps_job_ws->vducharsdefined, 0, sizeof(ps_job_ws->vducharsdefined));
         return;

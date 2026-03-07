@@ -137,7 +137,7 @@ static _kernel_oserror *sprite_translateby(int32_t dx,
 static _kernel_oserror *sprite_output32bpp_inline(const Sprite::ResolvedSelector& sprite,
                                                   const Sprite::Info& spriteInfo,
                                                  OSSpriteOp::Action mask_flag,
-                                                 JobWS *ps_job_ws,
+                                                 JobWS& jobWS,
                                                  PDriverWS& psWS)
 {
     _kernel_oserror *err;
@@ -163,7 +163,7 @@ static _kernel_oserror *sprite_output32bpp_inline(const Sprite::ResolvedSelector
     if (mask)
         mask_row_bytes = ((spriteInfo.width() + 31u) >> 5) * 4u;
 
-    uint32_t row_index = hdr->height() - 1 - (uint32_t)ps_job_ws->sourceclip_y;
+    uint32_t row_index = hdr->height() - 1 - (uint32_t)jobWS.sourceclip_y;
     image += row_index * image_row_bytes;
     if (mask) {
         mask += row_index * mask_row_bytes;
@@ -182,7 +182,7 @@ static _kernel_oserror *sprite_output32bpp_inline(const Sprite::ResolvedSelector
             return err;
         }
 
-        uint32_t pixel_index = (uint32_t)ps_job_ws->sourceclip_x;
+        uint32_t pixel_index = (uint32_t)jobWS.sourceclip_x;
         const uint8_t *img_ptr = image + (pixel_index << 2);
         const uint8_t *mask_ptr = mask;
         uint32_t mask_word = 0;
@@ -267,7 +267,7 @@ static _kernel_oserror *sprite_output32bpp_inline(const Sprite::ResolvedSelector
 static _kernel_oserror *sprite_output16bpp_inline(const Sprite::ResolvedSelector& sprite,
                                                   const Sprite::Info& spriteInfo,
                                                   uint32_t mask_flag,
-                                                  JobWS *ps_job_ws,
+                                                  JobWS& jobWS,
                                                   PDriverWS& psWS)
 {
     _kernel_oserror *err;
@@ -307,7 +307,7 @@ static _kernel_oserror *sprite_output16bpp_inline(const Sprite::ResolvedSelector
     if (mask)
         mask_row_bytes = ((spriteInfo.width() + 31u) >> 5) * 4u;
 
-    uint32_t row_index = hdr->height() - 1 - (uint32_t)ps_job_ws->sourceclip_y;
+    uint32_t row_index = hdr->height() - 1 - (uint32_t)jobWS.sourceclip_y;
     image += row_index * image_row_bytes;
     if (mask) {
         mask += row_index * mask_row_bytes;
@@ -324,7 +324,7 @@ static _kernel_oserror *sprite_output16bpp_inline(const Sprite::ResolvedSelector
             return err;
         }
 
-        uint32_t pixel_index = (uint32_t)ps_job_ws->sourceclip_x;
+        uint32_t pixel_index = (uint32_t)jobWS.sourceclip_x;
         const uint8_t *img_ptr = image + (pixel_index << 1);
         img_ptr = (const uint8_t *)((uintptr_t)img_ptr & ~3u);
         uint32_t pixel_word = *(const uint32_t *)img_ptr;
@@ -710,11 +710,11 @@ _kernel_oserror *sprite_commonoutput(const Sprite::Selector& spriteIn,
 
     if (log2bpp == 5u) {
         return sprite_output32bpp_inline(sprite, spriteInfo,
-                                         mask_flag, ps_job_ws, psWS);
+                                         mask_flag, *ps_job_ws, psWS);
     }
     if (log2bpp == 4u) {
         return sprite_output16bpp_inline(sprite, spriteInfo,
-                                         mask_flag, ps_job_ws, psWS);
+                                         mask_flag, *ps_job_ws, psWS);
     }
 
     return sprite_output_paletted_inline(sprite, spriteInfo,

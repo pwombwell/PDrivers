@@ -2,6 +2,8 @@
 #include "Vdu5.h"
 
 #include "Colour.h"
+#include "GlobalWS.h"
+#include "JobWS.h"
 #include "PDriverPDF.h"
 #include "Private.h"
 
@@ -221,7 +223,6 @@ _kernel_oserror *vdu5_delete(int32_t x,
         return err;
     }
 
-    CoreJobWS *core_job_ws = ws.currentws;
     JobWS *ps_job_ws = (JobWS *)ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
 #if PSCoordSpeedUps
@@ -247,8 +248,7 @@ _kernel_oserror *vdu5_flush(CoreWS& ws) {
     return vdu5_emptybuffer(count, ws);
 }
 
-void vdu5_changed(uint32_t code, CoreWS& ws) {
-    CoreJobWS *core_job_ws = ws.currentws;
+void vdu5_changed(CoreWS& ws, uint32_t code) {
     JobWS *ps_job_ws = (JobWS *)ws.currentws;
     if ((code & ~0xFFu) != 0) {
         memset(ps_job_ws->vducharsdefined, 0, sizeof(ps_job_ws->vducharsdefined));

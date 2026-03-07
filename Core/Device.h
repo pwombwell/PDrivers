@@ -68,10 +68,9 @@ _kernel_oserror *configure_setdriver(const CoreSetDriverArgs *args,
 /*
  * Allocate printer-specific per-job workspace.
  *
- * job_ws_out receives the job workspace pointer (CoreJobWS base).
+ * jobWS receives the job workspace pointer (CoreJobWS base).
  */
-_kernel_oserror *managejob_allocate(const CoreWS& ws,
-                                   CoreJobWS **job_ws_out);
+_kernel_oserror* managejob_allocate(const CoreWS& ws, CoreJobWS*& jobWS);
 
 /*
  * Initialise a job.
@@ -79,8 +78,8 @@ _kernel_oserror *managejob_allocate(const CoreWS& ws,
  * title may be nullptr or a control/top-bit terminated title string.
  * If output is redirected to a sprite, allocate sprite/save-area here.
  */
-_kernel_oserror *managejob_init(const char *title,
-                               CoreJobWS *job_ws,
+_kernel_oserror *managejob_init(const char* title,
+                               CoreJobWS& jobWS,
                                CoreWS& ws);
 
 /*

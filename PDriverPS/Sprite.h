@@ -27,12 +27,12 @@ _kernel_oserror *sprite_mask_commonoutput(const Sprite::Selector& sprite,
 _kernel_oserror *sprite_output32bpp(const Sprite::Selector& sprite,
                                     const Sprite::Info& spriteInfo,
                                    uint32_t mask_flag,
-                                   JobWS *ps_job_ws,
+                                   JobWS& jobWS,
                                    PDriverWS& ws);
 _kernel_oserror *sprite_output16bpp(const Sprite::Selector& sprite,
                                     const Sprite::Info& spriteInfo,
                                    uint32_t mask_flag,
-                                   JobWS *ps_job_ws,
+                                   JobWS& jobWS,
                                    PDriverWS& ws);
 #endif
 

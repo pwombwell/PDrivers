@@ -434,7 +434,7 @@ static _kernel_oserror *font_draw_underline(uint32_t flags,
                                            int32_t ulpos_signed,
                                            int32_t ulthick,
                                         CoreWS& ws,
-                                           JobWS *ps_job_ws,
+                                           JobWS& jobWS,
                                            PDriverWS& psWS) {
     if (ulthick == 0) {
         return nullptr;
@@ -467,7 +467,7 @@ static _kernel_oserror *font_draw_underline(uint32_t flags,
         return nullptr;
     }
 
-    _kernel_oserror *err = output_save(*ps_job_ws, psWS);
+    _kernel_oserror *err = output_save(jobWS, psWS);
     if (err) {
         return err;
     }
@@ -507,7 +507,7 @@ static _kernel_oserror *font_draw_underline(uint32_t flags,
         return err;
     }
 
-    return output_restore(*ps_job_ws, psWS);
+    return output_restore(jobWS, psWS);
 }
 
 static uint8_t lowercase_ascii(uint8_t ch) {
@@ -645,24 +645,24 @@ int font_comparenames(const char *a, const char *b) {
 
 /* Routines to get the correct RGB value for the foreground/background font colours. */
 static uint32_t font_getfgrgb(const CoreJobWS *core_job_ws,
-                              const JobWS *ps_job_ws) {
-    uint32_t abs = ps_job_ws->absfontcols;
+                              const JobWS& jobWS) {
+    uint32_t abs = jobWS.absfontcols;
     if ((abs & 2u) == 0u) {
-        return ps_job_ws->fgfontrgb;
+        return jobWS.fgfontrgb;
     }
 
-    uint32_t gcol = ps_job_ws->fgfontgcol + ps_job_ws->fgfontoff;
+    uint32_t gcol = jobWS.fgfontgcol + jobWS.fgfontoff;
     return gcol_lookup(gcol << 8, *core_job_ws);
 }
 
 static uint32_t font_getbgrgb(const CoreJobWS *core_job_ws,
-                              const JobWS *ps_job_ws) {
-    uint32_t abs = ps_job_ws->absfontcols;
+                              const JobWS& jobWS) {
+    uint32_t abs = jobWS.absfontcols;
     if ((abs & 1u) == 0u) {
-        return ps_job_ws->bgfontrgb;
+        return jobWS.bgfontrgb;
     }
 
-    uint32_t gcol = ps_job_ws->bgfontgcol;
+    uint32_t gcol = jobWS.bgfontgcol;
     return gcol_lookup(gcol << 8, *core_job_ws);
 }
 
@@ -705,10 +705,10 @@ static _kernel_oserror *font_dorubout(uint32_t bbGGRR00,
     }
 #endif
 
-    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    JobWS& jobWS = (JobWS&)*ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
 
-    err = ensure_OScoords(*ps_job_ws, psWS);
+    err = ensure_OScoords(jobWS, psWS);
     if (err) {
         return err;
     }
@@ -739,11 +739,11 @@ static _kernel_oserror *font_dorubout(uint32_t bbGGRR00,
 }
 
 static void invalidate_fontstack(FontHandle font,
-                                 JobWS *ps_job_ws,
+                                 JobWS& jobWS,
                                  PDriverWS *psWS = nullptr) {
 #if PSTextSpeedUps
-    FontHandle *base = ps_job_ws->currentfonts;
-    FontHandle *end = ps_job_ws->currentfontptr;
+    FontHandle *base = jobWS.currentfonts;
+    FontHandle *end = jobWS.currentfontptr;
     if (end < base) {
         return;
     }
@@ -770,7 +770,7 @@ _kernel_oserror *font_declare(const char *name,
                              CoreWS& ws) {
 #if PDF_FONT_STUB
     CoreJobWS *core_job_ws = ws.currentws;
-    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    JobWS& jobWS = (JobWS&)*ws.currentws;
     (void)handle;
 
     if (name == nullptr) {
@@ -806,11 +806,11 @@ _kernel_oserror *font_declare(const char *name,
     }
 
     DeclaredFont *node = (DeclaredFont *)block;
-    ps_job_ws->declaredfonts.addHead(node);
+    jobWS.declaredfonts.addHead(node);
     return nullptr;
 #else
     CoreJobWS *core_job_ws = ws.currentws;
-    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    JobWS& jobWS = (JobWS&)*ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
     (void)handle;
     (void)psWS;
@@ -824,8 +824,8 @@ _kernel_oserror *font_declare(const char *name,
 #endif
 
     if (name == nullptr) {
-        if (ps_job_ws->declaredfonts.head() == nullptr) {
-            ps_job_ws->declaredfonts.init();
+        if (jobWS.declaredfonts.head() == nullptr) {
+            jobWS.declaredfonts.init();
         }
 #if PSDebugFont
         _kernel_oserror *err = output_immstring("% End of declared fonts\n", psWS);
@@ -885,7 +885,7 @@ _kernel_oserror *font_declare(const char *name,
 #endif
 
     DeclaredFont *node = (DeclaredFont *)block;
-    ps_job_ws->declaredfonts.addHead(node);
+    jobWS.declaredfonts.addHead(node);
     return nullptr;
 #endif
 }
@@ -895,37 +895,37 @@ _kernel_oserror *font_losefont(FontHandle font,
                               CoreWS& ws) {
 #if PDF_FONT_STUB
     CoreJobWS *core_job_ws = ws.currentws;
-    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    JobWS& jobWS = (JobWS&)*ws.currentws;
     if (font == 0) {
         font_fontslost(ws);
         return nullptr;
     }
 
-    invalidate_fontstack(font, ps_job_ws);
-    ps_job_ws->fontmapping[font] = 0;
+    invalidate_fontstack(font, jobWS);
+    jobWS.fontmapping[font] = 0;
     return nullptr;
 #else
     CoreJobWS *core_job_ws = ws.currentws;
-    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    JobWS& jobWS = (JobWS&)*ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
     if (font == 0) {
         font_fontslost(ws);
         return nullptr;
     }
 
-    invalidate_fontstack(font, ps_job_ws, &psWS);
-    ps_job_ws->fontmapping[font] = 0;
+    invalidate_fontstack(font, jobWS, &psWS);
+    jobWS.fontmapping[font] = 0;
     return nullptr;
 #endif
 }
 
 void font_fontslost(CoreWS& ws) {
     CoreJobWS *core_job_ws = ws.currentws;
-    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    JobWS& jobWS = (JobWS&)*ws.currentws;
 
     for (int32_t idx = 255; idx >= 0; --idx) {
-        invalidate_fontstack((FontHandle)idx, ps_job_ws);
-        ps_job_ws->fontmapping[idx] = 0;
+        invalidate_fontstack((FontHandle)idx, jobWS);
+        jobWS.fontmapping[idx] = 0;
     }
 }
 
@@ -935,7 +935,7 @@ _kernel_oserror *font_stringstart(uint32_t *max_chars_minus1,
                                 CoreWS& ws) {
 #if PDF_FONT_STUB
     CoreJobWS *core_job_ws = ws.currentws;
-    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    JobWS& jobWS = (JobWS&)*ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
     if (max_chars_minus1) {
         *max_chars_minus1 = 0xFF00u;
@@ -949,15 +949,15 @@ _kernel_oserror *font_stringstart(uint32_t *max_chars_minus1,
     }
 
 #if PSTextSpeedUps
-    FontHandle *fontptr = ps_job_ws->currentfontptr;
+    FontHandle *fontptr = jobWS.currentfontptr;
     if (fontptr != nullptr) {
         *fontptr = 0xFFFFFFFFu;
     }
 #endif
-    return ensure_OScoords(*ps_job_ws, psWS);
+    return ensure_OScoords(jobWS, psWS);
 #else
     CoreJobWS *core_job_ws = ws.currentws;
-    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    JobWS& jobWS = (JobWS&)*ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
     _kernel_oserror *err = nullptr;
 #if PSDebugFont
@@ -980,7 +980,7 @@ _kernel_oserror *font_stringstart(uint32_t *max_chars_minus1,
         *passes = passcount;
     }
 
-    return ensure_textcoords(*ps_job_ws, psWS);
+    return ensure_textcoords(jobWS, psWS);
 #else
     uint32_t passcount = ws.fontpaint_flags & fontpaintflag_rubout;
     if (passcount == 0) {
@@ -995,7 +995,7 @@ _kernel_oserror *font_stringstart(uint32_t *max_chars_minus1,
     if (err) {
         return err;
     }
-    err = output_gsave(*ps_job_ws, psWS);
+    err = output_gsave(jobWS, psWS);
     if (err) {
         return err;
     }
@@ -1015,7 +1015,7 @@ _kernel_oserror *font_stringend(CoreWS& ws) {
     return nullptr;
 #else
     CoreJobWS *core_job_ws = ws.currentws;
-    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    JobWS& jobWS = (JobWS&)*ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
 #if PSCoordSpeedUps
 #if PSDebugFont
@@ -1024,7 +1024,7 @@ _kernel_oserror *font_stringend(CoreWS& ws) {
         return err;
     }
 #endif
-    (void)ps_job_ws;
+    (void)jobWS;
     return nullptr;
 #else
 #if PSDebugFont
@@ -1033,7 +1033,7 @@ _kernel_oserror *font_stringend(CoreWS& ws) {
         return err;
     }
 #endif
-    return output_grestore(*ps_job_ws, psWS);
+    return output_grestore(jobWS, psWS);
 #endif
 #endif
 }
@@ -1044,7 +1044,7 @@ _kernel_oserror *font_passstart(uint32_t pass,
                                CoreWS& ws) {
 #if PDF_FONT_STUB
     CoreJobWS *core_job_ws = ws.currentws;
-    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    JobWS& jobWS = (JobWS&)*ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
 
 #if !PSTextSpeedUps
@@ -1062,14 +1062,14 @@ _kernel_oserror *font_passstart(uint32_t pass,
         return nullptr;
     }
 
-    uint32_t rgb = font_getbgrgb(core_job_ws, ps_job_ws);
+    uint32_t rgb = font_getbgrgb(core_job_ws, jobWS);
     uint32_t *pending = &psWS.globaltempws.fontPlotting.pendingrubout_rgb;
     pending[0] = rgb;
     pending[1] = (uint32_t)ws.fontpaint_ruboutbox[0];
     return nullptr;
 #else
     CoreJobWS *core_job_ws = ws.currentws;
-    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    JobWS& jobWS = (JobWS&)*ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
     _kernel_oserror *err = nullptr;
 #if PSDebugFont
@@ -1094,7 +1094,7 @@ _kernel_oserror *font_passstart(uint32_t pass,
         return nullptr;
     }
 
-    uint32_t rgb = font_getbgrgb(core_job_ws, ps_job_ws);
+    uint32_t rgb = font_getbgrgb(core_job_ws, jobWS);
     uint32_t *pending = &psWS.globaltempws.fontPlotting.pendingrubout_rgb;
     pending[0] = rgb;
     pending[1] = (uint32_t)ws.fontpaint_ruboutbox[0];
@@ -1121,7 +1121,7 @@ _kernel_oserror *font_passend(uint32_t pass,
     return font_dorubout(rgb, left, right, ws);
 #else
     CoreJobWS *core_job_ws = ws.currentws;
-    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    JobWS& jobWS = (JobWS&)*ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
     if (pass != 2) {
         return nullptr;
@@ -1152,7 +1152,7 @@ _kernel_oserror *font_paintchunk(const uint8_t *chunk,
                                 CoreWS& ws) {
 #if PDF_FONT_STUB
     CoreJobWS *core_job_ws = ws.currentws;
-    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    JobWS& jobWS = (JobWS&)*ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
     _kernel_oserror *err = nullptr;
 
@@ -1161,7 +1161,7 @@ _kernel_oserror *font_paintchunk(const uint8_t *chunk,
     }
 
     if (pass == 2) {
-        uint32_t new_rgb = font_getbgrgb(core_job_ws, ps_job_ws);
+        uint32_t new_rgb = font_getbgrgb(core_job_ws, jobWS);
         uint32_t *pending = &psWS.globaltempws.fontPlotting.pendingrubout_rgb;
         uint32_t pending_rgb = pending[0];
         int32_t pending_left = (int32_t)pending[1];
@@ -1192,10 +1192,10 @@ _kernel_oserror *font_paintchunk(const uint8_t *chunk,
     const char *font_name = (const char *)psWS.expansionbuffer;
     const char *pdf_font_name = nullptr;
 
-    uint32_t mapped = ps_job_ws->fontmapping[font_handle];
+    uint32_t mapped = jobWS.fontmapping[font_handle];
     if (mapped != 0) {
         pdf_font_name = (const char *)(uintptr_t)mapped;
-    } else if (ps_job_ws->jobverbose != 0) {
+    } else if (jobWS.jobverbose != 0) {
         const char *name_ptr = font_name;
         if (font_locatename(&name_ptr) != 0) {
             pdf_font_name = defaultfont;
@@ -1239,7 +1239,7 @@ _kernel_oserror *font_paintchunk(const uint8_t *chunk,
         }
 
         pdf_font_name = (match != nullptr) ? match : defaultfont;
-        ps_job_ws->fontmapping[font_handle] = (uint32_t)(uintptr_t)pdf_font_name;
+        jobWS.fontmapping[font_handle] = (uint32_t)(uintptr_t)pdf_font_name;
 
         uint32_t r2 = (uint32_t)(uintptr_t)NullString;
         uint32_t r3 = PDriverMiscOp_PS_DF;
@@ -1258,12 +1258,12 @@ _kernel_oserror *font_paintchunk(const uint8_t *chunk,
     const char *mapped_name = font_map_to_pdf_base14(pdf_base_name, &symbolic);
     uint32_t font_flags = symbolic ? 1u : 0u;
     uint32_t resource_id = 0;
-    err = pdf_register_font(mapped_name, font_flags, &resource_id, *ps_job_ws, psWS);
+    err = pdf_register_font(mapped_name, font_flags, &resource_id, jobWS, psWS);
     if (err) {
         return err;
     }
 
-    uint32_t rgb = font_getfgrgb(core_job_ws, ps_job_ws);
+    uint32_t rgb = font_getfgrgb(core_job_ws, jobWS);
     err = colour_setrealrgb(rgb, ws);
     if (err) {
         return err;
@@ -1275,7 +1275,7 @@ _kernel_oserror *font_paintchunk(const uint8_t *chunk,
     }
 #endif
 
-    err = ensure_OScoords(*ps_job_ws, psWS);
+    err = ensure_OScoords(jobWS, psWS);
     if (err) {
         return err;
     }
@@ -1438,7 +1438,7 @@ _kernel_oserror *font_paintchunk(const uint8_t *chunk,
                                   start_x, start_y,
                                   end_x, end_y,
                                   ulpos_signed, ulthick,
-                                ws, ps_job_ws, psWS);
+                                ws, jobWS, psWS);
         if (err) {
             goto font_stub_cleanup;
         }
@@ -1451,7 +1451,7 @@ font_stub_cleanup:
     return err;
 #else
     CoreJobWS *core_job_ws = ws.currentws;
-    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    JobWS& jobWS = (JobWS&)*ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
     _kernel_oserror *err = nullptr;
 #if PSDebugFont
@@ -1462,14 +1462,14 @@ font_stub_cleanup:
 #endif
 
     if (pass == 2) {
-        uint32_t new_rgb = font_getbgrgb(core_job_ws, ps_job_ws);
+        uint32_t new_rgb = font_getbgrgb(core_job_ws, jobWS);
         uint32_t *pending = &psWS.globaltempws.fontPlotting.pendingrubout_rgb;
         uint32_t pending_rgb = pending[0];
         int32_t pending_left = (int32_t)pending[1];
 
         if (new_rgb != pending_rgb) {
             err = font_dorubout(handle, ws, core_job_ws,
-                                ps_job_ws, psWS,
+                                jobWS, psWS,
                                 pending_rgb, pending_left, x);
             if (err) {
                 return err;
@@ -1484,7 +1484,7 @@ font_stub_cleanup:
     int font_changed = 0;
 
 #if PSTextSpeedUps
-    uint32_t *fontptr = (uint32_t *)(uintptr_t)ps_job_ws->currentfontptr;
+    uint32_t *fontptr = (uint32_t *)(uintptr_t)jobWS.currentfontptr;
     if (fontptr != nullptr && *fontptr != font_handle) {
         *fontptr = font_handle;
         font_changed = 1;
@@ -1511,7 +1511,7 @@ font_stub_cleanup:
         const char *font_name = (const char *)psWS.expansionbuffer;
         const char *ps_font_name = nullptr;
 
-        uint32_t mapped = ps_job_ws->fontmapping[font_handle];
+        uint32_t mapped = jobWS.fontmapping[font_handle];
         if (mapped != 0) {
             ps_font_name = (const char *)(uintptr_t)mapped;
 #if PSDebugFont
@@ -1521,7 +1521,7 @@ font_stub_cleanup:
             (void)output_immstring(ps_font_name, psWS);
             (void)output_character('\n', psWS);
 #endif
-        } else if (ps_job_ws->jobverbose != 0) {
+        } else if (jobWS.jobverbose != 0) {
             const char *name_ptr = font_name;
             if (font_locatename(&name_ptr) != 0) {
                 ps_font_name = defaultfont;
@@ -1574,7 +1574,7 @@ font_stub_cleanup:
 
             ps_font_name = (match != nullptr) ? match : defaultfont;
 
-            ps_job_ws->fontmapping[font_handle] = (uint32_t)(uintptr_t)ps_font_name;
+            jobWS.fontmapping[font_handle] = (uint32_t)(uintptr_t)ps_font_name;
 #if PSDebugFont
             (void)output_immstring("% Mapping font handle ", psWS);
             (void)output_numberspace((int32_t)font_handle, psWS);
@@ -1629,7 +1629,7 @@ font_stub_cleanup:
         return err;
     }
 
-    uint32_t rgb = font_getfgrgb(core_job_ws, ps_job_ws);
+    uint32_t rgb = font_getfgrgb(core_job_ws, jobWS);
     err = colour_setrealrgb(rgb, ws);
     if (err) {
         return err;
@@ -1894,14 +1894,14 @@ _kernel_oserror *font_bg(int32_t handle, uint32_t gcol,
                         CoreWS& ws) {
 #if PDF_FONT_STUB
     CoreJobWS *core_job_ws = ws.currentws;
-    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    JobWS& jobWS = (JobWS&)*ws.currentws;
     (void)handle;
-    ps_job_ws->absfontcols |= 1u;
-    ps_job_ws->bgfontgcol = gcol;
+    jobWS.absfontcols |= 1u;
+    jobWS.bgfontgcol = gcol;
     return nullptr;
 #else
     CoreJobWS *core_job_ws = ws.currentws;
-    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    JobWS& jobWS = (JobWS&)*ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
 #if PSDebugFont
     _kernel_oserror *err = output_immstring("% font_bg\n", psWS);
@@ -1913,8 +1913,8 @@ _kernel_oserror *font_bg(int32_t handle, uint32_t gcol,
     (void)psWS;
 #endif
 
-    ps_job_ws->absfontcols |= 1u;
-    ps_job_ws->bgfontgcol = gcol;
+    jobWS.absfontcols |= 1u;
+    jobWS.bgfontgcol = gcol;
     return nullptr;
 #endif
 }
@@ -1923,14 +1923,14 @@ _kernel_oserror *font_fg(int32_t handle, uint32_t gcol,
                         CoreWS& ws) {
 #if PDF_FONT_STUB
     CoreJobWS *core_job_ws = ws.currentws;
-    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    JobWS& jobWS = (JobWS&)*ws.currentws;
     (void)handle;
-    ps_job_ws->absfontcols |= 2u;
-    ps_job_ws->fgfontgcol = gcol;
+    jobWS.absfontcols |= 2u;
+    jobWS.fgfontgcol = gcol;
     return nullptr;
 #else
     CoreJobWS *core_job_ws = ws.currentws;
-    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    JobWS& jobWS = (JobWS&)*ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
 #if PSDebugFont
     _kernel_oserror *err = output_immstring("%! font_fg\n", psWS);
@@ -1942,8 +1942,8 @@ _kernel_oserror *font_fg(int32_t handle, uint32_t gcol,
     (void)psWS;
 #endif
 
-    ps_job_ws->absfontcols |= 2u;
-    ps_job_ws->fgfontgcol = gcol;
+    jobWS.absfontcols |= 2u;
+    jobWS.fgfontgcol = gcol;
     return nullptr;
 #endif
 }
@@ -1952,14 +1952,14 @@ _kernel_oserror *font_absbg(int32_t handle, uint32_t bbGGRR00,
                            CoreWS& ws) {
 #if PDF_FONT_STUB
     CoreJobWS *core_job_ws = ws.currentws;
-    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    JobWS& jobWS = (JobWS&)*ws.currentws;
     (void)handle;
-    ps_job_ws->absfontcols &= ~1u;
-    ps_job_ws->bgfontrgb = bbGGRR00;
+    jobWS.absfontcols &= ~1u;
+    jobWS.bgfontrgb = bbGGRR00;
     return nullptr;
 #else
     CoreJobWS *core_job_ws = ws.currentws;
-    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    JobWS& jobWS = (JobWS&)*ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
 #if PSDebugFont
     _kernel_oserror *err = output_immstring("% font_absbg\n", psWS);
@@ -1971,8 +1971,8 @@ _kernel_oserror *font_absbg(int32_t handle, uint32_t bbGGRR00,
     (void)psWS;
 #endif
 
-    ps_job_ws->absfontcols &= ~1u;
-    ps_job_ws->bgfontrgb = bbGGRR00;
+    jobWS.absfontcols &= ~1u;
+    jobWS.bgfontrgb = bbGGRR00;
     return nullptr;
 #endif
 }
@@ -1981,14 +1981,14 @@ _kernel_oserror *font_absfg(int32_t handle, uint32_t bbGGRR00,
                            CoreWS& ws) {
 #if PDF_FONT_STUB
     CoreJobWS *core_job_ws = ws.currentws;
-    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    JobWS& jobWS = (JobWS&)*ws.currentws;
     (void)handle;
-    ps_job_ws->absfontcols &= ~2u;
-    ps_job_ws->fgfontrgb = bbGGRR00;
+    jobWS.absfontcols &= ~2u;
+    jobWS.fgfontrgb = bbGGRR00;
     return nullptr;
 #else
     CoreJobWS *core_job_ws = ws.currentws;
-    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    JobWS& jobWS = (JobWS&)*ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
 #if PSDebugFont
     _kernel_oserror *err = output_immstring("% font_absfg\n", psWS);
@@ -2000,8 +2000,8 @@ _kernel_oserror *font_absfg(int32_t handle, uint32_t bbGGRR00,
     (void)psWS;
 #endif
 
-    ps_job_ws->absfontcols &= ~2u;
-    ps_job_ws->fgfontrgb = bbGGRR00;
+    jobWS.absfontcols &= ~2u;
+    jobWS.fgfontrgb = bbGGRR00;
     return nullptr;
 #endif
 }
@@ -2010,13 +2010,13 @@ _kernel_oserror *font_coloffset(int32_t handle, int32_t offset,
                                CoreWS& ws) {
 #if PDF_FONT_STUB
     CoreJobWS *core_job_ws = ws.currentws;
-    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    JobWS& jobWS = (JobWS&)*ws.currentws;
     (void)handle;
-    ps_job_ws->fgfontoff = (uint32_t)offset;
+    jobWS.fgfontoff = (uint32_t)offset;
     return nullptr;
 #else
     CoreJobWS *core_job_ws = ws.currentws;
-    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    JobWS& jobWS = (JobWS&)*ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
 #if PSDebugFont
     _kernel_oserror *err = output_immstring("% font_coloffset\n", psWS);
@@ -2028,7 +2028,7 @@ _kernel_oserror *font_coloffset(int32_t handle, int32_t offset,
     (void)psWS;
 #endif
 
-    ps_job_ws->fgfontoff = (uint32_t)offset;
+    jobWS.fgfontoff = (uint32_t)offset;
     return nullptr;
 #endif
 }
@@ -2037,18 +2037,18 @@ _kernel_oserror *font_savecolours(int32_t handle,
                                  CoreWS& ws) {
 #if PDF_FONT_STUB
     CoreJobWS *core_job_ws = ws.currentws;
-    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    JobWS& jobWS = (JobWS&)*ws.currentws;
     (void)handle;
-    ps_job_ws->absfontcols2 = ps_job_ws->absfontcols;
-    ps_job_ws->bgfontrgb2 = ps_job_ws->bgfontrgb;
-    ps_job_ws->fgfontrgb2 = ps_job_ws->fgfontrgb;
-    ps_job_ws->bgfontgcol2 = ps_job_ws->bgfontgcol;
-    ps_job_ws->fgfontgcol2 = ps_job_ws->fgfontgcol;
-    ps_job_ws->fgfontoff2 = ps_job_ws->fgfontoff;
+    jobWS.absfontcols2 = jobWS.absfontcols;
+    jobWS.bgfontrgb2 = jobWS.bgfontrgb;
+    jobWS.fgfontrgb2 = jobWS.fgfontrgb;
+    jobWS.bgfontgcol2 = jobWS.bgfontgcol;
+    jobWS.fgfontgcol2 = jobWS.fgfontgcol;
+    jobWS.fgfontoff2 = jobWS.fgfontoff;
     return nullptr;
 #else
     CoreJobWS *core_job_ws = ws.currentws;
-    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    JobWS& jobWS = (JobWS&)*ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
 #if PSDebugFont
     _kernel_oserror *err = output_immstring("% font_savecolours\n", psWS);
@@ -2060,12 +2060,12 @@ _kernel_oserror *font_savecolours(int32_t handle,
     (void)psWS;
 #endif
 
-    ps_job_ws->absfontcols2 = ps_job_ws->absfontcols;
-    ps_job_ws->bgfontrgb2 = ps_job_ws->bgfontrgb;
-    ps_job_ws->fgfontrgb2 = ps_job_ws->fgfontrgb;
-    ps_job_ws->bgfontgcol2 = ps_job_ws->bgfontgcol;
-    ps_job_ws->fgfontgcol2 = ps_job_ws->fgfontgcol;
-    ps_job_ws->fgfontoff2 = ps_job_ws->fgfontoff;
+    jobWS.absfontcols2 = jobWS.absfontcols;
+    jobWS.bgfontrgb2 = jobWS.bgfontrgb;
+    jobWS.fgfontrgb2 = jobWS.fgfontrgb;
+    jobWS.bgfontgcol2 = jobWS.bgfontgcol;
+    jobWS.fgfontgcol2 = jobWS.fgfontgcol;
+    jobWS.fgfontoff2 = jobWS.fgfontoff;
     return nullptr;
 #endif
 }
@@ -2074,28 +2074,28 @@ _kernel_oserror *font_restorecolours(int32_t handle,
                                     CoreWS& ws) {
 #if PDF_FONT_STUB
     CoreJobWS *core_job_ws = ws.currentws;
-    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    JobWS& jobWS = (JobWS&)*ws.currentws;
     (void)handle;
-    ps_job_ws->absfontcols = ps_job_ws->absfontcols2;
-    ps_job_ws->bgfontrgb = ps_job_ws->bgfontrgb2;
-    ps_job_ws->fgfontrgb = ps_job_ws->fgfontrgb2;
-    ps_job_ws->bgfontgcol = ps_job_ws->bgfontgcol2;
-    ps_job_ws->fgfontgcol = ps_job_ws->fgfontgcol2;
-    ps_job_ws->fgfontoff = ps_job_ws->fgfontoff2;
+    jobWS.absfontcols = jobWS.absfontcols2;
+    jobWS.bgfontrgb = jobWS.bgfontrgb2;
+    jobWS.fgfontrgb = jobWS.fgfontrgb2;
+    jobWS.bgfontgcol = jobWS.bgfontgcol2;
+    jobWS.fgfontgcol = jobWS.fgfontgcol2;
+    jobWS.fgfontoff = jobWS.fgfontoff2;
     return nullptr;
 #else
     CoreJobWS *core_job_ws = ws.currentws;
-    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    JobWS& jobWS = (JobWS&)*ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
     (void)handle;
     (void)psWS;
 
-    ps_job_ws->absfontcols = ps_job_ws->absfontcols2;
-    ps_job_ws->bgfontrgb = ps_job_ws->bgfontrgb2;
-    ps_job_ws->fgfontrgb = ps_job_ws->fgfontrgb2;
-    ps_job_ws->bgfontgcol = ps_job_ws->bgfontgcol2;
-    ps_job_ws->fgfontgcol = ps_job_ws->fgfontgcol2;
-    ps_job_ws->fgfontoff = ps_job_ws->fgfontoff2;
+    jobWS.absfontcols = jobWS.absfontcols2;
+    jobWS.bgfontrgb = jobWS.bgfontrgb2;
+    jobWS.fgfontrgb = jobWS.fgfontrgb2;
+    jobWS.bgfontgcol = jobWS.bgfontgcol2;
+    jobWS.fgfontgcol = jobWS.fgfontgcol2;
+    jobWS.fgfontoff = jobWS.fgfontoff2;
     return nullptr;
 #endif
 }

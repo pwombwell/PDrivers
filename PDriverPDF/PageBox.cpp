@@ -56,22 +56,22 @@ static int32_t pagebox_mp_to_units(int32_t mp_value) {
     return (mp_value - 200) / 400;
 }
 
-static _kernel_oserror *pagebox_clearclips(JobWS *ps_job_ws,
+static _kernel_oserror *pagebox_clearclips(JobWS& jobWS,
                                           PDriverWS& psWS) {
     _kernel_oserror *err = nullptr;
-    if (ps_job_ws->jobclipped != 0) {
+    if (jobWS.jobclipped != 0) {
         err = output_immstring("Q\n", psWS);
         if (err) {
             return err;
         }
-        ps_job_ws->jobclipped = 0;
+        jobWS.jobclipped = 0;
     }
-    while (ps_job_ws->jobbaseclip != 0) {
+    while (jobWS.jobbaseclip != 0) {
         err = output_immstring("Q\n", psWS);
         if (err) {
             return err;
         }
-        ps_job_ws->jobbaseclip -= 1;
+        jobWS.jobbaseclip -= 1;
     }
     return nullptr;
 }
@@ -226,7 +226,7 @@ _kernel_oserror *pagebox_nextbox(int32_t copies_in,
     }
 
     if (rect == nullptr) {
-        _kernel_oserror *err = pagebox_clearclips(ps_job_ws, psWS);
+        _kernel_oserror *err = pagebox_clearclips(*ps_job_ws, psWS);
         if (err) {
             return err;
         }
@@ -295,7 +295,7 @@ _kernel_oserror *pagebox_setmaxbox(CoreWS& ws) {
     }
 #endif
 
-    _kernel_oserror *err = pagebox_clearclips(ps_job_ws, psWS);
+    _kernel_oserror *err = pagebox_clearclips(*ps_job_ws, psWS);
     if (err) {
         return err;
     }
