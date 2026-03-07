@@ -1,15 +1,19 @@
 #pragma once
 
 #include "RLib.h"
+#include "FixedPoint.h"
 
-class Draw {
+struct Draw { // struct for Norcroft, namespace for gcc
 
-typedef RLib::Unit<16> PrecisionUnit; // 16:16 precision
-typedef RLib::Unit<24> TranslateUnit; // 24:08 precision
+typedef FixedPoint16_16 PrecisionUnit; // 16:16 precision
+typedef FixedPoint24_8 Unit;          // 24:8 precision (translate terms)
+typedef Unit TranslateUnit;           // Backward-compatible alias.
 
-struct Transform {
+struct Matrix {
     PrecisionUnit a, b, c, d;
-    TranslateUnit e, f;
+    Unit e, f;
 };
+
+typedef Matrix Transform; // Backward-compatible alias.
 
 }; // namespace Draw

@@ -25,8 +25,8 @@ static inline int32_t *plot_path_words(JobWS *job_ws) {
     return (int32_t *)(void *)job_ws->job_path;
 }
 
-static const int32_t *plot_builddrawmatrix(JobWS *job_ws,
-                                           CoreJobWS *core_job_ws)
+static const Draw::Matrix *plot_builddrawmatrix(JobWS *job_ws,
+                                                CoreJobWS *core_job_ws)
 {
     int32_t *matrix = (int32_t *)(void *)job_ws->matrix.job_DrawMatrix;
     matrix[0] = 0x10000;
@@ -35,7 +35,7 @@ static const int32_t *plot_builddrawmatrix(JobWS *job_ws,
     matrix[3] = 0x10000;
     matrix[4] = scale_coord(core_job_ws->usersoffset[0]);
     matrix[5] = scale_coord(core_job_ws->usersoffset[1]);
-    return matrix;
+    return (const Draw::Matrix *)(const void *)matrix;
 }
 
 static _kernel_oserror *plot_strokeit(const int32_t *path,
@@ -45,7 +45,7 @@ static _kernel_oserror *plot_strokeit(const int32_t *path,
 #if PrinterDrawBit
     flags |= (1u << 16);
 #endif
-    const int32_t *matrix = plot_builddrawmatrix(job_ws, ws.currentws);
+    const Draw::Matrix *matrix = plot_builddrawmatrix(job_ws, ws.currentws);
     const uint32_t *dash = nullptr;
     if (job_ws->job_dashstyle != 0u) {
         dash = (const uint32_t *)(uintptr_t)job_ws->job_dashstyle;
@@ -60,7 +60,7 @@ static _kernel_oserror *plot_fillit(const int32_t *path,
 #if PrinterDrawBit
     flags |= (1u << 16);
 #endif
-    const int32_t *matrix = plot_builddrawmatrix(job_ws, ws.currentws);
+    const Draw::Matrix *matrix = plot_builddrawmatrix(job_ws, ws.currentws);
     _kernel_oserror *err = XDraw_Fill(path, flags, matrix, 0);
     if (err) {
         return err;

@@ -315,47 +315,47 @@ _kernel_oserror *plot_fillclipbox(CoreWS& ws);
  * Backends must handle origin/usersoffset adjustment for path coordinates.
  */
 _kernel_oserror *draw_boundaryonly(const uint8_t *path,
-                                  const int32_t *matrix,
+                                  const Draw::Matrix *matrix,
                                   int32_t flatness,
                                   CoreWS& ws);
 _kernel_oserror *draw_interiornobdry(const uint8_t *path,
                                     uint32_t flags,
-                                    const int32_t *matrix,
+                                    const Draw::Matrix *matrix,
                                     int32_t flatness,
                                     CoreWS& ws);
 _kernel_oserror *draw_interior(const uint8_t *path,
                               uint32_t flags,
-                              const int32_t *matrix,
+                              const Draw::Matrix *matrix,
                               int32_t flatness,
                               CoreWS& ws);
 _kernel_oserror *draw_interiorwithbdry(const uint8_t *path,
                                       uint32_t flags,
-                                      const int32_t *matrix,
+                                      const Draw::Matrix *matrix,
                                       int32_t flatness,
                                       CoreWS& ws);
 _kernel_oserror *draw_strokenobdry(const uint8_t *path,
-                                  const int32_t *matrix,
+                                  const Draw::Matrix *matrix,
                                   int32_t flatness,
                                   int32_t thickness,
                                   const uint32_t *cap_join,
                                   const uint32_t *dash,
                                   CoreWS& ws);
 _kernel_oserror *draw_stroke(const uint8_t *path,
-                            const int32_t *matrix,
+                            const Draw::Matrix *matrix,
                             int32_t flatness,
                             int32_t thickness,
                             const uint32_t *cap_join,
                             const uint32_t *dash,
                             CoreWS& ws);
 _kernel_oserror *draw_strokewithbdry(const uint8_t *path,
-                                    const int32_t *matrix,
+                                    const Draw::Matrix *matrix,
                                     int32_t flatness,
                                     int32_t thickness,
                                     const uint32_t *cap_join,
                                     const uint32_t *dash,
                                     CoreWS& ws);
 _kernel_oserror *draw_thinstroke(const uint8_t *path,
-                                const int32_t *matrix,
+                                const Draw::Matrix *matrix,
                                 int32_t flatness,
                                 const uint32_t *dash,
                                 CoreWS& ws);

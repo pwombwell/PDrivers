@@ -186,7 +186,7 @@ static _kernel_oserror *draw_outputcapandjoin(const uint32_t *cap_join,
 /* Output the Draw transformation (matrix then origin-usersoffset) and flatness.
  * A "gsave" is emitted first.
  */
-static _kernel_oserror *draw_outputtransformandflatness(const int32_t *matrix,
+static _kernel_oserror *draw_outputtransformandflatness(const Draw::Matrix *matrix,
                                                        int32_t flatness,
                                                        CoreWS& ws) {
     CoreJobWS *core_job_ws = ws.currentws;
@@ -216,7 +216,7 @@ static _kernel_oserror *draw_outputtransformandflatness(const int32_t *matrix,
     }
 #endif
 
-    const int32_t *m = matrix ? matrix : default_matrix;
+    const int32_t *m = matrix ? (const int32_t *)(const void *)matrix : default_matrix;
     for (int i = 0; i < 6; ++i) {
         err = output_numberspace(m[i], psWS);
         if (err) {
@@ -694,7 +694,7 @@ static _kernel_oserror *release_temp_rma_block(CoreWS& ws) {
 }
 
 _kernel_oserror *draw_boundaryonly(const uint8_t *path,
-                                  const int32_t *matrix,
+                                  const Draw::Matrix *matrix,
                                   int32_t flatness,
                                   CoreWS& ws) {
         CoreJobWS *core_job_ws = ws.currentws;
@@ -718,7 +718,7 @@ _kernel_oserror *draw_boundaryonly(const uint8_t *path,
 
 _kernel_oserror *draw_interiornobdry(const uint8_t *path,
                                     uint32_t flags,
-                                    const int32_t *matrix,
+                                    const Draw::Matrix *matrix,
                                     int32_t flatness,
                                     CoreWS& ws) {
     return draw_interior(path, flags, matrix, flatness, ws);
@@ -726,7 +726,7 @@ _kernel_oserror *draw_interiornobdry(const uint8_t *path,
 
 _kernel_oserror *draw_interior(const uint8_t *path,
                               uint32_t flags,
-                              const int32_t *matrix,
+                              const Draw::Matrix *matrix,
                               int32_t flatness,
                               CoreWS& ws) {
         CoreJobWS *core_job_ws = ws.currentws;
@@ -756,7 +756,7 @@ _kernel_oserror *draw_interior(const uint8_t *path,
 
 _kernel_oserror *draw_interiorwithbdry(const uint8_t *path,
                                       uint32_t flags,
-                                      const int32_t *matrix,
+                                      const Draw::Matrix *matrix,
                                       int32_t flatness,
                                       CoreWS& ws) {
     _kernel_oserror *err = draw_interior(path, flags, matrix, flatness, ws);
@@ -778,7 +778,7 @@ static int draw_stroke_is_easy(const uint32_t *cap_join) {
  * the outline and fill it.
  */
 _kernel_oserror *draw_strokenobdry(const uint8_t *path,
-                                  const int32_t *matrix,
+                                  const Draw::Matrix *matrix,
                                   int32_t flatness,
                                   int32_t thickness,
                                   const uint32_t *cap_join,
@@ -789,7 +789,7 @@ _kernel_oserror *draw_strokenobdry(const uint8_t *path,
 }
 
 _kernel_oserror *draw_strokewithbdry(const uint8_t *path,
-                                    const int32_t *matrix,
+                                    const Draw::Matrix *matrix,
                                     int32_t flatness,
                                     int32_t thickness,
                                     const uint32_t *cap_join,
@@ -800,7 +800,7 @@ _kernel_oserror *draw_strokewithbdry(const uint8_t *path,
 }
 
 _kernel_oserror *draw_stroke(const uint8_t *path,
-                            const int32_t *matrix,
+                            const Draw::Matrix *matrix,
                             int32_t flatness,
                             int32_t thickness,
                             const uint32_t *cap_join,
@@ -904,7 +904,7 @@ _kernel_oserror *draw_stroke(const uint8_t *path,
 }
 
 _kernel_oserror *draw_thinstroke(const uint8_t *path,
-                                const int32_t *matrix,
+                                const Draw::Matrix *matrix,
                                 int32_t flatness,
                                 const uint32_t *dash,
                                 CoreWS& ws) {

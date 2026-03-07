@@ -68,7 +68,7 @@ static _kernel_oserror* intdraw_fill(CoreWS& ws,
     uint32_t selector = 0;
     uint32_t tmp = 0;
     const uint8_t *path = nullptr;
-    const int32_t *matrix = nullptr;
+    const Draw::Matrix *matrix = nullptr;
     int32_t flatness = 0;
 
     if ((err = enableescapes(ws)) != nullptr)
@@ -104,7 +104,7 @@ static _kernel_oserror* intdraw_fill(CoreWS& ws,
     }
 
     path = (const uint8_t *)(uintptr_t)regs->r0;
-    matrix = (const int32_t *)(uintptr_t)regs->r2;
+    matrix = (const Draw::Matrix *)(uintptr_t)regs->r2;
     flatness = (int32_t)regs->r3;
     switch (selector) {
     case 0x00u: /* 2_0000X0 */
@@ -148,7 +148,7 @@ static _kernel_oserror *intdraw_stroke(CoreWS& ws,
     uint32_t selector = 0;
     uint32_t tmp = 0;
     const uint8_t *path = nullptr;
-    const int32_t *matrix = nullptr;
+    const Draw::Matrix *matrix = nullptr;
     int32_t flatness = 0;
     int32_t thickness = 0;
     const uint32_t *cap_join = nullptr;
@@ -188,7 +188,7 @@ static _kernel_oserror *intdraw_stroke(CoreWS& ws,
     }
 
     path = (const uint8_t *)(uintptr_t)regs->r0;
-    matrix = (const int32_t *)(uintptr_t)regs->r2;
+    matrix = (const Draw::Matrix *)(uintptr_t)regs->r2;
     flatness = (int32_t)regs->r3;
     thickness = (int32_t)regs->r4;
     cap_join = (const uint32_t *)(uintptr_t)regs->r5;

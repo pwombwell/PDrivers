@@ -3,6 +3,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "FixedPoint.h"
+
 #ifndef __kernel_h
 typedef struct _kernel_oserror {
    int errnum;           /* error number */
@@ -23,38 +25,7 @@ typedef unsigned long long uint64_t;
 #endif
 #endif // CC_NORCROFT
 
-class RLib {
-public:
+struct RLib { // struct for Norcroft, namespace for gcc
     template<typename T>
     static const T& min(const T& x, const T& y) { return x < y ? x : y; }
-
-
-    template<uint8_t Shift>
-    class Unit {
-    public:
-        Unit() : m_v(0 << Shift) {}
-
-        // Construct from an integer (exact).
-        /*explicit*/ Unit(int32_t i) : m_v(i << Shift) {}
-
-        // Construct from raw underlying fixed-point bits.
-        static Unit fromRaw(int32_t raw) {
-            Unit r;
-            r.m_v = raw;
-            return r;
-        }
-
-        int32_t raw() const { return m_v; }
-
-        Unit operator-() const { return Unit::fromRaw(-m_v); }
-
-        Unit& operator+=(const Unit& o) { m_v += o.m_v; return *this; }
-        Unit& operator-=(const Unit& o) { m_v -= o.m_v; return *this; }
-
-        Unit operator+(const Unit& o) const { Unit r(*this); r += o; return r; }
-        Unit operator-(const Unit& o) const { Unit r(*this); r -= o; return r; }
-
-    private:
-        int32_t m_v;
-    };
 }; // namespace RLib

@@ -1,9 +1,10 @@
 #ifndef CORE_OS_H
 #define CORE_OS_H
 
+#include "RLib/ColourTrans.h"
+#include "RLib/Draw.h"
 #include "RLib/OS.h"
 #include "RLib/OSSpriteOp.h"
-#include "RLib/ColourTrans.h"
 
 typedef void* EnvironmentHandler[3];
 
@@ -111,9 +112,9 @@ _kernel_oserror *XOS_SpriteReadPalette(uint32_t *r0, uint32_t *r1, uint32_t *r2,
                              uint32_t *r4, uint32_t *r5, uint32_t *r6, uint32_t *r7);
 
 _kernel_oserror *XDraw_Fill(const void *path, uint32_t flags,
-                           const int32_t *matrix, int32_t flatness);
+                           const Draw::Matrix *matrix, int32_t flatness);
 _kernel_oserror *XDraw_Stroke(const void *path, uint32_t flags,
-                             const int32_t *matrix, int32_t flatness,
+                             const Draw::Matrix *matrix, int32_t flatness,
                              int32_t thickness, const uint32_t *cap_join,
                              const uint32_t *dash);
 _kernel_oserror *XJPEG_Info(uint32_t reason, const void *jpeg, uint32_t length,
@@ -125,7 +126,7 @@ _kernel_oserror *XJPEG_PlotScaled(const void *jpeg, int32_t x, int32_t y,
 _kernel_oserror *XJPEG_PDriverIntercept(uint32_t on);
 _kernel_oserror *XOS_Word(uint32_t reason, void *block);
 _kernel_oserror *XDraw_ProcessPath(const void *path, uint32_t flags,
-                                  const int32_t *matrix, uint32_t flatness,
+                                  const Draw::Matrix *matrix, uint32_t flatness,
                                   uint32_t reason_or_buffer, uint32_t *size_out);
 _kernel_oserror *XPDumper_LookupError(const _kernel_oserror *err_block,
                                      const char *param0);

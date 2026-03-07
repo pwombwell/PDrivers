@@ -512,7 +512,7 @@ _kernel_oserror *XOS_SpriteInitArea(Sprite::Area* area)
 
 
 _kernel_oserror *XDraw_Fill(const void *path, uint32_t flags,
-                           const int32_t *matrix, int32_t flatness) {
+                           const Draw::Matrix *matrix, int32_t flatness) {
     return _swix(Draw_Fill,
                  _INR(0,3),
                  uint32_t(path),
@@ -522,7 +522,7 @@ _kernel_oserror *XDraw_Fill(const void *path, uint32_t flags,
 }
 
 _kernel_oserror *XDraw_Stroke(const void *path, uint32_t flags,
-                             const int32_t *matrix, int32_t flatness,
+                             const Draw::Matrix *matrix, int32_t flatness,
                              int32_t thickness, const uint32_t *cap_join,
                              const uint32_t *dash) {
     return _swix(Draw_Stroke,
@@ -627,7 +627,7 @@ _kernel_oserror *XOS_Word(uint32_t reason, void *block) {
 }
 
 _kernel_oserror *XDraw_ProcessPath(const void *path, uint32_t flags,
-                                  const int32_t *matrix, uint32_t flatness,
+                                  const Draw::Matrix *matrix, uint32_t flatness,
                                   uint32_t reason_or_buffer, uint32_t *size_out) {
     uint32_t r5 = (size_out != nullptr) ? *size_out : 0u;
     _kernel_oserror *err = _swix(Draw_ProcessPath,

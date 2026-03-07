@@ -10,56 +10,88 @@ public:
 
 typedef unsigned char Action;
 
+struct Unit {
+    Unit() : value(0) {}
+    /*explicit*/ Unit(int32_t valueIn) : value(valueIn) {}
+
+    int32_t raw() const { return value; }
+
+    int32_t value;
+};
+
+struct Point {
+    Unit x;
+    Unit y;
+
+    Point() {}
+    Point(Unit xValue, Unit yValue)
+        : x(xValue), y(yValue) {}
+};
+
+struct Rect {
+    Unit left;
+    Unit bottom;
+    Unit right;
+    Unit top;
+
+    Rect() {}
+    Rect(Unit leftValue, Unit bottomValue, Unit rightValue, Unit topValue)
+        : left(leftValue)
+        , bottom(bottomValue)
+        , right(rightValue)
+        , top(topValue) {}
+};
+
 // Scaling factors for plotting
 struct Factors {
-  int xmul;
-  int ymul;
-  int xdiv;
-  int ydiv;
+    int xmul;
+    int ymul;
+    int xdiv;
+    int ydiv;
 };
 
 enum Colour {
-  Colour_Black        =  0
+    Colour_Black        =  0
 };
 
 struct ColourPair {
-  Colour on;
-  Colour off;
+    Colour on;
+    Colour off;
 };
 
 enum ModeVar {
-  ModeVar_ModeFlags    =   0,
-  ModeVar_NColour      =   3,
-  ModeVar_XEigFactor   =   4,
-  ModeVar_YEigFactor   =   5,
-  ModeVar_Log2BPP      =   9, // log2(bpp). ie. log2(log2(cols))
-  ModeVar_Log2BPC      =  10  // log2(bits per char).
+    ModeVar_ModeFlags    =   0,
+    ModeVar_NColour      =   3,
+    ModeVar_XEigFactor   =   4,
+    ModeVar_YEigFactor   =   5,
+    ModeVar_Log2BPP      =   9, // log2(bpp). ie. log2(log2(cols))
+    ModeVar_Log2BPC      =  10  // log2(bits per char).
 };
 
 enum VDUVar {
-  VDUVar_ModeFlags    =   0,
-  VDUVar_NColour      =   3,
-  VDUVar_XEigFactor   =   4,
-  VDUVar_YEigFactor   =   5,
-  VDUVar_Log2BPP      =   9, // log2(bpp). ie. log2(log2(cols))
-  VDUVar_GPLFMD       = 151, // GCOL action for foreground col
-  VDUVar_GPLBMD       = 152, // GCOL action for background col
-  VDUVar_GFCOL        = 153, // Graphics foreground col
-  VDUVar_GBCOL        = 154, // Graphics background col
-  VDUVar_GFTint       = 157, // Graphics foreground tint
-  VDUVar_GBTint       = 158, // Graphics background tint
-  VDUVar_EndList      =  -1
+    VDUVar_ModeFlags    =   0,
+    VDUVar_NColour      =   3,
+    VDUVar_XEigFactor   =   4,
+    VDUVar_YEigFactor   =   5,
+    VDUVar_Log2BPP      =   9, // log2(bpp). ie. log2(log2(cols))
+    VDUVar_GPLFMD       = 151, // GCOL action for foreground col
+    VDUVar_GPLBMD       = 152, // GCOL action for background col
+    VDUVar_GFCOL        = 153, // Graphics foreground col
+    VDUVar_GBCOL        = 154, // Graphics background col
+    VDUVar_GFTint       = 157, // Graphics foreground tint
+    VDUVar_GBTint       = 158, // Graphics background tint
+    VDUVar_EndList      =  -1
 };
 
 typedef VDUVar VDUVarList;
 
 enum VarType {
-  VarType_String        =    0,
-  VarType_Number        =    1,
-  VarType_Macro         =    2,
-  VarType_Expanded      =    3,
-  VarType_LiteralString =    4,
-  VarType_Code          = 0x10
+    VarType_String        =    0,
+    VarType_Number        =    1,
+    VarType_Macro         =    2,
+    VarType_Expanded      =    3,
+    VarType_LiteralString =    4,
+    VarType_Code          = 0x10
 };
 
 typedef int DynamicAreaNo;
