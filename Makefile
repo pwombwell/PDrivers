@@ -27,32 +27,38 @@ DEPFLAG ?= -M
 CPPFLAGS_PDF ?= -IPDriverPDF
 CPPFLAGS_PS ?= -IPDriverPS
 CPPFLAGS_DP ?= -IPDriverDP
+CPPFLAGS_CAPTURE ?= -IPDriverCapture
 CFLAGS_PDF ?=
 CFLAGS_PS ?=
 CFLAGS_DP ?=
+CFLAGS_CAPTURE ?=
 
 CORE_SRCS := $(sort $(wildcard Core/*.cpp)) $(sort $(wildcard Common/*.cpp))
 PDF_SRCS  := $(CORE_SRCS) $(sort $(wildcard PDriverPDF/*.cpp))
 PS_SRCS   := $(CORE_SRCS) $(sort $(wildcard PDriverPS/*.cpp))
 DP_SRCS   := $(CORE_SRCS) $(sort $(wildcard PDriverDP/*.cpp))
+CAPTURE_SRCS := $(CORE_SRCS) $(sort $(wildcard PDriverCapture/*.cpp))
 
 PDF_OBJS := $(addprefix $(BUILD_DIR)/pdf/,$(PDF_SRCS:.cpp=.o))
 PS_OBJS  := $(addprefix $(BUILD_DIR)/ps/,$(PS_SRCS:.cpp=.o))
 DP_OBJS  := $(addprefix $(BUILD_DIR)/dp/,$(DP_SRCS:.cpp=.o))
+CAPTURE_OBJS := $(addprefix $(BUILD_DIR)/capture/,$(CAPTURE_SRCS:.cpp=.o))
 PDF_DEPS := $(PDF_OBJS:.o=.d)
 PS_DEPS  := $(PS_OBJS:.o=.d)
 DP_DEPS  := $(DP_OBJS:.o=.d)
+CAPTURE_DEPS := $(CAPTURE_OBJS:.o=.d)
 
 .DEFAULT_GOAL := pdf
 
-.PHONY: help pdf ps dp all clean check-cc gxx-check check-gxx
+.PHONY: help pdf ps dp capture all clean check-cc gxx-check check-gxx
 
 help:
 	@echo "Targets:"
 	@echo "  pdf   Compile Core + PDriverPDF C++ sources (default focus)"
 	@echo "  ps    Compile Core + PDriverPS C++ sources"
 	@echo "  dp    Compile Core + PDriverDP C++ sources"
-	@echo "  all   Compile all three variants"
+	@echo "  capture Compile Core + PDriverCapture C++ sources"
+	@echo "  all   Compile all four variants"
 	@echo "  gxx-check  Host g++ syntax/warning check (non-shipping)"
 	@echo "  clean Remove $(BUILD_DIR)"
 	@echo
@@ -74,7 +80,10 @@ ps: check-cc $(PS_OBJS)
 dp: check-cc $(DP_OBJS)
 	@echo "Built PDriverDP objects: $(words $(DP_OBJS))"
 
-all: pdf ps dp
+capture: check-cc $(CAPTURE_OBJS)
+	@echo "Built PDriverCapture objects: $(words $(CAPTURE_OBJS))"
+
+all: pdf ps dp capture
 
 GXX ?= g++
 GXX_BUILD_DIR ?= $(BUILD_DIR)/gxx
@@ -122,7 +131,12 @@ $(BUILD_DIR)/dp/%.o: %.cpp
 	$(CPP) $(CPPFLAGS_COMMON) $(CPPFLAGS_DP) $(CFLAGS_COMMON) $(CFLAGS_DP) $(DEPFLAG) "$<" | sed "s|^[^:]*:|$@:|" > "$(@:.o=.d)"
 	$(CPP) $(CPPFLAGS_COMMON) $(CPPFLAGS_DP) $(CFLAGS_COMMON) $(CFLAGS_DP) $(COMPILE_ONLY_FLAG) "$<" -o "$@"
 
+$(BUILD_DIR)/capture/%.o: %.cpp
+	@mkdir -p "$(@D)"
+	$(CPP) $(CPPFLAGS_COMMON) $(CPPFLAGS_CAPTURE) $(CFLAGS_COMMON) $(CFLAGS_CAPTURE) $(DEPFLAG) "$<" | sed "s|^[^:]*:|$@:|" > "$(@:.o=.d)"
+	$(CPP) $(CPPFLAGS_COMMON) $(CPPFLAGS_CAPTURE) $(CFLAGS_COMMON) $(CFLAGS_CAPTURE) $(COMPILE_ONLY_FLAG) "$<" -o "$@"
+
 clean:
 	rm -rf "$(BUILD_DIR)"
 
--include $(PDF_DEPS) $(PS_DEPS) $(DP_DEPS)
+-include $(PDF_DEPS) $(PS_DEPS) $(DP_DEPS) $(CAPTURE_DEPS)
