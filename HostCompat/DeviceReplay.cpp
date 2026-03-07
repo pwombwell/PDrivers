@@ -1,0 +1,594 @@
+#include "Core/PDriver.h"
+
+#include "Core/Device.h"
+#include "Core/Job.h"
+#include "Core/Sprite.h"
+#include "Core/Workspace.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+
+#include <fstream>
+#include <sstream>
+#include <string>
+#include <vector>
+
+struct ReplayState
+{
+    CoreWS& m_ws;
+    bool m_configured;
+    uint32_t m_dispatched;
+    uint32_t m_skipped;
+};
+
+// TODO(capture-replay): this dispatcher currently replays scalar arguments
+// only. For faithful backend replay, integrate an asset catalog (sprites,
+// JPEGs, etc) and route SWI-like queries via host shims.
+
+static void usage(const char* argv0)
+{
+    fprintf(stderr, "Usage: %s <capture-trace>\n", argv0);
+}
+
+static bool parseSigned(const std::string& token, int32_t& out)
+{
+    char* end = nullptr;
+    long long value = strtoll(token.c_str(), &end, 0);
+    if (end == nullptr || *end != '\0')
+        return false;
+
+    out = (int32_t)value;
+    return true;
+}
+
+static bool parseUnsigned(const std::string& token, uint32_t& out)
+{
+    char* end = nullptr;
+    unsigned long long value = strtoull(token.c_str(), &end, 0);
+    if (end == nullptr || *end != '\0')
+        return false;
+
+    out = (uint32_t)value;
+    return true;
+}
+
+static int32_t argSigned(const std::vector<std::string>& tokens, size_t index, int32_t fallback)
+{
+    if (index >= tokens.size())
+        return fallback;
+
+    int32_t parsed = fallback;
+    if (!parseSigned(tokens[index], parsed))
+        return fallback;
+
+    return parsed;
+}
+
+static uint32_t argUnsigned(const std::vector<std::string>& tokens, size_t index, uint32_t fallback)
+{
+    if (index >= tokens.size())
+        return fallback;
+
+    uint32_t parsed = fallback;
+    if (!parseUnsigned(tokens[index], parsed))
+        return fallback;
+
+    return parsed;
+}
+
+static bool applyError(const char* op, uint32_t lineNumber, _kernel_oserror* err)
+{
+    if (err == nullptr)
+        return false;
+
+    fprintf(stderr,
+            "Replay error at line %u in %s: %d %s\n",
+            lineNumber,
+            op,
+            err->errnum,
+            err->errmess);
+    return true;
+}
+
+static _kernel_oserror* ensureConfigured(ReplayState& replay)
+{
+    if (replay.m_configured)
+        return nullptr;
+
+    _kernel_oserror* err = configure_init(replay.m_ws);
+    if (err == nullptr)
+        replay.m_configured = true;
+
+    return err;
+}
+
+static _kernel_oserror* ensureJob(ReplayState& replay)
+{
+    _kernel_oserror* err = ensureConfigured(replay);
+    if (err != nullptr)
+        return err;
+
+    if (replay.m_ws.currentws != nullptr)
+        return nullptr;
+
+    CoreJobWS* job = nullptr;
+    err = managejob_allocate(replay.m_ws, &job);
+    if (err != nullptr)
+        return err;
+
+    replay.m_ws.currentws = job;
+    replay.m_ws.printjoblist = job;
+    replay.m_ws.currenthandle = 0;
+    return managejob_init(nullptr, job, replay.m_ws);
+}
+
+static std::vector<std::string> splitTokens(const std::string& line)
+{
+    std::vector<std::string> tokens;
+    std::istringstream stream(line);
+    std::string token;
+    while (stream >> token)
+        tokens.push_back(token);
+
+    return tokens;
+}
+
+static bool dispatch(const std::vector<std::string>& tokens,
+                     uint32_t lineNumber,
+                     ReplayState& replay)
+{
+    if (tokens.empty())
+        return true;
+
+    const std::string& op = tokens[0];
+    _kernel_oserror* err = nullptr;
+
+    if (op == "configure_init") {
+        err = configure_init(replay.m_ws);
+        if (err == nullptr)
+            replay.m_configured = true;
+    } else if (op == "configure_finalise") {
+        if (replay.m_configured) {
+            configure_finalise(replay.m_ws);
+            replay.m_configured = false;
+        }
+    } else if (op == "configure_vetinfo") {
+        int regs[7] = {0, 0, 0, 0, 0, 0, 0};
+        for (size_t i = 1; i < tokens.size() && i <= 7; i++)
+            regs[i - 1] = argSigned(tokens, i, regs[i - 1]);
+
+        err = configure_vetinfo(regs);
+    } else if (op == "configure_makeerror") {
+        err = ensureConfigured(replay);
+        if (err == nullptr) {
+            uint32_t mask = argUnsigned(tokens, 1, 0);
+            uint32_t value = argUnsigned(tokens, 2, 0);
+            uint32_t features = argUnsigned(tokens, 3, 0);
+            err = configure_makeerror(mask, value, features, replay.m_ws);
+        }
+    } else if (op == "configure_setprinter") {
+        err = ensureConfigured(replay);
+        if (err == nullptr)
+            err = configure_setprinter(replay.m_ws);
+    } else if (op == "configure_setdriver") {
+        err = ensureConfigured(replay);
+        if (err == nullptr) {
+            CoreSetDriverArgs args = {0, 0, 0, 0, 0};
+            args.r1 = argUnsigned(tokens, 1, 0);
+            args.r2 = argUnsigned(tokens, 2, 0);
+            args.r3 = argUnsigned(tokens, 3, 0);
+            args.r4 = argUnsigned(tokens, 4, 0);
+            args.r5 = argUnsigned(tokens, 5, 0);
+            err = configure_setdriver(&args, replay.m_ws);
+        }
+    } else if (op == "managejob_allocate") {
+        err = ensureConfigured(replay);
+        if (err == nullptr) {
+            CoreJobWS* job = nullptr;
+            err = managejob_allocate(replay.m_ws, &job);
+            if (err == nullptr) {
+                replay.m_ws.currentws = job;
+                replay.m_ws.printjoblist = job;
+            }
+        }
+    } else if (op == "managejob_init") {
+        err = ensureJob(replay);
+    } else if (op == "managejob_finalise") {
+        err = ensureJob(replay);
+        if (err == nullptr)
+            err = managejob_finalise(replay.m_ws.currentws, replay.m_ws);
+    } else if (op == "managejob_suspend") {
+        err = ensureJob(replay);
+        if (err == nullptr)
+            err = managejob_suspend(replay.m_ws.currentws, replay.m_ws);
+    } else if (op == "managejob_resume") {
+        err = ensureJob(replay);
+        if (err == nullptr)
+            managejob_resume(replay.m_ws.currentws, replay.m_ws);
+    } else if (op == "managejob_abort") {
+        err = ensureJob(replay);
+        if (err == nullptr)
+            err = managejob_abort(replay.m_ws.currentws, replay.m_ws);
+    } else if (op == "pagebox_setup") {
+        err = ensureJob(replay);
+        if (err == nullptr) {
+            int32_t copies = argSigned(tokens, 1, 1);
+            uint32_t sequence = argUnsigned(tokens, 2, 0);
+            err = pagebox_setup(copies, sequence, nullptr, replay.m_ws);
+        }
+    } else if (op == "pagebox_nextbox") {
+        err = ensureJob(replay);
+        if (err == nullptr) {
+            int32_t copiesIn = argSigned(tokens, 1, 1);
+            int32_t copiesOut = 0;
+            uint32_t rectId = 0;
+            int32_t left = 0;
+            int32_t bottom = 0;
+            int32_t right = 0;
+            int32_t top = 0;
+            err = pagebox_nextbox(copiesIn, &copiesOut, &rectId,
+                                  &left, &bottom, &right, &top, replay.m_ws);
+        }
+    } else if (op == "pagebox_setmaxbox") {
+        err = ensureJob(replay);
+        if (err == nullptr)
+            err = pagebox_setmaxbox(replay.m_ws);
+    } else if (op == "pagebox_cleartobg") {
+        err = ensureJob(replay);
+        if (err == nullptr)
+            err = pagebox_cleartobg(replay.m_ws);
+    } else if (op == "pagebox_setnewbox") {
+        err = ensureJob(replay);
+        if (err == nullptr) {
+            int32_t left = argSigned(tokens, 1, 0);
+            int32_t bottom = argSigned(tokens, 2, 0);
+            int32_t right = argSigned(tokens, 3, 0);
+            int32_t top = argSigned(tokens, 4, 0);
+            err = pagebox_setnewbox(left, bottom, right, top, replay.m_ws);
+        }
+    } else if (op == "colour_setrealrgb") {
+        err = ensureJob(replay);
+        if (err == nullptr) {
+            uint32_t colour = argUnsigned(tokens, 1, 0);
+            err = colour_setrealrgb(colour, replay.m_ws);
+        }
+    } else if (op == "colour_rgbtopixval") {
+        err = ensureJob(replay);
+        if (err == nullptr)
+            (void)colour_rgbtopixval(argUnsigned(tokens, 1, 0), replay.m_ws);
+    } else if (op == "colour_rgbtopixvalwide") {
+        err = ensureJob(replay);
+        if (err == nullptr) {
+            uint32_t value = 0;
+            uint32_t bytes = 0;
+            colour_rgbtopixvalwide(argUnsigned(tokens, 1, 0), &value, &bytes, replay.m_ws);
+        }
+    } else if (op == "plot_linebothends" || op == "plot_linestartonly" ||
+               op == "plot_lineendonly" || op == "plot_linenoends" ||
+               op == "plot_line" || op == "plot_point" || op == "plot_triangle" ||
+               op == "plot_rectangle" || op == "plot_parallelogram" ||
+               op == "plot_strokecircle" || op == "plot_fillcircle" ||
+               op == "plot_strokearc" || op == "plot_fillchord" ||
+               op == "plot_fillsector" || op == "plot_strokeellipse" ||
+               op == "plot_fillellipse") {
+        err = ensureJob(replay);
+        if (err == nullptr) {
+            int32_t x2 = argSigned(tokens, 1, 0);
+            int32_t y2 = argSigned(tokens, 2, 0);
+            int32_t x1 = argSigned(tokens, 3, 0);
+            int32_t y1 = argSigned(tokens, 4, 0);
+            int32_t x0 = argSigned(tokens, 5, 0);
+            int32_t y0 = argSigned(tokens, 6, 0);
+
+            if (op == "plot_linebothends")
+                err = plot_linebothends(x2, y2, x1, y1, x0, y0, replay.m_ws);
+            else if (op == "plot_linestartonly")
+                err = plot_linestartonly(x2, y2, x1, y1, x0, y0, replay.m_ws);
+            else if (op == "plot_lineendonly")
+                err = plot_lineendonly(x2, y2, x1, y1, x0, y0, replay.m_ws);
+            else if (op == "plot_linenoends")
+                err = plot_linenoends(x2, y2, x1, y1, x0, y0, replay.m_ws);
+            else if (op == "plot_line")
+                err = plot_line(x2, y2, x1, y1, x0, y0, replay.m_ws);
+            else if (op == "plot_point")
+                err = plot_point(x2, y2, x1, y1, x0, y0, replay.m_ws);
+            else if (op == "plot_triangle")
+                err = plot_triangle(x2, y2, x1, y1, x0, y0, replay.m_ws);
+            else if (op == "plot_rectangle")
+                err = plot_rectangle(x2, y2, x1, y1, x0, y0, replay.m_ws);
+            else if (op == "plot_parallelogram")
+                err = plot_parallelogram(x2, y2, x1, y1, x0, y0, replay.m_ws);
+            else if (op == "plot_strokecircle")
+                err = plot_strokecircle(x2, y2, x1, y1, x0, y0, replay.m_ws);
+            else if (op == "plot_fillcircle")
+                err = plot_fillcircle(x2, y2, x1, y1, x0, y0, replay.m_ws);
+            else if (op == "plot_strokearc")
+                err = plot_strokearc(x2, y2, x1, y1, x0, y0, replay.m_ws);
+            else if (op == "plot_fillchord")
+                err = plot_fillchord(x2, y2, x1, y1, x0, y0, replay.m_ws);
+            else if (op == "plot_fillsector")
+                err = plot_fillsector(x2, y2, x1, y1, x0, y0, replay.m_ws);
+            else if (op == "plot_strokeellipse")
+                err = plot_strokeellipse(x2, y2, x1, y1, x0, y0, replay.m_ws);
+            else if (op == "plot_fillellipse")
+                err = plot_fillellipse(x2, y2, x1, y1, x0, y0, replay.m_ws);
+        }
+    } else if (op == "plot_fillclipbox") {
+        err = ensureJob(replay);
+        if (err == nullptr)
+            err = plot_fillclipbox(replay.m_ws);
+    } else if (op == "draw_boundaryonly") {
+        err = ensureJob(replay);
+        if (err == nullptr)
+            err = draw_boundaryonly(nullptr, nullptr, argSigned(tokens, 1, 0), replay.m_ws);
+    } else if (op == "draw_interiornobdry" || op == "draw_interior" || op == "draw_interiorwithbdry") {
+        err = ensureJob(replay);
+        if (err == nullptr) {
+            uint32_t flags = argUnsigned(tokens, 1, 0);
+            int32_t flatness = argSigned(tokens, 2, 0);
+            if (op == "draw_interiornobdry")
+                err = draw_interiornobdry(nullptr, flags, nullptr, flatness, replay.m_ws);
+            else if (op == "draw_interior")
+                err = draw_interior(nullptr, flags, nullptr, flatness, replay.m_ws);
+            else
+                err = draw_interiorwithbdry(nullptr, flags, nullptr, flatness, replay.m_ws);
+        }
+    } else if (op == "draw_strokenobdry" || op == "draw_stroke" ||
+               op == "draw_strokewithbdry") {
+        err = ensureJob(replay);
+        if (err == nullptr) {
+            int32_t flatness = argSigned(tokens, 1, 0);
+            int32_t thickness = argSigned(tokens, 2, 0);
+            if (op == "draw_strokenobdry")
+                err = draw_strokenobdry(nullptr, nullptr, flatness, thickness, nullptr, nullptr, replay.m_ws);
+            else if (op == "draw_stroke")
+                err = draw_stroke(nullptr, nullptr, flatness, thickness, nullptr, nullptr, replay.m_ws);
+            else
+                err = draw_strokewithbdry(nullptr, nullptr, flatness, thickness, nullptr, nullptr, replay.m_ws);
+        }
+    } else if (op == "draw_thinstroke") {
+        err = ensureJob(replay);
+        if (err == nullptr)
+            err = draw_thinstroke(nullptr, nullptr, argSigned(tokens, 1, 0), nullptr, replay.m_ws);
+    } else if (op == "sprite_put" || op == "sprite_mask") {
+        err = ensureJob(replay);
+        if (err == nullptr) {
+            uint32_t reason = argUnsigned(tokens, 1, 0);
+            int32_t x = argSigned(tokens, 2, 0);
+            int32_t y = argSigned(tokens, 3, 0);
+            uint32_t gcol = argUnsigned(tokens, 4, 0);
+            int32_t handle = argSigned(tokens, 5, 0);
+            // TODO(capture-replay): replace synthetic selector with one backed
+            // by captured sprite assets and shimmed OS_SpriteOp queries.
+            Sprite::Selector sprite(SpriteReason_SelectSprite, nullptr, nullptr);
+            if (op == "sprite_put")
+                err = sprite_put(reason, sprite, x, y, gcol, nullptr, nullptr, handle, replay.m_ws);
+            else
+                err = sprite_mask(reason, sprite, x, y, gcol, nullptr, nullptr, handle, replay.m_ws);
+        }
+    } else if (op == "sprite_plotmasktransformed" || op == "sprite_plotspritetransformed") {
+        err = ensureJob(replay);
+        if (err == nullptr) {
+            uint32_t reason = argUnsigned(tokens, 1, 0);
+            uint32_t flags = argUnsigned(tokens, 2, 0);
+            uint32_t gcol = argUnsigned(tokens, 3, 0);
+            // TODO(capture-replay): reconstruct captured source rectangles and
+            // matrices/coords instead of passing nullptr placeholders.
+            Sprite::Selector sprite(SpriteReason_SelectSprite, nullptr, nullptr);
+            if (op == "sprite_plotmasktransformed")
+                err = sprite_plotmasktransformed(reason, sprite, flags, nullptr, gcol, nullptr, nullptr, replay.m_ws);
+            else
+                err = sprite_plotspritetransformed(reason, sprite, flags, nullptr, gcol, nullptr, nullptr, replay.m_ws);
+        }
+    } else if (op == "vdu5_char") {
+        err = ensureJob(replay);
+        if (err == nullptr)
+            err = vdu5_char((uint8_t)argUnsigned(tokens, 1, 0),
+                            argSigned(tokens, 2, 0),
+                            argSigned(tokens, 3, 0),
+                            replay.m_ws);
+    } else if (op == "vdu5_delete") {
+        err = ensureJob(replay);
+        if (err == nullptr)
+            err = vdu5_delete(argSigned(tokens, 1, 0),
+                              argSigned(tokens, 2, 0),
+                              replay.m_ws);
+    } else if (op == "vdu5_flush") {
+        err = ensureJob(replay);
+        if (err == nullptr)
+            err = vdu5_flush(replay.m_ws);
+    } else if (op == "vdu5_changed") {
+        err = ensureJob(replay);
+        if (err == nullptr)
+            vdu5_changed(replay.m_ws, argUnsigned(tokens, 1, 0));
+    } else if (op == "font_declare") {
+        err = ensureJob(replay);
+        if (err == nullptr)
+            err = font_declare("ReplayFont", argUnsigned(tokens, 1, 0), replay.m_ws);
+    } else if (op == "font_losefont") {
+        err = ensureJob(replay);
+        if (err == nullptr)
+            err = font_losefont(argUnsigned(tokens, 1, 0), replay.m_ws);
+    } else if (op == "font_fontslost") {
+        err = ensureJob(replay);
+        if (err == nullptr)
+            font_fontslost(replay.m_ws);
+    } else if (op == "font_savecolours") {
+        err = ensureJob(replay);
+        if (err == nullptr)
+            err = font_savecolours(replay.m_ws);
+    } else if (op == "font_restorecolours") {
+        err = ensureJob(replay);
+        if (err == nullptr)
+            err = font_restorecolours(replay.m_ws);
+    } else if (op == "font_stringstart") {
+        err = ensureJob(replay);
+        if (err == nullptr) {
+            uint32_t maxChars = 0;
+            uint32_t passes = 0;
+            err = font_stringstart(&maxChars, &passes, replay.m_ws);
+        }
+    } else if (op == "font_stringend") {
+        err = ensureJob(replay);
+        if (err == nullptr)
+            err = font_stringend(replay.m_ws);
+    } else if (op == "font_passstart") {
+        err = ensureJob(replay);
+        if (err == nullptr)
+            err = font_passstart(argUnsigned(tokens, 1, 0), replay.m_ws);
+    } else if (op == "font_passend") {
+        err = ensureJob(replay);
+        if (err == nullptr)
+            err = font_passend(argUnsigned(tokens, 1, 0), replay.m_ws);
+    } else if (op == "font_paintchunk") {
+        err = ensureJob(replay);
+        if (err == nullptr) {
+            uint32_t length = argUnsigned(tokens, 1, 0);
+            std::vector<uint8_t> chunk(length, 0);
+            err = font_paintchunk(length ? &chunk[0] : nullptr,
+                                  argSigned(tokens, 2, 0),
+                                  argSigned(tokens, 3, 0),
+                                  length,
+                                  argUnsigned(tokens, 4, 0),
+                                  replay.m_ws);
+        }
+    } else if (op == "font_bg") {
+        err = ensureJob(replay);
+        if (err == nullptr)
+            err = font_bg(argUnsigned(tokens, 1, 0), replay.m_ws);
+    } else if (op == "font_fg") {
+        err = ensureJob(replay);
+        if (err == nullptr)
+            err = font_fg(argUnsigned(tokens, 1, 0), replay.m_ws);
+    } else if (op == "font_absbg") {
+        err = ensureJob(replay);
+        if (err == nullptr)
+            err = font_absbg(argUnsigned(tokens, 1, 0), replay.m_ws);
+    } else if (op == "font_absfg") {
+        err = ensureJob(replay);
+        if (err == nullptr)
+            err = font_absfg(argUnsigned(tokens, 1, 0), replay.m_ws);
+    } else if (op == "font_coloffset") {
+        err = ensureJob(replay);
+        if (err == nullptr)
+            err = font_coloffset(argSigned(tokens, 1, 0), replay.m_ws);
+    } else if (op == "jpeg_ctrans_handle") {
+        err = ensureConfigured(replay);
+        if (err == nullptr)
+            err = jpeg_ctrans_handle();
+    } else if (op == "jpeg_plotscaled") {
+        err = ensureJob(replay);
+        if (err == nullptr) {
+            uint32_t length = argUnsigned(tokens, 3, 0);
+            // TODO(capture-replay): load captured JPEG payload by asset ID.
+            std::vector<uint8_t> jpeg(length, 0);
+            err = jpeg_plotscaled(length ? &jpeg[0] : nullptr,
+                                  argSigned(tokens, 1, 0),
+                                  argSigned(tokens, 2, 0),
+                                  nullptr,
+                                  length,
+                                  argUnsigned(tokens, 4, 0),
+                                  replay.m_ws);
+        }
+    } else if (op == "jpeg_plottransformed") {
+        err = ensureJob(replay);
+        if (err == nullptr) {
+            uint32_t length = argUnsigned(tokens, 2, 0);
+            // TODO(capture-replay): load captured JPEG payload by asset ID.
+            std::vector<uint8_t> jpeg(length, 0);
+            err = jpeg_plottransformed(length ? &jpeg[0] : nullptr,
+                                       argUnsigned(tokens, 1, 0),
+                                       nullptr,
+                                       length,
+                                       replay.m_ws);
+        }
+    } else if (op == "screendump_dump") {
+        err = ensureConfigured(replay);
+        if (err == nullptr)
+            err = screendump_dump(argSigned(tokens, 1, 0));
+    } else if (op == "picture_insert") {
+        err = ensureJob(replay);
+        if (err == nullptr)
+            err = picture_insert(nullptr,
+                                 argSigned(tokens, 1, 0), argSigned(tokens, 2, 0),
+                                 argSigned(tokens, 3, 0), argSigned(tokens, 4, 0),
+                                 argSigned(tokens, 5, 0), argSigned(tokens, 6, 0),
+                                 replay.m_ws);
+    } else if (op == "miscop_decode") {
+        err = ensureJob(replay);
+        if (err == nullptr) {
+            int args[7] = {0, 0, 0, 0, 0, 0, 0};
+            for (size_t i = 2; i < tokens.size() && i <= 8; i++)
+                args[i - 2] = argSigned(tokens, i, args[i - 2]);
+
+            err = miscop_decode(argUnsigned(tokens, 1, 0), replay.m_ws, &args[0]);
+        }
+    } else {
+        replay.m_skipped++;
+        fprintf(stderr, "Skipping unknown op at line %u: %s\n", lineNumber, op.c_str());
+        return true;
+    }
+
+    if (applyError(op.c_str(), lineNumber, err))
+        return false;
+
+    replay.m_dispatched++;
+    return true;
+}
+
+int main(int argc, char** argv)
+{
+    if (argc != 2) {
+        usage(argv[0]);
+        return 1;
+    }
+
+    const char* tracePath = argv[1];
+    std::ifstream input(tracePath);
+    if (!input.is_open()) {
+        fprintf(stderr, "Unable to open trace file: %s\n", tracePath);
+        return 1;
+    }
+
+    PDriverWS wsStorage;
+    memset(&wsStorage, 0, sizeof(wsStorage));
+
+    ReplayState replay = {
+        (CoreWS&)wsStorage,
+        false,
+        0,
+        0
+    };
+
+    std::string line;
+    uint32_t lineNumber = 0;
+    while (std::getline(input, line)) {
+        lineNumber++;
+        if (line.empty())
+            continue;
+        if (line[0] == '#')
+            continue;
+
+        std::vector<std::string> tokens = splitTokens(line);
+        if (tokens.empty())
+            continue;
+
+        if (!dispatch(tokens, lineNumber, replay))
+            return 1;
+    }
+
+    if (replay.m_ws.currentws != nullptr) {
+        (void)managejob_finalise(replay.m_ws.currentws, replay.m_ws);
+        (void)rma_free(replay.m_ws.currentws);
+        replay.m_ws.currentws = nullptr;
+    }
+
+    if (replay.m_configured)
+        configure_finalise(replay.m_ws);
+
+    fprintf(stderr,
+            "Replay complete: dispatched=%u skipped=%u\n",
+            replay.m_dispatched,
+            replay.m_skipped);
+    return 0;
+}

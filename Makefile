@@ -50,7 +50,7 @@ CAPTURE_DEPS := $(CAPTURE_OBJS:.o=.d)
 
 .DEFAULT_GOAL := pdf
 
-.PHONY: help pdf ps dp capture all clean check-cc gxx-check check-gxx
+.PHONY: help pdf ps dp capture all clean check-cc gxx-check check-gxx replay-capture
 
 help:
 	@echo "Targets:"
@@ -60,6 +60,7 @@ help:
 	@echo "  capture Compile Core + PDriverCapture C++ sources"
 	@echo "  all   Compile all four variants"
 	@echo "  gxx-check  Host g++ syntax/warning check (non-shipping)"
+	@echo "  replay-capture Build host replay tool linked to PDriverCapture"
 	@echo "  clean Remove $(BUILD_DIR)"
 	@echo
 	@echo "Variables (override as needed):"
@@ -96,8 +97,17 @@ GXXFLAGS_COMMON ?= $(GXX_STD) $(GXX_WARNINGS) $(GXX_CPPFLAGS)
 
 GXX_OBJS := $(addprefix $(GXX_BUILD_DIR)/,$(GXX_SRCS:.cpp=.o))
 
+REPLAY_BUILD_DIR ?= $(BUILD_DIR)/host
+REPLAY_CAPTURE_BIN ?= $(REPLAY_BUILD_DIR)/device-replay-capture
+REPLAY_CAPTURE_SRCS ?= HostCompat/DeviceReplay.cpp HostCompat/ReplayShims.cpp PDriverCapture/Capture.cpp
+REPLAY_CAPTURE_CPPFLAGS ?= -I. -I$(GXX_COMPAT_INCLUDE) -IPDriverCapture
+REPLAY_CAPTURE_CXXFLAGS ?= $(GXX_STD) $(GXX_WARNINGS)
+
 gxx-check: check-gxx $(GXX_OBJS)
 	@echo "Built host g++ check objects: $(words $(GXX_OBJS))"
+
+replay-capture: check-gxx $(REPLAY_CAPTURE_BIN)
+	@echo "Built host replay binary: $(REPLAY_CAPTURE_BIN)"
 
 check-gxx:
 	@command -v "$(GXX)" >/dev/null 2>&1 || { \
@@ -109,6 +119,10 @@ $(GXX_BUILD_DIR)/%.o: %.cpp
 	@mkdir -p "$(@D)"
 	$(GXX) $(GXXFLAGS_COMMON) -fsyntax-only "$<"
 	@touch "$@"
+
+$(REPLAY_CAPTURE_BIN): $(REPLAY_CAPTURE_SRCS)
+	@mkdir -p "$(@D)"
+	$(GXX) $(REPLAY_CAPTURE_CXXFLAGS) $(REPLAY_CAPTURE_CPPFLAGS) $(REPLAY_CAPTURE_SRCS) -o "$@"
 
 check-cc:
 	@command -v "$(CPP)" >/dev/null 2>&1 || { \

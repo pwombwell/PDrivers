@@ -10,6 +10,8 @@
 
 #include "RLib/OSGBPB.h"
 
+#include <stdarg.h>
+#include <stdio.h>
 #include <string.h>
 
 static CoreWS* g_captureWs = nullptr;
@@ -24,13 +26,52 @@ static _kernel_oserror* captureWrite(const CoreWS& ws, const char* text)
     return OSGBPB::xwrite(ws.currenthandle, text, (int)strlen(text), unwritten);
 }
 
+static _kernel_oserror* captureLogv(const CoreWS& ws, const char* format, va_list args)
+{
+    // TODO(capture-replay): move to a structured trace format with a sidecar
+    // asset index. Sprite/JPEG/Image operations need stable asset IDs, not
+    // just scalar arguments.
+    char line[320];
+    int count = vsnprintf(line, sizeof(line), format, args);
+    if (count < 0)
+        return nullptr;
+
+    if ((size_t)count >= sizeof(line)) {
+        line[sizeof(line) - 2] = '\n';
+        line[sizeof(line) - 1] = '\0';
+    } else {
+        line[count++] = '\n';
+        line[count] = '\0';
+    }
+
+    _kernel_oserror* err = captureWrite(ws, line);
+    return err;
+}
+
+static _kernel_oserror* captureLogf(const CoreWS& ws, const char* format, ...)
+{
+    va_list args;
+    va_start(args, format);
+    _kernel_oserror* err = captureLogv(ws, format, args);
+    va_end(args);
+    return err;
+}
+
 static _kernel_oserror* captureLog(const CoreWS& ws, const char* name)
 {
-    _kernel_oserror* err = captureWrite(ws, name);
-    if (err != nullptr)
-        return err;
+    return captureLogf(ws, "%s", name);
+}
 
-    return captureWrite(ws, "\n");
+static _kernel_oserror* captureLogGlobalf(const char* format, ...)
+{
+    if (g_captureWs == nullptr)
+        return nullptr;
+
+    va_list args;
+    va_start(args, format);
+    _kernel_oserror* err = captureLogv(*g_captureWs, format, args);
+    va_end(args);
+    return err;
 }
 
 static _kernel_oserror* captureLogGlobal(const char* name)
@@ -84,8 +125,12 @@ void configure_finalise(CoreWS& ws)
 
 _kernel_oserror* configure_vetinfo(int* regs)
 {
-    UNUSED(regs);
-    return captureLogGlobal("configure_vetinfo");
+    if (regs == nullptr)
+        return captureLogGlobal("configure_vetinfo");
+
+    return captureLogGlobalf("configure_vetinfo %d %d %d %d %d %d %d",
+                             regs[0], regs[1], regs[2],
+                             regs[3], regs[4], regs[5], regs[6]);
 }
 
 _kernel_oserror* configure_makeerror(uint32_t mask,
@@ -93,10 +138,11 @@ _kernel_oserror* configure_makeerror(uint32_t mask,
                                     uint32_t features,
                                     CoreWS& ws)
 {
-    UNUSED(mask);
-    UNUSED(value);
-    UNUSED(features);
-    return captureLog(ws, "configure_makeerror");
+    return captureLogf(ws,
+                       "configure_makeerror %u %u %u",
+                       (unsigned)mask,
+                       (unsigned)value,
+                       (unsigned)features);
 }
 
 _kernel_oserror* configure_setprinter(CoreWS& ws)
@@ -107,8 +153,15 @@ _kernel_oserror* configure_setprinter(CoreWS& ws)
 _kernel_oserror* configure_setdriver(const CoreSetDriverArgs* args,
                                     CoreWS& ws)
 {
-    UNUSED(args);
-    return captureLog(ws, "configure_setdriver");
+    if (args == nullptr)
+        return captureLog(ws, "configure_setdriver");
+
+    return captureLogf(ws, "configure_setdriver %u %u %u %u %u",
+                       (unsigned)args->r1,
+                       (unsigned)args->r2,
+                       (unsigned)args->r3,
+                       (unsigned)args->r4,
+                       (unsigned)args->r5);
 }
 
 _kernel_oserror* managejob_allocate(const CoreWS& ws,
@@ -173,15 +226,15 @@ _kernel_oserror* pagebox_setup(int32_t copies,
                               const char* page_number,
                               CoreWS& ws)
 {
-    UNUSED(copies);
-    UNUSED(page_sequence);
     UNUSED(page_number);
 
     JobWS* jobWs = (JobWS*)ws.currentws;
     if (jobWs != nullptr)
         jobWs->m_currentRect = ws.currentws->rectlist.head();
 
-    return captureLog(ws, "pagebox_setup");
+    return captureLogf(ws, "pagebox_setup %ld %u",
+                       (long)copies,
+                       (unsigned)page_sequence);
 }
 
 _kernel_oserror* pagebox_nextbox(int32_t copies_in,
@@ -193,8 +246,7 @@ _kernel_oserror* pagebox_nextbox(int32_t copies_in,
                                 int32_t* top_out,
                                 CoreWS& ws)
 {
-    UNUSED(copies_in);
-    _kernel_oserror* err = captureLog(ws, "pagebox_nextbox");
+    _kernel_oserror* err = captureLogf(ws, "pagebox_nextbox %ld", (long)copies_in);
     if (err != nullptr)
         return err;
 
@@ -241,22 +293,18 @@ _kernel_oserror* pagebox_setnewbox(int32_t left,
                                   int32_t top,
                                   CoreWS& ws)
 {
-    UNUSED(left);
-    UNUSED(bottom);
-    UNUSED(right);
-    UNUSED(top);
-    return captureLog(ws, "pagebox_setnewbox");
+    return captureLogf(ws, "pagebox_setnewbox %ld %ld %ld %ld",
+                       (long)left, (long)bottom, (long)right, (long)top);
 }
 
 _kernel_oserror* colour_setrealrgb(uint32_t bbGGRR00, CoreWS& ws)
 {
-    UNUSED(bbGGRR00);
-    return captureLog(ws, "colour_setrealrgb");
+    return captureLogf(ws, "colour_setrealrgb %u", (unsigned)bbGGRR00);
 }
 
 uint8_t colour_rgbtopixval(uint32_t bbGGRR00, CoreWS& ws)
 {
-    UNUSED(ws);
+    (void)captureLogf(ws, "colour_rgbtopixval %u", (unsigned)bbGGRR00);
     return (uint8_t)((bbGGRR00 >> 8) & 0xFFu);
 }
 
@@ -265,7 +313,7 @@ void colour_rgbtopixvalwide(uint32_t bbGGRR00,
                             uint32_t* bytes_out,
                             CoreWS& ws)
 {
-    UNUSED(ws);
+    (void)captureLogf(ws, "colour_rgbtopixvalwide %u", (unsigned)bbGGRR00);
 
     if (value_out != nullptr)
         *value_out = (bbGGRR00 >> 8) & 0xFFFFFFu;
@@ -279,13 +327,9 @@ _kernel_oserror* NAME(int32_t x2, int32_t y2, \
                      int32_t x0, int32_t y0, \
                      CoreWS& ws) \
 { \
-    UNUSED(x2); \
-    UNUSED(y2); \
-    UNUSED(x1); \
-    UNUSED(y1); \
-    UNUSED(x0); \
-    UNUSED(y0); \
-    return captureLog(ws, #NAME); \
+    return captureLogf(ws, #NAME " %ld %ld %ld %ld %ld %ld", \
+                       (long)x2, (long)y2, (long)x1, (long)y1, \
+                       (long)x0, (long)y0); \
 }
 
 CAPTURE_STUB_PLOT(plot_linebothends)
@@ -326,8 +370,7 @@ _kernel_oserror* draw_boundaryonly(const uint8_t* path,
 {
     UNUSED(path);
     UNUSED(matrix);
-    UNUSED(flatness);
-    return captureLog(ws, "draw_boundaryonly");
+    return captureLogf(ws, "draw_boundaryonly %ld", (long)flatness);
 }
 
 _kernel_oserror* draw_interiornobdry(const uint8_t* path,
@@ -337,10 +380,10 @@ _kernel_oserror* draw_interiornobdry(const uint8_t* path,
                                     CoreWS& ws)
 {
     UNUSED(path);
-    UNUSED(flags);
     UNUSED(matrix);
-    UNUSED(flatness);
-    return captureLog(ws, "draw_interiornobdry");
+    return captureLogf(ws, "draw_interiornobdry %u %ld",
+                       (unsigned)flags,
+                       (long)flatness);
 }
 
 _kernel_oserror* draw_interior(const uint8_t* path,
@@ -350,10 +393,10 @@ _kernel_oserror* draw_interior(const uint8_t* path,
                               CoreWS& ws)
 {
     UNUSED(path);
-    UNUSED(flags);
     UNUSED(matrix);
-    UNUSED(flatness);
-    return captureLog(ws, "draw_interior");
+    return captureLogf(ws, "draw_interior %u %ld",
+                       (unsigned)flags,
+                       (long)flatness);
 }
 
 _kernel_oserror* draw_interiorwithbdry(const uint8_t* path,
@@ -363,10 +406,10 @@ _kernel_oserror* draw_interiorwithbdry(const uint8_t* path,
                                       CoreWS& ws)
 {
     UNUSED(path);
-    UNUSED(flags);
     UNUSED(matrix);
-    UNUSED(flatness);
-    return captureLog(ws, "draw_interiorwithbdry");
+    return captureLogf(ws, "draw_interiorwithbdry %u %ld",
+                       (unsigned)flags,
+                       (long)flatness);
 }
 
 _kernel_oserror* draw_strokenobdry(const uint8_t* path,
@@ -379,11 +422,11 @@ _kernel_oserror* draw_strokenobdry(const uint8_t* path,
 {
     UNUSED(path);
     UNUSED(matrix);
-    UNUSED(flatness);
-    UNUSED(thickness);
     UNUSED(cap_join);
     UNUSED(dash);
-    return captureLog(ws, "draw_strokenobdry");
+    return captureLogf(ws, "draw_strokenobdry %ld %ld",
+                       (long)flatness,
+                       (long)thickness);
 }
 
 _kernel_oserror* draw_stroke(const uint8_t* path,
@@ -396,11 +439,11 @@ _kernel_oserror* draw_stroke(const uint8_t* path,
 {
     UNUSED(path);
     UNUSED(matrix);
-    UNUSED(flatness);
-    UNUSED(thickness);
     UNUSED(cap_join);
     UNUSED(dash);
-    return captureLog(ws, "draw_stroke");
+    return captureLogf(ws, "draw_stroke %ld %ld",
+                       (long)flatness,
+                       (long)thickness);
 }
 
 _kernel_oserror* draw_strokewithbdry(const uint8_t* path,
@@ -413,11 +456,11 @@ _kernel_oserror* draw_strokewithbdry(const uint8_t* path,
 {
     UNUSED(path);
     UNUSED(matrix);
-    UNUSED(flatness);
-    UNUSED(thickness);
     UNUSED(cap_join);
     UNUSED(dash);
-    return captureLog(ws, "draw_strokewithbdry");
+    return captureLogf(ws, "draw_strokewithbdry %ld %ld",
+                       (long)flatness,
+                       (long)thickness);
 }
 
 _kernel_oserror* draw_thinstroke(const uint8_t* path,
@@ -428,9 +471,8 @@ _kernel_oserror* draw_thinstroke(const uint8_t* path,
 {
     UNUSED(path);
     UNUSED(matrix);
-    UNUSED(flatness);
     UNUSED(dash);
-    return captureLog(ws, "draw_thinstroke");
+    return captureLogf(ws, "draw_thinstroke %ld", (long)flatness);
 }
 
 _kernel_oserror* sprite_put(uint32_t reason,
@@ -443,15 +485,17 @@ _kernel_oserror* sprite_put(uint32_t reason,
                            int32_t handle,
                            CoreWS& ws)
 {
-    UNUSED(reason);
+    // TODO(capture-replay): serialise referenced sprite content to disk
+    // (including mask/palette/metadata) and log an asset reference here.
     UNUSED(sprite);
-    UNUSED(x);
-    UNUSED(y);
-    UNUSED(gcol_action);
     UNUSED(scale);
     UNUSED(table);
-    UNUSED(handle);
-    return captureLog(ws, "sprite_put");
+    return captureLogf(ws, "sprite_put %u %ld %ld %u %ld",
+                       (unsigned)reason,
+                       (long)x,
+                       (long)y,
+                       (unsigned)gcol_action,
+                       (long)handle);
 }
 
 _kernel_oserror* sprite_mask(uint32_t reason,
@@ -464,15 +508,17 @@ _kernel_oserror* sprite_mask(uint32_t reason,
                             int32_t handle,
                             CoreWS& ws)
 {
-    UNUSED(reason);
+    // TODO(capture-replay): serialise referenced sprite content to disk
+    // (including mask/palette/metadata) and log an asset reference here.
     UNUSED(sprite);
-    UNUSED(x);
-    UNUSED(y);
-    UNUSED(gcol_action);
     UNUSED(scale);
     UNUSED(table);
-    UNUSED(handle);
-    return captureLog(ws, "sprite_mask");
+    return captureLogf(ws, "sprite_mask %u %ld %ld %u %ld",
+                       (unsigned)reason,
+                       (long)x,
+                       (long)y,
+                       (unsigned)gcol_action,
+                       (long)handle);
 }
 
 _kernel_oserror* sprite_plotmasktransformed(uint32_t reason,
@@ -484,14 +530,16 @@ _kernel_oserror* sprite_plotmasktransformed(uint32_t reason,
                                             const ColourTransBlock* table,
                                             CoreWS& ws)
 {
-    UNUSED(reason);
+    // TODO(capture-replay): preserve source-rect + transform data with asset
+    // IDs so replay can reconstruct exact sprite SWI query behaviour.
     UNUSED(sprite);
-    UNUSED(flags);
     UNUSED(source_rect);
-    UNUSED(gcol_action);
     UNUSED(matrix_or_coords);
     UNUSED(table);
-    return captureLog(ws, "sprite_plotmasktransformed");
+    return captureLogf(ws, "sprite_plotmasktransformed %u %u %u",
+                       (unsigned)reason,
+                       (unsigned)flags,
+                       (unsigned)gcol_action);
 }
 
 _kernel_oserror* sprite_plotspritetransformed(uint32_t reason,
@@ -503,14 +551,16 @@ _kernel_oserror* sprite_plotspritetransformed(uint32_t reason,
                                               const ColourTransBlock* table,
                                               CoreWS& ws)
 {
-    UNUSED(reason);
+    // TODO(capture-replay): preserve source-rect + transform data with asset
+    // IDs so replay can reconstruct exact sprite SWI query behaviour.
     UNUSED(sprite);
-    UNUSED(flags);
     UNUSED(source_rect);
-    UNUSED(gcol_action);
     UNUSED(matrix_or_coords);
     UNUSED(table);
-    return captureLog(ws, "sprite_plotspritetransformed");
+    return captureLogf(ws, "sprite_plotspritetransformed %u %u %u",
+                       (unsigned)reason,
+                       (unsigned)flags,
+                       (unsigned)gcol_action);
 }
 
 _kernel_oserror* vdu5_char(uint8_t ch,
@@ -518,19 +568,17 @@ _kernel_oserror* vdu5_char(uint8_t ch,
                           int32_t y,
                           CoreWS& ws)
 {
-    UNUSED(ch);
-    UNUSED(x);
-    UNUSED(y);
-    return captureLog(ws, "vdu5_char");
+    return captureLogf(ws, "vdu5_char %u %ld %ld",
+                       (unsigned)ch,
+                       (long)x,
+                       (long)y);
 }
 
 _kernel_oserror* vdu5_delete(int32_t x,
                             int32_t y,
                             CoreWS& ws)
 {
-    UNUSED(x);
-    UNUSED(y);
-    return captureLog(ws, "vdu5_delete");
+    return captureLogf(ws, "vdu5_delete %ld %ld", (long)x, (long)y);
 }
 
 _kernel_oserror* vdu5_flush(CoreWS& ws)
@@ -540,22 +588,19 @@ _kernel_oserror* vdu5_flush(CoreWS& ws)
 
 void vdu5_changed(CoreWS& ws, uint32_t code)
 {
-    UNUSED(code);
-    (void)captureLog(ws, "vdu5_changed");
+    (void)captureLogf(ws, "vdu5_changed %u", (unsigned)code);
 }
 
 _kernel_oserror* font_declare(const char* name, uint32_t flags,
                              CoreWS& ws)
 {
     UNUSED(name);
-    UNUSED(flags);
-    return captureLog(ws, "font_declare");
+    return captureLogf(ws, "font_declare %u", (unsigned)flags);
 }
 
 _kernel_oserror* font_losefont(FontHandle handle, CoreWS& ws)
 {
-    UNUSED(handle);
-    return captureLog(ws, "font_losefont");
+    return captureLogf(ws, "font_losefont %u", (unsigned)handle);
 }
 
 void font_fontslost(CoreWS& ws)
@@ -592,15 +637,13 @@ _kernel_oserror* font_stringend(CoreWS& ws)
 _kernel_oserror* font_passstart(uint32_t pass,
                                CoreWS& ws)
 {
-    UNUSED(pass);
-    return captureLog(ws, "font_passstart");
+    return captureLogf(ws, "font_passstart %u", (unsigned)pass);
 }
 
 _kernel_oserror* font_passend(uint32_t pass,
                              CoreWS& ws)
 {
-    UNUSED(pass);
-    return captureLog(ws, "font_passend");
+    return captureLogf(ws, "font_passend %u", (unsigned)pass);
 }
 
 _kernel_oserror* font_paintchunk(const uint8_t* chunk,
@@ -611,44 +654,39 @@ _kernel_oserror* font_paintchunk(const uint8_t* chunk,
                                 CoreWS& ws)
 {
     UNUSED(chunk);
-    UNUSED(x);
-    UNUSED(y);
-    UNUSED(length);
-    UNUSED(pass);
-    return captureLog(ws, "font_paintchunk");
+    return captureLogf(ws, "font_paintchunk %u %ld %ld %u",
+                       (unsigned)length,
+                       (long)x,
+                       (long)y,
+                       (unsigned)pass);
 }
 
 _kernel_oserror* font_bg(uint32_t gcol, CoreWS& ws)
 {
-    UNUSED(gcol);
-    return captureLog(ws, "font_bg");
+    return captureLogf(ws, "font_bg %u", (unsigned)gcol);
 }
 
 _kernel_oserror* font_fg(uint32_t gcol, CoreWS& ws)
 {
-    UNUSED(gcol);
-    return captureLog(ws, "font_fg");
+    return captureLogf(ws, "font_fg %u", (unsigned)gcol);
 }
 
 _kernel_oserror* font_absbg(uint32_t bbGGRR00,
                             CoreWS& ws)
 {
-    UNUSED(bbGGRR00);
-    return captureLog(ws, "font_absbg");
+    return captureLogf(ws, "font_absbg %u", (unsigned)bbGGRR00);
 }
 
 _kernel_oserror* font_absfg(uint32_t bbGGRR00,
                             CoreWS& ws)
 {
-    UNUSED(bbGGRR00);
-    return captureLog(ws, "font_absfg");
+    return captureLogf(ws, "font_absfg %u", (unsigned)bbGGRR00);
 }
 
 _kernel_oserror* font_coloffset(int32_t offset,
                                 CoreWS& ws)
 {
-    UNUSED(offset);
-    return captureLog(ws, "font_coloffset");
+    return captureLogf(ws, "font_coloffset %ld", (long)offset);
 }
 
 _kernel_oserror* jpeg_ctrans_handle(void)
@@ -664,13 +702,15 @@ _kernel_oserror* jpeg_plotscaled(const uint8_t* jpeg,
                                 uint32_t flags,
                                 CoreWS& ws)
 {
+    // TODO(capture-replay): write JPEG bytes to disk and log a content ID.
+    // Replay should load by ID rather than passing synthetic buffers.
     UNUSED(jpeg);
-    UNUSED(x);
-    UNUSED(y);
     UNUSED(scale);
-    UNUSED(length);
-    UNUSED(flags);
-    return captureLog(ws, "jpeg_plotscaled");
+    return captureLogf(ws, "jpeg_plotscaled %ld %ld %u %u",
+                       (long)x,
+                       (long)y,
+                       (unsigned)length,
+                       (unsigned)flags);
 }
 
 _kernel_oserror* jpeg_plottransformed(const uint8_t* jpeg,
@@ -679,17 +719,18 @@ _kernel_oserror* jpeg_plottransformed(const uint8_t* jpeg,
                                      uint32_t length,
                                      CoreWS& ws)
 {
+    // TODO(capture-replay): write JPEG bytes to disk and log a content ID.
+    // Replay should load by ID rather than passing synthetic buffers.
     UNUSED(jpeg);
-    UNUSED(flags);
     UNUSED(matrix_or_coords);
-    UNUSED(length);
-    return captureLog(ws, "jpeg_plottransformed");
+    return captureLogf(ws, "jpeg_plottransformed %u %u",
+                       (unsigned)flags,
+                       (unsigned)length);
 }
 
 _kernel_oserror* screendump_dump(int32_t handle)
 {
-    UNUSED(handle);
-    return captureLogGlobal("screendump_dump");
+    return captureLogGlobalf("screendump_dump %ld", (long)handle);
 }
 
 _kernel_oserror* picture_insert(const uint8_t* path,
@@ -699,21 +740,21 @@ _kernel_oserror* picture_insert(const uint8_t* path,
                                CoreWS& ws)
 {
     UNUSED(path);
-    UNUSED(bl_x);
-    UNUSED(bl_y);
-    UNUSED(br_x);
-    UNUSED(br_y);
-    UNUSED(tl_x);
-    UNUSED(tl_y);
-    return captureLog(ws, "picture_insert");
+    return captureLogf(ws, "picture_insert %ld %ld %ld %ld %ld %ld",
+                       (long)bl_x, (long)bl_y,
+                       (long)br_x, (long)br_y,
+                       (long)tl_x, (long)tl_y);
 }
 
 _kernel_oserror* miscop_decode(uint32_t reason,
                               CoreWS& ws,
                               int* args)
 {
-    UNUSED(reason);
-    UNUSED(args);
-    return captureLog(ws, "miscop_decode");
-}
+    if (args == nullptr)
+        return captureLogf(ws, "miscop_decode %u", (unsigned)reason);
 
+    return captureLogf(ws, "miscop_decode %u %d %d %d %d %d %d %d",
+                       (unsigned)reason,
+                       args[0], args[1], args[2], args[3],
+                       args[4], args[5], args[6]);
+}

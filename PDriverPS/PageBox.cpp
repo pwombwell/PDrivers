@@ -581,7 +581,7 @@ _kernel_oserror *pagebox_generateprologue(CoreWS& ws) {
         }
     }
 
-    if ((int32_t)ps_job_ws->declaredfonts.head() >= 0) {
+    if ((intptr_t)ps_job_ws->declaredfonts.head() >= 0) {
         /* New style. */
         err = pagebox_generateprologue_newstyle(ws);
         if (err) {
