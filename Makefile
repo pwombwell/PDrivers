@@ -6,6 +6,7 @@
 SHELL := /bin/bash
 
 TOOLCHAIN_BIN ?= /Users/piers/Develop/GitHub/aof-toolchain/bin
+TOOLCHAIN_LIB ?= $(abspath $(TOOLCHAIN_BIN)/../lib)
 CPP = $(TOOLCHAIN_BIN)/n++-riscos
 AS = $(TOOLCHAIN_BIN)/asasm
 CMUNGE = $(TOOLCHAIN_BIN)/cmunge
@@ -28,6 +29,7 @@ DEPFLAG ?= -M
 ASFLAGS_COMMON ?= -aof
 CMUNGEFLAGS_COMMON ?= -32bit -tnorcroft
 DRLINKFLAGS_COMMON ?= -c++ -m
+MODULE_LDLIBS ?= $(TOOLCHAIN_LIB)/stubs.a
 
 MODULES := pdf ps dp capture
 
@@ -47,7 +49,7 @@ $(1)_CMHG_DIR := $(CMHG_BUILD_DIR)/$$($(1)_NAME)
 $(1)_CMHG_HDR := $$($(1)_CMHG_DIR)/cmhg.h
 $(1)_CMHG_ASM := $$($(1)_CMHG_DIR)/cmhg.s
 $(1)_CMHG_GEN_DEP := $$($(1)_CMHG_DIR)/cmunge.d
-$(1)_SRCS := $(sort $(SHARED_SRCS) $(wildcard $$($(1)_DIR)/*.cpp))
+$(1)_SRCS := $$(sort $$(SHARED_SRCS) $$(wildcard $$($(1)_DIR)/*.cpp))
 $(1)_OBJS := $$(patsubst %.cpp,$(BUILD_DIR)/$(1)/%.o,$$($(1)_SRCS))
 $(1)_DEPS := $$($(1)_OBJS:.o=.d)
 $(1)_CMHG_OBJ := $(BUILD_DIR)/$(1)/$$($(1)_DIR)/cmhg.o
@@ -80,7 +82,7 @@ $(1): check-module-tools $$($(1)_MODULE)
 
 $$($(1)_MODULE): $$($(1)_CMHG_OBJ) $$($(1)_OBJS)
 	@mkdir -p "$$(@D)"
-	$(DRLINK) $(DRLINKFLAGS_COMMON) -o "$$@" $$^
+	$(DRLINK) $(DRLINKFLAGS_COMMON) -o "$$@" $$^ $(MODULE_LDLIBS)
 endef
 
 $(eval $(call DEFINE_MODULE,pdf,CPPFLAGS_PDF,CFLAGS_PDF))
@@ -127,6 +129,8 @@ help:
 	@echo "  AS=$(AS)"
 	@echo "  CMUNGE=$(CMUNGE)"
 	@echo "  DRLINK=$(DRLINK)"
+	@echo "  TOOLCHAIN_LIB=$(TOOLCHAIN_LIB)"
+	@echo "  MODULE_LDLIBS=$(MODULE_LDLIBS)"
 	@echo "  GXX=$(GXX)"
 	@echo "  BUILD_DIR=$(BUILD_DIR)"
 

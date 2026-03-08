@@ -118,11 +118,10 @@ _kernel_oserror *sprite_output32bpp(const Sprite::Selector& spriteSel,
 
     uint32_t image_row_bytes = hdr->rowBytes();
    
-    int32_t modeFlags;
-    uint32_t psr;
+    uint32_t modeFlags;
     if ((err = OS::xreadModeVariable(hdr->mode(),
                                      OS::ModeVar_ModeFlags,
-                                     modeFlags, psr)) != nullptr)
+                                     modeFlags)) != nullptr)
         return err;
 
     modeFlags &= ModeFlag_DataFormatFamily_Mask | ModeFlag_DataFormatSub_RGB;
@@ -264,17 +263,16 @@ _kernel_oserror *sprite_output16bpp(const Sprite::Selector& spriteSel,
 
     uint32_t image_row_bytes = hdr->rowBytes();
 
-    int32_t modeFlags;
-    uint32_t psr;
+    uint32_t modeFlags;
     if ((err = OS::xreadModeVariable(hdr->mode(),
                                      OS::ModeVar_ModeFlags,
-                                     modeFlags, psr)) != nullptr)
+                                     modeFlags)) != nullptr)
         return err;
 
-    int32_t ncolour;
+    uint32_t ncolour;
     if ((err = OS::xreadModeVariable(hdr->mode(),
                                      OS::ModeVar_NColour,
-                                     ncolour, psr)) != nullptr)
+                                     ncolour)) != nullptr)
         return err;
 
     ncolour++;
@@ -447,7 +445,7 @@ static _kernel_oserror *sprite_setcolour(uint32_t *colourbounds_base,
 #endif
 }
 
-static _kernel_oserror *sprite_scaling(uint32_t sprite_mode,
+static _kernel_oserror *sprite_scaling(OS::Mode spriteMode,
                                       const int32_t *scale_factors,
                                       CoreJobWS *core_job_ws,
                                       PDriverWS& psWS,
@@ -467,7 +465,7 @@ static _kernel_oserror *sprite_scaling(uint32_t sprite_mode,
     }
 
     uint32_t log2bpc;
-    if ((err = XOS_ReadModeVariable(sprite_mode, VduExt_Log2BPC, log2bpc)) != nullptr)
+    if ((err = OS::xreadModeVariable(spriteMode, VduExt_Log2BPC, log2bpc)) != nullptr)
         return err;
 
     scale_x_div <<= (int32_t)log2bpc;
@@ -492,7 +490,7 @@ static _kernel_oserror *sprite_scaling(uint32_t sprite_mode,
     }
 
     uint32_t log2bpp;
-    if ((err = XOS_ReadModeVariable(sprite_mode, VduExt_Log2BPP, log2bpp)) != nullptr)
+    if ((err = OS::xreadModeVariable(spriteMode, VduExt_Log2BPP, log2bpp)) != nullptr)
         return err;
 
     uint32_t bits_per_pixel = 1u << log2bpp;
@@ -1159,9 +1157,9 @@ static _kernel_oserror *sprite_putchunk(const Sprite::Selector& sprite,
     _kernel_oserror *err;
 
     uint32_t xEigF, yEigF;
-    if ((err = XOS_ReadModeVariable(sprite_mode, VduExt_XEigFactor, xEigF)) != nullptr)
+    if ((err = OS::xreadModeVariable(sprite_mode, VduExt_XEigFactor, xEigF)) != nullptr)
         return err;
-    if ((err = XOS_ReadModeVariable(sprite_mode, VduExt_YEigFactor, yEigF)) != nullptr)
+    if ((err = OS::xreadModeVariable(sprite_mode, VduExt_YEigFactor, yEigF)) != nullptr)
         return err;
 
     x <<= (int32_t)xEigF;
@@ -1213,14 +1211,14 @@ sprite_putchunk_restore:
         return restoreErr;
 
     uint32_t log2bpc;
-    if ((err = XOS_ReadModeVariable(sprite_mode, VduExt_Log2BPC, log2bpc)) != nullptr)
+    if ((err = OS::xreadModeVariable(spriteMode, VduExt_Log2BPC, log2bpc)) != nullptr)
         return err;
 
     int32_t left_bits = left << (int32_t)log2bpc;
     int32_t width_bits = width_pixels << (int32_t)log2bpc;
 
     uint32_t log2bpp;
-    if ((err = XOS_ReadModeVariable(sprite_mode, VduExt_Log2BPP, log2bpp)) != nullptr)
+    if ((err = OS::xreadModeVariable(spriteMode, VduExt_Log2BPP, log2bpp)) != nullptr)
         return err;
 
     psWS.globaltempws.spritePlotting.spritelog2bpp = log2bpp;
@@ -1443,7 +1441,7 @@ static _kernel_oserror *sprite_maskchunk(const Sprite::Selector& sprite,
                                         int32_t right_edge,
                                         int32_t top_edge,
                                         int32_t width_pixels,
-                                        uint32_t sprite_mode,
+                                        OS::Mode spriteMode,
                                         bool mask_exists,
                                         int32_t height_pixels,
                                         CoreWS& ws)
@@ -1459,14 +1457,14 @@ static _kernel_oserror *sprite_maskchunk(const Sprite::Selector& sprite,
 
     if (!mask_exists) {
         uint32_t log2bpc;
-        if ((err = XOS_ReadModeVariable(sprite_mode, VduExt_Log2BPC, log2bpc)) != nullptr)
+        if ((err = OS::xreadModeVariable(spriteMode, VduExt_Log2BPC, log2bpc)) != nullptr)
             return err;
 
         int32_t left_bits = left << (int32_t)log2bpc;
         int32_t width_bits = width_pixels << (int32_t)log2bpc;
 
         uint32_t log2bpp;
-        if ((err = XOS_ReadModeVariable(sprite_mode, VduExt_Log2BPP, log2bpp)) != nullptr)
+        if ((err = OS::xreadModeVariable(spriteMode, VduExt_Log2BPP, log2bpp)) != nullptr)
             return err;
 
         psWS.globaltempws.spritePlotting.spritelog2bpp = log2bpp;
@@ -1490,9 +1488,9 @@ static _kernel_oserror *sprite_maskchunk(const Sprite::Selector& sprite,
     int32_t plot_y = -bottom - jobWS.sourceclip_y;
 
     uint32_t xEigF, yEigF;
-    if ((err = XOS_ReadModeVariable(sprite_mode, VduExt_XEigFactor, xEigF)) != nullptr)
+    if ((err = OS::xreadModeVariable(spriteMode, VduExt_XEigFactor, xEigF)) != nullptr)
         return err;
-    if ((err = XOS_ReadModeVariable(sprite_mode, VduExt_YEigFactor, yEigF)) != nullptr)
+    if ((err = OS::xreadModeVariable(spriteMode, VduExt_YEigFactor, yEigF)) != nullptr)
         return err;
 
     plot_x <<= (int32_t)xEigF;
@@ -1538,7 +1536,7 @@ sprite_maskchunk_restore:
         return restore_err;
 
     uint32_t log2bpc;
-    if ((err = XOS_ReadModeVariable(sprite_mode, VduExt_Log2BPC, log2bpc)) != nullptr)
+    if ((err = OS::xreadModeVariable(spriteMode, VduExt_Log2BPC, log2bpc)) != nullptr)
         return err;
 
     int32_t left_bits = left << log2bpc;
@@ -1546,7 +1544,7 @@ sprite_maskchunk_restore:
 
     // To interpret colours in the data, we need this form of Log2(bits/pixel)
     uint32_t log2bpp;
-    if ((err = XOS_ReadModeVariable(sprite_mode, VduExt_Log2BPP, log2bpp)) != nullptr)
+    if ((err = OS::xreadModeVariable(spriteMode, VduExt_Log2BPP, log2bpp)) != nullptr)
         return err;
     psWS.globaltempws.spritePlotting.spritelog2bpp = log2bpp;
 
@@ -1937,7 +1935,7 @@ _kernel_oserror *sprite_put(const Sprite::Selector& sprite,
 #if Medusa
     {
         uint32_t log2bpp;
-        if ((err = XOS_ReadModeVariable(spriteMode, VduExt_Log2BPP, log2bpp)) != nullptr)
+        if ((err = OS::xreadModeVariable(spriteMode, VduExt_Log2BPP, log2bpp)) != nullptr)
             goto sprite_put_cleanup;
 
         if (log2bpp == 4u || log2bpp == 5u) {

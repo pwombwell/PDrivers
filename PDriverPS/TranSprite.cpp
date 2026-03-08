@@ -27,9 +27,8 @@ static _kernel_oserror *transsprite_output_parallelogram_scaling(Sprite::ModeWor
 {
     _kernel_oserror* err;
 
-    int32_t log2bpp;
-    uint32_t psr;
-    if ((err = OS::xreadModeVariable(spriteMode, OS::ModeVar_Log2BPP, log2bpp, psr)) != nullptr)
+    uint32_t log2bpp;
+    if ((err = OS::xreadModeVariable(spriteMode, OS::ModeVar_Log2BPP, log2bpp)) != nullptr)
         return err;
 
     uint32_t bits_per_pixel = 1u << log2bpp;
@@ -49,8 +48,8 @@ static _kernel_oserror *transsprite_output_parallelogram_scaling(Sprite::ModeWor
     if ((err = output_immstring("SM\n", psWS)) != nullptr)
         return err;
 
-    int32_t log2bpc;
-    if ((err = OS::xreadModeVariable(spriteMode, OS::ModeVar_Log2BPC, log2bpc, psr)) != nullptr)
+    uint32_t log2bpc;
+    if ((err = OS::xreadModeVariable(spriteMode, OS::ModeVar_Log2BPC, log2bpc)) != nullptr)
         return err;
 
     if (log2bpc_out)
@@ -66,18 +65,17 @@ static _kernel_oserror *transsprite_outputscaling(Sprite::ModeWord spriteMode,
 {
     _kernel_oserror* err;
 
-    int32_t xeigF, yeigF;
-    uint32_t psr;
-    if ((err = OS::xreadModeVariable(spriteMode, OS::ModeVar_XEigFactor, xeigF, psr)) != nullptr)
+    uint32_t xeigF, yeigF;
+    if ((err = OS::xreadModeVariable(spriteMode, OS::ModeVar_XEigFactor, xeigF)) != nullptr)
         return err;
-    if ((err = OS::xreadModeVariable(spriteMode, OS::ModeVar_YEigFactor, yeigF, psr)) != nullptr)
+    if ((err = OS::xreadModeVariable(spriteMode, OS::ModeVar_YEigFactor, yeigF)) != nullptr)
         return err;
 
     uint32_t x_eig = 1u << xeigF;
     uint32_t y_eig = 1u << yeigF;
 
-    int32_t log2bpp;
-    if ((err = OS::xreadModeVariable(spriteMode, OS::ModeVar_Log2BPP, log2bpp, psr)) != nullptr)
+    uint32_t log2bpp;
+    if ((err = OS::xreadModeVariable(spriteMode, OS::ModeVar_Log2BPP, log2bpp)) != nullptr)
         return err;
 
     uint32_t bits_per_pixel = 1u << log2bpp;
@@ -97,8 +95,8 @@ static _kernel_oserror *transsprite_outputscaling(Sprite::ModeWord spriteMode,
     if ((err = output_immstring("SM\n", psWS)) != nullptr)
         return err;
 
-    int32_t log2bpc;
-    if ((err = OS::xreadModeVariable(spriteMode, OS::ModeVar_Log2BPC, log2bpc, psr)) != nullptr)
+    uint32_t log2bpc;
+    if ((err = OS::xreadModeVariable(spriteMode, OS::ModeVar_Log2BPC, log2bpc)) != nullptr)
         return err;
 
     if (log2bpc_out)
@@ -234,9 +232,8 @@ static _kernel_oserror *transsprite_plot(uint32_t reason,
 
 #if Medusa
         if (!is_mask) {
-            int32_t log2bpp;
-            uint32_t psr;
-            if ((err = OS::xreadModeVariable(spriteMode, OS::ModeVar_Log2BPP, log2bpp, psr)) != nullptr)
+            uint32_t log2bpp;
+            if ((err = OS::xreadModeVariable(spriteMode, OS::ModeVar_Log2BPP, log2bpp)) != nullptr)
                 goto transsprite_cleanup;
 
             if (log2bpp == 4u || log2bpp == 5u) {
@@ -317,9 +314,8 @@ static _kernel_oserror *transsprite_plot(uint32_t reason,
 
 #if Medusa
     if (!is_mask) {
-        int32_t log2bpp;
-        uint32_t psr;
-        if ((err = OS::xreadModeVariable(spriteMode, OS::ModeVar_Log2BPP, log2bpp, psr)) != nullptr)
+        uint32_t log2bpp;
+        if ((err = OS::xreadModeVariable(spriteMode, OS::ModeVar_Log2BPP, log2bpp)) != nullptr)
             goto transsprite_cleanup;
         if (log2bpp == 4u || log2bpp == 5u) {
             if ((core_job_ws->info.features & PDriverInfo::Colour_Colour) != 0u) {

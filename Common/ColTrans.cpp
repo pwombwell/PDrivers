@@ -21,23 +21,22 @@ _kernel_oserror* ColourTransBlock32K::makeColourTable(OS::Mode mode)
     }
 
     _kernel_oserror *err;
-    uint32_t psr;
-    int32_t nColour;
+    uint32_t nColour;
     if ((err = OS::xreadModeVariable(mode,
                                      OS::ModeVar_NColour,
-                                     nColour, psr)) != nullptr)
+                                     nColour)) != nullptr)
         return err;
 
-    int32_t modeFlags;
+    uint32_t modeFlags;
     if ((err = OS::xreadModeVariable(mode,
                                      OS::ModeVar_ModeFlags,
-                                     modeFlags, psr)) != nullptr)
+                                     modeFlags)) != nullptr)
         return err;
 
-    int32_t log2bpp;
+    uint32_t log2bpp;
     if ((err = OS::xreadModeVariable(mode,
                                      OS::ModeVar_Log2BPP,
-                                     log2bpp, psr)) != nullptr)
+                                     log2bpp)) != nullptr)
         return err;
 
     nColour++; // NColour is 1 less. Note 32bpp modes return -1 (Why?!)
@@ -95,9 +94,8 @@ _kernel_oserror* sprite_checkR5bit4(const Sprite::Selector& sprite,
     if ((err = OSSpriteOp::xreadPalette(sprite, palette, mode)) != nullptr)
         return err;
 
-    int log2bpp;
-    uint32_t psr;
-    if ((err = OS::xreadModeVariable(mode, OS::ModeVar_Log2BPP, log2bpp, psr)) != nullptr)
+    uint32_t log2bpp;
+    if ((err = OS::xreadModeVariable(mode, OS::ModeVar_Log2BPP, log2bpp)) != nullptr)
         return err;
 
      // If the sprite has no palette, or if it's 16 or 32bpp, then this is all

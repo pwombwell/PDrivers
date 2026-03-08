@@ -20,11 +20,6 @@
 #include <stddef.h>
 #include <string.h>
 
-/* Error blocks from assembler. */
-MAKE_INTERNAT_ERROR_BLOCK(PrintBadHalftone, "BadHton");
-
-DECLARE_INTERNAT_ERROR_BLOCK(PDumperUndeclared);
-
 #if Medusa
 void sprite_clear32Ktable(void);
 void sprite_free32Ktable(void);

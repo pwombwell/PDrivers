@@ -37,10 +37,11 @@ struct ErrorBlock {
 //
 // Creates ErrorBlock_##Name, which is an ErrorView.
 #define MAKE_INTERNAT_ERROR_BLOCK(Name,Tag) \
-    static const ErrorBlock<sizeof(Tag)> ErrorBlock_##Name = \
-        { ErrorNumber_##Name, Tag };
+    static const ErrorBlock<sizeof(Tag)> ErrorBlock_Tag_##Name = \
+        { ErrorNumber_##Name, Tag }; \
+    const ErrorView& ErrorBlock_##Name = ErrorBlock_Tag_##Name
 
 #define DECLARE_INTERNAT_ERROR_BLOCK(Name) \
-    extern ErrorView ErrorBlock_##Name
+    extern const ErrorView& ErrorBlock_##Name
 
 #endif

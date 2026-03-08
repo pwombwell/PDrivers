@@ -197,9 +197,8 @@ static _kernel_oserror *transsprite_plot(uint32_t reason,
 
 #if Medusa
     if (!is_mask) {
-        int log2bpp;
-        uint32_t psr;
-        if ((err = OS::xreadModeVariable(spriteInfo.mode(), OS::ModeVar_Log2BPP, log2bpp, psr)) != nullptr)
+        uint32_t log2bpp;
+        if ((err = OS::xreadModeVariable(spriteInfo.mode(), OS::ModeVar_Log2BPP, log2bpp)) != nullptr)
             goto transsprite_cleanup;
 
         bool isMono = (core_job_ws->info.features & PDriverInfo::Colour_Colour) == 0;
@@ -286,11 +285,10 @@ static _kernel_oserror *transsprite_plot(uint32_t reason,
         if ((err = output_immstring("cm\n", psWS)) != nullptr)
             goto transsprite_cleanup;
 
-        int32_t eigX, eigY;
-        uint32_t psr;
-        if ((err = OS::xreadModeVariable(spriteInfo.mode(), OS::ModeVar_XEigFactor, eigX, psr)) != nullptr)
+        uint32_t eigX, eigY;
+        if ((err = OS::xreadModeVariable(spriteInfo.mode(), OS::ModeVar_XEigFactor, eigX)) != nullptr)
             goto transsprite_cleanup;
-        if ((err = OS::xreadModeVariable(spriteInfo.mode(), OS::ModeVar_YEigFactor, eigY, psr)) != nullptr)
+        if ((err = OS::xreadModeVariable(spriteInfo.mode(), OS::ModeVar_YEigFactor, eigY)) != nullptr)
             goto transsprite_cleanup;
 
         int32_t eigScaleX = (int32_t)(1u << eigX);

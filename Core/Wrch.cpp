@@ -21,18 +21,6 @@
 /* Vector number from Hdr/WrchV. */
 extern const uint32_t WrchV;
 
-/* Error blocks from assembly. */
-MAKE_INTERNAT_ERROR_BLOCK(PrintCantPrinterVDU, "NoVDU");
-MAKE_INTERNAT_ERROR_BLOCK(PrintCantVDU4, "NoVDU4");
-MAKE_INTERNAT_ERROR_BLOCK(PrintCantModeChange, "NoModCh");
-MAKE_INTERNAT_ERROR_BLOCK(PrintCantThisVDU23, "NoVDU23");
-MAKE_INTERNAT_ERROR_BLOCK(PrintCantHorizFill, "NoHFill");
-MAKE_INTERNAT_ERROR_BLOCK(PrintCantFloodFill, "NoFFill");
-MAKE_INTERNAT_ERROR_BLOCK(PrintCantCopyMove, "NoBlkOp");
-MAKE_INTERNAT_ERROR_BLOCK(PrintCantUndefPlot, "NoUPlot");
-#if !DoFontSpriteVdu
-MAKE_INTERNAT_ERROR_BLOCK(PrintCantFontSpriteVDU, "NoFSVDU");
-#endif
 #if DoFontSpriteVdu
 DECLARE_INTERNAT_ERROR_BLOCK(FontTooLong);
 DECLARE_INTERNAT_ERROR_BLOCK(PrintNoCurrentSprite);

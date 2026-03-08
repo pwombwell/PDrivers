@@ -36,10 +36,6 @@ extern const uint32_t paletteV_Read;
 extern const uint32_t paletteV_Complete;
 extern const uint32_t SpriteReason_ReadSpriteSize;
 
-#if VectorErrors
-MAKE_INTERNAT_ERROR_BLOCK(PrintCantUnkColV);
-#endif
-
 #define ARRAY_SIZE(a) (sizeof(a) / sizeof((a)[0]))
 
 enum {
@@ -212,9 +208,8 @@ static _kernel_oserror *intcolour_16or32(uintptr_t spriteOrMode,
         // mode has been replaced by the sprite's mode.
     }
 
-    int32_t log2bpp;
-    uint32_t psr;
-    if ((err = OS::xreadModeVariable(mode, OS::ModeVar_Log2BPP, log2bpp, psr)) != nullptr)
+    uint32_t log2bpp;
+    if ((err = OS::xreadModeVariable(mode, OS::ModeVar_Log2BPP, log2bpp)) != nullptr)
         return err;
 
     is16or32 = (log2bpp == 4 || log2bpp == 5);

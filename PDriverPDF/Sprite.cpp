@@ -150,11 +150,10 @@ static _kernel_oserror *sprite_output32bpp_inline(const Sprite::ResolvedSelector
         mask = hdr->maskPtr();
 
     uint32_t image_row_bytes = hdr->rowBytes();
-    int modeFlags;
-    uint32_t psr;
 
+    uint32_t modeFlags;
     if ((err = OS::xreadModeVariable(hdr->mode(), OS::ModeVar_ModeFlags,
-                                     modeFlags, psr)) != nullptr)
+                                     modeFlags)) != nullptr)
         return err;
 
     modeFlags &= ModeFlag_DataFormatFamily_Mask | ModeFlag_DataFormatSub_RGB;
@@ -281,13 +280,12 @@ static _kernel_oserror *sprite_output16bpp_inline(const Sprite::ResolvedSelector
 
     uint32_t image_row_bytes = hdr->rowBytes();
 
-    int modeFlags;
-    uint32_t psr;
-    if ((err = OS::xreadModeVariable(hdr->mode(), OS::ModeVar_ModeFlags, modeFlags, psr)) != nullptr)
+    uint32_t modeFlags;
+    if ((err = OS::xreadModeVariable(hdr->mode(), OS::ModeVar_ModeFlags, modeFlags)) != nullptr)
         return err;
 
-    int nColour;
-    if ((err = OS::xreadModeVariable(hdr->mode(), OS::ModeVar_NColour, nColour, psr)) != nullptr)
+    uint32_t nColour;
+    if ((err = OS::xreadModeVariable(hdr->mode(), OS::ModeVar_NColour, nColour)) != nullptr)
         return err;
 
     nColour++;
@@ -465,11 +463,10 @@ static _kernel_oserror *sprite_output_paletted_inline(const Sprite::ResolvedSele
 
     uint32_t image_row_bytes = hdr->rowBytes();
 
-    int32_t log2bpp;
-    uint32_t psr;
+    uint32_t log2bpp;
     if ((err = OS::xreadModeVariable(hdr->mode(),
                                      OS::ModeVar_Log2BPP,
-                                     log2bpp, psr)) != nullptr)
+                                     log2bpp)) != nullptr)
         return err;
 
     if (log2bpp > 3u)
@@ -699,9 +696,8 @@ _kernel_oserror *sprite_commonoutput(const Sprite::Selector& spriteIn,
     PDriverWS& psWS = *(PDriverWS *)&ws;
 
     _kernel_oserror* err;
-    int32_t log2bpp;
-    uint32_t psr;
-    if ((err = OS::xreadModeVariable(spriteInfo.mode(), OS::ModeVar_Log2BPP, log2bpp, psr)) != nullptr)
+    uint32_t log2bpp;
+    if ((err = OS::xreadModeVariable(spriteInfo.mode(), OS::ModeVar_Log2BPP, log2bpp)) != nullptr)
         return err;
 
     Sprite::ResolvedSelector sprite;
@@ -788,9 +784,8 @@ _kernel_oserror *sprite_put(const Sprite::Selector& sprite,
     }
 
 #if Medusa
-    int log2bpp;
-    uint32_t psr;
-    if ((err = OS::xreadModeVariable(spriteInfo.mode(), OS::ModeVar_Log2BPP, log2bpp, psr)) != nullptr)
+    uint32_t log2bpp;
+    if ((err = OS::xreadModeVariable(spriteInfo.mode(), OS::ModeVar_Log2BPP, log2bpp)) != nullptr)
         goto sprite_put_cleanup;
 
     if (log2bpp == 4 || log2bpp == 5) {

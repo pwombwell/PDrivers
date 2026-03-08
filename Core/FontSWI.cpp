@@ -13,8 +13,6 @@
 
 #include <string.h>
 
-MAKE_INTERNAT_ERROR_BLOCK(PrintCantThisFontPaint, FIXME);
-
 /* Intercept helper from assembler (R3 holds intercept flags). */
 extern _kernel_oserror *changeintercept(CoreWS& ws, uint32_t intercept);
 

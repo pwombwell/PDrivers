@@ -32,7 +32,14 @@ Error* OS::xreadVduVariables(VDUVarList const* varList, int* valueList)
     return _swix(OS_ReadVduVariables, _INR(0,1), varList, valueList);
 }
 
-Error* OS::xreadModeVariable(Mode mode, ModeVar var, int& varVal, uint32_t& psrOut)
+Error* OS::xreadModeVariable(Mode mode, ModeVar var, uint32_t& varVal)
+{
+    return _swix(OS_ReadModeVariable, _INR(0,1) | _OUT(2),
+                 mode.toNumber(), var,
+                 &varVal);
+}
+
+Error* OS::xreadModeVariable(Mode mode, ModeVar var, uint32_t& varVal, uint32_t& psrOut)
 {
     return _swix(OS_ReadModeVariable, _INR(0,1) | _OUT(2) | _OUT(_FLAGS),
                  mode.toNumber(), var,

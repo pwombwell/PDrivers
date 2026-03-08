@@ -429,7 +429,7 @@ _kernel_oserror *bput(char c, PDriverWS& ws)
 
     ws.bputNbuff = 0;
 
-    int unwritten;
+    uint32_t unwritten;
     return OSGBPB::xwrite(ws.currenthandle, buf, count, unwritten);
 }
 
@@ -442,7 +442,7 @@ _kernel_oserror *bput_flush(PDriverWS& ws)
     char *buf = ws.buffers.bputBuffer.m_bytes;
     ws.bputNbuff = 0;
 
-    int unwritten;
+    uint32_t unwritten;
     return OSGBPB::xwrite(ws.currenthandle, buf, count, unwritten);
 }
 

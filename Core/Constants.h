@@ -189,16 +189,16 @@ enum Passthrough /* : uint8_t */ {
 #define ErrorNumber_PrintBadMiscOp              (ErrorNumber_PrintBase + 0x11)
 #define ErrorNumber_PrintNoDuplicates           (ErrorNumber_PrintBase + 0x12)
 
-#define ErrorNumber_PrintNoColour               ErrorNumber_PrintBadFeatures,
-#define ErrorNumber_PrintColourNotConfig        ErrorNumber_PrintBadFeatures,
-#define ErrorNumber_PrintNotFullColour          ErrorNumber_PrintBadFeatures,
-#define ErrorNumber_PrintDiscreteColours        ErrorNumber_PrintBadFeatures,
-#define ErrorNumber_PrintBadFills               ErrorNumber_PrintBadFeatures,
-#define ErrorNumber_PrintBadThickLines          ErrorNumber_PrintBadFeatures,
-#define ErrorNumber_PrintNoOverwrite            ErrorNumber_PrintBadFeatures,
-#define ErrorNumber_PrintNoScreenDump           ErrorNumber_PrintBadFeatures,
-#define ErrorNumber_PrintBadTransform           ErrorNumber_PrintBadFeatures,
-#define ErrorNumber_PrintNoIncludedFiles        ErrorNumber_PrintBadFeatures,
+#define ErrorNumber_PrintNoColour               ErrorNumber_PrintBadFeatures
+#define ErrorNumber_PrintColourNotConfig        ErrorNumber_PrintBadFeatures
+#define ErrorNumber_PrintNotFullColour          ErrorNumber_PrintBadFeatures
+#define ErrorNumber_PrintDiscreteColours        ErrorNumber_PrintBadFeatures
+#define ErrorNumber_PrintBadFills               ErrorNumber_PrintBadFeatures
+#define ErrorNumber_PrintBadThickLines          ErrorNumber_PrintBadFeatures
+#define ErrorNumber_PrintNoOverwrite            ErrorNumber_PrintBadFeatures
+#define ErrorNumber_PrintNoScreenDump           ErrorNumber_PrintBadFeatures
+#define ErrorNumber_PrintBadTransform           ErrorNumber_PrintBadFeatures
+#define ErrorNumber_PrintNoIncludedFiles        ErrorNumber_PrintBadFeatures
 
 #define ErrorNumber_PrintNoCurrentDriver        (ErrorNumber_PrintBase + 0x13)
 #define ErrorNumber_PrintUnknownNumber          (ErrorNumber_PrintBase + 0x14)
@@ -237,7 +237,26 @@ enum Passthrough /* : uint8_t */ {
 #define ErrorNumber_PrintJPEGOldSprEx           (ErrorNumber_PrintBase + 0x23)
 #define ErrorNumber_PDumperEscDisabled          (ErrorNumber_PrintBase + 0x24)
 
-#define ErrorNumber_MessageTrans_TokenNotFound
+#define ErrorNumber_DrawBase                   0x980
+#define ErrorNumber_NoDrawInIRQMode            (ErrorNumber_DrawBase + 0x00)
+#define ErrorNumber_BadDrawReasonCode          (ErrorNumber_DrawBase + 0x01)
+#define ErrorNumber_ReservedDrawBits           (ErrorNumber_DrawBase + 0x02)
+#define ErrorNumber_InvalidDrawAddress         (ErrorNumber_DrawBase + 0x03)
+#define ErrorNumber_BadPathElement             (ErrorNumber_DrawBase + 0x04)
+#define ErrorNumber_BadPathSequence            (ErrorNumber_DrawBase + 0x05)
+#define ErrorNumber_MayExpandPath              (ErrorNumber_DrawBase + 0x06)
+#define ErrorNumber_PathFull                   (ErrorNumber_DrawBase + 0x07)
+#define ErrorNumber_PathNotFlat                (ErrorNumber_DrawBase + 0x08)
+#define ErrorNumber_BadCapsOrJoins             (ErrorNumber_DrawBase + 0x09)
+#define ErrorNumber_TransformOverflow          (ErrorNumber_DrawBase + 0x0a)
+#define ErrorNumber_DrawNeedsGraphicsMode      (ErrorNumber_DrawBase + 0x0b)
+
+#define ErrorNumber_MessageTransBase           0xac0
+#define ErrorNumber_MessageTrans_Syntax        (ErrorNumber_MessageTransBase + 0x00)         
+#define ErrorNumber_MessageTrans_FileOpen      (ErrorNumber_MessageTransBase + 0x01)             
+#define ErrorNumber_MessageTrans_TokenNotFound (ErrorNumber_MessageTransBase + 0x02)                 
+#define ErrorNumber_MessageTrans_Recurse       (ErrorNumber_MessageTransBase + 0x03)             
+#define ErrorNumber_MessageTrans_BadDesc       (ErrorNumber_MessageTransBase + 0x04)             
 
 #define PDriverType_PS                   0
 #define PDriverType_DM                   1

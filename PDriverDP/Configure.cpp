@@ -14,17 +14,6 @@
 
 #include <string.h>
 
-/* Error blocks from assembler. */
-MAKE_INTERNAT_ERROR_BLOCK(PrintBadSetPrinter, "NoPDSet")
-MAKE_INTERNAT_ERROR_BLOCK(PrintOverflow, "BufOFlo")
-DECLARE_INTERNAT_ERROR_BLOCK(PrintNoColour);
-MAKE_INTERNAT_ERROR_BLOCK(PrintBadFeatures, "BadFeat")
-MAKE_INTERNAT_ERROR_BLOCK(PDumperBadStrip, "BadStrp")
-
-DECLARE_INTERNAT_ERROR_BLOCK(PrintNoScreenDump);
-DECLARE_INTERNAT_ERROR_BLOCK(PrintBadTransform);
-DECLARE_INTERNAT_ERROR_BLOCK(PrintNoIncludedFiles);
-
 extern const uint32_t PDriverInfo_TransformedSprites;
 extern const uint32_t PDriverInfo_TransformedFonts;
 extern const uint32_t PDriverInfo_MiscOp;

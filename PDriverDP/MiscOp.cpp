@@ -14,14 +14,6 @@
 
 #include "RLib/Error.h"
 
-/* Error blocks from assembler. */
-DECLARE_INTERNAT_ERROR_BLOCK(PrintBadMiscOp);
-
-MAKE_INTERNAT_ERROR_BLOCK(PDumperTooOld, "TooOld");
-MAKE_INTERNAT_ERROR_BLOCK(PDumperDuplicateModule, "DupPDNo");
-MAKE_INTERNAT_ERROR_BLOCK(PDumperUndeclared, "PDUndec");
-MAKE_INTERNAT_ERROR_BLOCK(PDumperInUse, "PDuUsed");
-
 extern const uint32_t Module_Version;
 
 extern const uint32_t PDriverMiscOp_DriverSpecific;

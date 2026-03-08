@@ -22,7 +22,7 @@ static _kernel_oserror* captureWrite(const CoreWS& ws, const char* text)
     if (text == nullptr || ws.currenthandle == 0u)
         return nullptr;
 
-    int unwritten = 0;
+    uint32_t unwritten = 0;
     return OSGBPB::xwrite(ws.currenthandle, text, (int)strlen(text), unwritten);
 }
 

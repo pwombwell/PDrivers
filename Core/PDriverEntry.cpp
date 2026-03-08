@@ -23,17 +23,6 @@
 #include <stddef.h>
 #include <string.h>
 
-/* Error blocks from assembler. */
-MAKE_INTERNAT_ERROR_BLOCK(PrintNoSuchJob, "NoJob");
-MAKE_INTERNAT_ERROR_BLOCK(PrintPrintingPage, "PrintP");
-MAKE_INTERNAT_ERROR_BLOCK(PrintNotOnePage, "NotOneP");
-MAKE_INTERNAT_ERROR_BLOCK(PrintNoJobSelected, "NoJbSel");
-MAKE_INTERNAT_ERROR_BLOCK(PrintInvalidCopies, "BadCops");
-MAKE_INTERNAT_ERROR_BLOCK(PrintNoCurrentPage, "NoPage");
-MAKE_INTERNAT_ERROR_BLOCK(PrintCancelled, "PCancel");
-MAKE_INTERNAT_ERROR_BLOCK(PrintBadMiscOp, "BadMOp");
-MAKE_INTERNAT_ERROR_BLOCK(PrintNoDuplicates, "NoDup");
-
 /* Intercept helpers from assembler. */
 extern _kernel_oserror *adjustintercept(CoreWS& ws);
 

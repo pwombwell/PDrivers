@@ -170,7 +170,8 @@ static Error* xreadVduVariables(VDUVarList const* varList, int* valueList);
 //
 // Calls SWI OS_ReadModeVariable (0x35)
 
-static Error* xreadModeVariable(Mode mode, ModeVar var, int& varVal, unsigned int& psrOut);
+static Error* xreadModeVariable(Mode mode, ModeVar var, uint32_t& varVal);
+static Error* xreadModeVariable(Mode mode, ModeVar var, uint32_t& varVal, unsigned int& psrOut);
 
 // Reads the space allocation of a dynamic area
 //

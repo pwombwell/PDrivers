@@ -13,10 +13,6 @@
 
 #include <stdio.h>
 
-/* Error blocks from assembly. */
-MAKE_INTERNAT_ERROR_BLOCK(PrintCantDrawPlot, "NoDPlot");
-MAKE_INTERNAT_ERROR_BLOCK(PrintCantThisFill, "NoFill");
-
 static _kernel_oserror *intdraw_return(CoreWS& ws,
                                       _kernel_oserror *err) {
     _kernel_oserror *escape_err = disableandcheckescapes(ws);
