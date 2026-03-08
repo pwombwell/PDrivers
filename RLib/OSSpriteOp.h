@@ -105,11 +105,11 @@ static Error* xreadSpriteInfo(Sprite::AreaValue areaValue, Sprite::Area const* a
 //          r2 - id
 //          r3 - x
 //          r4 - y
-//          r5 - factors
+//          r6 - factors
 //
 // Calls SWI OS_SpriteOp (0x2E) with R0 = 0x32
 
-Error* xplotMaskScaled(Sprite::AreaValue areaValue, Sprite::Area const* area, Sprite::Id id, int x, int y, OS::Factors const* factors);
+static Error* xplotMaskScaled(Sprite::AreaValue areaValue, Sprite::Area const* area, Sprite::Id id, int x, int y, OS::Factors const* factors);
 
 // Switches output to sprite
 //
@@ -141,6 +141,6 @@ static Error* xswitchOutputToSprite(Sprite::AreaValue areaValue, Sprite::Area co
 //
 // Calls SWI OS_SpriteOp (0x2E) with R0 = 0x3D
 
-Error* xswitchOutputToMask(Sprite::AreaValue areaValue, Sprite::Area const* area, Sprite::Id id, SaveArea* saveArea, int& context0, int& context1, int& context2, int& context3);
+static Error* xswitchOutputToMask(Sprite::AreaValue areaValue, Sprite::Area const* area, Sprite::Id id, SaveArea* saveArea, int& context0, int& context1, int& context2, int& context3);
 
 }; // namespace OS_SpriteOp

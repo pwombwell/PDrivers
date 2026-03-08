@@ -1,6 +1,8 @@
 #ifndef RLIB_ERROR_H
 #define RLIB_ERROR_H
 
+#include "RLib.h"
+
 // An unknown sized error block, with null-terminated error message (or tag)
 // appended immediately after the block.
 struct ErrorView {

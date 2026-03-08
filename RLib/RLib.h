@@ -1,5 +1,9 @@
 #pragma once
 
+#ifndef __kernel_h
+#include "kernel.h"
+#endif
+
 #include <stddef.h>
 #include <stdint.h>
 

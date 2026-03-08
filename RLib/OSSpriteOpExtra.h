@@ -8,7 +8,7 @@
 class VDUContext {
 public:
     VDUContext();
-    VDUContext(uint32_t reason, Sprite::Selector selector, OSSpriteOp::SaveArea* saveArea) {
+    VDUContext(uint32_t reason, const Sprite::Selector& selector, OSSpriteOp::SaveArea* saveArea) {
         u.s.reason = selector.areaValue() | reason;
         u.s.area = selector.area();
         u.s.id = selector.id().name(); // either.
@@ -16,9 +16,15 @@ public:
     }
 //    VDUContext(const VDUContext& context) { copy }
 
-    bool isUnset() const { return u.v[0] != 0; }
+    bool isUnset() const { return u.v[0] == 0; }
 
     void unset() { u.v[0] = 0; }
+    void setRaw(uint32_t word0, uint32_t word1, uint32_t word2, uint32_t word3) {
+        u.v[0] = word0;
+        u.v[1] = word1;
+        u.v[2] = word2;
+        u.v[3] = word3;
+    }
 
     // Set default "output directed to screen" parameters.
     // Does not change redirection (use restore()).
@@ -45,7 +51,7 @@ private:
 //
 // Calls SWI OS_SpriteOp (0x2E) with R0 = 9
 
-Error* xinitSpriteArea(Sprite::AreaValue areaValue, Sprite::Area* area);
+static Error* xinitSpriteArea(Sprite::AreaValue areaValue, Sprite::Area* area);
 
 // Creates sprite
 //
@@ -84,6 +90,16 @@ static Error* xselectSprite(const Sprite::Selector& selector, Sprite::Header*& h
 // Calls SWI OS_SpriteOp (0x2E) with R0 = 0x19
 
 static Error* xdeleteSprite(const Sprite::Selector& selector);
+
+// Creates mask
+//
+// In:      r0 - selector.areaValue()
+//          r1 - selector.area()
+//          r2 - selector.id()
+//
+// Calls SWI OS_SpriteOp (0x2E) with R0 = 0x1D
+
+static Error* xcreateMask(const Sprite::Selector& selector);
 
 // Puts sprite at user coordinates
 //

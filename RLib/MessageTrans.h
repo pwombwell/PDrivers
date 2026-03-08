@@ -1,6 +1,8 @@
 #ifndef RLIB_MESSAGETRANS_H
 #define RLIB_MESSAGETRANS_H
 
+#include "RLib.h"
+
 class ErrorView;
 
 class MessageTrans {
@@ -22,7 +24,7 @@ struct BlockState : Block {
 //
 // Calls SWI MessageTrans_OpenFile (0x41501)
 
-static Error* xopenFile(const Block& block, const char* filename, char*& buffer);
+static Error* xopenFile(const Block& block, const char* filename, char* buffer);
 static Error* xopenFile(const Block& block, const char* filename);
 
 // Translates a message token into a string
