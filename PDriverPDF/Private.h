@@ -95,6 +95,8 @@ _kernel_oserror *output_rgbvalue(uint32_t bbGGRR00, PDriverWS& ws);
 _kernel_oserror *output_variable(const char *name, PDriverWS& ws);
 
 /* Buffered byte output. */
+_kernel_oserror *bput(char ch, JobWS& jobWS);
+_kernel_oserror *bput_flush(JobWS& jobWS);
 _kernel_oserror *bput(char ch, PDriverWS& ws);
 _kernel_oserror *bput_flush(PDriverWS& ws);
 

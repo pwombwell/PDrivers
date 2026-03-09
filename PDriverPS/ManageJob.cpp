@@ -8,6 +8,7 @@
 #include "Private.h"
 
 #include "Core/Job.h"
+#include "Core/MsgCode.h"
 #include "Core/OS.h"
 #include "Core/Workspace.h"
 
@@ -27,6 +28,11 @@ static bool varExists(const char *name) {
         return 0;
 
     return len != 0;
+}
+
+static _kernel_oserror* managejob_heapFail(const CoreWS& ws)
+{
+    return LookupSingle(*(CoreWS*)&ws, ErrorBlock_HeapFail_Alloc);
 }
 
 /* Subroutine to initialise the 'pixelvalues' table if necessary.
@@ -134,18 +140,15 @@ static _kernel_oserror *managejob_outputfontcomment(uint32_t supplied,
 _kernel_oserror* managejob_allocate(const CoreWS& ws,
                                     CoreJobWS*& jobWS)
 {
+    PDriverWS& psWS = (PDriverWS&)ws;
     bool colour = !!(ws.globalInfo.features & PDriverInfo::Colour_Colour);
 
-    size_t size = sizeof(JobWS);
-    if (colour)
-        size += 256 * sizeof(uint32_t);
+    JobWS* ps_job_ws = colour
+        ? (JobWS*)new ColourJobWS(psWS.m_sharedOutput)
+        : new JobWS(psWS.m_sharedOutput);
+    if (ps_job_ws == nullptr)
+        return managejob_heapFail(ws);
 
-    void* block;
-    _kernel_oserror *err = rma_claim(size, block);
-    if (err)
-        return err;
-
-    JobWS* ps_job_ws = (JobWS*)block;
     jobWS = ps_job_ws;
 
     if (colour)
@@ -154,11 +157,25 @@ _kernel_oserror* managejob_allocate(const CoreWS& ws,
     return nullptr;
 }
 
+_kernel_oserror* managejob_destroy(CoreJobWS* coreJobWS)
+{
+    if (coreJobWS == nullptr)
+        return nullptr;
+
+    JobWS& jobWS(toJobWS(*coreJobWS));
+    if (jobWS.hasPixelValuesTable())
+        delete (ColourJobWS*)&jobWS;
+    else
+        delete &jobWS;
+
+    return nullptr;
+}
+
 _kernel_oserror *managejob_init(const char *title,
                                CoreJobWS& coreJobWS,
                                CoreWS& ws)
 {
-    JobWS *ps_job_ws = (JobWS *)&coreJobWS;
+    JobWS *ps_job_ws = &toJobWS(coreJobWS);
     PDriverWS& psWS = *(PDriverWS *)&ws;
     _kernel_oserror *err;
 
@@ -205,7 +222,7 @@ _kernel_oserror *managejob_init(const char *title,
     memset(ps_job_ws->fontmapping, 0, sizeof(ps_job_ws->fontmapping));
 
     /* Initialise bput and ASCII85 workspaces. */
-    psWS.bputNbuff = 0;
+    ps_job_ws->sharedOutput().reset();
 
     /* Output print job header comments. */
     err = (output_immstring)("%!PS-Adobe-2.0", psWS);
@@ -449,16 +466,15 @@ _kernel_oserror *managejob_finalise(CoreJobWS *job_ws,
         return err;
 
     /* Make sure output is flushed. */
-    err = bput_flush(psWS);
+    err = bput_flush(*ps_job_ws);
     return err;
 }
 
 _kernel_oserror *managejob_suspend(CoreJobWS *job_ws,
                                   CoreWS& ws)
 {
-    (void)job_ws;
-    PDriverWS& psWS = *(PDriverWS *)&ws;
-    return bput_flush(psWS);
+    (void)ws;
+    return bput_flush(toJobWS(*job_ws));
 }
 
 void managejob_resume(CoreJobWS *job_ws,

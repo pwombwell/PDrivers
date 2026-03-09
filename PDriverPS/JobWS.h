@@ -4,17 +4,31 @@
 #include <stdint.h>
 
 #include "PDriverPS.h"
+#include "Common/Ascii85.h"
 #include "Core/Job.h"
-
 #include "Common/Font.h"
 
 /* PDriverPS.JobWS -> C */
 
+struct ColourJobWS;
+
 struct JobWS : public CoreJobWS
 {
 public:
-    // 'pixelvalues' table (allocated immediately following this.
-    uint32_t* getPixelValuesTable() const { return (uint32_t*)((uint8_t*)this + sizeof(*this)); }
+    JobWS(SharedOutputState& sharedOutput)
+        : m_sharedOutput(sharedOutput)
+    {
+    }
+
+    bool hasPixelValuesTable() const
+    {
+        return (info.features & PDriverInfo::Colour_Colour) != 0;
+    }
+
+    uint32_t* getPixelValuesTable() const;
+
+    SharedOutputState& sharedOutput() { return m_sharedOutput; }
+    const SharedOutputState& sharedOutput() const { return m_sharedOutput; }
 
 public:
     UserRectangle *currentrect;
@@ -81,6 +95,44 @@ public:
 
     /* Font handle -> PostScript name mapping. */
     const char* fontmapping[256];
+
+private:
+    SharedOutputState& m_sharedOutput;
 };
+
+struct ColourJobWS : public JobWS
+{
+    ColourJobWS(SharedOutputState& sharedOutput)
+        : JobWS(sharedOutput)
+    {
+    }
+
+    uint32_t m_pixelValues[256];
+};
+
+inline JobWS& toJobWS(CoreJobWS& coreJobWS)
+{
+    return (JobWS&)coreJobWS;
+}
+
+inline const JobWS& toJobWS(const CoreJobWS& coreJobWS)
+{
+    return (const JobWS&)coreJobWS;
+}
+
+inline ColourJobWS& toColourJobWS(JobWS& jobWS)
+{
+    return (ColourJobWS&)jobWS;
+}
+
+inline const ColourJobWS& toColourJobWS(const JobWS& jobWS)
+{
+    return (const ColourJobWS&)jobWS;
+}
+
+inline uint32_t* JobWS::getPixelValuesTable() const
+{
+    return (uint32_t*)toColourJobWS(*this).m_pixelValues;
+}
 
 #endif

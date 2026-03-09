@@ -74,5 +74,5 @@ _kernel_oserror *deletejob(CoreWS& ws,
 
     *link_ptr = job_ws->joblink;
 
-    return rma_free(job_ws);
+    return managejob_destroy(job_ws);
 }

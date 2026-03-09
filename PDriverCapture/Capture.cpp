@@ -182,6 +182,14 @@ _kernel_oserror* managejob_allocate(const CoreWS& ws,
     return nullptr;
 }
 
+_kernel_oserror* managejob_destroy(CoreJobWS* job_ws)
+{
+    if (job_ws == nullptr)
+        return nullptr;
+
+    return rma_free(job_ws);
+}
+
 _kernel_oserror* managejob_init(const char* title,
                                CoreJobWS& jobWS,
                                CoreWS& ws)

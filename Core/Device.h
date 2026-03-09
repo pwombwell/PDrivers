@@ -73,6 +73,13 @@ _kernel_oserror *configure_setdriver(const CoreSetDriverArgs *args,
 _kernel_oserror* managejob_allocate(const CoreWS& ws, CoreJobWS*& jobWS);
 
 /*
+ * Destroy printer-specific per-job workspace.
+ *
+ * This must release jobWS using the matching backend allocation scheme.
+ */
+_kernel_oserror* managejob_destroy(CoreJobWS* jobWS);
+
+/*
  * Initialise a job.
  *
  * title may be nullptr or a control/top-bit terminated title string.

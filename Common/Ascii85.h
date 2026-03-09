@@ -13,6 +13,35 @@ struct Ascii85LineBuffer
     uint8_t m_bytes[93];
 };
 
+class SharedOutputState
+{
+public:
+    SharedOutputState()
+        : m_nBuffered(0)
+    {
+    }
+
+    void reset() { m_nBuffered = 0; }
+
+    uint8_t bufferedCount() const { return m_nBuffered; }
+    void setBufferedCount(uint8_t nBuffered) { m_nBuffered = nBuffered; }
+
+    BPutBuffer& bputBuffer() { return m_buffers.m_bputBuffer; }
+    const BPutBuffer& bputBuffer() const { return m_buffers.m_bputBuffer; }
+
+    Ascii85LineBuffer& ascii85LineBuffer() { return m_buffers.m_ascii85LineBuffer; }
+    const Ascii85LineBuffer& ascii85LineBuffer() const { return m_buffers.m_ascii85LineBuffer; }
+
+private:
+    union Buffers
+    {
+        BPutBuffer        m_bputBuffer;
+        Ascii85LineBuffer m_ascii85LineBuffer;
+    } m_buffers;
+
+    uint8_t m_nBuffered;
+};
+
 class Ascii85
 {
 public:

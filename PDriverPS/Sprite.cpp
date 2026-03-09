@@ -102,11 +102,11 @@ _kernel_oserror *sprite_output32bpp(const Sprite::Selector& spriteSel,
 
     // ASCII85 encoding only used with PS Level 2, but the constructor
     // doesn't do anything much, so fine to always construct.
-    Ascii85 ascii85(psWS.buffers.ascii85LineBuffer, psWS.currenthandle);
+    Ascii85 ascii85(jobWS.sharedOutput().ascii85LineBuffer(), jobWS.jobhandle);
 
     if (jobWS.joblevel2 != 0u) {
         // Flush BPUT so ASCII85 can reuse its buffers.
-        if ((err = bput_flush(psWS)) != nullptr)
+        if ((err = bput_flush(jobWS)) != nullptr)
             return err;
     }
 
@@ -247,11 +247,11 @@ _kernel_oserror *sprite_output16bpp(const Sprite::Selector& spriteSel,
 
     // ASCII85 encoding only used with PS Level 2, but the constructor
     // doesn't do anything much, so fine to always construct.
-    Ascii85 ascii85(psWS.buffers.ascii85LineBuffer, psWS.currenthandle);
+    Ascii85 ascii85(jobWS.sharedOutput().ascii85LineBuffer(), jobWS.jobhandle);
 
     if (jobWS.joblevel2 != 0u) {
         // Flush BPUT so ASCII85 can reuse its buffers.
-        if ((err = bput_flush(psWS)) != nullptr)
+        if ((err = bput_flush(jobWS)) != nullptr)
             return err;
     }
 
@@ -849,12 +849,12 @@ static _kernel_oserror *sprite_putchunk_allatonce(const uint8_t *data_base,
         return err;
     }
 
-    Ascii85 ascii85(psWS.buffers.ascii85LineBuffer, psWS.currenthandle);
+    Ascii85 ascii85(jobWS.sharedOutput().ascii85LineBuffer(), jobWS.jobhandle);
 
 #if PSSprRLEncode
     if (jobWS.joblevel2 != 0u) {
         // Flush bput before any ascii85.
-        if ((err = bput_flush(psWS)) != nullptr)
+        if ((err = bput_flush(jobWS)) != nullptr)
             return err;
     }
     psWS.globaltempws.spritePlotting.sprstringlen = 0;
@@ -1044,12 +1044,12 @@ static _kernel_oserror *sprite_putplane(const uint8_t *data_base,
         return err;
     }
 
-    Ascii85 ascii85(psWS.buffers.ascii85LineBuffer, psWS.currenthandle);
+    Ascii85 ascii85(jobWS.sharedOutput().ascii85LineBuffer(), jobWS.jobhandle);
 
 #if PSSprRLEncode
     if (jobWS.joblevel2 != 0u) {
         // Flush bput buffers before ASCII85 encoding.
-        if ((err = bput_flush(psWS)) != nullptr)
+        if ((err = bput_flush(jobWS)) != nullptr)
             return err;
     }
     psWS.globaltempws.spritePlotting.sprstringlen = 0;
@@ -1717,12 +1717,12 @@ sprite_maskchunk_restore:
         return err;
     }
 
-    Ascii85 ascii85(psWS.buffers.ascii85LineBuffer, psWS.currenthandle);
+    Ascii85 ascii85(jobWS.sharedOutput().ascii85LineBuffer(), jobWS.jobhandle);
 
 #if PSSprRLEncode
     if (jobWS.joblevel2 != 0u) {
         // Flush bput buffers before ASCII85 encoding.
-        if ((err = bput_flush(psWS)) != nullptr)
+        if ((err = bput_flush(jobWS)) != nullptr)
             return err;
     }
     psWS.globaltempws.spritePlotting.sprstringlen = 0;

@@ -6,6 +6,7 @@
 #include "Private.h"
 
 #include "Core/Job.h"
+#include "Core/MsgCode.h"
 #include "Core/OS.h"
 #include "Core/Workspace.h"
 
@@ -17,6 +18,11 @@ extern const uint32_t PDriverMiscOp_PS_DSF;
 
 static const char for_name[] = "PDriver$For";
 static const char address_name[] = "PDriver$Address";
+
+static _kernel_oserror* managejob_heapFail(const CoreWS& ws)
+{
+    return LookupSingle(*(CoreWS*)&ws, ErrorBlock_HeapFail_Alloc);
+}
 
 /* Subroutine to initialise the 'pixelvalues' table if necessary.
  * V will be clear on entry to this routine - guaranteed by managejob_allocate.
@@ -114,26 +120,36 @@ static _kernel_oserror *managejob_outputfontcomment(uint32_t supplied,
     return output_character('\n', psWS);
 }
 
-_kernel_oserror *managejob_allocate(const CoreWS* ws,
+_kernel_oserror *managejob_allocate(const CoreWS& ws,
                                     CoreJobWS*& jobWS)
 {
-    bool colour = !!(ws->globalInfo.features & PDriverInfo::Colour_Colour);
+    PDriverWS& pdfWS = (PDriverWS&)ws;
+    bool colour = !!(ws.globalInfo.features & PDriverInfo::Colour_Colour);
 
-    size_t size = sizeof(JobWS);
-    // After the block is colour info.
-    if (colour)
-        size += 256 * sizeof(uint32_t);
+    JobWS *pdfJobWS = colour
+        ? (JobWS*)new ColourJobWS(pdfWS.m_sharedOutput)
+        : new JobWS(pdfWS.m_sharedOutput);
+    if (pdfJobWS == nullptr)
+        return managejob_heapFail(ws);
 
-    void* block;
-    _kernel_oserror *err = rma_claim(size, block);
-    if (err)
-        return err;
-
-    JobWS *pdfJobWS = (JobWS*)block;
     jobWS = pdfJobWS;
 
     if (colour)
         managejob_allocate_inittable(pdfJobWS->getPixelValuesTable());
+
+    return nullptr;
+}
+
+_kernel_oserror* managejob_destroy(CoreJobWS* coreJobWS)
+{
+    if (coreJobWS == nullptr)
+        return nullptr;
+
+    JobWS& jobWS(toJobWS(*coreJobWS));
+    if (jobWS.hasPixelValuesTable())
+        delete (ColourJobWS*)&jobWS;
+    else
+        delete &jobWS;
 
     return nullptr;
 }
@@ -185,7 +201,7 @@ _kernel_oserror *managejob_init(const char* title,
     memset(jobWS.vduchardata, 0, sizeof(jobWS.vduchardata));
 
     /* Initialise bput workspace. */
-    psWS.bputNbuff = 0;
+    jobWS.sharedOutput().reset();
 
     err = pdf_begin_document(jobWS, psWS, title);
     if (err) {
@@ -234,9 +250,8 @@ _kernel_oserror *managejob_finalise(CoreJobWS *coreJobWS,
 
 _kernel_oserror *managejob_suspend(CoreJobWS *jobWS, CoreWS& ws)
 {
-    (void)jobWS;
-    PDriverWS& psWS = (PDriverWS&)ws;
-    return bput_flush(psWS);
+    (void)ws;
+    return bput_flush(toJobWS(*jobWS));
 }
 
 void managejob_resume(CoreJobWS *jobWS, CoreWS& ws)

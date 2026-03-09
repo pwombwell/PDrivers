@@ -524,43 +524,57 @@ _kernel_oserror *output_variable(const char *name, PDriverWS& ws)
 }
 
 /* buffered byte output */
-_kernel_oserror *bput(char ch, PDriverWS& ws)
+_kernel_oserror *bput(char ch, JobWS& jobWS)
 {
-    JobWS& jobWS = (JobWS&)ws.currentws;
     PdfDocument& pdf(jobWS.m_pdfDocument);
+    SharedOutputState& sharedOutput(jobWS.sharedOutput());
+    uint8_t count = sharedOutput.bufferedCount();
 
     pdf.noteOutputByte();
 
 #if PSFlushAtEOL
-    if (ch != '\n' && ws.bputNbuff < 89u) {
-        ws.buffers.bputBuffer.m_bytes[ws.bputNbuff++] = (char)ch;
+    if (ch != '\n' && count < 89u) {
+        sharedOutput.bputBuffer().m_bytes[count++] = (char)ch;
+        sharedOutput.setBufferedCount(count);
         return nullptr;
     }
 #else
-    if (ws.bputNbuff < 89u) {
-        ws.buffers.bputBuffer.m_bytes[ws.bputNbuff++] = (char)ch;
+    if (count < 89u) {
+        sharedOutput.bputBuffer().m_bytes[count++] = (char)ch;
+        sharedOutput.setBufferedCount(count);
         return nullptr;
     }
 #endif
 
-    ws.buffers.bputBuffer.m_bytes[ws.bputNbuff++] = (char)ch;
-    uint32_t length = ws.bputNbuff;
-    ws.bputNbuff = 0;
+    sharedOutput.bputBuffer().m_bytes[count++] = (char)ch;
+    uint32_t length = count;
+    sharedOutput.reset();
 
     uint32_t unwritten;
-    return OSGBPB::xwrite(ws.currenthandle, ws.buffers.bputBuffer.m_bytes, length, unwritten);
+    return OSGBPB::xwrite(jobWS.jobhandle, sharedOutput.bputBuffer().m_bytes, length, unwritten);
+}
+
+_kernel_oserror *bput(char ch, PDriverWS& ws)
+{
+    return bput(ch, toJobWS(*ws.currentws));
+}
+
+_kernel_oserror *bput_flush(JobWS& jobWS)
+{
+    SharedOutputState& sharedOutput(jobWS.sharedOutput());
+    uint32_t length = sharedOutput.bufferedCount();
+    if (length == 0)
+        return nullptr;
+
+    sharedOutput.reset();
+
+    uint32_t unwritten;
+    return OSGBPB::xwrite(jobWS.jobhandle, sharedOutput.bputBuffer().m_bytes, length, unwritten);
 }
 
 _kernel_oserror *bput_flush(PDriverWS& ws)
 {
-    uint32_t length = ws.bputNbuff;
-    if (length == 0)
-        return nullptr;
-
-    ws.bputNbuff = 0;
-
-    uint32_t unwritten;
-    return OSGBPB::xwrite(ws.currenthandle, ws.buffers.bputBuffer.m_bytes, length, unwritten);
+    return bput_flush(toJobWS(*ws.currentws));
 }
 
 static _kernel_oserror *pdf_begin_obj(JobWS& jobWS,

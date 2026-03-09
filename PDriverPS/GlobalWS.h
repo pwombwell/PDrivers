@@ -75,13 +75,8 @@ public:
     uint8_t globalaccents;
     uint8_t globallevel2;
 
-    uint8_t bputNbuff;
-
-    /* bput and ASCII85 line buffers are overlaid. */
-    union {
-        BPutBuffer bputBuffer;
-        Ascii85LineBuffer ascii85LineBuffer;
-    } buffers;
+    /* bput and ASCII85 line buffers are shared between jobs. */
+    SharedOutputState m_sharedOutput;
 
 #if Medusa
     ColourTransBlock32K* m_colourTransAnchor; // To determine if it's our lookup table.

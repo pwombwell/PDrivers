@@ -217,6 +217,7 @@ static _kernel_oserror *jpeg_do_outputL2(const uint8_t *jpeg,
                                         uint32_t flags,
                                         PDriverWS& psWS)
 {
+    JobWS& jobWS(toJobWS(*psWS.currentws));
     _kernel_oserror *err = output_coordpair((int32_t)width, (int32_t)height, psWS);
     if (err)
         return err;
@@ -225,12 +226,12 @@ static _kernel_oserror *jpeg_do_outputL2(const uint8_t *jpeg,
         if ((err = output_immstring("J8\n", psWS)) != nullptr)
             return err;
 
-        Ascii85 ascii85(psWS.buffers.ascii85LineBuffer, psWS.currenthandle);
+        Ascii85 ascii85(jobWS.sharedOutput().ascii85LineBuffer(), jobWS.jobhandle);
 
         // Somehow, force a bput_flush() - it's easily done, but can I
         // ensure it's done without forgetting?  There're no asserts
         // and no exceptions. c++98, but bput_flush() could error.
-        if ((err = bput_flush(psWS)) != nullptr)
+        if ((err = bput_flush(jobWS)) != nullptr)
             return err;
 
         if ((err = ascii85.output(jpeg, length)) != nullptr)
@@ -243,9 +244,9 @@ static _kernel_oserror *jpeg_do_outputL2(const uint8_t *jpeg,
         if ((err = output_immstring("J32\n", psWS)) != nullptr)
             return err;
 
-        Ascii85 ascii85(psWS.buffers.ascii85LineBuffer, psWS.currenthandle);
+        Ascii85 ascii85(jobWS.sharedOutput().ascii85LineBuffer(), jobWS.jobhandle);
 
-        if ((err = bput_flush(psWS)) != nullptr)
+        if ((err = bput_flush(jobWS)) != nullptr)
             return err;
         if ((err = ascii85.output(jpeg, length)) != nullptr)
             return err;
