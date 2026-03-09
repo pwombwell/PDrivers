@@ -1,6 +1,7 @@
 #include "Core/PDriver.h"
 #include "Private.h"
 
+#include "JobWS.h"
 #include "PDriverPDF.h"
 
 #include "Core/Job.h"
@@ -526,11 +527,9 @@ _kernel_oserror *output_variable(const char *name, PDriverWS& ws)
 _kernel_oserror *bput(char ch, PDriverWS& ws)
 {
     JobWS& jobWS = (JobWS&)ws.currentws;
+    PdfDocument& pdf(jobWS.m_pdfDocument);
 
-    jobWS.pdf_file_offset += 1;
-    if (jobWS.pdf_stream_open != 0) {
-        jobWS.pdf_current_stream_length += 1;
-    }
+    pdf.noteOutputByte();
 
 #if PSFlushAtEOL
     if (ch != '\n' && ws.bputNbuff < 89u) {
@@ -564,140 +563,23 @@ _kernel_oserror *bput_flush(PDriverWS& ws)
     return OSGBPB::xwrite(ws.currenthandle, ws.buffers.bputBuffer.m_bytes, length, unwritten);
 }
 
-static uint8_t pdf_lower_ascii(uint8_t ch) {
-    if (ch >= 'A' && ch <= 'Z') {
-        return (uint8_t)(ch + ('a' - 'A'));
-    }
-    return ch;
-}
-
-static int pdf_name_ieq(const char *a, const char *b) {
-    if (a == nullptr || b == nullptr) {
-        return 0;
-    }
-    while (*a != '\0' && *b != '\0') {
-        uint8_t ca = pdf_lower_ascii((uint8_t)*a++);
-        uint8_t cb = pdf_lower_ascii((uint8_t)*b++);
-        if (ca != cb) {
-            return 0;
-        }
-    }
-    return (*a == '\0' && *b == '\0');
-}
-
-static uint32_t pdf_sanitise_font_name(const char *input,
-                                       char *output,
-                                       uint32_t output_size) {
-    uint32_t out = 0;
-    const char *p = input;
-    if (p == nullptr) {
-        p = "Courier";
-    }
-
-    if (*p == '/') {
-        p++;
-    }
-    while ((uint8_t)*p > ' ' && *p != '\\' && out + 1 < output_size) {
-        uint8_t ch = (uint8_t)*p++;
-        if (ch == '*') {
-            continue;
-        }
-        if ((ch >= 'A' && ch <= 'Z') ||
-            (ch >= 'a' && ch <= 'z') ||
-            (ch >= '0' && ch <= '9') ||
-            ch == '-' || ch == '_' || ch == '.') {
-            output[out++] = (char)ch;
-        } else {
-            output[out++] = '-';
-        }
-    }
-
-    if (out == 0) {
-        const char *fallback = "Courier";
-        while (*fallback != '\0' && out + 1 < output_size) {
-            output[out++] = *fallback++;
-        }
-    }
-    output[out] = '\0';
-    return out;
-}
-
-static _kernel_oserror *pdf_ensure_offsets(JobWS& jobWS, uint32_t obj_id) {
-    uint32_t needed = obj_id + 1;
-    if (jobWS.pdf_obj_offsets_cap >= needed) {
-        return nullptr;
-    }
-
-    uint32_t new_cap = jobWS.pdf_obj_offsets_cap ? jobWS.pdf_obj_offsets_cap : 64u;
-    while (new_cap < needed) {
-        new_cap *= 2u;
-    }
-
-    void *new_block = nullptr;
-    _kernel_oserror *err = rma_claim(new_cap * sizeof(uint32_t), new_block);
-    if (err) {
-        return err;
-    }
-
-    memset(new_block, 0, new_cap * sizeof(uint32_t));
-    if (jobWS.pdf_obj_offsets) {
-        memcpy(new_block, jobWS.pdf_obj_offsets,
-               jobWS.pdf_obj_offsets_cap * sizeof(uint32_t));
-        (void)rma_free(jobWS.pdf_obj_offsets);
-    }
-
-    jobWS.pdf_obj_offsets = (uint32_t *)new_block;
-    jobWS.pdf_obj_offsets_cap = new_cap;
-    return nullptr;
-}
-
-static _kernel_oserror *pdf_ensure_pages(JobWS& jobWS)
-{
-    if (jobWS.pdf_pages_count < jobWS.pdf_pages_cap) {
-        return nullptr;
-    }
-
-    uint32_t new_cap = jobWS.pdf_pages_cap ? jobWS.pdf_pages_cap : 32u;
-    new_cap *= 2u;
-
-    void *new_block;
-    _kernel_oserror *err = rma_claim(new_cap * sizeof(uint32_t), new_block);
-    if (err) {
-        return err;
-    }
-
-    if (jobWS.pdf_pages) {
-        memcpy(new_block, jobWS.pdf_pages,
-               jobWS.pdf_pages_cap * sizeof(uint32_t));
-        (void)rma_free(jobWS.pdf_pages);
-    }
-
-    jobWS.pdf_pages = (uint32_t *)new_block;
-    jobWS.pdf_pages_cap = new_cap;
-    return nullptr;
-}
-
-static uint32_t pdf_new_object(JobWS& jobWS)
-{
-    uint32_t obj = jobWS.pdf_next_obj;
-    jobWS.pdf_next_obj += 1;
-    return obj;
-}
-
 static _kernel_oserror *pdf_begin_obj(JobWS& jobWS,
-                                     PDriverWS& pdf_ws,
-                                     uint32_t obj_id) {
-    _kernel_oserror *err = pdf_ensure_offsets(jobWS, obj_id);
-    if (err) {
-        return err;
-    }
-    jobWS.pdf_obj_offsets[obj_id] = jobWS.pdf_file_offset;
+                                     PDriverWS& pdfWS,
+                                     PdfObjectId objectId)
+{
+    PdfObjectTable& objectTable(jobWS.m_pdfDocument.objectTable());
 
-    err = output_number((int32_t)obj_id, pdf_ws);
-    if (err) {
+    _kernel_oserror* err = objectTable.ensureOffsetCapacity(objectId);
+    if (err != nullptr)
         return err;
-    }
-    return output_immstring(" 0 obj\n", pdf_ws);
+
+    objectTable.setObjectOffset(objectId, objectTable.fileOffset());
+
+    err = output_number((int32_t)objectId.value(), pdfWS);
+    if (err != nullptr)
+        return err;
+
+    return output_immstring(" 0 obj\n", pdfWS);
 }
 
 static _kernel_oserror *pdf_end_obj(PDriverWS& pdf_ws)
@@ -740,25 +622,12 @@ static _kernel_oserror *pdf_output_mp(uint32_t mp_value, PDriverWS& pdf_ws)
 
 _kernel_oserror *pdf_begin_document(JobWS& jobWS,
                                    PDriverWS& pdf_ws,
-                                   const char *title) {
-    (void)title;
-    jobWS.pdf_file_offset = 0;
-    jobWS.pdf_next_obj = 1;
-    jobWS.pdf_obj_offsets_cap = 0;
-    jobWS.pdf_obj_offsets = nullptr;
-    jobWS.pdf_pages_cap = 0;
-    jobWS.pdf_pages_count = 0;
-    jobWS.pdf_pages = nullptr;
-    jobWS.pdf_font_list.init();
-    jobWS.pdf_font_next_resource_id = 1;
-    jobWS.pdf_image_list.init();
-    jobWS.pdf_stream_open = 0;
-    jobWS.pdf_in_content = 0;
-    jobWS.pdf_in_page = 0;
+                                   const char *title)
+{
+    PdfDocument& pdf(jobWS.m_pdfDocument);
 
-    jobWS.pdf_pages_obj = pdf_new_object(jobWS);
-    jobWS.pdf_catalog_obj = pdf_new_object(jobWS);
-    jobWS.pdf_resources_obj = pdf_new_object(jobWS);
+    (void)title;
+    pdf.init();
 
     return output_immstring("%PDF-1.4\n", pdf_ws);
 }
@@ -770,25 +639,17 @@ _kernel_oserror *pdf_begin_page(int32_t left,
                                JobWS& jobWS,
                                PDriverWS& pdf_ws)
 {
+    PdfDocument& pdf(jobWS.m_pdfDocument);
+    PdfPage& page(pdf.currentPage());
     (void)left;
     (void)bottom;
 
-    jobWS.pdf_page_left = left;
-    jobWS.pdf_page_bottom = bottom;
-    jobWS.pdf_page_right = right;
-    jobWS.pdf_page_top = top;
-
-    jobWS.pdf_current_page_obj = pdf_new_object(jobWS);
-    jobWS.pdf_current_contents_obj = pdf_new_object(jobWS);
-    jobWS.pdf_current_length_obj = pdf_new_object(jobWS);
-
-    _kernel_oserror *err = pdf_ensure_pages(jobWS);
+    _kernel_oserror *err = pdf.createNewPage();
     if (err) {
         return err;
     }
-    jobWS.pdf_pages[jobWS.pdf_pages_count++] = jobWS.pdf_current_page_obj;
 
-    err = pdf_begin_obj(jobWS, pdf_ws, jobWS.pdf_current_page_obj);
+    err = pdf_begin_obj(jobWS, pdf_ws, page.pageObject().objectId());
     if (err) {
         return err;
     }
@@ -796,7 +657,7 @@ _kernel_oserror *pdf_begin_page(int32_t left,
     if (err) {
         return err;
     }
-    err = output_number((int32_t)jobWS.pdf_pages_obj, pdf_ws);
+    err = output_number((int32_t)pdf.pagesRootObject().value(), pdf_ws);
     if (err) {
         return err;
     }
@@ -820,7 +681,7 @@ _kernel_oserror *pdf_begin_page(int32_t left,
     if (err) {
         return err;
     }
-    err = output_number((int32_t)jobWS.pdf_current_contents_obj, pdf_ws);
+    err = output_number((int32_t)page.contentsObject().value(), pdf_ws);
     if (err) {
         return err;
     }
@@ -828,7 +689,7 @@ _kernel_oserror *pdf_begin_page(int32_t left,
     if (err) {
         return err;
     }
-    err = output_number((int32_t)jobWS.pdf_resources_obj, pdf_ws);
+    err = output_number((int32_t)pdf.resourcesObject().value(), pdf_ws);
     if (err) {
         return err;
     }
@@ -841,7 +702,7 @@ _kernel_oserror *pdf_begin_page(int32_t left,
         return err;
     }
 
-    err = pdf_begin_obj(jobWS, pdf_ws, jobWS.pdf_current_contents_obj);
+    err = pdf_begin_obj(jobWS, pdf_ws, page.contentsObject().objectId());
     if (err) {
         return err;
     }
@@ -849,7 +710,7 @@ _kernel_oserror *pdf_begin_page(int32_t left,
     if (err) {
         return err;
     }
-    err = output_number((int32_t)jobWS.pdf_current_length_obj, pdf_ws);
+    err = output_number((int32_t)page.lengthObject().value(), pdf_ws);
     if (err) {
         return err;
     }
@@ -858,9 +719,7 @@ _kernel_oserror *pdf_begin_page(int32_t left,
         return err;
     }
 
-    jobWS.pdf_current_stream_length = 0;
-    jobWS.pdf_stream_open = 1;
-    jobWS.pdf_in_page = 1;
+    page.beginStream();
 
     /* Scale OS units to points: 1/180 inch -> 0.4 pt. */
     err = output_immstring("q\n0.4 0 0 0.4 0 0 cm\n", pdf_ws);
@@ -873,7 +732,10 @@ _kernel_oserror *pdf_begin_page(int32_t left,
 _kernel_oserror *pdf_end_page(JobWS& jobWS,
                              PDriverWS& pdf_ws)
 {
-    if (jobWS.pdf_in_page == 0)
+    PdfDocument& pdf(jobWS.m_pdfDocument);
+    PdfPage& page(pdf.currentPage());
+
+    if (!page.inPage())
         return nullptr;
 
     _kernel_oserror *err = output_immstring("Q\n", pdf_ws);
@@ -881,17 +743,17 @@ _kernel_oserror *pdf_end_page(JobWS& jobWS,
         return err;
     }
 
-    jobWS.pdf_stream_open = 0;
+    page.closeStream();
     err = output_immstring("endstream\nendobj\n", pdf_ws);
     if (err) {
         return err;
     }
 
-    err = pdf_begin_obj(jobWS, pdf_ws, jobWS.pdf_current_length_obj);
+    err = pdf_begin_obj(jobWS, pdf_ws, page.lengthObject().objectId());
     if (err) {
         return err;
     }
-    err = output_number((int32_t)jobWS.pdf_current_stream_length, pdf_ws);
+    err = output_number((int32_t)page.streamLength(), pdf_ws);
     if (err) {
         return err;
     }
@@ -904,98 +766,17 @@ _kernel_oserror *pdf_end_page(JobWS& jobWS,
         return err;
     }
 
-    jobWS.pdf_in_page = 0;
-    return nullptr;
-}
-
-_kernel_oserror *pdf_register_image(const uint8_t *jpeg,
-                                   uint32_t length,
-                                   uint32_t width,
-                                   uint32_t height,
-                                   uint32_t color_flags,
-                                   uint32_t *xobj_name_out,
-                                   JobWS& jobWS,
-                                   PDriverWS& pdf_ws)
-{
-    (void)pdf_ws;
-
-    const uint32_t record_size = PdfImageRecord::sizeForData(length);
-    
-    void *block;
-    _kernel_oserror *err = rma_claim(record_size, block);
-    if (err) {
-        return err;
-    }
-
-    PdfImageRecord *rec = (PdfImageRecord *)block;
-    rec->setObjId(pdf_new_object(jobWS));
-    rec->setWidth(width);
-    rec->setHeight(height);
-    rec->setLength(length);
-    rec->setFlags(color_flags);
-    memcpy(rec->data(), jpeg, length);
-    jobWS.pdf_image_list.addHead(rec);
-
-    if (xobj_name_out) {
-        *xobj_name_out = rec->objId();
-    }
-    return nullptr;
-}
-
-_kernel_oserror *pdf_register_font(const char *font_name,
-                                  uint32_t flags,
-                                  uint32_t *resource_id_out,
-                                  JobWS& jobWS,
-                                  PDriverWS& pdf_ws)
-{
-    (void)pdf_ws;
-
-    char normalised[80];
-    pdf_sanitise_font_name(font_name, normalised, (uint32_t)sizeof(normalised));
-
-    if (pdf_name_ieq(normalised, "Symbol") ||
-        pdf_name_ieq(normalised, "ZapfDingbats")) {
-        flags |= 1u;
-    }
-
-    PdfFontRecord *rec = jobWS.pdf_font_list.head();
-    while (rec) {
-        if (rec->flags() == flags && strcmp(rec->name(), normalised) == 0) {
-            if (resource_id_out) {
-                *resource_id_out = rec->resourceId();
-            }
-            return nullptr;
-        }
-        rec = rec->next();
-    }
-
-    uint32_t name_len = (uint32_t)strlen(normalised);
-    uint32_t record_size = PdfFontRecord::sizeForName(name_len);
-    void *block;
-    _kernel_oserror *err = rma_claim(record_size, block);
-    if (err) {
-        return err;
-    }
-
-    PdfFontRecord *new_rec = (PdfFontRecord *)block;
-    new_rec->setObjId(pdf_new_object(jobWS));
-    new_rec->setResourceId(jobWS.pdf_font_next_resource_id++);
-    new_rec->setFlags(flags);
-    memcpy(new_rec->name(), normalised, name_len + 1u);
-    jobWS.pdf_font_list.addHead(new_rec);
-
-    if (resource_id_out) {
-        *resource_id_out = new_rec->resourceId();
-    }
+    page.endStream();
     return nullptr;
 }
 
 static _kernel_oserror *pdf_output_images(JobWS& jobWS,
                                           PDriverWS& pdf_ws)
 {
-    PdfImageRecord *rec = jobWS.pdf_image_list.head();
+    PdfDocument& pdf(jobWS.m_pdfDocument);
+    PdfImageRecord *rec = pdf.firstImage();
     while (rec) {
-        _kernel_oserror *err = pdf_begin_obj(jobWS, pdf_ws, rec->objId());
+        _kernel_oserror *err = pdf_begin_obj(jobWS, pdf_ws, rec->objectId());
         if (err) {
             return err;
         }
@@ -1019,7 +800,7 @@ static _kernel_oserror *pdf_output_images(JobWS& jobWS,
         if (err) {
             return err;
         }
-        if ((rec->flags() & 1u) != 0u) {
+        if (rec->colourSpace() == PdfImageColourSpace_Gray) {
             err = output_immstring("/DeviceGray", pdf_ws);
         } else {
             err = output_immstring("/DeviceRGB", pdf_ws);
@@ -1059,9 +840,10 @@ static _kernel_oserror *pdf_output_images(JobWS& jobWS,
 static _kernel_oserror *pdf_output_fonts(JobWS& jobWS,
                                          PDriverWS& pdf_ws)
 {
-    PdfFontRecord *rec = jobWS.pdf_font_list.head();
+    PdfDocument& pdf(jobWS.m_pdfDocument);
+    PdfFontRecord *rec = pdf.firstFont();
     while (rec) {
-        _kernel_oserror *err = pdf_begin_obj(jobWS, pdf_ws, rec->objId());
+        _kernel_oserror *err = pdf_begin_obj(jobWS, pdf_ws, rec->objectId());
         if (err) {
             return err;
         }
@@ -1073,7 +855,7 @@ static _kernel_oserror *pdf_output_fonts(JobWS& jobWS,
         if (err) {
             return err;
         }
-        if ((rec->flags() & 1u) == 0u) {
+        if (rec->usesWinAnsiEncoding()) {
             err = output_immstring(" /Encoding /WinAnsiEncoding", pdf_ws);
             if (err) {
                 return err;
@@ -1095,8 +877,9 @@ static _kernel_oserror *pdf_output_fonts(JobWS& jobWS,
 static _kernel_oserror *pdf_output_resources(JobWS& jobWS,
                                             PDriverWS& pdf_ws)
 {
+    PdfDocument& pdf(jobWS.m_pdfDocument);
     _kernel_oserror *err = pdf_begin_obj(jobWS, pdf_ws,
-                                        jobWS.pdf_resources_obj);
+                                         pdf.resourcesObject().objectId());
     if (err) {
         return err;
     }
@@ -1106,7 +889,7 @@ static _kernel_oserror *pdf_output_resources(JobWS& jobWS,
         return err;
     }
 
-    PdfFontRecord *font = jobWS.pdf_font_list.head();
+    PdfFontRecord *font = pdf.firstFont();
     if (font) {
         err = output_immstring(" /Font <<", pdf_ws);
         if (err) {
@@ -1125,7 +908,7 @@ static _kernel_oserror *pdf_output_resources(JobWS& jobWS,
             if (err) {
                 return err;
             }
-            err = output_number((int32_t)font->objId(), pdf_ws);
+            err = output_number((int32_t)font->objectId().value(), pdf_ws);
             if (err) {
                 return err;
             }
@@ -1141,7 +924,7 @@ static _kernel_oserror *pdf_output_resources(JobWS& jobWS,
         }
     }
 
-    PdfImageRecord *rec = jobWS.pdf_image_list.head();
+    PdfImageRecord *rec = pdf.firstImage();
     if (rec) {
         err = output_immstring(" /XObject <<", pdf_ws);
         if (err) {
@@ -1152,7 +935,7 @@ static _kernel_oserror *pdf_output_resources(JobWS& jobWS,
             if (err) {
                 return err;
             }
-            err = output_number((int32_t)rec->objId(), pdf_ws);
+            err = output_number((int32_t)rec->objectId().value(), pdf_ws);
             if (err) {
                 return err;
             }
@@ -1160,7 +943,7 @@ static _kernel_oserror *pdf_output_resources(JobWS& jobWS,
             if (err) {
                 return err;
             }
-            err = output_number((int32_t)rec->objId(), pdf_ws);
+            err = output_number((int32_t)rec->objectId().value(), pdf_ws);
             if (err) {
                 return err;
             }
@@ -1186,7 +969,11 @@ static _kernel_oserror *pdf_output_resources(JobWS& jobWS,
 _kernel_oserror *pdf_end_document(JobWS& jobWS,
                                  PDriverWS& pdf_ws)
 {
-    if (jobWS.pdf_in_page) {
+    PdfDocument& pdf(jobWS.m_pdfDocument);
+    PdfObjectTable& objectTable(pdf.objectTable());
+    PdfPage& page(pdf.currentPage());
+
+    if (page.inPage()) {
         _kernel_oserror *err = pdf_end_page(jobWS, pdf_ws);
         if (err) {
             return err;
@@ -1206,10 +993,9 @@ _kernel_oserror *pdf_end_document(JobWS& jobWS,
         return err;
     }
 
-    (void)jobWS.pdf_image_list.empty();
-    (void)jobWS.pdf_font_list.empty();
+    pdf.freeResourceStorage();
 
-    err = pdf_begin_obj(jobWS, pdf_ws, jobWS.pdf_pages_obj);
+    err = pdf_begin_obj(jobWS, pdf_ws, pdf.pagesRootObject().objectId());
     if (err) {
         return err;
     }
@@ -1217,8 +1003,8 @@ _kernel_oserror *pdf_end_document(JobWS& jobWS,
     if (err) {
         return err;
     }
-    for (uint32_t i = 0; i < jobWS.pdf_pages_count; ++i) {
-        err = output_number((int32_t)jobWS.pdf_pages[i], pdf_ws);
+    for (uint32_t i = 0; i < pdf.pageCount(); ++i) {
+        err = output_number((int32_t)pdf.pageAt(i).objectId().value(), pdf_ws);
         if (err) {
             return err;
         }
@@ -1231,7 +1017,7 @@ _kernel_oserror *pdf_end_document(JobWS& jobWS,
     if (err) {
         return err;
     }
-    err = output_number((int32_t)jobWS.pdf_pages_count, pdf_ws);
+    err = output_number((int32_t)pdf.pageCount(), pdf_ws);
     if (err) {
         return err;
     }
@@ -1244,7 +1030,7 @@ _kernel_oserror *pdf_end_document(JobWS& jobWS,
         return err;
     }
 
-    err = pdf_begin_obj(jobWS, pdf_ws, jobWS.pdf_catalog_obj);
+    err = pdf_begin_obj(jobWS, pdf_ws, pdf.catalogObject().objectId());
     if (err) {
         return err;
     }
@@ -1252,7 +1038,7 @@ _kernel_oserror *pdf_end_document(JobWS& jobWS,
     if (err) {
         return err;
     }
-    err = output_number((int32_t)jobWS.pdf_pages_obj, pdf_ws);
+    err = output_number((int32_t)pdf.pagesRootObject().value(), pdf_ws);
     if (err) {
         return err;
     }
@@ -1265,13 +1051,13 @@ _kernel_oserror *pdf_end_document(JobWS& jobWS,
         return err;
     }
 
-    uint32_t xref_start = jobWS.pdf_file_offset;
+    uint32_t xrefStart = objectTable.fileOffset();
     err = output_immstring("xref\n0 ", pdf_ws);
     if (err) {
         return err;
     }
-    uint32_t obj_count = jobWS.pdf_next_obj - 1;
-    err = output_number((int32_t)(obj_count + 1), pdf_ws);
+    uint32_t objCount = objectTable.objectCount();
+    err = output_number((int32_t)(objCount + 1), pdf_ws);
     if (err) {
         return err;
     }
@@ -1279,8 +1065,8 @@ _kernel_oserror *pdf_end_document(JobWS& jobWS,
     if (err) {
         return err;
     }
-    for (uint32_t i = 1; i <= obj_count; ++i) {
-        err = pdf_output_offset10(jobWS.pdf_obj_offsets[i], pdf_ws);
+    for (uint32_t i = 1; i <= objCount; ++i) {
+        err = pdf_output_offset10(objectTable.objectOffset(i), pdf_ws);
         if (err) {
             return err;
         }
@@ -1294,7 +1080,7 @@ _kernel_oserror *pdf_end_document(JobWS& jobWS,
     if (err) {
         return err;
     }
-    err = output_number((int32_t)(obj_count + 1), pdf_ws);
+    err = output_number((int32_t)(objCount + 1), pdf_ws);
     if (err) {
         return err;
     }
@@ -1302,7 +1088,7 @@ _kernel_oserror *pdf_end_document(JobWS& jobWS,
     if (err) {
         return err;
     }
-    err = output_number((int32_t)jobWS.pdf_catalog_obj, pdf_ws);
+    err = output_number((int32_t)pdf.catalogObject().value(), pdf_ws);
     if (err) {
         return err;
     }
@@ -1310,7 +1096,7 @@ _kernel_oserror *pdf_end_document(JobWS& jobWS,
     if (err) {
         return err;
     }
-    err = output_number((int32_t)xref_start, pdf_ws);
+    err = output_number((int32_t)xrefStart, pdf_ws);
     if (err) {
         return err;
     }

@@ -8,7 +8,8 @@
 
 #include "RLib/MessageTrans.h"
 
-struct CoreJobWS;
+class CoreJobWS;
+class JobWS;
 struct UserRectangle;
 
 class PDriverWS;
@@ -25,8 +26,8 @@ public:
 
     /* current print job handle/workspace and list head */
     FileHandle currenthandle;
-    struct CoreJobWS *currentws; /* nullptr if there is no current job. */
-    struct CoreJobWS *printjoblist;
+    CoreJobWS* currentws; /* nullptr if there is no current job. */
+    CoreJobWS* printjoblist;
 
     /* intercept/passthrough flags */
     uint8_t intercepting;

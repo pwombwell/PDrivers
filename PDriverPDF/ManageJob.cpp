@@ -1,6 +1,7 @@
 #include "Core/PDriver.h"
 #include "ManageJob.h"
 
+#include "JobWS.h"
 #include "PDriverPDF.h"
 #include "Private.h"
 
@@ -218,25 +219,16 @@ _kernel_oserror *managejob_finalise(CoreJobWS *coreJobWS,
 #endif
 
     err = pdf_end_document(jobWS, psWS);
-    if (err) {
-        return err;
-    }
 
     /* Now free the list of declared fonts. */
-    err = jobWS.declaredfonts.empty();
-    if (err)
+    _kernel_oserror *cleanupErr = jobWS.declaredfonts.empty();
+    jobWS.m_pdfDocument.freeDynamicStorage();
+
+    if (err != nullptr)
         return err;
-    if (jobWS.pdf_pages) {
-        (void)rma_free(jobWS.pdf_pages);
-        jobWS.pdf_pages = nullptr;
-        jobWS.pdf_pages_cap = 0;
-        jobWS.pdf_pages_count = 0;
-    }
-    if (jobWS.pdf_obj_offsets) {
-        (void)rma_free(jobWS.pdf_obj_offsets);
-        jobWS.pdf_obj_offsets = nullptr;
-        jobWS.pdf_obj_offsets_cap = 0;
-    }
+    if (cleanupErr != nullptr)
+        return cleanupErr;
+
     return nullptr;
 }
 

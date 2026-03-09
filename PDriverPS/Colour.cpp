@@ -36,7 +36,7 @@ _kernel_oserror *colour_setrealrgb(uint32_t bbGGRR00, CoreWS& ws)
     CoreJobWS *core_job_ws = ws.currentws;
     JobWS& jobWS = (JobWS&)*core_job_ws;
     PDriverWS& psWS = (PDriverWS&)ws;
-    
+
 #if PSCoordSpeedUps
     (void)psWS;
     jobWS.realcolour = bbGGRR00;

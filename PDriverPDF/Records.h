@@ -1,80 +1,203 @@
 #pragma once
 
-#include "RLib/List.h"
+#include <stdint.h>
 
-class PdfImageRecord {
-    template <typename T>
-    friend class List;
+enum PdfImageColourSpace
+{
+    PdfImageColourSpace_Rgb,
+    PdfImageColourSpace_Gray
+};
+
+enum PdfFontEncoding
+{
+    PdfFontEncoding_WinAnsi,
+    PdfFontEncoding_BuiltIn
+};
+
+class PdfObjectId
+{
+public:
+    PdfObjectId() : m_value(0) {}
+    PdfObjectId(uint32_t value) : m_value(value) {}
+
+    uint32_t value() const { return m_value; }
+
+private:
+    uint32_t m_value;
+};
+
+class PdfTypedObjectId
+{
+public:
+    PdfTypedObjectId() : m_objectId() {}
+
+    PdfObjectId objectId() const { return m_objectId; }
+    uint32_t value() const { return m_objectId.value(); }
+
+protected:
+    PdfTypedObjectId(PdfObjectId objectId) : m_objectId(objectId) {}
+
+private:
+    PdfObjectId m_objectId;
+};
+
+class PdfPagesRootObjectId : public PdfTypedObjectId
+{
+public:
+    PdfPagesRootObjectId() {}
+
+private:
+    friend class PdfDocument;
+
+    PdfPagesRootObjectId(PdfObjectId objectId) : PdfTypedObjectId(objectId) {}
+};
+
+class PdfCatalogObjectId : public PdfTypedObjectId
+{
+public:
+    PdfCatalogObjectId() {}
+
+private:
+    friend class PdfDocument;
+
+    PdfCatalogObjectId(PdfObjectId objectId) : PdfTypedObjectId(objectId) {}
+};
+
+class PdfResourcesObjectId : public PdfTypedObjectId
+{
+public:
+    PdfResourcesObjectId() {}
+
+private:
+    friend class PdfResources;
+
+    PdfResourcesObjectId(PdfObjectId objectId) : PdfTypedObjectId(objectId) {}
+};
+
+class PdfPageObjectId : public PdfTypedObjectId
+{
+public:
+    PdfPageObjectId() {}
+
+private:
+    friend class PdfPageRef;
+    friend class PdfPage;
+
+    PdfPageObjectId(PdfObjectId objectId) : PdfTypedObjectId(objectId) {}
+};
+
+class PdfContentsObjectId : public PdfTypedObjectId
+{
+public:
+    PdfContentsObjectId() {}
+
+private:
+    friend class PdfPage;
+
+    PdfContentsObjectId(PdfObjectId objectId) : PdfTypedObjectId(objectId) {}
+};
+
+class PdfLengthObjectId : public PdfTypedObjectId
+{
+public:
+    PdfLengthObjectId() {}
+
+private:
+    friend class PdfPage;
+
+    PdfLengthObjectId(PdfObjectId objectId) : PdfTypedObjectId(objectId) {}
+};
+
+class PdfImageRegistry;
+class PdfFontRegistry;
+
+class PdfObjectRecord
+{
+public:
+    PdfObjectRecord(PdfObjectId objectId);
+
+    PdfObjectId objectId() const { return m_objectId; }
+
+private:
+    PdfObjectId m_objectId;
+};
+
+class PdfPageRef
+{
+public:
+    PdfPageRef() {}
+    PdfPageRef(PdfPageObjectId objectId) : m_objectId(objectId) {}
+
+    PdfPageObjectId objectId() const { return m_objectId; }
+    void setObjectId(PdfPageObjectId objectId) { m_objectId = objectId; }
+
+private:
+    PdfPageObjectId m_objectId;
+};
+
+class PdfImageRecord : public PdfObjectRecord
+{
+    friend class PdfImageRegistry;
 
 public:
+    PdfImageRecord(PdfObjectId objectId,
+                   uint32_t width,
+                   uint32_t height,
+                   PdfImageColourSpace colourSpace,
+                   const uint8_t* jpeg,
+                   uint32_t length);
+    ~PdfImageRecord();
+
+    bool init();
+
     PdfImageRecord* next() const { return m_next; }
 
-    uint32_t objId() const { return m_obj_id; }
-    void setObjId(uint32_t value) { m_obj_id = value; }
-
     uint32_t width() const { return m_width; }
-    void setWidth(uint32_t value) { m_width = value; }
-
     uint32_t height() const { return m_height; }
-    void setHeight(uint32_t value) { m_height = value; }
-
     uint32_t length() const { return m_length; }
-    void setLength(uint32_t value) { m_length = value; }
 
-    uint32_t flags() const { return m_flags; }
-    void setFlags(uint32_t value) { m_flags = value; }
+    PdfImageColourSpace colourSpace() const { return m_colourSpace; }
 
     uint8_t* data() { return m_data; }
     const uint8_t* data() const { return m_data; }
 
-    static uint32_t sizeForData(uint32_t length)
-    {
-        return (uint32_t)offsetof(PdfImageRecord, m_data) + length;
-    }
-
 private:
-    PdfImageRecord* m_next;
-    uint32_t m_obj_id;
-    uint32_t m_width;
-    uint32_t m_height;
-    uint32_t m_length;
-    uint32_t m_flags;
-    /* Norcroft C++ front-end does not accept flexible array members. */
-    uint8_t m_data[1];
+    PdfImageRecord*     m_next;
+    uint32_t            m_width;
+    uint32_t            m_height;
+    uint32_t            m_length;
+    PdfImageColourSpace m_colourSpace;
+    const uint8_t*      m_initialJpeg;
+    uint8_t*            m_data;
 };
 
-class PdfFontRecord {
-    template <typename T>
-    friend class List;
+class PdfFontRecord : public PdfObjectRecord
+{
+    friend class PdfFontRegistry;
 
 public:
+    PdfFontRecord(PdfObjectId objectId,
+                  uint32_t resourceId,
+                  PdfFontEncoding encoding,
+                  const char* name);
+    ~PdfFontRecord();
+
+    bool init();
+
     PdfFontRecord* next() const { return m_next; }
 
-    uint32_t objId() const { return m_obj_id; }
-    void setObjId(uint32_t value) { m_obj_id = value; }
+    uint32_t resourceId() const { return m_resourceId; }
 
-    uint32_t resourceId() const { return m_resource_id; }
-    void setResourceId(uint32_t value) { m_resource_id = value; }
-
-    uint32_t flags() const { return m_flags; }
-    void setFlags(uint32_t value) { m_flags = value; }
+    PdfFontEncoding encoding() const { return m_encoding; }
+    bool usesWinAnsiEncoding() const { return m_encoding == PdfFontEncoding_WinAnsi; }
 
     char* name() { return m_name; }
     const char* name() const { return m_name; }
 
-    static uint32_t sizeForName(uint32_t length)
-    {
-        return (uint32_t)offsetof(PdfFontRecord, m_name) + length + 1u;
-    }
-
 private:
-    PdfFontRecord* m_next;
-    uint32_t m_obj_id;
-    uint32_t m_resource_id;
-    uint32_t m_flags;
-    /* Norcroft C++ front-end does not accept flexible array members. */
-    char m_name[1];
+    PdfFontRecord*  m_next;
+    uint32_t        m_resourceId;
+    PdfFontEncoding m_encoding;
+    const char*     m_initialName;
+    char*           m_name;
 };
-
-typedef List<PdfImageRecord> PdfImageRecordList;
-typedef List<PdfFontRecord> PdfFontRecordList;

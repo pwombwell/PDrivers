@@ -8,7 +8,7 @@
 #include "Core/Job.h"
 
 #include "Common/Font.h"
-#include "PDriverPDF/Records.h"
+#include "PDriverPDF/PdfDocument.h"
 
 /* PDriverPDF.JobWS -> C */
 
@@ -87,37 +87,7 @@ public:
     uint32_t fontmapping[256];
 
     /* ---- PDF output state ---- */
-    uint32_t pdf_file_offset;
-    uint32_t pdf_next_obj;
-    uint32_t pdf_obj_offsets_cap;
-    uint32_t pdf_obj_offsets_count;
-    uint32_t *pdf_obj_offsets;
-
-    uint32_t pdf_pages_obj;
-    uint32_t pdf_catalog_obj;
-    uint32_t pdf_resources_obj;
-
-    uint32_t pdf_pages_cap;
-    uint32_t pdf_pages_count;
-    uint32_t *pdf_pages;
-
-    uint32_t pdf_current_page_obj;
-    uint32_t pdf_current_contents_obj;
-    uint32_t pdf_current_length_obj;
-    uint32_t pdf_current_stream_length;
-    uint8_t pdf_stream_open;
-    uint8_t pdf_in_content;
-    uint8_t pdf_in_page;
-    uint8_t _pad_pdf_flags;
-
-    int32_t pdf_page_left;
-    int32_t pdf_page_bottom;
-    int32_t pdf_page_right;
-    int32_t pdf_page_top;
-
-    PdfFontRecordList pdf_font_list;
-    uint32_t pdf_font_next_resource_id;
-    PdfImageRecordList pdf_image_list;
+    PdfDocument m_pdfDocument;
 };
 
 inline JobWS& toJobWS(CoreJobWS& coreJobWS)

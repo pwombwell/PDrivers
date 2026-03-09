@@ -1,6 +1,7 @@
 #include "Core/PDriver.h"
 #include "JPEG.h"
 
+#include "JobWS.h"
 #include "PDriverPDF.h"
 #include "Private.h"
 
@@ -69,9 +70,12 @@ _kernel_oserror *jpeg_plotscaled(int32_t handle,
     (void)xdpi;
     (void)ydpi;
 
-    uint32_t xobj_id = 0;
-    err = pdf_register_image(jpeg, length, width, height,
-                             info_flags & 1u, &xobj_id, *ps_job_ws, psWS);
+    PdfImageColourSpace colourSpace = ((info_flags & 1u) != 0) ?
+                                      PdfImageColourSpace_Gray :
+                                      PdfImageColourSpace_Rgb;
+    PdfImageRecord* imageRecord = nullptr;
+    err = ps_job_ws->m_pdfDocument.registerImage(jpeg, length, width, height,
+                                                 colourSpace, psWS, imageRecord);
     if (err) {
         return err;
     }
@@ -116,7 +120,7 @@ _kernel_oserror *jpeg_plotscaled(int32_t handle,
 
     if ((err = output_immstring("/Im", psWS)) != nullptr)
         return err;
-    if ((err = output_number((int32_t)xobj_id, psWS)) != nullptr)
+    if ((err = output_number((int32_t)imageRecord->objectId().value(), psWS)) != nullptr)
         return err;
     if ((err = output_immstring(" Do\nQ\n", psWS)) != nullptr)
         return err;
@@ -150,9 +154,12 @@ _kernel_oserror *jpeg_plottransformed(int32_t handle,
         return err;
     }
 
-    uint32_t xobj_id = 0;
-    err = pdf_register_image(jpeg, length, width, height,
-                             info_flags & 1u, &xobj_id, *ps_job_ws, psWS);
+    PdfImageColourSpace colourSpace = ((info_flags & 1u) != 0) ?
+                                      PdfImageColourSpace_Gray :
+                                      PdfImageColourSpace_Rgb;
+    PdfImageRecord* imageRecord = nullptr;
+    err = ps_job_ws->m_pdfDocument.registerImage(jpeg, length, width, height,
+                                                 colourSpace, psWS, imageRecord);
     if (err) {
         return err;
     }
@@ -249,7 +256,7 @@ _kernel_oserror *jpeg_plottransformed(int32_t handle,
         return err;
     if ((err = output_immstring("/Im", psWS)) != nullptr)
         return err;
-    if ((err = output_number((int32_t)xobj_id, psWS)) != nullptr)
+    if ((err = output_number((int32_t)imageRecord->objectId().value(), psWS)) != nullptr)
         return err;
     if ((err = output_immstring(" Do\nQ\n", psWS)) != nullptr)
         return err;

@@ -6,9 +6,15 @@
 #include "ScreenVars.h"
 #include "UserRectangle.h"
 
+#include "RLib/OSSpriteOp.h"
+
+class JobWS;
+
 // Print job global workspace.
 class CoreJobWS {
 public:
+    JobWS& jobWS(); // Return subclass.
+
     // errorbuffer / textbuffer overlaid.
     union {
         _kernel_oserror error;

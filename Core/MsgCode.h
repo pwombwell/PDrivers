@@ -58,6 +58,8 @@ DECLARE_INTERNAT_ERROR_BLOCK(FontTooLong);
 DECLARE_INTERNAT_ERROR_BLOCK(PrintNoCurrentSprite);
 #endif
 
+DECLARE_INTERNAT_ERROR_BLOCK(HeapFail_Alloc);
+
 /* Internationalisation helpers (mirrors Core/MsgCode.s). */
 
 /* Open and close the shared/private messages files. */

@@ -112,19 +112,6 @@ _kernel_oserror *pdf_begin_page(int32_t left,
                                 PDriverWS& pdf_ws);
 _kernel_oserror *pdf_end_page(JobWS& jobWS,
                               PDriverWS& pdf_ws);
-_kernel_oserror *pdf_register_image(const uint8_t *jpeg,
-                                    uint32_t length,
-                                    uint32_t width,
-                                    uint32_t height,
-                                    uint32_t color_flags,
-                                    uint32_t *xobj_name_out,
-                                    JobWS& jobWS,
-                                    PDriverWS& pdf_ws);
-_kernel_oserror *pdf_register_font(const char *font_name,
-                                   uint32_t flags,
-                                   uint32_t *resource_id_out,
-                                   JobWS& jobWS,
-                                   PDriverWS& pdf_ws);
 
 /* Arithmetic helpers used by PageBox. */
 void arith_dpmult(int32_t a, int32_t b, int32_t *lo, int32_t *hi);
