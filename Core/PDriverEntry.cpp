@@ -432,8 +432,7 @@ static _kernel_oserror *selectjob_common(_kernel_swi_regs *regs,
     new_job->pageSize = ws.pageSize;
 
     new_job->persistenterror = 0;
-    new_job->wrchqueuepos = 0;
-    new_job->textbufferpos = 0;
+    new_job->wrch().reset();
 #if DoFontSpriteVdu
     new_job->doingfontplot = 0;
 #endif

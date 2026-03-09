@@ -76,11 +76,11 @@ static _kernel_oserror *vdu5_emptybuffer(uint32_t count,
     CoreJobWS *core_job_ws = ws.currentws;
     JobWS *ps_job_ws = (JobWS *)ws.currentws;
     PDriverWS& psWS = (PDriverWS&)ws;
-    int32_t size_x = core_job_ws->vdu5charsize[0];
-    int32_t size_y = core_job_ws->vdu5charsize[1];
+    int32_t size_x = core_job_ws->vdu5().charSize().x.raw();
+    int32_t size_y = core_job_ws->vdu5().charSize().y.raw();
     _kernel_oserror *err = nullptr;
     if (size_x == 0 || size_y == 0) {
-        core_job_ws->textbufferpos = 0;
+        core_job_ws->wrch().setTextBufferPos(0);
         return nullptr;
     }
 
@@ -121,13 +121,12 @@ static _kernel_oserror *vdu5_emptybuffer(uint32_t count,
     if (err) {
         return err;
     }
-    err = output_coordpair(core_job_ws->vdu5charsize[0],
-                           core_job_ws->vdu5charsize[1], psWS);
+    err = output_coordpair(size_x, size_y, psWS);
     if (err) {
         return err;
     }
-    err = output_coordpair(core_job_ws->vdu5autoadvance[0],
-                           core_job_ws->vdu5autoadvance[1], psWS);
+    err = output_coordpair(core_job_ws->vdu5().autoAdvance().x.raw(),
+                           core_job_ws->vdu5().autoAdvance().y.raw(), psWS);
     if (err) {
         return err;
     }
@@ -136,7 +135,7 @@ static _kernel_oserror *vdu5_emptybuffer(uint32_t count,
         return err;
     }
 
-    core_job_ws->textbufferpos = 0;
+    core_job_ws->wrch().setTextBufferPos(0);
     return nullptr;
 }
 
@@ -147,7 +146,7 @@ _kernel_oserror *vdu5_char(uint8_t ch,
 {
     CoreJobWS *core_job_ws = ws.currentws;
     JobWS *ps_job_ws = (JobWS *)ws.currentws;
-    uint32_t pos = core_job_ws->textbufferpos;
+    uint32_t pos = core_job_ws->wrch().textBufferPos();
     if (pos == 0) {
         ps_job_ws->startofvdu5str[0] = x;
         ps_job_ws->startofvdu5str[1] = y;
@@ -156,7 +155,7 @@ _kernel_oserror *vdu5_char(uint8_t ch,
     uint8_t *buf = (uint8_t *)core_job_ws->errorbuffer.textbuffer;
     buf[pos] = ch;
     pos++;
-    core_job_ws->textbufferpos = (uint8_t)pos;
+    core_job_ws->wrch().setTextBufferPos((uint8_t)pos);
 
     if (pos >= textbufferlen) {
         return vdu5_emptybuffer(pos, ws);
@@ -191,8 +190,8 @@ _kernel_oserror *vdu5_delete(int32_t x,
     if (err) {
         return err;
     }
-    err = output_coordpair(core_job_ws->vdu5charsize[0],
-                           core_job_ws->vdu5charsize[1], psWS);
+    err = output_coordpair(core_job_ws->vdu5().charSize().x.raw(),
+                           core_job_ws->vdu5().charSize().y.raw(), psWS);
     if (err) {
         return err;
     }
@@ -202,7 +201,7 @@ _kernel_oserror *vdu5_delete(int32_t x,
 _kernel_oserror *vdu5_flush(CoreWS& ws)
 {
     CoreJobWS *core_job_ws = ws.currentws;
-    uint8_t count = core_job_ws->textbufferpos;
+    uint8_t count = core_job_ws->wrch().textBufferPos();
     if (count == 0) {
         return nullptr;
     }

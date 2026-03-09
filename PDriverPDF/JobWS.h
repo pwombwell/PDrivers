@@ -6,6 +6,7 @@
 #include "PDriverPDF.h"
 
 #include "Common/Ascii85.h"
+#include "Common/FontColours.h"
 #include "Common/Font.h"
 #include "Core/Job.h"
 #include "PDriverPDF/PdfDocument.h"
@@ -32,11 +33,11 @@ public:
     SharedOutputBuffer& sharedOutput() { return m_sharedOutput; }
     const SharedOutputBuffer& sharedOutput() const { return m_sharedOutput; }
 
+    FontColourContext& fontColours() { return m_fontColours; }
+    const FontColourContext& fontColours() const { return m_fontColours; }
+
 public:
     UserRectangle *currentrect;
-
-    /* Job level bounding box: left, bottom, right, top. */
-    int32_t jobboundingbox[4];
 
 #if PSCoordSpeedUps
     uint32_t realcolour;
@@ -50,22 +51,6 @@ public:
     FontHandle* currentfontptr;
     FontHandle currentfonts[7];
 #endif
-
-    /* Current font colour settings. */
-    uint32_t absfontcols;
-    uint32_t bgfontrgb;
-    uint32_t fgfontrgb;
-    uint32_t bgfontgcol;
-    uint32_t fgfontgcol;
-    uint32_t fgfontoff;
-
-    /* Checkpoint font colour settings. */
-    uint32_t absfontcols2;
-    uint32_t bgfontrgb2;
-    uint32_t fgfontrgb2;
-    uint32_t bgfontgcol2;
-    uint32_t fgfontgcol2;
-    uint32_t fgfontoff2;
 
     /* Start position of current VDU 5 string. */
     int32_t startofvdu5str[2];
@@ -104,6 +89,7 @@ public:
     PdfDocument m_pdfDocument;
 
 private:
+    FontColourContext   m_fontColours;
     SharedOutputBuffer& m_sharedOutput;
 };
 

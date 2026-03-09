@@ -5,6 +5,7 @@
 
 #include "PDriverPS.h"
 #include "Common/Ascii85.h"
+#include "Common/FontColours.h"
 #include "Core/Job.h"
 #include "Common/Font.h"
 #include "PDriverPS/PsDocument.h"
@@ -36,6 +37,9 @@ public:
     PsDocument& document() { return m_document; }
     const PsDocument& document() const { return m_document; }
 
+    FontColourContext& fontColours() { return m_fontColours; }
+    const FontColourContext& fontColours() const { return m_fontColours; }
+
 #if PSCoordSpeedUps
     uint32_t realcolour;
 #endif
@@ -48,22 +52,6 @@ public:
     FontHandle *currentfontptr;
     FontHandle currentfonts[7];
 #endif
-
-    /* Current font colour settings. */
-    uint32_t absfontcols;
-    uint32_t bgfontrgb;
-    uint32_t fgfontrgb;
-    uint32_t bgfontgcol;
-    uint32_t fgfontgcol;
-    uint32_t fgfontoff;
-
-    /* Checkpoint font colour settings. */
-    uint32_t absfontcols2;
-    uint32_t bgfontrgb2;
-    uint32_t fgfontrgb2;
-    uint32_t bgfontgcol2;
-    uint32_t fgfontgcol2;
-    uint32_t fgfontoff2;
 
     /* Start position of current VDU 5 string. */
     int32_t startofvdu5str[2];
@@ -79,6 +67,7 @@ public:
 
 private:
     PsDocument          m_document;
+    FontColourContext   m_fontColours;
     SharedOutputBuffer& m_sharedOutput;
 };
 

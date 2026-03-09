@@ -4,6 +4,7 @@
 #include "Core/PDriver.h"
 
 #include "Common/Font.h"
+#include "RLib/Geometry.h"
 
 class UserRectangle;
 
@@ -97,7 +98,10 @@ private:
 
     UserRectangle* m_currentRect;
 
-    int32_t        m_jobBoundingBox[4];
+    // DSC bbox in integer PostScript points.
+    // It's a whole-document bbox; the union of every page's bbox.
+    // Note: x1/y1 are inclusive.
+    IntRect        m_boundingBox;
 
     PsFontCatalog  m_fonts;
 

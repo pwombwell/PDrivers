@@ -31,7 +31,7 @@ _kernel_oserror *vdu5_char(int32_t handle,
         return err;
     }
 
-    int32_t size_x = XScale(job_ws, core_job_ws->vdu5charsize[0]);
+    int32_t size_x = XScale(job_ws, core_job_ws->vdu5().charSize().x.raw());
     size_x >>= bufferpix_l2size;
     err = vdu_pair(ws, (uint32_t)size_x);
     if (err) {
@@ -39,7 +39,7 @@ _kernel_oserror *vdu5_char(int32_t handle,
         return err;
     }
 
-    int32_t size_y = YScale(job_ws, core_job_ws->vdu5charsize[1]);
+    int32_t size_y = YScale(job_ws, core_job_ws->vdu5().charSize().y.raw());
     size_y >>= bufferpix_l2size;
     err = vdu_pair(ws, (uint32_t)size_y);
     if (err) {

@@ -653,24 +653,24 @@ int font_comparenames(const char *a, const char *b) {
 static uint32_t font_getfgrgb(const CoreJobWS *core_job_ws,
                               const JobWS& jobWS)
 {
-    uint32_t abs = jobWS.absfontcols;
-    if ((abs & 2u) == 0u) {
-        return jobWS.fgfontrgb;
+    const FontColourState& colours(jobWS.fontColours().current());
+    if (!colours.foregroundUsesGcol()) {
+        return colours.foregroundRgb();
     }
 
-    uint32_t gcol = jobWS.fgfontgcol + jobWS.fgfontoff;
+    uint32_t gcol = colours.foregroundGcolWithOffset();
     return gcol_lookup(gcol << 8, *core_job_ws);
 }
 
 static uint32_t font_getbgrgb(const CoreJobWS *core_job_ws,
                               const JobWS& jobWS)
 {
-    uint32_t abs = jobWS.absfontcols;
-    if ((abs & 1u) == 0u) {
-        return jobWS.bgfontrgb;
+    const FontColourState& colours(jobWS.fontColours().current());
+    if (!colours.backgroundUsesGcol()) {
+        return colours.backgroundRgb();
     }
 
-    uint32_t gcol = jobWS.bgfontgcol;
+    uint32_t gcol = colours.backgroundGcol();
     return gcol_lookup(gcol << 8, *core_job_ws);
 }
 
@@ -1915,8 +1915,7 @@ _kernel_oserror *font_bg(int32_t handle, uint32_t gcol,
     CoreJobWS *core_job_ws = ws.currentws;
     JobWS& jobWS = (JobWS&)*ws.currentws;
     (void)handle;
-    jobWS.absfontcols |= 1u;
-    jobWS.bgfontgcol = gcol;
+    jobWS.fontColours().current().setBackgroundGcol(gcol);
     return nullptr;
 #else
     CoreJobWS *core_job_ws = ws.currentws;
@@ -1932,8 +1931,7 @@ _kernel_oserror *font_bg(int32_t handle, uint32_t gcol,
     (void)psWS;
 #endif
 
-    jobWS.absfontcols |= 1u;
-    jobWS.bgfontgcol = gcol;
+    jobWS.fontColours().current().setBackgroundGcol(gcol);
     return nullptr;
 #endif
 }
@@ -1945,8 +1943,7 @@ _kernel_oserror *font_fg(int32_t handle, uint32_t gcol,
     CoreJobWS *core_job_ws = ws.currentws;
     JobWS& jobWS = (JobWS&)*ws.currentws;
     (void)handle;
-    jobWS.absfontcols |= 2u;
-    jobWS.fgfontgcol = gcol;
+    jobWS.fontColours().current().setForegroundGcol(gcol);
     return nullptr;
 #else
     CoreJobWS *core_job_ws = ws.currentws;
@@ -1962,8 +1959,7 @@ _kernel_oserror *font_fg(int32_t handle, uint32_t gcol,
     (void)psWS;
 #endif
 
-    jobWS.absfontcols |= 2u;
-    jobWS.fgfontgcol = gcol;
+    jobWS.fontColours().current().setForegroundGcol(gcol);
     return nullptr;
 #endif
 }
@@ -1975,8 +1971,7 @@ _kernel_oserror *font_absbg(int32_t handle, uint32_t bbGGRR00,
     CoreJobWS *core_job_ws = ws.currentws;
     JobWS& jobWS = (JobWS&)*ws.currentws;
     (void)handle;
-    jobWS.absfontcols &= ~1u;
-    jobWS.bgfontrgb = bbGGRR00;
+    jobWS.fontColours().current().setBackgroundRgb(bbGGRR00);
     return nullptr;
 #else
     CoreJobWS *core_job_ws = ws.currentws;
@@ -1992,8 +1987,7 @@ _kernel_oserror *font_absbg(int32_t handle, uint32_t bbGGRR00,
     (void)psWS;
 #endif
 
-    jobWS.absfontcols &= ~1u;
-    jobWS.bgfontrgb = bbGGRR00;
+    jobWS.fontColours().current().setBackgroundRgb(bbGGRR00);
     return nullptr;
 #endif
 }
@@ -2005,8 +1999,7 @@ _kernel_oserror *font_absfg(int32_t handle, uint32_t bbGGRR00,
     CoreJobWS *core_job_ws = ws.currentws;
     JobWS& jobWS = (JobWS&)*ws.currentws;
     (void)handle;
-    jobWS.absfontcols &= ~2u;
-    jobWS.fgfontrgb = bbGGRR00;
+    jobWS.fontColours().current().setForegroundRgb(bbGGRR00);
     return nullptr;
 #else
     CoreJobWS *core_job_ws = ws.currentws;
@@ -2022,8 +2015,7 @@ _kernel_oserror *font_absfg(int32_t handle, uint32_t bbGGRR00,
     (void)psWS;
 #endif
 
-    jobWS.absfontcols &= ~2u;
-    jobWS.fgfontrgb = bbGGRR00;
+    jobWS.fontColours().current().setForegroundRgb(bbGGRR00);
     return nullptr;
 #endif
 }
@@ -2035,7 +2027,7 @@ _kernel_oserror *font_coloffset(int32_t handle, int32_t offset,
     CoreJobWS *core_job_ws = ws.currentws;
     JobWS& jobWS = (JobWS&)*ws.currentws;
     (void)handle;
-    jobWS.fgfontoff = (uint32_t)offset;
+    jobWS.fontColours().current().setForegroundOffset(offset);
     return nullptr;
 #else
     CoreJobWS *core_job_ws = ws.currentws;
@@ -2051,7 +2043,7 @@ _kernel_oserror *font_coloffset(int32_t handle, int32_t offset,
     (void)psWS;
 #endif
 
-    jobWS.fgfontoff = (uint32_t)offset;
+    jobWS.fontColours().current().setForegroundOffset(offset);
     return nullptr;
 #endif
 }
@@ -2063,12 +2055,7 @@ _kernel_oserror *font_savecolours(int32_t handle,
     CoreJobWS *core_job_ws = ws.currentws;
     JobWS& jobWS = (JobWS&)*ws.currentws;
     (void)handle;
-    jobWS.absfontcols2 = jobWS.absfontcols;
-    jobWS.bgfontrgb2 = jobWS.bgfontrgb;
-    jobWS.fgfontrgb2 = jobWS.fgfontrgb;
-    jobWS.bgfontgcol2 = jobWS.bgfontgcol;
-    jobWS.fgfontgcol2 = jobWS.fgfontgcol;
-    jobWS.fgfontoff2 = jobWS.fgfontoff;
+    jobWS.fontColours().save();
     return nullptr;
 #else
     CoreJobWS *core_job_ws = ws.currentws;
@@ -2084,12 +2071,7 @@ _kernel_oserror *font_savecolours(int32_t handle,
     (void)psWS;
 #endif
 
-    jobWS.absfontcols2 = jobWS.absfontcols;
-    jobWS.bgfontrgb2 = jobWS.bgfontrgb;
-    jobWS.fgfontrgb2 = jobWS.fgfontrgb;
-    jobWS.bgfontgcol2 = jobWS.bgfontgcol;
-    jobWS.fgfontgcol2 = jobWS.fgfontgcol;
-    jobWS.fgfontoff2 = jobWS.fgfontoff;
+    jobWS.fontColours().save();
     return nullptr;
 #endif
 }
@@ -2101,12 +2083,7 @@ _kernel_oserror *font_restorecolours(int32_t handle,
     CoreJobWS *core_job_ws = ws.currentws;
     JobWS& jobWS = (JobWS&)*ws.currentws;
     (void)handle;
-    jobWS.absfontcols = jobWS.absfontcols2;
-    jobWS.bgfontrgb = jobWS.bgfontrgb2;
-    jobWS.fgfontrgb = jobWS.fgfontrgb2;
-    jobWS.bgfontgcol = jobWS.bgfontgcol2;
-    jobWS.fgfontgcol = jobWS.fgfontgcol2;
-    jobWS.fgfontoff = jobWS.fgfontoff2;
+    jobWS.fontColours().restore();
     return nullptr;
 #else
     CoreJobWS *core_job_ws = ws.currentws;
@@ -2115,12 +2092,7 @@ _kernel_oserror *font_restorecolours(int32_t handle,
     (void)handle;
     (void)psWS;
 
-    jobWS.absfontcols = jobWS.absfontcols2;
-    jobWS.bgfontrgb = jobWS.bgfontrgb2;
-    jobWS.fgfontrgb = jobWS.fgfontrgb2;
-    jobWS.bgfontgcol = jobWS.bgfontgcol2;
-    jobWS.fgfontgcol = jobWS.fgfontgcol2;
-    jobWS.fgfontoff = jobWS.fgfontoff2;
+    jobWS.fontColours().restore();
     return nullptr;
 #endif
 }

@@ -15,6 +15,9 @@ struct Size {
 struct IntRect {
     int32_t x0, y0, x1, y1;
 
+    int32_t width() const { return x1 - x0; }
+    int32_t height() const { return y1 - y0; }
+
     // Clip this rectangle to rect.
     // Convention: x0/y0 are inclusive, x1/y1 are exclusive.
     void clipWith(const IntRect& rect) {
@@ -25,7 +28,6 @@ struct IntRect {
         if (y1 > rect.y1) y1 = rect.y1;
     }
 
+    void empty() { x0 = y0 = 0x7fffffff; x1 = y1 = (int32_t)0x80000000u; }
     bool isEmpty() const { return x1 <= x0 || y1 <= y0; }
-
-    void empty() { x0 = y0 = 0x7fffffff; x1 = y1 = 0x8000000; }
 };

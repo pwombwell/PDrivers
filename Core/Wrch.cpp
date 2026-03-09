@@ -58,21 +58,19 @@ static _kernel_oserror *wrch_return(WrchContext *ctx, _kernel_oserror *err) {
 
 static uint8_t *wrch_queue_end(CoreJobWS *core_job_ws)
 {
-    return core_job_ws->wrchqueue + sizeof(core_job_ws->wrchqueue);
+    return core_job_ws->wrch().queueEnd();
 }
 
 static uint32_t wrch_queue_word(const CoreJobWS *core_job_ws,
                                 size_t offset_from_end) {
-    uint32_t word = 0;
-    const uint8_t *end = core_job_ws->wrchqueue + sizeof(core_job_ws->wrchqueue);
-    memcpy(&word, end - offset_from_end, sizeof(word));
-    return word;
+    return core_job_ws->wrch().queueWord(offset_from_end);
 }
 
 static void wrch_autoadvance(CoreJobWS *core_job_ws)
 {
-    core_job_ws->oldpoint[0] += core_job_ws->vdu5autoadvance[0];
-    core_job_ws->oldpoint[1] += core_job_ws->vdu5autoadvance[1];
+    const OS::Point& advance(core_job_ws->vdu5().autoAdvance());
+    core_job_ws->oldpoint[0] += advance.x.raw();
+    core_job_ws->oldpoint[1] += advance.y.raw();
 }
 
 static void wrch_updatecursor(CoreJobWS *core_job_ws,
@@ -89,42 +87,29 @@ static void wrch_tabcursor_common(CoreJobWS *core_job_ws,
                                             core_job_ws->cursorcontrol);
     int32_t base_y = wrch_verticalcharorg(core_job_ws,
                                           core_job_ws->cursorcontrol);
+    const OS::Point& charAdvance(core_job_ws->vdu5().charAdvance());
+    const OS::Point& lineAdvance(core_job_ws->vdu5().lineAdvance());
     int32_t x = base_x +
-        core_job_ws->vdu5charadvance[0] * (int32_t)tabx +
-        core_job_ws->vdu5lineadvance[0] * (int32_t)taby;
+        charAdvance.x.raw() * (int32_t)tabx +
+        lineAdvance.x.raw() * (int32_t)taby;
     int32_t y = base_y +
-        core_job_ws->vdu5charadvance[1] * (int32_t)tabx +
-        core_job_ws->vdu5lineadvance[1] * (int32_t)taby;
+        charAdvance.y.raw() * (int32_t)tabx +
+        lineAdvance.y.raw() * (int32_t)taby;
     core_job_ws->oldpoint[0] = x;
     core_job_ws->oldpoint[1] = y;
 }
 
 static int32_t wrch_horizontalcharorg(const CoreJobWS *core_job_ws,
                                       uint8_t cursorcontrol) {
-    int32_t x;
-    if ((cursorcontrol & 0x02u) == 0u) {
-        x = core_job_ws->graphicswindow[0];
-    } else {
-        x = core_job_ws->graphicswindow[2];
-        x -= core_job_ws->vdu5charsize[0];
-    }
-    return x;
+    return core_job_ws->vdu5().horizontalCharOrigin(core_job_ws->graphicswindow,
+                                                    cursorcontrol);
 }
 
 static int32_t wrch_verticalcharorg(const CoreJobWS *core_job_ws,
                                     uint8_t cursorcontrol) {
-    int32_t pixel = 1;
-    pixel <<= core_job_ws->screenVars.curryeig;
-    int32_t y;
-    if ((cursorcontrol & 0x04u) == 0u) {
-        y = core_job_ws->graphicswindow[3];
-        y -= pixel;
-    } else {
-        y = core_job_ws->graphicswindow[1];
-        y -= pixel;
-        y += core_job_ws->vdu5charsize[1];
-    }
-    return y;
+    return core_job_ws->vdu5().verticalCharOrigin(core_job_ws->graphicswindow,
+                                                  core_job_ws->screenVars,
+                                                  cursorcontrol);
 }
 
 static _kernel_oserror *wrch_passdownchar(WrchContext *ctx, uint8_t ch) {
@@ -175,30 +160,34 @@ static void wrch_disable(CoreJobWS *core_job_ws)
 
 static void wrch_backspace(CoreJobWS *core_job_ws)
 {
+    const OS::Point& advance(core_job_ws->vdu5().charAdvance());
     wrch_updatecursor(core_job_ws,
-                      -core_job_ws->vdu5charadvance[0],
-                      -core_job_ws->vdu5charadvance[1]);
+                      -advance.x.raw(),
+                      -advance.y.raw());
 }
 
 static void wrch_forwardspace(CoreJobWS *core_job_ws)
 {
+    const OS::Point& advance(core_job_ws->vdu5().charAdvance());
     wrch_updatecursor(core_job_ws,
-                      core_job_ws->vdu5charadvance[0],
-                      core_job_ws->vdu5charadvance[1]);
+                      advance.x.raw(),
+                      advance.y.raw());
 }
 
 static void wrch_linefeed(CoreJobWS *core_job_ws)
 {
+    const OS::Point& advance(core_job_ws->vdu5().lineAdvance());
     wrch_updatecursor(core_job_ws,
-                      core_job_ws->vdu5lineadvance[0],
-                      core_job_ws->vdu5lineadvance[1]);
+                      advance.x.raw(),
+                      advance.y.raw());
 }
 
 static void wrch_lineback(CoreJobWS *core_job_ws)
 {
+    const OS::Point& advance(core_job_ws->vdu5().lineAdvance());
     wrch_updatecursor(core_job_ws,
-                      -core_job_ws->vdu5lineadvance[0],
-                      -core_job_ws->vdu5lineadvance[1]);
+                      -advance.x.raw(),
+                      -advance.y.raw());
 }
 
 static _kernel_oserror *wrch_clearbox(WrchContext *ctx) {
@@ -259,8 +248,9 @@ static _kernel_oserror *wrch_delete(WrchContext *ctx) {
         return err;
     }
 
-    int32_t dx = ctx->core_job_ws->vdu5autoadvance[0];
-    int32_t dy = ctx->core_job_ws->vdu5autoadvance[1];
+    const OS::Point& advance(ctx->core_job_ws->vdu5().autoAdvance());
+    int32_t dx = advance.x.raw();
+    int32_t dy = advance.y.raw();
     int32_t x = ctx->core_job_ws->oldpoint[0] - dx;
     int32_t y = ctx->core_job_ws->oldpoint[1] - dy;
     ctx->core_job_ws->oldpoint[0] = x;
@@ -358,12 +348,12 @@ static _kernel_oserror *wrch_changecharsize(WrchContext *ctx) {
     uint8_t flags = queue_end[-7];
 
     if ((flags & 0x02u) != 0u) {
-        ctx->core_job_ws->vdu5charsize[0] = (int32_t)x;
-        ctx->core_job_ws->vdu5charsize[1] = (int32_t)y;
+        ctx->core_job_ws->vdu5().charSize().x = (int32_t)x;
+        ctx->core_job_ws->vdu5().charSize().y = (int32_t)y;
     }
     if ((flags & 0x04u) != 0u) {
-        ctx->core_job_ws->vdu5charspace[0] = (int32_t)x;
-        ctx->core_job_ws->vdu5charspace[1] = (int32_t)y;
+        ctx->core_job_ws->vdu5().charSpacing().x = (int32_t)x;
+        ctx->core_job_ws->vdu5().charSpacing().y = (int32_t)y;
     }
 
     adjustvdu5advances(ctx->core_job_ws);
@@ -476,10 +466,10 @@ static _kernel_oserror *wrch_setclipbox(WrchContext *ctx) {
     right += 1;
     top += 1;
 
-    ctx->core_job_ws->graphicswindow[0] = left;
-    ctx->core_job_ws->graphicswindow[1] = bottom;
-    ctx->core_job_ws->graphicswindow[2] = right;
-    ctx->core_job_ws->graphicswindow[3] = top;
+    ctx->core_job_ws->graphicswindow.x0 = left;
+    ctx->core_job_ws->graphicswindow.y0 = bottom;
+    ctx->core_job_ws->graphicswindow.x1 = right;
+    ctx->core_job_ws->graphicswindow.y1 = top;
 
     left -= ctx->core_job_ws->usersoffset[0];
     bottom -= ctx->core_job_ws->usersoffset[1];
@@ -841,10 +831,10 @@ _kernel_oserror *wrch_defaultbox(CoreWS& ws)
     right = (right >> xshift) << xshift;
     top = (top >> yshift) << yshift;
 
-    ctx.core_job_ws->graphicswindow[0] = left;
-    ctx.core_job_ws->graphicswindow[1] = bottom;
-    ctx.core_job_ws->graphicswindow[2] = right;
-    ctx.core_job_ws->graphicswindow[3] = top;
+    ctx.core_job_ws->graphicswindow.x0 = left;
+    ctx.core_job_ws->graphicswindow.y0 = bottom;
+    ctx.core_job_ws->graphicswindow.x1 = right;
+    ctx.core_job_ws->graphicswindow.y1 = top;
 
     return pagebox_setmaxbox(ctx.ws);
 }
@@ -891,14 +881,10 @@ _kernel_oserror *interceptwrch(CoreWS& ws, uint8_t ch) {
 
     CoreJobWS *core_job_ws = ctx.core_job_ws;
 
-    if (core_job_ws->wrchqueuepos != 0u) {
-        uint8_t pos = core_job_ws->wrchqueuepos;
-        uint8_t *queue_end = wrch_queue_end(core_job_ws);
-        queue_end[-pos] = ch;
-        pos--;
-        core_job_ws->wrchqueuepos = pos;
+    if (core_job_ws->wrch().queueActive()) {
+        uint8_t pos = core_job_ws->wrch().appendQueued(ch);
         if (pos == 0u) {
-            uint8_t initial = core_job_ws->wrchinitchar;
+            uint8_t initial = core_job_ws->wrch().initialChar();
             err = wrch_controlsequence(&ctx, initial);
         }
         return wrch_return(&ctx, err);
@@ -911,8 +897,7 @@ _kernel_oserror *interceptwrch(CoreWS& ws, uint8_t ch) {
         };
         uint8_t length = wrch_lengths[ch];
         if (length != 0u) {
-            core_job_ws->wrchinitchar = ch;
-            core_job_ws->wrchqueuepos = length;
+            core_job_ws->wrch().beginSequence(ch, length);
             return wrch_return(&ctx, nullptr);
         }
         err = wrch_controlsequence(&ctx, ch);

@@ -3,8 +3,11 @@
 
 #include "FontBlock.h"
 #include "PDriver.h"
+#include "RLib/Geometry.h"
 #include "ScreenVars.h"
 #include "UserRectangle.h"
+#include "Vdu5State.h"
+#include "WrchState.h"
 
 #include "RLib/OSSpriteOp.h"
 
@@ -57,23 +60,15 @@ public:
     int32_t olderpoint[2];
     int32_t oldestpoint[2];
 
-    int32_t graphicswindow[4];
+    IntRect graphicswindow;
 
     ScreenVars screenVars;
 
     uint8_t dottedpattern[8];
 
-    int32_t vdu5charsize[2];
-    int32_t vdu5charspace[2];
-    int32_t vdu5charadvance[2];
-    int32_t vdu5lineadvance[2];
-    int32_t vdu5autoadvance[2];
+    Vdu5State m_vdu5;
 
-    uint8_t wrchqueuepos;
-    uint8_t wrchinitchar;
-    uint8_t textbufferpos;
-
-    uint8_t wrchqueue[9];
+    WrchState m_wrch;
 
     uint8_t disabled;
     bool persistenterror;
@@ -104,6 +99,12 @@ public:
 #endif
 
     /* Printer-specific job workspace follows in memory. */
+
+    Vdu5State& vdu5() { return m_vdu5; }
+    const Vdu5State& vdu5() const { return m_vdu5; }
+
+    WrchState& wrch() { return m_wrch; }
+    const WrchState& wrch() const { return m_wrch; }
 };
 
 // Include from the implementation's directory.

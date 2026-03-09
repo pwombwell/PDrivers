@@ -61,38 +61,47 @@ static _kernel_oserror *pdf_fill(PDriverWS& psWS)
     return output_immstring("f\n", psWS);
 }
 
+static _kernel_oserror *pdf_rect(const IntRect& rect,
+                                PDriverWS& psWS)
+{
+    _kernel_oserror* err = output_numberspace(pdf_units(rect.x0), psWS);
+    if (err != nullptr) {
+        return err;
+    }
+    err = output_numberspace(pdf_units(rect.y0), psWS);
+    if (err != nullptr) {
+        return err;
+    }
+    err = output_numberspace(pdf_units(rect.width()), psWS);
+    if (err != nullptr) {
+        return err;
+    }
+    err = output_numberspace(pdf_units(rect.height()), psWS);
+    if (err != nullptr) {
+        return err;
+    }
+
+    return output_immstring("re\n", psWS);
+}
+
 static _kernel_oserror *pdf_rect(int32_t x,
                                 int32_t y,
                                 int32_t w,
                                 int32_t h,
                             PDriverWS& psWS)
 {
-    _kernel_oserror *err = output_numberspace(pdf_units(x), psWS);
-    if (err) {
-        return err;
-    }
-    err = output_numberspace(pdf_units(y), psWS);
-    if (err) {
-        return err;
-    }
-    err = output_numberspace(pdf_units(w), psWS);
-    if (err) {
-        return err;
-    }
-    err = output_numberspace(pdf_units(h), psWS);
-    if (err) {
-        return err;
-    }
-    return output_immstring("re\n", psWS);
+    IntRect rect = { x, y, x + w, y + h };
+    return pdf_rect(rect, psWS);
 }
 
 static _kernel_oserror *pdf_output_fixed24_8_space(int32_t value,
                                                 PDriverWS& psWS)
 {
-    _kernel_oserror *err = output_real(value, 256, psWS);
-    if (err) {
+    _kernel_oserror* err;
+    
+    if ((err = output_real(value, 256, psWS)) != nullptr)
         return err;
-    }
+
     return output_character(' ', psWS);
 }
 
@@ -100,14 +109,13 @@ static _kernel_oserror *pdf_moveto_24_8(int32_t x_24_8,
                                         int32_t y_24_8,
                                     PDriverWS& psWS)
 {
-    _kernel_oserror *err = pdf_output_fixed24_8_space(x_24_8, psWS);
-    if (err) {
+    _kernel_oserror* err;
+    
+    if ((err = pdf_output_fixed24_8_space(x_24_8, psWS)) != nullptr)
         return err;
-    }
-    err = pdf_output_fixed24_8_space(y_24_8, psWS);
-    if (err) {
+    if ((err = pdf_output_fixed24_8_space(y_24_8, psWS)) != nullptr)
         return err;
-    }
+
     return output_immstring("m\n", psWS);
 }
 
@@ -115,14 +123,13 @@ static _kernel_oserror *pdf_lineto_24_8(int32_t x_24_8,
                                         int32_t y_24_8,
                                     PDriverWS& psWS)
 {
-    _kernel_oserror *err = pdf_output_fixed24_8_space(x_24_8, psWS);
-    if (err) {
+    _kernel_oserror* err;
+    
+    if ((err = pdf_output_fixed24_8_space(x_24_8, psWS)) != nullptr)
         return err;
-    }
-    err = pdf_output_fixed24_8_space(y_24_8, psWS);
-    if (err) {
+    if ((err = pdf_output_fixed24_8_space(y_24_8, psWS)) != nullptr)
         return err;
-    }
+
     return output_immstring("l\n", psWS);
 }
 
@@ -134,30 +141,21 @@ static _kernel_oserror *pdf_curveto_24_8(int32_t c1x_24_8,
                                          int32_t ey_24_8,
                                         PDriverWS& psWS)
 {
-    _kernel_oserror *err = pdf_output_fixed24_8_space(c1x_24_8, psWS);
-    if (err) {
+    _kernel_oserror* err;
+    
+    if ((err = pdf_output_fixed24_8_space(c1x_24_8, psWS)) != nullptr)
         return err;
-    }
-    err = pdf_output_fixed24_8_space(c1y_24_8, psWS);
-    if (err) {
+    if ((err = pdf_output_fixed24_8_space(c1y_24_8, psWS)) != nullptr)
         return err;
-    }
-    err = pdf_output_fixed24_8_space(c2x_24_8, psWS);
-    if (err) {
+    if ((err = pdf_output_fixed24_8_space(c2x_24_8, psWS)) != nullptr)
         return err;
-    }
-    err = pdf_output_fixed24_8_space(c2y_24_8, psWS);
-    if (err) {
+    if ((err = pdf_output_fixed24_8_space(c2y_24_8, psWS)) != nullptr)
         return err;
-    }
-    err = pdf_output_fixed24_8_space(ex_24_8, psWS);
-    if (err) {
+    if ((err = pdf_output_fixed24_8_space(ex_24_8, psWS)) != nullptr)
         return err;
-    }
-    err = pdf_output_fixed24_8_space(ey_24_8, psWS);
-    if (err) {
+    if ((err = pdf_output_fixed24_8_space(ey_24_8, psWS)) != nullptr)
         return err;
-    }
+        
     return output_immstring("c\n", psWS);
 }
 
@@ -1240,19 +1238,12 @@ _kernel_oserror *plot_fillellipse(int32_t x2, int32_t y2,
 _kernel_oserror *plot_fillclipbox(CoreWS& ws)
 {
     PDriverWS& psWS = *(PDriverWS *)&ws;
-    CoreJobWS *core_job_ws = ws.currentws;
-    int32_t left = core_job_ws->graphicswindow[0];
-    int32_t bottom = core_job_ws->graphicswindow[1];
-    int32_t right = core_job_ws->graphicswindow[2];
-    int32_t top = core_job_ws->graphicswindow[3];
-
-    int32_t width = right - left;
-    int32_t height = top - bottom;
-    if (width <= 0 || height <= 0) {
+    const IntRect& graphicsWindow = ws.currentws->graphicswindow;
+    if (graphicsWindow.isEmpty()) {
         return nullptr;
     }
 
-    _kernel_oserror *err = pdf_rect(left, bottom, width, height, psWS);
+    _kernel_oserror *err = pdf_rect(graphicsWindow, psWS);
     if (err) {
         return err;
     }

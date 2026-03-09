@@ -79,72 +79,6 @@ static _kernel_oserror *pagebox_clearclips(JobWS& jobWS,
     return nullptr;
 }
 
-/* Merge a rectangle-space point into the page bounding box.
- * The rectangle transform is applied, then the bottom-left offset added.
- * Intermediate units are in 1/(1000*2^12) points to preserve precision.
- */
-static void pagebox_mergepointintopagebbox(int32_t x,
-                                           int32_t y,
-                                           const UserRectangle *rect,
-                                           int32_t *left,
-                                           int32_t *bottom,
-                                           int32_t *right,
-                                           int32_t *top) {
-    int32_t ax_lo = 0, ax_hi = 0;
-    int32_t bx_lo = 0, bx_hi = 0;
-    int32_t cy_lo = 0, cy_hi = 0;
-    int32_t dy_lo = 0, dy_hi = 0;
-
-    arith_dpmult(rect->recttransform[0], x, &ax_lo, &ax_hi);
-    arith_dpmult(rect->recttransform[1], x, &bx_lo, &bx_hi);
-    arith_dpmult(rect->recttransform[2], y, &cy_lo, &cy_hi);
-    arith_dpmult(rect->recttransform[3], y, &dy_lo, &dy_hi);
-
-    int64_t axcy = ((int64_t)ax_hi << 32) | (uint32_t)ax_lo;
-    axcy += ((int64_t)cy_hi << 32) | (uint32_t)cy_lo;
-
-    int64_t bxdy = ((int64_t)bx_hi << 32) | (uint32_t)bx_lo;
-    bxdy += ((int64_t)dy_hi << 32) | (uint32_t)dy_lo;
-
-    int64_t scaled_x = axcy * 25;
-    int64_t scaled_y = bxdy * 25;
-
-    scaled_x += ((int64_t)rect->rectbottomleft[0] << 12);
-    scaled_y += ((int64_t)rect->rectbottomleft[1] << 12);
-
-    const uint32_t divisor = 1000u << 12;
-    int32_t xq = 0;
-    int32_t yq = 0;
-    uint32_t xrem = 0;
-    uint32_t yrem = 0;
-
-    arith_dpdivmod((int32_t)scaled_x, (int32_t)(scaled_x >> 32),
-                   divisor, &xq, &xrem);
-    arith_dpdivmod((int32_t)scaled_y, (int32_t)(scaled_y >> 32),
-                   divisor, &yq, &yrem);
-
-    if (*left > xq) {
-        *left = xq;
-    }
-    if (*bottom > yq) {
-        *bottom = yq;
-    }
-
-    if (xrem != 0) {
-        xq += 1;
-    }
-    if (yrem != 0) {
-        yq += 1;
-    }
-
-    if (*right < xq) {
-        *right = xq;
-    }
-    if (*top < yq) {
-        *top = yq;
-    }
-}
-
 _kernel_oserror *pagebox_setup(int32_t copies,
                               uint32_t page_sequence,
                               const char *page_number,
@@ -169,36 +103,6 @@ _kernel_oserror *pagebox_setup(int32_t copies,
     ps_job_ws->currentrect = core_job_ws->rectlist.head();
     ps_job_ws->jobbaseclip = 0;
     ps_job_ws->jobclipped = 0;
-
-    int32_t left = 0x7FFFFFFF;
-    int32_t bottom = 0x7FFFFFFF;
-    int32_t right = (int32_t)0x80000000u;
-    int32_t top = (int32_t)0x80000000u;
-
-    const UserRectangle *rect = core_job_ws->rectlist.head();
-    while (rect != nullptr) {
-        pagebox_mergepointintopagebbox(0, 0, rect, &left, &bottom, &right, &top);
-        pagebox_mergepointintopagebbox(rect->rectbox[0], 0, rect,
-                                       &left, &bottom, &right, &top);
-        pagebox_mergepointintopagebbox(rect->rectbox[0], rect->rectbox[1], rect,
-                                       &left, &bottom, &right, &top);
-        pagebox_mergepointintopagebbox(0, rect->rectbox[1], rect,
-                                       &left, &bottom, &right, &top);
-        rect = rect->next();
-    }
-
-    if (ps_job_ws->jobboundingbox[0] > left) {
-        ps_job_ws->jobboundingbox[0] = left;
-    }
-    if (ps_job_ws->jobboundingbox[1] > bottom) {
-        ps_job_ws->jobboundingbox[1] = bottom;
-    }
-    if (ps_job_ws->jobboundingbox[2] < right) {
-        ps_job_ws->jobboundingbox[2] = right;
-    }
-    if (ps_job_ws->jobboundingbox[3] < top) {
-        ps_job_ws->jobboundingbox[3] = top;
-    }
 
     return pdf_begin_page(0, 0,
                           (int32_t)core_job_ws->pageSize.width,

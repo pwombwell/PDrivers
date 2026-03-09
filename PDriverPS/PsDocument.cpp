@@ -52,30 +52,27 @@ UserRectangle* PsDocument::takeCurrentRect()
 
 void PsDocument::resetBoundingBox()
 {
-    m_jobBoundingBox[0] = 0x7fffffff;
-    m_jobBoundingBox[1] = 0x7fffffff;
-    m_jobBoundingBox[2] = (int32_t)0x80000000u;
-    m_jobBoundingBox[3] = (int32_t)0x80000000u;
+    m_boundingBox.empty();
 }
 
 void PsDocument::includeBoundingBox(int32_t left, int32_t bottom, int32_t right, int32_t top)
 {
-    if (m_jobBoundingBox[0] > left)
-        m_jobBoundingBox[0] = left;
-    if (m_jobBoundingBox[1] > bottom)
-        m_jobBoundingBox[1] = bottom;
-    if (m_jobBoundingBox[2] < right)
-        m_jobBoundingBox[2] = right;
-    if (m_jobBoundingBox[3] < top)
-        m_jobBoundingBox[3] = top;
+    if (m_boundingBox.x0 > left)
+        m_boundingBox.x0 = left;
+    if (m_boundingBox.y0 > bottom)
+        m_boundingBox.y0 = bottom;
+    if (m_boundingBox.x1 < right)
+        m_boundingBox.x1 = right;
+    if (m_boundingBox.y1 < top)
+        m_boundingBox.y1 = top;
 }
 
 void PsDocument::boundingBoxOrEmpty(int32_t& left, int32_t& bottom, int32_t& right, int32_t& top) const
 {
-    left = m_jobBoundingBox[0];
-    bottom = m_jobBoundingBox[1];
-    right = m_jobBoundingBox[2];
-    top = m_jobBoundingBox[3];
+    left = m_boundingBox.x0;
+    bottom = m_boundingBox.y0;
+    right = m_boundingBox.x1;
+    top = m_boundingBox.y1;
 
     if (left > right) {
         left = 0;

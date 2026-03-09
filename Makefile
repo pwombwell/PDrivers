@@ -44,12 +44,13 @@ define DEFINE_MODULE
 $(1)_DIR := $$($(1)_NAME)
 $(2) ?= -I$$($(1)_CMHG_DIR) -I$$($(1)_DIR)
 $(3) ?=
+$(1)_EXCLUDE_SRCS ?=
 $(1)_CMHG_SPEC := $$($(1)_DIR)/PDriver.cmhg
 $(1)_CMHG_DIR := $(CMHG_BUILD_DIR)/$$($(1)_NAME)
 $(1)_CMHG_HDR := $$($(1)_CMHG_DIR)/cmhg.h
 $(1)_CMHG_ASM := $$($(1)_CMHG_DIR)/cmhg.s
 $(1)_CMHG_GEN_DEP := $$($(1)_CMHG_DIR)/cmunge.d
-$(1)_SRCS := $$(sort $$(SHARED_SRCS) $$(wildcard $$($(1)_DIR)/*.cpp))
+$(1)_SRCS := $$(sort $$(filter-out $$($(1)_EXCLUDE_SRCS),$$(SHARED_SRCS) $$(wildcard $$($(1)_DIR)/*.cpp)))
 $(1)_OBJS := $$(patsubst %.cpp,$(BUILD_DIR)/$(1)/%.o,$$($(1)_SRCS))
 $(1)_DEPS := $$($(1)_OBJS:.o=.d)
 $(1)_CMHG_OBJ := $(BUILD_DIR)/$(1)/$$($(1)_DIR)/cmhg.o
@@ -84,6 +85,9 @@ $$($(1)_MODULE): $$($(1)_CMHG_OBJ) $$($(1)_OBJS)
 	@mkdir -p "$$(@D)"
 	$(DRLINK) $(DRLINKFLAGS_COMMON) -o "$$@" $$^ $(MODULE_LDLIBS)
 endef
+
+dp_EXCLUDE_SRCS += Common/Ascii85.cpp
+capture_EXCLUDE_SRCS += Common/Ascii85.cpp
 
 $(eval $(call DEFINE_MODULE,pdf,CPPFLAGS_PDF,CFLAGS_PDF))
 $(eval $(call DEFINE_MODULE,ps,CPPFLAGS_PS,CFLAGS_PS))

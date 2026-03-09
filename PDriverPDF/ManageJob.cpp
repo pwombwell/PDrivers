@@ -208,12 +208,6 @@ _kernel_oserror *managejob_init(const char* title,
         return err;
     }
 
-    /* Initialise job bounding boxes. */
-    jobWS.jobboundingbox[0] = (int32_t)0x7FFFFFFF;
-    jobWS.jobboundingbox[1] = (int32_t)0x7FFFFFFF;
-    jobWS.jobboundingbox[2] = (int32_t)0x80000000u;
-    jobWS.jobboundingbox[3] = (int32_t)0x80000000u;
-
     return nullptr;
 }
 
