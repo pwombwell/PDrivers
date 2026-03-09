@@ -97,7 +97,7 @@ static _kernel_oserror *miscop_removepdumper(CoreWS& ws,
     CoreJobWS *job = ws.printjoblist;
     while (job) {
         JobWS *dp_job = (JobWS *)job;
-        if (dp_job->job_pdumper_number == pdumper_number) {
+        if (dp_job->config().pdumperNumber() == pdumper_number) {
             return LookupSingle(ws, ErrorBlock_PDumperInUse);
         }
         job = job->joblink;

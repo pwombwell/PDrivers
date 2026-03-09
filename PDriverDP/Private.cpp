@@ -71,12 +71,12 @@ static int32_t scale_value(int32_t value, int32_t scale) {
 }
 
 int32_t XScale(JobWS *job_ws, int32_t value) {
-    int32_t scaled = scale_value(value, (int32_t)job_ws->job_currentXscale);
+    int32_t scaled = scale_value(value, (int32_t)job_ws->output().currentXScale());
     return Divide(scaled, 180);
 }
 
 int32_t YScale(JobWS *job_ws, int32_t value) {
-    int32_t scaled = scale_value(value, (int32_t)job_ws->job_currentYscale);
+    int32_t scaled = scale_value(value, (int32_t)job_ws->output().currentYScale());
     return Divide(scaled, 180);
 }
 
@@ -159,7 +159,7 @@ _kernel_oserror *CallPDumperForJob(JobWS *job_ws,
         return err;
     }
 
-    PDumperRecord *pdumper = (PDumperRecord *)(uintptr_t)job_ws->job_pdumper_pointer;
+    PDumperRecord *pdumper = (PDumperRecord *)(uintptr_t)job_ws->config().pdumperPointer();
 
 #if Libra1
     if (call && pdumper) {
@@ -210,17 +210,17 @@ _kernel_oserror *CallPDumperForJob(JobWS *job_ws,
 // The original falls into pass_spriteop, which sets Passthrough_Sprite.
 Sprite::Selector myspriteop(JobWS *job_ws, Sprite::Id& name)
 {
-    return Sprite::Selector(job_ws->job_spritearea, name.name()); // all are currently strings.
+    return Sprite::Selector(job_ws->output().spriteArea(), name.name()); // all are currently strings.
 }
 
 // swap output to the sprite at the start of the job_currentbuffer sprite area
 _kernel_oserror *redirect_output(JobWS *job_ws, CoreWS& ws)
 {
     _kernel_oserror* err;
-    Sprite::Area* spriteArea = job_ws->job_spritearea;
+    Sprite::Area* spriteArea = job_ws->output().spriteArea();
 
     // need to get redirection params in sprite pointer form for recognition by main code
-    Sprite::Id* spriteId = job_ws->job_currentbuffer;
+    Sprite::Id* spriteId = job_ws->output().currentBuffer();
 
     if (spriteArea == nullptr) {
         // Get info about the system sprite area
@@ -244,9 +244,9 @@ _kernel_oserror *redirect_output(JobWS *job_ws, CoreWS& ws)
         
         // ...but first save the OS_SpriteOp regs (that I'm about to make) for interception code to spot.
         job_ws->core.jobspriteparams = OSSpriteOp::VDUContext(SpriteReason_SwitchOutputToSprite, resolved,
-                                                              job_ws->job_VDUsavearea);
+                                                              job_ws->output().vduSaveArea());
 
-        if ((err = OSSpriteOp::xswitchOutputToSprite(resolved, job_ws->job_VDUsavearea, job_ws->job_savedVDUstate)) != nullptr)
+        if ((err = OSSpriteOp::xswitchOutputToSprite(resolved, job_ws->output().vduSaveArea(), job_ws->output().savedVduState())) != nullptr)
             return err;
         
         // jobspriteparams contains the current VDUContext, for inteception to detect.
@@ -267,15 +267,15 @@ _kernel_oserror *restore_output_state(JobWS *job_ws, CoreWS& ws)
 {
     _kernel_oserror* err;
 
-    if (job_ws->job_savedVDUstate.isUnset())
+    if (job_ws->output().savedVduState().isUnset())
         return nullptr;
 
     {
         AutoPassthrough autoPT(ws, Passthrough_Sprite);
-        job_ws->job_savedVDUstate.restore();
+        job_ws->output().savedVduState().restore();
     }
 
-    job_ws->job_savedVDUstate.unset();
+    job_ws->output().savedVduState().unset();
 
     // we must invalidate ColourTrans's cache, as output bitmap is changing
     // (also done in PDriverDP.Private2: redirect_output)

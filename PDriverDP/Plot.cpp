@@ -14,7 +14,7 @@
 static const uint32_t joinstyles[2] = {0u, 0x10000u};
 
 static const uint8_t plot_clgstring[] = {
-    12, 25, 4, 0, 0, 0, 0, 25, (uint8_t)(5 + 96), 255, 127, 255, 127
+    12, 25, 4, 0, 0, 0, 0, 25, (5 + 96), 255, 127, 255, 127
 };
 
 static inline int32_t scale_coord(int32_t value) {
@@ -23,13 +23,13 @@ static inline int32_t scale_coord(int32_t value) {
 
 static inline int32_t *plot_path_words(JobWS *job_ws)
 {
-    return (int32_t *)(void *)job_ws->job_path;
+    return job_ws->plot().pathWords();
 }
 
 static const Draw::Matrix *plot_builddrawmatrix(JobWS *job_ws,
                                                 CoreJobWS *core_job_ws)
 {
-    int32_t *matrix = (int32_t *)(void *)job_ws->matrix.job_DrawMatrix;
+    int32_t *matrix = job_ws->plot().drawMatrixWords();
     matrix[0] = 0x10000;
     matrix[1] = 0;
     matrix[2] = 0;
@@ -48,10 +48,7 @@ static _kernel_oserror *plot_strokeit(const int32_t *path,
     flags |= (1u << 16);
 #endif
     const Draw::Matrix *matrix = plot_builddrawmatrix(job_ws, ws.currentws);
-    const uint32_t *dash = nullptr;
-    if (job_ws->job_dashstyle != 0u) {
-        dash = (const uint32_t *)(uintptr_t)job_ws->job_dashstyle;
-    }
+    const uint32_t *dash = job_ws->plot().dashStyle();
     return XDraw_Stroke(path, flags, matrix, 0, 512, joinstyles, dash);
 }
 
@@ -277,10 +274,10 @@ static _kernel_oserror *plot_generate_dot_dash(JobWS *job_ws,
         length = 64u;
     }
 
-    uint32_t *pattern_words = (uint32_t *)(void *)job_ws->job_dashpattern;
-    uint8_t *pattern_bytes = job_ws->job_dashpattern;
+    uint32_t *pattern_words = job_ws->plot().dashPatternWords();
+    uint8_t *pattern_bytes = job_ws->plot().dashPatternBytes();
 
-    job_ws->job_dashstyle = (uint32_t)(uintptr_t)pattern_words;
+    job_ws->plot().setDashStyle(pattern_words);
 
     pattern_bytes[0] = 6;
     r0 = 10;
@@ -678,7 +675,7 @@ _kernel_oserror *plot_dottedbothends(int32_t x2, int32_t y2,
     }
     const int32_t *path = plot_generate_line_path(job_ws, x2, y2, x1, y1);
     err = plot_strokeit(path, job_ws, ws);
-    job_ws->job_dashstyle = 0;
+    job_ws->plot().clearDashStyle();
     return err;
 }
 

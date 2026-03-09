@@ -54,11 +54,11 @@ _kernel_oserror *vdu5_char(int32_t handle,
     }
 
     int32_t x_scaled = XScale(job_ws, x << 8);
-    x_scaled -= (int32_t)job_ws->job_currentXoffset;
+    x_scaled -= (int32_t)job_ws->output().currentXOffset();
     int32_t x_pos = x_scaled >> 8;
 
     int32_t y_scaled = YScale(job_ws, y << 8);
-    y_scaled -= (int32_t)job_ws->job_currentYoffset;
+    y_scaled -= (int32_t)job_ws->output().currentYOffset();
     int32_t y_pos = y_scaled >> 8;
     y_pos -= (1 << bufferpix_l2size);
 

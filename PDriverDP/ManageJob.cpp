@@ -17,52 +17,55 @@
 
 #include "RLib/Error.h"
 
-#include <stddef.h>
-#include <string.h>
-
 #if Medusa
 void sprite_clear32Ktable(void);
 void sprite_free32Ktable(void);
 #endif
 
-static _kernel_oserror *set_printer_ignore(JobWS *job_ws)
+static _kernel_oserror* managejob_heapFail(const CoreWS& ws)
+{
+    return LookupSingle(*(CoreWS *)&ws, ErrorBlock_HeapFail_Alloc);
+}
+
+static _kernel_oserror *set_printer_ignore(JobWS& jobWS)
 {
     uint32_t r0 = 182;
     uint32_t r1 = 255;
     uint32_t r2 = 0;
     _kernel_oserror *err = XOS_Byte(&r0, &r1, &r2);
     if (!err) {
-        job_ws->job_saved_pignore = (uint8_t)r1;
+        jobWS.output().setSavedPrinterIgnore((uint8_t)r1);
     }
     return err;
 }
 
-static _kernel_oserror *restore_printer_ignore(JobWS *job_ws)
+static _kernel_oserror *restore_printer_ignore(const JobWS& jobWS)
 {
     uint32_t r0 = 182;
-    uint32_t r1 = job_ws->job_saved_pignore;
+    uint32_t r1 = jobWS.output().savedPrinterIgnore();
     uint32_t r2 = 0;
     return XOS_Byte(&r0, &r1, &r2);
 }
 
-static _kernel_oserror *losebuffersprite(JobWS *job_ws,
+static _kernel_oserror *losebuffersprite(JobWS& jobWS,
                                         CoreWS& ws,
                                         Sprite::Id& name)
 {
     AutoPassthrough autoPT(ws, Passthrough_Sprite);
 
-    Sprite::Selector selector(myspriteop(job_ws, name));
+    Sprite::Selector selector(myspriteop(&jobWS, name));
 
     return OSSpriteOp::xdeleteSprite(selector);
 }
 
-static _kernel_oserror *managejob_abortalt(JobWS *job_ws,
+static _kernel_oserror *managejob_abortalt(JobWS& jobWS,
                                           CoreWS& ws,
-                                          uint32_t fatality_flags) {
-    _kernel_oserror *first_err = restore_printer_ignore(job_ws);
-    _kernel_oserror *err = restore_output_state(job_ws, ws);
-    if (!first_err && err) {
-        first_err = err;
+                                          uint32_t fatalityFlags)
+{
+    _kernel_oserror *firstErr = restore_printer_ignore(jobWS);
+    _kernel_oserror *err = restore_output_state(&jobWS, ws);
+    if (!firstErr && err) {
+        firstErr = err;
     }
 
 #if Medusa
@@ -78,25 +81,25 @@ static _kernel_oserror *managejob_abortalt(JobWS *job_ws,
 #endif
 
     PDumperCall call = {0};
-    call.r0 = (uint32_t)(uintptr_t)&job_ws->job_pdumper_word;
-    call.r1 = job_ws->core.jobhandle;
-    call.r2 = job_ws->job_strip_type;
-    call.r3 = fatality_flags;
+    call.r0 = (uint32_t)(uintptr_t)&jobWS.config().pdumperWord();
+    call.r1 = jobWS.core.jobhandle;
+    call.r2 = jobWS.config().stripType();
+    call.r3 = fatalityFlags;
 #if Libra1
-    if (fatality_flags & (1u << 24)) {
-        call.r4 = (uint32_t)(uintptr_t)&job_ws->job_dump_depth;
+    if (fatalityFlags & (1u << 24)) {
+        call.r4 = (uint32_t)(uintptr_t)jobWS.config().configBytes();
     }
 #endif
-    err = CallPDumperForJob(job_ws, ws, PDumperReason_AbortJob, &call);
-    if (!first_err && err) {
-        first_err = err;
+    err = CallPDumperForJob(&jobWS, ws, PDumperReason_AbortJob, &call);
+    if (!firstErr && err) {
+        firstErr = err;
     }
 
 #if Libra1
     {
-        uint32_t fatality = fatality_flags & ~(1u << 24);
+        uint32_t fatality = fatalityFlags & ~(1u << 24);
         if (fatality == 2u) {
-            (void)XOS_Args(3, (int32_t)job_ws->core.jobhandle, 0);
+            (void)XOS_Args(3, (int32_t)jobWS.core.jobhandle, 0);
         }
     }
 #endif
@@ -104,89 +107,69 @@ static _kernel_oserror *managejob_abortalt(JobWS *job_ws,
     /* Delete buffer sprites. */
 #if MultiplePasses
     {
-        uint32_t passes = job_ws->job_no_passes;
-        if (job_ws->job_strip_type == 3) {
-            passes += 1u;
+        uint32_t passes = jobWS.config().noPasses();
+        if (jobWS.config().stripType() == 3) {
+            passes += 1;
         }
 
         while (passes > 0) {
-            (void)losebuffersprite(job_ws, ws, job_ws->job_linebuffer[passes-1]);
+            (void)losebuffersprite(jobWS, ws, jobWS.output().lineBuffer(passes - 1));
             passes--;
         }
     }
 #else
-    (void)losebuffersprite(job_ws, ws, job_ws->job_linebuffer);
+    (void)losebuffersprite(jobWS, ws, jobWS.output().lineBuffer(0));
 #endif
 
-    (void)losebuffersprite(job_ws, ws, job_ws->job_rotationbuffer);
+    (void)losebuffersprite(jobWS, ws, jobWS.output().rotationBuffer());
 
-    if (job_ws->job_VDUsavearea != nullptr) {
-        (void)rma_free(job_ws->job_VDUsavearea);
-        job_ws->job_VDUsavearea = nullptr;
+    if (jobWS.output().vduSaveArea() != nullptr) {
+        (void)rma_free(jobWS.output().vduSaveArea());
+        jobWS.output().vduSaveArea() = nullptr;
     }
 
-    if ((int32_t)job_ws->job_spritearea > 0) {
-        (void)rma_free((const void *)(uintptr_t)job_ws->job_spritearea);
-        job_ws->job_spritearea = 0;
+    if (jobWS.output().ownsSpriteAreaAllocation()) {
+        (void)rma_free((const void *)(uintptr_t)jobWS.output().spriteArea());
+        jobWS.output().spriteAreaRef() = nullptr;
     }
 
-    if (job_ws->job_sarea_change != 0) {
-        int32_t change = -(int32_t)job_ws->job_sarea_change;
+    if (jobWS.output().sAreaChange() != 0) {
+        int32_t change = -(int32_t)jobWS.output().sAreaChange();
         (void)XOS_ChangeDynamicArea(3, change);
-        job_ws->job_sarea_change = 0;
+        jobWS.output().sAreaChange() = 0;
     }
 
-    job_ws->job_spritearea = (Sprite::Area*)-1;
+    jobWS.output().markSpriteAreaUnavailable();
     (void)XColourTrans_InvalidateCache();
 
-    return first_err;
+    return firstErr;
 }
 
 _kernel_oserror *managejob_allocate(const CoreWS& ws,
-                                   int32_t handle,
-                                   CoreJobWS **job_ws_out) {
-    PDriverWS *dp_ws = (PDriverWS *)&ws;
+                                   CoreJobWS*& jobWS)
+{
+    PDriverWS *dpWS = (PDriverWS *)&ws;
 
-    if (dp_ws->printer_pdumper_pointer == 0) {
-        const char *cmd = (const char *)(uintptr_t)dp_ws->pending_pdumper_command;
+    if (dpWS->printer_pdumper_pointer == 0) {
+        const char *cmd = (const char *)(uintptr_t)dpWS->pending_pdumper_command;
         if (cmd && cmd[0] != '\0') {
-            _kernel_oserror *cli_err = XOS_CLI(cmd);
-            if (cli_err) {
-                return cli_err;
+            _kernel_oserror *cliErr = XOS_CLI(cmd);
+            if (cliErr) {
+                return cliErr;
             }
         }
-        if (dp_ws->printer_pdumper_pointer == 0) {
+        if (dpWS->printer_pdumper_pointer == 0) {
             return LookupSingle(*(CoreWS *)&ws,
                                 ErrorBlock_PDumperUndeclared);
         }
     }
 
-    void *block;
-    _kernel_oserror *err = rma_claim(sizeof(JobWS),
-                                     block);
-    if (err) {
-        return err;
-    }
+    JobWS *dpJobWS = new JobWS;
+    if (dpJobWS == nullptr)
+        return managejob_heapFail(ws);
 
-    JobWS *job_ws = (JobWS *)block;
-    if (job_ws_out) {
-        *job_ws_out = &job_ws->core;
-    }
-
-    size_t config_len = offsetof(JobWS, job_leftmargin) -
-                        offsetof(JobWS, job_dump_depth);
-    memcpy(&job_ws->job_dump_depth, &dp_ws->printer_dump_depth, config_len);
-
-    job_ws->job_pdumper_word = 0;
-
-    PDumperCall call = {0};
-    call.r0 = (uint32_t)(uintptr_t)&job_ws->job_pdumper_word;
-    call.r1 = (uint32_t)handle;
-    call.r2 = job_ws->job_strip_type;
-    err = CallPDumperForJob(job_ws, *(CoreWS *)&ws, PDumperReason_StartJob, &call);
-    if (err) {
-        return err;
-    }
+    dpJobWS->config().copyFrom(*dpWS);
+    jobWS = &dpJobWS->core;
 
 #if Medusa
     sprite_clear32Ktable();
@@ -200,120 +183,115 @@ _kernel_oserror* managejob_destroy(CoreJobWS* coreJobWS)
     if (coreJobWS == nullptr)
         return nullptr;
 
-    return rma_free(coreJobWS);
+    delete &toJobWS(*coreJobWS);
+    return nullptr;
 }
 
-_kernel_oserror *managejob_init(int32_t handle,
-                               const char *title,
-                               CoreJobWS *job_ws_base,
+_kernel_oserror *managejob_init(const char *title,
+                               CoreJobWS& coreJobWS,
                                CoreWS& ws)
 {
     (void)title;
-    (void)handle;
-    if (!job_ws_base) {
-        return nullptr;
-    }
+    JobWS& jobWS(toJobWS(coreJobWS));
 
-    JobWS *job_ws = (JobWS *)job_ws_base;
-
-    job_ws->job_VDUsavearea = 0;
-    job_ws->job_savedVDUstate.unset(); // no redirection yet
-    job_ws->job_currentrect = 0;
-    job_ws->job_dashstyle = 0;
-    job_ws->job_sarea_change = 0;
-    job_ws->job_htonealign = 0;
+    jobWS.output().vduSaveArea() = nullptr;
+    jobWS.output().savedVduState().unset(); // no redirection yet
+    jobWS.output().currentRect() = 0;
+    jobWS.plot().clearDashStyle();
+    jobWS.output().sAreaChange() = 0;
 
     (void)font_fontslost(ws);
 
-    job_ws->job_spritearea = (Sprite::Area*)-1;
+    jobWS.output().markSpriteAreaUnavailable();
 
-    int32_t halftone = Divide((int32_t)job_ws_base->info.pixelResX,
-                              (int32_t)job_ws_base->info.htoneResX);
+    int32_t halftone = Divide((int32_t)coreJobWS.info.pixelResX,
+                              (int32_t)coreJobWS.info.htoneResX);
     if (halftone >= 256) {
         return LookupSingle(ws, ErrorBlock_PrintBadHalftone);
     }
-    job_ws->job_halftoneX = (uint8_t)halftone;
+    jobWS.output().setHalftoneX((uint8_t)halftone);
 
-    halftone = Divide((int32_t)job_ws_base->info.pixelResY,
-                      (int32_t)job_ws_base->info.htoneResY);
+    halftone = Divide((int32_t)coreJobWS.info.pixelResY,
+                      (int32_t)coreJobWS.info.htoneResY);
     if (halftone >= 256) {
         return LookupSingle(ws, ErrorBlock_PrintBadHalftone);
     }
-    job_ws->job_halftoneY = (uint8_t)halftone;
+    jobWS.output().setHalftoneY((uint8_t)halftone);
 
-    return nullptr;
+    PDumperCall call = {0};
+    call.r0 = (uint32_t)(uintptr_t)&jobWS.config().pdumperWord();
+    call.r1 = (uint32_t)coreJobWS.jobhandle;
+    call.r2 = jobWS.config().stripType();
+
+    return CallPDumperForJob(&jobWS, ws, PDumperReason_StartJob, &call);
 }
 
-_kernel_oserror *managejob_finalise(int32_t handle,
-                                   CoreJobWS *job_ws_base,
+_kernel_oserror *managejob_finalise(CoreJobWS *coreJobWS,
                                    CoreWS& ws)
 {
-    (void)handle;
-    if (!job_ws_base) {
+    if (coreJobWS == nullptr) {
         return nullptr;
     }
-    JobWS *job_ws = (JobWS *)job_ws_base;
-    return managejob_abortalt(job_ws, ws, 1);
+    return managejob_abortalt(toJobWS(*coreJobWS), ws, 1);
 }
 
-_kernel_oserror *managejob_suspend(CoreJobWS *job_ws_base,
+_kernel_oserror *managejob_suspend(CoreJobWS *coreJobWS,
                                   CoreWS& ws)
 {
-    if (!job_ws_base) {
+    if (coreJobWS == nullptr) {
         return nullptr;
     }
-    JobWS *job_ws = (JobWS *)job_ws_base;
+    JobWS& jobWS(toJobWS(*coreJobWS));
 
-    _kernel_oserror *err = restore_printer_ignore(job_ws);
+    _kernel_oserror *err = restore_printer_ignore(jobWS);
     if (err) {
         (void)makepersistenterror(ws, err);
         return err;
     }
 
-    err = restore_output_state(job_ws, ws);
+    err = restore_output_state(&jobWS, ws);
     if (err) {
         (void)makepersistenterror(ws, err);
         return err;
     }
 
-    job_ws->job_savedVDUstate.unset();
+    jobWS.output().savedVduState().unset();
 
     return nullptr;
 }
 
-void managejob_resume(CoreJobWS *job_ws_base,
+void managejob_resume(CoreJobWS *coreJobWS,
                       CoreWS& ws)
 {
-    if (!job_ws_base) {
+    if (coreJobWS == nullptr) {
         return;
     }
-    JobWS *job_ws = (JobWS *)job_ws_base;
+    JobWS& jobWS(toJobWS(*coreJobWS));
 
-    if ((int32_t)job_ws->job_spritearea != -1) {
-        _kernel_oserror *err = redirect_output(job_ws, ws);
+    if (jobWS.output().hasSpriteAreaSelection()) {
+        _kernel_oserror *err = redirect_output(&jobWS, ws);
         if (err) {
             (void)makepersistenterror(ws, err);
             return;
         }
     }
 
-    _kernel_oserror *err = set_printer_ignore(job_ws);
+    _kernel_oserror *err = set_printer_ignore(jobWS);
     if (err) {
         (void)makepersistenterror(ws, err);
     }
 }
 
-_kernel_oserror *managejob_abort(CoreJobWS *job_ws_base,
+_kernel_oserror *managejob_abort(CoreJobWS *coreJobWS,
                                 CoreWS& ws)
 {
-    if (!job_ws_base) {
+    if (coreJobWS == nullptr) {
         return nullptr;
     }
-    JobWS *job_ws = (JobWS *)job_ws_base;
 
-    uint32_t fatality = 2u;
+    uint32_t fatality = 2;
 #if Libra1
     fatality |= (1u << 24);
 #endif
-    return managejob_abortalt(job_ws, ws, fatality);
+    return managejob_abortalt(toJobWS(*coreJobWS), ws, fatality);
 }

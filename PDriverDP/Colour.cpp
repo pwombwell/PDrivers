@@ -110,9 +110,9 @@ uint32_t colour_rgbto256colpixval(uint32_t bbGGRR00,
     JobWS *job_ws = (JobWS *)ws.currentws;
     PDumperCall call = {0};
     call.r0 = bbGGRR00;
-    call.r2 = job_ws->job_strip_type;
-    call.r3 = (uint32_t)(uintptr_t)&job_ws->job_pdumper_word;
-    call.r4 = *(uint32_t *)(uintptr_t)&job_ws->job_halftoneX;
+    call.r2 = job_ws->config().stripType();
+    call.r3 = (uint32_t)(uintptr_t)&job_ws->config().pdumperWord();
+    call.r4 = job_ws->output().halftoneWord();
 
     _kernel_oserror *err = CallPDumperForJob(job_ws, ws,
                                             PDumperReason_ColourSet,
@@ -128,7 +128,7 @@ uint8_t colour_rgbtopixval(CoreWS& ws,
     JobWS *job_ws = (JobWS *)ws.currentws;
 
 #if Libra1
-    if (job_ws->job_strip_type == 4 || job_ws->job_strip_type == 5) {
+    if (job_ws->config().stripType() == 4 || job_ws->config().stripType() == 5) {
         uint32_t r0 = bbGGRR00;
         uint32_t r1 = 21;
         uint32_t r2 = 0;
@@ -147,10 +147,10 @@ void colour_rgbtopixvalwide(CoreWS& ws,
     JobWS *job_ws = (JobWS *)ws.currentws;
 
 #if Libra1
-    if (job_ws->job_strip_type == 4 || job_ws->job_strip_type == 5) {
+    if (job_ws->config().stripType() == 4 || job_ws->config().stripType() == 5) {
         uint32_t mode_word = 0;
         uint32_t bytes = 0;
-        if (job_ws->job_strip_type == 4) {
+        if (job_ws->config().stripType() == 4) {
             mode_word = (SpriteType_New16bpp << 27);
             bytes = 2;
         } else {
@@ -190,7 +190,7 @@ _kernel_oserror *colour_setrealrgb(int32_t handle,
     JobWS *job_ws = (JobWS *)ws.currentws;
 
 #if Libra1
-    if (job_ws->job_strip_type == 4 || job_ws->job_strip_type == 5) {
+    if (job_ws->config().stripType() == 4 || job_ws->config().stripType() == 5) {
         uint32_t pixval = colour_rgbto256colpixval(bbGGRR00, ws);
         return XOS_SetColour(0, pixval);
     }
@@ -199,7 +199,7 @@ _kernel_oserror *colour_setrealrgb(int32_t handle,
     uint32_t pixval = colour_rgbto256colpixval(bbGGRR00, ws);
 
 #if NbppBufferOK
-    if (job_ws->job_output_bpp == 8) {
+    if (job_ws->config().outputBpp() == 8) {
         _kernel_oserror *err;
 #if Libra1
         if ((err = XOS_SetColour(0, pixval)) != nullptr)
@@ -233,7 +233,7 @@ _kernel_oserror *colour_setrealrgb(int32_t handle,
 
     const uint8_t *table = nullptr;
     uint32_t idx = 0;
-    if (job_ws->job_halftoneX == 4) {
+    if (job_ws->output().halftoneX() == 4) {
         table = fourbyfourECFbytes;
         idx = (pixval >> 8) & 0xFFu;
     } else {

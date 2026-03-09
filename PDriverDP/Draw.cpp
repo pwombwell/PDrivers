@@ -19,9 +19,9 @@ static int32_t compute_flatness(JobWS *job_ws,
     }
 
     int32_t flat = 512;
-    int32_t scale = job_ws->job_currentXscale;
-    if (job_ws->job_currentYscale > scale) {
-        scale = job_ws->job_currentYscale;
+    int32_t scale = (int32_t)job_ws->output().currentXScale();
+    if ((int32_t)job_ws->output().currentYScale() > scale) {
+        scale = (int32_t)job_ws->output().currentYScale();
     }
 
     int32_t scaled = 0;
@@ -36,7 +36,7 @@ static int32_t compute_flatness(JobWS *job_ws,
 static const Draw::Matrix *prepare_draw_matrix(CoreJobWS *core_job_ws,
                                                 JobWS *job_ws,
                                                 const Draw::Matrix *matrix) {
-    int32_t *draw_matrix = (int32_t *)(void *)job_ws->matrix.job_DrawMatrix;
+    int32_t *draw_matrix = job_ws->plot().drawMatrixWords();
     const int32_t *m = matrix
         ? (const int32_t *)(const void *)matrix
         : identity_matrix;
@@ -44,13 +44,13 @@ static const Draw::Matrix *prepare_draw_matrix(CoreJobWS *core_job_ws,
     int32_t tx = m[4];
     tx -= (core_job_ws->usersoffset[0] << 8);
     tx = XScale(job_ws, tx);
-    tx -= (int32_t)job_ws->job_currentXoffset;
+    tx -= (int32_t)job_ws->output().currentXOffset();
     draw_matrix[4] = tx;
 
     int32_t ty = m[5];
     ty -= (core_job_ws->usersoffset[1] << 8);
     ty = YScale(job_ws, ty);
-    ty -= (int32_t)job_ws->job_currentYoffset;
+    ty -= (int32_t)job_ws->output().currentYOffset();
     draw_matrix[5] = ty;
 
     draw_matrix[0] = XScale(job_ws, m[0]);
