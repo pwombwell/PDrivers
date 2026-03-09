@@ -26,4 +26,6 @@ struct IntRect {
     }
 
     bool isEmpty() const { return x1 <= x0 || y1 <= y0; }
+
+    void empty() { x0 = y0 = 0x7fffffff; x1 = y1 = 0x8000000; }
 };

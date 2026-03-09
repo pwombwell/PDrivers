@@ -7,6 +7,7 @@
 #include "Common/Ascii85.h"
 #include "Core/Job.h"
 #include "Common/Font.h"
+#include "PDriverPS/PsDocument.h"
 
 /* PDriverPS.JobWS -> C */
 
@@ -16,7 +17,8 @@ struct JobWS : public CoreJobWS
 {
 public:
     JobWS(SharedOutputBuffer& sharedOutput)
-        : m_sharedOutput(sharedOutput)
+        : m_document(false, false, false, false),
+          m_sharedOutput(sharedOutput)
     {
     }
 
@@ -31,10 +33,8 @@ public:
     const SharedOutputBuffer& sharedOutput() const { return m_sharedOutput; }
 
 public:
-    UserRectangle *currentrect;
-
-    /* Job level bounding box: left, bottom, right, top. */
-    int32_t jobboundingbox[4];
+    PsDocument& document() { return m_document; }
+    const PsDocument& document() const { return m_document; }
 
 #if PSCoordSpeedUps
     uint32_t realcolour;
@@ -77,26 +77,8 @@ public:
     int32_t coordscaleY;
 #endif
 
-    /* Declared fonts list head. */
-    DeclaredFontList declaredfonts;
-
-    /* Job flags. */
-    uint8_t jobusectrld;
-    uint8_t jobverbose;
-    uint8_t jobaccents;
-    uint8_t jobclipped;
-    uint8_t joblevel2;
-    uint8_t sendprologue;
-    uint8_t _pad_flags[2];
-
-    /* Source clipping offsets. */
-    int32_t sourceclip_x;
-    int32_t sourceclip_y;
-
-    /* Font handle -> PostScript name mapping. */
-    const char* fontmapping[256];
-
 private:
+    PsDocument          m_document;
     SharedOutputBuffer& m_sharedOutput;
 };
 

@@ -1,0 +1,110 @@
+#ifndef PDRIVERPS_PSDOCUMENT_H
+#define PDRIVERPS_PSDOCUMENT_H
+
+#include "Core/PDriver.h"
+
+#include "Common/Font.h"
+
+class UserRectangle;
+
+class PsFontCatalog
+{
+public:
+    PsFontCatalog();
+    _kernel_oserror* freeDynamicStorage();
+
+    DeclaredFontList& declaredFonts() { return m_declaredFonts; }
+    const DeclaredFontList& declaredFonts() const { return m_declaredFonts; }
+
+    DeclaredFont* firstDeclaredFont() const { return m_declaredFonts.head(); }
+    bool hasDeclaredFonts() const { return m_hasDeclaredFonts; }
+    bool hasDeclaredFontEntries() const { return m_declaredFonts.head() != nullptr; }
+    void resetDeclaredFonts()
+    {
+        m_hasDeclaredFonts = true;
+        m_declaredFonts.init();
+    }
+    void addDeclaredFont(DeclaredFont* node)
+    {
+        m_hasDeclaredFonts = true;
+        m_declaredFonts.addHead(node);
+    }
+
+    const char* mappedFont(FontHandle handle) const { return m_fontMapping[handle]; }
+    void setMappedFont(FontHandle handle, const char* psFontName) { m_fontMapping[handle] = psFontName; }
+    void clearMappedFont(FontHandle handle) { m_fontMapping[handle] = nullptr; }
+    void clearMappings();
+
+private:
+    DeclaredFontList m_declaredFonts;
+    const char*      m_fontMapping[256];
+    bool             m_hasDeclaredFonts;
+};
+
+class PsDocument
+{
+public:
+    PsDocument(bool useCtrlD,
+               bool verbose,
+               bool accents,
+               bool level2);
+
+    UserRectangle* currentRect() const { return m_currentRect; }
+    void setCurrentRect(UserRectangle* rect) { m_currentRect = rect; }
+    UserRectangle* takeCurrentRect();
+
+    void resetBoundingBox();
+    void includeBoundingBox(int32_t left, int32_t bottom, int32_t right, int32_t top);
+    void boundingBoxOrEmpty(int32_t& left, int32_t& bottom, int32_t& right, int32_t& top) const;
+
+    bool useCtrlD() const { return flagSet(Flag_UseCtrlD); }
+    bool verbose() const { return flagSet(Flag_Verbose); }
+    void setVerbose(bool verbose) { setFlag(Flag_Verbose, verbose); }
+    bool accents() const { return flagSet(Flag_Accents); }
+    bool level2() const { return flagSet(Flag_Level2); }
+
+    bool shouldSendPrologue() const { return flagSet(Flag_SendPrologue); }
+    void markPrologueSent() { setFlag(Flag_SendPrologue, false); }
+
+    bool clipped() const { return flagSet(Flag_Clipped); }
+    void setClipped(bool clipped) { setFlag(Flag_Clipped, clipped); }
+
+    int32_t sourceClipX() const { return m_sourceClipX; }
+    int32_t sourceClipY() const { return m_sourceClipY; }
+    void setSourceClip(int32_t x, int32_t y);
+    void clearSourceClip();
+
+    PsFontCatalog& fonts() { return m_fonts; }
+    const PsFontCatalog& fonts() const { return m_fonts; }
+
+private:
+    enum Flag {
+        Flag_UseCtrlD       = 1u<<0,
+        Flag_Verbose        = 1u<<1,
+        Flag_Accents        = 1u<<2,
+        Flag_Clipped        = 1u<<3,
+        Flag_Level2         = 1u<<4,
+        Flag_SendPrologue   = 1u<<5
+    };
+
+    bool flagSet(uint32_t flag) const { return (m_flags & flag) != 0; }
+    void setFlag(uint32_t flag, bool enabled) {
+        if (enabled)
+            m_flags |= flag;
+        else
+            m_flags &= ~flag;
+    }
+
+    UserRectangle* m_currentRect;
+
+    int32_t        m_jobBoundingBox[4];
+
+    PsFontCatalog  m_fonts;
+
+    uint32_t       m_flags;
+
+    int32_t        m_sourceClipX;
+    int32_t        m_sourceClipY;
+};
+
+#endif

@@ -73,21 +73,19 @@ public:
     uint32_t streamLength() const { return m_streamLength; }
 
     void beginStream();
-    void closeStream() { m_streamOpen = 0; }
+    void closeStream() { m_streamOpen = false; }
     void endStream();
     void noteOutputByte();
 
-    bool inPage() const { return m_inPage != 0; }
+    bool inPage() const { return m_inPage; }
 
 private:
     PdfPageObjectId     m_pageObject;
     PdfContentsObjectId m_contentsObject;
     PdfLengthObjectId   m_lengthObject;
     uint32_t            m_streamLength;
-    uint8_t  m_streamOpen;
-    uint8_t  m_inContent;
-    uint8_t  m_inPage;
-    uint8_t  m_padFlags;
+    bool                m_streamOpen;
+    bool                m_inPage;
 };
 
 class PdfResources

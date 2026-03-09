@@ -150,10 +150,8 @@ void PdfPage::init()
     m_contentsObject = PdfContentsObjectId();
     m_lengthObject = PdfLengthObjectId();
     m_streamLength = 0;
-    m_streamOpen = 0;
-    m_inContent = 0;
-    m_inPage = 0;
-    m_padFlags = 0;
+    m_streamOpen = false;
+    m_inPage = false;
 }
 
 void PdfPage::beginNewPage(PdfObjectTable& objectTable)
@@ -167,19 +165,19 @@ void PdfPage::beginNewPage(PdfObjectTable& objectTable)
 void PdfPage::beginStream()
 {
     m_streamLength = 0;
-    m_streamOpen = 1;
-    m_inPage = 1;
+    m_streamOpen = true;
+    m_inPage = true;
 }
 
 void PdfPage::endStream()
 {
-    m_streamOpen = 0;
-    m_inPage = 0;
+    m_streamOpen = false;
+    m_inPage = false;
 }
 
 void PdfPage::noteOutputByte()
 {
-    if (m_streamOpen != 0)
+    if (m_streamOpen)
         m_streamLength += 1;
 }
 

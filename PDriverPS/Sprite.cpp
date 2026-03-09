@@ -104,7 +104,7 @@ _kernel_oserror *sprite_output32bpp(const Sprite::Selector& spriteSel,
     // doesn't do anything much, so fine to always construct.
     Ascii85 ascii85(jobWS);
 
-    if (jobWS.joblevel2 != 0u) {
+    if (jobWS.document().level2()) {
         // Flush BPUT so ASCII85 can reuse its buffers.
         if ((err = ascii85.begin()) != nullptr)
             return err;
@@ -130,7 +130,7 @@ _kernel_oserror *sprite_output32bpp(const Sprite::Selector& spriteSel,
     if (mask)
         mask_row_bytes = ((spriteInfo.width() + 31u) >> 5) * 4u;
 
-    uint32_t row_index = hdr->height() - 1u - (uint32_t)jobWS.sourceclip_y;
+    uint32_t row_index = hdr->height() - 1u - (uint32_t)jobWS.document().sourceClipY();
     image += row_index * image_row_bytes;
     if (mask) {
         mask += row_index * mask_row_bytes;
@@ -151,7 +151,7 @@ _kernel_oserror *sprite_output32bpp(const Sprite::Selector& spriteSel,
             return err;
         }
 
-        uint32_t pixel_index = (uint32_t)jobWS.sourceclip_x;
+        uint32_t pixel_index = (uint32_t)jobWS.document().sourceClipX();
         const uint8_t *img_ptr = image + (pixel_index << 2);
         const uint8_t *mask_ptr = mask;
         uint32_t mask_word = 0;
@@ -188,7 +188,7 @@ _kernel_oserror *sprite_output32bpp(const Sprite::Selector& spriteSel,
                 pixel |= sprite_ror(lr, 24u);
             }
 
-            if (jobWS.joblevel2 != 0u) {
+            if (jobWS.document().level2()) {
                 if ((err = ascii85.output(uint8_t(pixel & 0xFFu))) != nullptr)
                     return err;
                 if ((err = ascii85.output(uint8_t((pixel >> 8) & 0xFFu))) != nullptr)
@@ -210,7 +210,7 @@ _kernel_oserror *sprite_output32bpp(const Sprite::Selector& spriteSel,
                 mask_ptr += 4;
             }
 
-            if (jobWS.joblevel2 == 0u && (pixel_index & 31u) == 0u) {
+            if (!jobWS.document().level2() && (pixel_index & 31u) == 0u) {
                 err = output_character('\n', psWS);
                 if (err) {
                     return err;
@@ -224,7 +224,7 @@ _kernel_oserror *sprite_output32bpp(const Sprite::Selector& spriteSel,
         }
     }
 
-    if (jobWS.joblevel2 != 0u) {
+    if (jobWS.document().level2()) {
         return ascii85.end();
     }
     return output_character('\n', psWS);
@@ -249,7 +249,7 @@ _kernel_oserror *sprite_output16bpp(const Sprite::Selector& spriteSel,
     // doesn't do anything much, so fine to always construct.
     Ascii85 ascii85(jobWS);
 
-    if (jobWS.joblevel2 != 0u) {
+    if (jobWS.document().level2()) {
         // Flush BPUT so ASCII85 can reuse its buffers.
         if ((err = ascii85.begin()) != nullptr)
             return err;
@@ -292,7 +292,7 @@ _kernel_oserror *sprite_output16bpp(const Sprite::Selector& spriteSel,
     if (mask)
         mask_row_bytes = ((spriteInfo.width() + 31u) >> 5) * 4u;
 
-    uint32_t row_index = hdr->height() - 1u - (uint32_t)jobWS.sourceclip_y;
+    uint32_t row_index = hdr->height() - 1u - (uint32_t)jobWS.document().sourceClipY();
     image += row_index * image_row_bytes;
     if (mask) {
         mask += row_index * mask_row_bytes;
@@ -313,7 +313,7 @@ _kernel_oserror *sprite_output16bpp(const Sprite::Selector& spriteSel,
             return err;
         }
 
-        uint32_t pixel_index = (uint32_t)jobWS.sourceclip_x;
+        uint32_t pixel_index = (uint32_t)jobWS.document().sourceClipX();
         const uint8_t *img_ptr = image + (pixel_index << 1);
         img_ptr = (const uint8_t *)((uintptr_t)img_ptr & ~3u);
         uint32_t pixel_word = *(const uint32_t *)img_ptr;
@@ -347,7 +347,7 @@ _kernel_oserror *sprite_output16bpp(const Sprite::Selector& spriteSel,
 
             uint32_t pixel = map_fn(packed_pixel, rgb);
 
-            if (jobWS.joblevel2 != 0u) {
+            if (jobWS.document().level2()) {
                 if ((err = ascii85.output(uint8_t(pixel & 0xFFu))) != nullptr)
                     return err;
                 if ((err = ascii85.output(uint8_t((pixel >> 8) & 0xFFu))) != nullptr)
@@ -376,7 +376,7 @@ _kernel_oserror *sprite_output16bpp(const Sprite::Selector& spriteSel,
                 mask_ptr += 4;
             }
 
-            if (jobWS.joblevel2 == 0u && (pixel_index & 31u) == 0u) {
+            if (!jobWS.document().level2() && (pixel_index & 31u) == 0u) {
                 err = output_character('\n', psWS);
                 if (err) {
                     return err;
@@ -390,7 +390,7 @@ _kernel_oserror *sprite_output16bpp(const Sprite::Selector& spriteSel,
         }
     }
 
-    if (jobWS.joblevel2 != 0u) {
+    if (jobWS.document().level2()) {
         return ascii85.end();
     }
     return output_character('\n', psWS);
@@ -706,7 +706,7 @@ static _kernel_oserror *sprite_outputbyte(uint32_t value,
                                          JobWS& jobWS,
                                          PDriverWS& psWS)
 {
-    if (jobWS.joblevel2 != 0u) {
+    if (jobWS.document().level2()) {
         return sprite_outputbyte_L2(value, ascii85, psWS);
     }
 
@@ -786,7 +786,7 @@ static _kernel_oserror *sprite_endoutput(Ascii85& ascii85,
                                         PDriverWS& psWS)
 {
     _kernel_oserror *err;
-    if (jobWS.joblevel2 != 0u) {
+    if (jobWS.document().level2()) {
         err = sprite_outputbyte(0x100u, ascii85, jobWS, psWS);
         if (err) {
             return err;
@@ -852,7 +852,7 @@ static _kernel_oserror *sprite_putchunk_allatonce(const uint8_t *data_base,
     Ascii85 ascii85(jobWS);
 
 #if PSSprRLEncode
-    if (jobWS.joblevel2 != 0u) {
+    if (jobWS.document().level2()) {
         // Flush bput before any ascii85.
         if ((err = ascii85.begin()) != nullptr)
             return err;
@@ -1047,7 +1047,7 @@ static _kernel_oserror *sprite_putplane(const uint8_t *data_base,
     Ascii85 ascii85(jobWS);
 
 #if PSSprRLEncode
-    if (jobWS.joblevel2 != 0u) {
+    if (jobWS.document().level2()) {
         // Flush bput buffers before ASCII85 encoding.
         if ((err = ascii85.begin()) != nullptr)
             return err;
@@ -1161,8 +1161,8 @@ static _kernel_oserror *sprite_putchunk(const Sprite::Selector& sprite,
     int32_t left = right_edge - width_pixels;
     int32_t bottom = top_edge - height_pixels;
 
-    int32_t x = -left - jobWS.sourceclip_x;
-    int32_t y = -bottom - jobWS.sourceclip_y;
+    int32_t x = -left - jobWS.document().sourceClipX();
+    int32_t y = -bottom - jobWS.document().sourceClipY();
 
     _kernel_oserror *err;
 
@@ -1494,8 +1494,8 @@ static _kernel_oserror *sprite_maskchunk(const Sprite::Selector& sprite,
         return output_grestore(jobWS, psWS);
     }
 
-    int32_t plot_x = -left - jobWS.sourceclip_x;
-    int32_t plot_y = -bottom - jobWS.sourceclip_y;
+    int32_t plot_x = -left - jobWS.document().sourceClipX();
+    int32_t plot_y = -bottom - jobWS.document().sourceClipY();
 
     uint32_t xEigF, yEigF;
     if ((err = OS::xreadModeVariable(spriteMode, OS::ModeVar_XEigFactor, xEigF)) != nullptr)
@@ -1720,7 +1720,7 @@ sprite_maskchunk_restore:
     Ascii85 ascii85(jobWS);
 
 #if PSSprRLEncode
-    if (jobWS.joblevel2 != 0u) {
+    if (jobWS.document().level2()) {
         // Flush bput buffers before ASCII85 encoding.
         if ((err = ascii85.begin()) != nullptr)
             return err;
@@ -1898,8 +1898,7 @@ _kernel_oserror *sprite_put(const Sprite::Selector& sprite,
     ColourTransBlock32K colourTrans32K(psWS.m_colourTransAnchor);
 #endif
 
-    jobWS.sourceclip_x = 0;
-    jobWS.sourceclip_y = 0;
+    jobWS.document().clearSourceClip();
 
     AutoPassthrough autoPT(ws, Passthrough_Sprite);
 
@@ -2032,8 +2031,7 @@ _kernel_oserror *sprite_mask(const Sprite::Selector& sprite,
 
     Sprite::Info spriteInfo;
 
-    jobWS.sourceclip_x = 0;
-    jobWS.sourceclip_y = 0;
+    jobWS.document().clearSourceClip();
 
     AutoPassthrough autoPT(ws, Passthrough_Sprite);
 

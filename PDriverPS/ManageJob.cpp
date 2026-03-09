@@ -186,40 +186,20 @@ _kernel_oserror *managejob_init(const char *title,
     }
 #endif
 
-    /* Record whether this job requires a CTRL-D at its end. */
-    if (coreJobWS.illustrationjob == 0) {
-        ps_job_ws->jobusectrld = 0xFF;
-    } else {
-        ps_job_ws->jobusectrld = 0;
-    }
-
-    /* Record the prologue verbosity. */
-    ps_job_ws->jobverbose = psWS.globalverbose;
-
-    /* Record whether accent generation is needed. */
-    ps_job_ws->jobaccents = psWS.globalaccents;
-
-    /* Record whether Level 2. */
-    ps_job_ws->joblevel2 = psWS.globallevel2;
+    ps_job_ws->document() = PsDocument(coreJobWS.illustrationjob == 0,
+                                       psWS.globalverbose != 0,
+                                       psWS.globalaccents != 0,
+                                       psWS.globallevel2 != 0);
 
     /* Current colour is unknown. */
     ps_job_ws->currentcolptr = (uint32_t)(uintptr_t)&ps_job_ws->currentcols[0];
     ps_job_ws->currentcols[0] = 0xFFFFFFFFu;
-
-    /* Initialise the list of declared fonts to "no list". */
-    ps_job_ws->declaredfonts.init();
-
-    /* Initialise the flag that says we should send a prologue out to TRUE. */
-    ps_job_ws->sendprologue = 0xFFu;
 
 #if PSTextSpeedUps
     /* Current font is unknown. */
     ps_job_ws->currentfontptr = &ps_job_ws->currentfonts[0];
     ps_job_ws->currentfonts[0] = 0xFFFFFFFFu;
 #endif
-
-    /* Zero the font mapping table. */
-    memset(ps_job_ws->fontmapping, 0, sizeof(ps_job_ws->fontmapping));
 
     /* Initialise bput and ASCII85 workspaces. */
     ps_job_ws->sharedOutput().reset();
@@ -351,12 +331,6 @@ _kernel_oserror *managejob_init(const char *title,
         return err;
     }
 
-    /* Initialise job bounding boxes. */
-    ps_job_ws->jobboundingbox[0] = (int32_t)0x7FFFFFFF;
-    ps_job_ws->jobboundingbox[1] = (int32_t)0x7FFFFFFF;
-    ps_job_ws->jobboundingbox[2] = (int32_t)0x80000000u;
-    ps_job_ws->jobboundingbox[3] = (int32_t)0x80000000u;
-
     return nullptr;
 }
 
@@ -368,6 +342,7 @@ _kernel_oserror *managejob_finalise(CoreJobWS *job_ws,
     }
     JobWS *ps_job_ws = (JobWS *)job_ws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
+    PsDocument& document(ps_job_ws->document());
     _kernel_oserror *err;
 
 #if PSDebugManageJ
@@ -402,17 +377,11 @@ _kernel_oserror *managejob_finalise(CoreJobWS *job_ws,
     }
 
     /* Give the resulting bounding box (or null if nothing printed). */
-    int32_t left = ps_job_ws->jobboundingbox[0];
-    int32_t bottom = ps_job_ws->jobboundingbox[1];
-    int32_t right = ps_job_ws->jobboundingbox[2];
-    int32_t top = ps_job_ws->jobboundingbox[3];
-
-    if (left > right) {
-        left = 0;
-        bottom = 0;
-        right = 0;
-        top = 0;
-    }
+    int32_t left;
+    int32_t bottom;
+    int32_t right;
+    int32_t top;
+    document.boundingBoxOrEmpty(left, bottom, right, top);
 
     err = output_immstring("%%BoundingBox: ", psWS);
     if (err) {
@@ -436,7 +405,7 @@ _kernel_oserror *managejob_finalise(CoreJobWS *job_ws,
     }
 
     /* Output the DocumentFonts stuff (if not verbose). */
-    if (ps_job_ws->declaredfonts.head() != nullptr) {
+    if (document.fonts().hasDeclaredFontEntries()) {
         err = managejob_outputfontcomment(0, psWS);
         if (err) {
             return err;
@@ -453,7 +422,7 @@ _kernel_oserror *managejob_finalise(CoreJobWS *job_ws,
     }
 
     /* And terminate with a CTRL-D if required. */
-    if (ps_job_ws->jobusectrld != 0) {
+    if (document.useCtrlD()) {
         err = (output_character)(4, psWS);
         if (err) {
             return err;
@@ -461,7 +430,7 @@ _kernel_oserror *managejob_finalise(CoreJobWS *job_ws,
     }
 
     /* Now free the list of declared fonts. */
-    err = ps_job_ws->declaredfonts.empty();
+    err = document.fonts().freeDynamicStorage();
     if (err)
         return err;
 

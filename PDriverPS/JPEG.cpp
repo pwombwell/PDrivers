@@ -272,7 +272,7 @@ static _kernel_oserror *jpeg_do_output(const uint8_t *jpeg,
 {
     _kernel_oserror *err = nullptr;
 
-    if (jobWS.joblevel2 != 0) {
+    if (jobWS.document().level2()) {
         err = jpeg_do_outputL2(jpeg, length, width, height, flags, psWS);
         if (err) {
             return err;
@@ -438,8 +438,7 @@ _kernel_oserror *jpeg_plottransformed(const uint8_t *jpeg,
         type_flags |= 2u;
     }
 
-    ps_job_ws->sourceclip_x = 0;
-    ps_job_ws->sourceclip_y = 0;
+    ps_job_ws->document().clearSourceClip();
 
 #if PSCoordSpeedUps
     err = ensure_OScoords(*ps_job_ws, psWS);

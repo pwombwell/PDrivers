@@ -102,14 +102,14 @@ static _kernel_oserror *transsprite_outputscaling(Sprite::ModeWord spriteMode,
     if (log2bpc_out)
         *log2bpc_out = log2bpc;
 
-    if (jobWS.sourceclip_x != 0 || jobWS.sourceclip_y != 0) {
-        if ((err = output_numberspace(jobWS.sourceclip_x, psWS)) != nullptr)
+    if (jobWS.document().sourceClipX() != 0 || jobWS.document().sourceClipY() != 0) {
+        if ((err = output_numberspace(jobWS.document().sourceClipX(), psWS)) != nullptr)
             return err;
         if ((err = output_numberspace((int32_t)bits_per_pixel, psWS)) != nullptr)
             return err;
         if ((err = output_immstring("mul ", psWS)) != nullptr)
             return err;
-        if ((err = output_numberspace(jobWS.sourceclip_y, psWS)) != nullptr)
+        if ((err = output_numberspace(jobWS.document().sourceClipY(), psWS)) != nullptr)
             return err;
         if ((err = output_immstring("T\n", psWS)) != nullptr)
             return err;
@@ -130,6 +130,7 @@ static _kernel_oserror *transsprite_plot(uint32_t reason,
     CoreJobWS *core_job_ws = ws.currentws;
     JobWS *ps_job_ws = (JobWS *)ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
+    PsDocument& document(ps_job_ws->document());
     _kernel_oserror *err = nullptr;
     bool gsave_active = false;
     const Sprite::Palette palette;
@@ -181,12 +182,10 @@ static _kernel_oserror *transsprite_plot(uint32_t reason,
         srcHeight = srcy1 - srcy0;
         if (srcHeight < 0) srcy0 = srcy1 + 1;
 
-        ps_job_ws->sourceclip_x = srcx0;
-        ps_job_ws->sourceclip_y = srcy0;
+        document.setSourceClip(srcx0, srcy0);
     } else {
         srcHeight = -srcHeight;
-        ps_job_ws->sourceclip_x = 0;
-        ps_job_ws->sourceclip_y = 0;
+        document.clearSourceClip();
     }
 
 #if PSCoordSpeedUps

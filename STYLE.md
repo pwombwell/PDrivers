@@ -87,7 +87,7 @@ Example:
     PDFDocument::FontRecord* m_fontRecord;```
 
 ## C++ new/delete
-- Norcroft is a pre-C++98 compiler. There are no exceptions (or namespaces). However, we can use new/delete for simple objects. Callers to new must check for failure (nullptr) and return a suitable _kernel_oserror* to their caller. This means constructors must not allocate memory.
+- Norcroft is a pre-C++98 compiler. There are no exceptions (or namespaces). However, we can use new/delete for simple objects. Callers to ne() must check for failure (nullptr) and return a suitable _kernel_oserror* to their caller. This means constructors must not allocate memory.
 - Prefer constructors to initialise members, and if that succeeds, a call to a `bool init()` method that does anything more complex (like allocate memory that that object may require). However, sometimes it's cleaner to do a simple allocation in the constructor, and use `init()` to check.
 
 Examples:

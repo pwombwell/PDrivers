@@ -108,6 +108,8 @@ static _kernel_oserror *pagebox_generateprologue_newstyle(CoreWS& ws)
 {
     JobWS *ps_job_ws = (JobWS *)ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
+    PsDocument& document(ps_job_ws->document());
+    PsFontCatalog& fonts(document.fonts());
 
 #if PSDebugPageBox
     _kernel_oserror *err = output_immstring("XXXX Entered pagebox_generateprologue_newstyle\n", psWS);
@@ -116,14 +118,14 @@ static _kernel_oserror *pagebox_generateprologue_newstyle(CoreWS& ws)
     }
 #endif
 
-    ps_job_ws->jobverbose = 0;
+    document.setVerbose(false);
 
     _kernel_oserror *err = pagebox_insertfile(prologue2_filename, ws);
     if (err) {
         return err;
     }
 
-    DeclaredFont *node = ps_job_ws->declaredfonts.head();
+    DeclaredFont *node = fonts.firstDeclaredFont();
     if (node != nullptr) {
         err = output_character('\n', psWS);
         if (err) {
@@ -140,7 +142,7 @@ static _kernel_oserror *pagebox_generateprologue_newstyle(CoreWS& ws)
         const char *name = (const char *)node->chars();
 
         uint32_t flags = 0;
-        if (ps_job_ws->jobaccents != 0) {
+        if (document.accents()) {
             flags = 16u;
         }
         flags |= 1u | 4u;
@@ -154,10 +156,10 @@ static _kernel_oserror *pagebox_generateprologue_newstyle(CoreWS& ws)
 
         (void)XMakePSFont_MakeFont(psWS.currenthandle, name, 0, 0, flags);
 
-        node = node->next;
+        node = node->m_next;
     }
 
-    if (ps_job_ws->declaredfonts.head() != nullptr) {
+    if (fonts.hasDeclaredFontEntries()) {
         err = output_immstring("end end\n", psWS);
         if (err) {
             return err;
@@ -175,6 +177,7 @@ _kernel_oserror *pagebox_setup(int32_t copies,
     CoreJobWS *core_job_ws = ws.currentws;
     JobWS *ps_job_ws = (JobWS *)ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
+    PsDocument& document(ps_job_ws->document());
     (void)copies;
     (void)page_sequence;
 
@@ -187,15 +190,15 @@ _kernel_oserror *pagebox_setup(int32_t copies,
     }
 #endif
 
-    if (ps_job_ws->sendprologue == 0xFFu) {
-        ps_job_ws->sendprologue = 0;
+    if (document.shouldSendPrologue()) {
+        document.markPrologueSent();
         _kernel_oserror *err = pagebox_generateprologue(ws);
         if (err) {
             return err;
         }
     }
 
-    ps_job_ws->currentrect = core_job_ws->rectlist.head();
+    document.setCurrentRect(core_job_ws->rectlist.head());
 
     int32_t left = 0x7FFFFFFF;
     int32_t bottom = 0x7FFFFFFF;
@@ -214,18 +217,7 @@ _kernel_oserror *pagebox_setup(int32_t copies,
         rect = rect->next();
     }
 
-    if (ps_job_ws->jobboundingbox[0] > left) {
-        ps_job_ws->jobboundingbox[0] = left;
-    }
-    if (ps_job_ws->jobboundingbox[1] > bottom) {
-        ps_job_ws->jobboundingbox[1] = bottom;
-    }
-    if (ps_job_ws->jobboundingbox[2] < right) {
-        ps_job_ws->jobboundingbox[2] = right;
-    }
-    if (ps_job_ws->jobboundingbox[3] < top) {
-        ps_job_ws->jobboundingbox[3] = top;
-    }
+    document.includeBoundingBox(left, bottom, right, top);
 
     _kernel_oserror *err = output_immstring("%%Page: ", psWS);
     if (err) {
@@ -346,6 +338,7 @@ _kernel_oserror *pagebox_nextbox(int32_t copies_in,
     CoreJobWS *core_job_ws = ws.currentws;
     JobWS *ps_job_ws = (JobWS *)ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
+    PsDocument& document(ps_job_ws->document());
 #if PSDebugPageBox
     _kernel_oserror *err = output_immstring("% pagebox_nextbox\n", psWS);
     if (err) {
@@ -353,10 +346,7 @@ _kernel_oserror *pagebox_nextbox(int32_t copies_in,
     }
 #endif
 
-    UserRectangle *rect = ps_job_ws->currentrect;
-    if (rect != nullptr) {
-        ps_job_ws->currentrect = rect->next();
-    }
+    UserRectangle *rect = document.takeCurrentRect();
 
     UserRectangle *rectlist = core_job_ws->rectlist.head();
 
@@ -459,7 +449,7 @@ _kernel_oserror *pagebox_nextbox(int32_t copies_in,
         return err;
     }
 
-    ps_job_ws->jobclipped = 0;
+    document.setClipped(false);
 
     if (copies_out) {
         *copies_out = copies_in;
@@ -487,6 +477,7 @@ _kernel_oserror *pagebox_setmaxbox(CoreWS& ws)
 {
     JobWS *ps_job_ws = (JobWS *)ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
+    PsDocument& document(ps_job_ws->document());
 #if PSDebugPageBox
     _kernel_oserror *err = output_immstring("% pagebox_setmaxbox\n", psWS);
     if (err) {
@@ -501,12 +492,12 @@ _kernel_oserror *pagebox_setmaxbox(CoreWS& ws)
     }
 #endif
 
-    if (ps_job_ws->jobclipped != 0) {
+    if (document.clipped()) {
         _kernel_oserror *err = output_grestore(*ps_job_ws, psWS);
         if (err) {
             return err;
         }
-        ps_job_ws->jobclipped = 0;
+        document.setClipped(false);
     }
 
     return nullptr;
@@ -545,6 +536,7 @@ _kernel_oserror *pagebox_setnewbox(int32_t left,
 {
     JobWS *ps_job_ws = (JobWS *)ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
+    PsDocument& document(ps_job_ws->document());
 #if PSDebugPageBox
     _kernel_oserror *err = output_immstring("% pagebox_setnewbox\n", psWS);
     if (err) {
@@ -560,7 +552,7 @@ _kernel_oserror *pagebox_setnewbox(int32_t left,
     if (err) {
         return err;
     }
-    ps_job_ws->jobclipped = 1;
+    document.setClipped(true);
 
     err = output_coordpair(left, bottom, psWS);
     if (err) {
@@ -578,6 +570,8 @@ _kernel_oserror *pagebox_generateprologue(CoreWS& ws)
     CoreJobWS *core_job_ws = ws.currentws;
     JobWS *ps_job_ws = (JobWS *)ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
+    PsDocument& document(ps_job_ws->document());
+    PsFontCatalog& fonts(document.fonts());
     _kernel_oserror *err = output_immstring("%%BeginProlog\n", psWS);
     if (err) {
         return err;
@@ -590,7 +584,7 @@ _kernel_oserror *pagebox_generateprologue(CoreWS& ws)
         }
     }
 
-    if ((intptr_t)ps_job_ws->declaredfonts.head() >= 0) {
+    if (fonts.hasDeclaredFonts()) {
         /* New style. */
         err = pagebox_generateprologue_newstyle(ws);
         if (err) {
@@ -598,7 +592,7 @@ _kernel_oserror *pagebox_generateprologue(CoreWS& ws)
         }
     } else {
         /* Old style application. */
-        if (ps_job_ws->jobverbose != 0) {
+        if (document.verbose()) {
             err = pagebox_insertfile(prologue_filename, ws);
             if (err) {
                 return err;
@@ -617,7 +611,7 @@ _kernel_oserror *pagebox_generateprologue(CoreWS& ws)
 
             char buffer[48];
             int32_t list_context = 0;
-            ps_job_ws->declaredfonts.init();
+            fonts.resetDeclaredFonts();
 
             for (;;) {
                 int32_t context = list_context;

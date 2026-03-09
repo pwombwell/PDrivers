@@ -267,6 +267,7 @@ _kernel_oserror *font_declare(const char *name,
 {
     JobWS& jobWS = (JobWS&)ws.currentws;
     PDriverWS& psWS = (PDriverWS&)ws;
+    PsFontCatalog& fonts(jobWS.document().fonts());
 
 #if BeingDeveloped
     int32_t len = -1;
@@ -277,8 +278,8 @@ _kernel_oserror *font_declare(const char *name,
 #endif
 
     if (name == nullptr) {
-        if (jobWS.declaredfonts.head() == nullptr) {
-            jobWS.declaredfonts.init();
+        if (!fonts.hasDeclaredFonts()) {
+            fonts.resetDeclaredFonts();
         }
 #if PSDebugFont
         _kernel_oserror *err = output_immstring("% End of declared fonts\n", psWS);
@@ -338,7 +339,7 @@ _kernel_oserror *font_declare(const char *name,
 #endif
 
     DeclaredFont *node = (DeclaredFont *)block;
-    jobWS.declaredfonts.addHead(node);
+    fonts.addDeclaredFont(node);
     return nullptr;
 }
 
@@ -354,7 +355,7 @@ _kernel_oserror *font_losefont(FontHandle handle,
     }
 
     invalidate_fontstack(handle, jobWS, psWS);
-    jobWS.fontmapping[handle] = 0;
+    jobWS.document().fonts().clearMappedFont(handle);
     return nullptr;
 }
 
@@ -364,8 +365,8 @@ void font_fontslost(CoreWS& ws)
     PDriverWS& psWS = (PDriverWS&)ws;
     for (int32_t idx = 255; idx >= 0; --idx) {
         invalidate_fontstack((uint32_t)idx, jobWS, psWS);
-        jobWS.fontmapping[idx] = 0;
     }
+    jobWS.document().fonts().clearMappings();
 }
 
 /* The string initialisation routine. */
@@ -518,6 +519,7 @@ _kernel_oserror *font_paintchunk(const uint8_t *chunk,
 {
     JobWS& jobWS = (JobWS&)ws.currentws;
     PDriverWS& psWS = (PDriverWS&)ws;
+    PsFontCatalog& fonts(jobWS.document().fonts());
     _kernel_oserror *err = nullptr;
 #if PSDebugFont
     err = output_immstring("% font_paintchunk\n", psWS);
@@ -576,7 +578,7 @@ _kernel_oserror *font_paintchunk(const uint8_t *chunk,
         const char *font_name = (const char *)psWS.expansionbuffer;
         const char *ps_font_name = nullptr;
 
-        const char *mapped = jobWS.fontmapping[font_handle];
+        const char *mapped = fonts.mappedFont(font_handle);
         if (mapped != 0) {
             ps_font_name = mapped;
 #if PSDebugFont
@@ -586,7 +588,7 @@ _kernel_oserror *font_paintchunk(const uint8_t *chunk,
             (void)output_immstring(ps_font_name, psWS);
             (void)output_character('\n', psWS);
 #endif
-        } else if (jobWS.jobverbose != 0) {
+        } else if (jobWS.document().verbose()) {
             const char *name_ptr = font_name;
             if (font_locatename(&name_ptr) != 0) {
                 ps_font_name = defaultfont;
@@ -639,7 +641,7 @@ _kernel_oserror *font_paintchunk(const uint8_t *chunk,
 
             ps_font_name = (match != nullptr) ? match : defaultfont;
 
-            jobWS.fontmapping[font_handle] = ps_font_name;
+            fonts.setMappedFont(font_handle, ps_font_name);
 #if PSDebugFont
             (void)output_immstring("% Mapping font handle ", psWS);
             (void)output_numberspace((int32_t)font_handle, psWS);
