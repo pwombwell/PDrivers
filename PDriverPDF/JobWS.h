@@ -120,11 +120,13 @@ public:
     PdfImageRecordList pdf_image_list;
 };
 
-inline JobWS& toJobWS(CoreJobWS& coreJobWS) {
+inline JobWS& toJobWS(CoreJobWS& coreJobWS)
+{
     return (JobWS&)coreJobWS;
 }
 
-inline const JobWS& toJobWS(const CoreJobWS& coreJobWS) {
+inline const JobWS& toJobWS(const CoreJobWS& coreJobWS)
+{
     return (JobWS&)coreJobWS;
 }
 

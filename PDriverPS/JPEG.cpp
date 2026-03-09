@@ -15,21 +15,25 @@
 
 #include <stddef.h>
 
-static inline Sprite::Area **jpeg_buffer_sprite_slot(PDriverWS& psWS) {
+static inline Sprite::Area **jpeg_buffer_sprite_slot(PDriverWS& psWS)
+{
     return (Sprite::Area **)&psWS.globaltempws.jpegPlotting.jpeg_buffer_sprite;
 }
 
-static inline uint32_t *jpeg_trans_xdpi_slot(PDriverWS& psWS) {
+static inline uint32_t *jpeg_trans_xdpi_slot(PDriverWS& psWS)
+{
     return &psWS.globaltempws.jpegPlotting.jpeg_trans_xdpi;
 }
 
-static inline uint32_t *jpeg_trans_ydpi_slot(PDriverWS& psWS) {
+static inline uint32_t *jpeg_trans_ydpi_slot(PDriverWS& psWS)
+{
     return &psWS.globaltempws.jpegPlotting.jpeg_trans_ydpi;
 }
 
 static _kernel_oserror *jpeg_translate_by(int32_t x,
                                          int32_t y,
-                                         PDriverWS& psWS) {
+                                         PDriverWS& psWS)
+{
     if ((x | y) == 0) {
         return nullptr;
     }
@@ -43,7 +47,8 @@ static _kernel_oserror *jpeg_translate_by(int32_t x,
 static _kernel_oserror *jpeg_scaling(const int32_t *scale,
                                     int32_t height,
                                     const CoreJobWS *core_job_ws,
-                                    PDriverWS& psWS) {
+                                    PDriverWS& psWS)
+{
     int32_t scale_x = 1;
     int32_t scale_y = 1;
     int32_t scale_x_den = 1;
@@ -81,7 +86,8 @@ static _kernel_oserror *jpeg_scaling(const int32_t *scale,
 static _kernel_oserror *jpeg_output_to_buffersprite(uint32_t width,
                                                    uint32_t height,
                                                    uint32_t flags,
-                                                    PDriverWS& psWS) {
+                                                    PDriverWS& psWS)
+{
     (void)height;
     (void)flags;
 
@@ -110,7 +116,8 @@ static _kernel_oserror *jpeg_output_to_buffersprite(uint32_t width,
     return nullptr;
 }
 
-static void jpeg_release_buffersprite(PDriverWS& psWS) {
+static void jpeg_release_buffersprite(PDriverWS& psWS)
+{
     Sprite::Area* sprite_area = *jpeg_buffer_sprite_slot(psWS);
     if (sprite_area == nullptr)
         return;
@@ -126,7 +133,8 @@ static _kernel_oserror *jpeg_psimage_output_from_sprite(const uint8_t *jpeg,
                                                        uint32_t width,
                                                        uint32_t height,
                                                        uint32_t flags,
-                                                       PDriverWS& psWS) {
+                                                       PDriverWS& psWS)
+{
     _kernel_oserror *err = XJPEG_PDriverIntercept(0);
     if (err) {
         return err;
@@ -262,7 +270,8 @@ static _kernel_oserror *jpeg_do_output(const uint8_t *jpeg,
                                       uint32_t height,
                                       uint32_t flags,
                                       JobWS& jobWS,
-                                      PDriverWS& psWS) {
+                                      PDriverWS& psWS)
+{
     _kernel_oserror *err = nullptr;
 
     if (jobWS.joblevel2 != 0) {
@@ -335,7 +344,8 @@ _kernel_oserror *jpeg_plotscaled(const uint8_t *jpeg,
                                 const int32_t *scale,
                                 uint32_t length,
                                 uint32_t flags,
-                                CoreWS& ws) {
+                                CoreWS& ws)
+{
         CoreJobWS *core_job_ws = ws.currentws;
     JobWS *ps_job_ws = (JobWS *)ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
@@ -398,7 +408,8 @@ _kernel_oserror *jpeg_plottransformed(const uint8_t *jpeg,
                                      uint32_t flags,
                                      const int32_t *matrix_or_coords,
                                      uint32_t length,
-                                     CoreWS& ws) {
+                                     CoreWS& ws)
+{
         CoreJobWS *core_job_ws = ws.currentws;
     JobWS *ps_job_ws = (JobWS *)ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;

@@ -37,7 +37,8 @@ static const uint8_t setdriver_table[] = {
 
 static const char title_string[] = "PDriverDP";
 
-_kernel_oserror *configure_init(CoreWS& ws) {
+_kernel_oserror *configure_init(CoreWS& ws)
+{
     PDriverWS *dp_ws = (PDriverWS *)&ws;
 
     dp_ws->printer_pdumper_pointer = 0;
@@ -78,7 +79,8 @@ _kernel_oserror *configure_init(CoreWS& ws) {
     return nullptr;
 }
 
-void configure_finalise(CoreWS& ws) {
+void configure_finalise(CoreWS& ws)
+{
     PDriverWS *dp_ws = (PDriverWS *)&ws;
 
     XOS_ServiceCall(Service_PDumperDying);
@@ -91,18 +93,17 @@ void configure_finalise(CoreWS& ws) {
     }
 
     (void)dp_ws->pdumper_list.empty();
-    if (g_pdriverdp_ws == &ws) {
+    if (g_pdriverdp_ws == &ws)
         g_pdriverdp_ws = nullptr;
-    }
 }
 
 _kernel_oserror *configure_vetinfo(int* regs)
 {
 #if !Libra1
     if (regs && (regs[3] & 1u) != 0u) {
-        if (!g_pdriverdp_ws) {
+        if (!g_pdriverdp_ws)
             return nullptr;
-        }
+
         return LookupError(*g_pdriverdp_ws, ErrorBlock_PrintNoColour, title_string);
     }
 #else
@@ -115,7 +116,8 @@ _kernel_oserror *configure_vetinfo(int* regs)
 _kernel_oserror *configure_makeerror(uint32_t mask,
                                     uint32_t value,
                                     uint32_t features,
-                                    CoreWS& ws) {
+                                    CoreWS& ws)
+{
     (void)mask;
     uint32_t mismatch = value ^ features;
 
@@ -181,12 +183,14 @@ _kernel_oserror *configure_makeerror(uint32_t mask,
     return LookupError(ws, *err_block, title_string);
 }
 
-_kernel_oserror *configure_setprinter(CoreWS& ws) {
+_kernel_oserror *configure_setprinter(CoreWS& ws)
+{
     return LookupSingle(ws, ErrorBlock_PrintBadSetPrinter);
 }
 
 _kernel_oserror *configure_setdriver(const CoreSetDriverArgs *args,
-                                    CoreWS& ws) {
+                                    CoreWS& ws)
+{
     if (!args) {
         return nullptr;
     }

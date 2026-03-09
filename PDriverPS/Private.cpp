@@ -136,19 +136,22 @@ static _kernel_oserror *output_PSstring_dir(PDriverWS& ws,
 
 _kernel_oserror *output_PSstringBackwards(const uint8_t *str,
                                          uint32_t len,
-                                         PDriverWS& ws) {
+                                         PDriverWS& ws)
+{
     return output_PSstring_dir(ws, str, len, -1);
 }
 
 _kernel_oserror *output_PSstring(const uint8_t *str,
                                 uint32_t len,
-                            PDriverWS& ws) {
+                            PDriverWS& ws)
+{
     return output_PSstring_dir(ws, str, len, 1);
 }
 
 /* Ensure that we are using the OS co-ordinate system. */
 _kernel_oserror *ensure_OScoords(JobWS& jobWS,
-                                PDriverWS& ws) {
+                                PDriverWS& ws)
+{
     if (jobWS.coordsystem != 0) {
         jobWS.coordsystem = 0;
         return output_grestore(jobWS, ws);
@@ -160,7 +163,8 @@ _kernel_oserror *ensure_OScoords(JobWS& jobWS,
  * current font factors.
  */
 _kernel_oserror *ensure_textcoords(JobWS& jobWS,
-                                  PDriverWS& ws) {
+                                  PDriverWS& ws)
+{
     int32_t scale_x, scale_y;
     _kernel_oserror *err = XFont_ReadScaleFactor(scale_x, scale_y);
     if (err) {
@@ -194,7 +198,8 @@ _kernel_oserror *ensure_textcoords(JobWS& jobWS,
     return output_immstring("TS\n", ws);
 }
 
-static _kernel_oserror *output_savecommon(JobWS& jobWS) {
+static _kernel_oserror *output_savecommon(JobWS& jobWS)
+{
 #if PSTextSpeedUps
     {
         uint32_t *ptr = (uint32_t *)(uintptr_t)jobWS.currentfontptr;
@@ -223,7 +228,8 @@ static _kernel_oserror *output_savecommon(JobWS& jobWS) {
 }
 
 _kernel_oserror *output_save(JobWS& jobWS,
-                             PDriverWS& ws) {
+                             PDriverWS& ws)
+{
     _kernel_oserror *err = output_immstring("S\n", ws);
     if (err)
         return err;
@@ -232,7 +238,8 @@ _kernel_oserror *output_save(JobWS& jobWS,
 }
 
 _kernel_oserror *output_gsave(JobWS& jobWS,
-                              PDriverWS& ws) {
+                              PDriverWS& ws)
+{
     _kernel_oserror *err = output_immstring("GS\n", ws);
     if (err)
         return err;
@@ -240,7 +247,8 @@ _kernel_oserror *output_gsave(JobWS& jobWS,
     return output_savecommon(jobWS);
 }
 
-static _kernel_oserror *output_restorecommon(JobWS& jobWS) {
+static _kernel_oserror *output_restorecommon(JobWS& jobWS)
+{
 #if PSTextSpeedUps
     {
         uint32_t *ptr = (uint32_t *)(uintptr_t)jobWS.currentfontptr;
@@ -265,7 +273,8 @@ static _kernel_oserror *output_restorecommon(JobWS& jobWS) {
 }
 
 _kernel_oserror *output_restore(JobWS& jobWS,
-                               PDriverWS& ws) {
+                               PDriverWS& ws)
+{
     _kernel_oserror *err = output_immstring("R\n", ws);
     if (err) {
         return err;
@@ -274,7 +283,8 @@ _kernel_oserror *output_restore(JobWS& jobWS,
 }
 
 _kernel_oserror *output_grestore(JobWS& jobWS,
-                                PDriverWS& ws) {
+                                PDriverWS& ws)
+{
     _kernel_oserror *err = output_immstring("GR\n", ws);
     if (err) {
         return err;
@@ -282,11 +292,13 @@ _kernel_oserror *output_grestore(JobWS& jobWS,
     return output_restorecommon(jobWS);
 }
 
-_kernel_oserror *output_character(char c, PDriverWS& ws) {
+_kernel_oserror *output_character(char c, PDriverWS& ws)
+{
     return bput(c, ws);
 }
 
-_kernel_oserror *output_immstring(const char *s, PDriverWS& ws) {
+_kernel_oserror *output_immstring(const char *s, PDriverWS& ws)
+{
     _kernel_oserror *err = nullptr;
     while (*s) {
         err = bput((uint8_t)*s++, ws);
@@ -301,7 +313,8 @@ _kernel_oserror *output_immstring(const char *s, PDriverWS& ws) {
 }
 
 _kernel_oserror *output_string(const char *s, uint8_t min, uint8_t max,
-                              PDriverWS& ws) {
+                              PDriverWS& ws)
+{
     const uint8_t range = (uint8_t)(max - min);
     while (*s) {
         uint8_t ch = (uint8_t)*s++;
@@ -317,7 +330,8 @@ _kernel_oserror *output_string(const char *s, uint8_t min, uint8_t max,
 }
 
 _kernel_oserror *output_stringN(const char *s, int32_t len, uint8_t min, uint8_t max,
-                               PDriverWS& ws) {
+                               PDriverWS& ws)
+{
     const uint8_t range = (uint8_t)(max - min);
     for (int32_t i = 0; i < len; ++i) {
         uint8_t ch = (uint8_t)s[i];
@@ -331,11 +345,13 @@ _kernel_oserror *output_stringN(const char *s, int32_t len, uint8_t min, uint8_t
     return nullptr;
 }
 
-_kernel_oserror *output_immgstring(const char *s, PDriverWS& ws) {
+_kernel_oserror *output_immgstring(const char *s, PDriverWS& ws)
+{
     return output_gstring(s, ws);
 }
 
-_kernel_oserror *output_gstring(const char *s, PDriverWS& ws) {
+_kernel_oserror *output_gstring(const char *s, PDriverWS& ws)
+{
     int32_t len = (int32_t)sizeof(ws.expansionbuffer);
     int truncated = 0;
     _kernel_oserror *err = XOS_GSTrans(s, (char *)ws.expansionbuffer, &len, 0, &truncated);
@@ -348,7 +364,8 @@ _kernel_oserror *output_gstring(const char *s, PDriverWS& ws) {
     return output_expansionbuffer(ws, len);
 }
 
-_kernel_oserror *output_hexbyte(uint8_t value, PDriverWS& ws) {
+_kernel_oserror *output_hexbyte(uint8_t value, PDriverWS& ws)
+{
     static const char hexdigits[] = "0123456789ABCDEF";
     _kernel_oserror *err = bput((uint8_t)hexdigits[(value >> 4) & 0xF], ws);
     if (err) {
@@ -357,7 +374,8 @@ _kernel_oserror *output_hexbyte(uint8_t value, PDriverWS& ws) {
     return bput((uint8_t)hexdigits[value & 0xF], ws);
 }
 
-_kernel_oserror *output_number(int32_t value, PDriverWS& ws) {
+_kernel_oserror *output_number(int32_t value, PDriverWS& ws)
+{
     int32_t len = (int32_t)sizeof(ws.expansionbuffer);
     _kernel_oserror *err = XOS_BinaryToDecimal(value, (char *)ws.expansionbuffer, &len);
     if (err) {
@@ -366,7 +384,8 @@ _kernel_oserror *output_number(int32_t value, PDriverWS& ws) {
     return output_expansionbuffer(ws, len);
 }
 
-_kernel_oserror *output_numberspace(int32_t value, PDriverWS& ws) {
+_kernel_oserror *output_numberspace(int32_t value, PDriverWS& ws)
+{
     int32_t len = (int32_t)sizeof(ws.expansionbuffer);
     _kernel_oserror *err = XOS_BinaryToDecimal(value, (char *)ws.expansionbuffer, &len);
     if (err) {
@@ -376,7 +395,8 @@ _kernel_oserror *output_numberspace(int32_t value, PDriverWS& ws) {
     return output_expansionbuffer(ws, len);
 }
 
-_kernel_oserror *output_coordpair(int32_t x, int32_t y, PDriverWS& ws) {
+_kernel_oserror *output_coordpair(int32_t x, int32_t y, PDriverWS& ws)
+{
     _kernel_oserror *err = output_numberspace(x, ws);
     if (err) {
         return err;
@@ -384,7 +404,8 @@ _kernel_oserror *output_coordpair(int32_t x, int32_t y, PDriverWS& ws) {
     return output_numberspace(y, ws);
 }
 
-_kernel_oserror *output_rgbvalue(uint32_t bbGGRR00, PDriverWS& ws) {
+_kernel_oserror *output_rgbvalue(uint32_t bbGGRR00, PDriverWS& ws)
+{
     _kernel_oserror *err = output_numberspace((int32_t)((bbGGRR00 >> 8) & 0xFF), ws);
     if (err) {
         return err;
@@ -399,7 +420,8 @@ _kernel_oserror *output_rgbvalue(uint32_t bbGGRR00, PDriverWS& ws) {
 /* Read the value of a system variable and print it to the output stream.
  * The value must fit in expansionbuffer and will be truncated if it doesn't.
  */
-_kernel_oserror *output_variable(const char *name, PDriverWS& ws) {
+_kernel_oserror *output_variable(const char *name, PDriverWS& ws)
+{
     int32_t len = sizeof(ws.expansionbuffer);
     int32_t used, context;
     OS::VarType type(OS::VarType_String);

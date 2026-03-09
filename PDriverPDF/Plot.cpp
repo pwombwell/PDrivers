@@ -18,7 +18,8 @@ static inline int32_t pdf_units(int32_t value) {
 
 static _kernel_oserror *pdf_moveto(int32_t x,
                                   int32_t y,
-                                PDriverWS& psWS) {
+                                PDriverWS& psWS)
+{
     _kernel_oserror *err = output_numberspace(pdf_units(x), psWS);
     if (err) {
         return err;
@@ -32,7 +33,8 @@ static _kernel_oserror *pdf_moveto(int32_t x,
 
 static _kernel_oserror *pdf_lineto(int32_t x,
                                   int32_t y,
-                                PDriverWS& psWS) {
+                                PDriverWS& psWS)
+{
     _kernel_oserror *err = output_numberspace(pdf_units(x), psWS);
     if (err) {
         return err;
@@ -44,15 +46,18 @@ static _kernel_oserror *pdf_lineto(int32_t x,
     return output_immstring("l\n", psWS);
 }
 
-static _kernel_oserror *pdf_closepath(PDriverWS& psWS) {
+static _kernel_oserror *pdf_closepath(PDriverWS& psWS)
+{
     return output_immstring("h\n", psWS);
 }
 
-static _kernel_oserror *pdf_stroke(PDriverWS& psWS) {
+static _kernel_oserror *pdf_stroke(PDriverWS& psWS)
+{
     return output_immstring("S\n", psWS);
 }
 
-static _kernel_oserror *pdf_fill(PDriverWS& psWS) {
+static _kernel_oserror *pdf_fill(PDriverWS& psWS)
+{
     return output_immstring("f\n", psWS);
 }
 
@@ -60,7 +65,8 @@ static _kernel_oserror *pdf_rect(int32_t x,
                                 int32_t y,
                                 int32_t w,
                                 int32_t h,
-                            PDriverWS& psWS) {
+                            PDriverWS& psWS)
+{
     _kernel_oserror *err = output_numberspace(pdf_units(x), psWS);
     if (err) {
         return err;
@@ -81,7 +87,8 @@ static _kernel_oserror *pdf_rect(int32_t x,
 }
 
 static _kernel_oserror *pdf_output_fixed24_8_space(int32_t value,
-                                                PDriverWS& psWS) {
+                                                PDriverWS& psWS)
+{
     _kernel_oserror *err = output_real(value, 256, psWS);
     if (err) {
         return err;
@@ -91,7 +98,8 @@ static _kernel_oserror *pdf_output_fixed24_8_space(int32_t value,
 
 static _kernel_oserror *pdf_moveto_24_8(int32_t x_24_8,
                                         int32_t y_24_8,
-                                    PDriverWS& psWS) {
+                                    PDriverWS& psWS)
+{
     _kernel_oserror *err = pdf_output_fixed24_8_space(x_24_8, psWS);
     if (err) {
         return err;
@@ -105,7 +113,8 @@ static _kernel_oserror *pdf_moveto_24_8(int32_t x_24_8,
 
 static _kernel_oserror *pdf_lineto_24_8(int32_t x_24_8,
                                         int32_t y_24_8,
-                                    PDriverWS& psWS) {
+                                    PDriverWS& psWS)
+{
     _kernel_oserror *err = pdf_output_fixed24_8_space(x_24_8, psWS);
     if (err) {
         return err;
@@ -123,7 +132,8 @@ static _kernel_oserror *pdf_curveto_24_8(int32_t c1x_24_8,
                                          int32_t c2y_24_8,
                                          int32_t ex_24_8,
                                          int32_t ey_24_8,
-                                        PDriverWS& psWS) {
+                                        PDriverWS& psWS)
+{
     _kernel_oserror *err = pdf_output_fixed24_8_space(c1x_24_8, psWS);
     if (err) {
         return err;
@@ -308,7 +318,8 @@ static _kernel_oserror *plot_output_circle_path(int32_t edge_x,
                                                int32_t edge_y,
                                                int32_t centre_x,
                                                int32_t centre_y,
-                                            PDriverWS& psWS) {
+                                            PDriverWS& psWS)
+{
     int32_t dx = centre_x - edge_x;
     int32_t dy = centre_y - edge_y;
     uint64_t radius_sq_64 = (uint64_t)((int64_t)dx * dx + (int64_t)dy * dy);
@@ -356,7 +367,8 @@ static _kernel_oserror *plot_output_arc_path(int32_t end_x,
                                             int32_t start_y,
                                             int32_t centre_x,
                                             int32_t centre_y,
-                                        PDriverWS& psWS) {
+                                        PDriverWS& psWS)
+{
     int32_t vx_end = end_x - centre_x;
     int32_t vy_end = end_y - centre_y;
     int32_t vx_start = start_x - centre_x;
@@ -482,7 +494,8 @@ static _kernel_oserror *plot_output_ellipse_path(int32_t x2,
                                                 int32_t y1,
                                                 int32_t cx,
                                                 int32_t cy,
-                                            PDriverWS& psWS) {
+                                            PDriverWS& psWS)
+{
     (void)y1;
     int32_t r2 = plot_scale_coord(x2);
     int32_t r3 = plot_scale_coord(y2);
@@ -548,7 +561,8 @@ static _kernel_oserror *plot_output_ellipse_path(int32_t x2,
 }
 static _kernel_oserror *plot_setup2points(int32_t x2, int32_t y2,
                                          int32_t x1, int32_t y1,
-                                         CoreWS& ws) {
+                                         CoreWS& ws)
+{
     JobWS *ps_job_ws = (JobWS *)ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
     _kernel_oserror *err = nullptr;
@@ -572,7 +586,8 @@ static _kernel_oserror *plot_setup2points(int32_t x2, int32_t y2,
 static _kernel_oserror *plot_setup3points(int32_t x2, int32_t y2,
                                          int32_t x1, int32_t y1,
                                          int32_t x0, int32_t y0,
-                                         CoreWS& ws) {
+                                         CoreWS& ws)
+{
     JobWS *ps_job_ws = (JobWS *)ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
     _kernel_oserror *err = nullptr;
@@ -597,7 +612,8 @@ static _kernel_oserror *plot_setup3points(int32_t x2, int32_t y2,
 
 static _kernel_oserror *plot_setupcircle(int32_t x2, int32_t y2,
                                         int32_t x1, int32_t y1,
-                                        CoreWS& ws) {
+                                        CoreWS& ws)
+{
     JobWS *ps_job_ws = (JobWS *)ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
     _kernel_oserror *err = nullptr;
@@ -621,7 +637,8 @@ static _kernel_oserror *plot_setupcircle(int32_t x2, int32_t y2,
 static _kernel_oserror *plot_setuparc(int32_t x2, int32_t y2,
                                      int32_t x1, int32_t y1,
                                      int32_t x0, int32_t y0,
-                                     CoreWS& ws) {
+                                     CoreWS& ws)
+{
     JobWS *ps_job_ws = (JobWS *)ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
     _kernel_oserror *err = nullptr;
@@ -641,7 +658,8 @@ static _kernel_oserror *plot_setuparc(int32_t x2, int32_t y2,
 static _kernel_oserror *plot_setupellipse(int32_t x2, int32_t y2,
                                          int32_t x1, int32_t y1,
                                          int32_t x0, int32_t y0,
-                                         CoreWS& ws) {
+                                         CoreWS& ws)
+{
     JobWS *ps_job_ws = (JobWS *)ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
     _kernel_oserror *err = nullptr;
@@ -666,7 +684,8 @@ static _kernel_oserror *plot_setupellipse(int32_t x2, int32_t y2,
 
 static _kernel_oserror *plot_line_common(int32_t x2, int32_t y2,
                                         int32_t x1, int32_t y1,
-                                        CoreWS& ws) {
+                                        CoreWS& ws)
+{
     PDriverWS& psWS = *(PDriverWS *)&ws;
     _kernel_oserror *err = plot_setup2points(x2, y2, x1, y1, ws);
     if (err) {
@@ -686,7 +705,8 @@ static _kernel_oserror *plot_line_common(int32_t x2, int32_t y2,
 _kernel_oserror *plot_linebothends(int32_t x2, int32_t y2,
                                   int32_t x1, int32_t y1,
                                   int32_t x0, int32_t y0,
-                                  CoreWS& ws) {
+                                  CoreWS& ws)
+{
     (void)x0;
     (void)y0;
     return plot_line_common(x2, y2, x1, y1, ws);
@@ -695,7 +715,8 @@ _kernel_oserror *plot_linebothends(int32_t x2, int32_t y2,
 _kernel_oserror *plot_linestartonly(int32_t x2, int32_t y2,
                                    int32_t x1, int32_t y1,
                                    int32_t x0, int32_t y0,
-                                   CoreWS& ws) {
+                                   CoreWS& ws)
+{
     (void)x0;
     (void)y0;
     return plot_line_common(x2, y2, x1, y1, ws);
@@ -704,7 +725,8 @@ _kernel_oserror *plot_linestartonly(int32_t x2, int32_t y2,
 _kernel_oserror *plot_lineendonly(int32_t x2, int32_t y2,
                                  int32_t x1, int32_t y1,
                                  int32_t x0, int32_t y0,
-                                 CoreWS& ws) {
+                                 CoreWS& ws)
+{
     (void)x0;
     (void)y0;
     return plot_line_common(x2, y2, x1, y1, ws);
@@ -713,7 +735,8 @@ _kernel_oserror *plot_lineendonly(int32_t x2, int32_t y2,
 _kernel_oserror *plot_linenoends(int32_t x2, int32_t y2,
                                 int32_t x1, int32_t y1,
                                 int32_t x0, int32_t y0,
-                                CoreWS& ws) {
+                                CoreWS& ws)
+{
     (void)x0;
     (void)y0;
     return plot_line_common(x2, y2, x1, y1, ws);
@@ -722,7 +745,8 @@ _kernel_oserror *plot_linenoends(int32_t x2, int32_t y2,
 _kernel_oserror *plot_line(int32_t x2, int32_t y2,
                           int32_t x1, int32_t y1,
                           int32_t x0, int32_t y0,
-                          CoreWS& ws) {
+                          CoreWS& ws)
+{
     (void)x0;
     (void)y0;
     return plot_line_common(x2, y2, x1, y1, ws);
@@ -813,7 +837,8 @@ static _kernel_oserror *plot_generate_dot_dash(int32_t *dash_values,
 
 static _kernel_oserror *plot_emit_dash_pattern(const int32_t *dash_values,
                                               uint32_t dash_count,
-                                            PDriverWS& psWS) {
+                                            PDriverWS& psWS)
+{
     _kernel_oserror *err = output_immstring("[ ", psWS);
     if (err) {
         return err;
@@ -836,7 +861,8 @@ static _kernel_oserror *plot_emit_dash_pattern(const int32_t *dash_values,
 _kernel_oserror *plot_dottedbothends(int32_t x2, int32_t y2,
                                     int32_t x1, int32_t y1,
                                     int32_t x0, int32_t y0,
-                                    CoreWS& ws) {
+                                    CoreWS& ws)
+{
     (void)x0;
     (void)y0;
     PDriverWS& psWS = *(PDriverWS *)&ws;
@@ -881,7 +907,8 @@ _kernel_oserror *plot_dottedbothends(int32_t x2, int32_t y2,
 _kernel_oserror *plot_dottedstartonly(int32_t x2, int32_t y2,
                                      int32_t x1, int32_t y1,
                                      int32_t x0, int32_t y0,
-                                     CoreWS& ws) {
+                                     CoreWS& ws)
+{
     (void)x0;
     (void)y0;
     plot_noend(&x2, &y2, x1, y1);
@@ -892,7 +919,8 @@ _kernel_oserror *plot_dottedstartonly(int32_t x2, int32_t y2,
 _kernel_oserror *plot_dottedendonly(int32_t x2, int32_t y2,
                                    int32_t x1, int32_t y1,
                                    int32_t x0, int32_t y0,
-                                   CoreWS& ws) {
+                                   CoreWS& ws)
+{
     (void)x0;
     (void)y0;
     plot_nostart(&x1, &y1, x2, y2);
@@ -903,7 +931,8 @@ _kernel_oserror *plot_dottedendonly(int32_t x2, int32_t y2,
 _kernel_oserror *plot_dottednoends(int32_t x2, int32_t y2,
                                   int32_t x1, int32_t y1,
                                   int32_t x0, int32_t y0,
-                                  CoreWS& ws) {
+                                  CoreWS& ws)
+{
     (void)x0;
     (void)y0;
     plot_nostart(&x1, &y1, x2, y2);
@@ -915,7 +944,8 @@ _kernel_oserror *plot_dottednoends(int32_t x2, int32_t y2,
 _kernel_oserror *plot_dotted(int32_t x2, int32_t y2,
                             int32_t x1, int32_t y1,
                             int32_t x0, int32_t y0,
-                            CoreWS& ws) {
+                            CoreWS& ws)
+{
     return plot_dottedbothends(x2, y2, x1, y1, x0, y0,
                                ws);
 }
@@ -924,7 +954,8 @@ _kernel_oserror *plot_dotted(int32_t x2, int32_t y2,
 _kernel_oserror *plot_point(int32_t x2, int32_t y2,
                            int32_t x1, int32_t y1,
                            int32_t x0, int32_t y0,
-                           CoreWS& ws) {
+                           CoreWS& ws)
+{
     (void)x1;
     (void)y1;
     (void)x0;
@@ -958,7 +989,8 @@ _kernel_oserror *plot_point(int32_t x2, int32_t y2,
 _kernel_oserror *plot_triangle(int32_t x2, int32_t y2,
                               int32_t x1, int32_t y1,
                               int32_t x0, int32_t y0,
-                              CoreWS& ws) {
+                              CoreWS& ws)
+{
     PDriverWS& psWS = *(PDriverWS *)&ws;
     _kernel_oserror *err = plot_setup3points(x2, y2, x1, y1, x0, y0,
                                             ws);
@@ -987,7 +1019,8 @@ _kernel_oserror *plot_triangle(int32_t x2, int32_t y2,
 _kernel_oserror *plot_rectangle(int32_t x2, int32_t y2,
                                int32_t x1, int32_t y1,
                                int32_t x0, int32_t y0,
-                               CoreWS& ws) {
+                               CoreWS& ws)
+{
     (void)x0;
     (void)y0;
     PDriverWS& psWS = *(PDriverWS *)&ws;
@@ -1010,7 +1043,8 @@ _kernel_oserror *plot_rectangle(int32_t x2, int32_t y2,
 _kernel_oserror *plot_parallelogram(int32_t x2, int32_t y2,
                                    int32_t x1, int32_t y1,
                                    int32_t x0, int32_t y0,
-                                   CoreWS& ws) {
+                                   CoreWS& ws)
+{
     PDriverWS& psWS = *(PDriverWS *)&ws;
     _kernel_oserror *err = plot_setup3points(x2, y2, x1, y1, x0, y0,
                                             ws);
@@ -1048,7 +1082,8 @@ _kernel_oserror *plot_parallelogram(int32_t x2, int32_t y2,
 _kernel_oserror *plot_strokecircle(int32_t x2, int32_t y2,
                                   int32_t x1, int32_t y1,
                                   int32_t x0, int32_t y0,
-                                  CoreWS& ws) {
+                                  CoreWS& ws)
+{
     (void)x0;
     (void)y0;
     PDriverWS& psWS = *(PDriverWS *)&ws;
@@ -1071,7 +1106,8 @@ _kernel_oserror *plot_strokecircle(int32_t x2, int32_t y2,
 _kernel_oserror *plot_fillcircle(int32_t x2, int32_t y2,
                                 int32_t x1, int32_t y1,
                                 int32_t x0, int32_t y0,
-                                CoreWS& ws) {
+                                CoreWS& ws)
+{
     (void)x0;
     (void)y0;
     PDriverWS& psWS = *(PDriverWS *)&ws;
@@ -1094,7 +1130,8 @@ _kernel_oserror *plot_fillcircle(int32_t x2, int32_t y2,
 _kernel_oserror *plot_strokearc(int32_t x2, int32_t y2,
                                int32_t x1, int32_t y1,
                                int32_t x0, int32_t y0,
-                               CoreWS& ws) {
+                               CoreWS& ws)
+{
     PDriverWS& psWS = *(PDriverWS *)&ws;
     _kernel_oserror *err = plot_setuparc(x2, y2, x1, y1, x0, y0,
                                         ws);
@@ -1111,7 +1148,8 @@ _kernel_oserror *plot_strokearc(int32_t x2, int32_t y2,
 _kernel_oserror *plot_fillchord(int32_t x2, int32_t y2,
                                int32_t x1, int32_t y1,
                                int32_t x0, int32_t y0,
-                               CoreWS& ws) {
+                               CoreWS& ws)
+{
     PDriverWS& psWS = *(PDriverWS *)&ws;
     _kernel_oserror *err = plot_setuparc(x2, y2, x1, y1, x0, y0,
                                         ws);
@@ -1132,7 +1170,8 @@ _kernel_oserror *plot_fillchord(int32_t x2, int32_t y2,
 _kernel_oserror *plot_fillsector(int32_t x2, int32_t y2,
                                 int32_t x1, int32_t y1,
                                 int32_t x0, int32_t y0,
-                                CoreWS& ws) {
+                                CoreWS& ws)
+{
     PDriverWS& psWS = *(PDriverWS *)&ws;
     _kernel_oserror *err = plot_setuparc(x2, y2, x1, y1, x0, y0,
                                         ws);
@@ -1157,7 +1196,8 @@ _kernel_oserror *plot_fillsector(int32_t x2, int32_t y2,
 _kernel_oserror *plot_strokeellipse(int32_t x2, int32_t y2,
                                    int32_t x1, int32_t y1,
                                    int32_t x0, int32_t y0,
-                                   CoreWS& ws) {
+                                   CoreWS& ws)
+{
     PDriverWS& psWS = *(PDriverWS *)&ws;
     _kernel_oserror *err = plot_setupellipse(x2, y2, x1, y1, x0, y0,
                                             ws);
@@ -1178,7 +1218,8 @@ _kernel_oserror *plot_strokeellipse(int32_t x2, int32_t y2,
 _kernel_oserror *plot_fillellipse(int32_t x2, int32_t y2,
                                  int32_t x1, int32_t y1,
                                  int32_t x0, int32_t y0,
-                                 CoreWS& ws) {
+                                 CoreWS& ws)
+{
     PDriverWS& psWS = *(PDriverWS *)&ws;
     _kernel_oserror *err = plot_setupellipse(x2, y2, x1, y1, x0, y0,
                                             ws);
@@ -1196,7 +1237,8 @@ _kernel_oserror *plot_fillellipse(int32_t x2, int32_t y2,
     return pdf_fill(psWS);
 }
 
-_kernel_oserror *plot_fillclipbox(CoreWS& ws) {
+_kernel_oserror *plot_fillclipbox(CoreWS& ws)
+{
     PDriverWS& psWS = *(PDriverWS *)&ws;
     CoreJobWS *core_job_ws = ws.currentws;
     int32_t left = core_job_ws->graphicswindow[0];

@@ -12,13 +12,6 @@
 
 #include <string.h>
 
-/* Error blocks from assembler. */
-DECLARE_INTERNAT_ERROR_BLOCK(PrintBadSetPrinter);
-DECLARE_INTERNAT_ERROR_BLOCK(PrintColourNotConfig);
-DECLARE_INTERNAT_ERROR_BLOCK(PrintNoScreenDump);
-DECLARE_INTERNAT_ERROR_BLOCK(PrintNoIncludedFiles);
-DECLARE_INTERNAT_ERROR_BLOCK(PrintBadFeatures);
-
 extern const uint32_t VarType_String;
 
 extern const uint32_t PDriverColour_Greys;
@@ -113,17 +106,20 @@ _kernel_oserror *configure_init(CoreWS& ws)
     return nullptr;
 }
 
-void configure_finalise(CoreWS& ws) {
+void configure_finalise(CoreWS& ws)
+{
     (void)ws;
     /* Debug close only in assembler builds; nothing to do here. */
 }
 
-_kernel_oserror *configure_setprinter(CoreWS& ws) {
+_kernel_oserror *configure_setprinter(CoreWS& ws)
+{
     return LookupSingle(ws, ErrorBlock_PrintBadSetPrinter);
 }
 
 _kernel_oserror *configure_setdriver(const CoreSetDriverArgs *args,
-                                    CoreWS& ws) {
+                                    CoreWS& ws)
+{
     PDriverWS& psWS = *(PDriverWS *)&ws;
     uint32_t flags = args ? args->r1 : 0;
     psWS.globalusectrld = (flags & 0x1u) ? 0xFFu : 0;
@@ -142,7 +138,8 @@ _kernel_oserror *configure_vetinfo(int* regs)
 _kernel_oserror *configure_makeerror(uint32_t mask,
                                     uint32_t value,
                                     uint32_t features,
-                                    CoreWS& ws) {
+                                    CoreWS& ws)
+{
     uint32_t mismatch = value ^ features;
 
     /* If configured for colour, ignore colour request mismatch. */

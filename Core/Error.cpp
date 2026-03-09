@@ -8,6 +8,7 @@
 #include "Workspace.h"
 
 #include "RLib/Error.h"
+#include "RLib/OSByte.h"
 
 #include <string.h>
 
@@ -75,7 +76,7 @@ _kernel_oserror* makepersistenterror(CoreWS& ws, Error* srcError)
 
     // Temporary prefix buffer. ARM version claimed from the RMA.
     char temp[sizeof(srcError->errmess)];
-    uint32_t copied = 0u;
+    uint32_t copied = 0;
     while (copied < maxPrefixChars && srcError->errmess[copied] != '\0') {
         temp[copied] = srcError->errmess[copied];
         ++copied;
@@ -90,23 +91,19 @@ _kernel_oserror* makepersistenterror(CoreWS& ws, Error* srcError)
 
     const bool truncated = srcError->errmess[copied] != '\0';
     if (truncated) {
-        // The ARM version appends four dots, because that's normal.
-        if (maxPrefixChars >= 4u) {
+        // The ARM version appends four dots, because that's what you do.
+        if (maxPrefixChars >= 4) {
             copied = maxPrefixChars;
-            temp[copied - 4u] = '.';
-            temp[copied - 3u] = '.';
-            temp[copied - 2u] = '.';
-            temp[copied - 1u] = '.';
-        } else {
-            copied = maxPrefixChars;
-            for (uint32_t i = 0u; i < copied; ++i)
-                temp[i] = '.';
+            temp[copied - 4] = '.';
+            temp[copied - 3] = '.';
+            temp[copied - 2] = '.';
+            temp[copied - 1] = '.';
         }
     }
 
     temp[copied] = '\0';
 
-    #if Medusa
+#if Medusa
     _kernel_oserror& dst = ws.globalerrorbuffer;
 #else
     _kernel_oserror& dst = job.errorbuffer.error;
@@ -119,34 +116,32 @@ _kernel_oserror* makepersistenterror(CoreWS& ws, Error* srcError)
                                      used, temp)) != nullptr)
         return err;
 
-    job.persistenterror = 1u;
+    job.persistenterror = true;
+
     return &dst;
 }
 
-_kernel_oserror *makepersistentnosuffix(CoreWS& ws,
-                                       _kernel_oserror *err) {
+_kernel_oserror* makepersistentnosuffix(CoreWS& ws,
+                                       _kernel_oserror* err)
+{
     CoreJobWS *core_job_ws = ws.currentws;
-    if (!err) {
+    if (!err)
         return nullptr;
-    }
 
-    if (core_job_ws->persistenterror != 0u) {
+    if (core_job_ws->persistenterror)
         return err;
-    }
 
 #if Medusa
-    uint8_t *error_buffer = (uint8_t *)&ws.globalerrorbuffer;
-    uint32_t buffer_len = globalerrorbufferlen;
+    _kernel_oserror* error_buffer = &ws.globalerrorbuffer;
 #else
-    uint8_t *error_buffer = (uint8_t *)&core_job_ws->errorbuffer.error;
-    uint32_t buffer_len = errorbufferlen;
+    _kernel_oserror* error_buffer = &core_job_ws->errorbuffer.error;
 #endif
 
-    memcpy(error_buffer, &err->errnum, sizeof(err->errnum));
+    error_buffer->errnum = err->errnum;
 
-    char *dst = (char *)(error_buffer + 4u);
-    const char *src = err->errmess;
-    uint32_t max_copy = (buffer_len > 5u) ? (buffer_len - 5u) : 0u;
+    char* dst = error_buffer->errmess;
+    const char* src = err->errmess;
+    uint32_t max_copy = sizeof(err->errmess) - 1;
     uint32_t copied = 0;
 
     while (copied < max_copy && src[copied] != '\0') {
@@ -154,17 +149,16 @@ _kernel_oserror *makepersistentnosuffix(CoreWS& ws,
         copied++;
     }
 
-    if (buffer_len > 4u) {
-        if (copied >= max_copy) {
-            dst[max_copy] = '\0';
-        } else {
-            dst[copied] = '\0';
-        }
-        error_buffer[buffer_len - 1u] = '\0';
-    }
+    if (copied >= max_copy)
+        dst[max_copy] = '\0';
+    else
+        dst[copied] = '\0';
 
-    core_job_ws->persistenterror = 1u;
-    return (_kernel_oserror *)(uintptr_t)error_buffer;
+    error_buffer->errmess[sizeof(err->errmess) - 1] = '\0';
+
+    core_job_ws->persistenterror = true;
+
+    return error_buffer;
 }
 
 _kernel_oserror* checkpersistenterror(CoreWS& ws)
@@ -181,79 +175,65 @@ _kernel_oserror* checkpersistenterror(CoreWS& ws)
 #endif
 }
 
+// Subroutine to set up to pass OS_WriteC's through and then enable ESCAPEs.
+//   These effects only happen if there have been equal numbers of calls to
+// 'enableescapes' and 'disableandcheckescapes' before this call. But note
+// that the nesting counter is only a byte, so don't nest things badly!
+_kernel_oserror *enableescapes(CoreWS& ws)
+{
+    _kernel_oserror* err;
 
-_kernel_oserror *enableescapes(CoreWS& ws) {
-    uint8_t depth = (uint8_t)(ws.escapedepth + 1u);
-    ws.escapedepth = depth;
-    if (depth != 1u) {
+    if (++ws.escapedepth != 1)
         return nullptr;
-    }
 
     ws.passthrough = (uint8_t)Passthrough_Wrch;
 
-    uint32_t r0 = 0xE5u;
-    uint32_t r1 = 0u;
-    uint32_t r2 = 0u;
-    _kernel_oserror *err = XOS_Byte(&r0, &r1, &r2);
-    if (err) {
+    if ((err = OSByte::osbyte1(OSByte::Var_EscapeState, 0, 0, ws.oldescapestate)))
         return err;
-    }
-    ws.oldescapestate = (uint8_t)r1;
 
-    r0 = 0xE6u;
-    r1 = 0u;
-    r2 = 0u;
-    err = XOS_Byte(&r0, &r1, &r2);
-    if (err) {
+    if ((err = OSByte::osbyte1(OSByte::Var_EscapeEffects, 0, 0, ws.oldescapeeffect)))
         return err;
-    }
-    ws.oldescapeeffect = (uint8_t)r1;
 
+  	// Replace the current escape handler with one that does nothing (since
+	// we are arranging things so we return escapes as a synchronous error)
     if ((err = changeEscapeHandler(ws.oldescapehandler)) != nullptr)
         return err;
 
     return nullptr;
 }
 
+// Subroutine to set up to intercept OS_WriteC's, then disable ESCAPEs, then
+// if an ESCAPE condition has occurred, acknowledge it and generate an ESCAPE
+// error. If no ESCAPE condition has occurred, any error state present when
+// the routine was called is preserved.
+//   These effects only happen if there has been one more call to
+// 'enableescapes' than to 'disableandcheckescapes' before this call. But
+// note that the nesting counter is only a byte, so don't nest things badly!
 _kernel_oserror* disableandcheckescapes(CoreWS& ws)
 {
-    uint8_t depth = (uint8_t)(ws.escapedepth - 1u);
-    ws.escapedepth = depth;
-    if (depth != 0u) {
+    _kernel_oserror* err;
+
+    ws.escapedepth--;
+    if (ws.escapedepth != 0)
         return nullptr;
-    }
 
-    ws.passthrough = 0u;
+    ws.passthrough = 0;
 
-    uint32_t r0 = 0xE5u;
-    uint32_t r1 = (uint32_t)ws.oldescapestate;
-    uint32_t r2 = 0u;
-    _kernel_oserror *err = XOS_Byte(&r0, &r1, &r2);
-    if (err) {
+    if ((err = OSByte::write(OSByte::Var_EscapeState, ws.oldescapestate)) != nullptr)
         return err;
-    }
 
-    r0 = 0xE6u;
-    r1 = (uint32_t)ws.oldescapeeffect;
-    r2 = 0u;
-    err = XOS_Byte(&r0, &r1, &r2);
-    if (err) {
+    if ((err = OSByte::write(OSByte::Var_EscapeEffects, ws.oldescapeeffect)) != nullptr)
         return err;
-    }
 
-    r0 = 0x7Eu;
-    err = XOS_Byte(&r0, &r1, &r2);
-    if (err) {
+    uint8_t escape_pending;
+    if ((err = OSByte::osbyte1(OSByte::Op_AcknowledgeEscape, 0, 0, escape_pending)) != nullptr)
         return err;
-    }
-    uint32_t escape_pending = r1;
 
     if ((err = restoreEscapeHandler(ws.oldescapehandler)) != nullptr)
         return err;
 
-    if (escape_pending == 0u) {
+    if (!escape_pending)
         return nullptr;
-    }
 
     return LookupSingle(ws, ErrorBlock_Escape);
 }

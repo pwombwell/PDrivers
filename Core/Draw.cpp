@@ -14,14 +14,15 @@
 #include <stdio.h>
 
 static _kernel_oserror *intdraw_return(CoreWS& ws,
-                                      _kernel_oserror *err) {
-    _kernel_oserror *escape_err = disableandcheckescapes(ws);
-    if (escape_err) {
+                                       _kernel_oserror *err)
+{
+    _kernel_oserror* escape_err = disableandcheckescapes(ws);
+    if (escape_err)
         err = escape_err;
-    }
-    if (err) {
+
+    if (err)
         err = makepersistenterror(ws, err);
-    }
+
     return err;
 }
 

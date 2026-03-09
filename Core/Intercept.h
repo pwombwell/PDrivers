@@ -5,7 +5,8 @@
 
 class AutoPassthrough {
 public:
-    AutoPassthrough(CoreWS& ws, Passthrough type) : m_ws(ws) {
+    AutoPassthrough(CoreWS& ws, Passthrough type) : m_ws(ws)
+{
         m_start = (Passthrough)ws.passthrough; // can't be enum currently
         ws.passthrough |= type;
     }

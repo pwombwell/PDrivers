@@ -15,9 +15,6 @@
 
 #include <string.h>
 
-/* ---- VDU helpers ---- */
-DECLARE_INTERNAT_ERROR_BLOCK(PDumperBadStrip);
-
 _kernel_oserror *vdu_char(CoreWS& ws, uint8_t ch) {
     uint8_t saved = ws.passthrough;
     ws.passthrough = (uint8_t)(saved | passthrough_wrch);
@@ -154,9 +151,9 @@ _kernel_oserror *CallPDumperForJob(JobWS *job_ws,
                                   CoreWS& ws,
                                   uint32_t reason,
                                   PDumperCall *call) {
-    if (!job_ws) {
+    if (!job_ws)
         return nullptr;
-    }
+
     _kernel_oserror *err = enableescapes(ws);
     if (err) {
         return err;

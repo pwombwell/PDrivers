@@ -14,17 +14,20 @@
 
 #include <string.h>
 
-static uint8_t *vducharsdefined_bytes(JobWS *ps_job_ws) {
+static uint8_t *vducharsdefined_bytes(JobWS *ps_job_ws)
+{
     return (uint8_t *)ps_job_ws->vducharsdefined;
 }
 
-static uint8_t *vducharsdefined_base(JobWS *ps_job_ws) {
+static uint8_t *vducharsdefined_base(JobWS *ps_job_ws)
+{
     return vducharsdefined_bytes(ps_job_ws) - 4;
 }
 
 static _kernel_oserror *vdu5_define(uint8_t ch,
                                    JobWS& jobWS,
-                                   PDriverWS& psWS) {
+                                   PDriverWS& psWS)
+{
     if (ch == 127) {
         return nullptr;
     }
@@ -64,7 +67,8 @@ static _kernel_oserror *vdu5_define(uint8_t ch,
 }
 
 static _kernel_oserror *vdu5_emptybuffer(uint32_t count,
-                                        CoreWS& ws) {
+                                        CoreWS& ws)
+{
     if (count == 0) {
         return nullptr;
     }
@@ -139,7 +143,8 @@ static _kernel_oserror *vdu5_emptybuffer(uint32_t count,
 _kernel_oserror *vdu5_char(uint8_t ch,
                           int32_t x,
                           int32_t y,
-                          CoreWS& ws) {
+                          CoreWS& ws)
+{
     CoreJobWS *core_job_ws = ws.currentws;
     JobWS *ps_job_ws = (JobWS *)ws.currentws;
     uint32_t pos = core_job_ws->textbufferpos;
@@ -161,7 +166,8 @@ _kernel_oserror *vdu5_char(uint8_t ch,
 
 _kernel_oserror *vdu5_delete(int32_t x,
                             int32_t y,
-                            CoreWS& ws) {
+                            CoreWS& ws)
+{
     CoreJobWS *core_job_ws = ws.currentws;
     JobWS *ps_job_ws = (JobWS *)ws.currentws;
     PDriverWS& psWS = (PDriverWS&)ws;
@@ -193,7 +199,8 @@ _kernel_oserror *vdu5_delete(int32_t x,
     return output_immstring("0 0 V\n", psWS);
 }
 
-_kernel_oserror *vdu5_flush(CoreWS& ws) {
+_kernel_oserror *vdu5_flush(CoreWS& ws)
+{
     CoreJobWS *core_job_ws = ws.currentws;
     uint8_t count = core_job_ws->textbufferpos;
     if (count == 0) {

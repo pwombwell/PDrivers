@@ -69,18 +69,19 @@ enum ModeVar {
 };
 
 enum VDUVar {
-    VDUVar_ModeFlags    =   0,
-    VDUVar_NColour      =   3,
-    VDUVar_XEigFactor   =   4,
-    VDUVar_YEigFactor   =   5,
-    VDUVar_Log2BPP      =   9, // log2(bpp). ie. log2(log2(cols))
-    VDUVar_GPLFMD       = 151, // GCOL action for foreground col
-    VDUVar_GPLBMD       = 152, // GCOL action for background col
-    VDUVar_GFCOL        = 153, // Graphics foreground col
-    VDUVar_GBCOL        = 154, // Graphics background col
-    VDUVar_GFTint       = 157, // Graphics foreground tint
-    VDUVar_GBTint       = 158, // Graphics background tint
-    VDUVar_EndList      =  -1
+    VduExt_ModeFlags    =   0,
+    VduExt_NColour      =   3,
+    VduExt_XEigFactor   =   4,
+    VduExt_YEigFactor   =   5,
+    VduExt_Log2BPP      =   9, // log2(bpp). ie. log2(log2(cols))
+    VduExt_Log2BPC      =  10, // log2(bits-per-character).
+    VduExt_GPLFMD       = 151, // GCOL action for foreground col
+    VduExt_GPLBMD       = 152, // GCOL action for background col
+    VduExt_GFCOL        = 153, // Graphics foreground col
+    VduExt_GBCOL        = 154, // Graphics background col
+    VduExt_GFTint       = 157, // Graphics foreground tint
+    VduExt_GBTint       = 158, // Graphics background tint
+    VduExt_EndList      =  -1
 };
 
 typedef VDUVar VDUVarList;

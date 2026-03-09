@@ -25,7 +25,8 @@ void sprite_clear32Ktable(void);
 void sprite_free32Ktable(void);
 #endif
 
-static _kernel_oserror *set_printer_ignore(JobWS *job_ws) {
+static _kernel_oserror *set_printer_ignore(JobWS *job_ws)
+{
     uint32_t r0 = 182;
     uint32_t r1 = 255;
     uint32_t r2 = 0;
@@ -36,7 +37,8 @@ static _kernel_oserror *set_printer_ignore(JobWS *job_ws) {
     return err;
 }
 
-static _kernel_oserror *restore_printer_ignore(JobWS *job_ws) {
+static _kernel_oserror *restore_printer_ignore(JobWS *job_ws)
+{
     uint32_t r0 = 182;
     uint32_t r1 = job_ws->job_saved_pignore;
     uint32_t r2 = 0;
@@ -196,7 +198,8 @@ _kernel_oserror *managejob_allocate(const CoreWS& ws,
 _kernel_oserror *managejob_init(int32_t handle,
                                const char *title,
                                CoreJobWS *job_ws_base,
-                               CoreWS& ws) {
+                               CoreWS& ws)
+{
     (void)title;
     (void)handle;
     if (!job_ws_base) {
@@ -235,7 +238,8 @@ _kernel_oserror *managejob_init(int32_t handle,
 
 _kernel_oserror *managejob_finalise(int32_t handle,
                                    CoreJobWS *job_ws_base,
-                                   CoreWS& ws) {
+                                   CoreWS& ws)
+{
     (void)handle;
     if (!job_ws_base) {
         return nullptr;
@@ -245,7 +249,8 @@ _kernel_oserror *managejob_finalise(int32_t handle,
 }
 
 _kernel_oserror *managejob_suspend(CoreJobWS *job_ws_base,
-                                  CoreWS& ws) {
+                                  CoreWS& ws)
+{
     if (!job_ws_base) {
         return nullptr;
     }
@@ -269,7 +274,8 @@ _kernel_oserror *managejob_suspend(CoreJobWS *job_ws_base,
 }
 
 void managejob_resume(CoreJobWS *job_ws_base,
-                      CoreWS& ws) {
+                      CoreWS& ws)
+{
     if (!job_ws_base) {
         return;
     }
@@ -290,7 +296,8 @@ void managejob_resume(CoreJobWS *job_ws_base,
 }
 
 _kernel_oserror *managejob_abort(CoreJobWS *job_ws_base,
-                                CoreWS& ws) {
+                                CoreWS& ws)
+{
     if (!job_ws_base) {
         return nullptr;
     }

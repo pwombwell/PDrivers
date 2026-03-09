@@ -29,7 +29,8 @@ static _kernel_oserror *pdf_output_rgb_component(PDriverWS& psWS,
 }
 
 static _kernel_oserror *emit_grey(uint8_t grey,
-                                 PDriverWS& psWS) {
+                                 PDriverWS& psWS)
+{
     _kernel_oserror *err = pdf_output_rgb_component(psWS, grey);
     if (err) {
         return err;
@@ -45,7 +46,8 @@ static _kernel_oserror *emit_grey(uint8_t grey,
     return output_immstring(" g\n", psWS);
 }
 
-static _kernel_oserror *emit_rgb(uint32_t bbGGRR00, PDriverWS& psWS) {
+static _kernel_oserror *emit_rgb(uint32_t bbGGRR00, PDriverWS& psWS)
+{
     uint8_t red = (uint8_t)((bbGGRR00 >> 8) & 0xFF);
     uint8_t green = (uint8_t)((bbGGRR00 >> 16) & 0xFF);
     uint8_t blue = (uint8_t)((bbGGRR00 >> 24) & 0xFF);
@@ -98,7 +100,8 @@ static _kernel_oserror *emit_rgb(uint32_t bbGGRR00, PDriverWS& psWS) {
     return output_immstring(" rg\n", psWS);
 }
 
-_kernel_oserror *colour_setrealrgb(uint32_t bbGGRR00, CoreWS& ws) {
+_kernel_oserror *colour_setrealrgb(uint32_t bbGGRR00, CoreWS& ws)
+{
     CoreJobWS *core_job_ws = ws.currentws;
     JobWS& jobWS = (JobWS&)*core_job_ws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
@@ -108,9 +111,8 @@ _kernel_oserror *colour_setrealrgb(uint32_t bbGGRR00, CoreWS& ws) {
     return nullptr;
 #else
     uint32_t *colptr = (uint32_t *)(uintptr_t)jobWS.currentcolptr;
-    if (colptr == nullptr) {
+    if (colptr == nullptr)
         return nullptr;
-    }
 
     if ((core_job_ws->info.features & 1u) == 0u) {
         uint8_t grey = ColourUtils_rgbtogrey(bbGGRR00);
@@ -165,7 +167,8 @@ _kernel_oserror *colour_ensure(CoreWS& ws)
 #endif
 }
 
-uint8_t colour_rgbtopixval(uint32_t bbGGRR00, CoreWS& ws) {
+uint8_t colour_rgbtopixval(uint32_t bbGGRR00, CoreWS& ws)
+{
     CoreJobWS *core_job_ws = ws.currentws;
     JobWS& jobWS = (JobWS&)*ws.currentws;
     if ((core_job_ws->info.features & 1u) == 0u) {
@@ -221,7 +224,8 @@ uint8_t colour_rgbtopixval(uint32_t bbGGRR00, CoreWS& ws) {
 void colour_rgbtopixvalwide(uint32_t bbGGRR00,
                             uint32_t *value_out,
                             uint32_t *bytes_out,
-                            CoreWS& ws) {
+                            CoreWS& ws)
+{
     if (value_out) {
         *value_out = colour_rgbtopixval(bbGGRR00, ws);
     }

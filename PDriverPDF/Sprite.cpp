@@ -56,7 +56,8 @@ static _kernel_oserror *sprite_check_escape(void) {
 
 static _kernel_oserror *sprite_inline_begin(int32_t width,
                                            int32_t height,
-                                        PDriverWS& psWS) {
+                                        PDriverWS& psWS)
+{
     _kernel_oserror *err = output_immstring("BI\n/W ", psWS);
     if (err) {
         return err;
@@ -76,13 +77,15 @@ static _kernel_oserror *sprite_inline_begin(int32_t width,
     return output_immstring(" /CS /RGB /BPC 8 /F /AHx\nID\n", psWS);
 }
 
-static _kernel_oserror *sprite_inline_end(PDriverWS& psWS) {
+static _kernel_oserror *sprite_inline_end(PDriverWS& psWS)
+{
     return output_immstring(">\nEI\n", psWS);
 }
 
 static _kernel_oserror *sprite_inline_mask_begin(int32_t width,
                                                 int32_t height,
-                                            PDriverWS& psWS) {
+                                            PDriverWS& psWS)
+{
     _kernel_oserror *err = output_immstring("BI\n/W ", psWS);
     if (err) {
         return err;

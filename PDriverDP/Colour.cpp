@@ -105,7 +105,8 @@ static const uint8_t eightbyeightECFbytes[] = {
 };
 
 uint32_t colour_rgbto256colpixval(uint32_t bbGGRR00,
-                                  CoreWS& ws) {
+                                  CoreWS& ws)
+{
     JobWS *job_ws = (JobWS *)ws.currentws;
     PDumperCall call = {0};
     call.r0 = bbGGRR00;

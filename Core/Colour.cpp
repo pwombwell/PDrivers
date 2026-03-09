@@ -95,7 +95,8 @@ static int gcol_lookupcommon(int32_t mode,
 int gcol_lookupfgorbg(int want_background,
                       uint32_t disabled_mask,
                       uint32_t *rgb_out,
-                    CoreJobWS& jobWS) {
+                    CoreJobWS& jobWS)
+{
     if (want_background) {
         return gcol_lookupbg(disabled_mask, rgb_out, jobWS);
     }

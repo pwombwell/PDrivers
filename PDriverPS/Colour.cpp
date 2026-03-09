@@ -100,7 +100,8 @@ _kernel_oserror *colour_ensure(CoreWS& ws)
 #endif
 }
 
-uint8_t colour_rgbtopixval(uint32_t bbGGRR00, CoreWS& ws) {
+uint8_t colour_rgbtopixval(uint32_t bbGGRR00, CoreWS& ws)
+{
     CoreJobWS *core_job_ws = ws.currentws;
     JobWS& jobWS = (JobWS&)*core_job_ws;
     if ((core_job_ws->info.features & PDriverInfo::Colour_Colour) == 0) {
@@ -156,7 +157,8 @@ uint8_t colour_rgbtopixval(uint32_t bbGGRR00, CoreWS& ws) {
 void colour_rgbtopixvalwide(uint32_t bbGGRR00,
                             uint32_t *value_out,
                             uint32_t *bytes_out,
-                            CoreWS& ws) {
+                            CoreWS& ws)
+{
     if (value_out) {
         *value_out = colour_rgbtopixval(bbGGRR00, ws);
     }

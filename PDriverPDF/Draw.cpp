@@ -15,10 +15,6 @@
 #include <stddef.h>
 #include <stdint.h>
 
-/* Error blocks from assembler. */
-DECLARE_INTERNAT_ERROR_BLOCK(BadPathElement);
-DECLARE_INTERNAT_ERROR_BLOCK(BadPathSequence);
-
 _kernel_oserror *pdriver_escape_error(void);
 
 /* Draw call handling routines for the PDF printer driver. */
@@ -106,19 +102,23 @@ static _kernel_oserror *pdf_setlinewidth(int32_t width,
     return output_immstring("w\n", psWS);
 }
 
-static _kernel_oserror *pdf_stroke(PDriverWS& psWS) {
+static _kernel_oserror *pdf_stroke(PDriverWS& psWS)
+{
     return output_immstring("S\n", psWS);
 }
 
-static _kernel_oserror *pdf_fill(PDriverWS& psWS) {
+static _kernel_oserror *pdf_fill(PDriverWS& psWS)
+{
     return output_immstring("f\n", psWS);
 }
 
-static _kernel_oserror *pdf_fill_eo(PDriverWS& psWS) {
+static _kernel_oserror *pdf_fill_eo(PDriverWS& psWS)
+{
     return output_immstring("f*\n", psWS);
 }
 
-static inline CoreWS& ws_from_ps(PDriverWS& psWS) {
+static inline CoreWS& ws_from_ps(PDriverWS& psWS)
+{
     return *(CoreWS *)&psWS;
 }
 
@@ -232,7 +232,8 @@ static _kernel_oserror *draw_curveto(int32_t x, int32_t y,
     return draw_check_escape();
 }
 
-static _kernel_oserror *draw_closepath(PDriverWS& psWS) {
+static _kernel_oserror *draw_closepath(PDriverWS& psWS)
+{
     _kernel_oserror *err = output_immstring("h\n", psWS);
     if (err) {
         return err;
@@ -240,7 +241,8 @@ static _kernel_oserror *draw_closepath(PDriverWS& psWS) {
     return draw_check_escape();
 }
 
-static _kernel_oserror *draw_closeandfillpath(PDriverWS& psWS) {
+static _kernel_oserror *draw_closeandfillpath(PDriverWS& psWS)
+{
     _kernel_oserror *err = output_immstring("h\nf\n", psWS);
     if (err) {
         return err;
@@ -320,7 +322,8 @@ static _kernel_oserror *draw_outputcapandjoin(const uint32_t *cap_join,
  */
 static _kernel_oserror *draw_outputtransformandflatness(const Draw::Matrix *matrix,
                                                        int32_t flatness,
-                                                       CoreWS& ws) {
+                                                       CoreWS& ws)
+{
     CoreJobWS *core_job_ws = ws.currentws;
     JobWS *ps_job_ws = (JobWS *)ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
@@ -357,7 +360,8 @@ static _kernel_oserror *draw_outputtransformandflatness(const Draw::Matrix *matr
 
 /* Ignore special segments, close open subpaths, and treat gaps as lines. */
 static _kernel_oserror *draw_outputpathforfill(const uint8_t *path,
-                                              PDriverWS& psWS) {
+                                              PDriverWS& psWS)
+{
     const uint8_t *p = path;
     uint32_t open = 0;
 
@@ -589,7 +593,8 @@ static _kernel_oserror *draw_outputbysubpaths(const uint8_t *path,
  */
 static _kernel_oserror *draw_outputpathforstroke(const uint8_t *path,
                                                 int close_open,
-                                                PDriverWS& psWS) {
+                                                PDriverWS& psWS)
+{
     const uint8_t *r1 = path;
     const uint8_t *gap_none = (const uint8_t *)(uintptr_t)0x80000000u;
 
@@ -777,16 +782,19 @@ component_found: {
 }
 
 static _kernel_oserror *draw_outputpathforopenstroke(const uint8_t *path,
-                                                    PDriverWS& psWS) {
+                                                    PDriverWS& psWS)
+{
     return draw_outputpathforstroke(path, 0, psWS);
 }
 
 static _kernel_oserror *draw_outputpathforclosedstroke(const uint8_t *path,
-                                                      PDriverWS& psWS) {
+                                                      PDriverWS& psWS)
+{
     return draw_outputpathforstroke(path, -1, psWS);
 }
 
-static _kernel_oserror *release_temp_rma_block(CoreWS& ws) {
+static _kernel_oserror *release_temp_rma_block(CoreWS& ws)
+{
     if (!ws.temprmablock) {
         return nullptr;
     }
@@ -798,7 +806,8 @@ static _kernel_oserror *release_temp_rma_block(CoreWS& ws) {
 _kernel_oserror *draw_boundaryonly(const uint8_t *path,
                                   const Draw::Matrix *matrix,
                                   int32_t flatness,
-                                  CoreWS& ws) {
+                                  CoreWS& ws)
+{
     JobWS *ps_job_ws = (JobWS *)ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
     _kernel_oserror *err = draw_outputtransformandflatness(matrix, flatness,
@@ -825,7 +834,8 @@ _kernel_oserror *draw_interiornobdry(const uint8_t *path,
                                     uint32_t flags,
                                     const Draw::Matrix *matrix,
                                     int32_t flatness,
-                                    CoreWS& ws) {
+                                    CoreWS& ws)
+{
     return draw_interior(path, flags, matrix, flatness, ws);
 }
 
@@ -833,7 +843,8 @@ _kernel_oserror *draw_interior(const uint8_t *path,
                               uint32_t flags,
                               const Draw::Matrix *matrix,
                               int32_t flatness,
-                              CoreWS& ws) {
+                              CoreWS& ws)
+{
     JobWS *ps_job_ws = (JobWS *)ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
     _kernel_oserror *err = draw_outputtransformandflatness(matrix, flatness,
@@ -863,7 +874,8 @@ _kernel_oserror *draw_interiorwithbdry(const uint8_t *path,
                                       uint32_t flags,
                                       const Draw::Matrix *matrix,
                                       int32_t flatness,
-                                      CoreWS& ws) {
+                                      CoreWS& ws)
+{
     _kernel_oserror *err = draw_interior(path, flags, matrix, flatness, ws);
     if (err) {
         return err;
@@ -888,7 +900,8 @@ _kernel_oserror *draw_strokenobdry(const uint8_t *path,
                                   int32_t thickness,
                                   const uint32_t *cap_join,
                                   const uint32_t *dash,
-                                  CoreWS& ws) {
+                                  CoreWS& ws)
+{
     return draw_stroke(path, matrix, flatness, thickness, cap_join, dash,
                        ws);
 }
@@ -899,7 +912,8 @@ _kernel_oserror *draw_strokewithbdry(const uint8_t *path,
                                     int32_t thickness,
                                     const uint32_t *cap_join,
                                     const uint32_t *dash,
-                                    CoreWS& ws) {
+                                    CoreWS& ws)
+{
     return draw_stroke(path, matrix, flatness, thickness, cap_join, dash,
                        ws);
 }
@@ -910,7 +924,8 @@ _kernel_oserror *draw_stroke(const uint8_t *path,
                             int32_t thickness,
                             const uint32_t *cap_join,
                             const uint32_t *dash,
-                            CoreWS& ws) {
+                            CoreWS& ws)
+{
     JobWS *ps_job_ws = (JobWS *)ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
     if (!draw_stroke_is_easy(cap_join)) {
@@ -1012,7 +1027,8 @@ _kernel_oserror *draw_thinstroke(const uint8_t *path,
                                 const Draw::Matrix *matrix,
                                 int32_t flatness,
                                 const uint32_t *dash,
-                                CoreWS& ws) {
+                                CoreWS& ws)
+{
     JobWS *ps_job_ws = (JobWS *)ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
     _kernel_oserror *err = draw_outputtransformandflatness(matrix, flatness,

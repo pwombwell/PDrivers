@@ -22,6 +22,12 @@
 #define Service_PDumperDying        0x67
 #define Service_PDriverGetMessages  0x78
 
+static const uint32_t OSChangeEnvironment_EscapeHandler = 9u;
+
+static void ignore_escape_handler(void)
+{
+}
+
 _kernel_oserror *rma_claim(size_t size, void*& block)
 {
     // No idea if this is necessary, but the string allocs in PDriver do this.
@@ -53,21 +59,22 @@ _kernel_oserror *OS_CallPaletteV(uint32_t logical, uint32_t type,
 
 _kernel_oserror *changeEscapeHandler(EnvironmentHandler& prev)
 {
-    // FIXME: Need to use chmg to give us a handler (that does nothing).
-    void *handler = 0;
     _kernel_oserror *err;
-    uint32_t p[3];
+    uint32_t old_r1;
+    uint32_t old_r2;
+    uint32_t old_r3;
 
     if ((err = _swix(OS_ChangeEnvironment, _INR(0,3)|_OUTR(1,3),
-                     9, handler, 0, 0,
-                     &p[0], &p[1], &p[2])) != nullptr)
+                     OSChangeEnvironment_EscapeHandler,
+                     (uintptr_t)&ignore_escape_handler, 0u, 0u,
+                     &old_r1, &old_r2, &old_r3)) != nullptr)
     {
         return err;
     }
 
-    prev[0] = (void*)p[0];
-    prev[1] = (void*)p[1];
-    prev[2] = (void*)p[2];
+    prev[0] = (void *)(uintptr_t)old_r1;
+    prev[1] = (void *)(uintptr_t)old_r2;
+    prev[2] = (void *)(uintptr_t)old_r3;
 
     return nullptr;
 }
@@ -75,7 +82,8 @@ _kernel_oserror *changeEscapeHandler(EnvironmentHandler& prev)
 _kernel_oserror *restoreEscapeHandler(EnvironmentHandler prev)
 {
     return _swix(OS_ChangeEnvironment, _INR(0,3),
-                 9, prev[0], prev[1], prev[2]);
+                 OSChangeEnvironment_EscapeHandler,
+                 (uintptr_t)prev[0], (uintptr_t)prev[1], (uintptr_t)prev[2]);
 }
 
 

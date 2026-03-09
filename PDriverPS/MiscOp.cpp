@@ -13,9 +13,6 @@
  * All requests are unsupported, so return the standard bad MiscOp error.
  */
 
-/* Error block from assembler (defined in Core/SWIs.s). */
-DECLARE_INTERNAT_ERROR_BLOCK(PrintBadMiscOp);
-
 _kernel_oserror *miscop_decode(uint32_t reason,
                               CoreWS& ws,
                               _kernel_swi_regs *args) {

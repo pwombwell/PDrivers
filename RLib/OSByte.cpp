@@ -1,0 +1,42 @@
+#include "RLib.h"
+#include "OSByte.h"
+
+#include "swis.h"
+
+Error* OSByte::osbyte1(Op op, int r1, int r2, uint8_t& r1Out)
+{
+    uint32_t v;
+    Error* err = _swix(_INR(0,2)|_OUT(1), op, r1, r2, &v);
+    if (err)
+        return err;
+
+    r1Out = v;
+    return nullptr;
+}
+
+Error* OSByte::osbyte1(Var var, int r1, int r2, uint8_t& r1Out)
+{
+    uint32_t v;
+    Error* err = _swix(_INR(0,2)|_OUT(1), var, r1, r2, &v);
+    if (err)
+        return err;
+
+    r1Out = v;
+    return nullptr;
+}
+
+Error* OSByte::read(Var var, uint8_t& value)
+{
+    uint32_t v;
+    Error* err = _swix(_INR(0,2)|_OUT(1), var, 0, 0xff, &v);
+    if (err)
+        return err;
+
+    value = v;
+    return nullptr;
+}
+
+Error* OSByte::write(Var var, uint8_t value)
+{
+    return _swix(_INR(0,2), var, value, 0);
+}

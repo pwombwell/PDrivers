@@ -20,6 +20,7 @@ MAKE_INTERNAT_ERROR_BLOCK(PrintOverflow, "BufOFlo");
 MAKE_INTERNAT_ERROR_BLOCK(PrintBadMiscOp, "BadMOp");
 MAKE_INTERNAT_ERROR_BLOCK(PrintNoDuplicates, "NoDup");
 MAKE_INTERNAT_ERROR_BLOCK(PrintNoColour, "NoCol");
+MAKE_INTERNAT_ERROR_BLOCK(PrintColourNotConfig,"NotConf");
 MAKE_INTERNAT_ERROR_BLOCK(PrintNoScreenDump, "NoSDump");
 MAKE_INTERNAT_ERROR_BLOCK(PrintBadTransform, "BadTran");
 MAKE_INTERNAT_ERROR_BLOCK(PrintNoIncludedFiles, "NoIncl");

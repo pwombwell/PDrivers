@@ -33,12 +33,14 @@ static _kernel_oserror *transsprite_output_realspace(int32_t numerator,
 }
 
 static _kernel_oserror *transsprite_output_fixed16_16_space(int32_t value,
-                                                           PDriverWS& psWS) {
+                                                           PDriverWS& psWS)
+{
     return transsprite_output_realspace(value, 65536, psWS);
 }
 
 static _kernel_oserror *transsprite_output_fixed24_8_space(int32_t value,
-                                                        PDriverWS& psWS) {
+                                                        PDriverWS& psWS)
+{
     return transsprite_output_realspace(value, 256, psWS);
 }
 
@@ -172,11 +174,11 @@ static _kernel_oserror *transsprite_plot(uint32_t reason,
     if (err) {
         goto transsprite_cleanup;
     }
-    gsave_active = 1;
+    gsave_active = true;
 
     if (spriteWidth == 0 || spriteHeight == 0) {
         err = output_grestore(*ps_job_ws, psWS);
-        gsave_active = 0;
+        gsave_active = false;
         goto transsprite_cleanup;
     }
 
@@ -190,7 +192,7 @@ static _kernel_oserror *transsprite_plot(uint32_t reason,
         }
         if ((action & 7u) != 0u) {
             err = output_grestore(*ps_job_ws, psWS);
-            gsave_active = 0;
+            gsave_active = false;
             goto transsprite_cleanup;
         }
     }
@@ -320,7 +322,7 @@ static _kernel_oserror *transsprite_plot(uint32_t reason,
     }
 
     err = output_grestore(*ps_job_ws, psWS);
-    gsave_active = 0;
+    gsave_active = false;
 
 transsprite_cleanup:
     if (gsave_active) {

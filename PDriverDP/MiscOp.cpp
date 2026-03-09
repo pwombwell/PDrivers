@@ -164,7 +164,8 @@ _kernel_oserror *miscop_decode(uint32_t reason,
         }
 
         _kernel_oserror *err = nullptr;
-        if (ws.currenthandle != 0u && ws.currentws) {
+        if (ws.currenthandle != 0u && ws.currentws)
+{
             JobWS *job_ws = (JobWS *)ws.currentws;
             err = CallPDumperForJob(job_ws, ws, PDumperReason_MiscOp, &call);
         } else {

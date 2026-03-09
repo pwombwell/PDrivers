@@ -115,7 +115,8 @@ static int compare_control_terminated(const char *lhs, const char *rhs) {
     }
 }
 
-static void defaultdotpattern(CoreJobWS *core_job_ws) {
+static void defaultdotpattern(CoreJobWS *core_job_ws)
+{
     memset(core_job_ws->dottedpattern, 0xAA, sizeof(core_job_ws->dottedpattern));
     core_job_ws->dottedlength = 8;
 }
@@ -127,7 +128,8 @@ static void setscreenparams(OSSpriteOp::VDUContext& params) {
 }
 
 static _kernel_oserror *selectjob_copyfontlist(CoreWS& ws,
-                                              CoreJobWS *job_ws) {
+                                              CoreJobWS *job_ws)
+{
     return ws.fontlist.copy(job_ws->jobfontlist);
 }
 
@@ -254,10 +256,10 @@ static _kernel_oserror *getrectangle_shared(CoreWS& ws,
                               ws);
     }
 
-    _kernel_oserror *escape_err = disableandcheckescapes(ws);
-    if (!err && escape_err) {
+    _kernel_oserror* escape_err = disableandcheckescapes(ws);
+    if (escape_err)
         err = escape_err;
-    }
+
     if (err)
         return makepersistenterror(ws, err);
 
@@ -575,7 +577,8 @@ _kernel_oserror *PDriver_Info_Handler(int number, _kernel_swi_regs *regs, void *
         (ws.currenthandle != 0u) ? ws.currentws : nullptr;
 
     // If no print job active, use global values, else local
-    if (!job_ws) {
+    if (!job_ws)
+{
         regs->r[1] = ws.globalInfo.pixelResX;
         regs->r[2] = ws.globalInfo.pixelResY;
         regs->r[3] = ws.globalInfo.features;

@@ -7,15 +7,13 @@
 
 #include "RLib/Error.h"
 
-/* Error block from assembler. */
-DECLARE_INTERNAT_ERROR_BLOCK(PrintNoIncludedFiles);
-
 _kernel_oserror *picture_insert(int32_t handle,
                                const uint8_t *path,
                                int32_t bl_x, int32_t bl_y,
                                int32_t br_x, int32_t br_y,
                                int32_t tl_x, int32_t tl_y,
-                               CoreWS& ws) {
+                               CoreWS& ws)
+{
     (void)handle;
     (void)path;
     (void)bl_x;

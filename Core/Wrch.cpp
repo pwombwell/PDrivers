@@ -21,11 +21,6 @@
 /* Vector number from Hdr/WrchV. */
 extern const uint32_t WrchV;
 
-#if DoFontSpriteVdu
-DECLARE_INTERNAT_ERROR_BLOCK(FontTooLong);
-DECLARE_INTERNAT_ERROR_BLOCK(PrintNoCurrentSprite);
-#endif
-
 /* Helpers from other core modules. */
 extern void broadcast_vdu5_changed(CoreWS& ws, uint32_t code);
 
@@ -61,7 +56,8 @@ static _kernel_oserror *wrch_return(WrchContext *ctx, _kernel_oserror *err) {
     return err;
 }
 
-static uint8_t *wrch_queue_end(CoreJobWS *core_job_ws) {
+static uint8_t *wrch_queue_end(CoreJobWS *core_job_ws)
+{
     return core_job_ws->wrchqueue + sizeof(core_job_ws->wrchqueue);
 }
 
@@ -73,7 +69,8 @@ static uint32_t wrch_queue_word(const CoreJobWS *core_job_ws,
     return word;
 }
 
-static void wrch_autoadvance(CoreJobWS *core_job_ws) {
+static void wrch_autoadvance(CoreJobWS *core_job_ws)
+{
     core_job_ws->oldpoint[0] += core_job_ws->vdu5autoadvance[0];
     core_job_ws->oldpoint[1] += core_job_ws->vdu5autoadvance[1];
 }
@@ -166,33 +163,39 @@ static _kernel_oserror *wrch_noVDU4chars(WrchContext *ctx) {
     return LookupSingle(ctx->ws, ErrorBlock_PrintCantVDU4);
 }
 
-static void wrch_enable(CoreJobWS *core_job_ws) {
+static void wrch_enable(CoreJobWS *core_job_ws)
+{
     core_job_ws->disabled &= (uint8_t)~disabled_vdu;
 }
 
-static void wrch_disable(CoreJobWS *core_job_ws) {
+static void wrch_disable(CoreJobWS *core_job_ws)
+{
     core_job_ws->disabled |= (uint8_t)disabled_vdu;
 }
 
-static void wrch_backspace(CoreJobWS *core_job_ws) {
+static void wrch_backspace(CoreJobWS *core_job_ws)
+{
     wrch_updatecursor(core_job_ws,
                       -core_job_ws->vdu5charadvance[0],
                       -core_job_ws->vdu5charadvance[1]);
 }
 
-static void wrch_forwardspace(CoreJobWS *core_job_ws) {
+static void wrch_forwardspace(CoreJobWS *core_job_ws)
+{
     wrch_updatecursor(core_job_ws,
                       core_job_ws->vdu5charadvance[0],
                       core_job_ws->vdu5charadvance[1]);
 }
 
-static void wrch_linefeed(CoreJobWS *core_job_ws) {
+static void wrch_linefeed(CoreJobWS *core_job_ws)
+{
     wrch_updatecursor(core_job_ws,
                       core_job_ws->vdu5lineadvance[0],
                       core_job_ws->vdu5lineadvance[1]);
 }
 
-static void wrch_lineback(CoreJobWS *core_job_ws) {
+static void wrch_lineback(CoreJobWS *core_job_ws)
+{
     wrch_updatecursor(core_job_ws,
                       -core_job_ws->vdu5lineadvance[0],
                       -core_job_ws->vdu5lineadvance[1]);
@@ -210,7 +213,8 @@ static _kernel_oserror *wrch_clearbox(WrchContext *ctx) {
     return plot_fillclipbox(ctx->ws);
 }
 
-static void wrch_carriagereturn(CoreJobWS *core_job_ws) {
+static void wrch_carriagereturn(CoreJobWS *core_job_ws)
+{
     uint8_t cursorcontrol = core_job_ws->cursorcontrol;
     if ((cursorcontrol & 0x08u) != 0u) {
         core_job_ws->oldpoint[1] = wrch_verticalcharorg(core_job_ws,
@@ -489,7 +493,8 @@ static _kernel_oserror *wrch_setclipbox(WrchContext *ctx) {
 static _kernel_oserror *wrch_plot_fontcall_dispatch(int32_t x2, int32_t y2,
                                                    int32_t x1, int32_t y1,
                                                    int32_t x0, int32_t y0,
-                                                   CoreWS& ws) {
+                                                   CoreWS& ws)
+{
     (void)x2;
     (void)y2;
     (void)x1;
@@ -507,7 +512,8 @@ static _kernel_oserror *wrch_plot_fontcall_dispatch(int32_t x2, int32_t y2,
 static _kernel_oserror *wrch_plot_spritecall_dispatch(int32_t x2, int32_t y2,
                                                      int32_t x1, int32_t y1,
                                                      int32_t x0, int32_t y0,
-                                                     CoreWS& ws) {
+                                                     CoreWS& ws)
+{
     (void)x2;
     (void)y2;
     (void)x1;
@@ -805,7 +811,8 @@ static _kernel_oserror *wrch_controlsequence(WrchContext *ctx,
     }
 }
 
-_kernel_oserror *wrch_defaultbox(CoreWS& ws) {
+_kernel_oserror *wrch_defaultbox(CoreWS& ws)
+{
     WrchContext ctx;
     ctx.ws = ws;
     ctx.core_job_ws = ws.currentws;

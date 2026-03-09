@@ -146,19 +146,22 @@ static _kernel_oserror *output_PSstring_dir(PDriverWS& ws,
 
 _kernel_oserror *output_PSstringBackwards(const uint8_t *str,
                                          uint32_t len,
-                                         PDriverWS& ws) {
+                                         PDriverWS& ws)
+{
     return output_PSstring_dir(ws, str, len, -1);
 }
 
 _kernel_oserror *output_PSstring(const uint8_t *str,
                                 uint32_t len,
-                                PDriverWS& ws) {
+                                PDriverWS& ws)
+{
     return output_PSstring_dir(ws, str, len, 1);
 }
 
 /* Ensure that we are using the OS co-ordinate system. */
 _kernel_oserror *ensure_OScoords(JobWS& jobWS,
-                                PDriverWS& ws) {
+                                PDriverWS& ws)
+{
     if (jobWS.coordsystem != 0) {
         jobWS.coordsystem = 0;
         return output_grestore(jobWS, ws);
@@ -170,7 +173,8 @@ _kernel_oserror *ensure_OScoords(JobWS& jobWS,
  * current font factors.
  */
 _kernel_oserror *ensure_textcoords(JobWS& jobWS,
-                                  PDriverWS& ws) {
+                                  PDriverWS& ws)
+{
     int32_t scale_x, scale_y;
     _kernel_oserror *err = XFont_ReadScaleFactor(scale_x, scale_y);
     if (err) {
@@ -204,7 +208,8 @@ _kernel_oserror *ensure_textcoords(JobWS& jobWS,
     return output_immstring("TS\n", ws);
 }
 
-static _kernel_oserror *output_savecommon(JobWS& jobWS) {
+static _kernel_oserror *output_savecommon(JobWS& jobWS)
+{
 #if PSTextSpeedUps
     {
         FontHandle *ptr = (uint32_t *)(uintptr_t)jobWS.currentfontptr;
@@ -233,7 +238,8 @@ static _kernel_oserror *output_savecommon(JobWS& jobWS) {
 }
 
 _kernel_oserror *output_save(JobWS& jobWS,
-                            PDriverWS& ws) {
+                            PDriverWS& ws)
+{
     _kernel_oserror *err = output_immstring("q\n", ws);
     if (err) {
         return err;
@@ -242,7 +248,8 @@ _kernel_oserror *output_save(JobWS& jobWS,
 }
 
 _kernel_oserror *output_gsave(JobWS& jobWS,
-                             PDriverWS& ws) {
+                             PDriverWS& ws)
+{
     _kernel_oserror *err = output_immstring("q\n", ws);
     if (err) {
         return err;
@@ -250,7 +257,8 @@ _kernel_oserror *output_gsave(JobWS& jobWS,
     return output_savecommon(jobWS);
 }
 
-static _kernel_oserror *output_restorecommon(JobWS& jobWS) {
+static _kernel_oserror *output_restorecommon(JobWS& jobWS)
+{
 #if PSTextSpeedUps
     {
         FontHandle *ptr = jobWS.currentfontptr;
@@ -275,7 +283,8 @@ static _kernel_oserror *output_restorecommon(JobWS& jobWS) {
 }
 
 _kernel_oserror *output_restore(JobWS& jobWS,
-                               PDriverWS& ws) {
+                               PDriverWS& ws)
+{
     _kernel_oserror *err = output_immstring("Q\n", ws);
     if (err) {
         return err;
@@ -284,7 +293,8 @@ _kernel_oserror *output_restore(JobWS& jobWS,
 }
 
 _kernel_oserror *output_grestore(JobWS& jobWS,
-                                PDriverWS& ws) {
+                                PDriverWS& ws)
+{
     _kernel_oserror *err = output_immstring("Q\n", ws);
     if (err) {
         return err;
@@ -292,11 +302,13 @@ _kernel_oserror *output_grestore(JobWS& jobWS,
     return output_restorecommon(jobWS);
 }
 
-_kernel_oserror *output_character(uint8_t ch, PDriverWS& ws) {
+_kernel_oserror *output_character(uint8_t ch, PDriverWS& ws)
+{
     return bput(ch, ws);
 }
 
-_kernel_oserror *output_immstring(const char *s, PDriverWS& ws) {
+_kernel_oserror *output_immstring(const char *s, PDriverWS& ws)
+{
     _kernel_oserror *err = nullptr;
     while (*s) {
         err = bput((uint8_t)*s++, ws);
@@ -311,7 +323,8 @@ _kernel_oserror *output_immstring(const char *s, PDriverWS& ws) {
 }
 
 _kernel_oserror *output_string(const char *s, uint8_t min, uint8_t max,
-                              PDriverWS& ws) {
+                              PDriverWS& ws)
+{
     const uint8_t range = (uint8_t)(max - min);
     while (*s) {
         uint8_t ch = (uint8_t)*s++;
@@ -327,7 +340,8 @@ _kernel_oserror *output_string(const char *s, uint8_t min, uint8_t max,
 }
 
 _kernel_oserror *output_stringN(const char *s, int32_t len, uint8_t min, uint8_t max,
-                               PDriverWS& ws) {
+                               PDriverWS& ws)
+{
     const uint8_t range = (uint8_t)(max - min);
     for (int32_t i = 0; i < len; ++i) {
         uint8_t ch = (uint8_t)s[i];
@@ -341,11 +355,13 @@ _kernel_oserror *output_stringN(const char *s, int32_t len, uint8_t min, uint8_t
     return nullptr;
 }
 
-_kernel_oserror *output_immgstring(const char *s, PDriverWS& ws) {
+_kernel_oserror *output_immgstring(const char *s, PDriverWS& ws)
+{
     return output_gstring(s, ws);
 }
 
-_kernel_oserror *output_gstring(const char *s, PDriverWS& ws) {
+_kernel_oserror *output_gstring(const char *s, PDriverWS& ws)
+{
     int32_t len = (int32_t)sizeof(ws.expansionbuffer);
     int truncated = 0;
     _kernel_oserror *err = XOS_GSTrans(s, (char *)ws.expansionbuffer, &len, 0, &truncated);
@@ -358,7 +374,8 @@ _kernel_oserror *output_gstring(const char *s, PDriverWS& ws) {
     return output_expansionbuffer(ws, len);
 }
 
-_kernel_oserror *output_hexbyte(uint8_t value, PDriverWS& ws) {
+_kernel_oserror *output_hexbyte(uint8_t value, PDriverWS& ws)
+{
     static const char hexdigits[] = "0123456789ABCDEF";
     _kernel_oserror *err = bput((uint8_t)hexdigits[(value >> 4) & 0xF], ws);
     if (err) {
@@ -367,7 +384,8 @@ _kernel_oserror *output_hexbyte(uint8_t value, PDriverWS& ws) {
     return bput((uint8_t)hexdigits[value & 0xF], ws);
 }
 
-_kernel_oserror *output_number(int32_t value, PDriverWS& ws) {
+_kernel_oserror *output_number(int32_t value, PDriverWS& ws)
+{
     int32_t len = (int32_t)sizeof(ws.expansionbuffer);
     _kernel_oserror *err = XOS_BinaryToDecimal(value, (char *)ws.expansionbuffer, &len);
     if (err) {
@@ -376,7 +394,8 @@ _kernel_oserror *output_number(int32_t value, PDriverWS& ws) {
     return output_expansionbuffer(ws, len);
 }
 
-_kernel_oserror *output_numberspace(int32_t value, PDriverWS& ws) {
+_kernel_oserror *output_numberspace(int32_t value, PDriverWS& ws)
+{
     int32_t len = (int32_t)sizeof(ws.expansionbuffer);
     _kernel_oserror *err = XOS_BinaryToDecimal(value, (char *)ws.expansionbuffer, &len);
     if (err) {
@@ -388,10 +407,10 @@ _kernel_oserror *output_numberspace(int32_t value, PDriverWS& ws) {
 
 _kernel_oserror *output_real(int32_t numerator,
                             int32_t denominator,
-                            PDriverWS& ws) {
-    if (denominator == 0) {
+                            PDriverWS& ws)
+{
+    if (denominator == 0)
         return output_number(numerator, ws);
-    }
 
     int32_t sign = 0;
     int32_t n = numerator;
@@ -451,7 +470,8 @@ _kernel_oserror *output_real(int32_t numerator,
 
 _kernel_oserror *output_bytes(const uint8_t *data,
                              uint32_t length,
-                             PDriverWS& ws) {
+                             PDriverWS& ws)
+{
     for (uint32_t i = 0; i < length; ++i) {
         _kernel_oserror *err = bput(data[i], ws);
         if (err) {
@@ -461,7 +481,8 @@ _kernel_oserror *output_bytes(const uint8_t *data,
     return nullptr;
 }
 
-_kernel_oserror *output_coordpair(int32_t x, int32_t y, PDriverWS& ws) {
+_kernel_oserror *output_coordpair(int32_t x, int32_t y, PDriverWS& ws)
+{
     _kernel_oserror *err = output_numberspace(x, ws);
     if (err) {
         return err;
@@ -469,7 +490,8 @@ _kernel_oserror *output_coordpair(int32_t x, int32_t y, PDriverWS& ws) {
     return output_numberspace(y, ws);
 }
 
-_kernel_oserror *output_rgbvalue(uint32_t bbGGRR00, PDriverWS& ws) {
+_kernel_oserror *output_rgbvalue(uint32_t bbGGRR00, PDriverWS& ws)
+{
     _kernel_oserror *err = output_numberspace((int32_t)((bbGGRR00 >> 8) & 0xFF), ws);
     if (err) {
         return err;
@@ -484,7 +506,8 @@ _kernel_oserror *output_rgbvalue(uint32_t bbGGRR00, PDriverWS& ws) {
 /* Read the value of a system variable and print it to the output stream.
  * The value must fit in expansionbuffer and will be truncated if it doesn't.
  */
-_kernel_oserror *output_variable(const char *name, PDriverWS& ws) {
+_kernel_oserror *output_variable(const char *name, PDriverWS& ws)
+{
     int32_t len = sizeof(ws.expansionbuffer);
 
     int used, context;
@@ -500,7 +523,8 @@ _kernel_oserror *output_variable(const char *name, PDriverWS& ws) {
 }
 
 /* buffered byte output */
-_kernel_oserror *bput(char ch, PDriverWS& ws) {
+_kernel_oserror *bput(char ch, PDriverWS& ws)
+{
     JobWS& jobWS = (JobWS&)ws.currentws;
 
     jobWS.pdf_file_offset += 1;
@@ -528,7 +552,8 @@ _kernel_oserror *bput(char ch, PDriverWS& ws) {
     return OSGBPB::xwrite(ws.currenthandle, ws.buffers.bputBuffer.m_bytes, length, unwritten);
 }
 
-_kernel_oserror *bput_flush(PDriverWS& ws) {
+_kernel_oserror *bput_flush(PDriverWS& ws)
+{
     uint32_t length = ws.bputNbuff;
     if (length == 0)
         return nullptr;
@@ -626,7 +651,8 @@ static _kernel_oserror *pdf_ensure_offsets(JobWS& jobWS, uint32_t obj_id) {
     return nullptr;
 }
 
-static _kernel_oserror *pdf_ensure_pages(JobWS& jobWS) {
+static _kernel_oserror *pdf_ensure_pages(JobWS& jobWS)
+{
     if (jobWS.pdf_pages_count < jobWS.pdf_pages_cap) {
         return nullptr;
     }
@@ -651,7 +677,8 @@ static _kernel_oserror *pdf_ensure_pages(JobWS& jobWS) {
     return nullptr;
 }
 
-static uint32_t pdf_new_object(JobWS& jobWS) {
+static uint32_t pdf_new_object(JobWS& jobWS)
+{
     uint32_t obj = jobWS.pdf_next_obj;
     jobWS.pdf_next_obj += 1;
     return obj;
@@ -673,11 +700,13 @@ static _kernel_oserror *pdf_begin_obj(JobWS& jobWS,
     return output_immstring(" 0 obj\n", pdf_ws);
 }
 
-static _kernel_oserror *pdf_end_obj(PDriverWS& pdf_ws) {
+static _kernel_oserror *pdf_end_obj(PDriverWS& pdf_ws)
+{
     return output_immstring("endobj\n", pdf_ws);
 }
 
-static _kernel_oserror *pdf_output_offset10(uint32_t value, PDriverWS& pdf_ws) {
+static _kernel_oserror *pdf_output_offset10(uint32_t value, PDriverWS& pdf_ws)
+{
     char buf[11];
     for (int i = 9; i >= 0; --i) {
         buf[i] = (char)('0' + (value % 10u));
@@ -687,7 +716,8 @@ static _kernel_oserror *pdf_output_offset10(uint32_t value, PDriverWS& pdf_ws) {
     return output_immstring(buf, pdf_ws);
 }
 
-static _kernel_oserror *pdf_output_mp(uint32_t mp_value, PDriverWS& pdf_ws) {
+static _kernel_oserror *pdf_output_mp(uint32_t mp_value, PDriverWS& pdf_ws)
+{
     uint32_t points = mp_value / 1000u;
     uint32_t rem = mp_value % 1000u;
 
@@ -738,7 +768,8 @@ _kernel_oserror *pdf_begin_page(int32_t left,
                                int32_t right,
                                int32_t top,
                                JobWS& jobWS,
-                               PDriverWS& pdf_ws) {
+                               PDriverWS& pdf_ws)
+{
     (void)left;
     (void)bottom;
 
@@ -840,7 +871,8 @@ _kernel_oserror *pdf_begin_page(int32_t left,
 }
 
 _kernel_oserror *pdf_end_page(JobWS& jobWS,
-                             PDriverWS& pdf_ws) {
+                             PDriverWS& pdf_ws)
+{
     if (jobWS.pdf_in_page == 0)
         return nullptr;
 
@@ -883,7 +915,8 @@ _kernel_oserror *pdf_register_image(const uint8_t *jpeg,
                                    uint32_t color_flags,
                                    uint32_t *xobj_name_out,
                                    JobWS& jobWS,
-                                   PDriverWS& pdf_ws) {
+                                   PDriverWS& pdf_ws)
+{
     (void)pdf_ws;
 
     const uint32_t record_size = PdfImageRecord::sizeForData(length);
@@ -913,7 +946,8 @@ _kernel_oserror *pdf_register_font(const char *font_name,
                                   uint32_t flags,
                                   uint32_t *resource_id_out,
                                   JobWS& jobWS,
-                                  PDriverWS& pdf_ws) {
+                                  PDriverWS& pdf_ws)
+{
     (void)pdf_ws;
 
     char normalised[80];
@@ -957,7 +991,8 @@ _kernel_oserror *pdf_register_font(const char *font_name,
 }
 
 static _kernel_oserror *pdf_output_images(JobWS& jobWS,
-                                          PDriverWS& pdf_ws) {
+                                          PDriverWS& pdf_ws)
+{
     PdfImageRecord *rec = jobWS.pdf_image_list.head();
     while (rec) {
         _kernel_oserror *err = pdf_begin_obj(jobWS, pdf_ws, rec->objId());
@@ -1022,7 +1057,8 @@ static _kernel_oserror *pdf_output_images(JobWS& jobWS,
 }
 
 static _kernel_oserror *pdf_output_fonts(JobWS& jobWS,
-                                         PDriverWS& pdf_ws) {
+                                         PDriverWS& pdf_ws)
+{
     PdfFontRecord *rec = jobWS.pdf_font_list.head();
     while (rec) {
         _kernel_oserror *err = pdf_begin_obj(jobWS, pdf_ws, rec->objId());
@@ -1057,7 +1093,8 @@ static _kernel_oserror *pdf_output_fonts(JobWS& jobWS,
 }
 
 static _kernel_oserror *pdf_output_resources(JobWS& jobWS,
-                                            PDriverWS& pdf_ws) {
+                                            PDriverWS& pdf_ws)
+{
     _kernel_oserror *err = pdf_begin_obj(jobWS, pdf_ws,
                                         jobWS.pdf_resources_obj);
     if (err) {
@@ -1147,7 +1184,8 @@ static _kernel_oserror *pdf_output_resources(JobWS& jobWS,
 }
 
 _kernel_oserror *pdf_end_document(JobWS& jobWS,
-                                 PDriverWS& pdf_ws) {
+                                 PDriverWS& pdf_ws)
+{
     if (jobWS.pdf_in_page) {
         _kernel_oserror *err = pdf_end_page(jobWS, pdf_ws);
         if (err) {

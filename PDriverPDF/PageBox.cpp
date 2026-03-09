@@ -18,7 +18,8 @@ static _kernel_oserror *pdf_rect(int32_t x,
                                 int32_t y,
                                 int32_t w,
                                 int32_t h,
-                            PDriverWS& psWS) {
+                            PDriverWS& psWS)
+{
     _kernel_oserror *err = output_numberspace(x, psWS);
     if (err) {
         return err;
@@ -40,7 +41,8 @@ static _kernel_oserror *pdf_rect(int32_t x,
 
 static _kernel_oserror *output_realspace(int32_t numerator,
                                         int32_t denominator,
-                                    PDriverWS& psWS) {
+                                    PDriverWS& psWS)
+{
     _kernel_oserror *err = output_real(numerator, denominator, psWS);
     if (err) {
         return err;
@@ -57,7 +59,8 @@ static int32_t pagebox_mp_to_units(int32_t mp_value) {
 }
 
 static _kernel_oserror *pagebox_clearclips(JobWS& jobWS,
-                                          PDriverWS& psWS) {
+                                          PDriverWS& psWS)
+{
     _kernel_oserror *err = nullptr;
     if (jobWS.jobclipped != 0) {
         err = output_immstring("Q\n", psWS);
@@ -145,7 +148,8 @@ static void pagebox_mergepointintopagebbox(int32_t x,
 _kernel_oserror *pagebox_setup(int32_t copies,
                               uint32_t page_sequence,
                               const char *page_number,
-                              CoreWS& ws) {
+                              CoreWS& ws)
+{
     CoreJobWS *core_job_ws = ws.currentws;
     JobWS *ps_job_ws = (JobWS *)ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
@@ -209,7 +213,8 @@ _kernel_oserror *pagebox_nextbox(int32_t copies_in,
                                 int32_t *bottom_out,
                                 int32_t *right_out,
                                 int32_t *top_out,
-                                CoreWS& ws) {
+                                CoreWS& ws)
+{
     CoreJobWS *core_job_ws = ws.currentws;
     JobWS *ps_job_ws = (JobWS *)ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
@@ -284,7 +289,8 @@ _kernel_oserror *pagebox_nextbox(int32_t copies_in,
     return nullptr;
 }
 
-_kernel_oserror *pagebox_setmaxbox(CoreWS& ws) {
+_kernel_oserror *pagebox_setmaxbox(CoreWS& ws)
+{
     CoreJobWS *core_job_ws = ws.currentws;
     JobWS *ps_job_ws = (JobWS *)ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
@@ -371,7 +377,8 @@ _kernel_oserror *pagebox_setmaxbox(CoreWS& ws) {
     return nullptr;
 }
 
-_kernel_oserror *pagebox_cleartobg(CoreWS& ws) {
+_kernel_oserror *pagebox_cleartobg(CoreWS& ws)
+{
     CoreJobWS *core_job_ws = ws.currentws;
     JobWS *ps_job_ws = (JobWS *)ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
@@ -393,7 +400,8 @@ _kernel_oserror *pagebox_setnewbox(int32_t left,
                                   int32_t bottom,
                                   int32_t right,
                                   int32_t top,
-                                  CoreWS& ws) {
+                                  CoreWS& ws)
+{
     CoreJobWS *core_job_ws = ws.currentws;
     JobWS *ps_job_ws = (JobWS *)ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;

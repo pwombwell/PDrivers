@@ -47,7 +47,8 @@ static void managejob_allocate_inittable(uint32_t *pixelvalues) {
 }
 
 static _kernel_oserror *managejob_outputfontcomment(uint32_t supplied,
-                                                   PDriverWS& psWS) {
+                                                   PDriverWS& psWS)
+{
     _kernel_oserror *err;
 
     if ((err = output_immstring("%%Document", psWS)) != nullptr)
@@ -200,7 +201,8 @@ _kernel_oserror *managejob_init(const char* title,
 }
 
 _kernel_oserror *managejob_finalise(CoreJobWS *coreJobWS,
-                                   CoreWS& ws) {
+                                   CoreWS& ws)
+{
     if (coreJobWS == nullptr)
         return nullptr;
 

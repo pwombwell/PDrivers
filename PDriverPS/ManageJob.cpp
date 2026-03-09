@@ -132,7 +132,8 @@ static _kernel_oserror *managejob_outputfontcomment(uint32_t supplied,
 }
 
 _kernel_oserror* managejob_allocate(const CoreWS& ws,
-                                    CoreJobWS*& jobWS) {
+                                    CoreJobWS*& jobWS)
+{
     bool colour = !!(ws.globalInfo.features & PDriverInfo::Colour_Colour);
 
     size_t size = sizeof(JobWS);
@@ -155,7 +156,8 @@ _kernel_oserror* managejob_allocate(const CoreWS& ws,
 
 _kernel_oserror *managejob_init(const char *title,
                                CoreJobWS& coreJobWS,
-                               CoreWS& ws) {
+                               CoreWS& ws)
+{
     JobWS *ps_job_ws = (JobWS *)&coreJobWS;
     PDriverWS& psWS = *(PDriverWS *)&ws;
     _kernel_oserror *err;
@@ -342,7 +344,8 @@ _kernel_oserror *managejob_init(const char *title,
 }
 
 _kernel_oserror *managejob_finalise(CoreJobWS *job_ws,
-                                   CoreWS& ws) {
+                                   CoreWS& ws)
+{
     if (job_ws == nullptr) {
         return nullptr;
     }
@@ -451,20 +454,23 @@ _kernel_oserror *managejob_finalise(CoreJobWS *job_ws,
 }
 
 _kernel_oserror *managejob_suspend(CoreJobWS *job_ws,
-                                  CoreWS& ws) {
+                                  CoreWS& ws)
+{
     (void)job_ws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
     return bput_flush(psWS);
 }
 
 void managejob_resume(CoreJobWS *job_ws,
-                      CoreWS& ws) {
+                      CoreWS& ws)
+{
     (void)job_ws;
     (void)ws;
 }
 
 _kernel_oserror *managejob_abort(CoreJobWS *job_ws,
-                                CoreWS& ws) {
+                                CoreWS& ws)
+{
     (void)ws;
     if (job_ws == nullptr) {
         return nullptr;

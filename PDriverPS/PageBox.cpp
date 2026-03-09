@@ -104,7 +104,8 @@ static void pagebox_mergepointintopagebbox(int32_t x,
     }
 }
 
-static _kernel_oserror *pagebox_generateprologue_newstyle(CoreWS& ws) {
+static _kernel_oserror *pagebox_generateprologue_newstyle(CoreWS& ws)
+{
     JobWS *ps_job_ws = (JobWS *)ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
 
@@ -169,7 +170,8 @@ static _kernel_oserror *pagebox_generateprologue_newstyle(CoreWS& ws) {
 _kernel_oserror *pagebox_setup(int32_t copies,
                               uint32_t page_sequence,
                               const char *page_number,
-                              CoreWS& ws) {
+                              CoreWS& ws)
+{
     CoreJobWS *core_job_ws = ws.currentws;
     JobWS *ps_job_ws = (JobWS *)ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
@@ -339,7 +341,8 @@ _kernel_oserror *pagebox_nextbox(int32_t copies_in,
                                 int32_t *bottom_out,
                                 int32_t *right_out,
                                 int32_t *top_out,
-                                CoreWS& ws) {
+                                CoreWS& ws)
+{
     CoreJobWS *core_job_ws = ws.currentws;
     JobWS *ps_job_ws = (JobWS *)ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
@@ -480,7 +483,8 @@ _kernel_oserror *pagebox_nextbox(int32_t copies_in,
     return nullptr;
 }
 
-_kernel_oserror *pagebox_setmaxbox(CoreWS& ws) {
+_kernel_oserror *pagebox_setmaxbox(CoreWS& ws)
+{
     JobWS *ps_job_ws = (JobWS *)ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
 #if PSDebugPageBox
@@ -508,7 +512,8 @@ _kernel_oserror *pagebox_setmaxbox(CoreWS& ws) {
     return nullptr;
 }
 
-_kernel_oserror *pagebox_cleartobg(CoreWS& ws) {
+_kernel_oserror *pagebox_cleartobg(CoreWS& ws)
+{
     CoreJobWS *core_job_ws = ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
 #if PSDebugPageBox
@@ -536,7 +541,8 @@ _kernel_oserror *pagebox_setnewbox(int32_t left,
                                   int32_t bottom,
                                   int32_t right,
                                   int32_t top,
-                                  CoreWS& ws) {
+                                  CoreWS& ws)
+{
     JobWS *ps_job_ws = (JobWS *)ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
 #if PSDebugPageBox
@@ -567,7 +573,8 @@ _kernel_oserror *pagebox_setnewbox(int32_t left,
     return output_immstring("Cp\n", psWS);
 }
 
-_kernel_oserror *pagebox_generateprologue(CoreWS& ws) {
+_kernel_oserror *pagebox_generateprologue(CoreWS& ws)
+{
     CoreJobWS *core_job_ws = ws.currentws;
     JobWS *ps_job_ws = (JobWS *)ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
@@ -704,7 +711,8 @@ const char psfeed_filename[] = "<PDriver$PSFeed>";
 const char pspaper_filename[] = "<PDriver$PSPaper>";
 
 _kernel_oserror *pagebox_insertfile(const char *filename,
-                                   CoreWS& ws) {
+                                   CoreWS& ws)
+{
     PDriverWS& psWS = *(PDriverWS *)&ws;
     _kernel_oserror *err = nullptr;
 

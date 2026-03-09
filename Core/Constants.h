@@ -66,6 +66,7 @@ enum Passthrough /* : uint8_t */ {
 
 // OS Constants - not really best place for these. RLib?
 
+#if 0
 /* VDU variable numbers used by OS_ReadModeVariable/OS_ReadVduVariables. */
 #define VduExt_ModeFlags                 0u
 #define VduExt_ScrRCol                   1u
@@ -138,6 +139,7 @@ enum Passthrough /* : uint8_t */ {
 #define VduExt_CurrentGraphicsVDriver  192u
 #define VduExt_WindowWidth             256u
 #define VduExt_WindowHeight            257u
+#endif
 
 /* Bits in ModeFlags (Hdr:VduExt). */
 #define ModeFlag_NonGraphic                     (1u << 0)

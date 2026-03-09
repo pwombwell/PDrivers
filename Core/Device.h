@@ -465,25 +465,29 @@ void vdu5_changed(CoreWS& ws, uint32_t code);
 
 /* Font handling routines. */
 
-/* Declare a document font; flags: bit0 fail on download failure, bit1 kerned. */
-_kernel_oserror *font_declare(const char *name, uint32_t flags,
-                             CoreWS& ws);
+/* Set background colour using GCOL. */
+_kernel_oserror *font_bg(uint32_t gcol, CoreWS& ws);
+
+/* Set foreground colour using GCOL. */
+_kernel_oserror *font_fg(uint32_t gcol, CoreWS& ws);
+
+/* Set background colour using absolute RGB (&BBGGRR00 style). */
+_kernel_oserror *font_absbg(uint32_t bbGGRR00, CoreWS& ws);
+
+/* Set foreground colour using absolute RGB (&BBGGRR00 style). */
+_kernel_oserror *font_absfg(uint32_t bbGGRR00, CoreWS& ws);
 
 /*
- * Lose slaved font(s).
+ * Set font colour offset.
  *
- * handle == 0 means forget all tracked slave fonts for this job.
+ * With GCOL foreground: add offset modulo 16 to first foreground GCOL.
+ * With absolute RGB foreground: offset is a hint for intermediates; sign
+ * should be ignored.
  */
-_kernel_oserror *font_losefont(FontHandle handle, CoreWS& ws);
-
-/* Soft-reset notification: all fonts were lost; clear any master/slave cache. */
-void font_fontslost(CoreWS& ws);
+_kernel_oserror *font_coloffset(int32_t offset, CoreWS& ws);
 
 /* Save current font colour state for multi-pass painting. */
 _kernel_oserror *font_savecolours(CoreWS& ws);
-
-/* Restore previously saved font colour state. */
-_kernel_oserror *font_restorecolours(CoreWS& ws);
 
 /*
  * Prepare for Font_Paint sequence.
@@ -495,8 +499,6 @@ _kernel_oserror *font_stringstart(uint32_t *max_chars_minus1,
                                  uint32_t *passes,
                                 CoreWS& ws);
 
-/* Finish Font_Paint sequence. */
-_kernel_oserror *font_stringend(CoreWS& ws);
 
 /* Start one painting pass (countdown pass number). */
 _kernel_oserror *font_passstart(uint32_t pass,
@@ -516,32 +518,23 @@ _kernel_oserror *font_paintchunk(const uint8_t *chunk,
                                 CoreWS& ws);
 
 /* End one painting pass (countdown pass number). */
-_kernel_oserror *font_passend(uint32_t pass,
-                             CoreWS& ws);
+_kernel_oserror *font_passend(uint32_t pass, CoreWS& ws);
 
-/* Set background colour using GCOL. */
-_kernel_oserror *font_bg(uint32_t gcol, CoreWS& ws);
+/* Finish Font_Paint sequence. */
+_kernel_oserror *font_stringend(CoreWS& ws);
 
-/* Set foreground colour using GCOL. */
-_kernel_oserror *font_fg(uint32_t gcol, CoreWS& ws);
-
-/* Set background colour using absolute RGB (&BBGGRR00 style). */
-_kernel_oserror *font_absbg(uint32_t bbGGRR00,
-                            CoreWS& ws);
-
-/* Set foreground colour using absolute RGB (&BBGGRR00 style). */
-_kernel_oserror *font_absfg(uint32_t bbGGRR00,
-                            CoreWS& ws);
-
-/*
- * Set font colour offset.
+/* Lose slaved font(s).
  *
- * With GCOL foreground: add offset modulo 16 to first foreground GCOL.
- * With absolute RGB foreground: offset is a hint for intermediates; sign
- * should be ignored.
+ * handle == 0 means forget all tracked slave fonts for this job.
  */
-_kernel_oserror *font_coloffset(int32_t offset,
-                                CoreWS& ws);
+_kernel_oserror *font_losefont(FontHandle handle, CoreWS& ws);
+
+/* Soft-reset notification: all fonts were lost; clear any master/slave cache. */
+void font_fontslost(CoreWS& ws);
+
+/* Declare a document font; flags: bit0 fail on download failure, bit1 kerned. */
+_kernel_oserror *font_declare(const char *name, uint32_t flags,
+                             CoreWS& ws);
 
 
 /* JPEG routines. */

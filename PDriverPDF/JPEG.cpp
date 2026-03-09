@@ -45,7 +45,8 @@ _kernel_oserror *jpeg_plotscaled(int32_t handle,
                                 const int32_t *scale,
                                 uint32_t length,
                                 uint32_t flags,
-                                CoreWS& ws) {
+                                CoreWS& ws)
+{
     CoreJobWS *core_job_ws = ws.currentws;
     JobWS *ps_job_ws = (JobWS *)ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
@@ -128,7 +129,8 @@ _kernel_oserror *jpeg_plottransformed(int32_t handle,
                                      uint32_t flags,
                                      const int32_t *matrix_or_coords,
                                      uint32_t length,
-                                     CoreWS& ws) {
+                                     CoreWS& ws)
+{
     CoreJobWS *core_job_ws = ws.currentws;
     JobWS *ps_job_ws = (JobWS *)ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;

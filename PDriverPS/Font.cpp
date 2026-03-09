@@ -22,6 +22,8 @@ extern const uint32_t PDriverMiscOp_PS_DF;
 static const char defaultfont[] = "Courier";
 static const char NullString[] = "XXXX";
 
+static _kernel_oserror *font_restorecolours(CoreWS& ws);
+
 #if BeingDeveloped
 static const char forcekerns_name[] = "PDriver$PSForceKerning";
 #endif
@@ -236,7 +238,8 @@ static _kernel_oserror *font_dorubout(CoreWS& ws,
 
 static void invalidate_fontstack(FontHandle font,
                                  JobWS& jobWS,
-                                 PDriverWS& psWS) {
+                                 PDriverWS& psWS)
+{
 #if PSTextSpeedUps
     uint32_t *base = jobWS.currentfonts;
     uint32_t *end = jobWS.currentfontptr;
@@ -260,11 +263,10 @@ static void invalidate_fontstack(FontHandle font,
 /* Printer specific code for SWI PDriver_DeclareFont. */
 _kernel_oserror *font_declare(const char *name,
                              uint32_t flags,
-                             int32_t handle,
-                             CoreWS& ws) {
+                             CoreWS& ws)
+{
     JobWS& jobWS = (JobWS&)ws.currentws;
     PDriverWS& psWS = (PDriverWS&)ws;
-    (void)handle;
 
 #if BeingDeveloped
     int32_t len = -1;
@@ -342,7 +344,8 @@ _kernel_oserror *font_declare(const char *name,
 
 /* Invalidate any references to the font handle in the font stack. */
 _kernel_oserror *font_losefont(FontHandle handle,
-                              CoreWS& ws) {
+                              CoreWS& ws)
+{
     JobWS& jobWS = (JobWS&)ws.currentws;
     PDriverWS& psWS = (PDriverWS&)ws;
     if (handle == 0) {
@@ -355,7 +358,8 @@ _kernel_oserror *font_losefont(FontHandle handle,
     return nullptr;
 }
 
-void font_fontslost(CoreWS& ws) {
+void font_fontslost(CoreWS& ws)
+{
     JobWS& jobWS = (JobWS&)ws.currentws;
     PDriverWS& psWS = (PDriverWS&)ws;
     for (int32_t idx = 255; idx >= 0; --idx) {
@@ -365,10 +369,10 @@ void font_fontslost(CoreWS& ws) {
 }
 
 /* The string initialisation routine. */
-_kernel_oserror *font_stringstart(FontHandle handle,
-                                 CoreWS& ws,
-                                 uint32_t *max_chars_minus1,
-                                 uint32_t *passes) {
+_kernel_oserror *font_stringstart(uint32_t *max_chars_minus1,
+                                 uint32_t *passes,
+                                 CoreWS& ws)
+{
     JobWS& jobWS = (JobWS&)ws.currentws;
     PDriverWS& psWS = (PDriverWS&)ws;
     _kernel_oserror *err = nullptr;
@@ -420,7 +424,8 @@ _kernel_oserror *font_stringstart(FontHandle handle,
 }
 
 /* The string finalisation routine. */
-_kernel_oserror *font_stringend(CoreWS& ws) {
+_kernel_oserror *font_stringend(CoreWS& ws)
+{
     JobWS& jobWS = (JobWS&)ws.currentws;
     PDriverWS& psWS = (PDriverWS&)ws;
 #if PSCoordSpeedUps
@@ -444,9 +449,8 @@ _kernel_oserror *font_stringend(CoreWS& ws) {
 }
 
 /* The pass initialisation routine. */
-_kernel_oserror *font_passstart(uint32_t pass,
-                               int32_t handle,
-                               CoreWS& ws) {
+_kernel_oserror *font_passstart(uint32_t pass, CoreWS& ws)
+{
     JobWS& jobWS = (JobWS&)ws.currentws;
     PDriverWS& psWS = (PDriverWS&)ws;
     _kernel_oserror *err = nullptr;
@@ -481,7 +485,8 @@ _kernel_oserror *font_passstart(uint32_t pass,
 
 /* The pass finalisation routine. */
 _kernel_oserror *font_passend(uint32_t pass,
-                             CoreWS& ws) {
+                             CoreWS& ws)
+{
     JobWS& jobWS = (JobWS&)ws.currentws;
     PDriverWS& psWS = (PDriverWS&)ws;
     if (pass != 2) {
@@ -509,7 +514,8 @@ _kernel_oserror *font_paintchunk(const uint8_t *chunk,
                                 int32_t y,
                                 uint32_t length,
                                 uint32_t pass,
-                                CoreWS& ws) {
+                                CoreWS& ws)
+{
     JobWS& jobWS = (JobWS&)ws.currentws;
     PDriverWS& psWS = (PDriverWS&)ws;
     _kernel_oserror *err = nullptr;
@@ -949,7 +955,8 @@ _kernel_oserror *font_paintchunk(const uint8_t *chunk,
 
 /* The string colour setting routines. */
 _kernel_oserror *font_bg(uint32_t gcol,
-                        CoreWS& ws) {
+                        CoreWS& ws)
+{
     JobWS& jobWS = (JobWS&)ws.currentws;
     PDriverWS& psWS = (PDriverWS&)ws;
 #if PSDebugFont
@@ -967,7 +974,8 @@ _kernel_oserror *font_bg(uint32_t gcol,
 }
 
 _kernel_oserror *font_fg(uint32_t gcol,
-                        CoreWS& ws) {
+                        CoreWS& ws)
+{
     JobWS& jobWS = (JobWS&)ws.currentws;
     PDriverWS& psWS = (PDriverWS&)ws;
 #if PSDebugFont
@@ -985,7 +993,8 @@ _kernel_oserror *font_fg(uint32_t gcol,
 }
 
 _kernel_oserror *font_absbg(uint32_t bbGGRR00,
-                            CoreWS& ws) {
+                            CoreWS& ws)
+{
     JobWS& jobWS = (JobWS&)ws.currentws;
     PDriverWS& psWS = (PDriverWS&)ws;
 #if PSDebugFont
@@ -1003,7 +1012,8 @@ _kernel_oserror *font_absbg(uint32_t bbGGRR00,
 }
 
 _kernel_oserror *font_absfg(uint32_t bbGGRR00,
-                            CoreWS& ws) {
+                            CoreWS& ws)
+{
     JobWS& jobWS = (JobWS&)ws.currentws;
     PDriverWS& psWS = (PDriverWS&)ws;
 #if PSDebugFont
@@ -1021,7 +1031,8 @@ _kernel_oserror *font_absfg(uint32_t bbGGRR00,
 }
 
 _kernel_oserror *font_coloffset(int32_t offset,
-                                CoreWS& ws) {
+                                CoreWS& ws)
+{
     JobWS& jobWS = (JobWS&)ws.currentws;
     PDriverWS& psWS = (PDriverWS&)ws;
 #if PSDebugFont
@@ -1037,7 +1048,8 @@ _kernel_oserror *font_coloffset(int32_t offset,
     return nullptr;
 }
 
-_kernel_oserror *font_savecolours(CoreWS& ws) {
+_kernel_oserror *font_savecolours(CoreWS& ws)
+{
     JobWS& jobWS = (JobWS&)ws.currentws;
     PDriverWS& psWS = (PDriverWS&)ws;
 #if PSDebugFont
@@ -1058,7 +1070,8 @@ _kernel_oserror *font_savecolours(CoreWS& ws) {
     return nullptr;
 }
 
-_kernel_oserror *font_restorecolours(CoreWS& ws) {
+static _kernel_oserror *font_restorecolours(CoreWS& ws)
+{
     JobWS& jobWS = (JobWS&)ws.currentws;
     PDriverWS& psWS = (PDriverWS&)ws;
     (void)psWS;

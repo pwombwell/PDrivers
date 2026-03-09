@@ -131,7 +131,7 @@ static _kernel_oserror *transsprite_plot(uint32_t reason,
     JobWS *ps_job_ws = (JobWS *)ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
     _kernel_oserror *err = nullptr;
-    int gsave_active = 0;
+    bool gsave_active = false;
     const Sprite::Palette palette;
     int32_t srcWidth = 0;
     int32_t srcHeight = 0;
@@ -195,11 +195,11 @@ static _kernel_oserror *transsprite_plot(uint32_t reason,
 #endif
     if ((err = output_gsave(*ps_job_ws, psWS)) != nullptr)
         goto transsprite_cleanup;
-    gsave_active = 1;
+    gsave_active = true;
 
     if (srcWidth == 0 || srcHeight == 0) {
         err = output_grestore(*ps_job_ws, psWS);
-        gsave_active = 0;
+        gsave_active = false;
         goto transsprite_cleanup;
     }
 
@@ -225,7 +225,7 @@ static _kernel_oserror *transsprite_plot(uint32_t reason,
                 action &= 7u;
             if ((action & 7u) != 0u) {
                 err = output_grestore(*ps_job_ws, psWS);
-                gsave_active = 0;
+                gsave_active = false;
                 goto transsprite_cleanup;
             }
         }
@@ -255,7 +255,7 @@ static _kernel_oserror *transsprite_plot(uint32_t reason,
                     }
                     {
                         _kernel_oserror *grestore_err = output_grestore(*ps_job_ws, psWS);
-                        gsave_active = 0;
+                        gsave_active = false;
                         if (!err) err = grestore_err;
                     }
                     goto transsprite_cleanup;
@@ -286,7 +286,7 @@ static _kernel_oserror *transsprite_plot(uint32_t reason,
             goto transsprite_cleanup;
 
         err = output_grestore(*ps_job_ws, psWS);
-        gsave_active = 0;
+        gsave_active = false;
         goto transsprite_cleanup;
     }
 
@@ -307,7 +307,7 @@ static _kernel_oserror *transsprite_plot(uint32_t reason,
             action &= 7u;
         if ((action & 7u) != 0u) {
             err = output_grestore(*ps_job_ws, psWS);
-            gsave_active = 0;
+            gsave_active = false;
             goto transsprite_cleanup;
         }
     }
@@ -331,7 +331,7 @@ static _kernel_oserror *transsprite_plot(uint32_t reason,
                 }
                 {
                     _kernel_oserror *grestore_err = output_grestore(*ps_job_ws, psWS);
-                    gsave_active = 0;
+                    gsave_active = false;
                     if (!err) err = grestore_err;
                 }
                 goto transsprite_cleanup;
@@ -363,7 +363,7 @@ static _kernel_oserror *transsprite_plot(uint32_t reason,
         goto transsprite_cleanup;
 
     err = output_grestore(*ps_job_ws, psWS);
-    gsave_active = 0;
+    gsave_active = false;
 
 transsprite_cleanup:
     if (gsave_active) {

@@ -15,15 +15,18 @@
 
 #include <string.h>
 
-static uint8_t *vducharsdefined_bytes(JobWS *ps_job_ws) {
+static uint8_t *vducharsdefined_bytes(JobWS *ps_job_ws)
+{
     return (uint8_t *)ps_job_ws->vducharsdefined;
 }
 
-static uint8_t *vducharsdefined_base(JobWS *ps_job_ws) {
+static uint8_t *vducharsdefined_base(JobWS *ps_job_ws)
+{
     return vducharsdefined_bytes(ps_job_ws) - 4;
 }
 
-static int vdu5_glyph_cached(uint8_t ch, JobWS *ps_job_ws) {
+static int vdu5_glyph_cached(uint8_t ch, JobWS *ps_job_ws)
+{
     if (ch < 32u) {
         return 0;
     }
@@ -31,7 +34,8 @@ static int vdu5_glyph_cached(uint8_t ch, JobWS *ps_job_ws) {
     return (base[ch >> 3] & (uint8_t)(1u << (ch & 7u))) != 0u;
 }
 
-static void vdu5_mark_glyph_cached(uint8_t ch, JobWS *ps_job_ws) {
+static void vdu5_mark_glyph_cached(uint8_t ch, JobWS *ps_job_ws)
+{
     if (ch < 32u) {
         return;
     }
@@ -43,7 +47,8 @@ static _kernel_oserror *vdu5_fill_rect(int32_t x,
                                       int32_t y,
                                       int32_t w,
                                       int32_t h,
-                                    PDriverWS& psWS) {
+                                    PDriverWS& psWS)
+{
     if (w <= 0 || h <= 0) {
         return nullptr;
     }
@@ -70,7 +75,8 @@ static _kernel_oserror *vdu5_fill_rect(int32_t x,
 static _kernel_oserror *vdu5_plotchar(uint8_t ch,
                                      int32_t x,
                                      int32_t y,
-                                     CoreWS& ws) {
+                                     CoreWS& ws)
+{
     CoreJobWS *core_job_ws = ws.currentws;
     JobWS *ps_job_ws = (JobWS *)ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
@@ -147,7 +153,8 @@ static _kernel_oserror *vdu5_plotchar(uint8_t ch,
 }
 
 static _kernel_oserror *vdu5_emptybuffer(uint32_t count,
-                                        CoreWS& ws) {
+                                        CoreWS& ws)
+{
     CoreJobWS *core_job_ws = ws.currentws;
     JobWS *ps_job_ws = (JobWS *)ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
@@ -195,7 +202,8 @@ static _kernel_oserror *vdu5_emptybuffer(uint32_t count,
 _kernel_oserror *vdu5_char(uint8_t ch,
                           int32_t x,
                           int32_t y,
-                          CoreWS& ws) {
+                          CoreWS& ws)
+{
     CoreJobWS *core_job_ws = ws.currentws;
     JobWS *ps_job_ws = (JobWS *)ws.currentws;
     uint32_t pos = core_job_ws->textbufferpos;
@@ -217,7 +225,8 @@ _kernel_oserror *vdu5_char(uint8_t ch,
 
 _kernel_oserror *vdu5_delete(int32_t x,
                             int32_t y,
-                            CoreWS& ws) {
+                            CoreWS& ws)
+{
     _kernel_oserror *err = vdu5_flush(ws);
     if (err) {
         return err;
@@ -239,7 +248,8 @@ _kernel_oserror *vdu5_delete(int32_t x,
     return vdu5_plotchar(127, x, y, ws);
 }
 
-_kernel_oserror *vdu5_flush(CoreWS& ws) {
+_kernel_oserror *vdu5_flush(CoreWS& ws)
+{
     CoreJobWS *core_job_ws = ws.currentws;
     uint8_t count = core_job_ws->textbufferpos;
     if (count == 0) {

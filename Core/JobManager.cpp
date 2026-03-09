@@ -20,7 +20,8 @@ int findjob(CoreWS& ws,
     }
     CoreJobWS **link_ptr = &ws.printjoblist;
     CoreJobWS *job_ws = ws.printjoblist;
-    while (job_ws) {
+    while (job_ws)
+{
         if (job_ws->jobhandle == handle) {
             if (job_ws_out) {
                 *job_ws_out = job_ws;
@@ -38,7 +39,8 @@ int findjob(CoreWS& ws,
     return 0;
 }
 
-_kernel_oserror *clearrectangles(CoreJobWS *job_ws) {
+_kernel_oserror *clearrectangles(CoreJobWS *job_ws)
+{
     return job_ws->rectlist.empty();
 }
 
