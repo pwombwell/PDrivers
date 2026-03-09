@@ -527,31 +527,23 @@ _kernel_oserror *output_variable(const char *name, PDriverWS& ws)
 _kernel_oserror *bput(char ch, JobWS& jobWS)
 {
     PdfDocument& pdf(jobWS.m_pdfDocument);
-    SharedOutputState& sharedOutput(jobWS.sharedOutput());
-    uint8_t count = sharedOutput.bufferedCount();
+    SharedOutputBuffer& buffer(jobWS.sharedOutput());
 
     pdf.noteOutputByte();
 
+    buffer.append(ch);
+
 #if PSFlushAtEOL
-    if (ch != '\n' && count < 89u) {
-        sharedOutput.bputBuffer().m_bytes[count++] = (char)ch;
-        sharedOutput.setBufferedCount(count);
+    if (ch != '\n' && buffer.col() < 89u) {
         return nullptr;
     }
 #else
-    if (count < 89u) {
-        sharedOutput.bputBuffer().m_bytes[count++] = (char)ch;
-        sharedOutput.setBufferedCount(count);
+    if (buffer.col() < 89u) {
         return nullptr;
     }
 #endif
 
-    sharedOutput.bputBuffer().m_bytes[count++] = (char)ch;
-    uint32_t length = count;
-    sharedOutput.reset();
-
-    uint32_t unwritten;
-    return OSGBPB::xwrite(jobWS.jobhandle, sharedOutput.bputBuffer().m_bytes, length, unwritten);
+    return buffer.flush(jobWS.jobhandle);
 }
 
 _kernel_oserror *bput(char ch, PDriverWS& ws)
@@ -561,15 +553,8 @@ _kernel_oserror *bput(char ch, PDriverWS& ws)
 
 _kernel_oserror *bput_flush(JobWS& jobWS)
 {
-    SharedOutputState& sharedOutput(jobWS.sharedOutput());
-    uint32_t length = sharedOutput.bufferedCount();
-    if (length == 0)
-        return nullptr;
-
-    sharedOutput.reset();
-
-    uint32_t unwritten;
-    return OSGBPB::xwrite(jobWS.jobhandle, sharedOutput.bputBuffer().m_bytes, length, unwritten);
+    SharedOutputBuffer& sharedOutput(jobWS.sharedOutput());
+    return sharedOutput.flush(jobWS.jobhandle);
 }
 
 _kernel_oserror *bput_flush(PDriverWS& ws)

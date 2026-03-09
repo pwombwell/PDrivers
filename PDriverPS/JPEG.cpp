@@ -226,12 +226,9 @@ static _kernel_oserror *jpeg_do_outputL2(const uint8_t *jpeg,
         if ((err = output_immstring("J8\n", psWS)) != nullptr)
             return err;
 
-        Ascii85 ascii85(jobWS.sharedOutput().ascii85LineBuffer(), jobWS.jobhandle);
+        Ascii85 ascii85(jobWS);
 
-        // Somehow, force a bput_flush() - it's easily done, but can I
-        // ensure it's done without forgetting?  There're no asserts
-        // and no exceptions. c++98, but bput_flush() could error.
-        if ((err = bput_flush(jobWS)) != nullptr)
+        if ((err = ascii85.begin()) != nullptr)
             return err;
 
         if ((err = ascii85.output(jpeg, length)) != nullptr)
@@ -244,9 +241,9 @@ static _kernel_oserror *jpeg_do_outputL2(const uint8_t *jpeg,
         if ((err = output_immstring("J32\n", psWS)) != nullptr)
             return err;
 
-        Ascii85 ascii85(jobWS.sharedOutput().ascii85LineBuffer(), jobWS.jobhandle);
+        Ascii85 ascii85(jobWS);
 
-        if ((err = bput_flush(jobWS)) != nullptr)
+        if ((err = ascii85.begin()) != nullptr)
             return err;
         if ((err = ascii85.output(jpeg, length)) != nullptr)
             return err;

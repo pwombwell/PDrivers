@@ -435,25 +435,20 @@ _kernel_oserror *output_variable(const char *name, PDriverWS& ws)
 // buffered byte output
 _kernel_oserror *bput(char c, JobWS& jobWS)
 {
-    SharedOutputState& sharedOutput(jobWS.sharedOutput());
-    char *buf = sharedOutput.bputBuffer().m_bytes;
-    uint8_t count = sharedOutput.bufferedCount();
+    SharedOutputBuffer& sharedOutput(jobWS.sharedOutput());
+    SharedOutputBuffer& buffer(jobWS.sharedOutput());
 
-    buf[count++] = c;
+    buffer.append(c);
 
 #if PSFlushAtEOL
-    if (c != '\n' && count < 90) {
+    if (c != '\n' && buffer.col() < 90) {
 #else
-    if (count < 90) {
+    if (buffer.col() < 90) {
 #endif
-        sharedOutput.setBufferedCount(count);
         return nullptr;
     }
 
-    sharedOutput.reset();
-
-    uint32_t unwritten;
-    return OSGBPB::xwrite(jobWS.jobhandle, buf, count, unwritten);
+    buffer.flush(jobWS.jobhandle);
 }
 
 _kernel_oserror *bput(char c, PDriverWS& ws)
@@ -463,16 +458,8 @@ _kernel_oserror *bput(char c, PDriverWS& ws)
 
 _kernel_oserror *bput_flush(JobWS& jobWS)
 {
-    SharedOutputState& sharedOutput(jobWS.sharedOutput());
-    uint32_t count = sharedOutput.bufferedCount();
-    if (count == 0)
-        return nullptr;
-
-    char *buf = sharedOutput.bputBuffer().m_bytes;
-    sharedOutput.reset();
-
-    uint32_t unwritten;
-    return OSGBPB::xwrite(jobWS.jobhandle, buf, count, unwritten);
+    SharedOutputBuffer& sharedOutput(jobWS.sharedOutput());
+    return sharedOutput.flush(jobWS.jobhandle);
 }
 
 _kernel_oserror *bput_flush(PDriverWS& ws)

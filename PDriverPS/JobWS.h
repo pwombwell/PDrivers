@@ -15,7 +15,7 @@ struct ColourJobWS;
 struct JobWS : public CoreJobWS
 {
 public:
-    JobWS(SharedOutputState& sharedOutput)
+    JobWS(SharedOutputBuffer& sharedOutput)
         : m_sharedOutput(sharedOutput)
     {
     }
@@ -27,8 +27,8 @@ public:
 
     uint32_t* getPixelValuesTable() const;
 
-    SharedOutputState& sharedOutput() { return m_sharedOutput; }
-    const SharedOutputState& sharedOutput() const { return m_sharedOutput; }
+    SharedOutputBuffer& sharedOutput() { return m_sharedOutput; }
+    const SharedOutputBuffer& sharedOutput() const { return m_sharedOutput; }
 
 public:
     UserRectangle *currentrect;
@@ -97,12 +97,12 @@ public:
     const char* fontmapping[256];
 
 private:
-    SharedOutputState& m_sharedOutput;
+    SharedOutputBuffer& m_sharedOutput;
 };
 
 struct ColourJobWS : public JobWS
 {
-    ColourJobWS(SharedOutputState& sharedOutput)
+    ColourJobWS(SharedOutputBuffer& sharedOutput)
         : JobWS(sharedOutput)
     {
     }

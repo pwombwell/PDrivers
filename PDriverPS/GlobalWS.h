@@ -76,7 +76,7 @@ public:
     uint8_t globallevel2;
 
     /* bput and ASCII85 line buffers are shared between jobs. */
-    SharedOutputState m_sharedOutput;
+    SharedOutputBuffer m_sharedOutput;
 
 #if Medusa
     ColourTransBlock32K* m_colourTransAnchor; // To determine if it's our lookup table.

@@ -3,53 +3,39 @@
 
 #include "Core/PDriver.h"
 
-struct BPutBuffer
-{
-    char m_bytes[93];
-};
+class JobWS;
 
-struct Ascii85LineBuffer
-{
-    uint8_t m_bytes[93];
-};
-
-class SharedOutputState
+// Shared buffer for ASCII85 output and BPUT.
+class SharedOutputBuffer
 {
 public:
-    SharedOutputState()
-        : m_nBuffered(0)
-    {
-    }
+    SharedOutputBuffer() : m_col(0) { }
 
-    void reset() { m_nBuffered = 0; }
+    _kernel_oserror* flush(FileHandle file);
 
-    uint8_t bufferedCount() const { return m_nBuffered; }
-    void setBufferedCount(uint8_t nBuffered) { m_nBuffered = nBuffered; }
+    uint8_t col() const { return m_col; }
+    void reset() { m_col = 0; }
 
-    BPutBuffer& bputBuffer() { return m_buffers.m_bputBuffer; }
-    const BPutBuffer& bputBuffer() const { return m_buffers.m_bputBuffer; }
+    char* bytes() { return m_bytes; }
+    const char* bytes() const { return m_bytes; }
 
-    Ascii85LineBuffer& ascii85LineBuffer() { return m_buffers.m_ascii85LineBuffer; }
-    const Ascii85LineBuffer& ascii85LineBuffer() const { return m_buffers.m_ascii85LineBuffer; }
+    void append(char c) { m_bytes[m_col++] = c; }
 
 private:
-    union Buffers
-    {
-        BPutBuffer        m_bputBuffer;
-        Ascii85LineBuffer m_ascii85LineBuffer;
-    } m_buffers;
-
-    uint8_t m_nBuffered;
+    char    m_bytes[93];
+    uint8_t m_col;
 };
 
 class Ascii85
 {
 public:
-    Ascii85(Ascii85LineBuffer& lineBuffer, FileHandle file);
+    Ascii85(JobWS& jobWS);
+
+    // Flushes any pending BPUT data from the shared buffer.
+    _kernel_oserror* begin();
 
     // Output a block of data as PostScript ASCII85 encoded data.
-    _kernel_oserror* output(const uint8_t* data,
-                            uint32_t length);
+    _kernel_oserror* output(const uint8_t* data, uint32_t length);
 
     // Output a single byte as PostScript ASCII85 encoded data.  
     _kernel_oserror* output(uint8_t c);
@@ -58,17 +44,15 @@ public:
     _kernel_oserror* end();
 
 private:
-    _kernel_oserror* encode(uint8_t* buffer,
-                            uint32_t* columns,
-                            uint32_t value,
-                            uint32_t count);
+    _kernel_oserror* encode(uint32_t value, uint32_t count);
 
-    Ascii85LineBuffer&  m_lineBuffer;
-    FileHandle          m_file;
+    SharedOutputBuffer& m_buffer;
+    const FileHandle    m_file;
 
-    uint32_t            m_pending;
-    uint8_t             m_n_pending;
-    uint8_t             m_n_columns;
+    // ASCII85 encodes four bytes at a time. They are stored in m_pendingBytes.
+    // m_numPendingBytes stores how many bytes are pending.
+    uint32_t            m_pendingBytes;
+    uint8_t             m_numPendingBytes;
 };
 
 #endif
