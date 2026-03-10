@@ -606,8 +606,6 @@ _kernel_oserror *picture_insert(const uint8_t *path,
  *
  * args mirrors mutable r1-r7 argument block for the call.
  */
-_kernel_oserror *miscop_decode(uint32_t reason,
-                              CoreWS& ws,
-                              int* args);
+_kernel_oserror* miscop_decode(uint32_t reason, _kernel_swi_regs* args, CoreWS& ws);
 
 #endif

@@ -57,29 +57,23 @@ void PsDocument::resetBoundingBox()
 
 void PsDocument::includeBoundingBox(int32_t left, int32_t bottom, int32_t right, int32_t top)
 {
-    if (m_boundingBox.x0 > left)
-        m_boundingBox.x0 = left;
-    if (m_boundingBox.y0 > bottom)
-        m_boundingBox.y0 = bottom;
-    if (m_boundingBox.x1 < right)
-        m_boundingBox.x1 = right;
-    if (m_boundingBox.y1 < top)
-        m_boundingBox.y1 = top;
+    m_boundingBox.include(left, bottom, right, top);
 }
 
 void PsDocument::boundingBoxOrEmpty(int32_t& left, int32_t& bottom, int32_t& right, int32_t& top) const
 {
-    left = m_boundingBox.x0;
-    bottom = m_boundingBox.y0;
-    right = m_boundingBox.x1;
-    top = m_boundingBox.y1;
-
-    if (left > right) {
+    if (m_boundingBox.isEmpty()) {
         left = 0;
         bottom = 0;
         right = 0;
         top = 0;
+        return;
     }
+
+    left = m_boundingBox.x0;
+    bottom = m_boundingBox.y0;
+    right = m_boundingBox.x1;
+    top = m_boundingBox.y1;
 }
 
 void PsDocument::setSourceClip(int32_t x, int32_t y)

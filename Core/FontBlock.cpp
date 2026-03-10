@@ -1,88 +1,63 @@
 #include "PDriver.h"
 #include "FontBlock.h"
 
+#include "MsgCode.h"
+
 #include <string.h>
 
-// Returned length includes terminator!
-uint32_t FontBlock::strlenCtrl(const char *s)
-{
-    if (!s)
-        return 0;
-
-    uint32_t len = 0u;
-    for (;;) {
-        if ((uint8_t)s[len++] < 32u) {
-            break;
-        }
-    }
-    return len;
-}
-
-void FontBlock::copyCtrl(char *dst, const char *src)
-{
-    for (;;) {
-        uint8_t ch = (uint8_t)*src++;
-        if (ch < 32u) {
-            *dst = '\0';
-            break;
-        }
-        *dst++ = (char)ch;
-    }
-}
-
-_kernel_oserror *FontBlock::create(const char *riscos,
-                                   const char *alien,
-                                   uint32_t flags,
-                                   FontBlock *&newBlock)
+_kernel_oserror* FontBlock::create(CtrlString riscos,
+                                   CtrlString alien,
+                                   FontBlockResourceFlags flags,
+                                   FontBlock*& newBlock)
 {
     newBlock = nullptr;
 
-    uint32_t riscosLen = strlenCtrl(riscos);
-    uint32_t alienLen = strlenCtrl(alien);
+    uint32_t riscosLen = riscos.size();
+    uint32_t alienLen = alien.size();
     uint32_t total = (uint32_t)sizeof(FontBlock) + riscosLen + alienLen;
 
-    void *block = nullptr;
-    _kernel_oserror *err = rma_claim(total, block);
+    void* block = nullptr;
+    _kernel_oserror* err = rma_claim(total, block);
     if (err)
         return err;
 
-    FontBlock *self = (FontBlock *)block;
+    FontBlock* self = (FontBlock*)block;
     self->m_next = nullptr;
     self->m_size = total;
     self->m_flags = flags;
 
-    char *riscosDst = (char *)self->riscos();
+    char* riscosDst = (char*)self->riscos(); // const cast. yum.
     if (riscosLen != 0)
-        copyCtrl(riscosDst, riscos);
+        riscos.copyAsNul(riscosDst);
 
-    char *alienDst = riscosDst + riscosLen;
+    char* alienDst = riscosDst + riscosLen;
     self->m_alienName = alienDst;
     if (alienLen != 0)
-        copyCtrl(alienDst, alien);
+        alien.copyAsNul(alienDst);
 
     newBlock = self;
     return nullptr;
 }
 
-_kernel_oserror *FontBlock::copy(FontBlock *&newBlock) const
+_kernel_oserror* FontBlock::copy(FontBlock*& newBlock) const
 {
     newBlock = nullptr;
 
-    void *block = nullptr;
-    _kernel_oserror *err = rma_claim(m_size, block);
+    void* block = nullptr;
+    _kernel_oserror* err = rma_claim(m_size, block);
     if (err)
         return err;
 
-    FontBlock *dst = (FontBlock *)block;
+    FontBlock* dst = (FontBlock*)block;
     uintptr_t alienOffset = (uintptr_t)m_alienName - (uintptr_t)this;
 
     dst->m_next = nullptr;
     dst->m_size = m_size;
     dst->m_flags = m_flags;
-    dst->m_alienName = (char *)dst + alienOffset;
+    dst->m_alienName = (char*)dst + alienOffset;
 
     uint32_t dataLen = m_size - (uint32_t)sizeof(FontBlock);
-    memcpy((uint8_t *)dst + sizeof(FontBlock),
+    memcpy((uint8_t*)dst + sizeof(FontBlock),
            (const uint8_t *)this + sizeof(FontBlock),
            dataLen);
 
@@ -90,68 +65,91 @@ _kernel_oserror *FontBlock::copy(FontBlock *&newBlock) const
     return nullptr;
 }
 
-_kernel_oserror *FontBlockList::empty()
+bool FontBlock::matchesRiscosName(CtrlString riscosName) const
 {
-    FontBlock *block = m_head;
-    m_head = nullptr;
+    return CtrlString(riscos()).equalsIgnoreCase(riscosName);
+}
 
+FontBlock* FontBlockList::findByRiscosName(CtrlString riscosName) const
+{
+    FontBlock* block = head();
     while (block != nullptr) {
-        FontBlock *next = block->m_next;
-        _kernel_oserror *err = rma_free(block);
-        if (err)
-            return err;
-        block = next;
+        if (block->matchesRiscosName(riscosName))
+            return block;
+
+        block = block->next();
     }
 
     return nullptr;
 }
 
-_kernel_oserror *FontBlockList::copy(FontBlockList &newList) const
+_kernel_oserror* FontBlockList::addFont(CoreWS& ws,
+                                        const FontBlockAddRequest& request)
 {
-    _kernel_oserror *err = newList.empty();
-    if (err)
+    FontBlock* existing = findByRiscosName(request.riscosName);
+    if (existing != nullptr) {
+        if (request.addFlags.contains(FontBlockAddFlags::Bit_OverwriteExisting))
+            return remove(existing);
+
+        return LookupSingle(ws, ErrorBlock_PrintNoDuplicates);
+    }
+
+    FontBlock* newBlock = nullptr;
+    _kernel_oserror* err = FontBlock::create(request.riscosName,
+                                             request.alienName,
+                                             request.resourceFlags,
+                                             newBlock);
+    if (err != nullptr)
         return err;
 
-    FontBlock *src = m_head;
-    while (src != nullptr) {
-        FontBlock *dst = nullptr;
-        err = src->copy(dst);
-        if (err) {
-            (void)newList.empty();
-            return err;
-        }
-
-        newList.addHead(dst);
-        src = src->m_next;
-    }
-
+    addHead(newBlock);
     return nullptr;
 }
 
-_kernel_oserror *FontBlockList::remove(FontBlock *target)
+void FontBlockList::enumerate(FontBlockEnumeration& enumeration) const
 {
-    if (!target)
-        return nullptr;
+    uint32_t handle = enumeration.handle;
+    FontBlock* block = head();
+    uint32_t skip = handle;
 
-    FontBlock **link = &m_head;
-    FontBlock *block = m_head;
-    while (block != nullptr) {
-        if (block == target) {
-            *link = block->m_next;
-            return rma_free(block);
-        }
-
-        link = &block->m_next;
-        block = block->m_next;
+    while (skip > 0 && block != nullptr) {
+        block = block->next();
+        skip--;
     }
-
-    return nullptr;
-}
-
-void FontBlockList::addHead(FontBlock *block)
-{
-    if (!block)
+    if (skip > 0)
         return;
-    block->m_next = m_head;
-    m_head = block;
+
+    if (block == nullptr) {
+        enumeration.handle = 0;
+        return;
+    }
+
+    FontBlockEnumerationRecord* buffer = enumeration.buffer;
+    uint32_t size = enumeration.remainingSize;
+
+    if (buffer == nullptr) {
+        while (block != nullptr) {
+            size += sizeof(FontBlockEnumerationRecord);
+            handle += 1;
+            block = block->next();
+        }
+        enumeration.remainingSize = size;
+        enumeration.handle = 0;
+        return;
+    }
+
+    while (block != nullptr && size >= sizeof(FontBlockEnumerationRecord)) {
+        buffer->riscosName = (uint32_t)(uintptr_t)block->riscos();
+        buffer->alienName = (uint32_t)(uintptr_t)block->alien();
+        buffer->flags = block->rawFlags();
+
+        buffer += 1;
+        size -= sizeof(FontBlockEnumerationRecord);
+        handle += 1;
+        block = block->next();
+    }
+
+    enumeration.buffer = buffer;
+    enumeration.remainingSize = size;
+    enumeration.handle = (block != nullptr) ? handle : 0;
 }

@@ -70,24 +70,24 @@ static _kernel_oserror *font_output_realspace(int32_t numerator,
     return output_character(' ', psWS);
 }
 
-static _kernel_oserror *font_output_text_matrix(const int32_t *matrix,
+static _kernel_oserror *font_output_text_matrix(const Draw::Matrix& matrix,
                                                int32_t tx,
                                                int32_t ty,
                                             PDriverWS& psWS)
 {
-    _kernel_oserror *err = font_output_realspace(matrix[0], 65536, psWS);
+    _kernel_oserror *err = font_output_realspace(matrix.a.raw(), 65536, psWS);
     if (err) {
         return err;
     }
-    err = font_output_realspace(matrix[1], 65536, psWS);
+    err = font_output_realspace(matrix.b.raw(), 65536, psWS);
     if (err) {
         return err;
     }
-    err = font_output_realspace(matrix[2], 65536, psWS);
+    err = font_output_realspace(matrix.c.raw(), 65536, psWS);
     if (err) {
         return err;
     }
-    err = font_output_realspace(matrix[3], 65536, psWS);
+    err = font_output_realspace(matrix.d.raw(), 65536, psWS);
     if (err) {
         return err;
     }
@@ -442,6 +442,7 @@ static _kernel_oserror *font_draw_underline(uint32_t flags,
                                            JobWS& jobWS,
                                            PDriverWS& psWS)
 {
+    const FontPaintState& fontPaint = ws.fontPaint();
     if (ulthick == 0) {
         return nullptr;
     }
@@ -452,9 +453,9 @@ static _kernel_oserror *font_draw_underline(uint32_t flags,
     int32_t ey = end_y;
 
     if ((flags & fontpaintflag_matrix) != 0u) {
-        const int32_t *m = ws.fontpaint_matrix;
-        int32_t offx = (int32_t)(((int64_t)m[2] * ulpos_signed) >> 16);
-        int32_t offy = (int32_t)(((int64_t)m[3] * ulpos_signed) >> 16);
+        const Draw::Matrix& m = fontPaint.m_matrix;
+        int32_t offx = (int32_t)(((int64_t)m.c.raw() * ulpos_signed) >> 16);
+        int32_t offy = (int32_t)(((int64_t)m.d.raw() * ulpos_signed) >> 16);
         sx += offx;
         sy += offy;
         ex += offx;
@@ -516,139 +517,6 @@ static _kernel_oserror *font_draw_underline(uint32_t flags,
     return output_restore(jobWS, psWS);
 }
 
-static uint8_t lowercase_ascii(uint8_t ch) {
-    if (ch >= 'A' && ch <= 'Z') {
-        return (uint8_t)(ch + ('a' - 'A'));
-    }
-    return ch;
-}
-
-/* Locate the start of a \letter escape sequence in a control-terminated string.
- * Entry: text_in_out points to the start of the string, letter is the target.
- * Exit: 0 on success with text_in_out updated to first char after the escape,
- *       nonzero on failure with text_in_out pointing past terminator.
- */
-int font_locateescape(const char **text_in_out, char letter) {
-    const unsigned char *ptr = (const unsigned char *)(*text_in_out);
-
-    for (;;) {
-        unsigned char ch = *ptr++;
-
-    check_char:
-        if (ch < 32) {
-            *text_in_out = (const char *)ptr;
-            return -1;
-        }
-        if (ch != '\\') {
-            continue;
-        }
-
-        ch = *ptr++;
-        if (ch == (unsigned char)letter) {
-            *text_in_out = (const char *)ptr;
-            return 0;
-        }
-        goto check_char;
-    }
-}
-
-/* Locate the NAME portion of a font name. */
-int font_locatename(const char **name_in_out) {
-    const char *start = *name_in_out;
-    const char *ptr = start;
-
-    if (font_locateescape(&ptr, 'F') == 0) {
-        *name_in_out = ptr;
-        return 0;
-    }
-
-    /* Not found. Get the string pointer back. */
-    ptr = start;
-
-    /* Note: the assembler compares the pointer value to '\\' rather than the
-     * first byte. We mirror that behaviour here.
-     */
-    if ((uintptr_t)ptr == (uintptr_t)'\\') {
-        *name_in_out = ptr;
-        return -1;
-    }
-
-    *name_in_out = ptr;
-    return 0;
-}
-
-/* Compare two strings terminated by control or backslash, caseless. */
-int font_compareR4andR5(const char *lhs, const char *rhs) {
-    if (lhs == nullptr && rhs == nullptr) {
-        return 0;
-    }
-    if (lhs == nullptr || rhs == nullptr) {
-        return -1;
-    }
-
-    const unsigned char *p = (const unsigned char *)lhs;
-    const unsigned char *q = (const unsigned char *)rhs;
-
-    for (;;) {
-        uint8_t c0 = lowercase_ascii(*p++);
-        if (c0 == '\\') {
-            c0 = 0;
-        }
-        uint8_t c1 = lowercase_ascii(*q++);
-        if (c1 == '\\') {
-            c1 = 0;
-        }
-
-        if (c0 < 32 && c1 < 32) {
-            return 0;
-        }
-        if (c0 != c1) {
-            return -1;
-        }
-    }
-}
-
-/* Compare two font names, matching \F, \E and \M entries (caseless). */
-int font_comparenames(const char *a, const char *b) {
-    const char *name_a = a;
-    if (font_locatename(&name_a) != 0) {
-        return -1;
-    }
-    const char *name_b = b;
-    if (font_locatename(&name_b) != 0) {
-        return -1;
-    }
-    if (font_compareR4andR5(name_a, name_b) != 0) {
-        return -1;
-    }
-
-    const char *enc_a = a;
-    if (font_locateescape(&enc_a, 'E') != 0) {
-        enc_a = nullptr;
-    }
-    const char *enc_b = b;
-    if (font_locateescape(&enc_b, 'E') != 0) {
-        enc_b = nullptr;
-    }
-    if (font_compareR4andR5(enc_a, enc_b) != 0) {
-        return -1;
-    }
-
-    const char *mat_a = a;
-    if (font_locateescape(&mat_a, 'M') != 0) {
-        mat_a = nullptr;
-    }
-    const char *mat_b = b;
-    if (font_locateescape(&mat_b, 'M') != 0) {
-        mat_b = nullptr;
-    }
-    if (font_compareR4andR5(mat_a, mat_b) != 0) {
-        return -1;
-    }
-
-    return 0;
-}
-
 /* Routines to get the correct RGB value for the foreground/background font colours. */
 static uint32_t font_getfgrgb(const CoreJobWS *core_job_ws,
                               const JobWS& jobWS)
@@ -680,10 +548,11 @@ static _kernel_oserror *font_dorubout(uint32_t bbGGRR00,
                                     int32_t right,
                                 CoreWS& ws)
 {
-    int32_t box_left = ws.fontpaint_ruboutbox[0];
-    int32_t box_bottom = ws.fontpaint_ruboutbox[1];
-    int32_t box_right = ws.fontpaint_ruboutbox[2];
-    int32_t box_top = ws.fontpaint_ruboutbox[3];
+    const FontPaintState& fontPaint = ws.fontPaint();
+    int32_t box_left = fontPaint.m_ruboutBox.x0;
+    int32_t box_bottom = fontPaint.m_ruboutBox.y0;
+    int32_t box_right = fontPaint.m_ruboutBox.x1;
+    int32_t box_top = fontPaint.m_ruboutBox.y1;
 
     if (left < box_left) {
         left = box_left;
@@ -946,6 +815,7 @@ _kernel_oserror *font_stringstart(uint32_t *max_chars_minus1,
                                  uint32_t *passes,
                                 CoreWS& ws)
 {
+    const FontPaintState& fontPaint = ws.fontPaint();
 #if PDF_FONT_STUB
     CoreJobWS *core_job_ws = ws.currentws;
     JobWS& jobWS = (JobWS&)*ws.currentws;
@@ -954,7 +824,7 @@ _kernel_oserror *font_stringstart(uint32_t *max_chars_minus1,
         *max_chars_minus1 = 0xFF00u;
     }
     if (passes) {
-        uint32_t passcount = ws.fontpaint_initflags & fontpaintflag_rubout;
+        uint32_t passcount = fontPaint.m_initialFlags & fontpaintflag_rubout;
         if (passcount == 0) {
             passcount = 1;
         }
@@ -985,7 +855,7 @@ _kernel_oserror *font_stringstart(uint32_t *max_chars_minus1,
     }
 
 #if PSCoordSpeedUps
-    uint32_t passcount = ws.fontpaint_initflags & fontpaintflag_rubout;
+    uint32_t passcount = fontPaint.m_initialFlags & fontpaintflag_rubout;
     if (passcount == 0) {
         passcount = 1;
     }
@@ -995,7 +865,7 @@ _kernel_oserror *font_stringstart(uint32_t *max_chars_minus1,
 
     return ensure_textcoords(jobWS, psWS);
 #else
-    uint32_t passcount = ws.fontpaint_flags & fontpaintflag_rubout;
+    uint32_t passcount = fontPaint.m_flags & fontpaintflag_rubout;
     if (passcount == 0) {
         passcount = 1;
     }
@@ -1057,6 +927,7 @@ _kernel_oserror *font_passstart(uint32_t pass,
                                int32_t handle,
                                CoreWS& ws)
 {
+    const FontPaintState& fontPaint = ws.fontPaint();
 #if PDF_FONT_STUB
     CoreJobWS *core_job_ws = ws.currentws;
     JobWS& jobWS = (JobWS&)*ws.currentws;
@@ -1080,7 +951,7 @@ _kernel_oserror *font_passstart(uint32_t pass,
     uint32_t rgb = font_getbgrgb(core_job_ws, jobWS);
     uint32_t *pending = &psWS.globaltempws.fontPlotting.pendingrubout_rgb;
     pending[0] = rgb;
-    pending[1] = (uint32_t)ws.fontpaint_ruboutbox[0];
+    pending[1] = (uint32_t)fontPaint.m_ruboutBox.x0;
     return nullptr;
 #else
     CoreJobWS *core_job_ws = ws.currentws;
@@ -1112,7 +983,7 @@ _kernel_oserror *font_passstart(uint32_t pass,
     uint32_t rgb = font_getbgrgb(core_job_ws, jobWS);
     uint32_t *pending = &psWS.globaltempws.fontPlotting.pendingrubout_rgb;
     pending[0] = rgb;
-    pending[1] = (uint32_t)ws.fontpaint_ruboutbox[0];
+    pending[1] = (uint32_t)fontPaint.m_ruboutBox.x0;
     return nullptr;
 #endif
 }
@@ -1122,6 +993,7 @@ _kernel_oserror *font_passend(uint32_t pass,
                              int32_t /*handle*/,
                              CoreWS& ws)
 {
+    const FontPaintState& fontPaint = ws.fontPaint();
 #if PDF_FONT_STUB
     if (pass != 2) {
         return nullptr;
@@ -1132,7 +1004,7 @@ _kernel_oserror *font_passend(uint32_t pass,
     uint32_t *pending = &psWS.globaltempws.fontPlotting.pendingrubout_rgb;
     uint32_t rgb = pending[0];
     int32_t left = (int32_t)pending[1];
-    int32_t right = ws.fontpaint_ruboutbox[2];
+    int32_t right = fontPaint.m_ruboutBox.x1;
 
     return font_dorubout(rgb, left, right, ws);
 #else
@@ -1153,7 +1025,7 @@ _kernel_oserror *font_passend(uint32_t pass,
     uint32_t *pending = &psWS.globaltempws.fontPlotting.pendingrubout_rgb;
     uint32_t rgb = pending[0];
     int32_t left = (int32_t)pending[1];
-    int32_t right = ws.fontpaint_ruboutbox[2];
+    int32_t right = fontPaint.m_ruboutBox.x1;
 
     return font_dorubout(rgb, left, right, ws);
 #endif
@@ -1167,6 +1039,7 @@ _kernel_oserror *font_paintchunk(const uint8_t *chunk,
                                 uint32_t pass,
                                 CoreWS& ws)
 {
+    const FontPaintState& fontPaint = ws.fontPaint();
 #if PDF_FONT_STUB
     CoreJobWS *core_job_ws = ws.currentws;
     JobWS& jobWS = (JobWS&)*ws.currentws;
@@ -1194,8 +1067,8 @@ _kernel_oserror *font_paintchunk(const uint8_t *chunk,
         return nullptr;
     }
 
-    uint32_t font_handle = ws.fontpaint_font;
-    uint32_t flags = ws.fontpaint_flags;
+    uint32_t font_handle = fontPaint.m_font;
+    uint32_t flags = fontPaint.m_flags;
     int32_t size_x = 0;
     int32_t size_y = 0;
     err = XFont_ReadDefn(font_handle,
@@ -1221,7 +1094,8 @@ _kernel_oserror *font_paintchunk(const uint8_t *chunk,
         }
     } else {
         const char *match = nullptr;
-        uint8_t *enum_buf = (uint8_t *)psWS.globaltempws.fontPlotting.enumeration_buf;
+        FontBlockEnumerationRecord* enumRecord =
+            (FontBlockEnumerationRecord*)psWS.globaltempws.fontPlotting.enumeration_buf;
         uint32_t handle_state = 0;
         uint32_t flags_state = 0;
         int first = 1;
@@ -1233,25 +1107,25 @@ _kernel_oserror *font_paintchunk(const uint8_t *chunk,
             first = 0;
 
             uint32_t size = 12;
-            _kernel_oserror *scan_err = XPDriver_MiscOp(2, enum_buf,
-                                                       &size,
-                                                       &handle_state,
-                                                       &flags_state);
+            _kernel_oserror *scan_err = XPDriver_MiscOp(2, enumRecord,
+                                                        &size,
+                                                        &handle_state,
+                                                        &flags_state);
             if (scan_err || size != 0) {
                 break;
             }
 
-            uint32_t entry_flags = *(const uint32_t *)(enum_buf + 8);
+            uint32_t entry_flags = enumRecord->flags;
             if (entry_flags != PDriverMiscOp_PS_Font) {
                 continue;
             }
 
-            const char *local = (const char *)(uintptr_t)(*(const uint32_t *)(enum_buf + 0));
+            const char* local = (const char *)(uintptr_t)enumRecord->riscosName;
             if (font_comparenames(local, font_name) != 0) {
                 continue;
             }
 
-            match = (const char *)(uintptr_t)(*(const uint32_t *)(enum_buf + 4));
+            match = (const char *)(uintptr_t)enumRecord->alienName;
             break;
         }
 
@@ -1300,21 +1174,21 @@ _kernel_oserror *font_paintchunk(const uint8_t *chunk,
 
     int32_t start_x = x;
     int32_t start_y = y;
-    int32_t end_x = ws.fontpaint_paintendxy[0];
-    int32_t end_y = ws.fontpaint_paintendxy[1];
+    int32_t end_x = fontPaint.m_paintEndPosition.x();
+    int32_t end_y = fontPaint.m_paintEndPosition.y();
     if ((flags & fontpaintflag_reversed) != 0u) {
-        start_x = ws.fontpaint_paintendxy[0];
-        start_y = ws.fontpaint_paintendxy[1];
+        start_x = fontPaint.m_paintEndPosition.x();
+        start_y = fontPaint.m_paintEndPosition.y();
         end_x = x;
         end_y = y;
     }
 
-    int32_t spaceaddX = ws.fontpaint_spaceaddX;
-    int32_t spaceaddY = ws.fontpaint_spaceaddY;
-    int32_t charaddX = ws.fontpaint_charaddX;
-    int32_t charaddY = ws.fontpaint_charaddY;
-    int32_t ulpos_signed = (int32_t)((int8_t)ws.fontpaint_ulpos);
-    int32_t ulthick = ws.fontpaint_ulthick;
+    int32_t spaceaddX = fontPaint.m_adjustments.m_spaceAddX;
+    int32_t spaceaddY = fontPaint.m_adjustments.m_spaceAddY;
+    int32_t charaddX = fontPaint.m_adjustments.m_charAddX;
+    int32_t charaddY = fontPaint.m_adjustments.m_charAddY;
+    int32_t ulpos_signed = (int32_t)((int8_t)fontPaint.m_underlinePosition);
+    int32_t ulthick = fontPaint.m_underlineThickness;
 
     int needs_positioning = 0;
     if ((flags & fontpaintflag_kern) != 0u) {
@@ -1378,9 +1252,9 @@ _kernel_oserror *font_paintchunk(const uint8_t *chunk,
 
     if (!needs_positioning) {
         if ((flags & fontpaintflag_matrix) != 0u) {
-            const int32_t *m = ws.fontpaint_matrix;
-            int32_t tx = start_x + (m[4] >> 8);
-            int32_t ty = start_y + (m[5] >> 8);
+            const Draw::Matrix& m = fontPaint.m_matrix;
+            int32_t tx = start_x + (m.e.raw() >> 8);
+            int32_t ty = start_y + (m.f.raw() >> 8);
             err = font_output_text_matrix(m, tx, ty, psWS);
         } else {
             err = font_output_identity_text_matrix(start_x, start_y, psWS);
@@ -1427,9 +1301,9 @@ _kernel_oserror *font_paintchunk(const uint8_t *chunk,
             int32_t glyph_x = start_x + offset_x;
             int32_t glyph_y = start_y + offset_y;
             if ((flags & fontpaintflag_matrix) != 0u) {
-                const int32_t *m = ws.fontpaint_matrix;
-                int32_t tx = glyph_x + (m[4] >> 8);
-                int32_t ty = glyph_y + (m[5] >> 8);
+                const Draw::Matrix& m = fontPaint.m_matrix;
+                int32_t tx = glyph_x + (m.e.raw() >> 8);
+                int32_t ty = glyph_y + (m.f.raw() >> 8);
                 err = font_output_text_matrix(m, tx, ty, psWS);
             } else {
                 err = font_output_identity_text_matrix(glyph_x, glyph_y, psWS);
@@ -1498,7 +1372,7 @@ font_stub_cleanup:
         return nullptr;
     }
 
-    uint32_t font_handle = ws.fontpaint_font;
+    uint32_t font_handle = fontPaint.m_font;
     int font_changed = 0;
 
 #if PSTextSpeedUps
@@ -1553,7 +1427,8 @@ font_stub_cleanup:
             }
         } else {
             const char *match = nullptr;
-            uint8_t *enum_buf = (uint8_t *)psWS.globaltempws.fontPlotting.enumeration_buf;
+            FontBlockEnumerationRecord* enumRecord =
+                (FontBlockEnumerationRecord*)psWS.globaltempws.fontPlotting.enumeration_buf;
             uint32_t handle_state = 0;
             uint32_t flags_state = 0;
             int first = 1;
@@ -1565,10 +1440,10 @@ font_stub_cleanup:
                 first = 0;
 
                 uint32_t size = 12;
-                _kernel_oserror *scan_err = XPDriver_MiscOp(2, enum_buf,
-                                                           &size,
-                                                           &handle_state,
-                                                           &flags_state);
+                _kernel_oserror *scan_err = XPDriver_MiscOp(2, enumRecord,
+                                                            &size,
+                                                            &handle_state,
+                                                            &flags_state);
                 if (scan_err) {
                     break;
                 }
@@ -1576,17 +1451,17 @@ font_stub_cleanup:
                     break;
                 }
 
-                uint32_t entry_flags = *(const uint32_t *)(enum_buf + 8);
+                uint32_t entry_flags = enumRecord->flags;
                 if (entry_flags != PDriverMiscOp_PS_Font) {
                     continue;
                 }
 
-                const char *local = (const char *)(uintptr_t)(*(const uint32_t *)(enum_buf + 0));
+                const char* local = (const char *)(uintptr_t)enumRecord->riscosName;
                 if (font_comparenames(local, font_name) != 0) {
                     continue;
                 }
 
-                match = (const char *)(uintptr_t)(*(const uint32_t *)(enum_buf + 4));
+                match = (const char *)(uintptr_t)enumRecord->alienName;
                 break;
             }
 
@@ -1636,7 +1511,7 @@ font_stub_cleanup:
         }
     }
 
-    uint32_t flags = ws.fontpaint_flags;
+    uint32_t flags = fontPaint.m_flags;
 
     if ((flags & fontpaintflag_reversed) != 0) {
         err = output_PSstringBackwards(chunk, length, psWS);
@@ -1680,17 +1555,17 @@ font_stub_cleanup:
             return err;
         }
 
-        const int32_t *m = ws.fontpaint_matrix;
-        err = output_coordpair(m[0], m[1], psWS);
+        const Draw::Matrix& m = fontPaint.m_matrix;
+        err = output_coordpair(m.a.raw(), m.b.raw(), psWS);
         if (err) {
             return err;
         }
-        err = output_coordpair(m[2], m[3], psWS);
+        err = output_coordpair(m.c.raw(), m.d.raw(), psWS);
         if (err) {
             return err;
         }
-        int32_t tx = m[4] << 8;
-        int32_t ty = m[5] << 8;
+        int32_t tx = m.e.raw() << 8;
+        int32_t ty = m.f.raw() << 8;
         err = output_coordpair(tx, ty, psWS);
         if (err) {
             return err;
@@ -1699,8 +1574,8 @@ font_stub_cleanup:
         int32_t start_x = x;
         int32_t start_y = y;
         if ((flags & fontpaintflag_reversed) != 0) {
-            start_x = ws.fontpaint_paintendxy[0];
-            start_y = ws.fontpaint_paintendxy[1];
+            start_x = fontPaint.m_paintEndPosition.x();
+            start_y = fontPaint.m_paintEndPosition.y();
         }
         err = output_coordpair(start_x, start_y, psWS);
         if (err) {
@@ -1713,10 +1588,10 @@ font_stub_cleanup:
         }
     }
 
-    int32_t spaceaddX = ws.fontpaint_spaceaddX;
-    int32_t spaceaddY = ws.fontpaint_spaceaddY;
-    int32_t charaddX = ws.fontpaint_charaddX;
-    int32_t charaddY = ws.fontpaint_charaddY;
+    int32_t spaceaddX = fontPaint.m_adjustments.m_spaceAddX;
+    int32_t spaceaddY = fontPaint.m_adjustments.m_spaceAddY;
+    int32_t charaddX = fontPaint.m_adjustments.m_charAddX;
+    int32_t charaddY = fontPaint.m_adjustments.m_charAddY;
 
     if ((spaceaddX | spaceaddY | charaddX | charaddY) != 0) {
         err = output_coordpair(spaceaddX, spaceaddY, psWS);
@@ -1762,13 +1637,13 @@ font_stub_cleanup:
             return err;
         }
 
-        int32_t ulpos = ws.fontpaint_ulpos;
-        int32_t ulthick = ws.fontpaint_ulthick;
+        int32_t ulpos = fontPaint.m_underlinePosition;
+        int32_t ulthick = fontPaint.m_underlineThickness;
         if (ulthick != 0) {
             int32_t start_x = x;
             int32_t start_y = y;
-            int32_t end_x = ws.fontpaint_paintendxy[0];
-            int32_t end_y = ws.fontpaint_paintendxy[1];
+            int32_t end_x = fontPaint.m_paintEndPosition.x();
+            int32_t end_y = fontPaint.m_paintEndPosition.y();
 
             if ((flags & fontpaintflag_reversed) == 0) {
                 end_x -= start_x;
@@ -1805,8 +1680,8 @@ font_stub_cleanup:
                 start_x = x;
                 start_y = y;
             } else {
-                start_x = ws.fontpaint_paintendxy[0];
-                start_y = ws.fontpaint_paintendxy[1];
+                start_x = fontPaint.m_paintEndPosition.x();
+                start_y = fontPaint.m_paintEndPosition.y();
             }
         }
         err = output_coordpair(start_x, start_y, psWS);
@@ -1845,8 +1720,8 @@ font_stub_cleanup:
                 start_x = x;
                 start_y = y;
             } else {
-                start_x = ws.fontpaint_paintendxy[0];
-                start_y = ws.fontpaint_paintendxy[1];
+                start_x = fontPaint.m_paintEndPosition.x();
+                start_y = fontPaint.m_paintEndPosition.y();
             }
         }
         err = output_coordpair(start_x, start_y, psWS);
@@ -1854,8 +1729,8 @@ font_stub_cleanup:
             return err;
         }
 
-        int32_t ulpos = ws.fontpaint_ulpos;
-        int32_t ulthick = ws.fontpaint_ulthick;
+        int32_t ulpos = fontPaint.m_underlinePosition;
+        int32_t ulthick = fontPaint.m_underlineThickness;
         if (ulthick != 0) {
             int32_t ulpos_signed = (int32_t)((int8_t)ulpos);
             err = output_coordpair(ulpos_signed, ulthick, psWS);

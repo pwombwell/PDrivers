@@ -176,7 +176,7 @@ inline const int32_t* device_dest_coords_raw(const DeviceDestCoords* destCoords)
 
 inline const int32_t* device_draw_matrix_raw(const Draw::Matrix* matrix)
 {
-    return matrix ? (const int32_t*)(const void*)matrix : 0;
+    return matrix ? matrix->raw() : 0;
 }
 
 #endif

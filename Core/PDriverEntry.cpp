@@ -5,12 +5,12 @@
 
 #include "Colour.h"
 #include "Constants.h"
+#include "CtrlString.h"
 #include "Device.h"
 #include "Error.h"
 #include "Job.h"
 #include "JobManager.h"
 #include "MsgCode.h"
-#include "PDriver.h"
 #include "Sprite.h"
 #include "OS.h"
 #include "UserRectangle.h"
@@ -28,92 +28,38 @@ extern _kernel_oserror *adjustintercept(CoreWS& ws);
 
 static const char kBlankDescriptionToken[] = "none";
 
-static uint8_t lowercase_ascii(uint8_t ch) {
-    if (ch >= 'A' && ch <= 'Z') {
-        return (uint8_t)(ch + ('a' - 'A'));
-    }
-    return ch;
+enum PDriverHandlerNumber {
+    PDriverHandler_CheckFeatures = 2,
+    PDriverHandler_PageSize = 3,
+    PDriverHandler_SetPageSize = 4,
+    PDriverHandler_SelectJob = 5,
+    PDriverHandler_EndJob = 8,
+    PDriverHandler_AbortJob = 9,
+    PDriverHandler_Reset = 10,
+    PDriverHandler_GiveRectangle = 11,
+    PDriverHandler_DrawPage = 12,
+    PDriverHandler_GetRectangle = 13,
+    PDriverHandler_CancelJob = 14,
+    PDriverHandler_CancelJobWithError = 18,
+    PDriverHandler_SelectIllustration = 19,
+    PDriverHandler_DeclareFont = 21,
+    PDriverHandler_MiscOp = 26,
+    PDriverHandler_MiscOpForDriver = 27
+};
+
+enum PDriverMiscOpReason {
+    PDriverMiscOpReason_AddFont = 0,
+    PDriverMiscOpReason_RemoveFonts = 1,
+    PDriverMiscOpReason_EnumerateFonts = 2
+};
+
+static CoreWS& coreWs(void* pw)
+{
+    return *(CoreWS*)pw;
 }
 
-// strlen for a control-terminated string. Includes terminator.
-static size_t strlen_ctrl(const char *s) {
-    if (!s)
-        return 0;
+static FontBlockList& miscop_fontList(CoreWS& ws);
 
-    size_t len = 0;
-    for (;;) {
-        if (uint8_t(s[len++]) < 32)
-            break;
-    }
-    return len;
-}
-
-// strdup for a control-terminated string.
-static _kernel_oserror* strdup_ctrl(const char *s, const char*& dst) {
-    if (!s) {
-        dst = nullptr;
-        return nullptr;
-    }
-
-    uint32_t len = strlen_ctrl(s); // includes terminator
-
-    void *block;
-    _kernel_oserror* err = rma_claim(len, block);
-    if (err)
-        return err;
-
-    char* t = (char*)block;
-    dst = t;
-
-    for (;;) {
-        char c = *s++;
-        if (uint8_t(c) < 32) {
-            *t++ = '\0';
-            break;
-        }
-        *t++ = c;
-    }
-
-    return nullptr;
-}
-
-/* Copy a control-terminated string, converting terminator to NUL. */
-static void copy_control_terminated(char *dst, const char *src) {
-    if (!dst || !src) {
-        return;
-    }
-    for (;;) {
-        uint8_t ch = (uint8_t)*src++;
-        if (ch < 32u) {
-            *dst++ = '\0';
-            break;
-        }
-        *dst++ = (char)ch;
-    }
-}
-
-/* Case-insensitive compare of control-terminated strings. */
-static int compare_control_terminated(const char *lhs, const char *rhs) {
-    if (!lhs || !rhs) {
-        return -1;
-    }
-    for (;;) {
-        uint8_t c0 = lowercase_ascii((uint8_t)*lhs++);
-        uint8_t c1 = lowercase_ascii((uint8_t)*rhs++);
-        if (c0 < 32u) {
-            c0 = 0;
-        }
-        if (c1 < 32u) {
-            c1 = 0;
-        }
-        if (c0 != c1) {
-            return -1;
-        }
-        if (c0 == 0) {
-            return 0;
-        }
-    }
-}
 
 static void defaultdotpattern(CoreJobWS *core_job_ws)
 {
@@ -133,111 +79,44 @@ static _kernel_oserror *selectjob_copyfontlist(CoreWS& ws,
     return ws.fontlist.copy(job_ws->jobfontlist);
 }
 
-static _kernel_oserror *miscop_removefontsR2(FontBlockList *list) {
-    if (!list) {
-        return nullptr;
-    }
-    return list->empty();
+static _kernel_oserror* miscop_addfont(const _kernel_swi_regs& regs,
+                                       CoreWS& ws)
+{
+    FontBlockAddRequest request;
+    request.riscosName = CtrlString((const char *)(uintptr_t)regs.r[1]);
+    request.alienName = CtrlString((const char *)(uintptr_t)regs.r[2]);
+    request.resourceFlags = FontBlockResourceFlags(regs.r[3]);
+    request.addFlags = FontBlockAddFlags(regs.r[4]);
+
+    return miscop_fontList(ws).addFont(ws, request);
 }
 
-static _kernel_oserror *miscop_addfont(CoreWS& ws,
-                                      const char *riscos_name,
-                                      const char *alien_name,
-                                      uint32_t flags,
-                                      uint32_t add_flags) {
-    FontBlockList *list = nullptr;
-    if (ws.currenthandle != 0u) {
-        list = &ws.currentws->jobfontlist;
-    } else {
-        list = &ws.fontlist;
-    }
-
-    FontBlock *block = list->head();
-
-    while (block) {
-        const char *existing = block->riscos();
-        if (compare_control_terminated(existing, riscos_name) == 0) {
-            if ((add_flags & 1u) != 0u) {
-                return list->remove(block);
-            }
-            return LookupSingle(ws, ErrorBlock_PrintNoDuplicates);
-        }
-        block = block->next();
-    }
-    FontBlock *newBlock = nullptr;
-    _kernel_oserror *err = FontBlock::create(riscos_name, alien_name, flags, newBlock);
-    if (err) {
-        return err;
-    }
-
-    list->addHead(newBlock);
-    return nullptr;
+static _kernel_oserror* miscop_removefonts(CoreWS& ws)
+{
+    return miscop_fontList(ws).empty();
 }
 
-static _kernel_oserror *miscop_enumfonts(CoreWS& ws,
-                                        _kernel_swi_regs *regs) {
-    FontBlock *list = nullptr;
-    if (ws.currenthandle != 0u) {
-        list = ws.currentws->jobfontlist.head();
-    } else {
-        list = ws.fontlist.head();
-    }
+static _kernel_oserror* miscop_enumfonts(_kernel_swi_regs& regs,
+                                         CoreWS& ws)
+{
+    FontBlockEnumeration enumeration;
+    enumeration.buffer = (FontBlockEnumerationRecord*)(uintptr_t)regs.r[1];
+    enumeration.remainingSize = regs.r[2];
+    enumeration.handle = regs.r[3];
 
-    uint32_t handle = regs->r[3];
-    FontBlock *block = list;
-    uint32_t skip = handle;
+    miscop_fontList(ws).enumerate(enumeration);
 
-    while (skip > 0u && block) {
-        block = block->next();
-        skip--;
-    }
-    if (skip > 0u) {
-        return nullptr;
-    }
-    if (!block) {
-        regs->r[3] = 0;
-        return nullptr;
-    }
-
-    uint8_t *buffer = (uint8_t *)(uintptr_t)regs->r[1];
-    uint32_t size = regs->r[2];
-
-    if (!buffer) {
-        while (block) {
-            size += 12u;
-            handle += 1u;
-            block = block->next();
-        }
-        regs->r[2] = size;
-        regs->r[3] = 0;
-        return nullptr;
-    }
-
-    while (block && size >= 12u) {
-        const char *riscos_ptr = block->riscos();
-        const char *alien_ptr = block->alien();
-        uint32_t flags = block->flags();
-
-        ((uint32_t *)(void *)buffer)[0] = (int32_t)(uintptr_t)riscos_ptr;
-        ((uint32_t *)(void *)buffer)[1] = (int32_t)(uintptr_t)alien_ptr;
-        ((uint32_t *)(void *)buffer)[2] = flags;
-
-        buffer += 12u;
-        size -= 12u;
-        handle += 1u;
-        block = block->next();
-    }
-
-    regs->r[1] = (uint32_t)(uintptr_t)buffer;
-    regs->r[2] = size;
-    regs->r[3] = block ? handle : 0;
+    regs.r[1] = (uint32_t)(uintptr_t)enumeration.buffer;
+    regs.r[2] = enumeration.remainingSize;
+    regs.r[3] = enumeration.handle;
     return nullptr;
 }
 
 static _kernel_oserror *getrectangle_shared(CoreWS& ws,
                                            CoreJobWS *core_job_ws,
                                            _kernel_swi_regs *regs,
-                                           _kernel_oserror *err) {
+                                           _kernel_oserror *err)
+{
     int32_t copies = (int32_t)regs->r[0];
     uint32_t rect_id = 0;
     int32_t left = 0;
@@ -340,7 +219,8 @@ static _kernel_oserror *getrectangle_shared(CoreWS& ws,
 
 static _kernel_oserror *selectjob_common(_kernel_swi_regs *regs,
                                         CoreWS& ws,
-                                        uint8_t illustration) {
+                                        uint8_t illustration)
+{
     uint32_t new_handle = regs->r[0];
     uint32_t old_handle = ws.currenthandle;
     CoreJobWS* old_ws = ws.currentws;
@@ -355,7 +235,6 @@ static _kernel_oserror *selectjob_common(_kernel_swi_regs *regs,
 
     if (new_handle == old_handle)
         return nullptr;
-
 
     _kernel_oserror *err = nullptr;
 
@@ -569,7 +448,7 @@ selectjob_previousjob:
 // ----------------------------------------------------------------------------
 _kernel_oserror *PDriver_Info_Handler(int number, _kernel_swi_regs *regs, void *pw)
 {
-    CoreWS& ws = *(CoreWS *)pw;
+    CoreWS& ws = coreWs(pw);
     (void)number;
 
     const CoreJobWS *job_ws =
@@ -612,7 +491,7 @@ _kernel_oserror *PDriver_Info_Handler(int number, _kernel_swi_regs *regs, void *
                 return err;
 
             ws.globalInfo.printerName = (char *)block;
-            copy_control_terminated((char *)block, token);
+            CtrlString(token).copyAsNul((char *)block);
             regs->r[4] = (uint32_t)(uintptr_t)ws.globalInfo.printerName;
         }
     }
@@ -648,7 +527,7 @@ _kernel_oserror *PDriver_Info_Handler(int number, _kernel_swi_regs *regs, void *
 _kernel_oserror *PDriver_SetInfo_Handler(int number, _kernel_swi_regs *regs, void *pw)
 {
     (void)number;
-    CoreWS& ws = *(CoreWS *)pw;
+    CoreWS& ws = coreWs(pw);
     _kernel_oserror *err;
 
     if ((err = configure_vetinfo(&regs->r[0])) != nullptr)
@@ -675,15 +554,14 @@ _kernel_oserror *PDriver_SetInfo_Handler(int number, _kernel_swi_regs *regs, voi
     if (regs->r[4] == 0)
         return nullptr;
 
-    const char* r4 = (const char *)(uintptr_t)regs->r[4];
+    CtrlString printerName((const char *)(uintptr_t)regs->r[4]);
+    ws.globalInfo.nameLength = printerName.size();
 
-    ws.globalInfo.nameLength = strlen_ctrl(r4);
-
-    return strdup_ctrl(r4, ws.globalInfo.printerName);
+    return printerName.strdup(ws.globalInfo.printerName);
 }
 
-_kernel_oserror *PDriver_CheckFeatures(_kernel_swi_regs *regs, void *pw) {
-    CoreWS& ws = *(CoreWS *)pw;
+static _kernel_oserror* PDriver_CheckFeatures(_kernel_swi_regs *regs, void *pw) {
+    CoreWS& ws = coreWs(pw);
 
     uint32_t mask = regs->r[0];
     uint32_t value = regs->r[1];
@@ -697,8 +575,8 @@ _kernel_oserror *PDriver_CheckFeatures(_kernel_swi_regs *regs, void *pw) {
     return nullptr;
 }
 
-_kernel_oserror *PDriver_PageSize(_kernel_swi_regs *regs, void *pw) {
-    CoreWS& ws = *(CoreWS *)pw;
+static _kernel_oserror* PDriver_PageSize(_kernel_swi_regs *regs, void *pw) {
+    CoreWS& ws = coreWs(pw);
 
     const CoreJobWS *job_ws =
         (ws.currenthandle != 0u) ? ws.currentws : nullptr;
@@ -712,8 +590,8 @@ _kernel_oserror *PDriver_PageSize(_kernel_swi_regs *regs, void *pw) {
     return nullptr;
 }
 
-_kernel_oserror *PDriver_SetPageSize(_kernel_swi_regs *regs, void *pw) {
-    CoreWS& ws = *(CoreWS *)pw;
+static _kernel_oserror* PDriver_SetPageSize(_kernel_swi_regs *regs, void *pw) {
+    CoreWS& ws = coreWs(pw);
 
     ws.pageSize.width = regs->r[1];
     ws.pageSize.height = regs->r[2];
@@ -724,27 +602,27 @@ _kernel_oserror *PDriver_SetPageSize(_kernel_swi_regs *regs, void *pw) {
     return nullptr;
 }
 
-_kernel_oserror *PDriver_SelectIllustration(_kernel_swi_regs *regs, void *pw) {
-    CoreWS& ws = *(CoreWS *)pw;
+static _kernel_oserror* PDriver_SelectIllustration(_kernel_swi_regs *regs, void *pw) {
+    CoreWS& ws = coreWs(pw);
 
     return selectjob_common(regs, ws, 1);
 }
 
-_kernel_oserror *PDriver_SelectJob(_kernel_swi_regs *regs, void *pw) {
-    CoreWS& ws = *(CoreWS *)pw;
+static _kernel_oserror* PDriver_SelectJob(_kernel_swi_regs *regs, void *pw) {
+    CoreWS& ws = coreWs(pw);
 
     return selectjob_common(regs, ws, 0);
 }
 
-_kernel_oserror *PDriver_CurrentJob(_kernel_swi_regs *regs, void *pw) {
-    CoreWS& ws = *(CoreWS *)pw;
+static _kernel_oserror* PDriver_CurrentJob(_kernel_swi_regs *regs, void *pw) {
+    CoreWS& ws = coreWs(pw);
 
     regs->r[0] = ws.currenthandle;
     return nullptr;
 }
 
-_kernel_oserror *PDriver_EndJob(_kernel_swi_regs *regs, void *pw) {
-    CoreWS& ws = *(CoreWS *)pw;
+static _kernel_oserror* PDriver_EndJob(_kernel_swi_regs *regs, void *pw) {
+    CoreWS& ws = coreWs(pw);
 
     uint32_t handle = regs->r[0];
     CoreJobWS *job_ws = nullptr;
@@ -811,8 +689,8 @@ _kernel_oserror *PDriver_EndJob(_kernel_swi_regs *regs, void *pw) {
     return nullptr;
 }
 
-_kernel_oserror *PDriver_AbortJob(_kernel_swi_regs *regs, void *pw) {
-    CoreWS& ws = *(CoreWS *)pw;
+static _kernel_oserror* PDriver_AbortJob(_kernel_swi_regs *regs, void *pw) {
+    CoreWS& ws = coreWs(pw);
 
     uint32_t handle = regs->r[0];
     CoreJobWS *job_ws = nullptr;
@@ -847,11 +725,11 @@ _kernel_oserror *PDriver_AbortJob(_kernel_swi_regs *regs, void *pw) {
     return err;
 }
 
-_kernel_oserror *PDriver_Reset(_kernel_swi_regs *regs, void *pw)
+static _kernel_oserror* PDriver_Reset(_kernel_swi_regs *regs, void *pw)
 {
     (void)regs;
 
-    CoreWS& ws = *(CoreWS *)pw;
+    CoreWS& ws = coreWs(pw);
 
     _kernel_oserror *err = nullptr;
     while (ws.printjoblist && !err) {
@@ -874,15 +752,14 @@ _kernel_oserror *PDriver_Reset(_kernel_swi_regs *regs, void *pw)
         err = adj_err;
     }
 
-    if (!err) {
-        err = miscop_removefontsR2(&ws.fontlist);
-    }
+    if (!err)
+        err = ws.fontlist.empty();
 
     return err;
 }
 
-_kernel_oserror *PDriver_GiveRectangle(_kernel_swi_regs *regs, void *pw) {
-    CoreWS& ws = *(CoreWS *)pw;
+static _kernel_oserror* PDriver_GiveRectangle(_kernel_swi_regs *regs, void *pw) {
+    CoreWS& ws = coreWs(pw);
     _kernel_oserror *err = nullptr;
 
     if (ws.currenthandle == 0u)
@@ -931,8 +808,8 @@ _kernel_oserror *PDriver_GiveRectangle(_kernel_swi_regs *regs, void *pw) {
     return nullptr;
 }
 
-_kernel_oserror *PDriver_DrawPage(_kernel_swi_regs *regs, void *pw) {
-    CoreWS& ws = *(CoreWS *)pw;
+static _kernel_oserror* PDriver_DrawPage(_kernel_swi_regs *regs, void *pw) {
+    CoreWS& ws = coreWs(pw);
 
     if (ws.currenthandle == 0u)
         return LookupSingle(ws, ErrorBlock_PrintNoJobSelected);
@@ -981,8 +858,8 @@ _kernel_oserror *PDriver_DrawPage(_kernel_swi_regs *regs, void *pw) {
     return getrectangle_shared(ws, job_ws, regs, err);
 }
 
-_kernel_oserror *PDriver_GetRectangle(_kernel_swi_regs *regs, void *pw) {
-    CoreWS& ws = *(CoreWS *)pw;
+static _kernel_oserror* PDriver_GetRectangle(_kernel_swi_regs *regs, void *pw) {
+    CoreWS& ws = coreWs(pw);
 
     if (ws.currenthandle == 0u)
         return LookupSingle(ws, ErrorBlock_PrintNoJobSelected);
@@ -1013,8 +890,8 @@ _kernel_oserror *PDriver_GetRectangle(_kernel_swi_regs *regs, void *pw) {
     return getrectangle_shared(ws, job_ws, regs, err);
 }
 
-_kernel_oserror *PDriver_CancelJob(_kernel_swi_regs *regs, void *pw) {
-    CoreWS& ws = *(CoreWS *)pw;
+static _kernel_oserror* PDriver_CancelJob(_kernel_swi_regs *regs, void *pw) {
+    CoreWS& ws = coreWs(pw);
 
     uint32_t handle = regs->r[0];
     CoreJobWS *job_ws = nullptr;
@@ -1033,8 +910,8 @@ _kernel_oserror *PDriver_CancelJob(_kernel_swi_regs *regs, void *pw) {
     return nullptr;
 }
 
-_kernel_oserror *PDriver_EnumerateJobs(_kernel_swi_regs *regs, void *pw) {
-    CoreWS& ws = *(CoreWS *)pw;
+static _kernel_oserror* PDriver_EnumerateJobs(_kernel_swi_regs *regs, void *pw) {
+    CoreWS& ws = coreWs(pw);
 
     uint32_t prev = regs->r[0];
     CoreJobWS *job_ws = nullptr;
@@ -1052,8 +929,8 @@ _kernel_oserror *PDriver_EnumerateJobs(_kernel_swi_regs *regs, void *pw) {
     return nullptr;
 }
 
-_kernel_oserror *PDriver_CancelJobWithError(_kernel_swi_regs *regs, void *pw) {
-    CoreWS& ws = *(CoreWS *)pw;
+static _kernel_oserror* PDriver_CancelJobWithError(_kernel_swi_regs *regs, void *pw) {
+    CoreWS& ws = coreWs(pw);
 
     uint32_t handle = regs->r[0];
     CoreJobWS *job_ws = nullptr;
@@ -1071,8 +948,8 @@ _kernel_oserror *PDriver_CancelJobWithError(_kernel_swi_regs *regs, void *pw) {
     return nullptr;
 }
 
-_kernel_oserror *PDriver_DeclareFont(_kernel_swi_regs *regs, void *pw) {
-    CoreWS& ws = *(CoreWS *)pw;
+static _kernel_oserror* PDriver_DeclareFont(_kernel_swi_regs *regs, void *pw) {
+    CoreWS& ws = coreWs(pw);
 
     if (ws.currenthandle == 0u) {
         return LookupSingle(ws, ErrorBlock_PrintNoJobSelected);
@@ -1125,33 +1002,156 @@ _kernel_oserror *PDriver_DeclareFont(_kernel_swi_regs *regs, void *pw) {
     return err;
 }
 
-_kernel_oserror *PDriver_MiscOp(_kernel_swi_regs *regs, void *pw) {
-    CoreWS& ws = *(CoreWS *)pw;
+_kernel_oserror* PDriver_CheckFeatures_Handler(int number,
+                                               _kernel_swi_regs* regs,
+                                               void* pw)
+{
+    (void)number;
+    return PDriver_CheckFeatures(regs, pw);
+}
+
+_kernel_oserror* PDriver_PageSize_Handler(int number,
+                                          _kernel_swi_regs* regs,
+                                          void* pw)
+{
+    (void)number;
+    return PDriver_PageSize(regs, pw);
+}
+
+_kernel_oserror* PDriver_SetPageSize_Handler(int number,
+                                             _kernel_swi_regs* regs,
+                                             void* pw)
+{
+    (void)number;
+    return PDriver_SetPageSize(regs, pw);
+}
+
+_kernel_oserror* PDriver_CreateJob_Handler(int number,
+                                           _kernel_swi_regs* regs,
+                                           void* pw)
+{
+    if (number == PDriverHandler_SelectIllustration)
+        return PDriver_SelectIllustration(regs, pw);
+
+    return PDriver_SelectJob(regs, pw);
+}
+
+_kernel_oserror* PDriver_EndJob_Handler(int number,
+                                        _kernel_swi_regs* regs,
+                                        void* pw)
+{
+    (void)number;
+    return PDriver_EndJob(regs, pw);
+}
+
+_kernel_oserror* PDriver_AbortJob_Handler(int number,
+                                          _kernel_swi_regs* regs,
+                                          void* pw)
+{
+    (void)number;
+    return PDriver_AbortJob(regs, pw);
+}
+
+_kernel_oserror* PDriver_Reset_Handler(int number,
+                                       _kernel_swi_regs* regs,
+                                       void* pw)
+{
+    (void)number;
+    return PDriver_Reset(regs, pw);
+}
+
+_kernel_oserror* PDriver_GiveRectangle_Handler(int number,
+                                               _kernel_swi_regs* regs,
+                                               void* pw)
+{
+    (void)number;
+    return PDriver_GiveRectangle(regs, pw);
+}
+
+_kernel_oserror* PDriver_DrawPage_Handler(int number,
+                                          _kernel_swi_regs* regs,
+                                          void* pw)
+{
+    (void)number;
+    return PDriver_DrawPage(regs, pw);
+}
+
+_kernel_oserror* PDriver_GetRectangle_Handler(int number,
+                                              _kernel_swi_regs* regs,
+                                              void* pw)
+{
+    (void)number;
+    return PDriver_GetRectangle(regs, pw);
+}
+
+_kernel_oserror* PDriver_CancelJob_Handler(int number,
+                                           _kernel_swi_regs* regs,
+                                           void* pw)
+{
+    if (number == PDriverHandler_CancelJobWithError)
+        return PDriver_CancelJobWithError(regs, pw);
+
+    return PDriver_CancelJob(regs, pw);
+}
+
+_kernel_oserror* PDriver_DeclareFont_Handler(int number,
+                                             _kernel_swi_regs* regs,
+                                             void* pw)
+{
+    (void)number;
+    return PDriver_DeclareFont(regs, pw);
+}
+
+static FontBlockList& miscop_fontList(CoreWS& ws)
+{
+    return (ws.currenthandle != 0) ? ws.currentws->jobfontlist : ws.fontlist;
+}
+
+// ----------------------------------------------------------------------------
+// 
+//  SWI PDriver_MiscOp implementation
+// 
+//    Entry: R0  = reason code
+//                        0 => add font
+//                        1 => remove fonts
+//                        2 => enumerate fonts
+// 
+//    Exit:  V set, r0 -> error block.
+//           V clear, depends on reason code.
+// 
+//  This code allows the handling of the MiscOp operations supported by the printer
+//  drivers.  All reason codes with bit 31 clear are processed by the printer independant
+//  code, others are passed to the printer dependant code to be processed.
+// 
+//  When a job is selected then these functions take effect on that job, otherwise
+//  they effect the current global settings.
+// 
+// ----------------------------------------------------------------------------
+_kernel_oserror* PDriver_MiscOp_Handler(int, _kernel_swi_regs* regs, void* pw)
+{
+    CoreWS& ws = coreWs(pw);
 
     uint32_t reason = regs->r[0];
-    if ((reason & TopBit) != 0u) {
-        return miscop_decode(reason, ws, &regs->r[0]);
-    }
 
-    _kernel_oserror *err = nullptr;
+    // If bit 31 set then pass to device specific code
+    if ((reason & TopBit) != 0u)
+        return miscop_decode(reason, regs, ws);
+
+    _kernel_oserror *err;
+
     switch (reason) {
-    case 0:
-        err = miscop_addfont(ws,
-                             (const char *)(uintptr_t)regs->r[1],
-                             (const char *)(uintptr_t)regs->r[2],
-                             regs->r[3],
-                             regs->r[4]);
+    case PDriverMiscOpReason_AddFont:
+        err = miscop_addfont(*regs, ws);
         break;
-    case 1:
-        if (ws.currenthandle != 0u) {
-            err = miscop_removefontsR2(&ws.currentws->jobfontlist);
-        } else {
-            err = miscop_removefontsR2(&ws.fontlist);
-        }
+
+    case PDriverMiscOpReason_RemoveFonts:
+        err = miscop_removefonts(ws);
         break;
-    case 2:
-        err = miscop_enumfonts(ws, regs);
+
+    case PDriverMiscOpReason_EnumerateFonts:
+        err = miscop_enumfonts(*regs, ws);
         break;
+
     default:
         err = LookupSingle(ws, ErrorBlock_PrintBadMiscOp);
         break;

@@ -3,6 +3,7 @@
 
 #include "PDriver.h"
 #include "Constants.h"
+#include "FontPaintState.h"
 #include "OS.h"
 #include "FontBlock.h"
 
@@ -61,38 +62,8 @@ public:
     /* Workspace used by PDriver_MiscOp to allocate records for fonts. */
     FontBlockList fontlist;
 
-    /* Font_Paint intercept workspace (keep groups adjacent, in order). */
-    FontHandle fontpaint_initfont;
-    const uint8_t *fontpaint_stringaddr;
-    uint32_t fontpaint_initflags;
-    int32_t fontpaint_startpos[2];
-
-    int32_t fontpaint_paintxy[2];
-    int32_t fontpaint_paintendxy[2];
-
-    FontHandle fontpaint_font;
-    uint32_t fontpaint_flags;
-
-    int32_t fontpaint_ulpos;
-    int32_t fontpaint_ulthick;
-
-    int32_t fontpaint_spaceaddX;
-    int32_t fontpaint_spaceaddY;
-    int32_t fontpaint_charaddX;
-    int32_t fontpaint_charaddY;
-
-    int32_t fontpaint_ruboutbox[4];
-
-    int32_t fontpaint_ruboutstart;
-    int32_t fontpaint_ruboutend;
-
-    int32_t fontpaint_lastcharacter;
-    int32_t fontpaint_maxhoffset;
-    int32_t fontpaint_maxvoffset;
-    int32_t fontpaint_spacecount;
-
-    int32_t fontpaint_initmatrix[6];
-    int32_t fontpaint_matrix[6];
+    /* Font_Paint intercept workspace. Coordinates are millipoints. */
+    FontPaintState m_fontPaint;
 
     /* ColourTrans workspace */
     uint32_t ctrans_selgentab_R5;  // Flags. R5 for _SelectTable or _GenerateTable
@@ -138,6 +109,9 @@ public:
     _kernel_oserror error_buffer;
 
     /* Printer-specific global workspace follows in memory. */
+
+    FontPaintState& fontPaint() { return m_fontPaint; }
+    const FontPaintState& fontPaint() const { return m_fontPaint; }
 };
 
 // Include from the implementation's directory.

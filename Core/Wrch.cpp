@@ -466,10 +466,7 @@ static _kernel_oserror *wrch_setclipbox(WrchContext *ctx) {
     right += 1;
     top += 1;
 
-    ctx->core_job_ws->graphicswindow.x0 = left;
-    ctx->core_job_ws->graphicswindow.y0 = bottom;
-    ctx->core_job_ws->graphicswindow.x1 = right;
-    ctx->core_job_ws->graphicswindow.y1 = top;
+    ctx->core_job_ws->graphicswindow.set(left, bottom, right, top);
 
     left -= ctx->core_job_ws->usersoffset[0];
     bottom -= ctx->core_job_ws->usersoffset[1];
@@ -831,10 +828,7 @@ _kernel_oserror *wrch_defaultbox(CoreWS& ws)
     right = (right >> xshift) << xshift;
     top = (top >> yshift) << yshift;
 
-    ctx.core_job_ws->graphicswindow.x0 = left;
-    ctx.core_job_ws->graphicswindow.y0 = bottom;
-    ctx.core_job_ws->graphicswindow.x1 = right;
-    ctx.core_job_ws->graphicswindow.y1 = top;
+    ctx.core_job_ws->graphicswindow.set(left, bottom, right, top);
 
     return pagebox_setmaxbox(ctx.ws);
 }

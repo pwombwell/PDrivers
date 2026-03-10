@@ -67,14 +67,15 @@ static _kernel_oserror *managejob_outputfontcomment(uint32_t supplied,
     if ((err = output_immstring("Fonts: ", psWS)) != nullptr)
         return err;
 
-    uint8_t *enum_buf = (uint8_t *)psWS.globaltempws.fontPlotting.enumeration_buf;
+    FontBlockEnumerationRecord* enumRecord =
+        (FontBlockEnumerationRecord*)psWS.globaltempws.fontPlotting.enumeration_buf;
     uint32_t handle_state = 0;
     uint32_t flags_state = 0;
     uint32_t line = 0;
 
     for (;;) {
         uint32_t size = 12;
-        err = XPDriver_MiscOp(2, enum_buf, &size, &handle_state, &flags_state);
+        err = XPDriver_MiscOp(2, enumRecord, &size, &handle_state, &flags_state);
         if (err)
             break;
         
@@ -82,8 +83,8 @@ static _kernel_oserror *managejob_outputfontcomment(uint32_t supplied,
             break;
 
 
-        uint32_t entry_flags = *(const uint32_t *)(enum_buf + 8);
-        const char *name = (const char *)(uintptr_t)(*(const uint32_t *)(enum_buf + 0));
+        uint32_t entry_flags = enumRecord->flags;
+        const char* name = (const char *)(uintptr_t)enumRecord->riscosName;
 
         if (supplied == 0) {
             if (entry_flags != PDriverMiscOp_PS_DF) {
