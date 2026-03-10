@@ -35,19 +35,21 @@ enum Passthrough /* : uint8_t */ {
 };
 
 /* Flags used by Font_Paint. */
-#define fontpaintflag_justify (1u << 0)
-#define fontpaintflag_rubout (1u << 1)
-#define fontpaintflag_mpoint (1u << 4)
-#define fontpaintflag_coordsblk (1u << 5)
-#define fontpaintflag_matrix (1u << 6)
-#define fontpaintflag_length (1u << 7)
-#define fontpaintflag_usehandle (1u << 8)
-#define fontpaintflag_kern (1u << 9)
-#define fontpaintflag_reversed (1u << 10)
-#define fontpaintflag_blended (1u << 11)
-#define fontpaintflag_16bit (1u << 12)
-#define fontpaintflag_32bit (1u << 13)
-#define fontpaintflag_blendsupr (1u << 14)
+enum FontPaintFlag /* : uint32_t */ {
+    FontPaintFlag_Justify       =  1u<<0,
+    FontPaintFlag_Rubout        =  1u<<1,
+    FontPaintFlag_Mpoint        =  1u<<4,
+    FontPaintFlag_CoordsBlk     =  1u<<5,
+    FontPaintFlag_Matrix        =  1u<<6,
+    FontPaintFlag_Length        =  1u<<7,
+    FontPaintFlag_UseHandle     =  1u<<8,
+    FontPaintFlag_Kern          =  1u<<9,
+    FontPaintFlag_Reversed      = 1u<<10,
+    FontPaintFlag_Blended       = 1u<<11,
+    FontPaintFlag_16bit         = 1u<<12,
+    FontPaintFlag_32bit         = 1u<<13,
+    FontPaintFlag_Blendsupr     = 1u<<14
+};
 
 /* Flags used by Font_ScanString. */
 #define fontscanflag_findcaret (1u << 17)

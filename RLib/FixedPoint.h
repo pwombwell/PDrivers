@@ -30,6 +30,8 @@ public:
     FixedPointUnit operator+(const FixedPointUnit& o) const { FixedPointUnit r(*this); r += o; return r; }
     FixedPointUnit operator-(const FixedPointUnit& o) const { FixedPointUnit r(*this); r -= o; return r; }
 
+    bool operator==(const FixedPointUnit& o) const { return m_v == o.m_v; }
+
 private:
     int32_t m_v;
 };

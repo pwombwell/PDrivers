@@ -3,6 +3,7 @@
 
 #include "RLib.h"
 
+/* Byte-oriented escaped font definition strings such as \F...\E...\M.... */
 class FontString
 {
 public:
@@ -23,10 +24,5 @@ private:
 
     const char* m_text;
 };
-
-int font_locateescape(const char** textInOut, char letter);
-int font_locatename(const char** nameInOut);
-int font_compareR4andR5(const char* lhs, const char* rhs);
-int font_comparenames(const char* a, const char* b);
 
 #endif

@@ -97,3 +97,7 @@ Examples:
         delete rec;
         return heapfailureblock;
     }```
+
+## Char vs uint8_t
+- Text should generally be considered char. For range comparisons that may cross zero, cast to uint8_t, eg. `if (uint8_t(c) < 32)`, not for the pointer to be cast to uint8. There's no need for a cast if it's checking a range like `if (c >= 'a' && c <= 'z')`.
+- Prefer 'c' rather than 'ch'.

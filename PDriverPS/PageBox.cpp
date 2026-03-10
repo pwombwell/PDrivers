@@ -624,28 +624,26 @@ _kernel_oserror *pagebox_generateprologue(CoreWS& ws)
                 }
                 list_context = context;
 
-                const char *listfont = buffer;
-                const char *name_ptr = listfont;
-                if (font_locatename(&name_ptr) != 0) {
+                const char* listfont = buffer;
+                const char* namePtr = FontString(listfont).locateName();
+                if (namePtr == nullptr) {
                     continue;
                 }
 
-                const FontBlock *block = core_job_ws->jobfontlist.head();
+                const FontBlock* block = core_job_ws->jobfontlist.head();
                 while (block != nullptr) {
                     if (block->rawFlags() != PDriverMiscOp_PS_Font) {
                         block = block->next();
                         continue;
                     }
 
-                    const char *block_name = block->riscos();
-                    const char *block_name_ptr = block_name;
-                    int loc_err = font_locatename(&block_name_ptr);
-                    if (loc_err != 0) {
+                    const char* blockNamePtr = FontString(block->riscos()).locateName();
+                    if (blockNamePtr == nullptr) {
                         block = block->next();
                         continue;
                     }
 
-                    if (font_compareR4andR5(name_ptr, block_name_ptr) == 0) {
+                    if (FontString::compareSegmentCaseless(namePtr, blockNamePtr) == 0) {
                         (void)font_declare(listfont, 0, ws);
                         break;
                     }

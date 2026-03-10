@@ -107,15 +107,15 @@ public:
     int32_t             m_underlineThickness;
 
     FontPaintAdjustments m_adjustments;
-    IntRect             m_ruboutBox;
+    IntRect             m_ruboutBox;            // Rubout box (if needed) in millipoints
 
-    int32_t             m_ruboutStart;
-    int32_t             m_ruboutEnd;
+    int32_t             m_ruboutStart;          // Start point of the current rubout section
+    int32_t             m_ruboutEnd;            // End point of current rubout section
 
-    int32_t             m_lastCharacter;
-    int32_t             m_maxHorizontalOffset;
-    int32_t             m_maxVerticalOffset;
-    int32_t             m_spaceCount;
+    int32_t             m_lastCharacter;        // Last character used
+    int32_t             m_maxHorizontalOffset;  // Maximum horizontal offset
+    int32_t             m_maxVerticalOffset;    // Maximum veritcal offset
+    int32_t             m_spaceCount;           // Number of spaces within the line
 
     Draw::Matrix        m_initialMatrix;
     Draw::Matrix        m_matrix;

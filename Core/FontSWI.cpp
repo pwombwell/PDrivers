@@ -3,6 +3,7 @@
 #include "Core/Constants.h"
 #include "Core/Device.h"
 #include "Core/Error.h"
+#include "Core/FontPaintStream.h"
 #include "Core/Job.h"
 #include "Core/MsgCode.h"
 #include "Core/OS.h"
@@ -24,326 +25,103 @@ enum {
     FontReason_SetPalette = 0x13u
 };
 
+enum FontPaintControlCode {
+    FontPaintControl_End = 0,
+    FontPaintControl_HorizontalMove = 9,
+    FontPaintControl_LineFeed = 10,
+    FontPaintControl_VerticalMove = 11,
+    FontPaintControl_CarriageReturn = 13,
+    FontPaintControl_OneColour = 17,
+    FontPaintControl_AllColours = 18,
+    FontPaintControl_AbsoluteColours = 19,
+    FontPaintControl_Comment = 21,
+    FontPaintControl_Underline = 25,
+    FontPaintControl_SetFont = 26,
+    FontPaintControl_Matrix4 = 27,
+    FontPaintControl_Matrix6 = 28
+};
+
 static const uint32_t kFontReadDefnFull = 0x4C4C5546u; /* "FULL" */
-static const uint32_t kBitClear = fontpaintflag_coordsblk |
-                                  fontpaintflag_matrix |
-                                  fontpaintflag_length |
-                                  fontpaintflag_usehandle |
-                                  fontpaintflag_mpoint;
+static const uint32_t kBitClear = FontPaintFlag_CoordsBlk |
+                                  FontPaintFlag_Matrix |
+                                  FontPaintFlag_Length |
+                                  FontPaintFlag_UseHandle |
+                                  FontPaintFlag_Mpoint;
 
-static uint32_t read_uint1_len(const uint8_t *ptr, uint32_t flags, uint32_t *len_out) {
-#if UCSText
-    uint32_t width = flags & (fontpaintflag_16bit | fontpaintflag_32bit);
-#else
-    (void)flags;
-    uint32_t width = 0;
-#endif
-    if (width == fontpaintflag_32bit) {
-        if (len_out) {
-            *len_out = 4u;
-        }
-        return ((uint32_t)ptr[0]) |
-               ((uint32_t)ptr[1] << 8) |
-               ((uint32_t)ptr[2] << 16) |
-               ((uint32_t)ptr[3] << 24);
-    }
-    if (width == fontpaintflag_16bit) {
-        if (len_out) {
-            *len_out = 2u;
-        }
-        return ((uint32_t)ptr[0]) | ((uint32_t)ptr[1] << 8);
-    }
-    if (len_out) {
-        *len_out = 1u;
-    }
-    return ptr[0];
-}
-
-static uint32_t read_uint1(const uint8_t **ptr_in_out, uint32_t flags) {
-    const uint8_t *ptr = *ptr_in_out;
-    uint32_t len = 0;
-    uint32_t val = read_uint1_len(ptr, flags, &len);
-    *ptr_in_out = ptr + len;
-    return val;
-}
-
-static int32_t read_int1(const uint8_t **ptr_in_out, uint32_t flags) {
-#if UCSText
-    uint32_t width = flags & (fontpaintflag_16bit | fontpaintflag_32bit);
-#else
-    (void)flags;
-    uint32_t width = 0;
-#endif
-    const uint8_t *ptr = *ptr_in_out;
-    int32_t val = 0;
-    if (width == fontpaintflag_32bit) {
-        val = (int32_t)(((uint32_t)ptr[0]) |
-                        ((uint32_t)ptr[1] << 8) |
-                        ((uint32_t)ptr[2] << 16) |
-                        ((uint32_t)ptr[3] << 24));
-        ptr += 4;
-    } else if (width == fontpaintflag_16bit) {
-        val = (int32_t)(int16_t)(((uint32_t)ptr[0]) | ((uint32_t)ptr[1] << 8));
-        ptr += 2;
-    } else {
-        val = (int32_t)(int8_t)ptr[0];
-        ptr += 1;
-    }
-    *ptr_in_out = ptr;
-    return val;
-}
-
-static int32_t read_int3(const uint8_t **ptr_in_out, uint32_t flags) {
-#if UCSText
-    uint32_t width = flags & (fontpaintflag_16bit | fontpaintflag_32bit);
-#else
-    (void)flags;
-    uint32_t width = 0;
-#endif
-    const uint8_t *ptr = *ptr_in_out;
-    int32_t val = 0;
-    if (width == fontpaintflag_32bit) {
-        val = (int32_t)(((uint32_t)ptr[0]) |
-                        ((uint32_t)ptr[1] << 8) |
-                        ((uint32_t)ptr[2] << 16) |
-                        ((uint32_t)ptr[3] << 24));
-        ptr += 4;
-    } else if (width == fontpaintflag_16bit) {
-        val = (int32_t)(((uint32_t)ptr[0]) |
-                        ((uint32_t)ptr[1] << 8) |
-                        ((uint32_t)ptr[2] << 16) |
-                        ((uint32_t)ptr[3] << 24));
-        ptr += 4;
-    } else {
-        val = (int32_t)(((uint32_t)ptr[0]) |
-                        ((uint32_t)ptr[1] << 8) |
-                        ((uint32_t)ptr[2] << 16));
-        if ((val & 0x00800000u) != 0u) {
-            val |= (int32_t)0xFF000000u;
-        }
-        ptr += 3;
-    }
-    *ptr_in_out = ptr;
-    return val;
-}
-
-// https://www.riscosopen.org/wiki/documentation/show/Font_Paint%20Special%20Characters%20Parameters
-static uint32_t readRGB(const uint8_t*& ptr, uint32_t flags) {
-#if UCSText
-    uint32_t width = flags & (fontpaintflag_16bit | fontpaintflag_32bit);
-
-    if (width == fontpaintflag_32bit) {
-        // one word. ptr will be word-aligned.
-        ptr += 4;
-
-        return *(const uint32_t*)ptr;
-    } else if (width == fontpaintflag_16bit) {
-        // two half-word. ptr will be 16-bit aligned: RR00 BBGG pairs
-        uint32_t lo = *(const uint16_t*)ptr;
-        ptr += 2;
-        uint32_t hi = *(const uint16_t*)ptr;
-        ptr += 2;
-
-        return (hi << 16) | lo;
-    } else {
-        // three bytes: RRGGBB
-        uint32_t red = *ptr++;
-        uint32_t green = *ptr++;
-        uint32_t blue = *ptr++;
-
-        return (blue << 24) | (green << 16) | (red << 8);
-    }
-#else
-    // three bytes: RRGGBB
-    uint32_t red = *ptr++;
-    uint32_t green = *ptr++;
-    uint32_t blue = *ptr++;
-
-    return (blue << 24) | (green << 16) | (red << 8);
-#endif
-}
-
-static _kernel_oserror *font_encoding_utf8(CoreWS& ws,
-                                          uint32_t font_handle,
-                                          bool& is_utf8_out) {
-    is_utf8_out = false;
-
-    char *buffer = (char *)&ws.error_buffer;
-    int32_t size_x = 0;
-    int32_t size_y = 0;
-    _kernel_oserror *err = XFont_ReadDefn((int32_t)font_handle, buffer,
-                                         kFontReadDefnFull, &size_x, &size_y);
-    if (err)
-        return err;
-
-    is_utf8_out = FontString(buffer).fieldEqualsAscii('E', "utf8");
-
-    return nullptr;
-}
-
-static Draw::Matrix read_font_matrix(const uint8_t*& ptr_in_out,
-                                     bool hasTranslateTerms)
+class FontEncodingCache
 {
-    uintptr_t aligned = ((uintptr_t)ptr_in_out + 3) & ~3u;
-    const uint8_t* ptr = (const uint8_t*)aligned;
+public:
+    FontEncodingCache()
+        : m_font(0)
+        , m_isUtf8(false)
+        , m_valid(false)
+    {}
 
-    int32_t raw[6] = {0, 0, 0, 0, 0, 0};
-    memcpy(&raw[0], ptr, 16);
-    if (hasTranslateTerms) {
-        memcpy(&raw[4], ptr + 16, 8);
-        ptr += 24;
-    } else {
-        ptr += 16;
-    }
+    _kernel_oserror* isUtf8(CoreWS& ws, FontHandle fontHandle, bool& isUtf8Out)
+    {
+        if (!m_valid || m_font != fontHandle) {
+            char* buffer = (char*)&ws.error_buffer;
+            int32_t sizeX = 0;
+            int32_t sizeY = 0;
+            _kernel_oserror* err = XFont_ReadDefn((int32_t)fontHandle,
+                                                  buffer,
+                                                  kFontReadDefnFull,
+                                                  &sizeX,
+                                                  &sizeY);
+            if (err != nullptr)
+                return err;
 
-    ptr_in_out = ptr;
-    return Draw::Matrix::fromRaw(raw);
-}
+            m_font = fontHandle;
+            m_isUtf8 = FontString(buffer).fieldEqualsAscii('E', "utf8");
+            m_valid = true;
+        }
 
-static _kernel_oserror *readnextchar(CoreWS& ws,
-                                    uint32_t font_handle,
-                                    const uint8_t **ptr_in_out,
-                                    uint32_t flags,
-                                    uint32_t *len_out,
-                                    uint32_t *ch_out) {
-    const uint8_t *ptr = *ptr_in_out;
-    uint32_t len = 0;
-    uint32_t ch = read_uint1_len(ptr, flags, &len);
-    ptr += len;
-
-    if (ch_out) {
-        *ch_out = ch;
-    }
-    if (len_out) {
-        *len_out = len;
-    }
-    *ptr_in_out = ptr;
-
-    if (ch <= 0x7Fu) {
+        isUtf8Out = m_isUtf8;
         return nullptr;
     }
 
-    bool is_utf8;
-    _kernel_oserror* err = font_encoding_utf8(ws, font_handle, is_utf8);
-    if (err)
-        return err;
+private:
+    FontHandle m_font;
+    bool       m_isUtf8;
+    bool       m_valid;
+};
 
-    if (!is_utf8)
-        return nullptr;
+// Structure representing r5 on entry to Font_Paint.
+struct FontPaintCoords {
+    FontPaintAdjustments    m_adjustments;
+    IntRect                 m_ruboutBox;
+};
 
-#if UCSText
-    uint32_t width = flags & (fontpaintflag_16bit | fontpaintflag_32bit);
-    if (width == fontpaintflag_32bit) {
-        return nullptr;
-    }
-    if (width == fontpaintflag_16bit) {
-        if (ch < 0xD800u) {
-            return nullptr;
-        }
-        if (ch >= 0xE000u) {
-            return nullptr;
-        }
-        if (ch >= 0xDC00u) {
-            if (ch_out) {
-                *ch_out = 0xFFFDu;
-            }
-            return nullptr;
-        }
+static _kernel_oserror* fontswi_paint(FontHandle font,
+                                      const uint8_t* string,
+                                      FontPaintFlag flags,
+                                      int32_t x, int32_t y,
+                                      const FontPaintCoords* coordBlock,
+                                      const int32_t* matrix,
+                                      uint32_t length,
+                                      CoreWS& ws);
 
-        uint32_t next = ((uint32_t)ptr[0]) | ((uint32_t)ptr[1] << 8);
-        if (next < 0xDC00u || next >= 0xE000u) {
-            if (ch_out) {
-                *ch_out = 0xFFFDu;
-            }
-            return nullptr;
-        }
+static _kernel_oserror* fontswi_paint(_kernel_swi_regs* regs, CoreWS& ws)
+{
+    // R0   Font handle (if applicable)
+    // R1   Pointer to string (may include control characters)
+    // R2   Flags
+    // R3   X
+    // R4   Y
+    // R5   Pointer to block (if applicable)
+    // R6   Pointer to transformation matrix (if applicable)
+    // R7   Length (if applicable)
+    FontHandle font = regs->r[0];
+    const uint8_t* string = (const uint8_t*)(uintptr_t)regs->r[1];
+    FontPaintFlag flags = FontPaintFlag(regs->r[2]);
+    int32_t x = (int32_t)regs->r[3];
+    int32_t y = (int32_t)regs->r[4];
+    const FontPaintCoords* coordBlock = (const FontPaintCoords*)(uintptr_t)regs->r[5];
+    const int32_t* matrix = (const int32_t*)(uintptr_t)regs->r[6];
+    uint32_t length = regs->r[7];
 
-        ptr += 2;
-        len += 2;
-        *ptr_in_out = ptr;
-        if (len_out) {
-            *len_out = len;
-        }
-
-        ch = 0x10000u + (((ch - 0xD800u) << 10) | (next - 0xDC00u));
-        if (ch_out) {
-            *ch_out = ch;
-        }
-        return nullptr;
-    }
-
-    /* UTF-8 decoding for 8-bit strings. */
-    if ((ch & 0x80u) == 0u) {
-        return nullptr;
-    }
-    if ((ch & 0x40u) == 0u) {
-        *ptr_in_out = ptr - 1;
-        if (len_out) {
-            *len_out = len - 1;
-        }
-        if (ch_out) {
-            *ch_out = 0xFFFDu;
-        }
-        return nullptr;
-    }
-    if (ch >= 0xFEu) {
-        if (ch_out) {
-            *ch_out = 0xFFFDu;
-        }
-        return nullptr;
-    }
-
-    uint32_t min_value = 0x80u;
-    uint32_t control_bit = 0x800u;
-    uint32_t code = ch & 0x3Fu;
-
-    for (;;) {
-        uint32_t cont = ptr[0];
-        if ((cont & 0xC0u) != 0x80u) {
-            if (ch_out) {
-                *ch_out = 0xFFFDu;
-            }
-            return nullptr;
-        }
-
-        ptr += 1;
-        len += 1;
-
-        code = (code << 6) | (cont & 0x3Fu);
-        if ((code & 0x80000000u) != 0u) {
-            if (ch_out) {
-                *ch_out = 0xFFFDu;
-            }
-            return nullptr;
-        }
-
-        if ((code & control_bit) != 0u) {
-            code &= ~control_bit;
-            min_value = control_bit;
-            control_bit <<= 5;
-            continue;
-        }
-
-        if (code < min_value) {
-            if (ch_out) {
-                *ch_out = 0xFFFDu;
-            }
-            return nullptr;
-        }
-
-        *ptr_in_out = ptr;
-        if (len_out) {
-            *len_out = len;
-        }
-        if (ch_out) {
-            *ch_out = code;
-        }
-        return nullptr;
-    }
-#else
-    (void)flags;
-    return nullptr;
-#endif
+    return fontswi_paint(font, string, flags, x, y,
+                         coordBlock, matrix, length, ws);
 }
 
 static _kernel_oserror *fontswi_setcolours(int32_t bg,
@@ -646,27 +424,28 @@ static _kernel_oserror *fontswi_losefont(FontHandle font, CoreWS& ws)
 
 static _kernel_oserror *fontswi_paint_nextposition(CoreWS& ws,
                                                   const uint8_t *chunk,
-                                                  uint32_t length) {
+                                                  uint32_t length)
+{
     FontPaintState& fontPaint = ws.fontPaint();
     uint32_t handle = fontPaint.m_font;
 
     uint32_t flags = fontPaint.m_flags;
 #if UCSText
-    flags &= (fontpaintflag_reversed | fontpaintflag_kern |
-              fontpaintflag_matrix | fontpaintflag_16bit | fontpaintflag_32bit);
+    flags &= (FontPaintFlag_Reversed | FontPaintFlag_Kern |
+              FontPaintFlag_Matrix | FontPaintFlag_16bit | FontPaintFlag_32bit);
 #else
-    flags &= (fontpaintflag_reversed | fontpaintflag_kern | fontpaintflag_matrix);
+    flags &= (FontPaintFlag_Reversed | FontPaintFlag_Kern | FontPaintFlag_Matrix);
 #endif
-    flags |= (fontpaintflag_coordsblk | fontpaintflag_usehandle | fontpaintflag_length);
+    flags |= (FontPaintFlag_CoordsBlk | FontPaintFlag_UseHandle | FontPaintFlag_Length);
 
-    int32_t coord_block[5];
-    fontPaint.m_adjustments.copyTo(coord_block);
-    coord_block[4] = -1;
+    int32_t coordBlock[5];
+    fontPaint.m_adjustments.copyTo(coordBlock);
+    coordBlock[4] = -1;
 
     int32_t scan_x = BigNum;
     int32_t scan_y = BigNum;
     _kernel_oserror *err = XFont_ScanString((int32_t)handle, chunk, flags,
-                                           &scan_x, &scan_y, coord_block,
+                                           &scan_x, &scan_y, coordBlock,
                                            length, nullptr);
     if (err) {
         return err;
@@ -678,70 +457,37 @@ static _kernel_oserror *fontswi_paint_nextposition(CoreWS& ws,
     return nullptr;
 }
 
-static _kernel_oserror *fontswi_paint_printable(CoreWS& ws,
-                                               const uint8_t **ptr_in_out,
-                                               const uint8_t *string_end,
-                                               uint32_t pass) {
+static _kernel_oserror* fontswi_paint_printable(CoreWS& ws,
+                                                FontPaintStream& stream,
+                                                bool isUtf8,
+                                                uint32_t pass)
+{
     FontPaintState& fontPaint = ws.fontPaint();
-    const uint8_t *start = *ptr_in_out;
-    const uint8_t *ptr = start;
+    const uint8_t* start = stream.current();
 
     /* Update flags based on identity matrix. */
     uint32_t flags = fontPaint.m_initialFlags;
     if (fontPaint.m_matrix.isIdentity()) {
         fontPaint.m_flags = flags;
     } else {
-        fontPaint.m_flags = flags | fontpaintflag_matrix;
+        fontPaint.m_flags = flags | FontPaintFlag_Matrix;
     }
 
-#if UCSText
-    for (;;) {
-        if (string_end && ptr >= string_end) {
-            break;
-        }
-        uint32_t ch_len = 0;
-        uint32_t ch = 0;
-        _kernel_oserror *err = readnextchar(ws,
-                                           fontPaint.m_font,
-                                           &ptr,
-                                           fontPaint.m_initialFlags,
-                                           &ch_len,
-                                           &ch);
-        if (err) {
-            return err;
-        }
-        if (ch < 32u) {
-            ptr -= ch_len;
-            break;
-        }
-    }
-    uint32_t length = (uint32_t)(ptr - start);
-#else
-    while (1) {
-        if (string_end && ptr >= string_end) {
-            break;
-        }
-        uint8_t ch = *ptr;
-        if (ch < 32u) {
-            break;
-        }
-        ptr++;
-    }
-    uint32_t length = (uint32_t)(ptr - start);
-#endif
+    uint32_t length = stream.printableLength(isUtf8);
+    _kernel_oserror* err = nullptr;
 
-    _kernel_oserror *err = fontswi_paint_nextposition(ws, start, length);
+    err = fontswi_paint_nextposition(ws, start, length);
     if (err) {
         return err;
     }
 
     uint32_t initflags = fontPaint.m_initialFlags;
-    if ((initflags & fontpaintflag_rubout) != 0u) {
+    if ((initflags & FontPaintFlag_Rubout) != 0u) {
         int32_t rubout_end = fontPaint.m_ruboutBox.x1;
         int32_t paint_end = fontPaint.m_paintEndPosition.x();
         if (rubout_end > paint_end) {
             rubout_end = paint_end;
-            initflags &= ~fontpaintflag_rubout;
+            initflags &= ~FontPaintFlag_Rubout;
         }
         fontPaint.m_ruboutEnd = rubout_end;
     }
@@ -759,33 +505,94 @@ static _kernel_oserror *fontswi_paint_printable(CoreWS& ws,
     fontPaint.m_paintPosition = fontPaint.m_paintEndPosition;
     fontPaint.m_ruboutStart = fontPaint.m_ruboutEnd;
 
-    *ptr_in_out = ptr;
+    stream.advance(length);
     return nullptr;
 }
 
-static _kernel_oserror *fontswi_paint(_kernel_swi_regs *regs, CoreWS& ws)
+static _kernel_oserror* fontswi_paint_nocoordsblock(FontPaintState& fontPaint,
+                                                    FontPaintFlag flags,
+                                                    int32_t x,
+                                                    CoreJobWS& jobWS)
 {
-    CoreJobWS *core_job_ws = ws.currentws;
-    FontPaintState& fontPaint = ws.fontPaint();
-    _kernel_oserror *err = checkpersistenterror(ws);
-    if (err) {
-        return err;
+    // Now we need to handle the case of their being no coordinate block.  This is
+    // simply a case of converting the old style call to be a new style one, ie.
+    // getting and converting the justification region into coordinate offsets
+    // and then reading the four points for the rubout box and then stashing them
+    // in the block in 1/72000" format.
+    _kernel_oserror* err;
+
+    fontPaint.m_adjustments.clear();
+
+    if (!(flags & FontPaintFlag_Justify)) {
+        fontPaint.m_adjustments.m_spaceAddX = 0;
+    } else {
+        // Get the justification final point
+        int32_t justifyX = jobWS.oldpoint[0];
+        int32_t justifyY = jobWS.oldpoint[1];
+
+        if ((err = XFont_Converttopoints(&justifyX, &justifyY)) != nullptr)
+            return err;
+
+        // We now calculate the justification offsets within the line, this is quite
+        // simple as we already know the number of space characters and the maximum
+        // offsets within the line.
+
+        int32_t remaining = justifyX - x - fontPaint.m_maxHorizontalOffset;
+        int32_t spaceAdd = 0;
+
+        if (fontPaint.m_spaceCount != 0) {
+            int32_t absRemaining = remaining < 0 ? -remaining : remaining;
+            spaceAdd = absRemaining / fontPaint.m_spaceCount;
+            if (remaining < 0)
+                spaceAdd = -spaceAdd;
+        }
+
+        fontPaint.m_adjustments.m_spaceAddX = spaceAdd;
     }
 
-    FontHandle font = regs->r[0];
-    const uint8_t *string = (const uint8_t *)(uintptr_t)regs->r[1];
-    uint32_t flags = regs->r[2];
-    int32_t x = (int32_t)regs->r[3];
-    int32_t y = (int32_t)regs->r[4];
-    const int32_t *coord_block = (const int32_t *)(uintptr_t)regs->r[5];
-    const int32_t *matrix = (const int32_t *)(uintptr_t)regs->r[6];
-    uint32_t length = regs->r[7];
+    if (!!(flags & FontPaintFlag_Rubout)) {
+        int32_t rubout_top_x = jobWS.olderpoint[0];
+        int32_t rubout_top_y = jobWS.olderpoint[1];
+        if ((err = XFont_Converttopoints(&rubout_top_x, &rubout_top_y)) != nullptr)
+            return err;
+
+        int32_t rubout_bottom_x = jobWS.oldestpoint[0];
+        int32_t rubout_bottom_y = jobWS.oldestpoint[1];
+        if ((err = XFont_Converttopoints(&rubout_bottom_x, &rubout_bottom_y)) != nullptr)
+            return err;
+
+        fontPaint.m_ruboutBox.set(rubout_bottom_x,
+                                  rubout_bottom_y,
+                                  rubout_top_x,
+                                  rubout_top_y);
+    }
+
+    return nullptr;
+}
+
+static _kernel_oserror* fontswi_paint(FontHandle font,
+                                      const uint8_t* string,
+                                      FontPaintFlag flags,
+                                      int32_t x, int32_t y,
+                                      const FontPaintCoords* coordBlock,
+                                      const int32_t* matrix,
+                                      uint32_t length,
+                                      CoreWS& ws)
+{
+    _kernel_oserror* err;
+
+    CoreJobWS* jobWS = ws.currentws;
+    FontPaintState& fontPaint = ws.fontPaint();
+    
+    if ((err = checkpersistenterror(ws)) != nullptr)
+        return err;
+
     uint32_t scan_flags = 0;
     int32_t scan_x = BigNum;
     int32_t scan_y = BigNum;
     int32_t scan_block[5] = {0, 0, 0, 0, ' '};
     uint32_t split_count = 0;
-    const uint8_t *string_end = nullptr;
+    const uint8_t* string_end = nullptr;
     int32_t user_off_x = 0;
     int32_t user_off_y = 0;
     FontHandle font_handle = 0;
@@ -794,17 +601,14 @@ static _kernel_oserror *fontswi_paint(_kernel_swi_regs *regs, CoreWS& ws)
     fontPaint.m_initialFont = font;
 
     err = enableescapes(ws);
-    if (!err) {
+    if (!err)
         err = vdu5_flush(ws);
-    }
-    if (!err) {
+    if (!err)
         err = changeintercept(ws, Intercept_All - Intercept_Font);
-    }
-    if (err) {
+    if (err)
         goto fontswi_paint_cleanup;
-    }
 
-    if ((flags & fontpaintflag_mpoint) != 0u) {
+    if ((flags & FontPaintFlag_Mpoint) != 0) {
         int32_t px = x;
         int32_t py = y;
         err = XFont_Converttopoints(&px, &py);
@@ -817,9 +621,9 @@ static _kernel_oserror *fontswi_paint(_kernel_swi_regs *regs, CoreWS& ws)
 
     scan_flags = 0x140120u;
 #if UCSText
-    scan_flags |= flags & (fontpaintflag_16bit | fontpaintflag_32bit);
+    scan_flags |= flags & (FontPaintFlag_16bit | FontPaintFlag_32bit);
 #endif
-    if ((flags & fontpaintflag_kern) != 0u) {
+    if ((flags & FontPaintFlag_Kern) != 0u) {
         scan_flags |= (1u << 9);
     }
 
@@ -833,85 +637,38 @@ static _kernel_oserror *fontswi_paint(_kernel_swi_regs *regs, CoreWS& ws)
     fontPaint.m_maxVerticalOffset = scan_y;
     fontPaint.m_spaceCount = (int32_t)split_count;
 
-    if ((flags & fontpaintflag_coordsblk) != 0u) {
-        fontPaint.m_adjustments.m_spaceAddX = coord_block[0];
-        fontPaint.m_adjustments.m_spaceAddY = coord_block[1];
-        fontPaint.m_adjustments.m_charAddX = coord_block[2];
-        fontPaint.m_adjustments.m_charAddY = coord_block[3];
-        if ((flags & fontpaintflag_rubout) != 0u) {
-            fontPaint.m_ruboutBox.set(coord_block[4],
-                                      coord_block[5],
-                                      coord_block[6],
-                                      coord_block[7]);
-        }
+    if ((flags & FontPaintFlag_CoordsBlk) != 0u) {
+        // A coordinate block has been specified, we must copy the relevant areas of
+        // this away into our own workspace assuming that all values are in millipoints
+        // as 1/256 of an OS unit sequences are not currently supported by the Font Manager.
+        fontPaint.m_adjustments = coordBlock->m_adjustments;
+
+        if ((flags & FontPaintFlag_Rubout) != 0u)
+            fontPaint.m_ruboutBox = coordBlock->m_ruboutBox;
     } else {
-        fontPaint.m_adjustments.clear();
-
-        if ((flags & fontpaintflag_justify) == 0u) {
-            fontPaint.m_adjustments.m_spaceAddX = 0;
-        } else {
-            int32_t justify_x = core_job_ws->oldpoint[0];
-            int32_t justify_y = core_job_ws->oldpoint[1];
-            err = XFont_Converttopoints(&justify_x, &justify_y);
-            if (err) {
-                goto fontswi_paint_cleanup;
-            }
-
-            int32_t remaining = justify_x - x;
-            remaining -= fontPaint.m_maxHorizontalOffset;
-            int32_t spacecount = fontPaint.m_spaceCount;
-            int32_t spaceadd = 0;
-            if (spacecount != 0) {
-                int32_t abs_remaining = remaining < 0 ? -remaining : remaining;
-                spaceadd = abs_remaining / spacecount;
-                if (remaining < 0) {
-                    spaceadd = -spaceadd;
-                }
-            }
-            fontPaint.m_adjustments.m_spaceAddX = spaceadd;
-        }
-
-        if ((flags & fontpaintflag_rubout) != 0u) {
-            int32_t rubout_top_x = core_job_ws->olderpoint[0];
-            int32_t rubout_top_y = core_job_ws->olderpoint[1];
-            err = XFont_Converttopoints(&rubout_top_x, &rubout_top_y);
-            if (err) {
-                goto fontswi_paint_cleanup;
-            }
-
-            int32_t rubout_bottom_x = core_job_ws->oldestpoint[0];
-            int32_t rubout_bottom_y = core_job_ws->oldestpoint[1];
-            err = XFont_Converttopoints(&rubout_bottom_x, &rubout_bottom_y);
-            if (err) {
-                goto fontswi_paint_cleanup;
-            }
-
-            fontPaint.m_ruboutBox.set(rubout_bottom_x,
-                                      rubout_bottom_y,
-                                      rubout_top_x,
-                                      rubout_top_y);
-        }
+        if ((err = fontswi_paint_nocoordsblock(fontPaint, flags, x, *jobWS)) != nullptr)
+            goto fontswi_paint_cleanup;
     }
 
-    if ((flags & fontpaintflag_matrix) == 0u || matrix == nullptr) {
+    if ((flags & FontPaintFlag_Matrix) == 0u || matrix == nullptr) {
         fontPaint.m_initialMatrix.setIdentity();
     } else {
-        fontPaint.m_initialMatrix = Draw::Matrix::fromRaw(matrix);
+        fontPaint.m_initialMatrix = Draw::Matrix::fromRaw6(matrix);
     }
 
-    if ((flags & fontpaintflag_length) != 0u) {
+    if ((flags & FontPaintFlag_Length) != 0u) {
         string_end = string + length;
     }
 
-    user_off_x = core_job_ws->usersoffset[0];
-    user_off_y = core_job_ws->usersoffset[1];
+    user_off_x = jobWS->usersoffset[0];
+    user_off_y = jobWS->usersoffset[1];
     err = XFont_Converttopoints(&user_off_x, &user_off_y);
     if (err) {
         goto fontswi_paint_cleanup;
     }
 
-    font_handle = (flags & fontpaintflag_usehandle) != 0u ? font : 0u;
-    if (font_handle == 0u) {
+    font_handle = (flags & FontPaintFlag_UseHandle) != 0u ? font : 0u;
+    if (font_handle == 0) {
         uint32_t r0 = 0;
         uint32_t r1 = 0;
         uint32_t r2 = 0;
@@ -941,6 +698,7 @@ static _kernel_oserror *fontswi_paint(_kernel_swi_regs *regs, CoreWS& ws)
         err = font_stringstart(&max_chars_minus1, &passes, ws);
         (void)max_chars_minus1;
         if (!err) {
+            FontEncodingCache encodingCache;
             for (uint32_t pass = passes; pass > 0; --pass) {
                 fontPaint.m_font = fontPaint.m_initialFont;
                 fontPaint.m_matrix = fontPaint.m_initialMatrix;
@@ -956,58 +714,53 @@ static _kernel_oserror *fontswi_paint(_kernel_swi_regs *regs, CoreWS& ws)
                 fontPaint.m_paintPosition = fontPaint.m_startPosition;
 
                 fontPaint.m_ruboutStart = fontPaint.m_ruboutBox.x0;
-                const uint8_t *ptr = string;
-                while (1) {
-                    if (string_end && ptr >= string_end) {
-                        break;
+                FontPaintStream stream(string, fontPaint.m_initialFlags, string_end);
+                while (!stream.atEnd()) {
+                    FontPaintStream next(stream);
+                    bool isUtf8 = false;
+                    uint32_t c = next.peekUnsigned();
+                    if (c > 0x7f) {
+                        err = encodingCache.isUtf8(ws, fontPaint.m_font, isUtf8);
+                        if (err != nullptr)
+                            break;
                     }
 
-#if UCSText
-                    uint32_t ch_len = 0;
-                    uint32_t ch = 0;
-                    err = readnextchar(ws,
-                                       fontPaint.m_font,
-                                       &ptr,
-                                       fontPaint.m_initialFlags,
-                                       &ch_len,
-                                       &ch);
-                    if (err) {
-                        break;
-                    }
-                    if (ch >= 32u) {
-                        ptr -= ch_len;
-                        err = fontswi_paint_printable(ws, &ptr, string_end, pass);
-                        if (err) {
-                            break;
+                    c = next.nextChar(isUtf8);
+                    if (c >= 32) {
+                        if (!isUtf8) {
+                            err = encodingCache.isUtf8(ws, fontPaint.m_font, isUtf8);
+                            if (err != nullptr)
+                                break;
                         }
-                        continue;
-                    }
-#else
-                    uint32_t ch = *ptr++;
-                    if (ch >= 32u) {
-                        ptr -= 1;
-                        err = fontswi_paint_printable(ws, &ptr, string_end, pass);
-                        if (err) {
-                            break;
-                        }
-                        continue;
-                    }
-#endif
 
-                    if (ch == 0u || ch == 10u || ch == 13u) {
-                        break;
+                        err = fontswi_paint_printable(ws, stream, isUtf8, pass);
+                        if (err != nullptr)
+                            break;
+                        continue;
                     }
-                    if (ch == 9u || ch == 11u) {
-                        int32_t delta = read_int3(&ptr, fontPaint.m_initialFlags);
-                        if (ch == 11u) {
+
+                    stream = next;
+
+                    switch (c) {
+                    case FontPaintControl_End:
+                    case FontPaintControl_LineFeed:
+                    case FontPaintControl_CarriageReturn:
+                        goto fontswi_paint_passdone;
+
+                    case FontPaintControl_HorizontalMove:
+                    case FontPaintControl_VerticalMove: {
+                        int32_t delta = stream.readDelta();
+
+                        if (c == FontPaintControl_VerticalMove) {
                             fontPaint.m_paintPosition.offsetBy(0, delta);
                         } else {
                             fontPaint.m_paintPosition.offsetBy(delta, 0);
                         }
-                        continue;
+                        break;
                     }
-                    if (ch == 17u) {
-                        uint32_t colour = read_uint1(&ptr, fontPaint.m_initialFlags);
+
+                    case FontPaintControl_OneColour: {
+                        uint32_t colour = stream.readUnsigned();
 #if FontColourFixes
                         int32_t bg = (int32_t)TopBit;
                         int32_t fg = (int32_t)TopBit;
@@ -1022,16 +775,17 @@ static _kernel_oserror *fontswi_paint(_kernel_swi_regs *regs, CoreWS& ws)
                         } else {
                             bg = (int32_t)(colour & 0xFu);
                         }
-                        err = fontswi_setcolours(bg, fg, offset, ws);
-                        if (err) {
+
+                        if ((err = fontswi_setcolours(bg, fg, offset, ws)) != nullptr)
                             break;
-                        }
-                        continue;
+
+                        break;
                     }
-                    if (ch == 18u) {
-                        int32_t bg = (int32_t)read_uint1(&ptr, fontPaint.m_initialFlags);
-                        int32_t fg = (int32_t)read_uint1(&ptr, fontPaint.m_initialFlags);
-                        int32_t offset = (int32_t)read_uint1(&ptr, fontPaint.m_initialFlags);
+
+                    case FontPaintControl_AllColours: {
+                        int32_t bg = (int32_t)stream.readUnsigned();
+                        int32_t fg = (int32_t)stream.readUnsigned();
+                        int32_t offset = (int32_t)stream.readUnsigned();
                         bg &= 0xF;
                         fg &= 0xF;
 #if FontColourFixes
@@ -1040,63 +794,68 @@ static _kernel_oserror *fontswi_paint(_kernel_swi_regs *regs, CoreWS& ws)
                         offset &= 0xF;
 #endif
                         err = fontswi_setcolours(bg, fg, offset, ws);
-                        if (err) {
-                            break;
-                        }
-                        continue;
+                        break;
                     }
-                    if (ch == 19u) {
-                        uint32_t bg_rgb = readRGB(ptr, fontPaint.m_initialFlags);
-                        err = font_absbg(bg_rgb, ws);
-                        if (err) {
+
+                    case FontPaintControl_AbsoluteColours: {
+                        uint32_t bgRgb = stream.readColour();
+                        if ((err = font_absbg(bgRgb, ws)) != nullptr)
                             break;
-                        }
-                        uint32_t fg_rgb = readRGB(ptr, fontPaint.m_initialFlags);
-                        err = font_absfg(fg_rgb, ws);
-                        if (err) {
+                    
+                        uint32_t fgRgb = stream.readColour();
+                        if ((err = font_absfg(fgRgb, ws)) != nullptr)
                             break;
-                        }
-                        int32_t offset = (int32_t)read_uint1(&ptr, fontPaint.m_initialFlags);
+
+                        int32_t offset = (int32_t)stream.readUnsigned();
 #if FontColourFixes
                         offset = (int32_t)((int8_t)offset);
 #endif
-                        core_job_ws->fontcoloffset = (uint32_t)offset;
-                        err = font_coloffset(offset, ws);
-                        if (err) {
+                        jobWS->fontcoloffset = (uint32_t)offset;
+                        if ((err = font_coloffset(offset, ws)) != nullptr)
+
                             break;
-                        }
-                        continue;
+                        
+                        break;
                     }
-                    if (ch == 21u) {
+
+                    case FontPaintControl_Comment:
                         for (;;) {
-                            uint32_t val = read_uint1(&ptr, fontPaint.m_initialFlags);
+                            uint32_t val = stream.readUnsigned();
                             if (val < 32u) {
                                 break;
                             }
                         }
-                        continue;
-                    }
-                    if (ch == 25u) {
-                        int32_t pos = read_int1(&ptr, fontPaint.m_initialFlags);
-                        int32_t thick = (int32_t)read_uint1(&ptr, fontPaint.m_initialFlags);
+                        break;
+
+                    case FontPaintControl_Underline: {
+                        int32_t pos = stream.readSigned();
+                        int32_t thick = stream.readUnsigned();
                         fontPaint.m_underlinePosition = pos;
                         fontPaint.m_underlineThickness = thick;
-                        continue;
-                    }
-                    if (ch == 26u) {
-                        uint32_t new_font = read_uint1(&ptr, fontPaint.m_initialFlags);
-                        fontPaint.m_font = new_font;
-                        continue;
-                    }
-                    if (ch == 27u || ch == 28u) {
-                        fontPaint.m_matrix = read_font_matrix(ptr, ch == 28u);
-                        continue;
+                        break;
                     }
 
-                    err = LookupSingle(ws, ErrorBlock_PrintCantThisFontPaint);
-                    break;
+                    case FontPaintControl_SetFont: {
+                        uint32_t newFont = stream.readUnsigned();
+                        fontPaint.m_font = newFont;
+                        break;
+                    }
+
+                    case FontPaintControl_Matrix4:
+                    case FontPaintControl_Matrix6:
+                        fontPaint.m_matrix = stream.readMatrix(c == FontPaintControl_Matrix6);
+                        break;
+
+                    default:
+                        err = LookupSingle(ws, ErrorBlock_PrintCantThisFontPaint);
+                        break;
+                    }
+
+                    if (err != nullptr)
+                        break;
                 }
 
+fontswi_paint_passdone:
                 {
                     _kernel_oserror *pass_err = font_passend(pass, ws);
                     if (!err && pass_err) {
