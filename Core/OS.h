@@ -9,7 +9,7 @@
 #include "RLib/OS.h"
 #include "RLib/PDumper.h"
 #include "RLib/PDriver.h"
-#include "RLib/OSSpriteOp.h"
+#include "RLib/Sprite.h"
 
 typedef void* EnvironmentHandler[3];
 

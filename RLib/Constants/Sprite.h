@@ -1,9 +1,7 @@
-#ifndef CORE_SPRITE_H
-#define CORE_SPRITE_H
+#ifndef RLIB_CONSTANTS_SPRITE_H
+#define RLIB_CONSTANTS_SPRITE_H
 
-#include "RLib/OSSpriteOp.h"
-
-/* SpriteOp reason codes (Hdr:Sprite). */
+// SpriteOp reason codes (Hdr:Sprite).
 #define SpriteReason_ScreenSave 2u
 #define SpriteReason_ScreenLoad 3u
 

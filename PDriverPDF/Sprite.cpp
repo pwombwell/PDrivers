@@ -15,7 +15,6 @@
 #include "Core/Constants.h"
 #include "Core/Job.h"
 #include "Core/OS.h"
-#include "Core/Sprite.h"
 #include "Core/Workspace.h"
 
 #include <stddef.h>
@@ -139,23 +138,23 @@ static _kernel_oserror *sprite_translateby(int32_t dx,
 
 static _kernel_oserror *sprite_output32bpp_inline(const Sprite::ResolvedSelector& sprite,
                                                   const Sprite::Info& spriteInfo,
-                                                 OSSpriteOp::Action mask_flag,
+                                                 bool useMask,
                                                  JobWS& jobWS,
                                                  PDriverWS& psWS)
 {
     _kernel_oserror *err;
     
-    const Sprite::Header* hdr = sprite.header();
-    const uint8_t *image = hdr->imagePtr();
-    const uint8_t *mask = nullptr;
+    const Sprite::HeaderView hdr = sprite.header();
+    const uint8_t* image = hdr.imagePtr();
+    const uint8_t* mask = nullptr;
 
-    if (mask_flag == OSSpriteOp_UseMask)
-        mask = hdr->maskPtr();
+    if (useMask)
+        mask = hdr.maskPtr();
 
-    uint32_t image_row_bytes = hdr->rowBytes();
+    uint32_t image_row_bytes = hdr.rowBytes();
 
     uint32_t modeFlags;
-    if ((err = OS::xreadModeVariable(hdr->mode(), OS::ModeVar_ModeFlags,
+    if ((err = OS::xreadModeVariable(hdr.mode(), OS::ModeVar_ModeFlags,
                                      modeFlags)) != nullptr)
         return err;
 
@@ -165,7 +164,7 @@ static _kernel_oserror *sprite_output32bpp_inline(const Sprite::ResolvedSelector
     if (mask)
         mask_row_bytes = ((spriteInfo.width() + 31u) >> 5) * 4u;
 
-    uint32_t row_index = hdr->height() - 1 - (uint32_t)jobWS.sourceclip_y;
+    uint32_t row_index = hdr.height() - 1 - (uint32_t)jobWS.sourceclip_y;
     image += row_index * image_row_bytes;
     if (mask) {
         mask += row_index * mask_row_bytes;
@@ -268,27 +267,27 @@ static _kernel_oserror *sprite_output32bpp_inline(const Sprite::ResolvedSelector
 
 static _kernel_oserror *sprite_output16bpp_inline(const Sprite::ResolvedSelector& sprite,
                                                   const Sprite::Info& spriteInfo,
-                                                  uint32_t mask_flag,
+                                                  bool useMask,
                                                   JobWS& jobWS,
                                                   PDriverWS& psWS)
 {
     _kernel_oserror *err;
  
-    const Sprite::Header* hdr = sprite.header();
-    const uint8_t *image = hdr->imagePtr();
-    const uint8_t *mask = nullptr;
+    const Sprite::HeaderView hdr = sprite.header();
+    const uint8_t* image = hdr.imagePtr();
+    const uint8_t* mask = nullptr;
 
-    if (mask_flag == 8u)
-        mask = hdr->maskPtr();
+    if (useMask)
+        mask = hdr.maskPtr();
 
-    uint32_t image_row_bytes = hdr->rowBytes();
+    uint32_t image_row_bytes = hdr.rowBytes();
 
     uint32_t modeFlags;
-    if ((err = OS::xreadModeVariable(hdr->mode(), OS::ModeVar_ModeFlags, modeFlags)) != nullptr)
+    if ((err = OS::xreadModeVariable(hdr.mode(), OS::ModeVar_ModeFlags, modeFlags)) != nullptr)
         return err;
 
     uint32_t nColour;
-    if ((err = OS::xreadModeVariable(hdr->mode(), OS::ModeVar_NColour, nColour)) != nullptr)
+    if ((err = OS::xreadModeVariable(hdr.mode(), OS::ModeVar_NColour, nColour)) != nullptr)
         return err;
 
     nColour++;
@@ -308,7 +307,7 @@ static _kernel_oserror *sprite_output16bpp_inline(const Sprite::ResolvedSelector
     if (mask)
         mask_row_bytes = ((spriteInfo.width() + 31u) >> 5) * 4u;
 
-    uint32_t row_index = hdr->height() - 1 - (uint32_t)jobWS.sourceclip_y;
+    uint32_t row_index = hdr.height() - 1 - (uint32_t)jobWS.sourceclip_y;
     image += row_index * image_row_bytes;
     if (mask) {
         mask += row_index * mask_row_bytes;
@@ -447,7 +446,7 @@ static uint32_t sprite_lookup_rgb(const JobWS *job_ws,
 
 static _kernel_oserror *sprite_output_paletted_inline(const Sprite::ResolvedSelector& sprite,
                                                       const Sprite::Info& spriteInfo,
-                                                      uint32_t mask_flag,
+                                                      bool useMask,
                                                       const ColourTransBlock* table,
                                                       const Sprite::Palette& palette,
                                                       CoreWS& ws)
@@ -458,16 +457,16 @@ static _kernel_oserror *sprite_output_paletted_inline(const Sprite::ResolvedSele
 
     _kernel_oserror *err;
 
-    const Sprite::Header *hdr = sprite.header();
-    const uint8_t *image = hdr->imagePtr();
-    const uint8_t *mask = nullptr;
-    if (mask_flag == 8u)
-        mask = hdr->maskPtr();
+    const Sprite::HeaderView hdr = sprite.header();
+    const uint8_t* image = hdr.imagePtr();
+    const uint8_t* mask = nullptr;
+    if (useMask)
+        mask = hdr.maskPtr();
 
-    uint32_t image_row_bytes = hdr->rowBytes();
+    uint32_t image_row_bytes = hdr.rowBytes();
 
     uint32_t log2bpp;
-    if ((err = OS::xreadModeVariable(hdr->mode(),
+    if ((err = OS::xreadModeVariable(hdr.mode(),
                                      OS::ModeVar_Log2BPP,
                                      log2bpp)) != nullptr)
         return err;
@@ -482,7 +481,7 @@ static _kernel_oserror *sprite_output_paletted_inline(const Sprite::ResolvedSele
     if (mask)
         mask_row_bytes = ((spriteInfo.width() + 31u) >> 5) * 4u;
 
-    uint32_t row_index = hdr->height() - 1 - (uint32_t)ps_job_ws->sourceclip_y;
+    uint32_t row_index = hdr.height() - 1 - (uint32_t)ps_job_ws->sourceclip_y;
     image += row_index * image_row_bytes;
     if (mask) {
         mask += row_index * mask_row_bytes;
@@ -595,15 +594,15 @@ _kernel_oserror *sprite_mask_commonoutput(const Sprite::Selector& spriteIn,
     if ((err = spriteIn.resolve(sprite)) != nullptr)
         return err;
     
-    const Sprite::Header* hdr = sprite.header();
-    const uint8_t *mask = hdr->maskPtr();
+    const Sprite::HeaderView hdr = sprite.header();
+    const uint8_t* mask = hdr.maskPtr();
     if (mask == nullptr)
         return output_immstring("0 0 1 1 re\nf\n", psWS);
 
     // Calulate mask's width from the sprite's pixel width.
     uint32_t mask_row_bytes = ((spriteInfo.width() + 31u) >> 5) * 4u;
 
-    uint32_t row_index = hdr->height() - 1 - (uint32_t)ps_job_ws->sourceclip_y;
+    uint32_t row_index = hdr.height() - 1 - (uint32_t)ps_job_ws->sourceclip_y;
     mask += row_index * mask_row_bytes;
 
     if ((err = sprite_inline_mask_begin(spriteInfo.width(), spriteInfo.height(), psWS)) != nullptr)
@@ -688,7 +687,7 @@ _kernel_oserror *sprite_commonoutput(const Sprite::Selector& spriteIn,
                                      const Size& clip,
                                      const ColourTransBlock* table,
                                      const Sprite::Palette& palette,
-                                     uint32_t mask_flag,
+                                     bool useMask,
                                      uint32_t log2bpc,
                                      CoreWS& ws)
 {
@@ -709,20 +708,20 @@ _kernel_oserror *sprite_commonoutput(const Sprite::Selector& spriteIn,
 
     if (log2bpp == 5u) {
         return sprite_output32bpp_inline(sprite, spriteInfo,
-                                         mask_flag, *ps_job_ws, psWS);
+                                         useMask, *ps_job_ws, psWS);
     }
     if (log2bpp == 4u) {
         return sprite_output16bpp_inline(sprite, spriteInfo,
-                                         mask_flag, *ps_job_ws, psWS);
+                                         useMask, *ps_job_ws, psWS);
     }
 
     return sprite_output_paletted_inline(sprite, spriteInfo,
-                                         mask_flag, table, palette, ws);
+                                         useMask, table, palette, ws);
 }
 
 _kernel_oserror *sprite_put(const Sprite::Selector& sprite,
                             OSUnitCoords coords,
-                            uint32_t gcol_action,
+                            Sprite::TransformAction gcolAction,
                             const int32_t *scale,
                             const ColourTransBlock* table,
                             CoreWS& ws)
@@ -731,7 +730,7 @@ _kernel_oserror *sprite_put(const Sprite::Selector& sprite,
     JobWS *ps_job_ws = (JobWS *)ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
     _kernel_oserror *err;
-    uint32_t action = 0;
+    bool useMask = !!(gcolAction & Sprite::PlotAction_UseMask);
     const int32_t *scale_factors = nullptr;
     Sprite::Palette palette;
     Sprite::Info spriteInfo;
@@ -761,13 +760,12 @@ _kernel_oserror *sprite_put(const Sprite::Selector& sprite,
     if ((err = sprite_translateby(coords.x, coords.y, psWS)) != nullptr)
         goto sprite_put_cleanup;
 
-    action = gcol_action & 0xF;
     scale_factors = scale;
 
     // Check whether the user has asked to use the sprite's palette, rather
     // than the translation table.  Adjust if so.
     // https://www.riscosopen.org/wiki/documentation/show/OS_SpriteOp%20Scaled%2FTransformed%20Plot%20Flags
-    if ((err = sprite_checkR5bit4(sprite, gcol_action, palette)) != nullptr)
+    if ((err = sprite_checkR5bit4(sprite, gcolAction, palette)) != nullptr)
         goto sprite_put_cleanup;
 
     if ((err = spriteInfo.get(sprite)) != nullptr)
@@ -778,10 +776,10 @@ _kernel_oserror *sprite_put(const Sprite::Selector& sprite,
         goto sprite_put_cleanup;
     }
 
-    if (spriteInfo.hasMask())
-        action &= 7u;
+    if (!spriteInfo.hasMask())
+        useMask = false;
 
-    if ((action & 7u) != 0u) {
+    if ((gcolAction & Sprite::PlotAction_GCOLMask) != OS::GCOLAction_Source) {
         err = output_grestore(*ps_job_ws, psWS);
         goto sprite_put_cleanup;
     }
@@ -850,7 +848,7 @@ _kernel_oserror *sprite_put(const Sprite::Selector& sprite,
     }
 
     if ((err = sprite_commonoutput(sprite, spriteInfo, spriteInfo.size(),
-                                   table, palette, action, 0,
+                                   table, palette, useMask, 0,
                                    ws)) != nullptr)
     {
         goto sprite_put_cleanup;
@@ -870,13 +868,13 @@ sprite_put_cleanup:
 _kernel_oserror *sprite_mask(const Sprite::Selector& sprite,
                             int32_t x,
                             int32_t y,
-                            uint32_t gcol_action,
+                            Sprite::TransformAction gcolAction,
                             const int32_t *scale,
                             const void *trans_table,
                             CoreWS& ws)
 {
     CoreJobWS *core_job_ws = ws.currentws;
-    (void)gcol_action;
+    (void)gcolAction;
     (void)trans_table;
     JobWS *ps_job_ws = (JobWS *)ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;

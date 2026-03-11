@@ -5,7 +5,6 @@
 #include "GlobalWS.h"
 
 #include "RLib/OS.h"
-#include "RLib/OSSpriteOp.h"
 #include "RLib/Sprite.h"
 
 _kernel_oserror* ColourTransBlock32K::makeColourTable(OS::Mode mode)
@@ -89,15 +88,15 @@ _kernel_oserror* ColourTransBlock32K::makeColourTable(OS::Mode mode)
 // It does this by reading the sprite's palette, to return it, but sets it
 // to nullptr if is the wrong size.
 _kernel_oserror* sprite_checkR5bit4(const Sprite::Selector& sprite,
-                                    uint32_t gcol_action,
+                                    Sprite::TransformAction gcolAction,
                                     Sprite::Palette& palette)
 {
-    if ((gcol_action & (1u<<4)) == 0)
+    if (!(gcolAction & Sprite::TransformAction_UsePalette))
         return nullptr;
 
     _kernel_oserror* err;
     OS::Mode mode;
-    if ((err = OSSpriteOp::xreadPalette(sprite, palette, mode)) != nullptr)
+    if ((err = Sprite::xreadPalette(sprite, palette, mode)) != nullptr)
         return err;
 
     uint32_t log2bpp;

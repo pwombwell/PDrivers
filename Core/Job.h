@@ -9,7 +9,7 @@
 #include "Vdu5State.h"
 #include "WrchState.h"
 
-#include "RLib/OSSpriteOp.h"
+#include "RLib/Sprite.h"
 
 class JobWS;
 
@@ -40,7 +40,7 @@ public:
     int32_t usersbottomleft[2];
 
     // r0-r3 of internal OS_SpriteOp calls for interception checks.
-    OSSpriteOp::VDUContext jobspriteparams;
+    Sprite::VDUContext jobspriteparams;
 
     /* PDriver_Info. */
     PDriverInfo info;

@@ -11,7 +11,6 @@
 #include "Job.h"
 #include "JobManager.h"
 #include "MsgCode.h"
-#include "Sprite.h"
 #include "OS.h"
 #include "UserRectangle.h"
 #include "Vdu5.h"
@@ -69,7 +68,8 @@ static void defaultdotpattern(CoreJobWS *core_job_ws)
 
 // Subroutine to put the default "output directed to screen" parameters in
 // the four word area pointed to by R0.
-static void setscreenparams(OSSpriteOp::VDUContext& params) {
+static void setscreenparams(Sprite::VDUContext& params)
+{
     params.setToScreen();
 }
 

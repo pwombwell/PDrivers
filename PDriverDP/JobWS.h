@@ -110,8 +110,8 @@ public:
     Sprite::Id*& currentBuffer() { return m_currentBuffer; }
     Sprite::Id& rotationBuffer() { return m_rotationBuffer; }
 
-    OSSpriteOp::VDUContext& savedVduState() { return m_savedVduState; }
-    OSSpriteOp::SaveArea*& vduSaveArea() { return m_vduSaveArea; }
+    Sprite::VDUContext& savedVduState() { return m_savedVduState; }
+    Sprite::VDUSaveArea*& vduSaveArea() { return m_vduSaveArea; }
 
     uint32_t& currentRect() { return m_currentRect; }
 
@@ -143,9 +143,9 @@ private:
     Sprite::Id              m_rotationBuffer;
 
     uint32_t                m_clipWidth;
-    OSSpriteOp::VDUContext  m_savedVduState;
+    Sprite::VDUContext      m_savedVduState;
     uint32_t                m_clipHeight;
-    OSSpriteOp::SaveArea*   m_vduSaveArea;
+    Sprite::VDUSaveArea*    m_vduSaveArea;
     uint32_t                m_currentRect;
     uint32_t                m_totalHeight;
     uint32_t                m_currentLine;

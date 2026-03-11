@@ -11,7 +11,7 @@
 #include "Core/OS.h"
 #include "Core/Workspace.h"
 
-#include "RLib/OSSpriteOp.h"
+#include "RLib/Sprite.h"
 
 #include <stddef.h>
 
@@ -100,17 +100,17 @@ static _kernel_oserror *jpeg_output_to_buffersprite(uint32_t width,
     Sprite::Area* spriteArea = (Sprite::Area*)block;
     psWS.globaltempws.jpegPlotting.jpeg_buffer_sprite = spriteArea;
 
-    spriteArea->initialiseCheekily(bytes);
+    spriteArea->view().initialiseCheekily(bytes);
 
     Sprite::Selector selector(spriteArea, "jp");
     static const Sprite::ModeWord jpeg_deep_sp32 = 0x301680B5;
 
-    if ((err = OSSpriteOp::xcreateSprite(selector, false, width, 2,
+    if ((err = Sprite::xcreateSprite(selector, false, width, 2,
                                          jpeg_deep_sp32)) != nullptr)
         return err;
 
-    OSSpriteOp::VDUContext& save(psWS.globaltempws.jpegPlotting.jpeg_buffersp_save);
-    if ((err = OSSpriteOp::xswitchOutputToSprite(selector, nullptr, save)) != nullptr)
+    Sprite::VDUContext& save(psWS.globaltempws.jpegPlotting.jpeg_buffersp_save);
+    if ((err = Sprite::xswitchOutputToSprite(selector, nullptr, save)) != nullptr)
         return err;
 
     return nullptr;
@@ -122,7 +122,7 @@ static void jpeg_release_buffersprite(PDriverWS& psWS)
     if (sprite_area == nullptr)
         return;
 
-    const OSSpriteOp::VDUContext& save(psWS.globaltempws.jpegPlotting.jpeg_buffersp_save);
+    const Sprite::VDUContext& save(psWS.globaltempws.jpegPlotting.jpeg_buffersp_save);
     (void)save.restore();
 
     (void)rma_free(sprite_area);
@@ -140,10 +140,10 @@ static _kernel_oserror *jpeg_psimage_output_from_sprite(const uint8_t *jpeg,
         return err;
     }
 
-    Sprite::Area* spriteArea = psWS.globaltempws.jpegPlotting.jpeg_buffer_sprite;
-    Sprite::Header* firstSprite = spriteArea->firstSprite();
+    Sprite::AreaView spriteArea = psWS.globaltempws.jpegPlotting.jpeg_buffer_sprite;
+    Sprite::HeaderView firstSprite = spriteArea.firstSprite();
 
-    uint8_t* image_base = firstSprite->imagePtr();
+    uint8_t* image_base = firstSprite.imagePtr();
     image_base += width * 4; // -> 2nd row (ie bottom row) of sprite image
     uint32_t *row = (uint32_t *)image_base;
 

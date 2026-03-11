@@ -10,6 +10,7 @@
 #include "Core/MsgCode.h"
 #include "Core/Workspace.h"
 
+#include "RLib/Constants/Sprite.h"
 #include "RLib/Error.h"
 #include "RLib/Sprite.h"
 
@@ -243,10 +244,12 @@ _kernel_oserror *redirect_output(JobWS *job_ws, CoreWS& ws)
         // swap output to sprite area
         
         // ...but first save the OS_SpriteOp regs (that I'm about to make) for interception code to spot.
-        job_ws->core.jobspriteparams = OSSpriteOp::VDUContext(SpriteReason_SwitchOutputToSprite, resolved,
-                                                              job_ws->output().vduSaveArea());
+        job_ws->core.jobspriteparams = Sprite::VDUContext(SpriteReason_SwitchOutputToSprite, resolved,
+                                                          job_ws->output().vduSaveArea());
 
-        if ((err = OSSpriteOp::xswitchOutputToSprite(resolved, job_ws->output().vduSaveArea(), job_ws->output().savedVduState())) != nullptr)
+        if ((err = Sprite::xswitchOutputToSprite(resolved,
+                                                job_ws->output().vduSaveArea(),
+                                                job_ws->output().savedVduState())) != nullptr)
             return err;
         
         // jobspriteparams contains the current VDUContext, for inteception to detect.

@@ -7,7 +7,6 @@
  */
 Sprite::ModeWord medusa_same_dpi_g256_mode(Sprite::ModeWord modeWord)
 {
-    return Sprite::ModeWord3(Sprite::Type_Bpp8,
-                             modeWord.dpiH(), modeWord.dpiV());
+    return Sprite::ModeWord3(Sprite::Type_Bpp8, modeWord.dpiH(), modeWord.dpiV());
 }
 #endif

@@ -94,32 +94,28 @@ _kernel_oserror *managejob_init(const char* title,
  *
  * Must not produce printer output.
  */
-_kernel_oserror *managejob_suspend(CoreJobWS *job_ws,
-                                  CoreWS& ws);
+_kernel_oserror *managejob_suspend(CoreJobWS *job_ws, CoreWS& ws);
 
 /*
  * Resume a job.
  *
  * Must not produce printer output.
  */
-void managejob_resume(CoreJobWS *job_ws,
-                      CoreWS& ws);
+void managejob_resume(CoreJobWS *job_ws, CoreWS& ws);
 
 /*
  * Finalise a job.
  *
  * If output is redirected to a sprite, restore original output destination.
  */
-_kernel_oserror *managejob_finalise(CoreJobWS *job_ws,
-                                   CoreWS& ws);
+_kernel_oserror *managejob_finalise(CoreJobWS *job_ws, CoreWS& ws);
 
 /*
  * Abort a job.
  *
  * Must not produce printer output.
  */
-_kernel_oserror *managejob_abort(CoreJobWS *job_ws,
-                                CoreWS& ws);
+_kernel_oserror *managejob_abort(CoreJobWS *job_ws, CoreWS& ws);
 
 
 /* Page and box management routines. */

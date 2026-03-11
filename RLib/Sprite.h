@@ -1,62 +1,132 @@
 #pragma once
 
 #include "RLib.h"
+
+#include "Types/Sprite.h"
+
 #include "Geometry.h"
 #include "OS.h"
 
-struct Sprite { // struct for Norcroft, namespace for gcc
-public:
-struct Header;
+namespace Sprite {
+class Palette;
 
-enum Type /*: uint16_t*/ {
-    Type_Old       =  0,
-    Type_Bpp1      =  1,
-    Type_Bpp2      =  2,
-    Type_Bpp4      =  3,
-    Type_Bpp8      =  4,
-    Type_Bpp16     =  5, // 1:5:5:5
-    Type_Bpp32     =  6,
-    Type_CMYK      =  7,
-    Type_Packed24  =  8,
-    Type_JPEG      =  9,
-    Type_Bpp16_565 = 10,
+// SpriteOp Plot flags
+// Common to unscaled and scaled/transformed plots.
+enum PlotAction {
+    PlotAction_GCOLMask     = 7,     // GCOL action (OS::GCOLAction)
+    PlotAction_UseMask      = 1u<<3, // Use sprite mask/alpha channel
 
-    Type_RISCOS5   = 15
-    // ...
+    PlotAction_Mask         = PlotAction_GCOLMask | PlotAction_UseMask // 0xf
 };
 
-typedef OS::ColourPair PaletteBase;
+// SpriteOp Scaled/Transformed Flags
+// https://www.riscosopen.org/wiki/documentation/show/OS_SpriteOp%20Scaled%2FTransformed%20Plot%20Flags
+// These flags are used with:
+//   OS_SpriteOp 52 (Paint Sprite Scaled)
+//   OS_SpriteOp 56 (Plot Sprite Transformed)
+//   OS_SpriteOp 65 (Tile Sprite Scaled)
+typedef uint32_t TransformAction;
+enum {
+    TransformAction_GCOLMask     = 7, // GCOL action (OS::GCOLAction)
+    TransformAction_UseMask      = 1u<<3, // Use sprite mask/alpha channel
+    TransformAction_Mask         = TransformAction_GCOLMask | TransformAction_UseMask,
+    TransformAction_UsePalette   = 1u<<4, // Ignore colour translation table
+    TransformAction_WideTrans    = 1u<<5, // Translation table is wide
+    TransformAction_Dithered     = 1u<<6, // Enable dithering
+    TransformAction_ColourMap    = 1u<<7, // R7 is a pointer to a Colour Mapping Descriptor
+    TransformAction_TranslucencyShift = 8u // Translucency (0 = opaque, 255 = 1/256 visibility)
+};
 
-// Encapsulates a pointer to a palette (OS::ColourPair*) and its size.
-class Palette {
+typedef uint32_t ScaledFlags;
+enum {
+    ScaledFlags_GCOLMask          = TransformAction_GCOLMask,
+    ScaledFlags_Mask              = TransformAction_UseMask,
+    ScaledFlags_UseMask           = TransformAction_UseMask,
+    ScaledFlags_Palette           = TransformAction_UsePalette,
+    ScaledFlags_WideTrans         = TransformAction_WideTrans,
+    ScaledFlags_Dithered          = TransformAction_Dithered,
+    ScaledFlags_ColourMap         = TransformAction_ColourMap,
+    ScaledFlags_TranslucencyShift = TransformAction_TranslucencyShift
+};
+
+// RISC OS Sprite header view.
+class HeaderView {
 public:
-    Palette() : m_pairs(nullptr), m_entries(0) { }
+    HeaderView(const Header* header) : m_header(*header) { }
+    HeaderView(const Header& header) : m_header(header) { }
 
-    Palette(const PaletteBase* base, uint32_t entries) : m_pairs(base), m_entries(entries) { }
+    operator const Header&() const { return m_header; }
+    const Header* ptr() const { return &m_header; }
 
-    Palette(const Header& sprite)
-        : m_pairs((const OS::ColourPair*)((const uint8_t*)&sprite + sizeof(Header)))
-        , m_entries(sprite.paletteSize() / 8)
-    {
-        if (!isValidPaletteSize(sprite.paletteSize()))
-            invalidate();
+    bool hasPalette() const;
+    Palette palette() const;
+
+    uint8_t* imagePtr() const { return (uint8_t*)&m_header + m_header.imageOffset; }
+    bool hasMask() const { return m_header.maskOffset > 0 && m_header.maskOffset != m_header.imageOffset; }
+
+    // Returns a pointer to a mask, or nullptr if none (mask offset == image offset).
+    uint8_t* maskPtr() const { return hasMask() ? (uint8_t*)&m_header + m_header.maskOffset : nullptr; }
+    size_t rowBytes() const { return (m_header.widthWordsM1 + 1) * 4; }
+
+    const OS::Mode& mode() const { return m_header.mode; }
+
+    // Note: Width (in pixels) requires the number of bpp to be known.
+    // It may be easier to use Sprite::Info.
+    uint32_t width(uint8_t bpp) const { return (m_header.widthWordsM1*32 + m_header.rightBit + 1 - m_header.leftBit) / bpp; }
+    uint32_t height() const { return m_header.heightM1 + 1; }
+
+private:
+    friend class Palette;
+    size_t paletteSize() const { return (RLib::min(m_header.imageOffset, m_header.maskOffset)-sizeof(Header)); }
+
+private:
+    const Header& m_header;
+};
+inline HeaderView Header::view() const { return HeaderView(this); }
+
+// RISC OS Sprite Area view.
+class AreaView {
+public:
+    AreaView(Area* area) : m_area(area) { (void)*this; }
+
+    operator Area*() const { return m_area; }
+    Area* ptr() const { return m_area; }
+
+    Header* firstSprite() const {
+        if (m_area == nullptr) return nullptr;
+        return (Header*)((uint8_t*)(m_area) + m_area->first);
     }
 
-    bool isEmpty() const { return m_entries == 0; }
+    // Initialise, or clear, a sprite area of given size. Any extensions block is
+    // immediately after the Sprite::Area so added to the offset to first byte.
+    Error* initialise(uint32_t size, size_t extensions = 0);
 
-    const OS::ColourPair& operator[] (size_t i) const { return m_pairs[i]; };
-    uint32_t size() const { return m_entries; }
+    // Initialise, or clear, a sprite area without using the OS_SpriteOp call.
+    void initialiseCheekily(uint32_t size, size_t extensions = 0);
 
-    void invalidate() { m_pairs = nullptr; m_entries = 0; }
+private:
+    Area* m_area;
+};
+inline AreaView Area::view() { return AreaView(this); }
 
-    static bool isValidPaletteSize(size_t size) {
-        return size == 16*8 || size == 64*8 || size == 256*8;
+// RISC OS Sprite Area view.
+class ConstAreaView {
+public:
+    ConstAreaView(const Area* area) : m_area(area) { (void)*this; }
+    ConstAreaView(const AreaView& view) : m_area(view.ptr()) { (void)*this; }
+
+    operator const Area*() const { return m_area; }
+    const Area* ptr() const { return m_area; }
+
+    const Header* firstSprite() const {
+        if (m_area == nullptr) return nullptr;
+        return (Header*)((uint8_t*)(m_area) + m_area->first);
     }
 
 private:
-    const OS::ColourPair*   m_pairs;
-    uint32_t                m_entries;
+    const Area* m_area;
 };
+inline ConstAreaView Area::view() const { return ConstAreaView(this); }
 
 struct ScaleFactor {
     uint32_t multiplierX;
@@ -65,87 +135,17 @@ struct ScaleFactor {
     uint32_t divisorY;
 };
 
-// RISC OS Sprite Area header (offsets relative to start of Area).
-class Area {
-public:
-    Area() { (void)*this; }
-    Area(uint32_t size) : m_size(size) { } // Does not initialise it
-
-    Header* firstSprite() const { return (Header*)((uint8_t*)(this) + m_first); }
-
-    // Initialise, or clear, a sprite area of given size. Any extensions block is
-    // immediately after the Sprite::Area so added to the offset to first byte.
-    _kernel_oserror* initialise(uint32_t size, size_t extensions = 0);
-
-    // Initialise, or clear, a sprite area without using the OS_SpriteOp call.
-    void initialiseCheekily(uint32_t size, size_t extensions = 0);
-
-private:
-    // Matches memory layout.
-    uint32_t m_size;         // total size of the sprite area.
-    uint32_t m_spriteCount;  // number of sprites.
-    uint32_t m_first;        // offset to first sprite (usually sizeof(Area)).
-    uint32_t m_used;         // offset to first free word, or used size of the area.
-};
-
-// RISC OS Sprite header (offsets relative to start of Header).
-struct Header {
-    bool hasPalette() const { return Palette::isValidPaletteSize(paletteSize()); }
-    Palette palette() const { return Palette(*this); }
-
-    uint8_t* imagePtr() const { return (uint8_t*)this + m_imageOffset; }
-    bool hasMask() const { return m_maskOffset > 0 && m_maskOffset != m_imageOffset; }
-
-    // Returns a pointer to a mask, or nullptr if none (mask offset == image offset).
-    uint8_t* maskPtr() const { return hasMask() ? (uint8_t*)this + m_maskOffset : nullptr; }
-    size_t rowBytes() const { return (m_widthWordsM1 + 1) * 4; }
-
-    const OS::Mode& mode() const { return m_mode; }
-
-    // Note: Width (in pixels) requires the number of bpp to be known.
-    // It may be easier to use Sprite::Info.
-    uint32_t width(uint8_t bpp) const { return (m_widthWordsM1*32 + m_rightBit + 1 - m_leftBit) / bpp; }
-    uint32_t height() const { return m_heightM1 + 1; }
-
-private:
-    friend class Palette;
-    size_t paletteSize() const { return (RLib::min(m_imageOffset,m_maskOffset)-sizeof(Header)); }
-
-private:
-    uint32_t m_next;        // Offset to next sprite.
-    char     m_name[12];    // Sprite name, up to 12 characters with trailing zeroes.
-    uint32_t m_widthWordsM1;// Width in words -1.
-    uint32_t m_heightM1;    // Height in pixels -1.
-    uint32_t m_leftBit;     // First bit used (left end of row).
-    uint32_t m_rightBit;    // Last bit used (right end of row).
-    uint32_t m_imageOffset; // Offset to sprite image.
-    uint32_t m_maskOffset;  // Offset to mask or =imageOffset if no mask.
-    OS::Mode m_mode;        // Mode sprite was defined in.
-    //... any palette follows immediately after the header.
-};
-
-// Area value to add to r0 on calls to OS_SpriteOp.
-enum AreaValue {
-  AreaValue_System   =     0, // [=  0] System sprite area (r1) + sprite name (r2).
-  AreaValue_UserName = 1u<<8, // [=256] User sprite area (r1) + sprite name (r2).
-  AreaValue_UserPtr  = 1u<<9  // [=512] User sprite area (r1) + sprite ptr (r2).
-};
-
-struct Id {
-    Id() { m_id.name = nullptr; } // For JobWS which takes an array.
-    // Only the Op_SpriteOp::Flags can determine the underlying type for Id.
-    Id(const char* name) { m_id.name = name; }
-    Id(Header* header) { m_id.header = header; }
-
-    const char* name() const { return m_id.name; }
-    Header* header() const { return m_id.header; }
-
-private:
-    union {
-        const char*   name;
-        Header* header; 
-    } m_id;
-};
+// Not sure about this - currently Id has the constructors.
+// class IdView {
+// public:
+//     IdView(Id& id) : m_id(id) { }
+// 
+//     const char* name() const { return m_id.u.m_name; }
+//     Header* header() const { return m_id.u.m_header; }
+// 
+// private:
+//     Id& m_id;
+// };
 
 // Struct that contains r0, r1 and r2, for entry to many OS_SpriteOp calls.
 class ResolvedSelector;
@@ -155,7 +155,7 @@ public:
 
     Selector(uint32_t reason, const void* area, const void* nameOrPtr)
         : m_areaValue(AreaValue(reason & ~0xff))
-        , m_area((const Area*)(m_areaValue ? area : nullptr))
+        , m_area((Area*)(m_areaValue ? area : nullptr))
         , m_id((const char*)nameOrPtr) // any ctor would be safe.
     { }
 
@@ -165,24 +165,24 @@ public:
     { }
 
     // Select a named sprite in the given sprite area.
-    Selector(const Area* area, const char* name)
+    Selector(Area* area, const char* name)
         : m_areaValue(AreaValue_UserName) , m_area(area), m_id(name)
     { }
 
     // Select a sprite by pointer in the given sprite area.
-    Selector(const Area* area, Header* header)
+    Selector(Area* area, Header* header)
         : m_areaValue(AreaValue_UserPtr) , m_area(area), m_id(header)
     { }
 
     // Select a sprite by id in the given sprite area.
     // 'reason' identifies whether id is a name or pointer.
-    Selector(AreaValue areaValue, const Area* area, Id id)
+    Selector(AreaValue areaValue, Area* area, Id id)
         : m_areaValue(AreaValue(areaValue)), m_area(area), m_id(id)
     { }
 
     AreaValue areaValue() const { return m_areaValue; }
-    const Area* area() const { return m_area; }
-    const Id& id() const { return m_id; }
+    AreaView area() const { return AreaView(m_area); }
+    Id id() const { return m_id; }
 
     bool isSystemSprite() const;
 
@@ -194,7 +194,7 @@ public:
 
 protected:
     AreaValue   m_areaValue;
-    const Area* m_area;
+    Area*       m_area;
     Id          m_id;
 };
 
@@ -204,15 +204,15 @@ protected:
 class ResolvedSelector : public Selector {
 public:
     ResolvedSelector() : Selector((Area*)nullptr, (Header*)nullptr) { }
-    ResolvedSelector(const Area* area, Header* header)
+    ResolvedSelector(Area* area, Header* header)
         : Selector(area, header)
     { }
 
     // Will always a pointer or nullptr if it's been invalidated.
-    Header* header() const { return m_id.header(); }
+    Header* header() const { return m_id.u.m_header; }
 
     // Invalidate, because the sprite area may have been modified.
-    void invalidate() { m_id = Id((Header*)nullptr); }
+    void invalidate() { m_id = Id(); }
 };
 
 /// Gets and stores the result of OS_ReadSpriteInfo.
@@ -240,7 +240,7 @@ public:
     void setHasMask(bool hasMask) { m_hasMask = hasMask; }
 
 private:
-    Size    m_size;
+    Size     m_size;
     OS::Mode m_mode;
     bool     m_hasMask;
 };
@@ -262,16 +262,16 @@ struct ModeWord {
     bool isModeNumber() const { return m_word > 256; }
 
     bool hasWideMask() const { return (m_word >> 31) != 0; }
-    Type type() const { return isRO5() ? to5().type() : to3().type(); }
+    Type type() const;
 
-    uint16_t dpiH() const { return isRO5() ? to5().dpiH() : to3().dpiH(); }
-    uint16_t dpiV() const { return isRO5() ? to5().dpiV() : to3().dpiV(); }
+    uint16_t dpiH() const;
+    uint16_t dpiV() const;
 
     // Note that an eigen value of 3 is considered equal to 22dpi and 23dpi.
-    uint8_t eigX() const { return isRO5() ? to5().eigX() : dpiToEig(to3().dpiH()); }
-    uint8_t eigY() const { return isRO5() ? to5().eigY() : dpiToEig(to3().dpiV()); }
+    uint8_t eigX() const;
+    uint8_t eigY() const;
 
-    uint16_t modeFlags() const { return isRO5() ? to5().modeFlags() : to3().modeFlags(); }
+    uint16_t modeFlags() const;
 
     bool isRO5() const { return ((m_word >> 27) & 0x0f) == 0xf; }
 
@@ -285,20 +285,27 @@ struct ModeWord {
         return 3; // eg. 22dpi or 23dpi = eig 3.
     }
 
+    static ModeWord fromModeWord3(Type type, uint16_t dpiH, uint16_t dpiV);
+    static ModeWord fromModeWord5(Type type, uint8_t eigX, uint8_t eigY,
+                                  uint16_t modeFlags = 0);
+
+    uint32_t word() const { return m_word; }
+
 private:
-    ModeWord3 to3() const { return ModeWord3(*this); }
-    ModeWord5 to5() const { return ModeWord5(*this); }
+    ModeWord3 to3() const;
+    ModeWord5 to5() const;
 
 protected:
     uint32_t m_word;
 };
 
-struct ModeWord3 : ModeWord {
-    ModeWord3(const ModeWord& word) : ModeWord(word) {}
-    ModeWord3(const ModeWord3& word) : ModeWord(word) {}
+struct ModeWord3 {
+    ModeWord3(ModeWord word) : m_word(word.word()) { }
     ModeWord3(Type type, uint16_t dpiH, uint16_t dpiV)
-        : ModeWord((uint32_t(type) << 27) | (uint32_t(dpiV) << 14) | dpiH << 1 | 1)
+        : m_word((uint32_t(type) << 27) | (uint32_t(dpiV) << 14) | dpiH << 1 | 1)
     { }
+
+    operator ModeWord() const { return ModeWord(m_word); }
 
     Type type() const { return Type((m_word >> 27) & 0x0f); }
 
@@ -312,21 +319,269 @@ struct ModeWord3 : ModeWord {
             default: return 0;
         }
     }
+
+    ModeWord modeWord() const { return ModeWord(m_word); }
+
+private:
+    uint32_t m_word;
 };
 
-struct ModeWord5 : ModeWord {
-    ModeWord5(const ModeWord& word) : ModeWord(word) {}
-    ModeWord5(const ModeWord5& word) : ModeWord(word) {}
+struct ModeWord5 {
+    ModeWord5(ModeWord word) : m_word(word.word()) { }
+    ModeWord5(Type type, uint8_t eigX, uint8_t eigY, uint16_t modeFlags = 0)
+        : m_word((uint32_t(type) << 20) | (uint32_t(eigY & 3) << 6)
+                 | (uint32_t(eigX & 3) << 4) | (modeFlags & 0xff00u)
+                 | (0xfu << 27))
+    { }
+
+    operator ModeWord() const { return ModeWord(m_word); }
 
     Type type() const { return Type((m_word >> 20) & 0x3f); }
 
     uint8_t eigX() const { return (m_word >> 4) & 3; }
     uint8_t eigY() const { return (m_word >> 6) & 3; }
 
-    uint16_t dpiH() const { return eigToDPI(eigX()); }
-    uint16_t dpiV() const { return eigToDPI(eigY()); }
+    uint16_t dpiH() const { return 180 >> (eigX() & 3); }
+    uint16_t dpiV() const { return 180 >> (eigY() & 3); }
 
     uint16_t modeFlags() const { return m_word & 0xff00u; }
+
+    ModeWord modeWord() const { return ModeWord(m_word); }
+
+private:
+    uint32_t m_word;
 };
 
-}; // namespace Sprite
+// Encapsulates a pointer to a palette (OS::ColourPair*) and its size.
+class Palette {
+public:
+    Palette() : m_pairs(nullptr), m_entries(0) { }
+
+    Palette(const PaletteBase* base, uint32_t entries) : m_pairs(base), m_entries(entries) { }
+
+    Palette(const HeaderView& sprite)
+        : m_pairs((const OS::ColourPair*)addr(sprite.ptr()))
+        , m_entries(sprite.paletteSize() / 8)
+    {
+        if (!isValidPaletteSize(sprite.paletteSize()))
+            invalidate();
+    }
+
+    bool isEmpty() const { return m_entries == 0; }
+
+    const OS::ColourPair& operator[] (size_t i) const { return m_pairs[i]; };
+    uint32_t size() const { return m_entries; }
+
+    void invalidate() { m_pairs = nullptr; m_entries = 0; }
+
+    static bool isValidPaletteSize(size_t size) {
+        return size == 16*8 || size == 64*8 || size == 256*8;
+    }
+
+private:
+    static const uint8_t* addr(const Header* sprite) {
+        return ((const uint8_t*)sprite) + sizeof(Header);
+    }
+
+private:
+    const OS::ColourPair*   m_pairs;
+    uint32_t                m_entries;
+};
+
+// Context to store return redirection to the previous destination.
+class VDUContext {
+public:
+    VDUContext() { unset(); }
+    VDUContext(uint32_t reason, const Selector& selector, VDUSaveArea* saveArea) {
+        u.s.reason = selector.areaValue() | reason;
+        u.s.area = selector.area();
+        u.s.id = selector.id().name(); // either.
+        u.s.saveArea = saveArea;
+    }
+//    VDUContext(const VDUContext& context) { copy }
+
+    bool isUnset() const { return u.v[0] == 0; }
+
+    void unset() { u.v[0] = 0; }
+    void setRaw(uint32_t word0, uint32_t word1, uint32_t word2, uint32_t word3) {
+        u.v[0] = word0;
+        u.v[1] = word1;
+        u.v[2] = word2;
+        u.v[3] = word3;
+    }
+
+    // Set default "output directed to screen" parameters.
+    // Does not change redirection (use restore()).
+    void setToScreen();
+
+    Error* restore() const;
+
+private:
+    union {
+        uint32_t v[4];
+        struct {
+            uint32_t        reason; // inc. AreaValue
+            Area*           area;
+            const void*     id;
+            VDUSaveArea*    saveArea;
+        } s;
+    } u;
+};
+
+// ----------------------------------------------------------------------------
+// Initialises sprite area
+//
+// In:      r0 - areaValue
+//          r1 - area
+//
+// Calls SWI OS_SpriteOp (0x2E) with R0 = 9 (InitSpriteArea)
+
+static Error* xinitSpriteArea(Sprite::AreaValue areaValue, Sprite::Area* area);
+
+// Creates sprite
+//
+// In:      r0 - selector.areaValue()
+//          r1 - selector.area()
+//          r2 - selector.id() - must be a string.
+//          r3 - createPalette
+//          r4 - width
+//          r5 - height
+//          r6 - mode
+//
+// Calls SWI OS_SpriteOp (0x2E) with R0 = 0xF
+
+static Error* xcreateSprite(const Sprite::Selector& selector, bool createPalette, int width, int height, OS::Mode mode);
+
+// Selects sprite
+//
+// In:      r0 - selector.areaValue()
+//          r1 - selector.area()
+//          r2 - selector.id()
+//
+// Out:     r2 - header (X version only)
+//
+// Returns: r2 - header (non-X version only)
+//
+// Calls SWI OS_SpriteOp (0x2E) with R0 = 0x18
+
+static Error* xselectSprite(const Sprite::Selector& selector, Sprite::Header*& header);
+
+// Deletes sprite
+//
+// In:      r0 - selector.areaValue()
+//          r1 - selector.area()
+//          r2 - selector.id()
+//
+// Calls SWI OS_SpriteOp (0x2E) with R0 = 0x19 (DeleteSprite)
+
+static Error* xdeleteSprite(const Sprite::Selector& selector);
+
+// Creates mask
+//
+// In:      r0 - selector.areaValue()
+//          r1 - selector.area()
+//          r2 - selector.id()
+//
+// Calls SWI OS_SpriteOp (0x2E) with R0 = 0x1D
+
+static Error* xcreateMask(const Sprite::Selector& selector);
+
+// Puts sprite at user coordinates
+//
+// In:      r0 - selector.areaValue()
+//          r1 - selector.area()
+//          r2 - selector.id()
+//          r3 - x
+//          r4 - y
+//          r5 - action
+//
+// Calls SWI OS_SpriteOp (0x2E) with R0 = 0x22
+
+static Error* xputSpriteUserCoords(const Sprite::Selector& selector, int x, int y, OS::Action action);
+
+// Returns any palette.
+//
+// Note that an invalid palette size does not return an error code.
+//
+// In:      r0 - selector.areaValue()
+//          r1 - selector.area()
+//          r2 - selector.id()
+//
+// Out:     r3 - palette (palette.size())
+//          r4 - palette (&palette[0])
+//          r5 - mode
+//
+// Calls SWI OS_SpriteOp (0x2E) with R3 = -1, R0 = 37 (0x25)
+
+static Error* xreadPalette(const Sprite::Selector& selector, Sprite::Palette& palette, OS::Mode& mode);
+
+// Reads sprite information
+//
+// In:      r0 - selector.areaValue()
+//          r1 - selector.area()
+//          r2 - selector.id()
+//
+// Out:     r3 - width
+//          r4 - height
+//          r5 - mask
+//          r6 - mode
+//
+// Calls SWI OS_SpriteOp (0x2E) with R0 = 0x28
+
+static Error* xreadSpriteInfo(const Sprite::Selector& selector, 
+                              int& width, int& height, bool& mask, OS::Mode& mode);
+
+// Plots mask scaled
+//
+// In:      r0 - selector.areaValue()
+//          r1 - selector.area()
+//          r2 - selector.id()
+//          r3 - x
+//          r4 - y
+//          r6 - factors (or nullptr for 1:1)
+//
+// Calls SWI OS_SpriteOp (0x2E) with R0 = 0x32
+
+static Error* xplotMaskScaled(const Sprite::Selector& selector,
+                              int x, int y, OS::Factors const& factors);
+
+static Error* xplotMaskScaled(const Sprite::Selector& selector, int x, int y);
+
+// Switches output to sprite
+//
+// In:      r0 - selector.areaValue()
+//          r1 - selector.area()
+//          r2 - selector.id()
+//          r3 - saveArea
+//
+// Out:     r0 - context[0]
+//          r1 - context[1]
+//          r2 - context[2]
+//          r3 - context[3]
+//
+// Calls SWI OS_SpriteOp (0x2E) with R0 = 0x3C
+
+static Error* xswitchOutputToSprite(const Sprite::Selector& selector,
+                                    VDUSaveArea* saveArea,
+                                    VDUContext& context);
+
+// Switches output to mask
+//
+// In:      r0 - selector.areaValue()
+//          r1 - selector.area()
+//          r2 - selector.id()
+//          r3 - saveArea
+//
+// Out:     r0 - context0
+//          r1 - context1
+//          r2 - context2
+//          r3 - context3
+//
+// Calls SWI OS_SpriteOp (0x2E) with R0 = 0x3D (SwitchOutputToMask)
+
+static Error* xswitchOutputToMask(const Sprite::Selector& selector,
+                                  VDUSaveArea* saveArea,
+                                  VDUContext& context);
+
+
+} // namespace Sprite

@@ -1,3 +1,6 @@
+#ifndef RLIB_H
+#define RLIB_H
+
 #pragma once
 
 #ifndef __kernel_h
@@ -33,3 +36,5 @@ struct RLib { // struct for Norcroft, namespace for gcc
     template<typename T>
     static const T& min(const T& x, const T& y) { return x < y ? x : y; }
 }; // namespace RLib
+
+#endif

@@ -1,21 +1,13 @@
 #pragma once
 
-#include "OS.h"
-#include "Sprite.h"
+#include "../OS.h"
+#include "../Types/Sprite.h"
 
 enum { OSSpriteOp_UseMask = 8 }; // Action 
 
-struct OSSpriteOp { // struct for Norcroft, namespace for gcc
-public:
+namespace OSSpriteOp {
+
 typedef OS::Action Action;
-
-typedef Sprite::AreaValue Flags;
-
-struct SaveArea {
-    uint32_t first[1]; // Query the OS to determine size. First entry should be zero.
-};
-
-#include "OSSpriteOpExtra.h"
 
 // Creates sprite
 //
@@ -125,7 +117,7 @@ static Error* xplotMaskScaled(Sprite::AreaValue areaValue, Sprite::Area const* a
 //
 // Calls SWI OS_SpriteOp (0x2E) with R0 = 0x3C
 
-static Error* xswitchOutputToSprite(Sprite::AreaValue areaValue, Sprite::Area const* area, Sprite::Id id, SaveArea* saveArea, int& context0, int& context1, int& context2, int& context3);
+static Error* xswitchOutputToSprite(Sprite::AreaValue areaValue, Sprite::Area const* area, Sprite::Id id, Sprite::VDUSaveArea* saveArea, int& context0, int& context1, int& context2, int& context3);
 
 // Switches output to mask
 //
@@ -141,6 +133,6 @@ static Error* xswitchOutputToSprite(Sprite::AreaValue areaValue, Sprite::Area co
 //
 // Calls SWI OS_SpriteOp (0x2E) with R0 = 0x3D
 
-static Error* xswitchOutputToMask(Sprite::AreaValue areaValue, Sprite::Area const* area, Sprite::Id id, SaveArea* saveArea, int& context0, int& context1, int& context2, int& context3);
+static Error* xswitchOutputToMask(Sprite::AreaValue areaValue, Sprite::Area const* area, Sprite::Id id, Sprite::VDUSaveArea* saveArea, int& context0, int& context1, int& context2, int& context3);
 
-}; // namespace OS_SpriteOp
+} // namespace OSSpriteOp

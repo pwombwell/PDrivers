@@ -17,7 +17,6 @@
 #include "Core/Intercept.h"
 #include "Core/Job.h"
 #include "Core/OS.h"
-#include "Core/Sprite.h"
 #include "Core/Workspace.h"
 
 #include <stddef.h>
@@ -89,7 +88,7 @@ _kernel_oserror *sprite_output32bpp(const Sprite::Selector& spriteSel,
                                     const Sprite::Info& spriteInfo,
                                     int32_t widthPixels,
                                     int32_t heightPixels,
-                                    uint32_t mask_flag,
+                                    bool useMask,
                                     JobWS& jobWS,
                                     PDriverWS& psWS)
 {
@@ -110,16 +109,16 @@ _kernel_oserror *sprite_output32bpp(const Sprite::Selector& spriteSel,
             return err;
     }
 
-    const Sprite::Header* hdr = sprite.header();
-    const uint8_t *image = hdr->imagePtr();
-    const uint8_t *mask = nullptr;
-    if (mask_flag == 8u)
-        mask = hdr->maskPtr();
+    const Sprite::HeaderView hdr = sprite.header();
+    const uint8_t* image = hdr.imagePtr();
+    const uint8_t* mask = nullptr;
+    if (useMask)
+        mask = hdr.maskPtr();
 
-    uint32_t image_row_bytes = hdr->rowBytes();
+    uint32_t image_row_bytes = hdr.rowBytes();
    
     uint32_t modeFlags;
-    if ((err = OS::xreadModeVariable(hdr->mode(),
+    if ((err = OS::xreadModeVariable(hdr.mode(),
                                      OS::ModeVar_ModeFlags,
                                      modeFlags)) != nullptr)
         return err;
@@ -130,7 +129,7 @@ _kernel_oserror *sprite_output32bpp(const Sprite::Selector& spriteSel,
     if (mask)
         mask_row_bytes = ((spriteInfo.width() + 31u) >> 5) * 4u;
 
-    uint32_t row_index = hdr->height() - 1u - (uint32_t)jobWS.document().sourceClipY();
+    uint32_t row_index = hdr.height() - 1u - (uint32_t)jobWS.document().sourceClipY();
     image += row_index * image_row_bytes;
     if (mask) {
         mask += row_index * mask_row_bytes;
@@ -234,7 +233,7 @@ _kernel_oserror *sprite_output16bpp(const Sprite::Selector& spriteSel,
                                     const Sprite::Info& spriteInfo,
                                     int32_t widthPixels,
                                     int32_t heightPixels,
-                                    uint32_t mask_flag,
+                                    bool useMask,
                                     JobWS& jobWS,
                                     PDriverWS& psWS)
 {
@@ -255,22 +254,22 @@ _kernel_oserror *sprite_output16bpp(const Sprite::Selector& spriteSel,
             return err;
     }
 
-    const Sprite::Header* hdr = sprite.header();
-    const uint8_t *image = hdr->imagePtr();
-    const uint8_t *mask = nullptr;
-    if (mask_flag == 8u)
-        mask = hdr->maskPtr();
+    const Sprite::HeaderView hdr = sprite.header();
+    const uint8_t* image = hdr.imagePtr();
+    const uint8_t* mask = nullptr;
+    if (useMask)
+        mask = hdr.maskPtr();
 
-    uint32_t image_row_bytes = hdr->rowBytes();
+    uint32_t image_row_bytes = hdr.rowBytes();
 
     uint32_t modeFlags;
-    if ((err = OS::xreadModeVariable(hdr->mode(),
+    if ((err = OS::xreadModeVariable(hdr.mode(),
                                      OS::ModeVar_ModeFlags,
                                      modeFlags)) != nullptr)
         return err;
 
     uint32_t ncolour;
-    if ((err = OS::xreadModeVariable(hdr->mode(),
+    if ((err = OS::xreadModeVariable(hdr.mode(),
                                      OS::ModeVar_NColour,
                                      ncolour)) != nullptr)
         return err;
@@ -292,7 +291,7 @@ _kernel_oserror *sprite_output16bpp(const Sprite::Selector& spriteSel,
     if (mask)
         mask_row_bytes = ((spriteInfo.width() + 31u) >> 5) * 4u;
 
-    uint32_t row_index = hdr->height() - 1u - (uint32_t)jobWS.document().sourceClipY();
+    uint32_t row_index = hdr.height() - 1u - (uint32_t)jobWS.document().sourceClipY();
     image += row_index * image_row_bytes;
     if (mask) {
         mask += row_index * mask_row_bytes;
@@ -508,23 +507,23 @@ static _kernel_oserror *sprite_createtempsprite(OS::Mode spriteMode,
     uint32_t widthPixels = 256 >> log2bpc;
     _kernel_oserror* err;
 
-    if ((err = XOS_SpriteInitArea(&psWS.sprarea.header)) != nullptr)
+    if ((err = XOS_SpriteInitArea(&psWS.sprarea.area)) != nullptr)
         return err;
 
-    Sprite::Selector tmp(&psWS.sprarea.header, "tmp");
+    Sprite::Selector tmp(&psWS.sprarea.area, "tmp");
     Sprite::ResolvedSelector tmpAddress;
 
-    if ((err = OSSpriteOp::xcreateSprite(tmp, false, widthPixels, 64,
-                                         spriteMode)) != nullptr)
+    if ((err = Sprite::xcreateSprite(tmp, false, widthPixels, 64,
+                                     spriteMode)) != nullptr)
         return err;
 
 #if Medusa
     // Create a second identical sprite to hold the mask data
-    Sprite::Selector msk(&psWS.sprarea.header, "msk");
+    Sprite::Selector msk(&psWS.sprarea.area, "msk");
     Sprite::ResolvedSelector mskAddress;
 
-    if ((err = OSSpriteOp::xcreateSprite(msk, false, widthPixels, 64,
-                                         spriteMode)) != nullptr)
+    if ((err = Sprite::xcreateSprite(msk, false, widthPixels, 64,
+                                     spriteMode)) != nullptr)
         return err;
 
     if ((err = msk.resolve(mskAddress)) != nullptr)
@@ -995,10 +994,10 @@ static _kernel_oserror *sprite_putplane(const uint8_t *data_base,
                                        uint32_t *colourbounds_entry,
                                        uint32_t bits_per_pixel,
                                        uint32_t pixel_mask,
-                                       uint32_t mask_flags,
+                                       Sprite::TransformAction action,
                                        const ColourTransBlock* table,
                                        const Sprite::Palette& palette,
-                                    CoreWS& ws)
+                                       CoreWS& ws)
 {
     CoreJobWS *core_job_ws = ws.currentws;
     JobWS& jobWS = *(JobWS *)ws.currentws;
@@ -1077,7 +1076,7 @@ static _kernel_oserror *sprite_putplane(const uint8_t *data_base,
             }
 
             uint32_t pixel = 0x100u;
-            if ((mask_flags & 0x10000u) != 0u) {
+            if ((action & Sprite::TransformAction_WideTrans) != 0u) {
                 pixel = data_word & pixel_mask;
             } else {
                 if ((mask_word & pixel_mask) != 0u) {
@@ -1149,7 +1148,7 @@ static _kernel_oserror *sprite_putchunk(const Sprite::Selector& sprite,
                                        OS::Mode spriteMode,
                                         const ColourTransBlock *table,
                                         const Sprite::Palette& palette,
-                                       uint32_t mask_flag,
+                                       Sprite::PlotAction action,
                                        int32_t height_pixels, // of chunk
                                        CoreWS& ws)
 {
@@ -1177,23 +1176,23 @@ static _kernel_oserror *sprite_putchunk(const Sprite::Selector& sprite,
 
     Sprite::Header *hdr = psWS.globaltempws.spritePlotting.spriteaddress;
 
-    Sprite::Selector tmp(&psWS.sprarea.header, hdr);
+    Sprite::Selector tmp(&psWS.sprarea.area, hdr);
 
-    OSSpriteOp::VDUContext& context = psWS.globaltempws.spritePlotting.oldspritestate;
-    if ((err = OSSpriteOp::xswitchOutputToSprite(tmp, nullptr, context)) != nullptr)
+    Sprite::VDUContext& context = psWS.globaltempws.spritePlotting.oldspritestate;
+    if ((err = Sprite::xswitchOutputToSprite(tmp, nullptr, context)) != nullptr)
         return err;
 
-    if ((err = OSSpriteOp::xputSpriteUserCoords(sprite, x, y, 0)) != nullptr)
+    if ((err = Sprite::xputSpriteUserCoords(sprite, x, y, 0)) != nullptr)
         goto sprite_putchunk_restore;
 
-    if (mask_flag != 0u) {
+    if ((action & Sprite::TransformAction_Mask) != 0u) {
         // no need to restore to this as we restore to the previous one.
-        OSSpriteOp::VDUContext tmpContext;
+        Sprite::VDUContext tmpContext;
 
 #ifdef Medusa
-        Sprite::Selector msk(&psWS.sprarea.header, psWS.spritemskaddress);
+        Sprite::Selector msk(&psWS.sprarea.area, psWS.spritemskaddress);
 
-        if ((err = OSSpriteOp::xswitchOutputToSprite(msk, nullptr, tmpContext)) != nullptr)
+        if ((err = Sprite::xswitchOutputToSprite(msk, nullptr, tmpContext)) != nullptr)
             goto sprite_putchunk_restore;
 #else
         if ((err = OSSpriteOp::xswitchOutputToSprite(tmp, nullptr, tmpContext)) != nullptr)
@@ -1209,7 +1208,7 @@ static _kernel_oserror *sprite_putchunk(const Sprite::Selector& sprite,
         if ((err = XOS_WriteI(128u)) != nullptr)
             goto sprite_putchunk_restore;
 
-        if ((err = OSSpriteOp::xplotMaskScaled(tmp, x, y)) != nullptr)
+        if ((err = Sprite::xplotMaskScaled(tmp, x, y)) != nullptr)
             goto sprite_putchunk_restore;
     }
 
@@ -1254,15 +1253,15 @@ sprite_putchunk_restore:
         colourbounds[i] = init;
     }
 
-    const Sprite::Header* header = hdr;
-    const uint8_t *image_base = header->imagePtr();
-    const uint8_t *mask_base = header->maskPtr();
+    const Sprite::HeaderView header = hdr;
+    const uint8_t* image_base = header.imagePtr();
+    const uint8_t* mask_base = header.maskPtr();
     if (mask_base == nullptr)
         mask_base = image_base;
     image_base += 63 * 32;
     mask_base += 63 * 32;
 
-    uint32_t analysis_flags = (mask_flag ^ 8u) << 13;
+    uint32_t analysis_flags = (((action & Sprite::TransformAction_Mask) ^ Sprite::TransformAction_Mask) << 13);
     analysis_flags |= (pixel_mask << 24);
 
 #if !PSSprUseBBoxes
@@ -1509,13 +1508,13 @@ static _kernel_oserror *sprite_maskchunk(const Sprite::Selector& sprite,
     // Transfer the mask data. Technique: switch output to the mask of the sprite
     //  pointed to by 'spriteaddress'. Clear it to zeroes, then plot the mask of
     // the given sprite, using the inverting action.
-    OSSpriteOp::VDUContext& saveContext = psWS.globaltempws.spritePlotting.oldspritestate;
-    Sprite::Area* spriteArea = &psWS.sprarea.header;
+    Sprite::VDUContext& saveContext = psWS.globaltempws.spritePlotting.oldspritestate;
+    Sprite::Area* spriteArea = &psWS.sprarea.area;
 
 #if Medusa
     Sprite::Header* spriteHeader = psWS.spritemskaddress;
     Sprite::Selector selector(spriteArea, spriteHeader);
-    if ((err = OSSpriteOp::xswitchOutputToSprite(selector, nullptr, saveContext)) != nullptr)
+    if ((err = Sprite::xswitchOutputToSprite(selector, nullptr, saveContext)) != nullptr)
         return err;
 #else
     Sprite::Header* spriteHeader = psWS.globaltempws.spritePlotting.spriteaddress;
@@ -1535,7 +1534,7 @@ static _kernel_oserror *sprite_maskchunk(const Sprite::Selector& sprite,
         goto sprite_maskchunk_restore;
 
     // Plot this sprite's mask, with no scaling.
-    if ((err = OSSpriteOp::xplotMaskScaled(sprite, plot_x, plot_y)) != nullptr)
+    if ((err = Sprite::xplotMaskScaled(sprite, plot_x, plot_y)) != nullptr)
         goto sprite_maskchunk_restore;
 
 sprite_maskchunk_restore:
@@ -1567,13 +1566,13 @@ sprite_maskchunk_restore:
     // information about the non-zero mask pixels.
 
 #if Medusa
-    const Sprite::Header *header = psWS.spritemskaddress;
+    const Sprite::HeaderView header = psWS.spritemskaddress;
     // The mask data is actually in the image
-    const uint8_t* maskBase = header->imagePtr();
+    const uint8_t* maskBase = header.imagePtr();
 #else
-    const Sprite::Header *header = psWS.globaltempws.spritePlotting.spriteaddress;
+    const Sprite::HeaderView header = psWS.globaltempws.spritePlotting.spriteaddress;
     // Get transparency mask pointer.
-    const uint8_t *maskBase = header->maskPtr();
+    const uint8_t *maskBase = header.maskPtr();
 #endif
 
     // Adjust pointer for origin at bottom left.
@@ -1801,7 +1800,7 @@ _kernel_oserror *sprite_commonoutput(const Sprite::Selector& sprite,
                                      int32_t height_pixels,
                                      const ColourTransBlock *table,
                                      const Sprite::Palette& palette,
-                                    uint32_t mask_flag,
+                                    Sprite::PlotAction action,
                                     uint32_t log2bpc,
                                     CoreWS& ws)
 {
@@ -1822,7 +1821,7 @@ _kernel_oserror *sprite_commonoutput(const Sprite::Selector& sprite,
             int32_t chunk_height = height < 64 ? height : 64;
             err = sprite_putchunk(sprite, spriteInfo,
                                   remaining_width, height, width, spriteInfo.mode().toNumber(),
-                                  table, palette, mask_flag, chunk_height,
+                                  table, palette, action, chunk_height,
                                   ws);
             if (err) {
                 return err;
@@ -1875,7 +1874,7 @@ _kernel_oserror *sprite_mask_commonoutput(const Sprite::Selector& sprite,
 _kernel_oserror *sprite_put(const Sprite::Selector& sprite,
                            int32_t x,
                            int32_t y,
-                           uint32_t gcol_action,
+                           Sprite::PlotAction gcolAction,
                            const int32_t *scale,
                             const ColourTransBlock *table,
                            CoreWS& ws)
@@ -1884,8 +1883,9 @@ _kernel_oserror *sprite_put(const Sprite::Selector& sprite,
     JobWS& jobWS = *(JobWS *)ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
     _kernel_oserror *err;
-    uint32_t action = 0;
-    const int32_t *scale_factors = nullptr;
+    bool useMask = !!(gcolAction & Sprite::PlotAction_UseMask);
+
+    const int32_t* scale_factors = nullptr;
 
     Sprite::Palette palette;
     Sprite::Info spriteInfo;
@@ -1919,10 +1919,9 @@ _kernel_oserror *sprite_put(const Sprite::Selector& sprite,
         goto sprite_put_cleanup;
     }
 
-    action = gcol_action & 0xFu;
     scale_factors = scale;
 
-    if ((err = sprite_checkR5bit4(sprite, gcol_action, palette)) != nullptr)
+    if ((err = sprite_checkR5bit4(sprite, gcolAction, palette)) != nullptr)
         goto sprite_put_cleanup;
 
     if ((err = spriteInfo.get(sprite)) != nullptr)
@@ -1933,9 +1932,10 @@ _kernel_oserror *sprite_put(const Sprite::Selector& sprite,
         goto sprite_put_cleanup;
     }
 
-    if (spriteInfo.hasMask())
-        action &= 7u;
-    if ((action & 7u) != 0u) {
+    if (!spriteInfo.hasMask())
+        useMask = false;
+
+    if ((gcolAction & Sprite::PlotAction_GCOLMask) != OS::GCOLAction_Source) {
         err = output_grestore(jobWS, psWS);
         goto sprite_put_cleanup;
     }
@@ -1960,12 +1960,12 @@ _kernel_oserror *sprite_put(const Sprite::Selector& sprite,
                     err = sprite_output32bpp(sprite, spriteInfo,
                                              (int32_t)spriteInfo.width(),
                                              (int32_t)spriteInfo.height(),
-                                             action, jobWS, psWS);
+                                             useMask, jobWS, psWS);
                 } else {
                     err = sprite_output16bpp(sprite, spriteInfo,
                                              (int32_t)spriteInfo.width(),
                                              (int32_t)spriteInfo.height(),
-                                             action, jobWS, psWS);
+                                             useMask, jobWS, psWS);
                 }
                 {
                     _kernel_oserror *grestore_err = output_grestore(jobWS, psWS);
@@ -1998,7 +1998,7 @@ _kernel_oserror *sprite_put(const Sprite::Selector& sprite,
 
     err = sprite_commonoutput(sprite, spriteInfo,
                               spriteInfo.width(), spriteInfo.height(),
-                              table, palette, action, log2bpc,
+                              table, palette, useMask, log2bpc,
                               ws);
     if (err) {
         goto sprite_put_cleanup;

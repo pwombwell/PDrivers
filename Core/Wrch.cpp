@@ -9,7 +9,6 @@
 #include "Error.h"
 #include "Job.h"
 #include "MsgCode.h"
-#include "Sprite.h"
 #include "OS.h"
 #include "Vdu5.h"
 #include "Workspace.h"

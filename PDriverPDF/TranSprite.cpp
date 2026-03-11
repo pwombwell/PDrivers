@@ -12,9 +12,9 @@
 #include "Core/Constants.h"
 #include "Core/Job.h"
 #include "Core/OS.h"
-#include "Core/Sprite.h"
 #include "Core/Workspace.h"
 
+#include "RLib/Constants/Sprite.h"
 #include "RLib/Geometry.h"
 
 #include <stddef.h>
@@ -83,7 +83,7 @@ static _kernel_oserror *transsprite_plot(uint32_t reason,
                                          const Sprite::Selector& sprite,
                                          uint32_t flags,
                                          const IntRect* sourceRect,
-                                         uint32_t gcol_action,
+                                         Sprite::TransformAction gcolAction,
                                          const int32_t *matrix_or_coords,
                                          const ColourTransBlock* table,
                                          CoreWS& ws)
@@ -105,7 +105,7 @@ static _kernel_oserror *transsprite_plot(uint32_t reason,
     bool is_mask = (reason & 0xff) == SpriteReason_PlotMaskTransformed; // Put the mask flag somewhere safe
     bool is_parallelogram = (flags & 1u) != 0u;
 
-    uint32_t action = gcol_action & 0xFu;
+    bool useMask = !!(gcolAction & Sprite::PlotAction_UseMask);
 
     if (table == (const ColourTransBlock*)-1)
         table = nullptr;
@@ -183,14 +183,14 @@ static _kernel_oserror *transsprite_plot(uint32_t reason,
     }
 
 
-    if (!is_mask && (err = sprite_checkR5bit4(sprite, gcol_action, palette)) != nullptr)
+    if (!is_mask && (err = sprite_checkR5bit4(sprite, gcolAction, palette)) != nullptr)
         goto transsprite_cleanup;
 
     if (!is_mask) {
-        if (spriteInfo.hasMask()) {
-            action &= 7u;
-        }
-        if ((action & 7u) != 0u) {
+        if (!spriteInfo.hasMask())
+            useMask = false;
+
+        if ((gcolAction & Sprite::PlotAction_GCOLMask) != OS::GCOLAction_Source) {
             err = output_grestore(*ps_job_ws, psWS);
             gsave_active = false;
             goto transsprite_cleanup;
@@ -314,7 +314,7 @@ static _kernel_oserror *transsprite_plot(uint32_t reason,
         err = sprite_mask_commonoutput(sprite, spriteInfo, clip, ws);
     } else {
         err = sprite_commonoutput(sprite, spriteInfo, clip,
-                                  table, palette, action, 0,
+                                  table, palette, useMask, 0,
                                   ws);
     }
     if (err) {
@@ -343,13 +343,14 @@ _kernel_oserror *sprite_plotmasktransformed(uint32_t reason,
                                             const Sprite::Selector& sprite,
                                             uint32_t flags,
                                             const IntRect* sourceRect,
-                                            uint32_t gcol_action,
+                                            uint32_t gcolAction,
                                             const int32_t *matrix_or_coords,
                                             const ColourTransBlock *table,
                                             CoreWS& ws)
 {
     return transsprite_plot(reason, sprite, flags,
-                            sourceRect, gcol_action, matrix_or_coords,
+                            sourceRect, Sprite::TransformAction(gcolAction),
+                            matrix_or_coords,
                             table, ws);
 }
 
@@ -358,12 +359,13 @@ _kernel_oserror *sprite_plotspritetransformed(uint32_t reason,
                                               const Sprite::Selector& sprite,
                                               uint32_t flags,
                                               const IntRect* sourceRect,
-                                              uint32_t gcol_action,
+                                              uint32_t gcolAction,
                                               const int32_t *matrix_or_coords,
                                               const ColourTransBlock* table,
                                               CoreWS& ws)
 {
     return transsprite_plot(reason, sprite, flags,
-                            sourceRect, gcol_action, matrix_or_coords,
+                            sourceRect, Sprite::TransformAction(gcolAction),
+                            matrix_or_coords,
                             table, ws);
 }

@@ -6,6 +6,17 @@
 struct OS { // struct for Norcroft, namespace for gcc
 public:
 
+enum GCOLAction {
+    GCOLAction_Source   = 0, // Dest = Source
+    GCOLAction_B        = 1, // Dest = Dest OR Source
+    GCOLAction_C        = 2, // Dest = Dest AND Source
+    GCOLAction_D        = 3, // Dest = Dest EOR Source
+    GCOLAction_NotDest  = 4, // Dest = NOT Dest
+    GCOLAction_Dest     = 5, // Dest = Dest
+    GCOLAction_G        = 6, // Dest = Dest AND NOT Source
+    GCOLAction_H        = 7  // Dest = Dest OR NOT Source
+};
+
 #include "OSExtra.h"
 
 typedef unsigned char Action;

@@ -13,11 +13,11 @@
 #include "Core/Intercept.h"
 #include "Core/Job.h"
 #include "Core/OS.h"
-#include "Core/Sprite.h"
 #include "Core/Workspace.h"
 
 #include "RLib/Geometry.h"
 #include "RLib/OS.h"
+#include "RLib/Constants/Sprite.h"
 
 #include <stddef.h>
 
@@ -122,7 +122,7 @@ static _kernel_oserror *transsprite_plot(uint32_t reason,
                                         const Sprite::Selector& sprite,
                                         uint32_t flags,
                                         const IntRect *sourceRect,
-                                        uint32_t gcol_action,
+                                        Sprite::TransformAction gcolAction,
                                         const int32_t *matrix_or_coords,
                                         const ColourTransBlock *table,
                                         CoreWS& ws)
@@ -142,7 +142,7 @@ static _kernel_oserror *transsprite_plot(uint32_t reason,
 
     bool is_mask = (reason & 0xffu) == SpriteReason_PlotMaskTransformed;
     bool is_parallelogram = (flags & 1u) != 0u;
-    uint32_t action = gcol_action & 0xFu;
+    bool useMask = !!(gcolAction & Sprite::PlotAction_UseMask);
     uint32_t log2bpc = 0;
 
     if (table == (const ColourTransBlock*)-1)
@@ -218,11 +218,13 @@ static _kernel_oserror *transsprite_plot(uint32_t reason,
         if (srcHeight < 0) srcHeight = -srcHeight;
 
         if (!is_mask) {
-            if ((err = sprite_checkR5bit4(sprite, gcol_action, palette)) != nullptr)
+            if ((err = sprite_checkR5bit4(sprite, gcolAction, palette)) != nullptr)
                 goto transsprite_cleanup;
+
             if (!spriteInfo.hasMask())
-                action &= 7u;
-            if ((action & 7u) != 0u) {
+                useMask = false;
+            
+            if ((gcolAction & Sprite::PlotAction_GCOLMask) != OS::GCOLAction_Source) {
                 err = output_grestore(*ps_job_ws, psWS);
                 gsave_active = false;
                 goto transsprite_cleanup;
@@ -243,13 +245,13 @@ static _kernel_oserror *transsprite_plot(uint32_t reason,
                         err = output_immstring("1 32 1 1 SS  32 SM\n", psWS);
                         if (!err) {
                             err = sprite_output32bpp(sprite, spriteInfo,
-                                                     srcWidth, srcHeight, action, *ps_job_ws, psWS);
+                                                     srcWidth, srcHeight, useMask, *ps_job_ws, psWS);
                         }
                     } else {
                         err = output_immstring("1 16 1 1 SS  16 SM\n", psWS);
                         if (!err) {
                             err = sprite_output16bpp(sprite, spriteInfo,
-                                                     srcWidth, srcHeight, action, *ps_job_ws, psWS);
+                                                     srcWidth, srcHeight, useMask, *ps_job_ws, psWS);
                         }
                     }
                     {
@@ -279,7 +281,7 @@ static _kernel_oserror *transsprite_plot(uint32_t reason,
             err = sprite_mask_commonoutput(sprite, spriteInfo, srcWidth, srcHeight, log2bpc, ws);
         } else {
             err = sprite_commonoutput(sprite, spriteInfo, srcWidth, srcHeight,
-                                      table, palette, action, log2bpc, ws);
+                                      table, palette, useMask, log2bpc, ws);
         }
         if (err)
             goto transsprite_cleanup;
@@ -300,11 +302,13 @@ static _kernel_oserror *transsprite_plot(uint32_t reason,
     if (srcHeight < 0) srcHeight = -srcHeight;
 
     if (!is_mask) {
-        if ((err = sprite_checkR5bit4(sprite, gcol_action, palette)) != nullptr)
+        if ((err = sprite_checkR5bit4(sprite, gcolAction, palette)) != nullptr)
             goto transsprite_cleanup;
+
         if (!spriteInfo.hasMask())
-            action &= 7u;
-        if ((action & 7u) != 0u) {
+            useMask = false;
+
+    if ((gcolAction & Sprite::PlotAction_GCOLMask) != OS::GCOLAction_Source) {
             err = output_grestore(*ps_job_ws, psWS);
             gsave_active = false;
             goto transsprite_cleanup;
@@ -323,10 +327,10 @@ static _kernel_oserror *transsprite_plot(uint32_t reason,
                     goto transsprite_cleanup;
                 if (log2bpp == 5u) {
                     err = sprite_output32bpp(sprite, spriteInfo,
-                                             srcWidth, srcHeight, action, *ps_job_ws, psWS);
+                                             srcWidth, srcHeight, useMask, *ps_job_ws, psWS);
                 } else {
                     err = sprite_output16bpp(sprite, spriteInfo,
-                                             srcWidth, srcHeight, action, *ps_job_ws, psWS);
+                                             srcWidth, srcHeight, useMask, *ps_job_ws, psWS);
                 }
                 {
                     _kernel_oserror *grestore_err = output_grestore(*ps_job_ws, psWS);
@@ -356,7 +360,7 @@ static _kernel_oserror *transsprite_plot(uint32_t reason,
         err = sprite_mask_commonoutput(sprite, spriteInfo, srcWidth, srcHeight, log2bpc, ws);
     } else {
         err = sprite_commonoutput(sprite, spriteInfo, srcWidth, srcHeight,
-                                  table, palette, action, log2bpc, ws);
+                                  table, palette, useMask, log2bpc, ws);
     }
     if (err)
         goto transsprite_cleanup;
@@ -382,13 +386,13 @@ _kernel_oserror *sprite_plotmasktransformed(uint32_t reason,
                                             const Sprite::Selector& sprite,
                                            uint32_t flags,
                                            const int32_t *source_rect,
-                                           uint32_t gcol_action,
+                                           uint32_t gcolAction,
                                            const int32_t *matrix_or_coords,
                                            const ColourTransBlock *trans_table,
                                            CoreWS& ws)
 {
     return transsprite_plot(reason, sprite, flags,
-                            (const IntRect *)source_rect, gcol_action, matrix_or_coords,
+                            (const IntRect *)source_rect, gcolAction, matrix_or_coords,
                             trans_table, ws);
 }
 
@@ -396,12 +400,12 @@ _kernel_oserror *sprite_plotspritetransformed(uint32_t reason,
                                               const Sprite::Selector& sprite,
                                              uint32_t flags,
                                              const int32_t *source_rect,
-                                             uint32_t gcol_action,
+                                             uint32_t gcolAction,
                                              const int32_t *matrix_or_coords,
                                              const ColourTransBlock *trans_table,
                                              CoreWS& ws)
 {
     return transsprite_plot(reason, sprite, flags,
-                            (const IntRect *)source_rect, gcol_action, matrix_or_coords,
+                            (const IntRect *)source_rect, gcolAction, matrix_or_coords,
                             trans_table, ws);
 }

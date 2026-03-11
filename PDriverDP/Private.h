@@ -92,16 +92,6 @@ extern const uint32_t PDumperReason_AbortJob;
 
 extern const uint32_t UpCall_PDumperAction;
 
-#ifndef SpriteReason_SelectSprite
-extern const uint32_t SpriteReason_SelectSprite;
-#endif
-#ifndef SpriteReason_SwitchOutputToSprite
-extern const uint32_t SpriteReason_SwitchOutputToSprite;
-#endif
-#ifndef SpriteReason_RemoveLeftHandWastage
-extern const uint32_t SpriteReason_RemoveLeftHandWastage;
-#endif
-
 #ifndef passthrough_wrch
 extern const uint32_t passthrough_wrch;
 #endif

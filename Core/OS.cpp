@@ -4,7 +4,6 @@
 #include "swis.h"
 
 #include "Core/OS.h"
-#include "Core/Sprite.h"
 #include "RLib/MessageTrans.h"
 
 #ifndef JPEG_Info

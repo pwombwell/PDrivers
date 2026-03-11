@@ -101,7 +101,7 @@ _kernel_oserror *configure_init(CoreWS& ws)
         return err;
 
     /* Initialise the temporary sprite area. */
-    psWS->sprarea.header.initialiseCheekily(sizeof(psWS->sprarea));
+    psWS->sprarea.area.view().initialiseCheekily(sizeof(psWS->sprarea));
 
     return nullptr;
 }

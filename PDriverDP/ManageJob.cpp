@@ -12,10 +12,10 @@
 #include "Core/Job.h"
 #include "Core/MsgCode.h"
 #include "Core/OS.h"
-#include "Core/Sprite.h"
 #include "Core/Workspace.h"
 
 #include "RLib/Error.h"
+#include "RLib/Sprite.h"
 
 #if Medusa
 void sprite_clear32Ktable(void);
@@ -55,7 +55,7 @@ static _kernel_oserror *losebuffersprite(JobWS& jobWS,
 
     Sprite::Selector selector(myspriteop(&jobWS, name));
 
-    return OSSpriteOp::xdeleteSprite(selector);
+    return Sprite::xdeleteSprite(selector);
 }
 
 static _kernel_oserror *managejob_abortalt(JobWS& jobWS,

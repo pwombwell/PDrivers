@@ -30,7 +30,7 @@ public:
         struct {
             // The use of this temporary workspace during sprite plotting.
             Sprite::Header* spriteaddress;
-            OSSpriteOp::VDUContext oldspritestate;
+            Sprite::VDUContext oldspritestate;
             uint8_t sprpassthrough;
 #if PSSprRLEncode
             uint8_t sprstringlen;
@@ -50,7 +50,7 @@ public:
 
         struct {
             Sprite::Area* jpeg_buffer_sprite;
-            OSSpriteOp::VDUContext jpeg_buffersp_save;
+            Sprite::VDUContext jpeg_buffersp_save;
             uint32_t jpeg_trans_xdpi;
             uint32_t jpeg_trans_ydpi;
         } jpegPlotting;
@@ -86,7 +86,7 @@ public:
 
     /* Temporary sprite area. */
     struct {
-        Sprite::Area header;
+        Sprite::Area area;
 
 #if Medusa
         // Space for two unmasked sprites, each
