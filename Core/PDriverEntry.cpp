@@ -47,10 +47,10 @@ enum PDriverHandlerNumber {
     PDriverHandler_MiscOpForDriver = 27
 };
 
-enum PDriverMiscOpReason {
-    PDriverMiscOpReason_AddFont = 0,
-    PDriverMiscOpReason_RemoveFonts = 1,
-    PDriverMiscOpReason_EnumerateFonts = 2
+enum PDriverMiscOp {
+    PDriverMiscOp_AddFont       = 0,
+    PDriverMiscOp_RemoveFonts   = 1,
+    PDriverMiscOp_ListFonts     = 2
 };
 
 static CoreWS& coreWs(void* pw)
@@ -1140,15 +1140,15 @@ _kernel_oserror* PDriver_MiscOp_Handler(int, _kernel_swi_regs* regs, void* pw)
     _kernel_oserror *err;
 
     switch (reason) {
-    case PDriverMiscOpReason_AddFont:
+    case PDriverMiscOp_AddFont:
         err = miscop_addfont(*regs, ws);
         break;
 
-    case PDriverMiscOpReason_RemoveFonts:
+    case PDriverMiscOp_RemoveFonts:
         err = miscop_removefonts(ws);
         break;
 
-    case PDriverMiscOpReason_EnumerateFonts:
+    case PDriverMiscOp_ListFonts:
         err = miscop_enumfonts(*regs, ws);
         break;
 

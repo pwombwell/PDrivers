@@ -60,31 +60,6 @@ struct PDriverInfo {
     void*       printer;
 };
 
-#if 0
-PDriverSet_PS_UseCtrlD          * 1 :SHL: 0     ; Tell PS driver to send a control D
-PDriverSet_PS_Verbose           * 1 :SHL: 1     ; Tell PS driver to send font prologue from a file
-
-PDriverSet_PS_PreviewShift      * 24            ; Left shift required on preview resolution
-PDriverSet_PS_PreviewMask       * &FF000000     ; Mask to get the preview resolution in or out of the Set word
-
-PDriverMiscOp_PS_Font           * 1             ; These are types of PostScript resource
-PDriverMiscOp_PS_File           * 2             ; as seen in DSC 3.00.
-PDriverMiscOp_PS_ProcSet        * 3
-PDriverMiscOp_PS_Pattern        * 4
-PDriverMiscOp_PS_Form           * 5
-PDriverMiscOp_PS_Encoding       * 6
-
-; The following are NOT official PostScript resource types
-PDriverMiscOp_PS_DF		* 40		; DF is for the DocumentFonts list
-PDriverMiscOp_PS_DSF		* 41		; DSF is for the DocumentSuppliedFonts
-#endif
-
-#if 0
-PDriverMiscOp_AddFont           * 0
-PDriverMiscOp_RemoveFonts       * 1
-PDriverMiscOp_ListFonts         * 2
-#endif
-
 // Represents the PDriver_PageSize registers.
 struct PDriverPageSize {
     uint32_t width;

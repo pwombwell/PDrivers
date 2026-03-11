@@ -7,6 +7,7 @@
 #include "PDriverPDF.h"
 #include "Private.h"
 
+#include "Common/PrinterFontName.h"
 #include "Core/Colour.h"
 #include "Core/Constants.h"
 #include "Core/Job.h"
@@ -20,44 +21,13 @@
 /* Keep legacy PS logic excluded while PDF-native text path is enabled. */
 #define PDF_FONT_STUB 1
 
-extern const uint32_t PDriverMiscOp_PS_Font;
-extern const uint32_t PDriverMiscOp_PS_DF;
-
 /* Transitional overloads while migrating backend entry points to workspace-last. */
 _kernel_oserror *font_restorecolours(int32_t handle, CoreWS& ws);
 
 
-static const char defaultfont[] = "Courier";
-static const char NullString[] = "XXXX";
-
 #if BeingDeveloped
 static const char forcekerns_name[] = "PDriver$PSForceKerning";
 #endif
-
-static int font_name_ieq(const char *a, const char *b) {
-    if (a == nullptr || b == nullptr) {
-        return 0;
-    }
-    while (*a != '\0' && *b != '\0') {
-        uint8_t ca = (uint8_t)*a++;
-        uint8_t cb = (uint8_t)*b++;
-        if (ca >= 'A' && ca <= 'Z') {
-            ca = (uint8_t)(ca + ('a' - 'A'));
-        }
-        if (cb >= 'A' && cb <= 'Z') {
-            cb = (uint8_t)(cb + ('a' - 'A'));
-        }
-        if (ca != cb) {
-            return 0;
-        }
-    }
-    return (*a == '\0' && *b == '\0');
-}
-
-static int font_is_symbolic(const char *name) {
-    return font_name_ieq(name, "Symbol") ||
-           font_name_ieq(name, "ZapfDingbats");
-}
 
 static _kernel_oserror *font_output_realspace(int32_t numerator,
                                              int32_t denominator,
@@ -102,146 +72,6 @@ static _kernel_oserror *font_output_text_matrix(const Draw::Matrix& matrix,
     return output_immstring("Tm\n", psWS);
 }
 
-static const char *font_trim_name(const char *name, char *buffer, size_t size) {
-    if (name == nullptr || size == 0) {
-        return defaultfont;
-    }
-
-    size_t out = 0;
-    if (*name == '/') {
-        name++;
-    }
-    while ((unsigned char)*name >= 32 && *name != '\\' && out + 1 < size) {
-        char ch = *name++;
-        if (ch == '*') {
-            continue;
-        }
-        buffer[out++] = ch;
-    }
-    buffer[out] = '\0';
-    if (out == 0) {
-        return defaultfont;
-    }
-    return buffer;
-}
-
-static int font_name_contains_ieq(const char *haystack, const char *needle) {
-    if (haystack == nullptr || needle == nullptr || *needle == '\0') {
-        return 0;
-    }
-
-    for (const char *h = haystack; *h != '\0'; ++h) {
-        const char *p = h;
-        const char *q = needle;
-        while (*p != '\0' && *q != '\0') {
-            uint8_t cp = (uint8_t)*p++;
-            uint8_t cq = (uint8_t)*q++;
-            if (cp >= 'A' && cp <= 'Z') {
-                cp = (uint8_t)(cp + ('a' - 'A'));
-            }
-            if (cq >= 'A' && cq <= 'Z') {
-                cq = (uint8_t)(cq + ('a' - 'A'));
-            }
-            if (cp != cq) {
-                break;
-            }
-        }
-        if (*q == '\0') {
-            return 1;
-        }
-    }
-    return 0;
-}
-
-static int font_name_starts_ieq(const char *name, const char *prefix) {
-    if (name == nullptr || prefix == nullptr) {
-        return 0;
-    }
-    while (*prefix != '\0') {
-        uint8_t cn = (uint8_t)*name++;
-        uint8_t cp = (uint8_t)*prefix++;
-        if (cn >= 'A' && cn <= 'Z') {
-            cn = (uint8_t)(cn + ('a' - 'A'));
-        }
-        if (cp >= 'A' && cp <= 'Z') {
-            cp = (uint8_t)(cp + ('a' - 'A'));
-        }
-        if (cn != cp) {
-            return 0;
-        }
-    }
-    return 1;
-}
-
-static const char *font_map_to_pdf_base14(const char *name,
-                                          uint32_t *symbolic_out) {
-    /* Fallback when we don't have an embedded Type1 for this font. */
-    int bold = font_name_contains_ieq(name, "bold") ||
-               font_name_contains_ieq(name, "demi");
-    int italic = font_name_contains_ieq(name, "italic") ||
-                 font_name_contains_ieq(name, "oblique") ||
-                 font_name_contains_ieq(name, "slanted");
-
-    if (font_name_starts_ieq(name, "Trinity") ||
-        font_name_starts_ieq(name, "Times")) {
-        if (bold && italic) {
-            return "Times-BoldItalic";
-        }
-        if (bold) {
-            return "Times-Bold";
-        }
-        if (italic) {
-            return "Times-Italic";
-        }
-        return "Times-Roman";
-    }
-
-    if (font_name_starts_ieq(name, "Homerton") ||
-        font_name_starts_ieq(name, "Helvetica")) {
-        if (bold && italic) {
-            return "Helvetica-BoldOblique";
-        }
-        if (bold) {
-            return "Helvetica-Bold";
-        }
-        if (italic) {
-            return "Helvetica-Oblique";
-        }
-        return "Helvetica";
-    }
-
-    if (font_name_starts_ieq(name, "Corpus") ||
-        font_name_starts_ieq(name, "Courier")) {
-        if (bold && italic) {
-            return "Courier-BoldOblique";
-        }
-        if (bold) {
-            return "Courier-Bold";
-        }
-        if (italic) {
-            return "Courier-Oblique";
-        }
-        return "Courier";
-    }
-
-    if (font_name_starts_ieq(name, "Selwyn") ||
-        font_name_starts_ieq(name, "ZapfDingbats")) {
-        if (symbolic_out) {
-            *symbolic_out = 1u;
-        }
-        return "ZapfDingbats";
-    }
-
-    if (font_name_starts_ieq(name, "Sidney") ||
-        font_name_starts_ieq(name, "Symbol")) {
-        if (symbolic_out) {
-            *symbolic_out = 1u;
-        }
-        return "Symbol";
-    }
-
-    return name;
-}
 
 static const char *font_makepsfont_resolve_name(const char *name,
                                                 uint32_t paint_flags,
@@ -328,6 +158,22 @@ static _kernel_oserror *font_output_pdf_charliteral(uint8_t ch,
     }
 
     return output_character(')', psWS);
+}
+
+static PrinterFontResolution font_resolve_printer_name(FontHandle fontHandle,
+                                                       JobWS& jobWS,
+                                                       PDriverWS& psWS)
+{
+    FontBlockEnumerationRecord* enumRecord =
+        (FontBlockEnumerationRecord*)psWS.globaltempws.fontPlotting.enumeration_buf;
+
+    return PrinterFontName::resolveForHandle(fontHandle,
+                                             psWS.expansionbuffer,
+                                             jobWS.jobverbose != 0,
+                                             jobWS.fontMapping(),
+                                             *enumRecord,
+                                             PDriverMiscOp_PS_Font,
+                                             PDriverMiscOp_PS_DF);
 }
 
 static uint32_t font_codeunit_bytes(uint32_t flags) {
@@ -782,7 +628,7 @@ _kernel_oserror *font_losefont(FontHandle font,
     }
 
     invalidate_fontstack(font, jobWS, psWS);
-    jobWS.fontmapping[font] = 0;
+    jobWS.clearMappedFont(font);
     return nullptr;
 #else
     CoreJobWS *core_job_ws = ws.currentws;
@@ -793,7 +639,7 @@ _kernel_oserror *font_losefont(FontHandle font,
     }
 
     invalidate_fontstack(font, jobWS, &psWS);
-    jobWS.fontmapping[font] = 0;
+    jobWS.clearMappedFont(font);
     return nullptr;
 #endif
 }
@@ -806,8 +652,8 @@ void font_fontslost(CoreWS& ws)
 
     for (int32_t idx = 255; idx >= 0; --idx) {
         invalidate_fontstack((FontHandle)idx, jobWS, psWS);
-        jobWS.fontmapping[idx] = 0;
     }
+    jobWS.clearMappedFonts();
 }
 
 /* The string initialisation routine. */
@@ -1079,64 +925,8 @@ _kernel_oserror *font_paintchunk(const uint8_t *chunk,
         return err;
     }
 
-    const char *font_name = (const char *)psWS.expansionbuffer;
-    const char *pdf_font_name = nullptr;
-
-    uint32_t mapped = jobWS.fontmapping[font_handle];
-    if (mapped != 0) {
-        pdf_font_name = (const char *)(uintptr_t)mapped;
-    } else if (jobWS.jobverbose != 0) {
-        const char* namePtr = FontString(font_name).locateName();
-        if (namePtr == nullptr) {
-            pdf_font_name = defaultfont;
-        } else {
-            pdf_font_name = namePtr;
-        }
-    } else {
-        const char *match = nullptr;
-        FontBlockEnumerationRecord* enumRecord =
-            (FontBlockEnumerationRecord*)psWS.globaltempws.fontPlotting.enumeration_buf;
-        uint32_t handle_state = 0;
-        uint32_t flags_state = 0;
-        int first = 1;
-
-        for (;;) {
-            if (!first && handle_state == 0) {
-                break;
-            }
-            first = 0;
-
-            uint32_t size = 12;
-            _kernel_oserror *scan_err = XPDriver_MiscOp(2, enumRecord,
-                                                        &size,
-                                                        &handle_state,
-                                                        &flags_state);
-            if (scan_err || size != 0) {
-                break;
-            }
-
-            uint32_t entry_flags = enumRecord->flags;
-            if (entry_flags != PDriverMiscOp_PS_Font) {
-                continue;
-            }
-
-            const char* local = (const char *)(uintptr_t)enumRecord->riscosName;
-            if (FontString(local).compareByNameEncodingMatrix(FontString(font_name)) != 0) {
-                continue;
-            }
-
-            match = (const char *)(uintptr_t)enumRecord->alienName;
-            break;
-        }
-
-        pdf_font_name = (match != nullptr) ? match : defaultfont;
-        jobWS.fontmapping[font_handle] = (uint32_t)(uintptr_t)pdf_font_name;
-
-        uint32_t r2 = (uint32_t)(uintptr_t)NullString;
-        uint32_t r3 = PDriverMiscOp_PS_DF;
-        uint32_t r4 = 0;
-        (void)XPDriver_MiscOp(0, (void *)pdf_font_name, &r2, &r3, &r4);
-    }
+    PrinterFontResolution resolution = font_resolve_printer_name(font_handle, jobWS, psWS);
+    const char *pdf_font_name = resolution.name();
 
     char name_buf[80];
     char makepsfont_name[128];
@@ -1144,9 +934,9 @@ _kernel_oserror *font_paintchunk(const uint8_t *chunk,
                                                               flags,
                                                               makepsfont_name,
                                                               (uint32_t)sizeof(makepsfont_name));
-    const char *pdf_base_name = font_trim_name(resolved_name, name_buf, sizeof(name_buf));
-    uint32_t symbolic = font_is_symbolic(pdf_base_name) ? 1u : 0u;
-    const char *mapped_name = font_map_to_pdf_base14(pdf_base_name, &symbolic);
+    const char *pdf_base_name = PrinterFontName::trimName(resolved_name, name_buf, sizeof(name_buf));
+    bool symbolic = PrinterFontName::isPdfSymbolic(pdf_base_name);
+    const char *mapped_name = PrinterFontName::mapToPdfBase14(pdf_base_name, &symbolic);
     PdfFontEncoding fontEncoding = symbolic ? PdfFontEncoding_BuiltIn
                                             : PdfFontEncoding_WinAnsi;
     PdfFontRecord* fontRecord = nullptr;
@@ -1400,87 +1190,24 @@ font_stub_cleanup:
             return err;
         }
 
-        const char *font_name = (const char *)psWS.expansionbuffer;
-        const char *ps_font_name = nullptr;
-
-        uint32_t mapped = jobWS.fontmapping[font_handle];
-        if (mapped != 0) {
-            ps_font_name = (const char *)(uintptr_t)mapped;
+        PrinterFontResolution resolution = font_resolve_printer_name(font_handle, jobWS, psWS);
+        const char *ps_font_name = resolution.name();
 #if PSDebugFont
+        if (resolution.fromCache()) {
             (void)output_immstring("% Font handle ", psWS);
             (void)output_numberspace((int32_t)font_handle, psWS);
             (void)output_immstring(" maps to ", psWS);
             (void)output_immstring(ps_font_name, psWS);
             (void)output_character('\n', psWS);
-#endif
-        } else if (jobWS.jobverbose != 0) {
-            const char* namePtr = FontString(font_name).locateName();
-            if (namePtr == nullptr) {
-                ps_font_name = defaultfont;
-            } else {
-                ps_font_name = namePtr;
-                char* mutableName = (char*)ps_font_name;
-                while (*mutableName != '\0' && *mutableName != '\\') {
-                    mutableName++;
-                }
-                *mutableName = '\0';
-            }
-        } else {
-            const char *match = nullptr;
-            FontBlockEnumerationRecord* enumRecord =
-                (FontBlockEnumerationRecord*)psWS.globaltempws.fontPlotting.enumeration_buf;
-            uint32_t handle_state = 0;
-            uint32_t flags_state = 0;
-            int first = 1;
-
-            for (;;) {
-                if (!first && handle_state == 0) {
-                    break;
-                }
-                first = 0;
-
-                uint32_t size = 12;
-                _kernel_oserror *scan_err = XPDriver_MiscOp(2, enumRecord,
-                                                            &size,
-                                                            &handle_state,
-                                                            &flags_state);
-                if (scan_err) {
-                    break;
-                }
-                if (size != 0) {
-                    break;
-                }
-
-                uint32_t entry_flags = enumRecord->flags;
-                if (entry_flags != PDriverMiscOp_PS_Font) {
-                    continue;
-                }
-
-                const char* local = (const char *)(uintptr_t)enumRecord->riscosName;
-                if (FontString(local).compareByNameEncodingMatrix(FontString(font_name)) != 0) {
-                    continue;
-                }
-
-                match = (const char *)(uintptr_t)enumRecord->alienName;
-                break;
-            }
-
-            ps_font_name = (match != nullptr) ? match : defaultfont;
-
-            jobWS.fontmapping[font_handle] = (uint32_t)(uintptr_t)ps_font_name;
-#if PSDebugFont
+        }
+        if (resolution.wasDeclared()) {
             (void)output_immstring("% Mapping font handle ", psWS);
             (void)output_numberspace((int32_t)font_handle, psWS);
             (void)output_immstring(" to ", psWS);
             (void)output_immstring(ps_font_name, psWS);
             (void)output_character('\n', psWS);
-#endif
-
-            uint32_t r2 = (uint32_t)(uintptr_t)NullString;
-            uint32_t r3 = PDriverMiscOp_PS_DF;
-            uint32_t r4 = 0;
-            (void)XPDriver_MiscOp(0, (void *)ps_font_name, &r2, &r3, &r4);
         }
+#endif
 
         err = output_character('/', psWS);
         if (err) {

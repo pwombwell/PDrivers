@@ -6,6 +6,9 @@
 class CoreWS;
 class ErrorView;
 
+DECLARE_INTERNAT_ERROR_BLOCK(Escape);
+DECLARE_INTERNAT_ERROR_BLOCK(HeapFail_Alloc);
+
 // List of error blocks that refer to the Messages file.
 DECLARE_INTERNAT_ERROR_BLOCK(PrintBadFeatures);
 DECLARE_INTERNAT_ERROR_BLOCK(PrintNoJobSelected);

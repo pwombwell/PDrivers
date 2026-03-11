@@ -133,7 +133,7 @@ static _kernel_oserror *transsprite_plot(uint32_t reason,
     PsDocument& document(ps_job_ws->document());
     _kernel_oserror *err = nullptr;
     bool gsave_active = false;
-    const Sprite::Palette palette;
+    Sprite::Palette palette;
     int32_t srcWidth = 0;
     int32_t srcHeight = 0;
 

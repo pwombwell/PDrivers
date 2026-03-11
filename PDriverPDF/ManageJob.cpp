@@ -13,9 +13,6 @@
 #include <stddef.h>
 #include <string.h>
 
-extern const uint32_t PDriverMiscOp_PS_DF;
-extern const uint32_t PDriverMiscOp_PS_DSF;
-
 static const char for_name[] = "PDriver$For";
 static const char address_name[] = "PDriver$Address";
 
@@ -195,7 +192,7 @@ _kernel_oserror *managejob_init(const char* title,
 #endif
 
     /* Zero the font mapping table. */
-    memset(jobWS.fontmapping, 0, sizeof(jobWS.fontmapping));
+    jobWS.clearMappedFonts();
 
     /* VDU5 character cache starts empty. */
     memset(jobWS.vducharsdefined, 0, sizeof(jobWS.vducharsdefined));

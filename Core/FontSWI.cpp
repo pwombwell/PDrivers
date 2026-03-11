@@ -3,6 +3,7 @@
 #include "Core/Constants.h"
 #include "Core/Device.h"
 #include "Core/Error.h"
+#include "Core/FontPaint.h"
 #include "Core/FontPaintStream.h"
 #include "Core/Job.h"
 #include "Core/MsgCode.h"
@@ -23,22 +24,6 @@ enum {
     FontReason_Paint = 0x06u,
     FontReason_SetFontColours = 0x12u,
     FontReason_SetPalette = 0x13u
-};
-
-enum FontPaintControlCode {
-    FontPaintControl_End = 0,
-    FontPaintControl_HorizontalMove = 9,
-    FontPaintControl_LineFeed = 10,
-    FontPaintControl_VerticalMove = 11,
-    FontPaintControl_CarriageReturn = 13,
-    FontPaintControl_OneColour = 17,
-    FontPaintControl_AllColours = 18,
-    FontPaintControl_AbsoluteColours = 19,
-    FontPaintControl_Comment = 21,
-    FontPaintControl_Underline = 25,
-    FontPaintControl_SetFont = 26,
-    FontPaintControl_Matrix4 = 27,
-    FontPaintControl_Matrix6 = 28
 };
 
 static const uint32_t kFontReadDefnFull = 0x4C4C5546u; /* "FULL" */
@@ -84,12 +69,6 @@ private:
     FontHandle m_font;
     bool       m_isUtf8;
     bool       m_valid;
-};
-
-// Structure representing r5 on entry to Font_Paint.
-struct FontPaintCoords {
-    FontPaintAdjustments    m_adjustments;
-    IntRect                 m_ruboutBox;
 };
 
 static _kernel_oserror* fontswi_paint(FontHandle font,
@@ -451,9 +430,7 @@ static _kernel_oserror *fontswi_paint_nextposition(CoreWS& ws,
         return err;
     }
 
-    int32_t paint_x = fontPaint.m_paintPosition.x();
-    int32_t paint_y = fontPaint.m_paintPosition.y();
-    fontPaint.m_paintEndPosition.set(paint_x + scan_x, paint_y + scan_y);
+    fontPaint.setPaintEndOffset(scan_x, scan_y);
     return nullptr;
 }
 
@@ -465,13 +442,7 @@ static _kernel_oserror* fontswi_paint_printable(CoreWS& ws,
     FontPaintState& fontPaint = ws.fontPaint();
     const uint8_t* start = stream.current();
 
-    /* Update flags based on identity matrix. */
-    uint32_t flags = fontPaint.m_initialFlags;
-    if (fontPaint.m_matrix.isIdentity()) {
-        fontPaint.m_flags = flags;
-    } else {
-        fontPaint.m_flags = flags | FontPaintFlag_Matrix;
-    }
+    fontPaint.setCurrentFlagsFromMatrix();
 
     uint32_t length = stream.printableLength(isUtf8);
     _kernel_oserror* err = nullptr;
@@ -482,15 +453,7 @@ static _kernel_oserror* fontswi_paint_printable(CoreWS& ws,
     }
 
     uint32_t initflags = fontPaint.m_initialFlags;
-    if ((initflags & FontPaintFlag_Rubout) != 0u) {
-        int32_t rubout_end = fontPaint.m_ruboutBox.x1;
-        int32_t paint_end = fontPaint.m_paintEndPosition.x();
-        if (rubout_end > paint_end) {
-            rubout_end = paint_end;
-            initflags &= ~FontPaintFlag_Rubout;
-        }
-        fontPaint.m_ruboutEnd = rubout_end;
-    }
+    fontPaint.clipRuboutEndToPaintEnd(initflags);
 
     int32_t paint_x = fontPaint.m_paintPosition.x();
     int32_t paint_y = fontPaint.m_paintPosition.y();
@@ -501,9 +464,7 @@ static _kernel_oserror* fontswi_paint_printable(CoreWS& ws,
         return err;
     }
 
-    fontPaint.m_initialFlags = initflags;
-    fontPaint.m_paintPosition = fontPaint.m_paintEndPosition;
-    fontPaint.m_ruboutStart = fontPaint.m_ruboutEnd;
+    fontPaint.finishPrintableChunk(initflags);
 
     stream.advance(length);
     return nullptr;
@@ -521,10 +482,10 @@ static _kernel_oserror* fontswi_paint_nocoordsblock(FontPaintState& fontPaint,
     // in the block in 1/72000" format.
     _kernel_oserror* err;
 
-    fontPaint.m_adjustments.clear();
+    fontPaint.clearAdjustments();
 
     if (!(flags & FontPaintFlag_Justify)) {
-        fontPaint.m_adjustments.m_spaceAddX = 0;
+        fontPaint.setSpaceAdjustment(0);
     } else {
         // Get the justification final point
         int32_t justifyX = jobWS.oldpoint[0];
@@ -547,7 +508,7 @@ static _kernel_oserror* fontswi_paint_nocoordsblock(FontPaintState& fontPaint,
                 spaceAdd = -spaceAdd;
         }
 
-        fontPaint.m_adjustments.m_spaceAddX = spaceAdd;
+        fontPaint.setSpaceAdjustment(spaceAdd);
     }
 
     if (!!(flags & FontPaintFlag_Rubout)) {
@@ -561,10 +522,10 @@ static _kernel_oserror* fontswi_paint_nocoordsblock(FontPaintState& fontPaint,
         if ((err = XFont_Converttopoints(&rubout_bottom_x, &rubout_bottom_y)) != nullptr)
             return err;
 
-        fontPaint.m_ruboutBox.set(rubout_bottom_x,
-                                  rubout_bottom_y,
-                                  rubout_top_x,
-                                  rubout_top_y);
+        fontPaint.setRuboutBox(rubout_bottom_x,
+                               rubout_bottom_y,
+                               rubout_top_x,
+                               rubout_top_y);
     }
 
     return nullptr;
@@ -597,8 +558,6 @@ static _kernel_oserror* fontswi_paint(FontHandle font,
     int32_t user_off_y = 0;
     FontHandle font_handle = 0;
     uint32_t initflags = 0;
-
-    fontPaint.m_initialFont = font;
 
     err = enableescapes(ws);
     if (!err)
@@ -633,27 +592,25 @@ static _kernel_oserror* fontswi_paint(FontHandle font,
     if (err) {
         goto fontswi_paint_cleanup;
     }
-    fontPaint.m_maxHorizontalOffset = scan_x;
-    fontPaint.m_maxVerticalOffset = scan_y;
-    fontPaint.m_spaceCount = (int32_t)split_count;
+    fontPaint.setScanResults(scan_x, scan_y, split_count);
 
     if ((flags & FontPaintFlag_CoordsBlk) != 0u) {
         // A coordinate block has been specified, we must copy the relevant areas of
         // this away into our own workspace assuming that all values are in millipoints
         // as 1/256 of an OS unit sequences are not currently supported by the Font Manager.
-        fontPaint.m_adjustments = coordBlock->m_adjustments;
+        fontPaint.setAdjustments(coordBlock->m_adjustments);
 
         if ((flags & FontPaintFlag_Rubout) != 0u)
-            fontPaint.m_ruboutBox = coordBlock->m_ruboutBox;
+            fontPaint.setRuboutBox(coordBlock->m_ruboutBox);
     } else {
         if ((err = fontswi_paint_nocoordsblock(fontPaint, flags, x, *jobWS)) != nullptr)
             goto fontswi_paint_cleanup;
     }
 
     if ((flags & FontPaintFlag_Matrix) == 0u || matrix == nullptr) {
-        fontPaint.m_initialMatrix.setIdentity();
+        fontPaint.setInitialMatrix(nullptr);
     } else {
-        fontPaint.m_initialMatrix = Draw::Matrix::fromRaw6(matrix);
+        fontPaint.setInitialMatrix(matrix);
     }
 
     if ((flags & FontPaintFlag_Length) != 0u) {
@@ -684,12 +641,8 @@ static _kernel_oserror* fontswi_paint(FontHandle font,
     x -= user_off_x;
     y -= user_off_y;
 
-    fontPaint.m_initialFont = font_handle;
-    fontPaint.m_stringAddress = string;
-    fontPaint.m_initialFlags = initflags;
-    fontPaint.m_startPosition.set(x, y);
-
-    fontPaint.m_ruboutBox.offsetBy(-user_off_x, -user_off_y);
+    fontPaint.setInitialState(font_handle, string, initflags, x, y);
+    fontPaint.offsetRuboutBox(-user_off_x, -user_off_y);
 
     err = font_savecolours(ws);
     if (!err) {
@@ -700,20 +653,12 @@ static _kernel_oserror* fontswi_paint(FontHandle font,
         if (!err) {
             FontEncodingCache encodingCache;
             for (uint32_t pass = passes; pass > 0; --pass) {
-                fontPaint.m_font = fontPaint.m_initialFont;
-                fontPaint.m_matrix = fontPaint.m_initialMatrix;
+                fontPaint.beginPass();
 
                 err = font_passstart(pass, ws);
                 if (err) {
                     break;
                 }
-
-                fontPaint.m_underlinePosition = 0;
-                fontPaint.m_underlineThickness = 0;
-
-                fontPaint.m_paintPosition = fontPaint.m_startPosition;
-
-                fontPaint.m_ruboutStart = fontPaint.m_ruboutBox.x0;
                 FontPaintStream stream(string, fontPaint.m_initialFlags, string_end);
                 while (!stream.atEnd()) {
                     FontPaintStream next(stream);
@@ -752,9 +697,9 @@ static _kernel_oserror* fontswi_paint(FontHandle font,
                         int32_t delta = stream.readDelta();
 
                         if (c == FontPaintControl_VerticalMove) {
-                            fontPaint.m_paintPosition.offsetBy(0, delta);
+                            fontPaint.applyMovement(0, delta);
                         } else {
-                            fontPaint.m_paintPosition.offsetBy(delta, 0);
+                            fontPaint.applyMovement(delta, 0);
                         }
                         break;
                     }
@@ -770,12 +715,11 @@ static _kernel_oserror* fontswi_paint(FontHandle font,
                         int32_t fg = -1;
                         int32_t offset = -1;
 #endif
-                        if (colour < 128u) {
+                        if (colour < 128)
                             fg = (int32_t)(colour & 0xFu);
-                        } else {
+                        else
                             bg = (int32_t)(colour & 0xFu);
-                        }
-
+                        
                         if ((err = fontswi_setcolours(bg, fg, offset, ws)) != nullptr)
                             break;
 
@@ -830,20 +774,19 @@ static _kernel_oserror* fontswi_paint(FontHandle font,
                     case FontPaintControl_Underline: {
                         int32_t pos = stream.readSigned();
                         int32_t thick = stream.readUnsigned();
-                        fontPaint.m_underlinePosition = pos;
-                        fontPaint.m_underlineThickness = thick;
+                        fontPaint.setUnderline(pos, thick);
                         break;
                     }
 
                     case FontPaintControl_SetFont: {
                         uint32_t newFont = stream.readUnsigned();
-                        fontPaint.m_font = newFont;
+                        fontPaint.setCurrentFont(newFont);
                         break;
                     }
 
                     case FontPaintControl_Matrix4:
                     case FontPaintControl_Matrix6:
-                        fontPaint.m_matrix = stream.readMatrix(c == FontPaintControl_Matrix6);
+                        fontPaint.setCurrentMatrix(stream.readMatrix(c == FontPaintControl_Matrix6));
                         break;
 
                     default:

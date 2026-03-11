@@ -15,9 +15,6 @@
 #include <stddef.h>
 #include <string.h>
 
-extern const uint32_t PDriverMiscOp_PS_DF;
-extern const uint32_t PDriverMiscOp_PS_DSF;
-
 extern const char epilogue_filename[];
 
 static bool varExists(const char *name) {
@@ -64,25 +61,20 @@ static void managejob_allocate_inittable(uint32_t *pixelvalues) {
     }
 }
 
-static _kernel_oserror *managejob_outputfontcomment(uint32_t supplied,
-                                                   PDriverWS& psWS)
+enum FontSupplied { FontSupplied_yes, FontSupplied_no };
+static _kernel_oserror* managejob_outputfontcomment(FontSupplied supplied,
+                                                    PDriverWS& psWS)
 {
     _kernel_oserror *err;
 
-    err = output_immstring("%%Document", psWS);
-    if (err) {
+    if ((err = output_immstring("%%Document", psWS)) != nullptr)
         return err;
-    }
-    if (supplied != 0) {
-        err = output_immstring("Supplied", psWS);
-        if (err) {
+    if (supplied == FontSupplied_yes) {
+        if ((err = output_immstring("Supplied", psWS)) != nullptr)
             return err;
-        }
     }
-    err = output_immstring("Fonts: ", psWS);
-    if (err) {
+    if ((err = output_immstring("Fonts: ", psWS)) != nullptr)
         return err;
-    }
 
     FontBlockEnumerationRecord* enumRecord =
         (FontBlockEnumerationRecord*)psWS.globaltempws.fontPlotting.enumeration_buf;
@@ -114,21 +106,15 @@ static _kernel_oserror *managejob_outputfontcomment(uint32_t supplied,
         }
 
         if (line != 0) {
-            err = output_immstring("%%+ ", psWS);
-            if (err) {
+            if ((err = output_immstring("%%+ ", psWS)) != nullptr)
                 break;
-            }
         }
         line++;
 
-        err = output_string(name, 32, 126, psWS);
-        if (err) {
+        if ((err = output_string(name, 32, 126, psWS)) != nullptr)
             break;
-        }
-        err = output_character('\n', psWS);
-        if (err) {
+        if ((err = output_character('\n', psWS)) != nullptr)
             break;
-        }
     }
 
     if (err) {
@@ -206,131 +192,77 @@ _kernel_oserror *managejob_init(const char *title,
     ps_job_ws->sharedOutput().reset();
 
     /* Output print job header comments. */
-    err = (output_immstring)("%!PS-Adobe-2.0", psWS);
-    if (err) {
+    if ((err = (output_immstring)("%!PS-Adobe-2.0", psWS)) != nullptr)
         return err;
-    }
     if (coreJobWS.illustrationjob != 0) {
-        err = output_immstring(" EPSF-1.2", psWS);
-        if (err) {
+        if ((err = output_immstring(" EPSF-1.2", psWS)) != nullptr)
             return err;
-        }
     }
-    err = output_character('\n', psWS);
-    if (err) {
+    if ((err = output_character('\n', psWS)) != nullptr)
         return err;
-    }
 
-    err = output_immstring("%%Creator: RISC OS PDriverPS $Module_FullVersion", psWS);
-    if (err) {
+    if ((err = output_immstring("%%Creator: RISC OS PDriverPS $Module_FullVersion", psWS)) != nullptr)
         return err;
-    }
-    err = output_character('\n', psWS);
-    if (err) {
+    if ((err = output_character('\n', psWS)) != nullptr)
         return err;
-    }
 
-    err = output_immstring("%%CreationDate: ", psWS);
-    if (err) {
+    if ((err = output_immstring("%%CreationDate: ", psWS)) != nullptr)
         return err;
-    }
-    err = output_variable("Sys$Time", psWS);
-    if (err) {
+    if ((err = output_variable("Sys$Time", psWS)) != nullptr)
         return err;
-    }
-    err = output_immstring(" ", psWS);
-    if (err) {
+    if ((err = output_immstring(" ", psWS)) != nullptr)
         return err;
-    }
-    err = output_variable("Sys$Date", psWS);
-    if (err) {
+    if ((err = output_variable("Sys$Date", psWS)) != nullptr)
         return err;
-    }
-    err = output_immstring(" ", psWS);
-    if (err) {
+    if ((err = output_immstring(" ", psWS)) != nullptr)
         return err;
-    }
-    err = output_variable("Sys$Year", psWS);
-    if (err) {
+    if ((err = output_variable("Sys$Year", psWS)) != nullptr)
         return err;
-    }
-    err = output_character('\n', psWS);
-    if (err) {
+    if ((err = output_character('\n', psWS)) != nullptr)
         return err;
-    }
 
     /* Next the title string pointed to by R1, if it exists. */
     if (title != nullptr) {
-        err = output_immstring("%%Title: ", psWS);
-        if (err) {
+        if ((err = output_immstring("%%Title: ", psWS)) != nullptr)
             return err;
-        }
-        err = output_string(title, 32, 126, psWS);
-        if (err) {
+        if ((err = output_string(title, 32, 126, psWS)) != nullptr)
             return err;
-        }
-        err = output_character('\n', psWS);
-        if (err) {
+        if ((err = output_character('\n', psWS)) != nullptr)
             return err;
-        }
     }
 
     /* Now the intended recipient in PDriver$For, if it exists. */
     if (varExists("PDriver$For")) {
-        err = output_gstring("%%For: <PDriver$For>", psWS);
-        if (err) {
+        if ((err = output_gstring("%%For: <PDriver$For>", psWS)) != nullptr)
             return err;
-        }
-        err = output_character('\n', psWS);
-        if (err) {
+        if ((err = output_character('\n', psWS)) != nullptr)
             return err;
-        }
     }
 
     /* And the intended address/routing in PDriver$Address, if that exists. */
     if (varExists("PDriver$Address")) {
-        err = output_gstring("%%Routing: <PDriver$Address>", psWS);
-        if (err) {
+        if ((err = output_gstring("%%Routing: <PDriver$Address>", psWS)) != nullptr)
             return err;
-        }
-        err = output_character('\n', psWS);
-        if (err) {
+        if ((err = output_character('\n', psWS)) != nullptr)
             return err;
-        }
     }
 
-    err = output_immstring("%%Pages: (atend)", psWS);
-    if (err) {
+    if ((err = output_immstring("%%Pages: (atend)", psWS)) != nullptr)
         return err;
-    }
-    err = output_character('\n', psWS);
-    if (err) {
+    if ((err = output_character('\n', psWS)) != nullptr)
         return err;
-    }
-    err = output_immstring("%%BoundingBox: (atend)", psWS);
-    if (err) {
+    if ((err = output_immstring("%%BoundingBox: (atend)", psWS)) != nullptr)
         return err;
-    }
-    err = output_character('\n', psWS);
-    if (err) {
+    if ((err = output_character('\n', psWS)) != nullptr)
         return err;
-    }
-    err = output_immstring("%%DocumentFonts: (atend)", psWS);
-    if (err) {
+    if ((err = output_immstring("%%DocumentFonts: (atend)", psWS)) != nullptr)
         return err;
-    }
-    err = output_character('\n', psWS);
-    if (err) {
+    if ((err = output_character('\n', psWS)) != nullptr)
         return err;
-    }
-    err = output_immstring("%%DocumentSuppliedFonts: (atend)", psWS);
-    if (err) {
+    if ((err = output_immstring("%%DocumentSuppliedFonts: (atend)", psWS)) != nullptr)
         return err;
-    }
-    err = output_character('\n', psWS);
-    if (err) {
+    if ((err = output_character('\n', psWS)) != nullptr)
         return err;
-    }
 
     return nullptr;
 }
@@ -354,28 +286,18 @@ _kernel_oserror *managejob_finalise(CoreJobWS *job_ws,
 #endif
 
     /* Start the trailer section. */
-    err = (output_immstring)("%%Trailer", psWS);
-    if (err) {
+    if ((err = (output_immstring)("%%Trailer", psWS)) != nullptr)
         return err;
-    }
-    err = (output_character)('\n', psWS);
-    if (err) {
+    if ((err = (output_character)('\n', psWS)) != nullptr)
         return err;
-    }
 
     /* Give the number of pages produced. */
-    err = (output_immstring)("%%Pages: ", psWS);
-    if (err) {
+    if ((err = (output_immstring)("%%Pages: ", psWS)) != nullptr)
         return err;
-    }
-    err = (output_number)((int32_t)job_ws->numberofpages, psWS);
-    if (err) {
+    if ((err = (output_number)((int32_t)job_ws->numberofpages, psWS)) != nullptr)
         return err;
-    }
-    err = (output_character)('\n', psWS);
-    if (err) {
+    if ((err = (output_character)('\n', psWS)) != nullptr)
         return err;
-    }
 
     /* Give the resulting bounding box (or null if nothing printed). */
     int32_t left;
@@ -384,37 +306,23 @@ _kernel_oserror *managejob_finalise(CoreJobWS *job_ws,
     int32_t top;
     document.boundingBoxOrEmpty(left, bottom, right, top);
 
-    err = output_immstring("%%BoundingBox: ", psWS);
-    if (err) {
+    if ((err = output_immstring("%%BoundingBox: ", psWS)) != nullptr)
         return err;
-    }
-    err = output_coordpair(left, bottom, psWS);
-    if (err) {
+    if ((err = output_coordpair(left, bottom, psWS)) != nullptr)
         return err;
-    }
-    err = output_numberspace(right, psWS);
-    if (err) {
+    if ((err = output_numberspace(right, psWS)) != nullptr)
         return err;
-    }
-    err = output_number(top, psWS);
-    if (err) {
+    if ((err = output_number(top, psWS)) != nullptr)
         return err;
-    }
-    err = output_character('\n', psWS);
-    if (err) {
+    if ((err = output_character('\n', psWS)) != nullptr)
         return err;
-    }
 
     /* Output the DocumentFonts stuff (if not verbose). */
     if (document.fonts().hasDeclaredFontEntries()) {
-        err = managejob_outputfontcomment(0, psWS);
-        if (err) {
+        if ((err = managejob_outputfontcomment(FontSupplied_no, psWS)) != nullptr)
             return err;
-        }
-        err = managejob_outputfontcomment(1, psWS);
-        if (err) {
+        if ((err = managejob_outputfontcomment(FontSupplied_yes, psWS)) != nullptr)
             return err;
-        }
     }
 
     /* Output the Epilogue file (if present) - ignore errors. */

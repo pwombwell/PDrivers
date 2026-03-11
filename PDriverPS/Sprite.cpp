@@ -1886,7 +1886,8 @@ _kernel_oserror *sprite_put(const Sprite::Selector& sprite,
     _kernel_oserror *err;
     uint32_t action = 0;
     const int32_t *scale_factors = nullptr;
-    const Sprite::Palette palette;
+
+    Sprite::Palette palette;
     Sprite::Info spriteInfo;
 
     uint32_t log2bpc = 0;

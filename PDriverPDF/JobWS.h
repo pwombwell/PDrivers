@@ -8,6 +8,7 @@
 #include "Common/Ascii85.h"
 #include "Common/FontColours.h"
 #include "Common/Font.h"
+#include "Common/PrinterFontName.h"
 #include "Core/Job.h"
 #include "PDriverPDF/PdfDocument.h"
 
@@ -35,6 +36,13 @@ public:
 
     FontColourContext& fontColours() { return m_fontColours; }
     const FontColourContext& fontColours() const { return m_fontColours; }
+
+    PrinterFontMapping& fontMapping() { return m_fontMapping; }
+    const PrinterFontMapping& fontMapping() const { return m_fontMapping; }
+    const char* mappedFont(FontHandle handle) const { return m_fontMapping.lookup(handle); }
+    void setMappedFont(FontHandle handle, const char* psFontName) { m_fontMapping.remember(handle, psFontName); }
+    void clearMappedFont(FontHandle handle) { m_fontMapping.forget(handle); }
+    void clearMappedFonts() { m_fontMapping.clear(); }
 
 public:
     UserRectangle *currentrect;
@@ -82,13 +90,11 @@ public:
     int32_t sourceclip_x;
     int32_t sourceclip_y;
 
-    /* Font handle -> PostScript name mapping. */
-    uint32_t fontmapping[256];
-
     /* ---- PDF output state ---- */
     PdfDocument m_pdfDocument;
 
 private:
+    PrinterFontMapping   m_fontMapping;
     FontColourContext   m_fontColours;
     SharedOutputBuffer& m_sharedOutput;
 };

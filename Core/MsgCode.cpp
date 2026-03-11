@@ -7,6 +7,9 @@
 #include "RLib/Error.h"
 #include "RLib/MessageTrans.h"
 
+MAKE_INTERNAT_ERROR_BLOCK(Escape, "Escape");
+MAKE_INTERNAT_ERROR_BLOCK(HeapFail_Alloc, "HeapFailAlloc");
+
 MAKE_INTERNAT_ERROR_BLOCK(PrintBadFeatures, "BadFeat");
 MAKE_INTERNAT_ERROR_BLOCK(PrintNoJobSelected, "NoJbSel");
 MAKE_INTERNAT_ERROR_BLOCK(PrintNoSuchJob, "NoJob");

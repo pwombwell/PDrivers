@@ -109,12 +109,9 @@ private:
     ColourTransBlock32K** m_anchor;
 };
 
-// FIXME: Rename to show they're semi-Core? spriteutils?
-// maybe some would be shared by DP, so V might not be a good fit.
-
 _kernel_oserror* sprite_checkR5bit4(const Sprite::Selector& sprite,
                                     uint32_t gcol_action,
-                                    const Sprite::Palette& palettePtr);
+                                    Sprite::Palette& palettePtr);
 
 #if Medusa
 uint32_t sprite_map565(uint32_t value, int rgb);

@@ -16,7 +16,6 @@
 #include <stddef.h>
 
 extern const uint32_t OSFind_ReadFile;
-extern const uint32_t PDriverMiscOp_PS_Font;
 
 _kernel_oserror *pdriver_escape_error(void);
 _kernel_oserror *pagebox_generateprologue(CoreWS& ws);

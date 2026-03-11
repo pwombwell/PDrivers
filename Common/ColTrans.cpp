@@ -81,12 +81,18 @@ _kernel_oserror* ColourTransBlock32K::makeColourTable(OS::Mode mode)
     return nullptr;
 }
 
-
+// This routine is used by the sprite plotting routines in this file and
+// TransSprite.  It checks to see if bit 4 of R5 is set, and if so
+// it arranges to use the sprite's palette in preference to the
+// translation table, unless the palette is nonexistent or the wrong size.
+//
+// It does this by reading the sprite's palette, to return it, but sets it
+// to nullptr if is the wrong size.
 _kernel_oserror* sprite_checkR5bit4(const Sprite::Selector& sprite,
                                     uint32_t gcol_action,
                                     Sprite::Palette& palette)
 {
-    if ((gcol_action & (1u << 4)) == 0)
+    if ((gcol_action & (1u<<4)) == 0)
         return nullptr;
 
     _kernel_oserror* err;

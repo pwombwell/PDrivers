@@ -3,8 +3,6 @@
 
 #include "Core/UserRectangle.h"
 
-#include <string.h>
-
 PsFontCatalog::PsFontCatalog()
 {
     m_hasDeclaredFonts = false;
@@ -19,7 +17,7 @@ _kernel_oserror* PsFontCatalog::freeDynamicStorage()
 
 void PsFontCatalog::clearMappings()
 {
-    memset(m_fontMapping, 0, sizeof(m_fontMapping));
+    m_fontMapping.clear();
 }
 
 PsDocument::PsDocument(bool useCtrlD,

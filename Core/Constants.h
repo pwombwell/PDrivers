@@ -172,6 +172,11 @@ enum FontPaintFlag /* : uint32_t */ {
 #define ModeFlag_Transform_VFlip                (4u << 16)
 
 // From Sources/Programmer/HdrSrc/hdr/NewErrors
+#define ErrorNumber_Escape                      17
+
+#define ErrorNumber_HeapBase                   0x180
+#define ErrorNumber_HeapFail_Alloc              (ErrorNumber_HeapBase + 0x04)
+
 #define ErrorNumber_PrintBase                   0x5C0
 #define ErrorNumber_PrintBadFeatures            (ErrorNumber_PrintBase + 0x00)
 #define ErrorNumber_PrintNoCurrentSprite        (ErrorNumber_PrintBase + 0x01)
@@ -314,5 +319,16 @@ enum FontPaintFlag /* : uint32_t */ {
 #define PDumperSP25_Number              25
 #define PDumperIPP_Number               26
 #define PDumperURF_Number               27
+
+#define PDriverMiscOp_PS_Font       1    // These are types of PostScript resource
+#define PDriverMiscOp_PS_File       2    // as seen in DSC 3.00.
+#define PDriverMiscOp_PS_ProcSet    3
+#define PDriverMiscOp_PS_Pattern    4
+#define PDriverMiscOp_PS_Form       5
+#define PDriverMiscOp_PS_Encoding   6
+
+// The following are NOT official PostScript resource types
+#define PDriverMiscOp_PS_DF		   40 // DF is for the DocumentFonts list
+#define PDriverMiscOp_PS_DSF	   41 // DSF is for the DocumentSuppliedFonts
 
 #endif

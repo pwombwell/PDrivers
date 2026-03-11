@@ -6,6 +6,7 @@
 #define PDRIVERPS_PRIVATE_NO_COMPAT_MACROS
 #include "Private.h"
 
+#include "Common/PrinterFontName.h"
 #include "Core/Colour.h"
 #include "Core/Constants.h"
 #include "Core/Job.h"
@@ -14,13 +15,6 @@
 
 #include <stddef.h>
 #include <stdint.h>
-
-extern const uint32_t PDriverMiscOp_PS_Font;
-extern const uint32_t PDriverMiscOp_PS_DF;
-
-
-static const char defaultfont[] = "Courier";
-static const char NullString[] = "XXXX";
 
 static _kernel_oserror *font_restorecolours(CoreWS& ws);
 
@@ -126,6 +120,22 @@ static void invalidate_fontstack(FontHandle font,
         *current = 0xFFFFFFFFu;
     }
 #endif
+}
+
+static PrinterFontResolution font_resolve_printer_name(FontHandle fontHandle,
+                                                       JobWS& jobWS,
+                                                       PDriverWS& psWS)
+{
+    FontBlockEnumerationRecord* enumRecord =
+        (FontBlockEnumerationRecord*)psWS.globaltempws.fontPlotting.enumeration_buf;
+
+    return PrinterFontName::resolveForHandle(fontHandle,
+                                             psWS.expansionbuffer,
+                                             jobWS.document().verbose(),
+                                             jobWS.document().fonts().fontMapping(),
+                                             *enumRecord,
+                                             PDriverMiscOp_PS_Font,
+                                             PDriverMiscOp_PS_DF);
 }
 
 /* Printer specific code for SWI PDriver_DeclareFont. */
@@ -393,7 +403,6 @@ _kernel_oserror *font_paintchunk(const uint8_t *chunk,
     JobWS& jobWS = (JobWS&)ws.currentws;
     const FontPaintState& fontPaint = ws.fontPaint();
     PDriverWS& psWS = (PDriverWS&)ws;
-    PsFontCatalog& fonts(jobWS.document().fonts());
     _kernel_oserror *err = nullptr;
 #if PSDebugFont
     err = output_immstring("% font_paintchunk\n", psWS);
@@ -449,87 +458,24 @@ _kernel_oserror *font_paintchunk(const uint8_t *chunk,
             return err;
         }
 
-        const char *font_name = (const char *)psWS.expansionbuffer;
-        const char *ps_font_name = nullptr;
-
-        const char *mapped = fonts.mappedFont(font_handle);
-        if (mapped != 0) {
-            ps_font_name = mapped;
+        PrinterFontResolution resolution = font_resolve_printer_name(font_handle, jobWS, psWS);
+        const char *ps_font_name = resolution.name();
 #if PSDebugFont
+        if (resolution.fromCache()) {
             (void)output_immstring("% Font handle ", psWS);
             (void)output_numberspace((int32_t)font_handle, psWS);
             (void)output_immstring(" maps to ", psWS);
             (void)output_immstring(ps_font_name, psWS);
             (void)output_character('\n', psWS);
-#endif
-        } else if (jobWS.document().verbose()) {
-            const char* namePtr = FontString(font_name).locateName();
-            if (namePtr == nullptr) {
-                ps_font_name = defaultfont;
-            } else {
-                ps_font_name = namePtr;
-                char* mutableName = (char*)ps_font_name;
-                while (*mutableName != '\0' && *mutableName != '\\') {
-                    mutableName++;
-                }
-                *mutableName = '\0';
-            }
-        } else {
-            const char *match = nullptr;
-            FontBlockEnumerationRecord* enumRecord =
-                (FontBlockEnumerationRecord*)psWS.globaltempws.fontPlotting.enumeration_buf;
-            uint32_t handle_state = 0;
-            uint32_t flags_state = 0;
-            int first = 1;
-
-            for (;;) {
-                if (!first && handle_state == 0) {
-                    break;
-                }
-                first = 0;
-
-                uint32_t size = 12;
-                _kernel_oserror *scan_err = XPDriver_MiscOp(2, enumRecord,
-                                                            &size,
-                                                            &handle_state,
-                                                            &flags_state);
-                if (scan_err) {
-                    break;
-                }
-                if (size != 0) {
-                    break;
-                }
-
-                uint32_t entry_flags = enumRecord->flags;
-                if (entry_flags != PDriverMiscOp_PS_Font) {
-                    continue;
-                }
-
-                const char* local = (const char *)(uintptr_t)enumRecord->riscosName;
-                if (FontString(local).compareByNameEncodingMatrix(FontString(font_name)) != 0) {
-                    continue;
-                }
-
-                match = (const char *)(uintptr_t)enumRecord->alienName;
-                break;
-            }
-
-            ps_font_name = (match != nullptr) ? match : defaultfont;
-
-            fonts.setMappedFont(font_handle, ps_font_name);
-#if PSDebugFont
+        }
+        if (resolution.wasDeclared()) {
             (void)output_immstring("% Mapping font handle ", psWS);
             (void)output_numberspace((int32_t)font_handle, psWS);
             (void)output_immstring(" to ", psWS);
             (void)output_immstring(ps_font_name, psWS);
             (void)output_character('\n', psWS);
-#endif
-
-            uint32_t r2 = (uint32_t)(uintptr_t)NullString;
-            uint32_t r3 = PDriverMiscOp_PS_DF;
-            uint32_t r4 = 0;
-            (void)XPDriver_MiscOp(0, (void *)ps_font_name, &r2, &r3, &r4);
         }
+#endif
 
         err = output_character('/', psWS);
         if (err) {

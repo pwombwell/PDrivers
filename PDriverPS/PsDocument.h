@@ -4,6 +4,7 @@
 #include "Core/PDriver.h"
 
 #include "Common/Font.h"
+#include "Common/PrinterFontName.h"
 #include "RLib/Geometry.h"
 
 class UserRectangle;
@@ -31,14 +32,17 @@ public:
         m_declaredFonts.addHead(node);
     }
 
-    const char* mappedFont(FontHandle handle) const { return m_fontMapping[handle]; }
-    void setMappedFont(FontHandle handle, const char* psFontName) { m_fontMapping[handle] = psFontName; }
-    void clearMappedFont(FontHandle handle) { m_fontMapping[handle] = nullptr; }
+    PrinterFontMapping& fontMapping() { return m_fontMapping; }
+    const PrinterFontMapping& fontMapping() const { return m_fontMapping; }
+
+    const char* mappedFont(FontHandle handle) const { return m_fontMapping.lookup(handle); }
+    void setMappedFont(FontHandle handle, const char* psFontName) { m_fontMapping.remember(handle, psFontName); }
+    void clearMappedFont(FontHandle handle) { m_fontMapping.forget(handle); }
     void clearMappings();
 
 private:
     DeclaredFontList m_declaredFonts;
-    const char*      m_fontMapping[256];
+    PrinterFontMapping m_fontMapping;
     bool             m_hasDeclaredFonts;
 };
 

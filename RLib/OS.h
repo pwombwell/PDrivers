@@ -95,6 +95,27 @@ enum VarType {
     VarType_Code          = 0x10
 };
 
+enum HandlerType {
+  HandlerType_MemoryLimit           =    0,
+  HandlerType_UndefinedInstruction  =    1,
+  HandlerType_PrefetchAbort         =    2,
+  HandlerType_DataAbort             =    3,
+  HandlerType_AddressException      =    4,
+  HandlerType_OtherExceptions       =    5,
+  HandlerType_Error                 =    6,
+  HandlerType_CallBack              =    7,
+  HandlerType_BreakPt               =    8,
+  HandlerType_Escape                =    9,
+  HandlerType_Event                 =  0xa,
+  HandlerType_Exit                  =  0xb,
+  HandlerType_UnusedSWI             =  0xc,
+  HandlerType_ExceptionRegisters    =  0xd,
+  HandlerType_ApplicationSpace      =  0xe,
+  HandlerType_CAO                   =  0xf,
+  HandlerType_UpCall                = 0x10,
+  HandlerType_BackwardCompatibility = 0x11  // Never to be used
+};
+
 typedef int DynamicAreaNo;
 
 // Gets size of system variable or checks for its existance (PRM 1-309, 5a-661)
@@ -160,6 +181,21 @@ static Error* xsetVarVal(char const* var, void const* value, int size, int conte
 
 static Error* xreadVduVariables(VDUVarList const* varList, int* valueList);
 
+// Calls PaletteV vector directly and reads the palette
+//
+// In:      r0 - entry
+//          r1 - colourType
+//
+// Out:     r2 - on
+//          r3 - off
+//          r4 - incomplete (X version only)
+//
+// Returns: r4 - incomplete (non-X version only)
+//
+// Calls SWI OS_CallAVector (0x34) with R9 = 0x23 (PaletteV), R4 = 1 (ReadEntry)
+
+static Error* xpaletteVReadEntry(ColourNumber entry, int colourType, Colour& on, Colour& off, bool& incomplete);
+
 // Reads information about a screen mode
 //
 // In:      r0 - mode
@@ -173,6 +209,23 @@ static Error* xreadVduVariables(VDUVarList const* varList, int* valueList);
 
 static Error* xreadModeVariable(Mode mode, ModeVar var, uint32_t& varVal);
 static Error* xreadModeVariable(Mode mode, ModeVar var, uint32_t& varVal, unsigned int& psrOut);
+
+// Installs a handler
+//
+// In:      r0 - handlerType
+//          r1 - handler
+//          r2 - handle
+//          r3 - buffer
+//
+// Out:     r1 - oldHandler (X version only)
+//          r2 - oldHandle
+//          r3 - oldBuffer
+//
+// Returns: r1 - oldHandler (non-X version only)
+//
+// Calls SWI OS_ChangeEnvironment (0x40)
+
+static Error* xchangeEnvironment(HandlerType handlerType, void* handler, void** handle, void** buffer, void*& oldHandler, void**& oldHandle, void**& oldBuffer);
 
 // Reads the space allocation of a dynamic area
 //

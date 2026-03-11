@@ -3,6 +3,8 @@
 
 #include "PDriver.h"
 
+#include "Constants.h"
+
 #include "RLib/Draw.h"
 #include "RLib/Geometry.h"
 
@@ -89,6 +91,134 @@ public:
         , m_matrix(Draw::Matrix::identity())
     {
         m_ruboutBox.set(0, 0, 0, 0);
+    }
+
+    void setPaintEndOffset(int32_t dx, int32_t dy)
+    {
+        m_paintEndPosition.set(m_paintPosition.x() + dx,
+                               m_paintPosition.y() + dy);
+    }
+
+    void setCurrentFlagsFromMatrix()
+    {
+        if (m_matrix.isIdentity()) {
+            m_flags = m_initialFlags;
+        } else {
+            m_flags = m_initialFlags | FontPaintFlag_Matrix;
+        }
+    }
+
+    void clipRuboutEndToPaintEnd(uint32_t& initialFlags)
+    {
+        if ((initialFlags & FontPaintFlag_Rubout) == 0)
+            return;
+
+        int32_t ruboutEnd = m_ruboutBox.x1;
+        int32_t paintEnd = m_paintEndPosition.x();
+        if (ruboutEnd > paintEnd) {
+            ruboutEnd = paintEnd;
+            initialFlags &= ~FontPaintFlag_Rubout;
+        }
+
+        m_ruboutEnd = ruboutEnd;
+    }
+
+    void finishPrintableChunk(uint32_t initialFlags)
+    {
+        m_initialFlags = initialFlags;
+        m_paintPosition = m_paintEndPosition;
+        m_ruboutStart = m_ruboutEnd;
+    }
+
+    void clearAdjustments()
+    {
+        m_adjustments.clear();
+    }
+
+    void setAdjustments(const FontPaintAdjustments& adjustments)
+    {
+        m_adjustments = adjustments;
+    }
+
+    void setSpaceAdjustment(int32_t spaceAddX)
+    {
+        m_adjustments.m_spaceAddX = spaceAddX;
+    }
+
+    void setRuboutBox(const IntRect& ruboutBox)
+    {
+        m_ruboutBox = ruboutBox;
+    }
+
+    void setRuboutBox(int32_t left, int32_t bottom, int32_t right, int32_t top)
+    {
+        m_ruboutBox.set(left, bottom, right, top);
+    }
+
+    void setScanResults(int32_t maxHorizontalOffset,
+                        int32_t maxVerticalOffset,
+                        uint32_t spaceCount)
+    {
+        m_maxHorizontalOffset = maxHorizontalOffset;
+        m_maxVerticalOffset = maxVerticalOffset;
+        m_spaceCount = (int32_t)spaceCount;
+    }
+
+    void setInitialMatrix(const int32_t* rawMatrix)
+    {
+        if (rawMatrix == nullptr) {
+            m_initialMatrix.setIdentity();
+        } else {
+            m_initialMatrix = Draw::Matrix::fromRaw6(rawMatrix);
+        }
+    }
+
+    void setInitialState(FontHandle initialFont,
+                         const uint8_t* stringAddress,
+                         uint32_t initialFlags,
+                         int32_t x,
+                         int32_t y)
+    {
+        m_initialFont = initialFont;
+        m_stringAddress = stringAddress;
+        m_initialFlags = initialFlags;
+        m_startPosition.set(x, y);
+    }
+
+    void offsetRuboutBox(int32_t dx, int32_t dy)
+    {
+        m_ruboutBox.offsetBy(dx, dy);
+    }
+
+    void beginPass()
+    {
+        m_font = m_initialFont;
+        m_matrix = m_initialMatrix;
+        m_underlinePosition = 0;
+        m_underlineThickness = 0;
+        m_paintPosition = m_startPosition;
+        m_ruboutStart = m_ruboutBox.x0;
+    }
+
+    void applyMovement(int32_t dx, int32_t dy)
+    {
+        m_paintPosition.offsetBy(dx, dy);
+    }
+
+    void setUnderline(int32_t position, int32_t thickness)
+    {
+        m_underlinePosition = position;
+        m_underlineThickness = thickness;
+    }
+
+    void setCurrentFont(FontHandle font)
+    {
+        m_font = font;
+    }
+
+    void setCurrentMatrix(const Draw::Matrix& matrix)
+    {
+        m_matrix = matrix;
     }
 
     /* Font_Paint coordinates here are millipoints relative to the user's box. */
