@@ -171,6 +171,9 @@ static Error* xreadVarVal(char const* var, char* value, int size, int context, V
 // Calls SWI OS_SetVarVal (0x24)
 
 static Error* xsetVarVal(char const* var, void const* value, int size, int context, VarType varType, int& contextOut, VarType& varTypeOut);
+static Error* xgsTrans(char const* in, char* out, int32_t& len, uint32_t flags, int& truncated);
+static Error* xbinaryToDecimal(int32_t value, char* buffer, int32_t& len);
+static Error* xreadEscapeState(bool& escaped);
 
 // Reads a series of VDU variables
 //
@@ -194,7 +197,8 @@ static Error* xreadVduVariables(VDUVarList const* varList, int* valueList);
 //
 // Calls SWI OS_CallAVector (0x34) with R9 = 0x23 (PaletteV), R4 = 1 (ReadEntry)
 
-static Error* xpaletteVReadEntry(ColourNumber entry, int colourType, Colour& on, Colour& off, bool& incomplete);
+static Error* xpaletteVReadEntry(uint32_t entry, int colourType, Colour& on, Colour& off, bool& incomplete);
+static Error* xreadPalette(uint32_t logical, uint32_t type, uint32_t& firstFlash, uint32_t& secondFlash);
 
 // Reads information about a screen mode
 //
@@ -209,6 +213,15 @@ static Error* xpaletteVReadEntry(ColourNumber entry, int colourType, Colour& on,
 
 static Error* xreadModeVariable(Mode mode, ModeVar var, uint32_t& varVal);
 static Error* xreadModeVariable(Mode mode, ModeVar var, uint32_t& varVal, unsigned int& psrOut);
+static Error* xcallAVector(uint32_t vector,
+                           uint32_t* r0,
+                           uint32_t* r1,
+                           uint32_t* r2,
+                           uint32_t* r3,
+                           uint32_t* r4,
+                           uint32_t* r5,
+                           uint32_t* r6,
+                           uint32_t* r7);
 
 // Installs a handler
 //
@@ -226,6 +239,16 @@ static Error* xreadModeVariable(Mode mode, ModeVar var, uint32_t& varVal, unsign
 // Calls SWI OS_ChangeEnvironment (0x40)
 
 static Error* xchangeEnvironment(HandlerType handlerType, void* handler, void** handle, void** buffer, void*& oldHandler, void**& oldHandle, void**& oldBuffer);
+static Error* xchangeDynamicArea(DynamicAreaNo area, int32_t change);
+static Error* xserviceCall(uint32_t code);
+static Error* xcli(char const* command);
+static Error* xwriteI(uint32_t value);
+static Error* xaddCallBack(void* callBack, uint32_t handle);
+static Error* xupCall(uint32_t r0, uint32_t r1, void* r2);
+static Error* xwriteC(uint32_t value);
+static Error* xwriteN(const void* buffer, uint32_t len);
+static Error* xsetColour(uint32_t flags, uint32_t colour);
+static Error* xword(uint32_t reason, void* block);
 
 // Reads the space allocation of a dynamic area
 //

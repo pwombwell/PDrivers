@@ -27,9 +27,57 @@ Error* OS::xsetVarVal(char const* var, void const* value, int size, int context,
                  &contextOut, &varTypeOut);
 }
 
+Error* OS::xgsTrans(char const* in, char* out, int32_t& len, uint32_t flags, int& truncated)
+{
+    uint32_t psrOut = 0;
+    Error* err = _swix(OS_GSTrans, _INR(0,3) | _OUT(2) | _OUT(_FLAGS),
+                       in, out, len, flags, &len, &psrOut);
+    if (err != nullptr)
+        return err;
+
+    truncated = (psrOut & _C) != 0;
+    return nullptr;
+}
+
+Error* OS::xbinaryToDecimal(int32_t value, char* buffer, int32_t& len)
+{
+    return _swix(OS_BinaryToDecimal, _INR(0,2) | _OUT(2),
+                 value, buffer, len, &len);
+}
+
+Error* OS::xreadEscapeState(bool& escaped)
+{
+    uint32_t psrOut;
+    Error* err = _swix(OS_ReadEscapeState, _OUT(_FLAGS), &psrOut);
+    if (err != nullptr)
+        return err;
+
+    escaped = (psrOut & _C) != 0;
+    return nullptr;
+}
+
 Error* OS::xreadVduVariables(VDUVarList const* varList, int* valueList)
 {
     return _swix(OS_ReadVduVariables, _INR(0,1), varList, valueList);
+}
+
+Error* OS::xpaletteVReadEntry(uint32_t entry, int colourType, Colour& on, Colour& off, bool& incomplete)
+{
+    uint32_t incompleteFlag;
+    Error* err = _swix(OS_CallAVector, _INR(0,1) | _IN(4) | _IN(9) | _OUTR(2,4),
+                       entry, colourType, 1, 35,
+                       &on, &off, &incompleteFlag);
+    if (err != nullptr)
+        return err;
+
+    incomplete = incompleteFlag != 0;
+    return nullptr;
+}
+
+Error* OS::xreadPalette(uint32_t logical, uint32_t type, uint32_t& firstFlash, uint32_t& secondFlash)
+{
+    return _swix(OS_ReadPalette, _INR(0,1) | _OUTR(2,3),
+                 logical, type, &firstFlash, &secondFlash);
 }
 
 Error* OS::xreadModeVariable(Mode mode, ModeVar var, uint32_t& varVal)
@@ -44,6 +92,110 @@ Error* OS::xreadModeVariable(Mode mode, ModeVar var, uint32_t& varVal, uint32_t&
     return _swix(OS_ReadModeVariable, _INR(0,1) | _OUT(2) | _OUT(_FLAGS),
                  mode.toNumber(), var,
                  &varVal, &psrOut);
+}
+
+Error* OS::xcallAVector(uint32_t vector,
+                        uint32_t* r0,
+                        uint32_t* r1,
+                        uint32_t* r2,
+                        uint32_t* r3,
+                        uint32_t* r4,
+                        uint32_t* r5,
+                        uint32_t* r6,
+                        uint32_t* r7)
+{
+    uint32_t v0 = (r0 != nullptr) ? *r0 : 0;
+    uint32_t v1 = (r1 != nullptr) ? *r1 : 0;
+    uint32_t v2 = (r2 != nullptr) ? *r2 : 0;
+    uint32_t v3 = (r3 != nullptr) ? *r3 : 0;
+    uint32_t v4 = (r4 != nullptr) ? *r4 : 0;
+    uint32_t v5 = (r5 != nullptr) ? *r5 : 0;
+    uint32_t v6 = (r6 != nullptr) ? *r6 : 0;
+    uint32_t v7 = (r7 != nullptr) ? *r7 : 0;
+    Error* err = _swix(OS_CallAVector, _INR(0,7) | _IN(9) | _OUTR(0,7),
+                       v0, v1, v2, v3, v4, v5, v6, v7, vector,
+                       &v0, &v1, &v2, &v3, &v4, &v5, &v6, &v7);
+    if (err != nullptr)
+        return err;
+
+    if (r0 != nullptr)
+        *r0 = v0;
+    if (r1 != nullptr)
+        *r1 = v1;
+    if (r2 != nullptr)
+        *r2 = v2;
+    if (r3 != nullptr)
+        *r3 = v3;
+    if (r4 != nullptr)
+        *r4 = v4;
+    if (r5 != nullptr)
+        *r5 = v5;
+    if (r6 != nullptr)
+        *r6 = v6;
+    if (r7 != nullptr)
+        *r7 = v7;
+    return nullptr;
+}
+
+Error* OS::xchangeEnvironment(HandlerType handlerType, void* handler, void** handle,
+                              void** buffer, void*& oldHandler, void**& oldHandle,
+                              void**& oldBuffer)
+{
+    return _swix(OS_ChangeEnvironment, _INR(0,3) | _OUTR(1,3),
+                 handlerType, handler, handle, buffer,
+                 &oldHandler, &oldHandle, &oldBuffer);
+}
+
+Error* OS::xchangeDynamicArea(DynamicAreaNo area, int32_t change)
+{
+    int32_t changeOut;
+    return _swix(OS_ChangeDynamicArea, _INR(0,1) | _OUT(1),
+                 area, change, &changeOut);
+}
+
+Error* OS::xserviceCall(uint32_t code)
+{
+    return _swix(OS_ServiceCall, _IN(1), code);
+}
+
+Error* OS::xcli(char const* command)
+{
+    return _swix(OS_CLI, _IN(0), command);
+}
+
+Error* OS::xwriteI(uint32_t value)
+{
+    return _swix(OS_WriteI + (value & 0xffu), 0);
+}
+
+Error* OS::xaddCallBack(void* callBack, uint32_t handle)
+{
+    return _swix(OS_AddCallBack, _INR(0,1), callBack, handle);
+}
+
+Error* OS::xupCall(uint32_t r0, uint32_t r1, void* r2)
+{
+    return _swix(OS_UpCall, _INR(0,2), r0, r1, r2);
+}
+
+Error* OS::xwriteC(uint32_t value)
+{
+    return _swix(OS_WriteC, _IN(0), value);
+}
+
+Error* OS::xwriteN(const void* buffer, uint32_t len)
+{
+    return _swix(OS_WriteN, _INR(0,1), buffer, len);
+}
+
+Error* OS::xsetColour(uint32_t flags, uint32_t colour)
+{
+    return _swix(OS_SetColour, _INR(0,1), flags, colour);
+}
+
+Error* OS::xword(uint32_t reason, void* block)
+{
+    return _swix(OS_Word, _INR(0,1), reason, block);
 }
 
 Error* OS::xreadDynamicArea(DynamicAreaNo area, void*& areaStart,

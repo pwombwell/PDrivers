@@ -93,7 +93,7 @@ static _kernel_oserror *transsprite_plot(uint32_t reason,
     PDriverWS& psWS = *(PDriverWS *)&ws;
     _kernel_oserror *err;
     int gsave_active = 0;
-    const Sprite::Palette palette;
+    Sprite::Palette palette;
 
     Sprite::Info spriteInfo;
     if ((err = spriteInfo.get(sprite)) != nullptr)

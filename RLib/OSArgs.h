@@ -1,10 +1,28 @@
+#ifndef RLIB_OSARGS_H
+#define RLIB_OSARGS_H
 
-// Writes an open file's extent. Uses 32-bit file handle.
-//
-// In:      r1 - file
-//          r2 - ext
-//
-// Calls SWI OS_Args (0x9) with R0 = 3
+#include "RLib.h"
 
+class OSArgs {
+public:
+
+enum Reason {
+    Reason_ReadPtr         = 0,
+    Reason_SetPtr          = 1,
+    Reason_ReadExt         = 2,
+    Reason_SetExt          = 3,
+    Reason_ReadAllocation  = 4,
+    Reason_ReadEOFStatus   = 5,
+    Reason_Ensure          = 0xff
+};
+
+static Error* xargs(Reason reason,
+                    FileHandle file,
+                    uint32_t value,
+                    uint32_t& valueOut);
+static Error* xargs(Reason reason, FileHandle file, uint32_t value);
 static Error* xsetExtW(FileHandle file, int ext);
 
+};
+
+#endif

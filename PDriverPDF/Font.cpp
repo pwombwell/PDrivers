@@ -90,9 +90,10 @@ static const char *font_makepsfont_resolve_name(const char *name,
         flags |= (1u << 3);
     }
 
-    _kernel_oserror *err = XMakePSFont_MakeFont(-2, name,
-                                               (uint32_t)(uintptr_t)buffer,
-                                               buffer_size,
+    _kernel_oserror *err = XMakePSFont_MakeFont(MakePSFont::OutputHandle_NameOnly,
+                                               name,
+                                               buffer,
+                                               &buffer_size,
                                                flags);
     if (err != nullptr || buffer[0] == '\0') {
         return name;

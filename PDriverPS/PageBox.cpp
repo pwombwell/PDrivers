@@ -153,7 +153,7 @@ static _kernel_oserror *pagebox_generateprologue_newstyle(CoreWS& ws)
             flags |= 8u;
         }
 
-        (void)XMakePSFont_MakeFont(psWS.currenthandle, name, 0, 0, flags);
+        (void)XMakePSFont_MakeFont(psWS.currenthandle, name, nullptr, nullptr, flags);
 
         node = node->m_next;
     }

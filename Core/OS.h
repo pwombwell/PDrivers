@@ -3,7 +3,12 @@
 
 #include "RLib/ColourTrans.h"
 #include "RLib/Draw.h"
+#include "RLib/Font.h"
+#include "RLib/JPEG.h"
+#include "RLib/MakePSFont.h"
 #include "RLib/OS.h"
+#include "RLib/PDumper.h"
+#include "RLib/PDriver.h"
 #include "RLib/OSSpriteOp.h"
 
 typedef void* EnvironmentHandler[3];
@@ -98,8 +103,11 @@ _kernel_oserror *XFont_ScanString(FontHandle handle, const uint8_t *str,
 _kernel_oserror *XFont_SetFont(FontHandle font);
 _kernel_oserror *XFont_ListFonts(char *buffer, int32_t *context, int32_t path);
 
-_kernel_oserror *XMakePSFont_MakeFont(FontHandle handle, const char *font_name,
-                                     uint32_t r2, uint32_t r3, uint32_t r4);
+_kernel_oserror *XMakePSFont_MakeFont(FileHandle output_handle,
+                                     const char *font_name,
+                                     char *return_name_buffer,
+                                     uint32_t *buffer_size_in_out,
+                                     uint32_t flags);
 _kernel_oserror *XPDriver_MiscOp(uint32_t reason, void *buffer, uint32_t *size_in_out,
                                 uint32_t *handle_in_out, uint32_t *flags_in_out);
 

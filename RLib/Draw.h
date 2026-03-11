@@ -6,7 +6,7 @@
 struct Draw { // struct for Norcroft, namespace for gcc
 
 typedef FixedPoint16_16 PrecisionUnit; // 16:16 precision
-typedef FixedPoint24_8 Unit;          // 24:8 precision (translate terms)
+typedef FixedPoint24_8 Unit;           // 24:8 precision (translate)
 
 struct Matrix {
     PrecisionUnit a, b, c, d;
@@ -65,6 +65,24 @@ struct Matrix {
         *this = identity();
     }
 };
+
+static Error* xfill(const void* path,
+                    uint32_t flags,
+                    const Matrix* matrix,
+                    int32_t flatness);
+static Error* xstroke(const void* path,
+                      uint32_t flags,
+                      const Matrix* matrix,
+                      int32_t flatness,
+                      int32_t thickness,
+                      const uint32_t* capJoin,
+                      const uint32_t* dash);
+static Error* xprocessPath(const void* path,
+                           uint32_t flags,
+                           const Matrix* matrix,
+                           uint32_t flatness,
+                           uint32_t reasonOrBuffer,
+                           uint32_t& sizeOut);
 
 typedef Matrix Transform; // Backward-compatible alias.
 

@@ -446,15 +446,16 @@ _kernel_oserror *XFont_ListFonts(char *buffer, int32_t *context, int32_t path) {
     return err;
 }
 
-_kernel_oserror *XMakePSFont_MakeFont(int32_t handle, const char *font_name,
-                                     uint32_t r2, uint32_t r3, uint32_t r4) {
-    return _swix(MakePSFont_MakeFont,
-                 _INR(0,4),
-                 (uint32_t)handle,
-                 uint32_t(font_name),
-                 r2,
-                 r3,
-                 r4);
+_kernel_oserror *XMakePSFont_MakeFont(FileHandle output_handle,
+                                     const char *font_name,
+                                     char *return_name_buffer,
+                                     uint32_t *buffer_size_in_out,
+                                     uint32_t flags) {
+    return MakePSFont::xmakeFont(output_handle,
+                                 font_name,
+                                 return_name_buffer,
+                                 buffer_size_in_out,
+                                 flags);
 }
 
 _kernel_oserror *XPDriver_MiscOp(uint32_t reason, void *buffer, uint32_t *size_in_out,
