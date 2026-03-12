@@ -413,7 +413,7 @@ static _kernel_oserror *sprite_output16bpp_inline(const Sprite::ResolvedSelector
 static uint32_t sprite_lookup_rgb(const JobWS *job_ws,
                                   PDriverWS& psWS,
                                   uint32_t pixval,
-                                  const ColourTransBlock* table,
+                                  const ColourTrans::Block* table,
                                   const Sprite::Palette& palette)
 {
     // FIXME: Share with (at least PS)
@@ -447,7 +447,7 @@ static uint32_t sprite_lookup_rgb(const JobWS *job_ws,
 static _kernel_oserror *sprite_output_paletted_inline(const Sprite::ResolvedSelector& sprite,
                                                       const Sprite::Info& spriteInfo,
                                                       bool useMask,
-                                                      const ColourTransBlock* table,
+                                                      const ColourTrans::Block* table,
                                                       const Sprite::Palette& palette,
                                                       CoreWS& ws)
 {
@@ -685,7 +685,7 @@ _kernel_oserror *sprite_mask_commonoutput(const Sprite::Selector& spriteIn,
 _kernel_oserror *sprite_commonoutput(const Sprite::Selector& spriteIn,
                                      const Sprite::Info& spriteInfo,
                                      const Size& clip,
-                                     const ColourTransBlock* table,
+                                     const ColourTrans::Block* table,
                                      const Sprite::Palette& palette,
                                      bool useMask,
                                      uint32_t log2bpc,
@@ -723,7 +723,7 @@ _kernel_oserror *sprite_put(const Sprite::Selector& sprite,
                             OSUnitCoords coords,
                             Sprite::TransformAction gcolAction,
                             const int32_t *scale,
-                            const ColourTransBlock* table,
+                            const ColourTrans::Block* table,
                             CoreWS& ws)
 {
     CoreJobWS *core_job_ws = ws.currentws;
@@ -735,7 +735,7 @@ _kernel_oserror *sprite_put(const Sprite::Selector& sprite,
     Sprite::Palette palette;
     Sprite::Info spriteInfo;
 
-    if (table == (ColourTransBlock*)-1)
+    if (table == (ColourTrans::Block*)-1)
         table = nullptr;
 
 #if Medusa

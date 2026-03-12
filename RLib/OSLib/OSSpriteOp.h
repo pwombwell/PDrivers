@@ -3,7 +3,7 @@
 #include "../OS.h"
 #include "../Types/Sprite.h"
 
-enum { OSSpriteOp_UseMask = 8 }; // Action 
+namespace ColourTrans { struct Block; }
 
 namespace OSSpriteOp {
 
@@ -102,6 +102,21 @@ static Error* xreadSpriteInfo(Sprite::AreaValue areaValue, Sprite::Area const* a
 // Calls SWI OS_SpriteOp (0x2E) with R0 = 0x32
 
 static Error* xplotMaskScaled(Sprite::AreaValue areaValue, Sprite::Area const* area, Sprite::Id id, int x, int y, OS::Factors const* factors);
+
+// Puts sprite scaled
+//
+// In:      r0 - areaValue
+//          r1 - area
+//          r2 - id
+//          r3 - x
+//          r4 - y
+//          r5 - action
+//          r6 - factors
+//          r7 - transTab
+//
+// Calls SWI OS_SpriteOp (0x2E) with R0 = 0x34
+
+Error* xputSpriteScaled(Sprite::AreaValue areaValue, Sprite::Area const* area, Sprite::Id id, int x, int y, OS::GCOLAction action, OS::Factors const* factors, const ColourTrans::Block* colTrans);
 
 // Switches output to sprite
 //

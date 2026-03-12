@@ -3,8 +3,11 @@
 
 #include "RLib.h"
 
-struct OS { // struct for Norcroft, namespace for gcc
-public:
+#include "Types/OS.h"
+#include "Types/OSMode.h"
+
+namespace OS {
+class Mode;
 
 enum GCOLAction {
     GCOLAction_Source   = 0, // Dest = Source
@@ -16,8 +19,6 @@ enum GCOLAction {
     GCOLAction_G        = 6, // Dest = Dest AND NOT Source
     GCOLAction_H        = 7  // Dest = Dest OR NOT Source
 };
-
-#include "OSExtra.h"
 
 typedef unsigned char Action;
 
@@ -59,51 +60,6 @@ struct Factors {
     int ymul;
     int xdiv;
     int ydiv;
-};
-
-enum Colour {
-    Colour_Black        =  0
-};
-
-struct ColourPair {
-    Colour on;
-    Colour off;
-};
-
-enum ModeVar {
-    ModeVar_ModeFlags    =   0,
-    ModeVar_NColour      =   3,
-    ModeVar_XEigFactor   =   4,
-    ModeVar_YEigFactor   =   5,
-    ModeVar_Log2BPP      =   9, // log2(bpp). ie. log2(log2(cols))
-    ModeVar_Log2BPC      =  10  // log2(bits per char).
-};
-
-enum VDUVar {
-    VduExt_ModeFlags    =   0,
-    VduExt_NColour      =   3,
-    VduExt_XEigFactor   =   4,
-    VduExt_YEigFactor   =   5,
-    VduExt_Log2BPP      =   9, // log2(bpp). ie. log2(log2(cols))
-    VduExt_Log2BPC      =  10, // log2(bits-per-character).
-    VduExt_GPLFMD       = 151, // GCOL action for foreground col
-    VduExt_GPLBMD       = 152, // GCOL action for background col
-    VduExt_GFCOL        = 153, // Graphics foreground col
-    VduExt_GBCOL        = 154, // Graphics background col
-    VduExt_GFTint       = 157, // Graphics foreground tint
-    VduExt_GBTint       = 158, // Graphics background tint
-    VduExt_EndList      =  -1
-};
-
-typedef VDUVar VDUVarList;
-
-enum VarType {
-    VarType_String        =    0,
-    VarType_Number        =    1,
-    VarType_Macro         =    2,
-    VarType_Expanded      =    3,
-    VarType_LiteralString =    4,
-    VarType_Code          = 0x10
 };
 
 enum HandlerType {
@@ -275,6 +231,6 @@ static Error* xword(uint32_t reason, void* block);
 
 static Error* xreadDynamicArea(DynamicAreaNo area, void*& areaStart, int& size, int& sizeLimit);
 
-}; // namespace OS
+} // namespace OS
 
 #endif

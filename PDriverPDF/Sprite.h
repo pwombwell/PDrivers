@@ -14,7 +14,7 @@ struct ColourTransBlock;
 _kernel_oserror *sprite_commonoutput(const Sprite::Selector& spriteIn,
                                      const Sprite::Info& spriteInfo,
                                      const Size& clip,
-                                     const ColourTransBlock* table,
+                                     const ColourTrans::Block* table,
                                      const Sprite::Palette& palette,
                                      bool useMask,
                                      uint32_t log2bpc,

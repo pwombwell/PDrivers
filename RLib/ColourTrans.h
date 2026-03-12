@@ -1,8 +1,10 @@
 #pragma once
 
 #include "OS.h"
+#include "Types/ColourTrans.h"
 
-struct ColourTrans {
+namespace ColourTrans {
+
 #include "ColourTransExtra.h"
 
 static Error* xgenerateTableGetSize(const _kernel_swi_regs& regs, uint32_t& size);
@@ -14,4 +16,4 @@ static Error* xreturnGCOLForMode(uint32_t paletteEntry,
 static Error* xinvalidateCache(void);
 
 
-}; // namespace ColourTrans
+} // namespace ColourTrans

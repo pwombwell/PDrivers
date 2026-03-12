@@ -66,7 +66,7 @@ inline _kernel_oserror* sprite_put(uint32_t reason,
                                    const OS::Point& point,
                                    uint32_t gcolAction,
                                    const DeviceScale* scale,
-                                   const ColourTransBlock* table,
+                                   const ColourTrans::Block* table,
                                    int32_t handle,
                                    CoreWS& ws)
 {
@@ -86,7 +86,7 @@ inline _kernel_oserror* sprite_mask(uint32_t reason,
                                     const OS::Point& point,
                                     uint32_t gcolAction,
                                     const DeviceScale* scale,
-                                    const ColourTransBlock* table,
+                                    const ColourTrans::Block* table,
                                     int32_t handle,
                                     CoreWS& ws)
 {
@@ -106,7 +106,7 @@ inline _kernel_oserror* sprite_plotmasktransformed(uint32_t reason,
                                                    const DeviceSourceRect* sourceRect,
                                                    uint32_t gcolAction,
                                                    const Draw::Matrix* matrix,
-                                                   const ColourTransBlock* table,
+                                                   const ColourTrans::Block* table,
                                                    CoreWS& ws)
 {
     uint32_t flags = sourceRect ? (1u << 1) : 0u;
@@ -125,7 +125,7 @@ inline _kernel_oserror* sprite_plotmasktransformed(uint32_t reason,
                                                    const DeviceSourceRect* sourceRect,
                                                    uint32_t gcolAction,
                                                    const DeviceDestCoords& destCoords,
-                                                   const ColourTransBlock* table,
+                                                   const ColourTrans::Block* table,
                                                    CoreWS& ws)
 {
     uint32_t flags = (1u << 0) | (sourceRect ? (1u << 1) : 0u);
@@ -144,7 +144,7 @@ inline _kernel_oserror* sprite_plotspritetransformed(uint32_t reason,
                                                      const DeviceSourceRect* sourceRect,
                                                      uint32_t gcolAction,
                                                      const Draw::Matrix* matrix,
-                                                     const ColourTransBlock* table,
+                                                     const ColourTrans::Block* table,
                                                      CoreWS& ws)
 {
     uint32_t flags = sourceRect ? (1u << 1) : 0u;
@@ -163,7 +163,7 @@ inline _kernel_oserror* sprite_plotspritetransformed(uint32_t reason,
                                                      const DeviceSourceRect* sourceRect,
                                                      uint32_t gcolAction,
                                                      const DeviceDestCoords& destCoords,
-                                                     const ColourTransBlock* table,
+                                                     const ColourTrans::Block* table,
                                                      CoreWS& ws)
 {
     uint32_t flags = (1u << 0) | (sourceRect ? (1u << 1) : 0u);

@@ -487,7 +487,7 @@ _kernel_oserror* sprite_put(uint32_t reason,
                            int32_t y,
                            uint32_t gcol_action,
                            const int32_t* scale,
-                           const ColourTransBlock* table,
+                           const ColourTrans::Block* table,
                            int32_t handle,
                            CoreWS& ws)
 {
@@ -510,7 +510,7 @@ _kernel_oserror* sprite_mask(uint32_t reason,
                             int32_t y,
                             uint32_t gcol_action,
                             const int32_t* scale,
-                            const ColourTransBlock* table,
+                            const ColourTrans::Block* table,
                             int32_t handle,
                             CoreWS& ws)
 {
@@ -533,7 +533,7 @@ _kernel_oserror* sprite_plotmasktransformed(uint32_t reason,
                                             const int32_t* source_rect,
                                             uint32_t gcol_action,
                                             const int32_t* matrix_or_coords,
-                                            const ColourTransBlock* table,
+                                            const ColourTrans::Block* table,
                                             CoreWS& ws)
 {
     // TODO(capture-replay): preserve source-rect + transform data with asset
@@ -554,7 +554,7 @@ _kernel_oserror* sprite_plotspritetransformed(uint32_t reason,
                                               const int32_t* source_rect,
                                               uint32_t gcol_action,
                                               const int32_t* matrix_or_coords,
-                                              const ColourTransBlock* table,
+                                              const ColourTrans::Block* table,
                                               CoreWS& ws)
 {
     // TODO(capture-replay): preserve source-rect + transform data with asset

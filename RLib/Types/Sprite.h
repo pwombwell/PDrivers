@@ -3,7 +3,8 @@
 
 #pragma once
 
-#include "../OS.h"
+#include "OS.h"
+#include "OSMode.h"
 
 namespace Sprite {
 
@@ -65,7 +66,7 @@ struct Header {
     HeaderView view() const;
 };
 
-// RISC OS Sprite Id.
+// RISC OS Sprite id.
 // A pointer to a name, or Sprite::Header. The type must be known externally.
 struct Id {
     Id() { u.m_name = nullptr; }

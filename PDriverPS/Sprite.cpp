@@ -398,7 +398,7 @@ _kernel_oserror *sprite_output16bpp(const Sprite::Selector& spriteSel,
 
 static _kernel_oserror *sprite_setcolour(uint32_t *colourbounds_base,
                                         uint32_t *colourbounds_entry,
-                                        const ColourTransBlock* table,
+                                        const ColourTrans::Block* table,
                                         const Sprite::Palette& palette,
                                         CoreWS& ws)
 {
@@ -828,7 +828,7 @@ static _kernel_oserror *sprite_putmaskbyte(uint32_t *outbits,
 static _kernel_oserror *sprite_putchunk_allatonce(const uint8_t *data_base,
                                                  int32_t width_bits,
                                                  uint32_t bits_per_pixel,
-                                        const ColourTransBlock *table,
+                                        const ColourTrans::Block* table,
                                         const Sprite::Palette& palette,
                                                  uint32_t pixel_mask,
                                                  int32_t height,
@@ -943,7 +943,7 @@ static _kernel_oserror *sprite_putchunk_allatonce(const uint8_t *data_base,
 
 static _kernel_oserror *sprite_fillboundingbox(uint32_t *colourbounds_base,
                                               uint32_t *colourbounds_entry,
-                                              const ColourTransBlock* table,
+                                              const ColourTrans::Block* table,
                                         const Sprite::Palette& palette,
                                             CoreWS& ws)
 {
@@ -995,7 +995,7 @@ static _kernel_oserror *sprite_putplane(const uint8_t *data_base,
                                        uint32_t bits_per_pixel,
                                        uint32_t pixel_mask,
                                        Sprite::TransformAction action,
-                                       const ColourTransBlock* table,
+                                       const ColourTrans::Block* table,
                                        const Sprite::Palette& palette,
                                        CoreWS& ws)
 {
@@ -1140,13 +1140,18 @@ static _kernel_oserror *sprite_putplane(const uint8_t *data_base,
 #endif
 }
 
+// Subroutine to output a specified rectangular chunk of a sprite. The chunk
+// to be printed has its top right hand corner at (rightEdge, topEdge) and
+// is of size (widthPixels,heightPixels).
+// The sprite pointed to by 'spritehandle' is suitable as a place into
+// which to copy the chunk to be plotted.
 static _kernel_oserror *sprite_putchunk(const Sprite::Selector& sprite,
                                         const Sprite::Info& info,
                                        int32_t right_edge,
                                        int32_t top_edge,
                                        int32_t width_pixels, // of chunk
                                        OS::Mode spriteMode,
-                                        const ColourTransBlock *table,
+                                        const ColourTrans::Block* table,
                                         const Sprite::Palette& palette,
                                        Sprite::PlotAction action,
                                        int32_t height_pixels, // of chunk
@@ -1157,9 +1162,21 @@ static _kernel_oserror *sprite_putchunk(const Sprite::Selector& sprite,
     PDriverWS& psWS = *(PDriverWS *)&ws;
     int colour_count = 0;
 
+    // Convert R3,R4 to bottom left corner of chunk.
     int32_t left = right_edge - width_pixels;
     int32_t bottom = top_edge - height_pixels;
 
+    // The next major step is to transfer a copy of the chunk concerned to the
+    // sprite pointed to by 'spriteaddress'
+
+    // Negate the bottom left corner and convert it to OS co-ordinates (this is
+    // the position at which we want to plot the given sprite in the one pointed
+    // at by 'spritehandle').
+    //
+    // Here we must allow for the altered source origin brought about by
+    // source clipping.  Simply subtract this offset from the bottom-left
+    // position in R3,R4.  Note that this is only used for obtaining the source data -
+    // the real values of R3,R4 have been pushed.
     int32_t x = -left - jobWS.document().sourceClipX();
     int32_t y = -bottom - jobWS.document().sourceClipY();
 
@@ -1174,18 +1191,22 @@ static _kernel_oserror *sprite_putchunk(const Sprite::Selector& sprite,
     x <<= (int32_t)xEigF;
     y <<= (int32_t)yEigF;
 
+    // Switch output to the sprite pointed to by 'spritehandle'
     Sprite::Header *hdr = psWS.globaltempws.spritePlotting.spriteaddress;
-
     Sprite::Selector tmp(&psWS.sprarea.area, hdr);
 
     Sprite::VDUContext& context = psWS.globaltempws.spritePlotting.oldspritestate;
     if ((err = Sprite::xswitchOutputToSprite(tmp, nullptr, context)) != nullptr)
         return err;
 
+    // Plot the given chunk's data.
+#ifdef Medusa
+#else
     if ((err = Sprite::xputSpriteUserCoords(sprite, x, y, 0)) != nullptr)
         goto sprite_putchunk_restore;
+#endif
 
-    if ((action & Sprite::TransformAction_Mask) != 0u) {
+    if ((action & Sprite::PlotAction_Mask) != OS::GCOLAction_Source) {
         // no need to restore to this as we restore to the previous one.
         Sprite::VDUContext tmpContext;
 
@@ -1798,7 +1819,7 @@ _kernel_oserror *sprite_commonoutput(const Sprite::Selector& sprite,
                                      const Sprite::Info& spriteInfo,
                                      int32_t width_pixels,
                                      int32_t height_pixels,
-                                     const ColourTransBlock *table,
+                                     const ColourTrans::Block* table,
                                      const Sprite::Palette& palette,
                                     Sprite::PlotAction action,
                                     uint32_t log2bpc,
@@ -1876,7 +1897,7 @@ _kernel_oserror *sprite_put(const Sprite::Selector& sprite,
                            int32_t y,
                            Sprite::PlotAction gcolAction,
                            const int32_t *scale,
-                            const ColourTransBlock *table,
+                            const ColourTrans::Block* table,
                            CoreWS& ws)
 {
     CoreJobWS *core_job_ws = ws.currentws;
@@ -1892,7 +1913,7 @@ _kernel_oserror *sprite_put(const Sprite::Selector& sprite,
 
     uint32_t log2bpc = 0;
 
-    if (table == (ColourTransBlock*)-1)
+    if (table == (ColourTrans::Block*)-1)
         table = nullptr;
 
 #if Medusa
@@ -2018,7 +2039,7 @@ _kernel_oserror *sprite_mask(const Sprite::Selector& sprite,
                             int32_t y,
                             uint32_t gcol_action,
                             const int32_t *scale,
-                            const ColourTransBlock* table,
+                            const ColourTrans::Block* table,
                             CoreWS& ws)
 {
     _kernel_oserror *err;

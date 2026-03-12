@@ -85,7 +85,7 @@ static _kernel_oserror *transsprite_plot(uint32_t reason,
                                          const IntRect* sourceRect,
                                          Sprite::TransformAction gcolAction,
                                          const int32_t *matrix_or_coords,
-                                         const ColourTransBlock* table,
+                                         const ColourTrans::Block* table,
                                          CoreWS& ws)
 {
     CoreJobWS *core_job_ws = ws.currentws;
@@ -107,7 +107,7 @@ static _kernel_oserror *transsprite_plot(uint32_t reason,
 
     bool useMask = !!(gcolAction & Sprite::PlotAction_UseMask);
 
-    if (table == (const ColourTransBlock*)-1)
+    if (table == (const ColourTrans::Block*)-1)
         table = nullptr;
 
 #if Medusa
@@ -345,7 +345,7 @@ _kernel_oserror *sprite_plotmasktransformed(uint32_t reason,
                                             const IntRect* sourceRect,
                                             uint32_t gcolAction,
                                             const int32_t *matrix_or_coords,
-                                            const ColourTransBlock *table,
+                                            const ColourTrans::Block* table,
                                             CoreWS& ws)
 {
     return transsprite_plot(reason, sprite, flags,
@@ -361,7 +361,7 @@ _kernel_oserror *sprite_plotspritetransformed(uint32_t reason,
                                               const IntRect* sourceRect,
                                               uint32_t gcolAction,
                                               const int32_t *matrix_or_coords,
-                                              const ColourTransBlock* table,
+                                              const ColourTrans::Block* table,
                                               CoreWS& ws)
 {
     return transsprite_plot(reason, sprite, flags,

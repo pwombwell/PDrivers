@@ -2,7 +2,10 @@
 
 #include "Core/ColTrans.h"
 
+#include "RLib/Types/ColourTrans.h"
 #include "RLib/Sprite.h"
+
+#include <new.h>
 
 class PDriverVWorkspace;
 
@@ -11,7 +14,7 @@ struct SpriteState {
     Sprite::Info info;
 
     const Sprite::Palette palette; // Used in preference to colourtrans table.
-    const ColourTransBlock* table; // Only used if palette == nullptr.
+    const ColourTrans::Block* table; // Only used if palette == nullptr.
 };
 
 // Fake a 3-word ColourTrans 32K block. This is for internal use only
@@ -20,7 +23,7 @@ struct SpriteState {
 // From the ColourTrans source code:
 //     12 byte output buffer for {"32K.", table pointer, "32K."}
 //                            or {"32K+", table pointer, "32K+"}
-struct ColourTransBlock32K : ColourTransBlock {
+struct ColourTransBlock32K : ColourTrans::Block {
     struct Header32kPlus; // unhelpful Norcroft strictness.
 
     ColourTransBlock32K() {
@@ -119,6 +122,6 @@ uint32_t sprite_map444(uint32_t value, int rgb);
 uint32_t sprite_map555(uint32_t value, int rgb);
 
 _kernel_oserror *sprite_make32Ktable(OS::Mode mode,
-                                     const ColourTransBlock*& anchorBlock,
+                                     const ColourTrans::Block*& anchorBlock,
                                      PDriverVWorkspace *ws);
 #endif

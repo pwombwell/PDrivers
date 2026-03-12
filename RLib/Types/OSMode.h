@@ -1,5 +1,6 @@
 #pragma once
 
+namespace OS {
 struct Mode;
 struct ModeSelector;
 
@@ -12,7 +13,8 @@ struct ModeSelector;
 // has no size info.
 //
 // https://www.riscosopen.org/wiki/documentation/show/Mode%20Specifier
-struct Mode {
+class Mode {
+public:
     Mode() { (void)this; }
     Mode(uint32_t number) { u.number = number; }
     Mode(ModeSelector* selector) { u.selector = selector; }
@@ -30,3 +32,5 @@ private:
         ModeSelector* selector;
     } u;
 };
+
+} // namespace OS
