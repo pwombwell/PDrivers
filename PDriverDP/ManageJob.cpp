@@ -18,8 +18,8 @@
 #include "RLib/Sprite.h"
 
 #if Medusa
-void sprite_clear32Ktable(void);
-void sprite_free32Ktable(void);
+void sprite_clear32Ktable(JobWS& jobWS);
+void sprite_free32Ktable(JobWS& jobWS);
 #endif
 
 static _kernel_oserror* managejob_heapFail(const CoreWS& ws)
@@ -49,11 +49,14 @@ static _kernel_oserror *restore_printer_ignore(const JobWS& jobWS)
 
 static _kernel_oserror *losebuffersprite(JobWS& jobWS,
                                         CoreWS& ws,
-                                        Sprite::Id& name)
+                                        DpBufferSprite& buffer)
 {
     AutoPassthrough autoPT(ws, Passthrough_Sprite);
 
-    Sprite::Selector selector(myspriteop(&jobWS, name));
+    if (!buffer.hasName())
+        return nullptr;
+
+    Sprite::Selector selector(myspriteop(&jobWS, buffer));
 
     return Sprite::xdeleteSprite(selector);
 }
@@ -69,7 +72,7 @@ static _kernel_oserror *managejob_abortalt(JobWS& jobWS,
     }
 
 #if Medusa
-    sprite_free32Ktable();
+    sprite_free32Ktable(jobWS);
 #endif
 
 #if Libra1
@@ -82,7 +85,7 @@ static _kernel_oserror *managejob_abortalt(JobWS& jobWS,
 
     PDumperCall call = {0};
     call.r0 = (uint32_t)(uintptr_t)&jobWS.config().pdumperWord();
-    call.r1 = jobWS.core.jobhandle;
+    call.r1 = jobWS.jobhandle;
     call.r2 = jobWS.config().stripType();
     call.r3 = fatalityFlags;
 #if Libra1
@@ -99,7 +102,7 @@ static _kernel_oserror *managejob_abortalt(JobWS& jobWS,
     {
         uint32_t fatality = fatalityFlags & ~(1u << 24);
         if (fatality == 2u) {
-            (void)XOS_Args(3, (int32_t)jobWS.core.jobhandle, 0);
+            (void)XOS_Args(3, (int32_t)jobWS.jobhandle, 0);
         }
     }
 #endif
@@ -169,10 +172,10 @@ _kernel_oserror *managejob_allocate(const CoreWS& ws,
         return managejob_heapFail(ws);
 
     dpJobWS->config().copyFrom(*dpWS);
-    jobWS = &dpJobWS->core;
+    jobWS = dpJobWS;
 
 #if Medusa
-    sprite_clear32Ktable();
+    sprite_clear32Ktable(*dpJobWS);
 #endif
 
     return nullptr;
@@ -196,7 +199,12 @@ _kernel_oserror *managejob_init(const char *title,
 
     jobWS.output().vduSaveArea() = nullptr;
     jobWS.output().savedVduState().unset(); // no redirection yet
-    jobWS.output().currentRect() = 0;
+    jobWS.output().currentRectRef() = nullptr;
+    jobWS.output().currentBuffer() = nullptr;
+    for (uint32_t i = 0; i < max_passes + 2; ++i)
+        jobWS.output().lineBuffer(i).reset();
+    jobWS.output().rotationBuffer().reset();
+    jobWS.output().setBufferMarked(false);
     jobWS.plot().clearDashStyle();
     jobWS.output().sAreaChange() = 0;
 

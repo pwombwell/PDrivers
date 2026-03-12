@@ -209,9 +209,9 @@ _kernel_oserror *CallPDumperForJob(JobWS *job_ws,
 /* ---- Sprite helpers ---- */
 
 // The original falls into pass_spriteop, which sets Passthrough_Sprite.
-Sprite::Selector myspriteop(JobWS *job_ws, Sprite::Id& name)
+Sprite::Selector myspriteop(JobWS* job_ws, DpBufferSprite& buffer)
 {
-    return Sprite::Selector(job_ws->output().spriteArea(), name.name()); // all are currently strings.
+    return buffer.selector(job_ws->output().spriteArea());
 }
 
 // swap output to the sprite at the start of the job_currentbuffer sprite area
@@ -221,7 +221,7 @@ _kernel_oserror *redirect_output(JobWS *job_ws, CoreWS& ws)
     Sprite::Area* spriteArea = job_ws->output().spriteArea();
 
     // need to get redirection params in sprite pointer form for recognition by main code
-    Sprite::Id* spriteId = job_ws->output().currentBuffer();
+    DpBufferSprite* spriteId = job_ws->output().currentBuffer();
 
     if (spriteArea == nullptr) {
         // Get info about the system sprite area
@@ -244,8 +244,8 @@ _kernel_oserror *redirect_output(JobWS *job_ws, CoreWS& ws)
         // swap output to sprite area
         
         // ...but first save the OS_SpriteOp regs (that I'm about to make) for interception code to spot.
-        job_ws->core.jobspriteparams = Sprite::VDUContext(SpriteReason_SwitchOutputToSprite, resolved,
-                                                          job_ws->output().vduSaveArea());
+        job_ws->jobspriteparams = Sprite::VDUContext(SpriteReason_SwitchOutputToSprite, resolved,
+                                                     job_ws->output().vduSaveArea());
 
         if ((err = Sprite::xswitchOutputToSprite(resolved,
                                                 job_ws->output().vduSaveArea(),

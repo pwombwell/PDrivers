@@ -543,7 +543,8 @@ _kernel_oserror *font_declare(const char *name, uint32_t flags,
 /* JPEG routines. */
 
 /* Called when JPEG ctrans handle is requested. */
-_kernel_oserror *jpeg_ctrans_handle(void);
+_kernel_oserror *jpeg_ctrans_handle(void* outTableDescriptor,
+                                   CoreWS& ws);
 
 /*
  * Handle intercepted JPEG_PlotScaled calls.

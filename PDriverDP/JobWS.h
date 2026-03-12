@@ -3,6 +3,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include <string.h>
 
 #include "Common/ColTrans.h"
 #include "Core/Job.h"
@@ -15,6 +16,40 @@
 #endif
 
 class PDriverWS;
+
+class DpBufferSprite
+{
+public:
+    DpBufferSprite()
+    {
+        reset();
+    }
+
+    void reset()
+    {
+        m_name[0] = '\0';
+        for (uint32_t i = 1; i < sizeof(m_name); ++i)
+            m_name[i] = '\0';
+    }
+
+    bool hasName() const { return m_name[0] != '\0'; }
+
+    const char* name() const { return m_name; }
+    char* nameBuffer() { return m_name; }
+
+    void copyFrom(const DpBufferSprite& other)
+    {
+        memcpy(m_name, other.m_name, sizeof(m_name));
+    }
+
+    Sprite::Selector selector(Sprite::Area* area) const
+    {
+        return Sprite::Selector(area, m_name);
+    }
+
+private:
+    char m_name[13];
+};
 
 enum {
     DpJobStringBytes = 244,
@@ -38,6 +73,7 @@ public:
     uint8_t stripType() const { return m_stripType; }
     uint8_t outputBpp() const { return m_outputBpp; }
     uint8_t noPasses() const { return m_noPasses; }
+    uint8_t dumpDepth() const { return m_dumpDepth; }
 
     const uint8_t* configBytes() const { return &m_dumpDepth; }
     uint8_t* configBytes() { return &m_dumpDepth; }
@@ -45,6 +81,8 @@ public:
     uint32_t& pdumperWord() { return m_pdumperWord; }
     uint32_t pdumperPointer() const { return m_pdumperPointer; }
     uint32_t pdumperNumber() const { return m_pdumperNumber; }
+    uint32_t leftMargin() const { return m_leftMargin; }
+    void setLeftMargin(uint32_t value) { m_leftMargin = value; }
 
 private:
     uint8_t  m_dumpDepth;
@@ -74,9 +112,10 @@ public:
         , m_spriteArea((Sprite::Area*)-1)
         , m_currentBuffer(nullptr)
         , m_vduSaveArea(nullptr)
-        , m_currentRect(0)
+        , m_currentRect(nullptr)
         , m_hToneAlign(0)
         , m_savedPIgnore(0)
+        , m_bufferMarked(false)
     {
         m_savedVduState.unset();
     }
@@ -105,19 +144,58 @@ public:
     bool hasSpriteAreaSelection() const { return (intptr_t)m_spriteArea != -1; }
     bool ownsSpriteAreaAllocation() const { return (intptr_t)m_spriteArea > 0; }
 
-    Sprite::Id& lineBuffer(uint32_t index) { return m_lineBuffer[index]; }
-    Sprite::Id*& currentBuffer() { return m_currentBuffer; }
-    Sprite::Id& rotationBuffer() { return m_rotationBuffer; }
+    DpBufferSprite& lineBuffer(uint32_t index) { return m_lineBuffer[index]; }
+    const DpBufferSprite& lineBuffer(uint32_t index) const { return m_lineBuffer[index]; }
+    DpBufferSprite*& currentBuffer() { return m_currentBuffer; }
+    DpBufferSprite& rotationBuffer() { return m_rotationBuffer; }
+    const DpBufferSprite& rotationBuffer() const { return m_rotationBuffer; }
 
     Sprite::VDUContext& savedVduState() { return m_savedVduState; }
     Sprite::VDUSaveArea*& vduSaveArea() { return m_vduSaveArea; }
 
-    uint32_t& currentRect() { return m_currentRect; }
+    UserRectangle* currentRect() const { return m_currentRect; }
+    UserRectangle*& currentRectRef() { return m_currentRect; }
 
     uint32_t currentXScale() const { return m_currentXScale; }
     uint32_t currentYScale() const { return m_currentYScale; }
     uint32_t currentXOffset() const { return m_currentXOffset; }
     uint32_t currentYOffset() const { return m_currentYOffset; }
+    uint32_t clipWidth() const { return m_clipWidth; }
+    uint32_t clipHeight() const { return m_clipHeight; }
+    uint8_t rotationId() const { return m_rotationId; }
+    uint32_t totalHeight() const { return m_totalHeight; }
+    uint32_t currentLine() const { return m_currentLine; }
+    uint32_t topMargin() const { return m_topMargin; }
+    uint32_t lineLength() const { return m_lineLength; }
+    uint32_t sprHeadSize() const { return m_sprHeadSize; }
+    uint32_t sprBlockSize() const { return m_sprBlockSize; }
+    bool bufferMarked() const { return m_bufferMarked; }
+
+    void setRotationId(uint8_t value) { m_rotationId = value; }
+    void setClipSize(uint32_t width, uint32_t height)
+    {
+        m_clipWidth = width;
+        m_clipHeight = height;
+    }
+    void setCurrentScale(int32_t xScale, int32_t yScale)
+    {
+        m_currentXScale = (uint32_t)xScale;
+        m_currentYScale = (uint32_t)yScale;
+    }
+    void setCurrentOffset(int32_t xOffset, int32_t yOffset)
+    {
+        m_currentXOffset = (uint32_t)xOffset;
+        m_currentYOffset = (uint32_t)yOffset;
+    }
+    void setTotalHeight(uint32_t value) { m_totalHeight = value; }
+    void setCurrentLine(int32_t value) { m_currentLine = (uint32_t)value; }
+    void setTopMargin(uint32_t value) { m_topMargin = value; }
+    void setLineLength(uint32_t value) { m_lineLength = value; }
+    void setSprHeadSize(uint32_t value) { m_sprHeadSize = value; }
+    void setSprBlockSize(uint32_t value) { m_sprBlockSize = value; }
+    void setBufferMarked(bool value) { m_bufferMarked = value; }
+    int32_t* printAreaWords() { return (int32_t *)(void *)m_printArea; }
+    const int32_t* printAreaWords() const { return (const int32_t *)(const void *)m_printArea; }
 
 private:
     uint8_t                 m_rotationId;
@@ -137,15 +215,15 @@ private:
     uint32_t                m_sAreaChange;
     Sprite::Area*           m_spriteArea;
 
-    Sprite::Id              m_lineBuffer[max_passes + 2];
-    Sprite::Id*             m_currentBuffer;
-    Sprite::Id              m_rotationBuffer;
+    DpBufferSprite          m_lineBuffer[max_passes + 2];
+    DpBufferSprite*         m_currentBuffer;
+    DpBufferSprite          m_rotationBuffer;
 
     uint32_t                m_clipWidth;
     Sprite::VDUContext      m_savedVduState;
     uint32_t                m_clipHeight;
     Sprite::VDUSaveArea*    m_vduSaveArea;
-    uint32_t                m_currentRect;
+    UserRectangle*          m_currentRect;
     uint32_t                m_totalHeight;
     uint32_t                m_currentLine;
     uint32_t                m_topMargin;
@@ -159,6 +237,7 @@ private:
     uint8_t                 m_hThorPosc;
     uint8_t                 m_stashPass;
     uint8_t                 m_savedPIgnore;
+    bool                    m_bufferMarked;
 };
 
 class DpPlotWorkspace
@@ -166,11 +245,17 @@ class DpPlotWorkspace
 public:
     DpPlotWorkspace() : m_dashStyle(0) { }
 
-    int32_t* drawMatrixWords() { return (int32_t *)(void *)m_drawMatrix; }
+    int32_t* drawMatrixWords() { return m_drawMatrix.raw(); }
     int32_t* pathWords() { return (int32_t *)(void *)m_path; }
+    uint8_t* fontChunkBuffer() { return m_path; }
+    uint32_t fontChunkBufferBytes() const
+    {
+        return sizeof(m_path) + sizeof(m_dashPattern);
+    }
 
     uint8_t* dashPatternBytes() { return m_dashPattern; }
     uint32_t* dashPatternWords() { return (uint32_t *)(void *)m_dashPattern; }
+    uint32_t* spriteScaleWords() { return (uint32_t *)(void *)m_spriteScale; }
 
     const uint32_t* dashStyle() const
     {
@@ -212,7 +297,7 @@ struct JobWS : public CoreJobWS
     uint32_t         m_fontBG;
     uint8_t          m_fontFgGcol;
     uint8_t          m_fontColourOffset;
-    uint8_t          m_bufferMarked;
+    uint8_t          m_stashedPassthrough;
     uint8_t          m_padFontFlags;
 
     /* ColourTrans 32K table (4 words). */
@@ -225,6 +310,9 @@ struct JobWS : public CoreJobWS
     const DpJobConfig& config() const { return m_config; }
     const DpOutputState& output() const { return m_output; }
     const DpPlotWorkspace& plot() const { return m_plot; }
+    int32_t* fontCoordBlockWords() { return (int32_t *)(void *)m_fontCoordBlock; }
+    uint8_t* slavedFonts() { return m_slavedFonts; }
+    int32_t* prevFontScaleWords() { return (int32_t *)(void *)m_prevFontScale; }
 };
 
 inline JobWS& toJobWS(CoreJobWS& coreJobWS)

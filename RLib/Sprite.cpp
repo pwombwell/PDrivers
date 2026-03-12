@@ -249,6 +249,12 @@ Error* xreadSpriteInfo(const Selector& selector,
                            width, height, mask, mode);
 }
 
+Error* xreadSaveAreaSize(const Selector& selector, int& saveAreaBytes)
+{
+    return OSSpriteOp::xreadSaveAreaSize(selector.areaValue(), selector.area(),
+                                         selector.id(), saveAreaBytes);
+}
+
 Error* xplotMaskScaled(const Selector& selector,
                                int x, int y, OS::Factors const& factors)
 {
@@ -298,6 +304,13 @@ Error* xswitchOutputToMask(const Selector& selector,
     context.setRaw(uint32_t(word0), uint32_t(word1),
                    uint32_t(word2), uint32_t(word3));
     return nullptr;
+}
+
+Error* xremoveLeftHandWastage(const Selector& selector)
+{
+    return OSSpriteOp::xremoveLeftHandWastage(selector.areaValue(),
+                                              selector.area(),
+                                              selector.id());
 }
 
 } // namespace Sprite

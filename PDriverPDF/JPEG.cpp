@@ -32,7 +32,10 @@ static _kernel_oserror *jpeg_output_fixed24_8_space(PDriverWS& psWS,
     return jpeg_output_realspace(psWS, value, 256);
 }
 
-_kernel_oserror *jpeg_ctrans_handle(void) {
+_kernel_oserror *jpeg_ctrans_handle(void* outTableDescriptor,
+                                   CoreWS& ws) {
+    (void)outTableDescriptor;
+    (void)ws;
     return nullptr;
 }
 

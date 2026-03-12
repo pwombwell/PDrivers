@@ -61,6 +61,15 @@ Error* xreadSpriteInfo(Sprite::AreaValue areaValue,
                  &width, &height, &mask, &mode);
 }
 
+Error* xreadSaveAreaSize(Sprite::AreaValue areaValue,
+                         const Sprite::Area* area, Sprite::Id id,
+                         int& saveAreaBytes)
+{
+    return _swix(OS_SpriteOp, _INR(0,2) | _OUT(2),
+                 SpriteReason_ReadSaveAreaSize | areaValue, area, id.header(),
+                 &saveAreaBytes);
+}
+
 Error* xplotMaskScaled(Sprite::AreaValue areaValue,
                        const Sprite::Area* area, Sprite::Id id,
                        int x, int y, const OS::Factors* factors)
@@ -92,6 +101,15 @@ Error* xswitchOutputToMask(Sprite::AreaValue areaValue,
                  SpriteReason_SwitchOutputToMask | areaValue, area, id.header(),
                  saveArea,
                  &context0, &context1, &context2, &context3);
+}
+
+Error* xremoveLeftHandWastage(Sprite::AreaValue areaValue,
+                              const Sprite::Area* area,
+                              Sprite::Id id)
+{
+    return _swix(OS_SpriteOp, _INR(0,2),
+                 SpriteReason_RemoveLeftHandWastage | areaValue, area,
+                 id.header());
 }
 
 } // namespace OSSpriteOp

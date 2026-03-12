@@ -22,8 +22,6 @@ enum TableFlags {
 //          r3 - destPalette
 //          r4 - transTab
 //          r5 - flags
-//          r6 - workspace
-//          r7 - transferFn
 //
 // Calls SWI ColourTrans_GenerateTable (0x40763)
 

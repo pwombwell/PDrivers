@@ -332,7 +332,10 @@ static _kernel_oserror *jpeg_trans_matrix_scaling(uint32_t height,
     return output_immstring("JM\n", psWS);
 }
 
-_kernel_oserror *jpeg_ctrans_handle(void) {
+_kernel_oserror *jpeg_ctrans_handle(void* outTableDescriptor,
+                                   CoreWS& ws) {
+    (void)outTableDescriptor;
+    (void)ws;
     return nullptr;
 }
 

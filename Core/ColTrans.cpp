@@ -19,7 +19,8 @@ extern void colour_rgbtopixvalwide(uint32_t bbGGRR00,
                                    uint32_t *value_out,
                                    uint32_t *bytes_out,
                                    CoreWS& ws);
-extern _kernel_oserror *jpeg_ctrans_handle(void);
+extern _kernel_oserror *jpeg_ctrans_handle(void* outTableDescriptor,
+                                          CoreWS& ws);
 extern _kernel_oserror *vdu5_flush(CoreWS& ws);
 extern _kernel_oserror *font_absbg(uint32_t bbGGRR00, CoreWS& ws);
 extern _kernel_oserror *font_absfg(uint32_t bbGGRR00, CoreWS& ws);
@@ -304,7 +305,7 @@ static _kernel_oserror *intcolour_table_generate(ColTransContext& ctx,
 
         // should only get here for jpeg request, deep pixels to
         // non-deep strip type
-        return jpeg_ctrans_handle();
+        return jpeg_ctrans_handle((void *)(uintptr_t)regs.r[4], ctx.ws);
     }
 
 // intcolour_not_jpeg

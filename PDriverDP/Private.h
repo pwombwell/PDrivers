@@ -3,6 +3,7 @@
 
 class CoreWS;
 class CoreJobWS;
+class DpBufferSprite;
 class JobWS;
 
 /* Private helper routines for the bitmap (DP) printer driver. */
@@ -55,7 +56,7 @@ _kernel_oserror *restore_output_state(JobWS *job_ws,
 
 // Combine Sprite::Id with Sprite::Header.
 // Retained .s name for clarity, despite different purpose.
-Sprite::Selector myspriteop(JobWS *job_ws, Sprite::Id& name);
+Sprite::Selector myspriteop(JobWS* job_ws, DpBufferSprite& buffer);
 
 /* Geometry helpers used by sprite transformation. */
 void transform_point(const int32_t *matrix, int32_t x, int32_t y,

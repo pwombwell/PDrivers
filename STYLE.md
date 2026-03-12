@@ -7,7 +7,7 @@ If style rules conflict elsewhere, this file is the source of truth.
 - Locals/parameters use lowerCamelCase.
 - Types/classes use UpperCamelCase.
 - Keep existing external/API names unchanged, though renames can be suggested.
-- Camel case where the word is an acronym are more controversial and should either match similar examples, or as me. eg. PdfDocument vs PDFDocument. I probably think of something like PDF::Document, to avoid the problem, though we don't yet have namespace support in Norcroft.
+- Camel case where the word is an acronym are more controversial and should usually retain the acronym, such as "OS", "PS" or "PDF", or ask me. eg. PdfDocument vs PDFDocument. Sometimes we could use namespaces to work around this like PDF::Document.
 
 Examples:
 - Member: `m_head`, `m_fontList`, `m_next`

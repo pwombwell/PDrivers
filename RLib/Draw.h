@@ -45,6 +45,11 @@ struct Matrix {
         return matrix;
     }
 
+    int32_t* raw()
+    {
+        return (int32_t*)(void*)this;
+    }
+
     const int32_t* raw() const
     {
         return (const int32_t*)(const void*)this;

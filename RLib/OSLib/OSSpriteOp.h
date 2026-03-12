@@ -90,6 +90,19 @@ Error* xreadPaletteSize(Sprite::AreaValue areaValue, Sprite::Area const* area, S
 Error* xreadSpriteInfo(Sprite::AreaValue areaValue, Sprite::Area const* area, Sprite::Id id,
                        int& width, int& height, bool& mask, OS::Mode& mode);
 
+// Reads VDU save area size
+//
+// In:      r0 - areaValue
+//          r1 - area
+//          r2 - id
+//
+// Out:     r2 - saveAreaBytes
+//
+// Calls SWI OS_SpriteOp (0x2E) with R0 = 0x3E
+
+Error* xreadSaveAreaSize(Sprite::AreaValue areaValue, Sprite::Area const* area,
+                         Sprite::Id id, int& saveAreaBytes);
+
 // Plots mask scaled
 //
 // In:      r0 - areaValue
@@ -149,5 +162,17 @@ Error* xswitchOutputToSprite(Sprite::AreaValue areaValue, Sprite::Area const* ar
 // Calls SWI OS_SpriteOp (0x2E) with R0 = 0x3D
 
 Error* xswitchOutputToMask(Sprite::AreaValue areaValue, Sprite::Area const* area, Sprite::Id id, Sprite::VDUSaveArea* saveArea, int& context0, int& context1, int& context2, int& context3);
+
+// Removes left-hand wastage from sprite
+//
+// In:      r0 - areaValue
+//          r1 - area
+//          r2 - id
+//
+// Calls SWI OS_SpriteOp (0x2E) with R0 = 0x36
+
+Error* xremoveLeftHandWastage(Sprite::AreaValue areaValue,
+                              Sprite::Area const* area,
+                              Sprite::Id id);
 
 } // namespace OSSpriteOp

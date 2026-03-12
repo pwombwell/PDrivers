@@ -695,9 +695,11 @@ _kernel_oserror* font_coloffset(int32_t offset,
     return captureLogf(ws, "font_coloffset %ld", (long)offset);
 }
 
-_kernel_oserror* jpeg_ctrans_handle(void)
+_kernel_oserror* jpeg_ctrans_handle(void* outTableDescriptor,
+                                    CoreWS& ws)
 {
-    return captureLogGlobal("jpeg_ctrans_handle");
+    UNUSED(outTableDescriptor);
+    return captureLogf(ws, "jpeg_ctrans_handle");
 }
 
 _kernel_oserror* jpeg_plotscaled(const uint8_t* jpeg,

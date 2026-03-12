@@ -533,6 +533,18 @@ Error* xreadPalette(const Sprite::Selector& selector, Sprite::Palette& palette, 
 Error* xreadSpriteInfo(const Sprite::Selector& selector,
                        int& width, int& height, bool& mask, OS::Mode& mode);
 
+// Reads save area size
+//
+// In:      r0 - selector.areaValue()
+//          r1 - selector.area()
+//          r2 - selector.id()
+//
+// Out:     r2 - saveAreaBytes
+//
+// Calls SWI OS_SpriteOp (0x2E) with R0 = 0x3E
+
+Error* xreadSaveAreaSize(const Sprite::Selector& selector, int& saveAreaBytes);
+
 // Plots mask scaled
 //
 // In:      r0 - selector.areaValue()
@@ -599,6 +611,16 @@ Error* xswitchOutputToSprite(const Sprite::Selector& selector,
 Error* xswitchOutputToMask(const Sprite::Selector& selector,
                            VDUSaveArea* saveArea,
                            VDUContext& context);
+
+// Removes left-hand wastage from sprite
+//
+// In:      r0 - selector.areaValue()
+//          r1 - selector.area()
+//          r2 - selector.id()
+//
+// Calls SWI OS_SpriteOp (0x2E) with R0 = 0x36
+
+Error* xremoveLeftHandWastage(const Sprite::Selector& selector);
 
 
 } // namespace Sprite
