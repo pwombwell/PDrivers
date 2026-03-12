@@ -1905,6 +1905,8 @@ _kernel_oserror *sprite_put(const Sprite::Selector& sprite,
     PDriverWS& psWS = *(PDriverWS *)&ws;
     _kernel_oserror *err;
     bool useMask = !!(gcolAction & Sprite::PlotAction_UseMask);
+    Sprite::PlotAction action =
+        Sprite::PlotAction(gcolAction & Sprite::PlotAction_GCOLMask);
 
     const int32_t* scale_factors = nullptr;
 
@@ -2017,9 +2019,13 @@ _kernel_oserror *sprite_put(const Sprite::Selector& sprite,
         goto sprite_put_cleanup;
     }
 
+    if (useMask) {
+        action = Sprite::PlotAction(action | Sprite::PlotAction_UseMask);
+    }
+
     err = sprite_commonoutput(sprite, spriteInfo,
                               spriteInfo.width(), spriteInfo.height(),
-                              table, palette, useMask, log2bpc,
+                              table, palette, action, log2bpc,
                               ws);
     if (err) {
         goto sprite_put_cleanup;

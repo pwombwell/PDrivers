@@ -115,7 +115,7 @@ _kernel_oserror *CallPDumper(CoreWS& ws,
         }
         uint32_t mask = 1u << strip_type;
         if ((pdumper->striptypemask & mask) == 0u) {
-            return XPDumper_LookupError(ErrorBlock_PDumperBadStrip.toError(), "PDriverDP");
+            return XPDumper_LookupError(ErrorBlock_PDumperBadStrip.view().toError(), "PDriverDP");
         }
     }
 #endif
@@ -173,7 +173,7 @@ _kernel_oserror *CallPDumperForJob(JobWS *job_ws,
         }
         uint32_t mask = 1u << strip_type;
         if ((pdumper->striptypemask & mask) == 0u) {
-            return XPDumper_LookupError(ErrorBlock_PDumperBadStrip.toError(), "PDriverDP");
+            return XPDumper_LookupError(ErrorBlock_PDumperBadStrip.view().toError(), "PDriverDP");
         }
     }
 #endif

@@ -489,13 +489,11 @@ static void invalidate_fontstack(FontHandle font,
 /* Printer specific code for SWI PDriver_DeclareFont. */
 _kernel_oserror *font_declare(const char *name,
                              uint32_t flags,
-                             int32_t handle,
                              CoreWS& ws)
 {
 #if PDF_FONT_STUB
     CoreJobWS *core_job_ws = ws.currentws;
     JobWS& jobWS = (JobWS&)*ws.currentws;
-    (void)handle;
 
     if (name == nullptr) {
         return nullptr;
@@ -536,7 +534,6 @@ _kernel_oserror *font_declare(const char *name,
     CoreJobWS *core_job_ws = ws.currentws;
     JobWS& jobWS = (JobWS&)*ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
-    (void)handle;
     (void)psWS;
 
 #if BeingDeveloped
@@ -771,10 +768,10 @@ _kernel_oserror *font_stringend(CoreWS& ws)
 
 /* The pass initialisation routine. */
 _kernel_oserror *font_passstart(uint32_t pass,
-                               int32_t handle,
                                CoreWS& ws)
 {
     const FontPaintState& fontPaint = ws.fontPaint();
+    FontHandle handle = fontPaint.m_font;
 #if PDF_FONT_STUB
     CoreJobWS *core_job_ws = ws.currentws;
     JobWS& jobWS = (JobWS&)*ws.currentws;
@@ -837,7 +834,6 @@ _kernel_oserror *font_passstart(uint32_t pass,
 
 /* The pass finalisation routine. */
 _kernel_oserror *font_passend(uint32_t pass,
-                             int32_t /*handle*/,
                              CoreWS& ws)
 {
     const FontPaintState& fontPaint = ws.fontPaint();
@@ -1511,13 +1507,12 @@ font_stub_cleanup:
 }
 
 /* The string colour setting routines. */
-_kernel_oserror *font_bg(int32_t handle, uint32_t gcol,
+_kernel_oserror *font_bg(uint32_t gcol,
                         CoreWS& ws)
 {
 #if PDF_FONT_STUB
     CoreJobWS *core_job_ws = ws.currentws;
     JobWS& jobWS = (JobWS&)*ws.currentws;
-    (void)handle;
     jobWS.fontColours().current().setBackgroundGcol(gcol);
     return nullptr;
 #else
@@ -1530,7 +1525,6 @@ _kernel_oserror *font_bg(int32_t handle, uint32_t gcol,
         return err;
     }
 #else
-    (void)handle;
     (void)psWS;
 #endif
 
@@ -1539,13 +1533,12 @@ _kernel_oserror *font_bg(int32_t handle, uint32_t gcol,
 #endif
 }
 
-_kernel_oserror *font_fg(int32_t handle, uint32_t gcol,
+_kernel_oserror *font_fg(uint32_t gcol,
                         CoreWS& ws)
 {
 #if PDF_FONT_STUB
     CoreJobWS *core_job_ws = ws.currentws;
     JobWS& jobWS = (JobWS&)*ws.currentws;
-    (void)handle;
     jobWS.fontColours().current().setForegroundGcol(gcol);
     return nullptr;
 #else
@@ -1558,7 +1551,6 @@ _kernel_oserror *font_fg(int32_t handle, uint32_t gcol,
         return err;
     }
 #else
-    (void)handle;
     (void)psWS;
 #endif
 
@@ -1567,13 +1559,12 @@ _kernel_oserror *font_fg(int32_t handle, uint32_t gcol,
 #endif
 }
 
-_kernel_oserror *font_absbg(int32_t handle, uint32_t bbGGRR00,
+_kernel_oserror *font_absbg(uint32_t bbGGRR00,
                            CoreWS& ws)
 {
 #if PDF_FONT_STUB
     CoreJobWS *core_job_ws = ws.currentws;
     JobWS& jobWS = (JobWS&)*ws.currentws;
-    (void)handle;
     jobWS.fontColours().current().setBackgroundRgb(bbGGRR00);
     return nullptr;
 #else
@@ -1586,7 +1577,6 @@ _kernel_oserror *font_absbg(int32_t handle, uint32_t bbGGRR00,
         return err;
     }
 #else
-    (void)handle;
     (void)psWS;
 #endif
 
@@ -1595,13 +1585,12 @@ _kernel_oserror *font_absbg(int32_t handle, uint32_t bbGGRR00,
 #endif
 }
 
-_kernel_oserror *font_absfg(int32_t handle, uint32_t bbGGRR00,
+_kernel_oserror *font_absfg(uint32_t bbGGRR00,
                            CoreWS& ws)
 {
 #if PDF_FONT_STUB
     CoreJobWS *core_job_ws = ws.currentws;
     JobWS& jobWS = (JobWS&)*ws.currentws;
-    (void)handle;
     jobWS.fontColours().current().setForegroundRgb(bbGGRR00);
     return nullptr;
 #else
@@ -1614,7 +1603,6 @@ _kernel_oserror *font_absfg(int32_t handle, uint32_t bbGGRR00,
         return err;
     }
 #else
-    (void)handle;
     (void)psWS;
 #endif
 
@@ -1623,13 +1611,12 @@ _kernel_oserror *font_absfg(int32_t handle, uint32_t bbGGRR00,
 #endif
 }
 
-_kernel_oserror *font_coloffset(int32_t handle, int32_t offset,
+_kernel_oserror *font_coloffset(int32_t offset,
                                CoreWS& ws)
 {
 #if PDF_FONT_STUB
     CoreJobWS *core_job_ws = ws.currentws;
     JobWS& jobWS = (JobWS&)*ws.currentws;
-    (void)handle;
     jobWS.fontColours().current().setForegroundOffset(offset);
     return nullptr;
 #else
@@ -1642,7 +1629,6 @@ _kernel_oserror *font_coloffset(int32_t handle, int32_t offset,
         return err;
     }
 #else
-    (void)handle;
     (void)psWS;
 #endif
 
@@ -1651,13 +1637,11 @@ _kernel_oserror *font_coloffset(int32_t handle, int32_t offset,
 #endif
 }
 
-_kernel_oserror *font_savecolours(int32_t handle,
-                                 CoreWS& ws)
+_kernel_oserror *font_savecolours(CoreWS& ws)
 {
 #if PDF_FONT_STUB
     CoreJobWS *core_job_ws = ws.currentws;
     JobWS& jobWS = (JobWS&)*ws.currentws;
-    (void)handle;
     jobWS.fontColours().save();
     return nullptr;
 #else
@@ -1670,7 +1654,6 @@ _kernel_oserror *font_savecolours(int32_t handle,
         return err;
     }
 #else
-    (void)handle;
     (void)psWS;
 #endif
 

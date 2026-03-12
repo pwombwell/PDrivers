@@ -35,13 +35,12 @@ struct ErrorBlock {
 // Insert an inline static error block with tag, matching the behaviour
 // of RISC OS macro (in ObjAsm) MakeInternatErrorBlock.
 //
-// Creates ErrorBlock_##Name, which is an ErrorView.
+// Creates ErrorBlock_##Name as the real storage object.
 #define MAKE_INTERNAT_ERROR_BLOCK(Name,Tag) \
-    static const ErrorBlock<sizeof(Tag)> ErrorBlock_Tag_##Name = \
-        { ErrorNumber_##Name, Tag }; \
-    const ErrorView& ErrorBlock_##Name = ErrorBlock_Tag_##Name
+    const ErrorBlock<sizeof(Tag)> ErrorBlock_##Name = \
+        { ErrorNumber_##Name, Tag }
 
-#define DECLARE_INTERNAT_ERROR_BLOCK(Name) \
-    extern const ErrorView& ErrorBlock_##Name
+#define DECLARE_INTERNAT_ERROR_BLOCK(Name,Tag) \
+    extern const ErrorBlock<sizeof(Tag)> ErrorBlock_##Name
 
 #endif

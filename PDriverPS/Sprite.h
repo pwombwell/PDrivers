@@ -10,12 +10,12 @@ typedef struct JobWS JobWS;
 _kernel_oserror *sprite_commonoutput(const Sprite::Selector& sprite,
                                      const Sprite::Info& spriteInfo,
                                      int32_t width_pixels, // width of clipped region
-                                    int32_t height_pixels,
+                                     int32_t height_pixels,
                                      const ColourTrans::Block* table,
                                      const Sprite::Palette& palette,
-                                    bool useMask,
-                                    uint32_t log2bpc,
-                                    CoreWS& ws);
+                                     Sprite::PlotAction action,
+                                     uint32_t log2bpc,
+                                     CoreWS& ws);
 _kernel_oserror *sprite_mask_commonoutput(const Sprite::Selector& sprite,
                                           const Sprite::Info& spriteInfo,
                                          int32_t width_pixels,

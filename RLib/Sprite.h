@@ -438,7 +438,7 @@ private:
 //
 // Calls SWI OS_SpriteOp (0x2E) with R0 = 9 (InitSpriteArea)
 
-static Error* xinitSpriteArea(Sprite::AreaValue areaValue, Sprite::Area* area);
+Error* xinitSpriteArea(Sprite::AreaValue areaValue, Sprite::Area* area);
 
 // Creates sprite
 //
@@ -452,7 +452,7 @@ static Error* xinitSpriteArea(Sprite::AreaValue areaValue, Sprite::Area* area);
 //
 // Calls SWI OS_SpriteOp (0x2E) with R0 = 0xF
 
-static Error* xcreateSprite(const Sprite::Selector& selector, bool createPalette, int width, int height, OS::Mode mode);
+Error* xcreateSprite(const Sprite::Selector& selector, bool createPalette, int width, int height, OS::Mode mode);
 
 // Selects sprite
 //
@@ -466,7 +466,7 @@ static Error* xcreateSprite(const Sprite::Selector& selector, bool createPalette
 //
 // Calls SWI OS_SpriteOp (0x2E) with R0 = 0x18
 
-static Error* xselectSprite(const Sprite::Selector& selector, Sprite::Header*& header);
+Error* xselectSprite(const Sprite::Selector& selector, Sprite::Header*& header);
 
 // Deletes sprite
 //
@@ -476,7 +476,7 @@ static Error* xselectSprite(const Sprite::Selector& selector, Sprite::Header*& h
 //
 // Calls SWI OS_SpriteOp (0x2E) with R0 = 0x19 (DeleteSprite)
 
-static Error* xdeleteSprite(const Sprite::Selector& selector);
+Error* xdeleteSprite(const Sprite::Selector& selector);
 
 // Creates mask
 //
@@ -486,7 +486,7 @@ static Error* xdeleteSprite(const Sprite::Selector& selector);
 //
 // Calls SWI OS_SpriteOp (0x2E) with R0 = 0x1D
 
-static Error* xcreateMask(const Sprite::Selector& selector);
+Error* xcreateMask(const Sprite::Selector& selector);
 
 // Puts sprite at user coordinates
 //
@@ -499,7 +499,7 @@ static Error* xcreateMask(const Sprite::Selector& selector);
 //
 // Calls SWI OS_SpriteOp (0x2E) with R0 = 0x22
 
-static Error* xputSpriteUserCoords(const Sprite::Selector& selector, int x, int y, OS::Action action);
+Error* xputSpriteUserCoords(const Sprite::Selector& selector, int x, int y, OS::Action action);
 
 // Returns any palette.
 //
@@ -515,7 +515,7 @@ static Error* xputSpriteUserCoords(const Sprite::Selector& selector, int x, int 
 //
 // Calls SWI OS_SpriteOp (0x2E) with R3 = -1, R0 = 37 (0x25)
 
-static Error* xreadPalette(const Sprite::Selector& selector, Sprite::Palette& palette, OS::Mode& mode);
+Error* xreadPalette(const Sprite::Selector& selector, Sprite::Palette& palette, OS::Mode& mode);
 
 // Reads sprite information
 //
@@ -530,8 +530,8 @@ static Error* xreadPalette(const Sprite::Selector& selector, Sprite::Palette& pa
 //
 // Calls SWI OS_SpriteOp (0x2E) with R0 = 0x28
 
-static Error* xreadSpriteInfo(const Sprite::Selector& selector, 
-                              int& width, int& height, bool& mask, OS::Mode& mode);
+Error* xreadSpriteInfo(const Sprite::Selector& selector,
+                       int& width, int& height, bool& mask, OS::Mode& mode);
 
 // Plots mask scaled
 //
@@ -544,10 +544,10 @@ static Error* xreadSpriteInfo(const Sprite::Selector& selector,
 //
 // Calls SWI OS_SpriteOp (0x2E) with R0 = 0x32
 
-static Error* xplotMaskScaled(const Sprite::Selector& selector,
-                              int x, int y, OS::Factors const& factors);
+Error* xplotMaskScaled(const Sprite::Selector& selector,
+                       int x, int y, OS::Factors const& factors);
 
-static Error* xplotMaskScaled(const Sprite::Selector& selector, int x, int y);
+Error* xplotMaskScaled(const Sprite::Selector& selector, int x, int y);
 
 // Puts sprite scaled
 //
@@ -578,9 +578,9 @@ Error* xputSpriteScaled(const Sprite::Selector& selector, int x, int y, OS::GCOL
 //
 // Calls SWI OS_SpriteOp (0x2E) with R0 = 0x3C
 
-static Error* xswitchOutputToSprite(const Sprite::Selector& selector,
-                                    VDUSaveArea* saveArea,
-                                    VDUContext& context);
+Error* xswitchOutputToSprite(const Sprite::Selector& selector,
+                             VDUSaveArea* saveArea,
+                             VDUContext& context);
 
 // Switches output to mask
 //
@@ -596,9 +596,9 @@ static Error* xswitchOutputToSprite(const Sprite::Selector& selector,
 //
 // Calls SWI OS_SpriteOp (0x2E) with R0 = 0x3D (SwitchOutputToMask)
 
-static Error* xswitchOutputToMask(const Sprite::Selector& selector,
-                                  VDUSaveArea* saveArea,
-                                  VDUContext& context);
+Error* xswitchOutputToMask(const Sprite::Selector& selector,
+                           VDUSaveArea* saveArea,
+                           VDUContext& context);
 
 
 } // namespace Sprite

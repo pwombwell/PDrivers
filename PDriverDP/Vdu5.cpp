@@ -9,13 +9,11 @@
 
 static const uint8_t set_text_width_string[] = {4, 23, 17, 7, 6};
 
-_kernel_oserror *vdu5_char(int32_t handle,
-                          uint8_t ch,
-                          int32_t x,
-                          int32_t y,
-                          CoreWS& ws)
+_kernel_oserror *vdu5_char(uint8_t ch,
+                           int32_t x,
+                           int32_t y,
+                           CoreWS& ws)
 {
-    (void)handle;
     CoreJobWS *core_job_ws = ws.currentws;
     if (core_job_ws->disabled & disabled_nullclip) {
         return nullptr;
@@ -83,12 +81,11 @@ _kernel_oserror *vdu5_char(int32_t handle,
     return err;
 }
 
-_kernel_oserror *vdu5_delete(int32_t handle,
-                            int32_t x,
-                            int32_t y,
-                            CoreWS& ws)
+_kernel_oserror *vdu5_delete(int32_t x,
+                             int32_t y,
+                             CoreWS& ws)
 {
-    _kernel_oserror *err = vdu5_char(handle, (uint8_t)' ', x, y, ws);
+    _kernel_oserror *err = vdu5_char((uint8_t)' ', x, y, ws);
     if (err) {
         return err;
     }
@@ -100,10 +97,8 @@ _kernel_oserror *vdu5_delete(int32_t handle,
     return err;
 }
 
-_kernel_oserror *vdu5_flush(int32_t handle,
-                           CoreWS& ws)
+_kernel_oserror *vdu5_flush(CoreWS& ws)
 {
-    (void)handle;
     (void)ws;
     return nullptr;
 }

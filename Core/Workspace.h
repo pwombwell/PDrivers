@@ -69,7 +69,7 @@ public:
     uint32_t ctrans_selgentab_R5;  // Flags. R5 for _SelectTable or _GenerateTable
 
     /* JPEG intercept workspace */
-    uint32_t jpeg_ctransflag;
+    bool jpeg_ctransflag;
     uint32_t jpeg_maxmemory;
 
     /* Counting pass */

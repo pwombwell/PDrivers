@@ -28,6 +28,8 @@ MAKE_INTERNAT_ERROR_BLOCK(PrintNoScreenDump, "NoSDump");
 MAKE_INTERNAT_ERROR_BLOCK(PrintBadTransform, "BadTran");
 MAKE_INTERNAT_ERROR_BLOCK(PrintNoIncludedFiles, "NoIncl");
 MAKE_INTERNAT_ERROR_BLOCK(PrintBadSetPrinter, "NoPDSet");
+MAKE_INTERNAT_ERROR_BLOCK(PrintJPEGNoSupp, "JPNoSup");
+MAKE_INTERNAT_ERROR_BLOCK(PrintInUse, "PDrUsed");
 MAKE_INTERNAT_ERROR_BLOCK(PDumperUndeclared, "PDUndec");
 MAKE_INTERNAT_ERROR_BLOCK(PDumperTooOld, "TooOld");
 MAKE_INTERNAT_ERROR_BLOCK(PDumperDuplicateModule, "DupPDNo");
@@ -55,9 +57,6 @@ MAKE_INTERNAT_ERROR_BLOCK(PrintCantFontSpriteVDU, "NoFSVDU");
 #if VectorErrors
 MAKE_INTERNAT_ERROR_BLOCK(PrintCantUnkColV, "PrintCantUnkColV");
 #endif
-
-/* SWI/system constants. */
-extern const uint32_t Service_Serviced;
 
 static const char* const kMessagesName =
     "Resources:$.Resources.PDrivers.Messages";

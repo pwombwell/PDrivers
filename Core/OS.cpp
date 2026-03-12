@@ -16,10 +16,16 @@
 #define JPEG_PDriverIntercept 0x00049986
 #endif
 
-#define Service_Print               0x41
-#define Service_PDumperStarting     0x66
-#define Service_PDumperDying        0x67
-#define Service_PDriverGetMessages  0x78
+static const uint32_t Service_Print = 0x41u;
+extern const uint32_t Service_Serviced = 0x00u;
+extern const uint32_t Service_PDumperStarting = 0x66u;
+extern const uint32_t Service_PDumperDying = 0x67u;
+static const uint32_t Service_PDriverGetMessages = 0x78u;
+
+extern const uint32_t OSFind_ReadFile = 0x40u;
+extern const uint32_t SpriteType_New16bpp = 5u;
+extern const uint32_t SpriteType_New32bpp = 6u;
+extern const uint32_t UpCall_PDumperAction = 23u;
 
 static const uint32_t OSChangeEnvironment_EscapeHandler = 9u;
 
@@ -221,14 +227,32 @@ _kernel_oserror *XOS_ReadPalette(uint32_t logical, uint32_t type,
                  &firstFlash, &secondFlash);
 }
 
-_kernel_oserror *XOS_ReadModeVariable(uint32_t mode, uint32_t variable, uint32_t *value) 
+_kernel_oserror *XOS_ReadModeVariable(uint32_t mode, uint32_t variable, uint32_t& value)
 {
     return _swix(OS_ReadModeVariable, _INR(0,1)|_OUT(2),
                  mode, variable, &value);
 }
 
-_kernel_oserror *XOS_Byte(uint32_t r0, uint32_t r1, uint32_t r2, uint32_t& result) {
-    return _swix(OS_Byte, _INR(0,2)|_OUT(2), r0, r1, r2, &result);
+_kernel_oserror *XOS_Byte(uint32_t *r0, uint32_t *r1, uint32_t *r2)
+{
+    uint32_t value0 = (r0 != nullptr) ? *r0 : 0u;
+    uint32_t value1 = (r1 != nullptr) ? *r1 : 0u;
+    uint32_t value2 = (r2 != nullptr) ? *r2 : 0u;
+    _kernel_oserror *err = _swix(OS_Byte,
+                                 _INR(0,2) | _OUTR(0,2),
+                                 value0, value1, value2,
+                                 &value0, &value1, &value2);
+    if (err != nullptr)
+        return err;
+
+    if (r0 != nullptr)
+        *r0 = value0;
+    if (r1 != nullptr)
+        *r1 = value1;
+    if (r2 != nullptr)
+        *r2 = value2;
+
+    return nullptr;
 }
 
 _kernel_oserror *XOS_ServiceCall(uint32_t code)
@@ -302,17 +326,14 @@ _kernel_oserror *XOS_SetColour(uint32_t flags, uint32_t colour) {
     return _swix(OS_SetColour, _INR(0,1), flags, colour);
 }
 
-_kernel_oserror *XFont_ReadScaleFactor(int32_t *x, int32_t *y) {
+_kernel_oserror *XFont_ReadScaleFactor(int32_t &x, int32_t &y)
+{
     uint32_t r1 = 0;
     uint32_t r2 = 0;
     _kernel_oserror *err = _swix(Font_ReadScaleFactor, _OUTR(1,2), &r1, &r2);
     if (!err) {
-        if (x != nullptr) {
-            *x = (int32_t)r1;
-        }
-        if (y != nullptr) {
-            *y = (int32_t)r2;
-        }
+        x = (int32_t)r1;
+        y = (int32_t)r2;
     }
     return err;
 }
@@ -357,8 +378,9 @@ _kernel_oserror *XFont_ReadDefn(FontHandle handle, char *buffer, uint32_t flags,
     return err;
 }
 
-_kernel_oserror *XFont_ReadDefnSize(int32_t handle, uint32_t flags,
-                                   uint32_t *size_out) {
+_kernel_oserror *XFont_ReadDefnSize(FontHandle handle, uint32_t flags,
+                                   uint32_t *size_out)
+{
     uint32_t r2 = 0;
     _kernel_oserror *err = _swix(Font_ReadDefn,
                                  _IN(0) | _IN(1) | _IN(3) | _OUT(2),
@@ -500,13 +522,28 @@ _kernel_oserror *XColourTrans_GenerateTable(const _kernel_swi_regs& regs)
                  regs.r[5], regs.r[6], regs.r[7]);
 }
 
-_kernel_oserror *XColourTrans_ReturnGCOLForMode(uint32_t paletteEntry,
-                                                uint32_t mode,
-                                                uint32_t *palette,
-                                                uint32_t& gcol) 
+_kernel_oserror *XColourTrans_ReturnGCOLForMode(uint32_t *r0,
+                                                uint32_t *r1,
+                                                uint32_t *r2)
 {
-    return _swix(ColourTrans_ReturnGCOLForMode, _INR(0,3)|_OUT(0),
-                 paletteEntry, mode, palette, &gcol);
+    uint32_t value0 = (r0 != nullptr) ? *r0 : 0u;
+    uint32_t value1 = (r1 != nullptr) ? *r1 : 0u;
+    uint32_t value2 = (r2 != nullptr) ? *r2 : 0u;
+    _kernel_oserror *err = _swix(ColourTrans_ReturnGCOLForMode,
+                                 _INR(0,2) | _OUTR(0,2),
+                                 value0, value1, value2,
+                                 &value0, &value1, &value2);
+    if (err != nullptr)
+        return err;
+
+    if (r0 != nullptr)
+        *r0 = value0;
+    if (r1 != nullptr)
+        *r1 = value1;
+    if (r2 != nullptr)
+        *r2 = value2;
+
+    return nullptr;
 }
 
 _kernel_oserror *XColourTrans_InvalidateCache(void) {

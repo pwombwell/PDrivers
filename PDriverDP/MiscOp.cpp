@@ -145,8 +145,9 @@ static void miscop_getpdumperstriptypemask(CoreWS& ws,
 }
 
 _kernel_oserror *miscop_decode(uint32_t reason,
-                              CoreWS& ws,
-                              _kernel_swi_regs *args) {
+                              _kernel_swi_regs *args,
+                              CoreWS& ws)
+{
     uint32_t r0 = reason & ~TopBit;
 
     uint32_t pdumper_base = PDumperMiscOp_DumperSpecific - PDriverMiscOp_DriverSpecific;

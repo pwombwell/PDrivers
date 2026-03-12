@@ -12,8 +12,7 @@
 
 #include <stddef.h>
 
-static _kernel_oserror *jpeg_output_realspace(int32_t handle,
-                                             PDriverWS& psWS,
+static _kernel_oserror *jpeg_output_realspace(PDriverWS& psWS,
                                              int32_t numerator,
                                              int32_t denominator) {
     _kernel_oserror *err = output_real(numerator, denominator, psWS);
@@ -23,24 +22,21 @@ static _kernel_oserror *jpeg_output_realspace(int32_t handle,
     return output_character(' ', psWS);
 }
 
-static _kernel_oserror *jpeg_output_fixed16_16_space(int32_t handle,
-                                                    PDriverWS& psWS,
+static _kernel_oserror *jpeg_output_fixed16_16_space(PDriverWS& psWS,
                                                     int32_t value) {
-    return jpeg_output_realspace(handle, psWS, value, 65536);
+    return jpeg_output_realspace(psWS, value, 65536);
 }
 
-static _kernel_oserror *jpeg_output_fixed24_8_space(int32_t handle,
-                                                   PDriverWS& psWS,
+static _kernel_oserror *jpeg_output_fixed24_8_space(PDriverWS& psWS,
                                                    int32_t value) {
-    return jpeg_output_realspace(handle, psWS, value, 256);
+    return jpeg_output_realspace(psWS, value, 256);
 }
 
 _kernel_oserror *jpeg_ctrans_handle(void) {
     return nullptr;
 }
 
-_kernel_oserror *jpeg_plotscaled(int32_t handle,
-                                const uint8_t *jpeg,
+_kernel_oserror *jpeg_plotscaled(const uint8_t *jpeg,
                                 int32_t x,
                                 int32_t y,
                                 const int32_t *scale,
@@ -128,8 +124,7 @@ _kernel_oserror *jpeg_plotscaled(int32_t handle,
     return nullptr;
 }
 
-_kernel_oserror *jpeg_plottransformed(int32_t handle,
-                                     const uint8_t *jpeg,
+_kernel_oserror *jpeg_plottransformed(const uint8_t *jpeg,
                                      uint32_t flags,
                                      const int32_t *matrix_or_coords,
                                      uint32_t length,
@@ -185,31 +180,31 @@ _kernel_oserror *jpeg_plottransformed(int32_t handle,
         int32_t e = x0;
         int32_t f = y0;
 
-        if ((err = jpeg_output_fixed24_8_space(handle, psWS, a)) != nullptr)
+        if ((err = jpeg_output_fixed24_8_space(psWS, a)) != nullptr)
             return err;
-        if ((err = jpeg_output_fixed24_8_space(handle, psWS, b)) != nullptr)
+        if ((err = jpeg_output_fixed24_8_space(psWS, b)) != nullptr)
             return err;
-        if ((err = jpeg_output_fixed24_8_space(handle, psWS, c)) != nullptr)
+        if ((err = jpeg_output_fixed24_8_space(psWS, c)) != nullptr)
             return err;
-        if ((err = jpeg_output_fixed24_8_space(handle, psWS, d)) != nullptr)
+        if ((err = jpeg_output_fixed24_8_space(psWS, d)) != nullptr)
             return err;
-        if ((err = jpeg_output_fixed24_8_space(handle, psWS, e)) != nullptr)
+        if ((err = jpeg_output_fixed24_8_space(psWS, e)) != nullptr)
             return err;
-        if ((err = jpeg_output_fixed24_8_space(handle, psWS, f)) != nullptr)
+        if ((err = jpeg_output_fixed24_8_space(psWS, f)) != nullptr)
             return err;
     } else {
         const int32_t *p = matrix_or_coords;
-        if ((err = jpeg_output_fixed16_16_space(handle, psWS, p[0])) != nullptr)
+        if ((err = jpeg_output_fixed16_16_space(psWS, p[0])) != nullptr)
             return err;
-        if ((err = jpeg_output_fixed16_16_space(handle, psWS, p[1])) != nullptr)
+        if ((err = jpeg_output_fixed16_16_space(psWS, p[1])) != nullptr)
             return err;
-        if ((err = jpeg_output_fixed16_16_space(handle, psWS, p[2])) != nullptr)
+        if ((err = jpeg_output_fixed16_16_space(psWS, p[2])) != nullptr)
             return err;
-        if ((err = jpeg_output_fixed16_16_space(handle, psWS, p[3])) != nullptr)
+        if ((err = jpeg_output_fixed16_16_space(psWS, p[3])) != nullptr)
             return err;
-        if ((err = jpeg_output_fixed24_8_space(handle, psWS, p[4])) != nullptr)
+        if ((err = jpeg_output_fixed24_8_space(psWS, p[4])) != nullptr)
             return err;
-        if ((err = jpeg_output_fixed24_8_space(handle, psWS, p[5])) != nullptr)
+        if ((err = jpeg_output_fixed24_8_space(psWS, p[5])) != nullptr)
             return err;
         if ((err = output_immstring("cm\n", psWS)) != nullptr)
             return err;
@@ -223,13 +218,13 @@ _kernel_oserror *jpeg_plottransformed(int32_t handle,
             ydpi_scale = 180u;
         }
 
-        if ((err = jpeg_output_realspace(handle, psWS, 180, (int32_t)xdpi_scale)) != nullptr)
+        if ((err = jpeg_output_realspace(psWS, 180, (int32_t)xdpi_scale)) != nullptr)
             return err;
         if ((err = output_numberspace(0, psWS)) != nullptr)
             return err;
         if ((err = output_numberspace(0, psWS)) != nullptr)
             return err;
-        if ((err = jpeg_output_realspace(handle, psWS, 180, (int32_t)ydpi_scale)) != nullptr)
+        if ((err = jpeg_output_realspace(psWS, 180, (int32_t)ydpi_scale)) != nullptr)
             return err;
         if ((err = output_numberspace(0, psWS)) != nullptr)
             return err;

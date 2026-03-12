@@ -42,7 +42,7 @@ Error* xputSpriteUserCoords(Sprite::AreaValue areaValue,
 
 Error* xreadPaletteSize(Sprite::AreaValue areaValue,
                         const Sprite::Area* area, Sprite::Id id,
-                        int& size, Sprite::PaletteBase*& palette,
+                        int& size, OS::PaletteBase*& palette,
                         OS::Mode& mode)
 {
     // OS::Mode is a uint32_t wrapper so this should be fine.

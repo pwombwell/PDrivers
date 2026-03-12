@@ -123,8 +123,9 @@ uint32_t colour_rgbto256colpixval(uint32_t bbGGRR00,
     return call.r3;
 }
 
-uint8_t colour_rgbtopixval(CoreWS& ws,
-                           uint32_t bbGGRR00) {
+uint8_t colour_rgbtopixval(uint32_t bbGGRR00,
+                           CoreWS& ws)
+{
     JobWS *job_ws = (JobWS *)ws.currentws;
 
 #if Libra1
@@ -140,10 +141,11 @@ uint8_t colour_rgbtopixval(CoreWS& ws,
     return (uint8_t)(colour_rgbto256colpixval(bbGGRR00, ws) & 0xFFu);
 }
 
-void colour_rgbtopixvalwide(CoreWS& ws,
-                            uint32_t bbGGRR00,
-                            uint32_t *value_out,
-                            uint32_t *bytes_out) {
+void colour_rgbtopixvalwide(uint32_t bbGGRR00,
+                            uint32_t* value_out,
+                            uint32_t* bytes_out,
+                            CoreWS& ws)
+{
     JobWS *job_ws = (JobWS *)ws.currentws;
 
 #if Libra1
@@ -183,10 +185,9 @@ void colour_rgbtopixvalwide(CoreWS& ws,
     }
 }
 
-_kernel_oserror *colour_setrealrgb(int32_t handle,
-                                  CoreWS& ws,
-                                  uint32_t bbGGRR00) {
-    (void)handle;
+_kernel_oserror *colour_setrealrgb(uint32_t bbGGRR00,
+                                   CoreWS& ws)
+{
     JobWS *job_ws = (JobWS *)ws.currentws;
 
 #if Libra1

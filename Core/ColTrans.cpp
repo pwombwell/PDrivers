@@ -246,7 +246,7 @@ static _kernel_oserror *intcolour_selecttable(ColTransContext& ctx,
         return err;
 
     if (is_16_or_32) {
-        if (ctx.ws.jpeg_ctransflag == 0u) {
+        if (!ctx.ws.jpeg_ctransflag) {
             return intcolour_passon(ctx, regs, pass_on, return_handled);
         }
     }
@@ -275,7 +275,7 @@ static _kernel_oserror *intcolour_generatetable(ColTransContext& ctx,
         return err;
 
     if (is16or32) {
-        if (ctx.ws.jpeg_ctransflag == 0)
+        if (!ctx.ws.jpeg_ctransflag)
             return intcolour_passon(ctx, regs, pass_on, return_handled);
     }
 #endif
@@ -294,7 +294,7 @@ static _kernel_oserror *intcolour_table_generate(ColTransContext& ctx,
     uint32_t callerR5 = regs.r[5]; // can probably bin ctx.ws.ctrans_selgentab_R5
 
     // check for jpeg request
-    if (ctx.ws.jpeg_ctransflag != 0u) {
+    if (ctx.ws.jpeg_ctransflag) {
         // != 0 if jpeg
         if (regs.r[4] == 0u) { // is it asking for buffer size?
             // size of 32k table descriptor block

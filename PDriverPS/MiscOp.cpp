@@ -14,8 +14,9 @@
  */
 
 _kernel_oserror *miscop_decode(uint32_t reason,
-                              CoreWS& ws,
-                              _kernel_swi_regs *args) {
+                              _kernel_swi_regs *args,
+                              CoreWS& ws)
+{
     (void)reason;
     (void)args;
     return LookupSingle(ws, ErrorBlock_PrintBadMiscOp);

@@ -16,7 +16,7 @@
 extern const uint32_t EscapeHandler;
 
 /* Error blocks from assembly. */
-DECLARE_INTERNAT_ERROR_BLOCK(Escape);
+DECLARE_INTERNAT_ERROR_BLOCK(Escape, "Escape");
 
 static const char s_cancelSuffixToken[] = "CanSuff";
 
@@ -236,4 +236,9 @@ _kernel_oserror* disableandcheckescapes(CoreWS& ws)
         return nullptr;
 
     return LookupSingle(ws, ErrorBlock_Escape);
+}
+
+_kernel_oserror* pdriver_escape_error(void)
+{
+    return (_kernel_oserror*)ErrorBlock_Escape.view().toError();
 }

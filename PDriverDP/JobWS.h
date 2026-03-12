@@ -20,7 +20,6 @@ enum {
     DpJobStringBytes = 244,
     DpJobPrintAreaWordCount = 4,
     DpJobFontCoordBlockBytes = (4 * 4) + (4 * 4),
-    DpJobDrawMatrixWords = 6,
     DpJobPathWords = (3 * 3 + 5 * 7 + 1 * 1),
     DpJobDashPatternWords = 64 + 2,
     DpJobSpriteScaleWords = 8,
@@ -188,17 +187,15 @@ public:
     void clearDashStyle() { m_dashStyle = 0; }
 
 private:
-    uint32_t m_drawMatrix[DpJobDrawMatrixWords];
+    Draw::Matrix m_drawMatrix;
     uint8_t  m_path[4 * DpJobPathWords];
     uint8_t  m_dashPattern[4 * DpJobDashPatternWords];
     uint32_t m_dashStyle;
     uint8_t  m_spriteScale[4 * DpJobSpriteScaleWords];
 };
 
-struct JobWS
+struct JobWS : public CoreJobWS
 {
-    /* Core job workspace is embedded at the start. */
-    CoreJobWS        core;
     DpJobConfig      m_config;
     DpOutputState    m_output;
 

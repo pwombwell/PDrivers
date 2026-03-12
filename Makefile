@@ -38,7 +38,7 @@ ps_NAME := PDriverPS
 dp_NAME := PDriverDP
 capture_NAME := PDriverCapture
 
-SHARED_SRCS := $(sort $(wildcard Core/*.cpp Common/*.cpp RLib/*.cpp))
+SHARED_SRCS := $(sort $(wildcard Core/*.cpp Common/*.cpp RLib/*.cpp RLib/*/*.cpp))
 
 define DEFINE_MODULE
 $(1)_DIR := $$($(1)_NAME)

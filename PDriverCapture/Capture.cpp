@@ -753,14 +753,15 @@ _kernel_oserror* picture_insert(const uint8_t* path,
 }
 
 _kernel_oserror* miscop_decode(uint32_t reason,
-                              CoreWS& ws,
-                              int* args)
+                              _kernel_swi_regs* args,
+                              CoreWS& ws)
 {
     if (args == nullptr)
         return captureLogf(ws, "miscop_decode %u", (unsigned)reason);
 
     return captureLogf(ws, "miscop_decode %u %d %d %d %d %d %d %d",
                        (unsigned)reason,
-                       args[0], args[1], args[2], args[3],
-                       args[4], args[5], args[6]);
+                       (int)args->r[1], (int)args->r[2], (int)args->r[3],
+                       (int)args->r[4], (int)args->r[5], (int)args->r[6],
+                       (int)args->r[7]);
 }

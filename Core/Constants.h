@@ -67,6 +67,7 @@ enum FontPaintFlag /* : uint32_t */ {
 #define textbufferlen 256u
 
 // OS Constants - not really best place for these. RLib?
+#define Service_Serviced 0
 
 #if 0
 /* VDU variable numbers used by OS_ReadModeVariable/OS_ReadVduVariables. */

@@ -280,8 +280,12 @@ static _kernel_oserror *transsprite_plot(uint32_t reason,
         if (is_mask) {
             err = sprite_mask_commonoutput(sprite, spriteInfo, srcWidth, srcHeight, log2bpc, ws);
         } else {
+            Sprite::PlotAction action = Sprite::PlotAction(gcolAction);
+            if (useMask) {
+                action = Sprite::PlotAction(action | Sprite::PlotAction_UseMask);
+            }
             err = sprite_commonoutput(sprite, spriteInfo, srcWidth, srcHeight,
-                                      table, palette, useMask, log2bpc, ws);
+                                      table, palette, action, log2bpc, ws);
         }
         if (err)
             goto transsprite_cleanup;
@@ -359,8 +363,12 @@ static _kernel_oserror *transsprite_plot(uint32_t reason,
     if (is_mask) {
         err = sprite_mask_commonoutput(sprite, spriteInfo, srcWidth, srcHeight, log2bpc, ws);
     } else {
+        Sprite::PlotAction action = Sprite::PlotAction(gcolAction);
+        if (useMask) {
+            action = Sprite::PlotAction(action | Sprite::PlotAction_UseMask);
+        }
         err = sprite_commonoutput(sprite, spriteInfo, srcWidth, srcHeight,
-                                  table, palette, useMask, log2bpc, ws);
+                                  table, palette, action, log2bpc, ws);
     }
     if (err)
         goto transsprite_cleanup;

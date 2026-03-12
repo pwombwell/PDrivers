@@ -165,13 +165,13 @@ _kernel_oserror *configure_makeerror(uint32_t mask,
     }
 
     /* Match the assembler's conditional selection of the error token. */
-    const ErrorView *err_block = &ErrorBlock_PrintColourNotConfig;
+    const ErrorView* err_block = &ErrorBlock_PrintColourNotConfig.view();
     if ((mismatch & 0x1u) == 0) {
-        err_block = &ErrorBlock_PrintNoScreenDump;
+        err_block = &ErrorBlock_PrintNoScreenDump.view();
         if ((mismatch & 0x1000000u) == 0) {
-            err_block = &ErrorBlock_PrintNoIncludedFiles;
+            err_block = &ErrorBlock_PrintNoIncludedFiles.view();
             if ((mismatch & 0x4000000u) == 0) {
-                err_block = &ErrorBlock_PrintBadFeatures;
+                err_block = &ErrorBlock_PrintBadFeatures.view();
             }
         }
     }
