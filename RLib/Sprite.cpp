@@ -226,7 +226,7 @@ Error* xreadPalette(const Selector& selector,
                             Palette& palette, OS::Mode& mode)
 {
     int size;
-    PaletteBase* base;
+    OS::PaletteBase* base;
     Error* err = OSSpriteOp::xreadPaletteSize(selector.areaValue(), selector.area(),
                                               selector.id(), size, base, mode);
     if (err != nullptr)

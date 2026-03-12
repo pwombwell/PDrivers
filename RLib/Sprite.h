@@ -359,7 +359,7 @@ class Palette {
 public:
     Palette() : m_pairs(nullptr), m_entries(0) { }
 
-    Palette(const PaletteBase* base, uint32_t entries) : m_pairs(base), m_entries(entries) { }
+    Palette(const OS::PaletteBase* base, uint32_t entries) : m_pairs(base), m_entries(entries) { }
 
     Palette(const HeaderView& sprite)
         : m_pairs((const OS::ColourPair*)addr(sprite.ptr()))

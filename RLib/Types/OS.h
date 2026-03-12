@@ -3,6 +3,8 @@
 
 namespace OS {
 
+typedef unsigned char GCOL;
+
 enum Colour {
     Colour_Black        =  0
 };
@@ -11,6 +13,8 @@ struct ColourPair {
     Colour on;
     Colour off;
 };
+
+typedef OS::ColourPair PaletteBase;
 
 enum ModeVar {
     ModeVar_ModeFlags    =   0,

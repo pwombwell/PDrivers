@@ -29,8 +29,6 @@ enum Type /*: uint16_t*/ {
     // ...
 };
 
-typedef OS::ColourPair PaletteBase;
-
 // Area value to add to r0 on calls to OS_SpriteOp.
 enum AreaValue {
   AreaValue_System   =     0, // [=  0] System sprite area (r1) + sprite name (r2).
