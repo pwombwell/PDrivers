@@ -52,12 +52,13 @@ _kernel_oserror *changeEscapeHandler(EnvironmentHandler &previous);
 _kernel_oserror *restoreEscapeHandler(EnvironmentHandler previous);
 
 /* SWI wrapper declarations. Implementations can map to kernel_swi or a library. */
-//_kernel_oserror *XOS_ReadVarVal(const char *name, char *buffer,
-//                               int32_t *len, uint32_t flags);
+_kernel_oserror *XOS_ReadVarVal(const char *name, char *buffer,
+                               int32_t *len, uint32_t flags);
 //_kernel_oserror *XOS_SetVarVal(const char *name, const char *value,
 //                              int32_t len, uint32_t type);
 _kernel_oserror *XOS_Args(uint32_t reason, int32_t handle, uint32_t value);
 _kernel_oserror *XOS_Module(uint32_t reason, void *r2, uint32_t r3, void **r2_out);
+_kernel_oserror *XOS_ModuleRMADesc(uint32_t& largestFree, uint32_t& totalFree);
 _kernel_oserror *XOS_GSTrans(const char *in, char *out, int32_t *len,
                             uint32_t flags, int *truncated);
 _kernel_oserror *XOS_Find(uint32_t reason, const void *name_or_handle, int32_t *handle_out);
@@ -71,6 +72,11 @@ _kernel_oserror *XOS_ReadPalette(uint32_t logical, uint32_t type,
                                  uint32_t &firstFlash, uint32_t &secondFlash);
 
 _kernel_oserror *XOS_ReadModeVariable(uint32_t mode, uint32_t variable, uint32_t& value);
+_kernel_oserror *XOS_ReadMemMapInfo(uint32_t& pageSize);
+_kernel_oserror *XOS_ReadUnsigned(uint32_t base, const char *text, uint32_t& value);
+_kernel_oserror *XWimp_ClaimFreeMemory(uint32_t reason,
+                                      uint32_t& bytes_in_out,
+                                      uint32_t& slot_out);
 
 _kernel_oserror *XOS_Byte(uint32_t *r0, uint32_t *r1, uint32_t *r2);
 

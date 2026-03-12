@@ -141,6 +141,14 @@ _kernel_oserror *XOS_Module(uint32_t reason, void *r2, uint32_t r3, void **r2_ou
     return err;
 }
 
+_kernel_oserror *XOS_ModuleRMADesc(uint32_t& largestFree, uint32_t& totalFree)
+{
+    enum { ModHandReason_RMADesc = 5 };
+
+    return _swix(OS_Module, _IN(0) | _OUTR(2,3),
+                 ModHandReason_RMADesc, &largestFree, &totalFree);
+}
+
 
 _kernel_oserror *XOS_GSTrans(const char *in, char *out, int32_t *len,
                             uint32_t flags, int *truncated) {
@@ -231,6 +239,25 @@ _kernel_oserror *XOS_ReadModeVariable(uint32_t mode, uint32_t variable, uint32_t
 {
     return _swix(OS_ReadModeVariable, _INR(0,1)|_OUT(2),
                  mode, variable, &value);
+}
+
+_kernel_oserror *XOS_ReadMemMapInfo(uint32_t& pageSize)
+{
+    return _swix(OS_ReadMemMapInfo, _OUT(0), &pageSize);
+}
+
+_kernel_oserror *XOS_ReadUnsigned(uint32_t base, const char *text, uint32_t& value)
+{
+    return _swix(OS_ReadUnsigned, _INR(0,1) | _OUT(2),
+                 base, uint32_t(text), &value);
+}
+
+_kernel_oserror *XWimp_ClaimFreeMemory(uint32_t reason,
+                                      uint32_t& bytes_in_out,
+                                      uint32_t& slot_out)
+{
+    return _swix(Wimp_ClaimFreeMemory, _INR(0,1) | _OUTR(1,2),
+                 reason, bytes_in_out, &bytes_in_out, &slot_out);
 }
 
 _kernel_oserror *XOS_Byte(uint32_t *r0, uint32_t *r1, uint32_t *r2)

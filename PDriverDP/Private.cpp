@@ -15,6 +15,7 @@
 #include "RLib/Sprite.h"
 
 #include <string.h>
+#include <swis.h>
 
 _kernel_oserror *vdu_char(CoreWS& ws, uint8_t ch) {
     uint8_t saved = ws.passthrough;
@@ -426,13 +427,400 @@ uint32_t BigSquareRoot(uint32_t hi, uint32_t lo) {
 
 /* ---- Rotation helpers ---- */
 
-_kernel_oserror *copysprite_withrotate(JobWS *job_ws,
-                                      CoreWS& ws,
-                                      uint32_t sprite_ptr,
-                                      int32_t rotation) {
-    (void)job_ws;
-    (void)ws;
-    (void)sprite_ptr;
-    (void)rotation;
+static _kernel_oserror* resolveBufferHeader(JobWS* jobWS,
+                                            const DpBufferSprite& buffer,
+                                            Sprite::ResolvedSelector& resolved,
+                                            Sprite::Header*& header,
+                                            CoreWS& ws)
+{
+    AutoPassthrough autoPT(ws, Passthrough_Sprite);
+    _kernel_oserror* err = buffer.selector(jobWS->output().spriteArea()).resolve(resolved);
+    if (err != nullptr)
+        return err;
+
+    header = resolved.header();
     return nullptr;
+}
+
+static _kernel_oserror* flipCurrentBuffer(JobWS* jobWS,
+                                          uint32_t reason,
+                                          CoreWS& ws)
+{
+    if (jobWS->output().currentBuffer() == nullptr)
+        return nullptr;
+
+    Sprite::Selector selector = myspriteop(jobWS, *jobWS->output().currentBuffer());
+
+    AutoPassthrough autoPT(ws, Passthrough_Sprite);
+    return _swix(OS_SpriteOp,
+                 _INR(0, 2),
+                 selector.areaValue() | reason,
+                 selector.area().ptr(),
+                 selector.id().name());
+}
+
+static uint32_t outputPixelBits(const JobWS& jobWS)
+{
+#if Libra1
+    if (jobWS.config().stripType() == 4)
+        return 16;
+    if (jobWS.config().stripType() == 5)
+        return 32;
+#endif
+
+    return 8;
+}
+
+enum FastRotateKind {
+    FastRotate_None,
+    FastRotate_8bpp90,
+    FastRotate_8bpp270,
+    FastRotate_32bpp90,
+    FastRotate_32bpp270
+};
+
+static FastRotateKind classifyFastRotate(const JobWS& jobWS,
+                                         const Sprite::HeaderView& sourceHeader,
+                                         const Sprite::HeaderView& destinationHeader)
+{
+    uint8_t rotationId = jobWS.output().rotationId() & 7;
+    if (rotationId != 1 && rotationId != 7)
+        return FastRotate_None;
+
+    uint32_t pixelBits = outputPixelBits(jobWS);
+    uint32_t sourceWidth = sourceHeader.width((uint8_t)pixelBits);
+    uint32_t sourceHeight = sourceHeader.height();
+    uint32_t destinationWidth = destinationHeader.width((uint8_t)pixelBits);
+    uint32_t destinationHeight = destinationHeader.height();
+
+    if (destinationWidth != sourceHeight || destinationHeight != sourceWidth)
+        return FastRotate_None;
+    if ((sourceHeight & 3) != 0)
+        return FastRotate_None;
+
+    switch (jobWS.config().stripType()) {
+    case 1:
+    case 3:
+        return rotationId == 1 ? FastRotate_8bpp90 : FastRotate_8bpp270;
+
+    case 5:
+        return rotationId == 1 ? FastRotate_32bpp90 : FastRotate_32bpp270;
+
+    default:
+        return FastRotate_None;
+    }
+}
+
+static _kernel_oserror* copyPixelRotated90(const Sprite::HeaderView& sourceHeader,
+                                           const Sprite::HeaderView& destinationHeader,
+                                           uint32_t pixelBytes,
+                                           uint32_t pixelBits)
+{
+    uint32_t sourceWidth = sourceHeader.width((uint8_t)pixelBits);
+    uint32_t sourceHeight = sourceHeader.height();
+    uint32_t destinationWidth = destinationHeader.width((uint8_t)pixelBits);
+    uint32_t destinationHeight = destinationHeader.height();
+
+    if (destinationWidth != sourceHeight || destinationHeight != sourceWidth)
+        return (_kernel_oserror*)ErrorBlock_PrintBadTransform.view().toError();
+
+    const uint8_t* sourceBase = sourceHeader.imagePtr();
+    uint8_t* destinationBase = destinationHeader.imagePtr();
+    uint32_t sourceRowBytes = (uint32_t)sourceHeader.rowBytes();
+    uint32_t destinationRowBytes = (uint32_t)destinationHeader.rowBytes();
+
+    for (uint32_t sourceRow = 0; sourceRow < sourceHeight; ++sourceRow) {
+        const uint8_t* sourcePixel = sourceBase + sourceRow * sourceRowBytes;
+
+        for (uint32_t sourceColumn = 0; sourceColumn < sourceWidth; ++sourceColumn) {
+            const uint8_t* from = sourcePixel + sourceColumn * pixelBytes;
+            uint8_t* to = destinationBase +
+                          (sourceWidth - 1 - sourceColumn) * destinationRowBytes +
+                          sourceRow * pixelBytes;
+
+            for (uint32_t byteIndex = 0; byteIndex < pixelBytes; ++byteIndex)
+                to[byteIndex] = from[byteIndex];
+        }
+    }
+
+    return nullptr;
+}
+
+static _kernel_oserror* copyPixelRotated90Fast32(const Sprite::HeaderView& sourceHeader,
+                                                 const Sprite::HeaderView& destinationHeader)
+{
+    uint32_t sourceWidth = sourceHeader.width(32);
+    uint32_t sourceHeight = sourceHeader.height();
+    uint32_t destinationWidth = destinationHeader.width(32);
+    uint32_t destinationHeight = destinationHeader.height();
+
+    if (destinationWidth != sourceHeight || destinationHeight != sourceWidth)
+        return (_kernel_oserror*)ErrorBlock_PrintBadTransform.view().toError();
+
+    const uint32_t* sourceBase = (const uint32_t*)sourceHeader.imagePtr();
+    uint32_t* destinationBase = (uint32_t*)destinationHeader.imagePtr();
+    uint32_t sourceRowWords = (uint32_t)sourceHeader.rowBytes() >> 2;
+    uint32_t destinationRowWords = (uint32_t)destinationHeader.rowBytes() >> 2;
+
+    for (uint32_t sourceRow = 0; sourceRow < sourceHeight; ++sourceRow) {
+        const uint32_t* sourcePixel = sourceBase + sourceRow * sourceRowWords;
+
+        for (uint32_t sourceColumn = 0; sourceColumn < sourceWidth; ++sourceColumn) {
+            uint32_t* to = destinationBase +
+                           (sourceWidth - 1 - sourceColumn) * destinationRowWords +
+                           sourceRow;
+            *to = sourcePixel[sourceColumn];
+        }
+    }
+
+    return nullptr;
+}
+
+static _kernel_oserror* copyPixelRotated270Fast32(const Sprite::HeaderView& sourceHeader,
+                                                  const Sprite::HeaderView& destinationHeader)
+{
+    uint32_t sourceWidth = sourceHeader.width(32);
+    uint32_t sourceHeight = sourceHeader.height();
+    uint32_t destinationWidth = destinationHeader.width(32);
+    uint32_t destinationHeight = destinationHeader.height();
+
+    if (destinationWidth != sourceHeight || destinationHeight != sourceWidth)
+        return (_kernel_oserror*)ErrorBlock_PrintBadTransform.view().toError();
+
+    const uint32_t* sourceBase = (const uint32_t*)sourceHeader.imagePtr();
+    uint32_t* destinationBase = (uint32_t*)destinationHeader.imagePtr();
+    uint32_t sourceRowWords = (uint32_t)sourceHeader.rowBytes() >> 2;
+    uint32_t destinationRowWords = (uint32_t)destinationHeader.rowBytes() >> 2;
+
+    for (uint32_t sourceRow = 0; sourceRow < sourceHeight; ++sourceRow) {
+        const uint32_t* sourcePixel = sourceBase + sourceRow * sourceRowWords;
+
+        for (uint32_t sourceColumn = 0; sourceColumn < sourceWidth; ++sourceColumn) {
+            uint32_t* to = destinationBase +
+                           sourceColumn * destinationRowWords +
+                           (sourceHeight - 1 - sourceRow);
+            *to = sourcePixel[sourceColumn];
+        }
+    }
+
+    return nullptr;
+}
+
+static _kernel_oserror* copyPixelRotated90Fast8(const Sprite::HeaderView& sourceHeader,
+                                                const Sprite::HeaderView& destinationHeader)
+{
+    uint32_t sourceWidth = sourceHeader.width(8);
+    uint32_t sourceHeight = sourceHeader.height();
+    uint32_t destinationWidth = destinationHeader.width(8);
+    uint32_t destinationHeight = destinationHeader.height();
+
+    if (destinationWidth != sourceHeight || destinationHeight != sourceWidth)
+        return (_kernel_oserror*)ErrorBlock_PrintBadTransform.view().toError();
+    if ((sourceHeight & 3) != 0)
+        return copyPixelRotated90(sourceHeader, destinationHeader, 1, 8);
+
+    const uint8_t* sourceBase = sourceHeader.imagePtr();
+    uint8_t* destinationBase = destinationHeader.imagePtr();
+    uint32_t sourceRowBytes = (uint32_t)sourceHeader.rowBytes();
+    uint32_t destinationRowBytes = (uint32_t)destinationHeader.rowBytes();
+
+    for (uint32_t sourceRow = 0; sourceRow < sourceHeight; sourceRow += 4) {
+        for (uint32_t sourceColumn = 0; sourceColumn < sourceWidth; ++sourceColumn) {
+            uint32_t word = (uint32_t)sourceBase[(sourceRow + 0) * sourceRowBytes + sourceColumn] |
+                            ((uint32_t)sourceBase[(sourceRow + 1) * sourceRowBytes + sourceColumn] << 8) |
+                            ((uint32_t)sourceBase[(sourceRow + 2) * sourceRowBytes + sourceColumn] << 16) |
+                            ((uint32_t)sourceBase[(sourceRow + 3) * sourceRowBytes + sourceColumn] << 24);
+
+            *(uint32_t*)(destinationBase +
+                         (sourceWidth - 1 - sourceColumn) * destinationRowBytes +
+                         sourceRow) = word;
+        }
+    }
+
+    return nullptr;
+}
+
+static _kernel_oserror* copyPixelRotated270Fast8(const Sprite::HeaderView& sourceHeader,
+                                                 const Sprite::HeaderView& destinationHeader)
+{
+    uint32_t sourceWidth = sourceHeader.width(8);
+    uint32_t sourceHeight = sourceHeader.height();
+    uint32_t destinationWidth = destinationHeader.width(8);
+    uint32_t destinationHeight = destinationHeader.height();
+
+    if (destinationWidth != sourceHeight || destinationHeight != sourceWidth)
+        return (_kernel_oserror*)ErrorBlock_PrintBadTransform.view().toError();
+    if ((sourceHeight & 3) != 0)
+        return copyPixelRotated90(sourceHeader, destinationHeader, 1, 8);
+
+    const uint8_t* sourceBase = sourceHeader.imagePtr();
+    uint8_t* destinationBase = destinationHeader.imagePtr();
+    uint32_t sourceRowBytes = (uint32_t)sourceHeader.rowBytes();
+    uint32_t destinationRowBytes = (uint32_t)destinationHeader.rowBytes();
+
+    for (uint32_t sourceRow = 0; sourceRow < sourceHeight; sourceRow += 4) {
+        uint32_t destinationColumn = destinationRowBytes - 4 - sourceRow;
+
+        for (uint32_t sourceColumn = 0; sourceColumn < sourceWidth; ++sourceColumn) {
+            uint32_t word = ((uint32_t)sourceBase[(sourceRow + 3) * sourceRowBytes + sourceColumn]) |
+                            ((uint32_t)sourceBase[(sourceRow + 2) * sourceRowBytes + sourceColumn] << 8) |
+                            ((uint32_t)sourceBase[(sourceRow + 1) * sourceRowBytes + sourceColumn] << 16) |
+                            ((uint32_t)sourceBase[(sourceRow + 0) * sourceRowBytes + sourceColumn] << 24);
+
+            *(uint32_t*)(destinationBase +
+                         sourceColumn * destinationRowBytes +
+                         destinationColumn) = word;
+        }
+    }
+
+    return nullptr;
+}
+
+_kernel_oserror* flip_buffer(JobWS* jobWS,
+                             CoreWS& ws)
+{
+    if (!jobWS->output().bufferMarked())
+        return nullptr;
+
+    _kernel_oserror* err = restore_output_state(jobWS, ws);
+    if (err != nullptr)
+        return err;
+
+    uint8_t rotationId = jobWS->output().rotationId();
+    if ((rotationId & 2) != 0) {
+        err = flipCurrentBuffer(jobWS, SpriteReason_FlipAboutYAxis, ws);
+        if (err != nullptr)
+            return err;
+    }
+
+    if ((rotationId & 4) != 0) {
+        err = flipCurrentBuffer(jobWS, SpriteReason_FlipAboutXAxis, ws);
+        if (err != nullptr)
+            return err;
+    }
+
+    return redirect_output(jobWS, ws);
+}
+
+static _kernel_oserror* copySpriteWithRotateGeneric(JobWS* jobWS,
+                                                    const DpBufferSprite& source,
+                                                    const DpBufferSprite& destination,
+                                                    CoreWS& ws)
+{
+    Sprite::ResolvedSelector sourceResolved;
+    Sprite::ResolvedSelector destinationResolved;
+    Sprite::Header* sourceHeaderPtr = nullptr;
+    Sprite::Header* destinationHeaderPtr = nullptr;
+
+    _kernel_oserror* err = resolveBufferHeader(jobWS, source, sourceResolved, sourceHeaderPtr, ws);
+    if (err != nullptr)
+        return err;
+
+    err = resolveBufferHeader(jobWS, destination, destinationResolved, destinationHeaderPtr, ws);
+    if (err != nullptr)
+        return err;
+
+    uint32_t pixelBits = outputPixelBits(*jobWS);
+    uint32_t pixelBytes = pixelBits >> 3;
+    if (pixelBytes == 0)
+        return (_kernel_oserror*)ErrorBlock_PrintBadTransform.view().toError();
+
+    Sprite::HeaderView sourceHeader(*sourceHeaderPtr);
+    Sprite::HeaderView destinationHeader(*destinationHeaderPtr);
+    err = copyPixelRotated90(sourceHeader, destinationHeader, pixelBytes, pixelBits);
+    if (err != nullptr)
+        return err;
+
+    return nullptr;
+}
+
+static _kernel_oserror* copySpriteWithRotateFast(JobWS* jobWS,
+                                                 const DpBufferSprite& source,
+                                                 const DpBufferSprite& destination,
+                                                 FastRotateKind fastRotateKind,
+                                                 CoreWS& ws)
+{
+    Sprite::ResolvedSelector sourceResolved;
+    Sprite::ResolvedSelector destinationResolved;
+    Sprite::Header* sourceHeaderPtr = nullptr;
+    Sprite::Header* destinationHeaderPtr = nullptr;
+
+    _kernel_oserror* err = resolveBufferHeader(jobWS, source, sourceResolved, sourceHeaderPtr, ws);
+    if (err != nullptr)
+        return err;
+
+    err = resolveBufferHeader(jobWS, destination, destinationResolved, destinationHeaderPtr, ws);
+    if (err != nullptr)
+        return err;
+
+    Sprite::HeaderView sourceHeader(*sourceHeaderPtr);
+    Sprite::HeaderView destinationHeader(*destinationHeaderPtr);
+
+    switch (fastRotateKind) {
+    case FastRotate_8bpp90:
+        return copyPixelRotated90Fast8(sourceHeader, destinationHeader);
+
+    case FastRotate_8bpp270:
+        return copyPixelRotated270Fast8(sourceHeader, destinationHeader);
+
+    case FastRotate_32bpp90:
+        return copyPixelRotated90Fast32(sourceHeader, destinationHeader);
+
+    case FastRotate_32bpp270:
+        return copyPixelRotated270Fast32(sourceHeader, destinationHeader);
+
+    default:
+        return (_kernel_oserror*)ErrorBlock_PrintBadTransform.view().toError();
+    }
+}
+
+static FastRotateKind fastRotateKind(JobWS* jobWS,
+                                     const DpBufferSprite& source,
+                                     const DpBufferSprite& destination,
+                                     CoreWS& ws)
+{
+    Sprite::ResolvedSelector sourceResolved;
+    Sprite::ResolvedSelector destinationResolved;
+    Sprite::Header* sourceHeaderPtr = nullptr;
+    Sprite::Header* destinationHeaderPtr = nullptr;
+
+    _kernel_oserror* err = resolveBufferHeader(jobWS, source, sourceResolved, sourceHeaderPtr, ws);
+    if (err != nullptr)
+        return FastRotate_None;
+
+    err = resolveBufferHeader(jobWS, destination, destinationResolved, destinationHeaderPtr, ws);
+    if (err != nullptr)
+        return FastRotate_None;
+
+    return classifyFastRotate(*jobWS,
+                              Sprite::HeaderView(*sourceHeaderPtr),
+                              Sprite::HeaderView(*destinationHeaderPtr));
+}
+
+_kernel_oserror* copysprite_withrotate(JobWS* jobWS,
+                                       const DpBufferSprite& source,
+                                       const DpBufferSprite& destination,
+                                       CoreWS& ws)
+{
+    return copySpriteWithRotateGeneric(jobWS, source, destination, ws);
+}
+
+_kernel_oserror* do_copysprite_withrotate(JobWS* jobWS,
+                                          const DpBufferSprite& source,
+                                          const DpBufferSprite& destination,
+                                          CoreWS& ws)
+{
+    FastRotateKind kind = fastRotateKind(jobWS, source, destination, ws);
+    if (kind != FastRotate_None)
+        return copySpriteWithRotateFast(jobWS, source, destination, kind, ws);
+
+    return copySpriteWithRotateGeneric(jobWS, source, destination, ws);
+}
+
+bool copysprite_withrotate_uses_fast_path(JobWS* jobWS,
+                                          const DpBufferSprite& source,
+                                          const DpBufferSprite& destination,
+                                          CoreWS& ws)
+{
+    return fastRotateKind(jobWS, source, destination, ws) != FastRotate_None;
 }

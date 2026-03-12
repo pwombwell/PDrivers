@@ -76,10 +76,20 @@ uint32_t SquareRoot(uint32_t value);
 uint32_t BigSquareRoot(uint32_t hi, uint32_t lo);
 
 /* Rotation helpers (still provided in assembler if not converted). */
-_kernel_oserror *copysprite_withrotate(JobWS *job_ws,
-                                      CoreWS& ws,
-                                      uint32_t sprite_ptr,
-                                      int32_t rotation);
+_kernel_oserror* flip_buffer(JobWS* jobWS,
+                             CoreWS& ws);
+_kernel_oserror* copysprite_withrotate(JobWS* jobWS,
+                                       const DpBufferSprite& source,
+                                       const DpBufferSprite& destination,
+                                       CoreWS& ws);
+_kernel_oserror* do_copysprite_withrotate(JobWS* jobWS,
+                                          const DpBufferSprite& source,
+                                          const DpBufferSprite& destination,
+                                          CoreWS& ws);
+bool copysprite_withrotate_uses_fast_path(JobWS* jobWS,
+                                          const DpBufferSprite& source,
+                                          const DpBufferSprite& destination,
+                                          CoreWS& ws);
 
 /* External constants (from system headers / assembler). */
 extern const uint32_t PDumperReason_StartJob;

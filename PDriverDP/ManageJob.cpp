@@ -57,8 +57,9 @@ static _kernel_oserror *losebuffersprite(JobWS& jobWS,
         return nullptr;
 
     Sprite::Selector selector(myspriteop(&jobWS, buffer));
-
-    return Sprite::xdeleteSprite(selector);
+    _kernel_oserror* err = Sprite::xdeleteSprite(selector);
+    buffer.reset();
+    return err;
 }
 
 static _kernel_oserror *managejob_abortalt(JobWS& jobWS,
@@ -108,21 +109,18 @@ static _kernel_oserror *managejob_abortalt(JobWS& jobWS,
 #endif
 
     /* Delete buffer sprites. */
-#if MultiplePasses
     {
         uint32_t passes = jobWS.config().noPasses();
-        if (jobWS.config().stripType() == 3) {
+        if (passes == 0u)
+            passes = 1u;
+        if (jobWS.config().stripType() == 3)
             passes += 1;
-        }
 
-        while (passes > 0) {
-            (void)losebuffersprite(jobWS, ws, jobWS.output().lineBuffer(passes - 1));
-            passes--;
+        for (uint32_t index = 1; index <= passes; ++index) {
+            (void)losebuffersprite(jobWS, ws, jobWS.output().lineBuffer(index));
         }
     }
-#else
-    (void)losebuffersprite(jobWS, ws, jobWS.output().lineBuffer(0));
-#endif
+    jobWS.output().lineBuffer(0).reset();
 
     (void)losebuffersprite(jobWS, ws, jobWS.output().rotationBuffer());
 
@@ -204,9 +202,13 @@ _kernel_oserror *managejob_init(const char *title,
     for (uint32_t i = 0; i < max_passes + 2; ++i)
         jobWS.output().lineBuffer(i).reset();
     jobWS.output().rotationBuffer().reset();
+    jobWS.output().setDumpPassImageCount(0);
+    for (uint32_t i = 0; i < max_passes + 1; ++i)
+        jobWS.output().dumpPassImages()[i] = nullptr;
     jobWS.output().setBufferMarked(false);
     jobWS.plot().clearDashStyle();
     jobWS.output().sAreaChange() = 0;
+    jobWS.config().setPass(0);
 
     (void)font_fontslost(ws);
 

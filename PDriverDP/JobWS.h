@@ -12,7 +12,7 @@
 
 #ifndef max_passes
 /* Must match the assembler build configuration. */
-#define max_passes 0u
+#define max_passes 4u
 #endif
 
 class PDriverWS;
@@ -44,6 +44,9 @@ public:
 
     Sprite::Selector selector(Sprite::Area* area) const
     {
+        if (area == nullptr)
+            return Sprite::Selector(m_name);
+
         return Sprite::Selector(area, m_name);
     }
 
@@ -74,6 +77,7 @@ public:
     uint8_t outputBpp() const { return m_outputBpp; }
     uint8_t noPasses() const { return m_noPasses; }
     uint8_t dumpDepth() const { return m_dumpDepth; }
+    uint8_t pass() const { return m_pass; }
 
     const uint8_t* configBytes() const { return &m_dumpDepth; }
     uint8_t* configBytes() { return &m_dumpDepth; }
@@ -83,6 +87,7 @@ public:
     uint32_t pdumperNumber() const { return m_pdumperNumber; }
     uint32_t leftMargin() const { return m_leftMargin; }
     void setLeftMargin(uint32_t value) { m_leftMargin = value; }
+    void setPass(uint8_t value) { m_pass = value; }
 
 private:
     uint8_t  m_dumpDepth;
@@ -118,6 +123,9 @@ public:
         , m_bufferMarked(false)
     {
         m_savedVduState.unset();
+        m_dumpPassImageCount = 0;
+        for (uint32_t i = 0; i < max_passes + 1; ++i)
+            m_dumpPassImages[i] = nullptr;
     }
 
     uint8_t halftoneX() const { return m_halftoneX; }
@@ -149,6 +157,9 @@ public:
     DpBufferSprite*& currentBuffer() { return m_currentBuffer; }
     DpBufferSprite& rotationBuffer() { return m_rotationBuffer; }
     const DpBufferSprite& rotationBuffer() const { return m_rotationBuffer; }
+    uint8_t** dumpPassImages() { return m_dumpPassImages; }
+    uint32_t dumpPassImageCount() const { return m_dumpPassImageCount; }
+    void setDumpPassImageCount(uint32_t value) { m_dumpPassImageCount = value; }
 
     Sprite::VDUContext& savedVduState() { return m_savedVduState; }
     Sprite::VDUSaveArea*& vduSaveArea() { return m_vduSaveArea; }
@@ -218,6 +229,8 @@ private:
     DpBufferSprite          m_lineBuffer[max_passes + 2];
     DpBufferSprite*         m_currentBuffer;
     DpBufferSprite          m_rotationBuffer;
+    uint8_t*                m_dumpPassImages[max_passes + 1];
+    uint32_t                m_dumpPassImageCount;
 
     uint32_t                m_clipWidth;
     Sprite::VDUContext      m_savedVduState;
