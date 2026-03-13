@@ -2106,3 +2106,34 @@ sprite_mask_cleanup:
     // autoPT will be auto-freed.
     return err;
 }
+
+_kernel_oserror *sprite_put(uint32_t reason,
+                            const Sprite::Selector& sprite,
+                            int32_t x,
+                            int32_t y,
+                            uint32_t gcolAction,
+                            const int32_t *scale,
+                            const ColourTrans::Block* table,
+                            int32_t handle,
+                            CoreWS& ws)
+{
+    (void)reason;
+    (void)handle;
+    return sprite_put(sprite, x, y, Sprite::PlotAction(gcolAction),
+                      scale, table, ws);
+}
+
+_kernel_oserror *sprite_mask(uint32_t reason,
+                             const Sprite::Selector& sprite,
+                             int32_t x,
+                             int32_t y,
+                             uint32_t gcolAction,
+                             const int32_t *scale,
+                             const ColourTrans::Block* table,
+                             int32_t handle,
+                             CoreWS& ws)
+{
+    (void)reason;
+    (void)handle;
+    return sprite_mask(sprite, x, y, gcolAction, scale, table, ws);
+}

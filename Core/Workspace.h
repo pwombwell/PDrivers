@@ -26,6 +26,7 @@ public:
     const PDriverWS& toPDriverWS() const;
 
     /* current print job handle/workspace and list head */
+    void* modulePrivateWord;
     FileHandle currenthandle;
     CoreJobWS* currentws; /* nullptr if there is no current job. */
     CoreJobWS* printjoblist;
@@ -113,6 +114,24 @@ public:
     FontPaintState& fontPaint() { return m_fontPaint; }
     const FontPaintState& fontPaint() const { return m_fontPaint; }
 };
+
+_kernel_oserror* allocatePDriverWS(CoreWS*& wsOut);
+void freePDriverWS(CoreWS* ws);
+
+inline CoreWS*& coreWsSlot(void* pw)
+{
+    return *(CoreWS**)pw;
+}
+
+inline CoreWS& coreWs(void* pw)
+{
+    return *coreWsSlot(pw);
+}
+
+inline const CoreWS& coreWs(const void* pw)
+{
+    return *(*(CoreWS* const*)pw);
+}
 
 // Include from the implementation's directory.
 #include "GlobalWS.h"

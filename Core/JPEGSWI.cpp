@@ -39,7 +39,7 @@ extern "C" _kernel_oserror* PDriver_JPEGSWI_Handler(int,
 {
     _kernel_oserror* err;
 
-    CoreWS& ws = *(CoreWS*)pw;
+    CoreWS& ws = coreWs(pw);
     uint32_t reason = regs->r[8];
 
     switch (reason) {

@@ -112,16 +112,22 @@ static int32_t wrch_verticalcharorg(const CoreJobWS *core_job_ws,
 }
 
 static _kernel_oserror *wrch_passdownchar(WrchContext *ctx, uint8_t ch) {
-    /* In assembler this uses saved vector params. In C, approximate using
-     * with passthrough set to avoid recursion. */
+    /* Pass directly to the remaining WrchV chain with passthrough set so our
+     * interceptor declines the recursive call. */
     uint8_t old_passthrough = ctx->ws.passthrough;
     ctx->ws.passthrough |= (uint8_t)Passthrough_Wrch;
-
-
-    // FIXME: NYI
-
+    uint32_t r0 = ch;
+    _kernel_oserror *err = XOS_CallAVector(WrchV,
+                                           &r0,
+                                           nullptr,
+                                           nullptr,
+                                           nullptr,
+                                           nullptr,
+                                           nullptr,
+                                           nullptr,
+                                           nullptr);
     ctx->ws.passthrough = old_passthrough;
-    return nullptr; //err;
+    return err;
 }
 
 static _kernel_oserror *wrch_passdownstring(WrchContext *ctx,

@@ -228,6 +228,47 @@ _kernel_oserror *XOS_BinaryToDecimal(int32_t value, char *buffer, int32_t *len) 
     return err;
 }
 
+_kernel_oserror *XOS_CallAVector(uint32_t vector,
+                                uint32_t *r0, uint32_t *r1, uint32_t *r2, uint32_t *r3,
+                                uint32_t *r4, uint32_t *r5, uint32_t *r6, uint32_t *r7)
+{
+    uint32_t v0 = (r0 != nullptr) ? *r0 : 0u;
+    uint32_t v1 = (r1 != nullptr) ? *r1 : 0u;
+    uint32_t v2 = (r2 != nullptr) ? *r2 : 0u;
+    uint32_t v3 = (r3 != nullptr) ? *r3 : 0u;
+    uint32_t v4 = (r4 != nullptr) ? *r4 : 0u;
+    uint32_t v5 = (r5 != nullptr) ? *r5 : 0u;
+    uint32_t v6 = (r6 != nullptr) ? *r6 : 0u;
+    uint32_t v7 = (r7 != nullptr) ? *r7 : 0u;
+
+    _kernel_oserror *err =
+        _swix(OS_CallAVector,
+              _INR(0,7) | _IN(9) | _OUTR(0,7),
+              v0, v1, v2, v3, v4, v5, v6, v7, vector,
+              &v0, &v1, &v2, &v3, &v4, &v5, &v6, &v7);
+    if (err != nullptr)
+        return err;
+
+    if (r0 != nullptr)
+        *r0 = v0;
+    if (r1 != nullptr)
+        *r1 = v1;
+    if (r2 != nullptr)
+        *r2 = v2;
+    if (r3 != nullptr)
+        *r3 = v3;
+    if (r4 != nullptr)
+        *r4 = v4;
+    if (r5 != nullptr)
+        *r5 = v5;
+    if (r6 != nullptr)
+        *r6 = v6;
+    if (r7 != nullptr)
+        *r7 = v7;
+
+    return nullptr;
+}
+
 _kernel_oserror *XOS_ReadPalette(uint32_t logical, uint32_t type, 
                                  uint32_t &firstFlash, uint32_t &secondFlash)
 {

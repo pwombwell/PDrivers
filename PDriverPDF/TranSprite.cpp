@@ -354,6 +354,20 @@ _kernel_oserror *sprite_plotmasktransformed(uint32_t reason,
                             table, ws);
 }
 
+_kernel_oserror *sprite_plotmasktransformed(uint32_t reason,
+                                            const Sprite::Selector& sprite,
+                                            uint32_t flags,
+                                            const int32_t *sourceRect,
+                                            uint32_t gcolAction,
+                                            const int32_t *matrix_or_coords,
+                                            const ColourTrans::Block* table,
+                                            CoreWS& ws)
+{
+    return sprite_plotmasktransformed(reason, sprite, flags,
+                                      (const IntRect*)sourceRect, gcolAction,
+                                      matrix_or_coords, table, ws);
+}
+
 // Entry point from Device.h
 _kernel_oserror *sprite_plotspritetransformed(uint32_t reason,
                                               const Sprite::Selector& sprite,
@@ -368,4 +382,18 @@ _kernel_oserror *sprite_plotspritetransformed(uint32_t reason,
                             sourceRect, Sprite::TransformAction(gcolAction),
                             matrix_or_coords,
                             table, ws);
+}
+
+_kernel_oserror *sprite_plotspritetransformed(uint32_t reason,
+                                              const Sprite::Selector& sprite,
+                                              uint32_t flags,
+                                              const int32_t *sourceRect,
+                                              uint32_t gcolAction,
+                                              const int32_t *matrix_or_coords,
+                                              const ColourTrans::Block* table,
+                                              CoreWS& ws)
+{
+    return sprite_plotspritetransformed(reason, sprite, flags,
+                                        (const IntRect*)sourceRect, gcolAction,
+                                        matrix_or_coords, table, ws);
 }

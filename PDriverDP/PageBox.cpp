@@ -145,7 +145,7 @@ static const uint8_t kEightByEightEcfBytes[] = {
 #endif
 #endif
 
-static _kernel_oserror* setBackgroundColour(uint32_t bbGGRR00, CoreWS& ws)
+_kernel_oserror* setBackgroundColour(uint32_t bbGGRR00, CoreWS& ws)
 {
     JobWS& jobWS(toJobWS(*ws.currentws));
     (void)jobWS;

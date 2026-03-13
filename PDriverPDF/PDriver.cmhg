@@ -9,8 +9,14 @@ initialisation-code: Module_Initialisation
 finalisation-code: Module_Finalisation
 
 ; Service calls:
+;   &27: Service_Reset
+;   &46: Service_ModeChange
+;   &57: Service_WimpReportError
 ;   &65: Service_PDriverStarting
-service-call-handler: Module_Service &65
+;   &78: Service_PDriverGetMessages
+service-call-handler: Module_Service &27 &46 &57 &65 &78
+
+vector-handlers: wrch_vector(error-capable:), colour_vector(error-capable:), draw_vector(error-capable:), monitor_sprite_vector(error-capable:), sprite_vector(error-capable:), byte_vector(error-capable:)
 
 pdriver-handler: pdriver_entry,
 	PDriver_Info_Handler,

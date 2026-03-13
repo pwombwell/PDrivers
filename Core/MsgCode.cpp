@@ -48,6 +48,7 @@ MAKE_INTERNAT_ERROR_BLOCK(PrintCantUndefPlot, "NoUPlot");
 MAKE_INTERNAT_ERROR_BLOCK(PrintCantDrawPlot, "NoDPlot");
 MAKE_INTERNAT_ERROR_BLOCK(PrintCantThisFill, "NoFill");
 MAKE_INTERNAT_ERROR_BLOCK(PrintCantThisFontPaint, "NoFPnt");
+MAKE_INTERNAT_ERROR_BLOCK(PrintCantThisSpriteOp, "NoSprOp");
 
 MAKE_INTERNAT_ERROR_BLOCK(BadPathElement, "PathEl");
 MAKE_INTERNAT_ERROR_BLOCK(BadPathSequence, "PathSeq");

@@ -405,6 +405,7 @@ public:
     bool isUnset() const { return u.v[0] == 0; }
 
     void unset() { u.v[0] = 0; }
+    uint32_t rawWord(uint32_t index) const { return u.v[index]; }
     void setRaw(uint32_t word0, uint32_t word1, uint32_t word2, uint32_t word3) {
         u.v[0] = word0;
         u.v[1] = word1;

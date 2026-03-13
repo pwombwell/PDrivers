@@ -39,6 +39,9 @@ int32_t XScale(JobWS *job_ws, int32_t value);
 int32_t YScale(JobWS *job_ws, int32_t value);
 int32_t Divide(int32_t value, int32_t divisor);
 
+/* Colour / sprite helpers shared across DP files. */
+_kernel_oserror* setBackgroundColour(uint32_t bbGGRR00, CoreWS& ws);
+
 /* PDumper call helpers. */
 _kernel_oserror *CallPDumper(CoreWS& ws,
                             uint32_t reason,

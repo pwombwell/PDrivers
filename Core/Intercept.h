@@ -17,4 +17,10 @@ private:
     Passthrough m_start;
 };
 
+_kernel_oserror* adjustintercept(CoreWS& ws);
+_kernel_oserror* changeintercept(CoreWS& ws, uint32_t intercept);
+void initintercept(CoreWS& ws);
+_kernel_oserror* claimMonitorOutput(CoreWS& ws);
+_kernel_oserror* releaseMonitorOutput(CoreWS& ws);
+
 #endif

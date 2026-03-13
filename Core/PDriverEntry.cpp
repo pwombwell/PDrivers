@@ -8,6 +8,7 @@
 #include "CtrlString.h"
 #include "Device.h"
 #include "Error.h"
+#include "Intercept.h"
 #include "Job.h"
 #include "JobManager.h"
 #include "MsgCode.h"
@@ -21,9 +22,6 @@
 
 #include <stddef.h>
 #include <string.h>
-
-/* Intercept helpers from assembler. */
-extern _kernel_oserror *adjustintercept(CoreWS& ws);
 
 static const char kBlankDescriptionToken[] = "none";
 
@@ -51,11 +49,6 @@ enum PDriverMiscOp {
     PDriverMiscOp_RemoveFonts   = 1,
     PDriverMiscOp_ListFonts     = 2
 };
-
-static CoreWS& coreWs(void* pw)
-{
-    return *(CoreWS*)pw;
-}
 
 static FontBlockList& miscop_fontList(CoreWS& ws);
 

@@ -965,3 +965,38 @@ sprite_mask_cleanup:
     ws.passthrough = old_passthrough;
     return err;
 }
+
+_kernel_oserror *sprite_put(uint32_t reason,
+                            const Sprite::Selector& sprite,
+                            int32_t x,
+                            int32_t y,
+                            uint32_t gcolAction,
+                            const int32_t *scale,
+                            const ColourTrans::Block* table,
+                            int32_t handle,
+                            CoreWS& ws)
+{
+    (void)reason;
+    (void)handle;
+    OSUnitCoords coords;
+    coords.x = (uint32_t)x;
+    coords.y = (uint32_t)y;
+    return sprite_put(sprite, coords, Sprite::TransformAction(gcolAction),
+                      scale, table, ws);
+}
+
+_kernel_oserror *sprite_mask(uint32_t reason,
+                             const Sprite::Selector& sprite,
+                             int32_t x,
+                             int32_t y,
+                             uint32_t gcolAction,
+                             const int32_t *scale,
+                             const ColourTrans::Block* table,
+                             int32_t handle,
+                             CoreWS& ws)
+{
+    (void)reason;
+    (void)handle;
+    return sprite_mask(sprite, x, y, Sprite::TransformAction(gcolAction),
+                       scale, table, ws);
+}

@@ -25,6 +25,11 @@ public:
         return m_queuePos;
     }
 
+    void setQueuePos(uint8_t pos)
+    {
+        m_queuePos = pos;
+    }
+
     uint8_t initialChar() const
     {
         return m_initChar;

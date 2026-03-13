@@ -5,6 +5,7 @@
 #include <stdint.h>
 
 extern const uint32_t Module_Version = 465u;
+extern const uint32_t WrchV = 0x03u;
 
 extern const uint32_t PDriverMiscOp_DriverSpecific = 0x80000000u;
 extern const uint32_t PDumperMiscOp_DumperSpecific =

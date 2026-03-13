@@ -5,6 +5,7 @@
 #include "Core/Error.h"
 #include "Core/FontPaint.h"
 #include "Core/FontPaintStream.h"
+#include "Core/Intercept.h"
 #include "Core/Job.h"
 #include "Core/MsgCode.h"
 #include "Core/OS.h"
@@ -15,9 +16,6 @@
 #include "RLib/FontString.h"
 
 #include <string.h>
-
-/* Intercept helper from assembler (R3 holds intercept flags). */
-extern _kernel_oserror *changeintercept(CoreWS& ws, uint32_t intercept);
 
 enum {
     FontReason_LoseFont = 0x02u,
@@ -843,7 +841,7 @@ fontswi_paint_cleanup:
 
 static _kernel_oserror* PDriver_FontSWI(_kernel_swi_regs* regs, void* pw)
 {
-    CoreWS& ws = *(CoreWS*)pw;
+    CoreWS& ws = coreWs(pw);
 
     if (ws.counting_pass != 0u)
         return nullptr;
