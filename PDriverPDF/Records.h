@@ -2,23 +2,25 @@
 
 #include <stdint.h>
 
-enum PdfImageColourSpace
+namespace PDF {
+
+enum ImageColourSpace
 {
-    PdfImageColourSpace_Rgb,
-    PdfImageColourSpace_Gray
+    ImageColourSpace_Rgb,
+    ImageColourSpace_Gray
 };
 
-enum PdfFontEncoding
+enum FontEncoding
 {
-    PdfFontEncoding_WinAnsi,
-    PdfFontEncoding_BuiltIn
+    FontEncoding_WinAnsi,
+    FontEncoding_BuiltIn
 };
 
-class PdfObjectId
+class ObjectId
 {
 public:
-    PdfObjectId() : m_value(0) {}
-    PdfObjectId(uint32_t value) : m_value(value) {}
+    ObjectId() : m_value(0) {}
+    ObjectId(uint32_t value) : m_value(value) {}
 
     uint32_t value() const { return m_value; }
 
@@ -26,178 +28,184 @@ private:
     uint32_t m_value;
 };
 
-class PdfTypedObjectId
+class TypedObjectId
 {
 public:
-    PdfTypedObjectId() : m_objectId() {}
+    TypedObjectId() : m_objectId() {}
 
-    PdfObjectId objectId() const { return m_objectId; }
+    ObjectId objectId() const { return m_objectId; }
     uint32_t value() const { return m_objectId.value(); }
 
 protected:
-    PdfTypedObjectId(PdfObjectId objectId) : m_objectId(objectId) {}
+    TypedObjectId(ObjectId objectId) : m_objectId(objectId) {}
 
 private:
-    PdfObjectId m_objectId;
+    ObjectId m_objectId;
 };
 
-class PdfPagesRootObjectId : public PdfTypedObjectId
+class Document;
+class Resources;
+class Page;
+class PageRef;
+class ImageRegistry;
+class FontRegistry;
+
+class PagesRootObjectId : public TypedObjectId
 {
 public:
-    PdfPagesRootObjectId() {}
+    PagesRootObjectId() {}
 
 private:
-    friend class PdfDocument;
+    friend class Document;
 
-    PdfPagesRootObjectId(PdfObjectId objectId) : PdfTypedObjectId(objectId) {}
+    PagesRootObjectId(ObjectId objectId) : TypedObjectId(objectId) {}
 };
 
-class PdfCatalogObjectId : public PdfTypedObjectId
+class CatalogObjectId : public TypedObjectId
 {
 public:
-    PdfCatalogObjectId() {}
+    CatalogObjectId() {}
 
 private:
-    friend class PdfDocument;
+    friend class Document;
 
-    PdfCatalogObjectId(PdfObjectId objectId) : PdfTypedObjectId(objectId) {}
+    CatalogObjectId(ObjectId objectId) : TypedObjectId(objectId) {}
 };
 
-class PdfResourcesObjectId : public PdfTypedObjectId
+class ResourcesObjectId : public TypedObjectId
 {
 public:
-    PdfResourcesObjectId() {}
+    ResourcesObjectId() {}
 
 private:
-    friend class PdfResources;
+    friend class Resources;
 
-    PdfResourcesObjectId(PdfObjectId objectId) : PdfTypedObjectId(objectId) {}
+    ResourcesObjectId(ObjectId objectId) : TypedObjectId(objectId) {}
 };
 
-class PdfPageObjectId : public PdfTypedObjectId
+class PageObjectId : public TypedObjectId
 {
 public:
-    PdfPageObjectId() {}
+    PageObjectId() {}
 
 private:
-    friend class PdfPageRef;
-    friend class PdfPage;
+    friend class PageRef;
+    friend class Page;
 
-    PdfPageObjectId(PdfObjectId objectId) : PdfTypedObjectId(objectId) {}
+    PageObjectId(ObjectId objectId) : TypedObjectId(objectId) {}
 };
 
-class PdfContentsObjectId : public PdfTypedObjectId
+class ContentsObjectId : public TypedObjectId
 {
 public:
-    PdfContentsObjectId() {}
+    ContentsObjectId() {}
 
 private:
-    friend class PdfPage;
+    friend class Page;
 
-    PdfContentsObjectId(PdfObjectId objectId) : PdfTypedObjectId(objectId) {}
+    ContentsObjectId(ObjectId objectId) : TypedObjectId(objectId) {}
 };
 
-class PdfLengthObjectId : public PdfTypedObjectId
+class LengthObjectId : public TypedObjectId
 {
 public:
-    PdfLengthObjectId() {}
+    LengthObjectId() {}
 
 private:
-    friend class PdfPage;
+    friend class Page;
 
-    PdfLengthObjectId(PdfObjectId objectId) : PdfTypedObjectId(objectId) {}
+    LengthObjectId(ObjectId objectId) : TypedObjectId(objectId) {}
 };
 
-class PdfImageRegistry;
-class PdfFontRegistry;
-
-class PdfObjectRecord
+class ObjectRecord
 {
 public:
-    PdfObjectRecord(PdfObjectId objectId);
+    ObjectRecord(ObjectId objectId);
 
-    PdfObjectId objectId() const { return m_objectId; }
+    ObjectId objectId() const { return m_objectId; }
 
 private:
-    PdfObjectId m_objectId;
+    ObjectId m_objectId;
 };
 
-class PdfPageRef
+class PageRef
 {
 public:
-    PdfPageRef() {}
-    PdfPageRef(PdfPageObjectId objectId) : m_objectId(objectId) {}
+    PageRef() {}
+    PageRef(PageObjectId objectId) : m_objectId(objectId) {}
 
-    PdfPageObjectId objectId() const { return m_objectId; }
-    void setObjectId(PdfPageObjectId objectId) { m_objectId = objectId; }
+    PageObjectId objectId() const { return m_objectId; }
+    void setObjectId(PageObjectId objectId) { m_objectId = objectId; }
 
 private:
-    PdfPageObjectId m_objectId;
+    PageObjectId m_objectId;
 };
 
-class PdfImageRecord : public PdfObjectRecord
+class ImageRecord : public ObjectRecord
 {
-    friend class PdfImageRegistry;
+    friend class ImageRegistry;
 
 public:
-    PdfImageRecord(PdfObjectId objectId,
-                   uint32_t width,
-                   uint32_t height,
-                   PdfImageColourSpace colourSpace,
-                   const uint8_t* jpeg,
-                   uint32_t length);
-    ~PdfImageRecord();
+    ImageRecord(ObjectId objectId,
+                uint32_t width,
+                uint32_t height,
+                ImageColourSpace colourSpace,
+                const uint8_t* jpeg,
+                uint32_t length);
+    ~ImageRecord();
 
     bool init();
 
-    PdfImageRecord* next() const { return m_next; }
+    ImageRecord* next() const { return m_next; }
 
     uint32_t width() const { return m_width; }
     uint32_t height() const { return m_height; }
     uint32_t length() const { return m_length; }
 
-    PdfImageColourSpace colourSpace() const { return m_colourSpace; }
+    ImageColourSpace colourSpace() const { return m_colourSpace; }
 
     uint8_t* data() { return m_data; }
     const uint8_t* data() const { return m_data; }
 
 private:
-    PdfImageRecord*     m_next;
-    uint32_t            m_width;
-    uint32_t            m_height;
-    uint32_t            m_length;
-    PdfImageColourSpace m_colourSpace;
-    const uint8_t*      m_initialJpeg;
-    uint8_t*            m_data;
+    ImageRecord*     m_next;
+    uint32_t         m_width;
+    uint32_t         m_height;
+    uint32_t         m_length;
+    ImageColourSpace m_colourSpace;
+    const uint8_t*   m_initialJpeg;
+    uint8_t*         m_data;
 };
 
-class PdfFontRecord : public PdfObjectRecord
+class FontRecord : public ObjectRecord
 {
-    friend class PdfFontRegistry;
+    friend class FontRegistry;
 
 public:
-    PdfFontRecord(PdfObjectId objectId,
-                  uint32_t resourceId,
-                  PdfFontEncoding encoding,
-                  const char* name);
-    ~PdfFontRecord();
+    FontRecord(ObjectId objectId,
+               uint32_t resourceId,
+               FontEncoding encoding,
+               const char* name);
+    ~FontRecord();
 
     bool init();
 
-    PdfFontRecord* next() const { return m_next; }
+    FontRecord* next() const { return m_next; }
 
     uint32_t resourceId() const { return m_resourceId; }
 
-    PdfFontEncoding encoding() const { return m_encoding; }
-    bool usesWinAnsiEncoding() const { return m_encoding == PdfFontEncoding_WinAnsi; }
+    FontEncoding encoding() const { return m_encoding; }
+    bool usesWinAnsiEncoding() const { return m_encoding == FontEncoding_WinAnsi; }
 
     char* name() { return m_name; }
     const char* name() const { return m_name; }
 
 private:
-    PdfFontRecord*  m_next;
-    uint32_t        m_resourceId;
-    PdfFontEncoding m_encoding;
-    const char*     m_initialName;
-    char*           m_name;
+    FontRecord*  m_next;
+    uint32_t     m_resourceId;
+    FontEncoding m_encoding;
+    const char*  m_initialName;
+    char*        m_name;
 };
+
+} // namespace PDF

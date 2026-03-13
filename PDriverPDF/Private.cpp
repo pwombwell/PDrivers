@@ -526,7 +526,7 @@ _kernel_oserror *output_variable(const char *name, PDriverWS& ws)
 /* buffered byte output */
 _kernel_oserror *bput(char ch, JobWS& jobWS)
 {
-    PdfDocument& pdf(jobWS.m_pdfDocument);
+    PDF::Document& pdf(jobWS.m_pdfDocument);
     SharedOutputBuffer& buffer(jobWS.sharedOutput());
 
     pdf.noteOutputByte();
@@ -564,9 +564,9 @@ _kernel_oserror *bput_flush(PDriverWS& ws)
 
 static _kernel_oserror *pdf_begin_obj(JobWS& jobWS,
                                      PDriverWS& pdfWS,
-                                     PdfObjectId objectId)
+                                     PDF::ObjectId objectId)
 {
-    PdfObjectTable& objectTable(jobWS.m_pdfDocument.objectTable());
+    PDF::ObjectTable& objectTable(jobWS.m_pdfDocument.objectTable());
 
     _kernel_oserror* err = objectTable.ensureOffsetCapacity(objectId);
     if (err != nullptr)
@@ -623,7 +623,7 @@ _kernel_oserror *pdf_begin_document(JobWS& jobWS,
                                    PDriverWS& pdf_ws,
                                    const char *title)
 {
-    PdfDocument& pdf(jobWS.m_pdfDocument);
+    PDF::Document& pdf(jobWS.m_pdfDocument);
 
     (void)title;
     pdf.init();
@@ -638,8 +638,8 @@ _kernel_oserror *pdf_begin_page(int32_t left,
                                JobWS& jobWS,
                                PDriverWS& pdf_ws)
 {
-    PdfDocument& pdf(jobWS.m_pdfDocument);
-    PdfPage& page(pdf.currentPage());
+    PDF::Document& pdf(jobWS.m_pdfDocument);
+    PDF::Page& page(pdf.currentPage());
     (void)left;
     (void)bottom;
 
@@ -731,8 +731,8 @@ _kernel_oserror *pdf_begin_page(int32_t left,
 _kernel_oserror *pdf_end_page(JobWS& jobWS,
                              PDriverWS& pdf_ws)
 {
-    PdfDocument& pdf(jobWS.m_pdfDocument);
-    PdfPage& page(pdf.currentPage());
+    PDF::Document& pdf(jobWS.m_pdfDocument);
+    PDF::Page& page(pdf.currentPage());
 
     if (!page.inPage())
         return nullptr;
@@ -772,8 +772,8 @@ _kernel_oserror *pdf_end_page(JobWS& jobWS,
 static _kernel_oserror *pdf_output_images(JobWS& jobWS,
                                           PDriverWS& pdf_ws)
 {
-    PdfDocument& pdf(jobWS.m_pdfDocument);
-    PdfImageRecord *rec = pdf.firstImage();
+    PDF::Document& pdf(jobWS.m_pdfDocument);
+    PDF::ImageRecord* rec = pdf.firstImage();
     while (rec) {
         _kernel_oserror *err = pdf_begin_obj(jobWS, pdf_ws, rec->objectId());
         if (err) {
@@ -799,7 +799,7 @@ static _kernel_oserror *pdf_output_images(JobWS& jobWS,
         if (err) {
             return err;
         }
-        if (rec->colourSpace() == PdfImageColourSpace_Gray) {
+        if (rec->colourSpace() == PDF::ImageColourSpace_Gray) {
             err = output_immstring("/DeviceGray", pdf_ws);
         } else {
             err = output_immstring("/DeviceRGB", pdf_ws);
@@ -839,8 +839,8 @@ static _kernel_oserror *pdf_output_images(JobWS& jobWS,
 static _kernel_oserror *pdf_output_fonts(JobWS& jobWS,
                                          PDriverWS& pdf_ws)
 {
-    PdfDocument& pdf(jobWS.m_pdfDocument);
-    PdfFontRecord *rec = pdf.firstFont();
+    PDF::Document& pdf(jobWS.m_pdfDocument);
+    PDF::FontRecord* rec = pdf.firstFont();
     while (rec) {
         _kernel_oserror *err = pdf_begin_obj(jobWS, pdf_ws, rec->objectId());
         if (err) {
@@ -876,7 +876,7 @@ static _kernel_oserror *pdf_output_fonts(JobWS& jobWS,
 static _kernel_oserror *pdf_output_resources(JobWS& jobWS,
                                             PDriverWS& pdf_ws)
 {
-    PdfDocument& pdf(jobWS.m_pdfDocument);
+    PDF::Document& pdf(jobWS.m_pdfDocument);
     _kernel_oserror *err = pdf_begin_obj(jobWS, pdf_ws,
                                          pdf.resourcesObject().objectId());
     if (err) {
@@ -888,7 +888,7 @@ static _kernel_oserror *pdf_output_resources(JobWS& jobWS,
         return err;
     }
 
-    PdfFontRecord *font = pdf.firstFont();
+    PDF::FontRecord* font = pdf.firstFont();
     if (font) {
         err = output_immstring(" /Font <<", pdf_ws);
         if (err) {
@@ -923,7 +923,7 @@ static _kernel_oserror *pdf_output_resources(JobWS& jobWS,
         }
     }
 
-    PdfImageRecord *rec = pdf.firstImage();
+    PDF::ImageRecord* rec = pdf.firstImage();
     if (rec) {
         err = output_immstring(" /XObject <<", pdf_ws);
         if (err) {
@@ -968,9 +968,9 @@ static _kernel_oserror *pdf_output_resources(JobWS& jobWS,
 _kernel_oserror *pdf_end_document(JobWS& jobWS,
                                  PDriverWS& pdf_ws)
 {
-    PdfDocument& pdf(jobWS.m_pdfDocument);
-    PdfObjectTable& objectTable(pdf.objectTable());
-    PdfPage& page(pdf.currentPage());
+    PDF::Document& pdf(jobWS.m_pdfDocument);
+    PDF::ObjectTable& objectTable(pdf.objectTable());
+    PDF::Page& page(pdf.currentPage());
 
     if (page.inPage()) {
         _kernel_oserror *err = pdf_end_page(jobWS, pdf_ws);

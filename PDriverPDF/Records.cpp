@@ -3,18 +3,20 @@
 
 #include <string.h>
 
-PdfObjectRecord::PdfObjectRecord(PdfObjectId objectId) :
+namespace PDF {
+
+ObjectRecord::ObjectRecord(ObjectId objectId) :
     m_objectId(objectId)
 {
 }
 
-PdfImageRecord::PdfImageRecord(PdfObjectId objectId,
-                               uint32_t width,
-                               uint32_t height,
-                               PdfImageColourSpace colourSpace,
-                               const uint8_t* jpeg,
-                               uint32_t length) :
-    PdfObjectRecord(objectId),
+ImageRecord::ImageRecord(ObjectId objectId,
+                         uint32_t width,
+                         uint32_t height,
+                         ImageColourSpace colourSpace,
+                         const uint8_t* jpeg,
+                         uint32_t length) :
+    ObjectRecord(objectId),
     m_next(nullptr),
     m_width(width),
     m_height(height),
@@ -25,12 +27,12 @@ PdfImageRecord::PdfImageRecord(PdfObjectId objectId,
 {
 }
 
-PdfImageRecord::~PdfImageRecord()
+ImageRecord::~ImageRecord()
 {
     delete[] m_data;
 }
 
-bool PdfImageRecord::init()
+bool ImageRecord::init()
 {
     if (m_length == 0) {
         m_initialJpeg = nullptr;
@@ -49,11 +51,11 @@ bool PdfImageRecord::init()
     return true;
 }
 
-PdfFontRecord::PdfFontRecord(PdfObjectId objectId,
-                             uint32_t resourceId,
-                             PdfFontEncoding encoding,
-                             const char* name) :
-    PdfObjectRecord(objectId),
+FontRecord::FontRecord(ObjectId objectId,
+                       uint32_t resourceId,
+                       FontEncoding encoding,
+                       const char* name) :
+    ObjectRecord(objectId),
     m_next(nullptr),
     m_resourceId(resourceId),
     m_encoding(encoding),
@@ -62,12 +64,12 @@ PdfFontRecord::PdfFontRecord(PdfObjectId objectId,
 {
 }
 
-PdfFontRecord::~PdfFontRecord()
+FontRecord::~FontRecord()
 {
     delete[] m_name;
 }
 
-bool PdfFontRecord::init()
+bool FontRecord::init()
 {
     if (m_name != nullptr)
         return true;
@@ -81,3 +83,5 @@ bool PdfFontRecord::init()
     m_initialName = nullptr;
     return true;
 }
+
+} // namespace PDF

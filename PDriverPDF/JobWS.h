@@ -91,7 +91,7 @@ public:
     int32_t sourceclip_y;
 
     /* ---- PDF output state ---- */
-    PdfDocument m_pdfDocument;
+    PDF::Document m_pdfDocument;
 
 private:
     PrinterFontMapping   m_fontMapping;

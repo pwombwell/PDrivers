@@ -934,9 +934,9 @@ _kernel_oserror *font_paintchunk(const uint8_t *chunk,
     const char *pdf_base_name = PrinterFontName::trimName(resolved_name, name_buf, sizeof(name_buf));
     bool symbolic = PrinterFontName::isPdfSymbolic(pdf_base_name);
     const char *mapped_name = PrinterFontName::mapToPdfBase14(pdf_base_name, &symbolic);
-    PdfFontEncoding fontEncoding = symbolic ? PdfFontEncoding_BuiltIn
-                                            : PdfFontEncoding_WinAnsi;
-    PdfFontRecord* fontRecord = nullptr;
+    PDF::FontEncoding fontEncoding = symbolic ? PDF::FontEncoding_BuiltIn
+                                              : PDF::FontEncoding_WinAnsi;
+    PDF::FontRecord* fontRecord = nullptr;
     err = jobWS.m_pdfDocument.registerFont(mapped_name, fontEncoding, psWS, fontRecord);
     if (err) {
         return err;

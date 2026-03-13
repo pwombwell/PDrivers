@@ -69,10 +69,10 @@ _kernel_oserror *jpeg_plotscaled(const uint8_t *jpeg,
     (void)xdpi;
     (void)ydpi;
 
-    PdfImageColourSpace colourSpace = ((info_flags & 1u) != 0) ?
-                                      PdfImageColourSpace_Gray :
-                                      PdfImageColourSpace_Rgb;
-    PdfImageRecord* imageRecord = nullptr;
+    PDF::ImageColourSpace colourSpace = ((info_flags & 1u) != 0) ?
+                                        PDF::ImageColourSpace_Gray :
+                                        PDF::ImageColourSpace_Rgb;
+    PDF::ImageRecord* imageRecord = nullptr;
     err = ps_job_ws->m_pdfDocument.registerImage(jpeg, length, width, height,
                                                  colourSpace, psWS, imageRecord);
     if (err) {
@@ -152,10 +152,10 @@ _kernel_oserror *jpeg_plottransformed(const uint8_t *jpeg,
         return err;
     }
 
-    PdfImageColourSpace colourSpace = ((info_flags & 1u) != 0) ?
-                                      PdfImageColourSpace_Gray :
-                                      PdfImageColourSpace_Rgb;
-    PdfImageRecord* imageRecord = nullptr;
+    PDF::ImageColourSpace colourSpace = ((info_flags & 1u) != 0) ?
+                                        PDF::ImageColourSpace_Gray :
+                                        PDF::ImageColourSpace_Rgb;
+    PDF::ImageRecord* imageRecord = nullptr;
     err = ps_job_ws->m_pdfDocument.registerImage(jpeg, length, width, height,
                                                  colourSpace, psWS, imageRecord);
     if (err) {

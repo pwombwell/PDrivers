@@ -19,56 +19,58 @@ static _kernel_oserror* pdfHeapFail(PDriverWS& pdfWS)
     return LookupSingle(wsFromPdf(pdfWS), ErrorBlock_HeapFail_Alloc);
 }
 
-void PdfImageRegistry::init()
+namespace PDF {
+
+void ImageRegistry::init()
 {
     m_head = nullptr;
 }
 
-void PdfImageRegistry::freeDynamicStorage()
+void ImageRegistry::freeDynamicStorage()
 {
-    PdfImageRecord* image = m_head;
+    ImageRecord* image = m_head;
     m_head = nullptr;
 
     while (image != nullptr) {
-        PdfImageRecord* next = image->next();
+        ImageRecord* next = image->next();
         delete image;
         image = next;
     }
 }
 
-void PdfImageRegistry::addHead(PdfImageRecord* image)
+void ImageRegistry::addHead(ImageRecord* image)
 {
     image->m_next = m_head;
     m_head = image;
 }
 
-void PdfFontRegistry::init()
+void FontRegistry::init()
 {
     m_head = nullptr;
     m_nextResourceId = 1;
 }
 
-void PdfFontRegistry::freeDynamicStorage()
+void FontRegistry::freeDynamicStorage()
 {
-    PdfFontRecord* font = m_head;
+    FontRecord* font = m_head;
     m_head = nullptr;
 
     while (font != nullptr) {
-        PdfFontRecord* next = font->next();
+        FontRecord* next = font->next();
         delete font;
         font = next;
     }
 }
 
-void PdfFontRegistry::addHead(PdfFontRecord* font)
+void FontRegistry::addHead(FontRecord* font)
 {
     font->m_next = m_head;
     m_head = font;
 }
 
-PdfFontRecord* PdfFontRegistry::find(const char* fontName, PdfFontEncoding encoding) const
+FontRecord* FontRegistry::find(const char* fontName, FontEncoding encoding) const
 {
-    PdfFontRecord* font = m_head;
+    FontRecord* font = m_head;
     while (font != nullptr) {
         if (font->encoding() == encoding && strcmp(font->name(), fontName) == 0)
             return font;
@@ -79,14 +81,14 @@ PdfFontRecord* PdfFontRegistry::find(const char* fontName, PdfFontEncoding encod
     return nullptr;
 }
 
-uint32_t PdfFontRegistry::newResourceId()
+uint32_t FontRegistry::newResourceId()
 {
     uint32_t resourceId = m_nextResourceId;
     m_nextResourceId += 1;
     return resourceId;
 }
 
-void PdfObjectTable::init()
+void ObjectTable::init()
 {
     m_fileOffset = 0;
     m_nextObject = 1;
@@ -95,7 +97,7 @@ void PdfObjectTable::init()
     m_offsets = nullptr;
 }
 
-void PdfObjectTable::freeDynamicStorage()
+void ObjectTable::freeDynamicStorage()
 {
     if (m_offsets != nullptr) {
         (void)rma_free(m_offsets);
@@ -105,14 +107,14 @@ void PdfObjectTable::freeDynamicStorage()
     }
 }
 
-PdfObjectId PdfObjectTable::newObject()
+ObjectId ObjectTable::newObject()
 {
-    PdfObjectId objectId(m_nextObject);
+    ObjectId objectId(m_nextObject);
     m_nextObject += 1;
     return objectId;
 }
 
-_kernel_oserror* PdfObjectTable::ensureOffsetCapacity(PdfObjectId objectId)
+_kernel_oserror* ObjectTable::ensureOffsetCapacity(ObjectId objectId)
 {
     uint32_t needed = objectId.value() + 1;
     if (m_offsetsCap >= needed)
@@ -139,66 +141,66 @@ _kernel_oserror* PdfObjectTable::ensureOffsetCapacity(PdfObjectId objectId)
     return nullptr;
 }
 
-void PdfObjectTable::setObjectOffset(PdfObjectId objectId, uint32_t offset)
+void ObjectTable::setObjectOffset(ObjectId objectId, uint32_t offset)
 {
     m_offsets[objectId.value()] = offset;
 }
 
-void PdfPage::init()
+void Page::init()
 {
-    m_pageObject = PdfPageObjectId();
-    m_contentsObject = PdfContentsObjectId();
-    m_lengthObject = PdfLengthObjectId();
+    m_pageObject = PageObjectId();
+    m_contentsObject = ContentsObjectId();
+    m_lengthObject = LengthObjectId();
     m_streamLength = 0;
     m_streamOpen = false;
     m_inPage = false;
 }
 
-void PdfPage::beginNewPage(PdfObjectTable& objectTable)
+void Page::beginNewPage(ObjectTable& objectTable)
 {
     init();
-    m_pageObject = PdfPageObjectId(objectTable.newObject());
-    m_contentsObject = PdfContentsObjectId(objectTable.newObject());
-    m_lengthObject = PdfLengthObjectId(objectTable.newObject());
+    m_pageObject = PageObjectId(objectTable.newObject());
+    m_contentsObject = ContentsObjectId(objectTable.newObject());
+    m_lengthObject = LengthObjectId(objectTable.newObject());
 }
 
-void PdfPage::beginStream()
+void Page::beginStream()
 {
     m_streamLength = 0;
     m_streamOpen = true;
     m_inPage = true;
 }
 
-void PdfPage::endStream()
+void Page::endStream()
 {
     m_streamOpen = false;
     m_inPage = false;
 }
 
-void PdfPage::noteOutputByte()
+void Page::noteOutputByte()
 {
     if (m_streamOpen)
         m_streamLength += 1;
 }
 
-void PdfResources::init(PdfObjectTable& objectTable)
+void Resources::init(ObjectTable& objectTable)
 {
-    m_resourcesObject = PdfResourcesObjectId(objectTable.newObject());
+    m_resourcesObject = ResourcesObjectId(objectTable.newObject());
     m_fonts.init();
     m_images.init();
 }
 
-void PdfResources::freeDynamicStorage()
+void Resources::freeDynamicStorage()
 {
     m_fonts.freeDynamicStorage();
     m_images.freeDynamicStorage();
 }
 
-void PdfDocument::init()
+void Document::init()
 {
     m_objectTable.init();
-    m_pagesRootObject = PdfPagesRootObjectId(m_objectTable.newObject());
-    m_catalogObject = PdfCatalogObjectId(m_objectTable.newObject());
+    m_pagesRootObject = PagesRootObjectId(m_objectTable.newObject());
+    m_catalogObject = CatalogObjectId(m_objectTable.newObject());
     m_pageRefsCap = 0;
     m_pageRefsCount = 0;
     m_pageRefs = nullptr;
@@ -206,7 +208,7 @@ void PdfDocument::init()
     m_resources.init(m_objectTable);
 }
 
-void PdfDocument::freeDynamicStorage()
+void Document::freeDynamicStorage()
 {
     m_objectTable.freeDynamicStorage();
     if (m_pageRefs != nullptr) {
@@ -218,18 +220,18 @@ void PdfDocument::freeDynamicStorage()
     m_resources.freeDynamicStorage();
 }
 
-void PdfDocument::freeResourceStorage()
+void Document::freeResourceStorage()
 {
     m_resources.freeDynamicStorage();
 }
 
-void PdfDocument::noteOutputByte()
+void Document::noteOutputByte()
 {
     m_objectTable.noteOutputByte();
     m_page.noteOutputByte();
 }
 
-_kernel_oserror* PdfDocument::ensurePageRefCapacity()
+_kernel_oserror* Document::ensurePageRefCapacity()
 {
     if (m_pageRefsCount < m_pageRefsCap)
         return nullptr;
@@ -237,46 +239,46 @@ _kernel_oserror* PdfDocument::ensurePageRefCapacity()
     uint32_t newCap = (m_pageRefsCap == 0) ? 64 : m_pageRefsCap * 2;
 
     void* newBlock = nullptr;
-    _kernel_oserror* err = rma_claim(newCap * sizeof(PdfPageRef), newBlock);
+    _kernel_oserror* err = rma_claim(newCap * sizeof(PageRef), newBlock);
     if (err != nullptr)
         return err;
 
     if (m_pageRefs != nullptr) {
-        memcpy(newBlock, m_pageRefs, m_pageRefsCap * sizeof(PdfPageRef));
+        memcpy(newBlock, m_pageRefs, m_pageRefsCap * sizeof(PageRef));
         (void)rma_free(m_pageRefs);
     }
 
-    m_pageRefs = (PdfPageRef*)newBlock;
+    m_pageRefs = (PageRef*)newBlock;
     m_pageRefsCap = newCap;
     return nullptr;
 }
 
-_kernel_oserror* PdfDocument::createNewPage()
+_kernel_oserror* Document::createNewPage()
 {
     _kernel_oserror* err = ensurePageRefCapacity();
     if (err != nullptr)
         return err;
 
     m_page.beginNewPage(m_objectTable);
-    m_pageRefs[m_pageRefsCount] = PdfPageRef(m_page.pageObject());
+    m_pageRefs[m_pageRefsCount] = PageRef(m_page.pageObject());
     m_pageRefsCount += 1;
     return nullptr;
 }
 
-_kernel_oserror* PdfDocument::registerImage(const uint8_t* jpeg,
-                                            uint32_t length,
-                                            uint32_t width,
-                                            uint32_t height,
-                                            PdfImageColourSpace colourSpace,
-                                            PDriverWS& pdfWS,
-                                            PdfImageRecord*& imageRecord)
+_kernel_oserror* Document::registerImage(const uint8_t* jpeg,
+                                         uint32_t length,
+                                         uint32_t width,
+                                         uint32_t height,
+                                         ImageColourSpace colourSpace,
+                                         PDriverWS& pdfWS,
+                                         ImageRecord*& imageRecord)
 {
-    imageRecord = new PdfImageRecord(newObject(),
-                                     width,
-                                     height,
-                                     colourSpace,
-                                     jpeg,
-                                     length);
+    imageRecord = new ImageRecord(newObject(),
+                                  width,
+                                  height,
+                                  colourSpace,
+                                  jpeg,
+                                  length);
     if (imageRecord == nullptr || !imageRecord->init()) {
         delete imageRecord;
         imageRecord = nullptr;
@@ -287,19 +289,19 @@ _kernel_oserror* PdfDocument::registerImage(const uint8_t* jpeg,
     return nullptr;
 }
 
-_kernel_oserror* PdfDocument::registerFont(const char* fontName,
-                                           PdfFontEncoding encoding,
-                                           PDriverWS& pdfWS,
-                                           PdfFontRecord*& fontRecord)
+_kernel_oserror* Document::registerFont(const char* fontName,
+                                        FontEncoding encoding,
+                                        PDriverWS& pdfWS,
+                                        FontRecord*& fontRecord)
 {
     fontRecord = m_resources.findFont(fontName, encoding);
     if (fontRecord != nullptr)
         return nullptr;
 
-    fontRecord = new PdfFontRecord(newObject(),
-                                   m_resources.newFontResourceId(),
-                                   encoding,
-                                   fontName);
+    fontRecord = new FontRecord(newObject(),
+                                m_resources.newFontResourceId(),
+                                encoding,
+                                fontName);
     if (fontRecord == nullptr || !fontRecord->init()) {
         delete fontRecord;
         fontRecord = nullptr;
@@ -309,3 +311,5 @@ _kernel_oserror* PdfDocument::registerFont(const char* fontName,
     m_resources.addFont(fontRecord);
     return nullptr;
 }
+
+} // namespace PDF
