@@ -4,6 +4,7 @@
 #include "RLib/RLib.h"
 #include "RLib/OS/Colour.h"
 #include "RLib/OS/Mode.h"
+#include "RLibX/Utils/EnumBitmaskOps.h"
 
 namespace riscos {
 namespace ColourTrans {
@@ -17,8 +18,9 @@ enum TableFlags {
     TableFlags_GivenTransferFn    =  1u<<2,
     TableFlags_ReturnGCOLList     =  1u<<3,
     TableFlags_ReturnWideEntries  =  1u<<4,
-    TableFlags_ReturnPaletteTable = 1u<<24
+    TableFlags_ReturnPaletteTable =  1u<<24
 };
+DEFINE_ENUM_BITWISE_OPERATORS(TableFlags);
 
 // Sets up a translation table in a buffer
 //
@@ -47,7 +49,12 @@ static MyError generateTable(OS::Mode sourceMode, const OS::PaletteBase* sourceP
 //
 // Calls SWI ColourTrans_GenerateTable (0x40763) with r4 = 0.
 
-static MyError generateTableGetSize(OS::Mode sourceMode, const OS::PaletteBase* sourcePalette, OS::Mode destMode, const OS::PaletteBase* destPalette, TableFlags flags, uint32_t& size);
+static MyError generateTableGetSize(OS::Mode sourceMode,
+                                    const OS::PaletteBase* sourcePalette,
+                                    OS::Mode destMode,
+                                    const OS::PaletteBase* destPalette,
+                                    TableFlags flags,
+                                    uint32_t& size);
 
 static MyError returnGCOLForMode(uint32_t paletteEntry,
                                  uint32_t mode,

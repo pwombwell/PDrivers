@@ -67,7 +67,7 @@ public:
     }
 
     T* get() const {
-        return static_cast<T*>(m_ptr);
+        return (T*)(m_ptr);
     }
 
     void* getVoid() const {
@@ -79,7 +79,7 @@ public:
     }
 
     T* release() {
-        T* p = static_cast<T*>(m_ptr);
+        T* p = (T*)(m_ptr);
         m_ptr = nullptr;
         m_bytes = 0;
         return p;
@@ -93,9 +93,9 @@ public:
         return m_bytes / sizeof(T);
     }
 
-    explicit operator bool() const {
-        return m_ptr != nullptr;
-    }
+//    explicit operator bool() const {
+//        return m_ptr != nullptr;
+//    }
 
 private:
     void*  m_ptr;

@@ -335,7 +335,7 @@ int colour_vector_handler(_kernel_swi_regs* kRegs, void* pw)
 {
     InterceptorBase::Regs regs(kRegs);
 
-    return ColourTransInterceptor::intercept(regs).toCMHG();
+    return InterceptColTrans::intercept(regs, coreWs(pw)).toCMHG();
 }
 
 int draw_vector_handler(_kernel_swi_regs* regs, void* pw)

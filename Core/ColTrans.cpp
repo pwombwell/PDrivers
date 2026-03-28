@@ -13,6 +13,8 @@
 
 #include "RLibX/Utils/ScopedAlloc.h"
 
+#include "swis.h"
+
 /* Printer-specific helpers. */
 extern uint8_t colour_rgbtopixval(uint32_t bbGGRR00,
                                   CoreWS& ws);
@@ -215,6 +217,7 @@ VectorReturn InterceptColTrans::generateTable(Regs& regs)
 VectorReturn InterceptColTrans::tableGenerate(Regs& regs)
 {
     uint32_t callerR5 = regs[5]; // can probably bin m_ws.ctrans_selgentab_R5
+    MyError err;
 
     // check for jpeg request
     if (m_ws.jpeg_ctransflag) {
@@ -225,22 +228,28 @@ VectorReturn InterceptColTrans::tableGenerate(Regs& regs)
 
         // should only get here for jpeg request, deep pixels to
         // non-deep strip type
-        return jpeg_ctrans_handle((void *)(uintptr_t)regs[4], m_ws);
+        err = jpeg_ctrans_handle((void*)(uintptr_t)regs[4], m_ws);
+        return VectorReturn(err);
     }
 
 // .intcolour_not_jpeg
-    MyError err;
-
     // Allow ColourTrans calls.. preserving the old state of the flags word
     AutoPassthrough autoPT(m_ws.m_interceptor, Passthrough_ColTrans);
 
-    uint8_t* outTable = (uint8_t *)regs[4]; // Return buffer to be filled
+    uint8_t* outTable = (uint8_t*)regs[4];  // Return buffer to be filled
     ScopedAlloc<uint32_t> tempTable;        // No temporary store allocated yet
 
     // Return the size of the table of palette entries generated
-    const uint32_t flags = regs[5] | (1u<<24);
-    size_t size;
-    err = ColourTrans::generateTableGetSize(regs[0], regs[1], regs[2], regs[3], flags, size);
+    const ColourTrans::TableFlags flags =
+        (ColourTrans::TableFlags)(regs[5] |
+                                  (uint32_t)ColourTrans::TableFlags_ReturnPaletteTable);
+    uint32_t size = 0;
+    err = ColourTrans::generateTableGetSize((OS::Mode)regs[0],
+                                            (const OS::PaletteBase*)regs[1],
+                                            (OS::Mode)regs[2],
+                                            (const OS::PaletteBase*)regs[3],
+                                            flags,
+                                            size);
     
     // Attempt to claim a buffer big enough to put all the physical palette entries into
     if (!err)
@@ -248,7 +257,12 @@ VectorReturn InterceptColTrans::tableGenerate(Regs& regs)
 
     if (!err) {
         // Fill the buffer with the physical colours for converting to pixel values
-        err = ColourTrans::generateTable(regs[0], regs[1], regs[2], regs[3], tempTable.get(), flags);
+        err = ColourTrans::generateTable((OS::Mode)regs[0],
+                                         (const OS::PaletteBase*)regs[1],
+                                         (OS::Mode)regs[2],
+                                         (const OS::PaletteBase*)regs[3],
+                                         (ColourTrans::Block*)tempTable.get(),
+                                         flags);
     }
 
     if (!err) {
@@ -292,7 +306,7 @@ VectorReturn InterceptColTrans::tableGenerate(Regs& regs)
             regs[4] = totalBytes; //   yes, so modify the return frames entry giving the size
     }
 
-    return err;
+    return VectorReturn(err);
 }
 
 /* Deal with calling the PaletteV and then read palette. */
@@ -376,10 +390,11 @@ static uint32_t oppositeColour(uint32_t bgr0)
 VectorReturn InterceptColTrans::retCN(Regs& regs)
 {
     // Pass on to printer-dependent code.
-    return colour_rgbtopixval(regs[0], m_ws);
+    regs[0] = colour_rgbtopixval(regs[0], m_ws);
+    return VectorReturn::claim();
 }
 
-VectorReturn Intercept::retModeCN(Regs& regs)
+VectorReturn InterceptColTrans::retModeCN(Regs& regs)
 {
     // Convert to ReturnColourNumber if "current mode" requested; pass through, otherwise.
     if (int32_t(regs[1]) != -1)
@@ -396,7 +411,7 @@ VectorReturn InterceptColTrans::setOppGCOL(Regs& regs)
         return err;
 
     uint32_t rgb = regs[0] & ~0xFFu;
-    rgb = intcolour_opposite(rgb);
+    rgb = oppositeColour(rgb);
 
     if (regs[3] & 0x80u) {
         m_job.screenVars.bgmode = regs[4];
@@ -419,18 +434,18 @@ VectorReturn InterceptColTrans::setOppGCOL(Regs& regs)
 
 VectorReturn InterceptColTrans::retOppCN(Regs& regs)
 {
-    uint32_t rgb = intcolour_opposite(regs[0]);
+    uint32_t rgb = oppositeColour(regs[0]);
     regs[0] = (uint32_t)colour_rgbtopixval(rgb, m_ws);
 
-    return nullptr;
+    return VectorReturn::claim();
 }
 
-VectorReturn InterceptColTrans::retModePppCN(Regs& regs)
+VectorReturn InterceptColTrans::retModeOppCN(Regs& regs)
 {
     if (int32_t(regs[1]) != -1)
         return pass();
 
-    return InterceptColTrans::retOppCN(regs);
+    return retOppCN(regs);
 }
 
 VectorReturn InterceptColTrans::setFontCols(Regs& regs)
@@ -484,10 +499,10 @@ VectorReturn InterceptColTrans::setFontCols(Regs& regs)
     }
 #endif
 
-    return nullptr;
+    return VectorReturn::claim();
 }
 
-typedef VectorReturn (InterceptColTrans::*)(Regs&);
+typedef VectorReturn (InterceptColTrans::*Handler)(InterceptorBase::Regs&);
 
 static const Handler intcolour_table[] = {
     &InterceptColTrans::selectTable,    /* SelectTable */
@@ -529,7 +544,7 @@ static const Handler intcolour_table[] = {
 };
 
 // The ColourV interception routine. `interceptcolour`
-VectorReturn ColourTransInterceptor::intercept(Regs regs, CoreWS& ws)
+VectorReturn InterceptColTrans::intercept(Regs& regs, CoreWS& ws)
 {
     // Is this a ColourTrans call we're not interested in?
     if (ws.m_interceptor.hasPassthrough(Passthrough_ColTrans))
@@ -544,11 +559,9 @@ VectorReturn ColourTransInterceptor::intercept(Regs regs, CoreWS& ws)
     // If array entry is zero, pass to previous owner without entering the
     // printer driver's error-handling environment, and in particular
     // without having the chance to generate a persistent error.
-    if (regs[8] < ARRAY_SIZE(intcolour_table) &&
-        intcolour_table[regs[8]] == nullptr)
-    {
-        return VectorReturn::pass();
-    }
+    if (regs[8] < ARRAY_SIZE(intcolour_table))
+        if (intcolour_table[regs[8]] == nullptr)
+            return VectorReturn::pass();
 
     // Pick up current job's workspace, check for persistent errors, enable
     // ESCAPEs and pass through recursive OS_WriteC's
@@ -557,30 +570,41 @@ VectorReturn ColourTransInterceptor::intercept(Regs regs, CoreWS& ws)
     if (job == nullptr)
         return VectorReturn::pass();
 
-    InterceptColTrans colTrans(*ws, *job, ws->currenthandle);
+    InterceptColTrans colTrans(ws, (JobWS&)*job, ws.currenthandle);
 
     MyError err = job->getPersistentError();
     if (err)
-        return err;
+        return VectorReturn(err);
 
     if ((err = ws.m_escapeState.enable()) != nullptr)
-        return coltrans_return(ctx, err);
+        return VectorReturn(job->makePersistentError(err));
 
     // Error if the reason code is out of range. Otherwise process the call.
     if (regs[8] >= ARRAY_SIZE(intcolour_table)) {
 #if VectorErrors
         err = ws.messages.lookupSingle(&ErrorBlock_PrintCantUnkColV);
-        return coltrans_return(ctx, err);
+        err = job->makePersistentError(err);
+        return VectorReturn(err);
 #else
-        return coltrans_return(ctx, nullptr);
+        err = ws.m_escapeState.disableAndCheck();
+        if (err)
+            err = job->makePersistentError(err);
+        return VectorReturn(err);
 #endif
     }
 
-    ColTransHandler handler = intcolour_table[regs[8]];
-    VectorReturn ret = (this->*handler)(regs);
+    Handler handler = intcolour_table[regs[8]];
+    VectorReturn ret = (colTrans.*handler)(regs);
 
-    if (ret == handled)
-        return err;
+    if (ret.isClaim())
+        return ret;
 
-    return coltrans_return(ctx, err);
+    err = ws.m_escapeState.disableAndCheck();
+    if (err)
+        err = job->makePersistentError(err);
+
+    if (ret.isError())
+        return ret;
+
+    return VectorReturn(err);
 }
