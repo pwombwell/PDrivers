@@ -12,34 +12,34 @@
 
 #include <stddef.h>
 
-static _kernel_oserror *jpeg_output_realspace(PDriverWS& psWS,
+static MyError jpeg_output_realspace(PDriverWS& psWS,
                                              int32_t numerator,
                                              int32_t denominator) {
-    _kernel_oserror *err = output_real(numerator, denominator, psWS);
+    MyError err = output_real(numerator, denominator, psWS);
     if (err) {
         return err;
     }
     return output_character(' ', psWS);
 }
 
-static _kernel_oserror *jpeg_output_fixed16_16_space(PDriverWS& psWS,
+static MyError jpeg_output_fixed16_16_space(PDriverWS& psWS,
                                                     int32_t value) {
     return jpeg_output_realspace(psWS, value, 65536);
 }
 
-static _kernel_oserror *jpeg_output_fixed24_8_space(PDriverWS& psWS,
+static MyError jpeg_output_fixed24_8_space(PDriverWS& psWS,
                                                    int32_t value) {
     return jpeg_output_realspace(psWS, value, 256);
 }
 
-_kernel_oserror *jpeg_ctrans_handle(void* outTableDescriptor,
+MyError jpeg_ctrans_handle(void* outTableDescriptor,
                                    CoreWS& ws) {
     (void)outTableDescriptor;
     (void)ws;
     return nullptr;
 }
 
-_kernel_oserror *jpeg_plotscaled(const uint8_t *jpeg,
+MyError jpeg_plotscaled(const uint8_t *jpeg,
                                 int32_t x,
                                 int32_t y,
                                 const int32_t *scale,
@@ -51,7 +51,7 @@ _kernel_oserror *jpeg_plotscaled(const uint8_t *jpeg,
     JobWS *ps_job_ws = (JobWS *)ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
     (void)flags;
-    _kernel_oserror *err = nullptr;
+    MyError err = nullptr;
 
     if (ws.counting_pass != 0u) {
         return nullptr;
@@ -127,7 +127,7 @@ _kernel_oserror *jpeg_plotscaled(const uint8_t *jpeg,
     return nullptr;
 }
 
-_kernel_oserror *jpeg_plottransformed(const uint8_t *jpeg,
+MyError jpeg_plottransformed(const uint8_t *jpeg,
                                      uint32_t flags,
                                      const int32_t *matrix_or_coords,
                                      uint32_t length,
@@ -136,7 +136,7 @@ _kernel_oserror *jpeg_plottransformed(const uint8_t *jpeg,
     CoreJobWS *core_job_ws = ws.currentws;
     JobWS *ps_job_ws = (JobWS *)ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
-    _kernel_oserror *err = nullptr;
+    MyError err = nullptr;
 
     if (ws.counting_pass != 0u) {
         return nullptr;

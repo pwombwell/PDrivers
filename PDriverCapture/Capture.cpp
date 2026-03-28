@@ -17,7 +17,7 @@
 static CoreWS* g_captureWs = nullptr;
 static const char kCapturePrinterName[] = "PDriverCapture";
 
-static _kernel_oserror* captureWrite(const CoreWS& ws, const char* text)
+static MyError captureWrite(const CoreWS& ws, const char* text)
 {
     if (text == nullptr || ws.currenthandle == 0u)
         return nullptr;
@@ -26,7 +26,7 @@ static _kernel_oserror* captureWrite(const CoreWS& ws, const char* text)
     return OSGBPB::xwrite(ws.currenthandle, text, (int)strlen(text), unwritten);
 }
 
-static _kernel_oserror* captureLogv(const CoreWS& ws, const char* format, va_list args)
+static MyError captureLogv(const CoreWS& ws, const char* format, va_list args)
 {
     // TODO(capture-replay): move to a structured trace format with a sidecar
     // asset index. Sprite/JPEG/Image operations need stable asset IDs, not
@@ -44,37 +44,37 @@ static _kernel_oserror* captureLogv(const CoreWS& ws, const char* format, va_lis
         line[count] = '\0';
     }
 
-    _kernel_oserror* err = captureWrite(ws, line);
+    MyError err = captureWrite(ws, line);
     return err;
 }
 
-static _kernel_oserror* captureLogf(const CoreWS& ws, const char* format, ...)
+static MyError captureLogf(const CoreWS& ws, const char* format, ...)
 {
     va_list args;
     va_start(args, format);
-    _kernel_oserror* err = captureLogv(ws, format, args);
+    MyError err = captureLogv(ws, format, args);
     va_end(args);
     return err;
 }
 
-static _kernel_oserror* captureLog(const CoreWS& ws, const char* name)
+static MyError captureLog(const CoreWS& ws, const char* name)
 {
     return captureLogf(ws, "%s", name);
 }
 
-static _kernel_oserror* captureLogGlobalf(const char* format, ...)
+static MyError captureLogGlobalf(const char* format, ...)
 {
     if (g_captureWs == nullptr)
         return nullptr;
 
     va_list args;
     va_start(args, format);
-    _kernel_oserror* err = captureLogv(*g_captureWs, format, args);
+    MyError err = captureLogv(*g_captureWs, format, args);
     va_end(args);
     return err;
 }
 
-static _kernel_oserror* captureLogGlobal(const char* name)
+static MyError captureLogGlobal(const char* name)
 {
     if (g_captureWs == nullptr)
         return nullptr;
@@ -82,7 +82,7 @@ static _kernel_oserror* captureLogGlobal(const char* name)
     return captureLog(*g_captureWs, name);
 }
 
-_kernel_oserror* configure_init(CoreWS& ws)
+MyError configure_init(CoreWS& ws)
 {
     g_captureWs = &ws;
 
@@ -123,7 +123,7 @@ void configure_finalise(CoreWS& ws)
         g_captureWs = nullptr;
 }
 
-_kernel_oserror* configure_vetinfo(int* regs)
+MyError configure_vetinfo(int* regs)
 {
     if (regs == nullptr)
         return captureLogGlobal("configure_vetinfo");
@@ -133,7 +133,7 @@ _kernel_oserror* configure_vetinfo(int* regs)
                              regs[3], regs[4], regs[5], regs[6]);
 }
 
-_kernel_oserror* configure_makeerror(uint32_t mask,
+MyError configure_makeerror(uint32_t mask,
                                     uint32_t value,
                                     uint32_t features,
                                     CoreWS& ws)
@@ -145,12 +145,12 @@ _kernel_oserror* configure_makeerror(uint32_t mask,
                        (unsigned)features);
 }
 
-_kernel_oserror* configure_setprinter(CoreWS& ws)
+MyError configure_setprinter(CoreWS& ws)
 {
     return captureLog(ws, "configure_setprinter");
 }
 
-_kernel_oserror* configure_setdriver(const CoreSetDriverArgs* args,
+MyError configure_setdriver(const CoreSetDriverArgs* args,
                                     CoreWS& ws)
 {
     if (args == nullptr)
@@ -164,10 +164,10 @@ _kernel_oserror* configure_setdriver(const CoreSetDriverArgs* args,
                        (unsigned)args->r5);
 }
 
-_kernel_oserror* managejob_allocate(const CoreWS& ws,
+MyError managejob_allocate(const CoreWS& ws,
                                    CoreJobWS*& job_ws_out)
 {
-    _kernel_oserror* err = captureLog(ws, "managejob_allocate");
+    MyError err = captureLog(ws, "managejob_allocate");
     if (err != nullptr)
         return err;
 
@@ -182,7 +182,7 @@ _kernel_oserror* managejob_allocate(const CoreWS& ws,
     return nullptr;
 }
 
-_kernel_oserror* managejob_destroy(CoreJobWS* job_ws)
+MyError managejob_destroy(CoreJobWS* job_ws)
 {
     if (job_ws == nullptr)
         return nullptr;
@@ -190,7 +190,7 @@ _kernel_oserror* managejob_destroy(CoreJobWS* job_ws)
     return rma_free(job_ws);
 }
 
-_kernel_oserror* managejob_init(const char* title,
+MyError managejob_init(const char* title,
                                CoreJobWS& jobWS,
                                CoreWS& ws)
 {
@@ -199,14 +199,14 @@ _kernel_oserror* managejob_init(const char* title,
     return captureLog(ws, "managejob_init");
 }
 
-_kernel_oserror* managejob_finalise(CoreJobWS* job_ws,
+MyError managejob_finalise(CoreJobWS* job_ws,
                                    CoreWS& ws)
 {
     UNUSED(job_ws);
     return captureLog(ws, "managejob_finalise");
 }
 
-_kernel_oserror* managejob_suspend(CoreJobWS* job_ws,
+MyError managejob_suspend(CoreJobWS* job_ws,
                                   CoreWS& ws)
 {
     UNUSED(job_ws);
@@ -220,14 +220,14 @@ void managejob_resume(CoreJobWS* job_ws,
     (void)captureLog(ws, "managejob_resume");
 }
 
-_kernel_oserror* managejob_abort(CoreJobWS* job_ws,
+MyError managejob_abort(CoreJobWS* job_ws,
                                 CoreWS& ws)
 {
     UNUSED(job_ws);
     return captureLog(ws, "managejob_abort");
 }
 
-_kernel_oserror* pagebox_setup(int32_t copies,
+MyError pagebox_setup(int32_t copies,
                               uint32_t page_sequence,
                               const char* page_number,
                               CoreWS& ws)
@@ -243,7 +243,7 @@ _kernel_oserror* pagebox_setup(int32_t copies,
                        (unsigned)page_sequence);
 }
 
-_kernel_oserror* pagebox_nextbox(int32_t copies_in,
+MyError pagebox_nextbox(int32_t copies_in,
                                 int32_t* copies_out,
                                 uint32_t* rect_id_out,
                                 int32_t* left_out,
@@ -252,7 +252,7 @@ _kernel_oserror* pagebox_nextbox(int32_t copies_in,
                                 int32_t* top_out,
                                 CoreWS& ws)
 {
-    _kernel_oserror* err = captureLogf(ws, "pagebox_nextbox %ld", (long)copies_in);
+    MyError err = captureLogf(ws, "pagebox_nextbox %ld", (long)copies_in);
     if (err != nullptr)
         return err;
 
@@ -283,17 +283,17 @@ _kernel_oserror* pagebox_nextbox(int32_t copies_in,
     return nullptr;
 }
 
-_kernel_oserror* pagebox_setmaxbox(CoreWS& ws)
+MyError pagebox_setmaxbox(CoreWS& ws)
 {
     return captureLog(ws, "pagebox_setmaxbox");
 }
 
-_kernel_oserror* pagebox_cleartobg(CoreWS& ws)
+MyError pagebox_cleartobg(CoreWS& ws)
 {
     return captureLog(ws, "pagebox_cleartobg");
 }
 
-_kernel_oserror* pagebox_setnewbox(int32_t left,
+MyError pagebox_setnewbox(int32_t left,
                                   int32_t bottom,
                                   int32_t right,
                                   int32_t top,
@@ -303,7 +303,7 @@ _kernel_oserror* pagebox_setnewbox(int32_t left,
                        (long)left, (long)bottom, (long)right, (long)top);
 }
 
-_kernel_oserror* colour_setrealrgb(uint32_t bbGGRR00, CoreWS& ws)
+MyError colour_setrealrgb(uint32_t bbGGRR00, CoreWS& ws)
 {
     return captureLogf(ws, "colour_setrealrgb %u", (unsigned)bbGGRR00);
 }
@@ -328,7 +328,7 @@ void colour_rgbtopixvalwide(uint32_t bbGGRR00,
 }
 
 #define CAPTURE_STUB_PLOT(NAME) \
-_kernel_oserror* NAME(int32_t x2, int32_t y2, \
+MyError NAME(int32_t x2, int32_t y2, \
                      int32_t x1, int32_t y1, \
                      int32_t x0, int32_t y0, \
                      CoreWS& ws) \
@@ -364,12 +364,12 @@ CAPTURE_STUB_PLOT(plot_fillsector)
 CAPTURE_STUB_PLOT(plot_strokeellipse)
 CAPTURE_STUB_PLOT(plot_fillellipse)
 
-_kernel_oserror* plot_fillclipbox(CoreWS& ws)
+MyError plot_fillclipbox(CoreWS& ws)
 {
     return captureLog(ws, "plot_fillclipbox");
 }
 
-_kernel_oserror* draw_boundaryonly(const uint8_t* path,
+MyError draw_boundaryonly(const uint8_t* path,
                                   const Draw::Matrix* matrix,
                                   int32_t flatness,
                                   CoreWS& ws)
@@ -379,7 +379,7 @@ _kernel_oserror* draw_boundaryonly(const uint8_t* path,
     return captureLogf(ws, "draw_boundaryonly %ld", (long)flatness);
 }
 
-_kernel_oserror* draw_interiornobdry(const uint8_t* path,
+MyError draw_interiornobdry(const uint8_t* path,
                                     uint32_t flags,
                                     const Draw::Matrix* matrix,
                                     int32_t flatness,
@@ -392,7 +392,7 @@ _kernel_oserror* draw_interiornobdry(const uint8_t* path,
                        (long)flatness);
 }
 
-_kernel_oserror* draw_interior(const uint8_t* path,
+MyError draw_interior(const uint8_t* path,
                               uint32_t flags,
                               const Draw::Matrix* matrix,
                               int32_t flatness,
@@ -405,7 +405,7 @@ _kernel_oserror* draw_interior(const uint8_t* path,
                        (long)flatness);
 }
 
-_kernel_oserror* draw_interiorwithbdry(const uint8_t* path,
+MyError draw_interiorwithbdry(const uint8_t* path,
                                       uint32_t flags,
                                       const Draw::Matrix* matrix,
                                       int32_t flatness,
@@ -418,7 +418,7 @@ _kernel_oserror* draw_interiorwithbdry(const uint8_t* path,
                        (long)flatness);
 }
 
-_kernel_oserror* draw_strokenobdry(const uint8_t* path,
+MyError draw_strokenobdry(const uint8_t* path,
                                   const Draw::Matrix* matrix,
                                   int32_t flatness,
                                   int32_t thickness,
@@ -435,7 +435,7 @@ _kernel_oserror* draw_strokenobdry(const uint8_t* path,
                        (long)thickness);
 }
 
-_kernel_oserror* draw_stroke(const uint8_t* path,
+MyError draw_stroke(const uint8_t* path,
                             const Draw::Matrix* matrix,
                             int32_t flatness,
                             int32_t thickness,
@@ -452,7 +452,7 @@ _kernel_oserror* draw_stroke(const uint8_t* path,
                        (long)thickness);
 }
 
-_kernel_oserror* draw_strokewithbdry(const uint8_t* path,
+MyError draw_strokewithbdry(const uint8_t* path,
                                     const Draw::Matrix* matrix,
                                     int32_t flatness,
                                     int32_t thickness,
@@ -469,7 +469,7 @@ _kernel_oserror* draw_strokewithbdry(const uint8_t* path,
                        (long)thickness);
 }
 
-_kernel_oserror* draw_thinstroke(const uint8_t* path,
+MyError draw_thinstroke(const uint8_t* path,
                                 const Draw::Matrix* matrix,
                                 int32_t flatness,
                                 const uint32_t* dash,
@@ -481,7 +481,7 @@ _kernel_oserror* draw_thinstroke(const uint8_t* path,
     return captureLogf(ws, "draw_thinstroke %ld", (long)flatness);
 }
 
-_kernel_oserror* sprite_put(uint32_t reason,
+MyError sprite_put(uint32_t reason,
                            const Sprite::Selector& sprite,
                            int32_t x,
                            int32_t y,
@@ -504,7 +504,7 @@ _kernel_oserror* sprite_put(uint32_t reason,
                        (long)handle);
 }
 
-_kernel_oserror* sprite_mask(uint32_t reason,
+MyError sprite_mask(uint32_t reason,
                             const Sprite::Selector& sprite,
                             int32_t x,
                             int32_t y,
@@ -527,7 +527,7 @@ _kernel_oserror* sprite_mask(uint32_t reason,
                        (long)handle);
 }
 
-_kernel_oserror* sprite_plotmasktransformed(uint32_t reason,
+MyError sprite_plotmasktransformed(uint32_t reason,
                                             const Sprite::Selector& sprite,
                                             uint32_t flags,
                                             const int32_t* source_rect,
@@ -548,7 +548,7 @@ _kernel_oserror* sprite_plotmasktransformed(uint32_t reason,
                        (unsigned)gcol_action);
 }
 
-_kernel_oserror* sprite_plotspritetransformed(uint32_t reason,
+MyError sprite_plotspritetransformed(uint32_t reason,
                                               const Sprite::Selector& sprite,
                                               uint32_t flags,
                                               const int32_t* source_rect,
@@ -569,7 +569,7 @@ _kernel_oserror* sprite_plotspritetransformed(uint32_t reason,
                        (unsigned)gcol_action);
 }
 
-_kernel_oserror* vdu5_char(uint8_t ch,
+MyError vdu5_char(uint8_t ch,
                           int32_t x,
                           int32_t y,
                           CoreWS& ws)
@@ -580,14 +580,14 @@ _kernel_oserror* vdu5_char(uint8_t ch,
                        (long)y);
 }
 
-_kernel_oserror* vdu5_delete(int32_t x,
+MyError vdu5_delete(int32_t x,
                             int32_t y,
                             CoreWS& ws)
 {
     return captureLogf(ws, "vdu5_delete %ld %ld", (long)x, (long)y);
 }
 
-_kernel_oserror* vdu5_flush(CoreWS& ws)
+MyError vdu5_flush(CoreWS& ws)
 {
     return captureLog(ws, "vdu5_flush");
 }
@@ -597,14 +597,14 @@ void vdu5_changed(CoreWS& ws, uint32_t code)
     (void)captureLogf(ws, "vdu5_changed %u", (unsigned)code);
 }
 
-_kernel_oserror* font_declare(const char* name, uint32_t flags,
+MyError font_declare(const char* name, uint32_t flags,
                              CoreWS& ws)
 {
     UNUSED(name);
     return captureLogf(ws, "font_declare %u", (unsigned)flags);
 }
 
-_kernel_oserror* font_losefont(FontHandle handle, CoreWS& ws)
+MyError font_losefont(FontHandle handle, CoreWS& ws)
 {
     return captureLogf(ws, "font_losefont %u", (unsigned)handle);
 }
@@ -614,17 +614,17 @@ void font_fontslost(CoreWS& ws)
     (void)captureLog(ws, "font_fontslost");
 }
 
-_kernel_oserror* font_savecolours(CoreWS& ws)
+MyError font_savecolours(CoreWS& ws)
 {
     return captureLog(ws, "font_savecolours");
 }
 
-_kernel_oserror* font_restorecolours(CoreWS& ws)
+MyError font_restorecolours(CoreWS& ws)
 {
     return captureLog(ws, "font_restorecolours");
 }
 
-_kernel_oserror* font_stringstart(uint32_t* max_chars_minus1,
+MyError font_stringstart(uint32_t* max_chars_minus1,
                                  uint32_t* passes,
                                  CoreWS& ws)
 {
@@ -635,24 +635,24 @@ _kernel_oserror* font_stringstart(uint32_t* max_chars_minus1,
     return captureLog(ws, "font_stringstart");
 }
 
-_kernel_oserror* font_stringend(CoreWS& ws)
+MyError font_stringend(CoreWS& ws)
 {
     return captureLog(ws, "font_stringend");
 }
 
-_kernel_oserror* font_passstart(uint32_t pass,
+MyError font_passstart(uint32_t pass,
                                CoreWS& ws)
 {
     return captureLogf(ws, "font_passstart %u", (unsigned)pass);
 }
 
-_kernel_oserror* font_passend(uint32_t pass,
+MyError font_passend(uint32_t pass,
                              CoreWS& ws)
 {
     return captureLogf(ws, "font_passend %u", (unsigned)pass);
 }
 
-_kernel_oserror* font_paintchunk(const uint8_t* chunk,
+MyError font_paintchunk(const uint8_t* chunk,
                                 int32_t x,
                                 int32_t y,
                                 uint32_t length,
@@ -667,42 +667,42 @@ _kernel_oserror* font_paintchunk(const uint8_t* chunk,
                        (unsigned)pass);
 }
 
-_kernel_oserror* font_bg(uint32_t gcol, CoreWS& ws)
+MyError font_bg(uint32_t gcol, CoreWS& ws)
 {
     return captureLogf(ws, "font_bg %u", (unsigned)gcol);
 }
 
-_kernel_oserror* font_fg(uint32_t gcol, CoreWS& ws)
+MyError font_fg(uint32_t gcol, CoreWS& ws)
 {
     return captureLogf(ws, "font_fg %u", (unsigned)gcol);
 }
 
-_kernel_oserror* font_absbg(uint32_t bbGGRR00,
+MyError font_absbg(uint32_t bbGGRR00,
                             CoreWS& ws)
 {
     return captureLogf(ws, "font_absbg %u", (unsigned)bbGGRR00);
 }
 
-_kernel_oserror* font_absfg(uint32_t bbGGRR00,
+MyError font_absfg(uint32_t bbGGRR00,
                             CoreWS& ws)
 {
     return captureLogf(ws, "font_absfg %u", (unsigned)bbGGRR00);
 }
 
-_kernel_oserror* font_coloffset(int32_t offset,
+MyError font_coloffset(int32_t offset,
                                 CoreWS& ws)
 {
     return captureLogf(ws, "font_coloffset %ld", (long)offset);
 }
 
-_kernel_oserror* jpeg_ctrans_handle(void* outTableDescriptor,
+MyError jpeg_ctrans_handle(void* outTableDescriptor,
                                     CoreWS& ws)
 {
     UNUSED(outTableDescriptor);
     return captureLogf(ws, "jpeg_ctrans_handle");
 }
 
-_kernel_oserror* jpeg_plotscaled(const uint8_t* jpeg,
+MyError jpeg_plotscaled(const uint8_t* jpeg,
                                 int32_t x,
                                 int32_t y,
                                 const int32_t* scale,
@@ -721,7 +721,7 @@ _kernel_oserror* jpeg_plotscaled(const uint8_t* jpeg,
                        (unsigned)flags);
 }
 
-_kernel_oserror* jpeg_plottransformed(const uint8_t* jpeg,
+MyError jpeg_plottransformed(const uint8_t* jpeg,
                                      uint32_t flags,
                                      const int32_t* matrix_or_coords,
                                      uint32_t length,
@@ -736,12 +736,12 @@ _kernel_oserror* jpeg_plottransformed(const uint8_t* jpeg,
                        (unsigned)length);
 }
 
-_kernel_oserror* screendump_dump(int32_t handle)
+MyError screendump_dump(int32_t handle)
 {
     return captureLogGlobalf("screendump_dump %ld", (long)handle);
 }
 
-_kernel_oserror* picture_insert(const uint8_t* path,
+MyError picture_insert(const uint8_t* path,
                                int32_t bl_x, int32_t bl_y,
                                int32_t br_x, int32_t br_y,
                                int32_t tl_x, int32_t tl_y,
@@ -754,7 +754,7 @@ _kernel_oserror* picture_insert(const uint8_t* path,
                        (long)tl_x, (long)tl_y);
 }
 
-_kernel_oserror* miscop_decode(uint32_t reason,
+MyError miscop_decode(uint32_t reason,
                               _kernel_swi_regs* args,
                               CoreWS& ws)
 {

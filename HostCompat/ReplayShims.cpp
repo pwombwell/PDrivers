@@ -15,7 +15,7 @@ static _kernel_oserror g_replayError;
 // TODO(capture-replay): keep host shims here as replay coverage expands.
 // Upcoming work is sprite/JPEG-oriented SWI shims backed by captured assets.
 
-static _kernel_oserror* makePosixError(const char* where)
+static MyError makePosixError(const char* where)
 {
     g_replayError.errnum = errno;
     snprintf(g_replayError.errmess,
@@ -26,7 +26,7 @@ static _kernel_oserror* makePosixError(const char* where)
     return &g_replayError;
 }
 
-_kernel_oserror* rma_claim(size_t size, void*& block)
+MyError rma_claim(size_t size, void*& block)
 {
     if (size == 0u)
         size = 1u;
@@ -38,13 +38,13 @@ _kernel_oserror* rma_claim(size_t size, void*& block)
     return nullptr;
 }
 
-_kernel_oserror* rma_free(const void* block)
+MyError rma_free(const void* block)
 {
     free((void*)block);
     return nullptr;
 }
 
-_kernel_oserror* OSGBPB::xwrite(FileHandle file, const void* data, int size, int& unwritten)
+MyError OSGBPB::xwrite(FileHandle file, const void* data, int size, int& unwritten)
 {
     // Capture backend currently writes line traces to the active output
     // handle. Asset dumping will likely use additional files here too.

@@ -7,8 +7,8 @@
 #include "OS.h"
 #include "Workspace.h"
 
-#include "RLib/Error.h"
-#include "RLib/OSByte.h"
+#include "RLib/OS/Error.h"
+#include "RLibX/OSByte.h"
 
 #include <string.h>
 
@@ -20,42 +20,32 @@ DECLARE_INTERNAT_ERROR_BLOCK(Escape, "Escape");
 
 static const char s_cancelSuffixToken[] = "CanSuff";
 
-class AutoCloseMessages {
-public:
-    AutoCloseMessages(CoreWS& ws) : m_ws(ws), m_open(false) { }
-    ~AutoCloseMessages() {
-        if (m_open) {
-            CloseMessages(m_ws);
-        }
-    }
-    _kernel_oserror* open() {
-        _kernel_oserror* e = OpenMessages(m_ws);
-        if (!e) m_open = true;
-        return e;
-    }
-
-private:
-    CoreWS& m_ws;
-    bool    m_open;
-};
+#if Medusa
+// Buffer for error messages (persists beyond job deletion), yet its
+// existence is still flagged per-job. Pre-Medusa this was on the Job.
+// Possibly move back to Job, then copy to global on destruction?
+//
+// need to allocate a buffer for error messages
+// that still exists once the job has been deleted
+static OS::MaxErrorBlock s_errorBuffer; // globalerrorbuffer
+#endif
 
 // Subroutine to make a persistent error, normally adding a suffix.
-_kernel_oserror* makepersistenterror(CoreWS& ws, Error* srcError)
+MyError CoreJobWS::makePersistentError(MyError srcError)
 {
-    _kernel_oserror* err;
-    CoreJobWS& job = *ws.currentws;
+    MyError err;
 
     // is there a pending persistent error? If yes, don't disturb it.
-    if (job.persistenterror)
+    if (m_persistentError)
         return srcError;
 
-    AutoCloseMessages msgs(ws);
+    MsgCode::ScopedOpen msgs(ws.messages);
     if ((err = msgs.open()) != nullptr)
         return err;
 
     const char* suffix;
     uint32_t suffixLen;
-    if ((err = LookupToken(ws, s_cancelSuffixToken, suffix, suffixLen)) != nullptr)
+    if ((err = msgs.lookupToken(s_cancelSuffixToken, suffix, suffixLen)) != nullptr)
         return err;
 
     // We want srcError's string to be copied and terminated with the
@@ -68,17 +58,18 @@ _kernel_oserror* makepersistenterror(CoreWS& ws, Error* srcError)
     //   "Truncated Error." should be come "Truncated Er... (print cancelled)"
 
     // Keep room for the looked-up suffix and the final terminator.
-    const uint32_t errMessSize = sizeof(srcError->errmess);
+    const uint32_t errMessSize = 252;
     if (suffixLen >= errMessSize)
-        return makepersistentnosuffix(ws, srcError);
+        return makePersistentNoSuffix(ws, srcError);
 
     const uint32_t maxPrefixChars = errMessSize - suffixLen - 1;
 
     // Temporary prefix buffer. ARM version claimed from the RMA.
-    char temp[sizeof(srcError->errmess)];
+    char temp[252];
     uint32_t copied = 0;
-    while (copied < maxPrefixChars && srcError->errmess[copied] != '\0') {
-        temp[copied] = srcError->errmess[copied];
+    const char* src = srcError.message();
+    while (copied < maxPrefixChars && src[copied] != '\0') {
+        temp[copied] = src[copied];
         ++copied;
     }
 
@@ -89,7 +80,7 @@ _kernel_oserror* makepersistenterror(CoreWS& ws, Error* srcError)
     // size, but r3 is never modified. It only checks for '\0' so can overrun
     // both src and dst buffers when adding the ellipsis.
 
-    const bool truncated = srcError->errmess[copied] != '\0';
+    const bool truncated = src[copied] != '\0';
     if (truncated) {
         // The ARM version appends four dots, because that's what you do.
         if (maxPrefixChars >= 4) {
@@ -103,45 +94,34 @@ _kernel_oserror* makepersistenterror(CoreWS& ws, Error* srcError)
 
     temp[copied] = '\0';
 
-#if Medusa
-    _kernel_oserror& dst = ws.globalerrorbuffer;
-#else
-    _kernel_oserror& dst = job.errorbuffer.error;
-#endif
+    OS::MaxErrorBlock& dst = s_errorBuffer;
 
-    dst.errnum = srcError->errnum;
-    int used = 0;
-    if ((err = MessageTrans::xlookup(*ws.sharedMessages, s_cancelSuffixToken,
-                                     dst.errmess, sizeof(dst.errmess),
-                                     used, temp)) != nullptr)
+    dst.errnum = srcError.errnum();
+    if ((err = msgs.lookup(s_cancelSuffixToken,
+                           dst.errmess, sizeof(dst.errmess),
+                           temp)) != nullptr)
         return err;
 
-    job.persistenterror = true;
+    m_persistentError = true;
 
-    return &dst;
+    return dst;
 }
 
-_kernel_oserror* makepersistentnosuffix(CoreWS& ws,
-                                       _kernel_oserror* err)
+MyError CoreJobWS::makePersistentNoSuffix(MyError err)
 {
-    CoreJobWS *core_job_ws = ws.currentws;
     if (!err)
         return nullptr;
 
-    if (core_job_ws->persistenterror)
+    if (m_persistentError)
         return err;
 
-#if Medusa
-    _kernel_oserror* error_buffer = &ws.globalerrorbuffer;
-#else
-    _kernel_oserror* error_buffer = &core_job_ws->errorbuffer.error;
-#endif
+    OS::MaxErrorBlock& errorBuffer = s_errorBuffer;
 
-    error_buffer->errnum = err->errnum;
+    errorBuffer.errnum = err.errnum();
 
-    char* dst = error_buffer->errmess;
-    const char* src = err->errmess;
-    uint32_t max_copy = sizeof(err->errmess) - 1;
+    char* dst = errorBuffer.errmess;
+    const char* src = err.message();
+    uint32_t max_copy = sizeof(errorBuffer.errmess) - 1;
     uint32_t copied = 0;
 
     while (copied < max_copy && src[copied] != '\0') {
@@ -154,91 +134,17 @@ _kernel_oserror* makepersistentnosuffix(CoreWS& ws,
     else
         dst[copied] = '\0';
 
-    error_buffer->errmess[sizeof(err->errmess) - 1] = '\0';
+    errorBuffer.errmess[sizeof(errorBuffer.errmess) - 1] = '\0';
 
-    core_job_ws->persistenterror = true;
+    m_persistentError = true;
 
-    return error_buffer;
+    return errorBuffer;
 }
 
-_kernel_oserror* checkpersistenterror(CoreWS& ws)
+MyError CoreJobWS::getPersistentError()
 {
-    CoreJobWS* job = ws.currentws;
-
-    if (!job->persistenterror)
+    if (!m_persistentError)
         return nullptr;
 
-#if Medusa
-    return &ws.globalerrorbuffer;
-#else
-    return &job->errorbuffer.error;
-#endif
-}
-
-// Subroutine to set up to pass OS_WriteC's through and then enable ESCAPEs.
-//   These effects only happen if there have been equal numbers of calls to
-// 'enableescapes' and 'disableandcheckescapes' before this call. But note
-// that the nesting counter is only a byte, so don't nest things badly!
-_kernel_oserror *enableescapes(CoreWS& ws)
-{
-    _kernel_oserror* err;
-
-    if (++ws.escapedepth != 1)
-        return nullptr;
-
-    ws.passthrough = (uint8_t)Passthrough_Wrch;
-
-    if ((err = OSByte::osbyte1(OSByte::Var_EscapeState, 0, 0, ws.oldescapestate)))
-        return err;
-
-    if ((err = OSByte::osbyte1(OSByte::Var_EscapeEffects, 0, 0, ws.oldescapeeffect)))
-        return err;
-
-  	// Replace the current escape handler with one that does nothing (since
-	// we are arranging things so we return escapes as a synchronous error)
-    if ((err = changeEscapeHandler(ws.oldescapehandler)) != nullptr)
-        return err;
-
-    return nullptr;
-}
-
-// Subroutine to set up to intercept OS_WriteC's, then disable ESCAPEs, then
-// if an ESCAPE condition has occurred, acknowledge it and generate an ESCAPE
-// error. If no ESCAPE condition has occurred, any error state present when
-// the routine was called is preserved.
-//   These effects only happen if there has been one more call to
-// 'enableescapes' than to 'disableandcheckescapes' before this call. But
-// note that the nesting counter is only a byte, so don't nest things badly!
-_kernel_oserror* disableandcheckescapes(CoreWS& ws)
-{
-    _kernel_oserror* err;
-
-    ws.escapedepth--;
-    if (ws.escapedepth != 0)
-        return nullptr;
-
-    ws.passthrough = 0;
-
-    if ((err = OSByte::write(OSByte::Var_EscapeState, ws.oldescapestate)) != nullptr)
-        return err;
-
-    if ((err = OSByte::write(OSByte::Var_EscapeEffects, ws.oldescapeeffect)) != nullptr)
-        return err;
-
-    uint8_t escape_pending;
-    if ((err = OSByte::osbyte1(OSByte::Op_AcknowledgeEscape, 0, 0, escape_pending)) != nullptr)
-        return err;
-
-    if ((err = restoreEscapeHandler(ws.oldescapehandler)) != nullptr)
-        return err;
-
-    if (!escape_pending)
-        return nullptr;
-
-    return LookupSingle(ws, ErrorBlock_Escape);
-}
-
-_kernel_oserror* pdriver_escape_error(void)
-{
-    return (_kernel_oserror*)ErrorBlock_Escape.view().toError();
+    return s_errorBuffer;
 }

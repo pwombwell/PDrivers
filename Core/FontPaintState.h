@@ -145,7 +145,7 @@ public:
         m_adjustments.m_spaceAddX = spaceAddX;
     }
 
-    void setRuboutBox(const IntRect& ruboutBox)
+    void setRuboutBox(const Geometry::IntRect& ruboutBox)
     {
         m_ruboutBox = ruboutBox;
     }
@@ -237,7 +237,7 @@ public:
     int32_t             m_underlineThickness;
 
     FontPaintAdjustments m_adjustments;
-    IntRect             m_ruboutBox;            // Rubout box (if needed) in millipoints
+    Geometry::IntRect   m_ruboutBox;            // Rubout box (if needed) in millipoints
 
     int32_t             m_ruboutStart;          // Start point of the current rubout section
     int32_t             m_ruboutEnd;            // End point of current rubout section

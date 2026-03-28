@@ -13,27 +13,6 @@
 #define disabled_nopage (1u << 2)
 #define disabled_nullclip (1u << 3)
 
-/* Values for the 'intercepting' and 'shouldintercept' flags. */
-enum Intercept {
-    Intercept_Wrch      = 1u<<0,
-    Intercept_ColTrans  = 1u<<1,
-    Intercept_Draw      = 1u<<2,
-    Intercept_Sprite    = 1u<<3,
-    Intercept_Byte      = 1u<<4,
-    Intercept_Font      = 1u<<5,
-    Intercept_JPEG      = 1u<<6,
-    Intercept_All       = (1u<<7)-1
-};
-
-/* Values for the 'passthrough' flags. */
-enum Passthrough /* : uint8_t */ {
-    Passthrough_Wrch        = Intercept_Wrch,
-    Passthrough_ColTrans    = Intercept_ColTrans,
-    Passthrough_Draw        = Intercept_Draw,
-    Passthrough_Sprite      = Intercept_Sprite,
-    Passthrough_Byte        = Intercept_Byte
-};
-
 /* Flags used by Font_Paint. */
 enum FontPaintFlag /* : uint32_t */ {
     FontPaintFlag_Justify       =  1u<<0,
@@ -67,7 +46,18 @@ enum FontPaintFlag /* : uint32_t */ {
 #define textbufferlen 256u
 
 // OS Constants - not really best place for these. RLib?
-#define Service_Serviced 0
+#define Service_Serviced            0
+#define Service_Print               0x41u
+#define Service_ModeChange          0x46u
+#define Service_WimpReportError     0x57u
+#define Service_PDriverStarting     0x65u
+#define Service_PDumperStarting     0x66u
+#define Service_PDumperDying        0x67u
+#define Service_PDriverGetMessages  0x78u
+#define Service_Reset               0x27u
+
+#define XPDriver_DeclareDriver      0xA0156u
+#define XPDriver_RemoveDriver       0xA0157u
 
 #if 0
 /* VDU variable numbers used by OS_ReadModeVariable/OS_ReadVduVariables. */

@@ -9,10 +9,10 @@
 
 extern CoreWS *g_pdriverdp_ws;
 
-_kernel_oserror *screendump_dump(int32_t handle) {
+MyError screendump_dump(int32_t handle) {
     (void)handle;
     if (g_pdriverdp_ws)
-        return LookupError(*g_pdriverdp_ws, ErrorBlock_PrintNoScreenDump, "PDriverDP");
+        return g_pdriverdp_ws->messages.lookupError(ErrorBlock_PrintNoScreenDump, "PDriverDP");
 
-    return (_kernel_oserror *)&ErrorBlock_PrintNoScreenDump;
+    return ErrorBlock_PrintNoScreenDump;
 }

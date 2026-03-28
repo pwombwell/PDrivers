@@ -76,7 +76,7 @@ static uint32_t argUnsigned(const std::vector<std::string>& tokens, size_t index
     return parsed;
 }
 
-static bool applyError(const char* op, uint32_t lineNumber, _kernel_oserror* err)
+static bool applyError(const char* op, uint32_t lineNumber, MyError err)
 {
     if (err == nullptr)
         return false;
@@ -90,21 +90,21 @@ static bool applyError(const char* op, uint32_t lineNumber, _kernel_oserror* err
     return true;
 }
 
-static _kernel_oserror* ensureConfigured(ReplayState& replay)
+static MyError ensureConfigured(ReplayState& replay)
 {
     if (replay.m_configured)
         return nullptr;
 
-    _kernel_oserror* err = configure_init(replay.m_ws);
+    MyError err = configure_init(replay.m_ws);
     if (err == nullptr)
         replay.m_configured = true;
 
     return err;
 }
 
-static _kernel_oserror* ensureJob(ReplayState& replay)
+static MyError ensureJob(ReplayState& replay)
 {
-    _kernel_oserror* err = ensureConfigured(replay);
+    MyError err = ensureConfigured(replay);
     if (err != nullptr)
         return err;
 
@@ -141,7 +141,7 @@ static bool dispatch(const std::vector<std::string>& tokens,
         return true;
 
     const std::string& op = tokens[0];
-    _kernel_oserror* err = nullptr;
+    MyError err = nullptr;
 
     if (op == "configure_init") {
         err = configure_init(replay.m_ws);

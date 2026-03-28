@@ -9,7 +9,7 @@
 
 #include <stddef.h>
 
-static _kernel_oserror *pdf_output_rgb_component(PDriverWS& psWS,
+static MyError pdf_output_rgb_component(PDriverWS& psWS,
                                                 uint8_t value) {
     if (value == 255) {
         return output_immstring("1", psWS);
@@ -28,10 +28,10 @@ static _kernel_oserror *pdf_output_rgb_component(PDriverWS& psWS,
     return output_immstring(buf, psWS);
 }
 
-static _kernel_oserror *emit_grey(uint8_t grey,
+static MyError emit_grey(uint8_t grey,
                                  PDriverWS& psWS)
 {
-    _kernel_oserror *err = pdf_output_rgb_component(psWS, grey);
+    MyError err = pdf_output_rgb_component(psWS, grey);
     if (err) {
         return err;
     }
@@ -46,13 +46,13 @@ static _kernel_oserror *emit_grey(uint8_t grey,
     return output_immstring(" g\n", psWS);
 }
 
-static _kernel_oserror *emit_rgb(uint32_t bbGGRR00, PDriverWS& psWS)
+static MyError emit_rgb(uint32_t bbGGRR00, PDriverWS& psWS)
 {
     uint8_t red = (uint8_t)((bbGGRR00 >> 8) & 0xFF);
     uint8_t green = (uint8_t)((bbGGRR00 >> 16) & 0xFF);
     uint8_t blue = (uint8_t)((bbGGRR00 >> 24) & 0xFF);
 
-    _kernel_oserror *err = pdf_output_rgb_component(psWS, red);
+    MyError err = pdf_output_rgb_component(psWS, red);
     if (err) {
         return err;
     }
@@ -100,7 +100,7 @@ static _kernel_oserror *emit_rgb(uint32_t bbGGRR00, PDriverWS& psWS)
     return output_immstring(" rg\n", psWS);
 }
 
-_kernel_oserror *colour_setrealrgb(uint32_t bbGGRR00, CoreWS& ws)
+MyError colour_setrealrgb(uint32_t bbGGRR00, CoreWS& ws)
 {
     CoreJobWS *core_job_ws = ws.currentws;
     JobWS& jobWS = (JobWS&)*core_job_ws;
@@ -132,7 +132,7 @@ _kernel_oserror *colour_setrealrgb(uint32_t bbGGRR00, CoreWS& ws)
 #endif
 }
 
-_kernel_oserror *colour_ensure(CoreWS& ws)
+MyError colour_ensure(CoreWS& ws)
 {
     CoreJobWS *core_job_ws = ws.currentws;
     JobWS& jobWS = (JobWS&)*core_job_ws;

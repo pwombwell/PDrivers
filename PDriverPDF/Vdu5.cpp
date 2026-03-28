@@ -43,7 +43,7 @@ static void vdu5_mark_glyph_cached(uint8_t ch, JobWS *ps_job_ws)
     base[ch >> 3] |= (uint8_t)(1u << (ch & 7u));
 }
 
-static _kernel_oserror *vdu5_fill_rect(int32_t x,
+static MyError vdu5_fill_rect(int32_t x,
                                       int32_t y,
                                       int32_t w,
                                       int32_t h,
@@ -53,7 +53,7 @@ static _kernel_oserror *vdu5_fill_rect(int32_t x,
         return nullptr;
     }
 
-    _kernel_oserror *err = output_numberspace(x, psWS);
+    MyError err = output_numberspace(x, psWS);
     if (err) {
         return err;
     }
@@ -72,7 +72,7 @@ static _kernel_oserror *vdu5_fill_rect(int32_t x,
     return output_immstring("re\nf\n", psWS);
 }
 
-static _kernel_oserror *vdu5_plotchar(uint8_t ch,
+static MyError vdu5_plotchar(uint8_t ch,
                                      int32_t x,
                                      int32_t y,
                                      CoreWS& ws)
@@ -87,7 +87,7 @@ static _kernel_oserror *vdu5_plotchar(uint8_t ch,
     }
 
     const uint8_t *glyph = ps_job_ws->vduchardata[ch];
-    _kernel_oserror *err = nullptr;
+    MyError err = nullptr;
     if (!vdu5_glyph_cached(ch, ps_job_ws)) {
         uint8_t *block = (uint8_t *)psWS.globaltempws.vdu5Plotting.chardefnblock;
         block[0] = ch;
@@ -152,7 +152,7 @@ static _kernel_oserror *vdu5_plotchar(uint8_t ch,
     return nullptr;
 }
 
-static _kernel_oserror *vdu5_emptybuffer(uint32_t count,
+static MyError vdu5_emptybuffer(uint32_t count,
                                         CoreWS& ws)
 {
     CoreJobWS *core_job_ws = ws.currentws;
@@ -170,7 +170,7 @@ static _kernel_oserror *vdu5_emptybuffer(uint32_t count,
     }
 
 #if PSCoordSpeedUps
-    _kernel_oserror *err = ensure_OScoords(*ps_job_ws, psWS);
+    MyError err = ensure_OScoords(*ps_job_ws, psWS);
     if (err) {
         return err;
     }
@@ -187,7 +187,7 @@ static _kernel_oserror *vdu5_emptybuffer(uint32_t count,
     int32_t advance_y = core_job_ws->vdu5().autoAdvance().y.raw();
 
     for (uint32_t i = 0; i < count; ++i) {
-        _kernel_oserror *err = vdu5_plotchar(buf[i], px, py, ws);
+        MyError err = vdu5_plotchar(buf[i], px, py, ws);
         if (err) {
             return err;
         }
@@ -199,7 +199,7 @@ static _kernel_oserror *vdu5_emptybuffer(uint32_t count,
     return nullptr;
 }
 
-_kernel_oserror *vdu5_char(uint8_t ch,
+MyError vdu5_char(uint8_t ch,
                           int32_t x,
                           int32_t y,
                           CoreWS& ws)
@@ -223,11 +223,11 @@ _kernel_oserror *vdu5_char(uint8_t ch,
     return nullptr;
 }
 
-_kernel_oserror *vdu5_delete(int32_t x,
+MyError vdu5_delete(int32_t x,
                             int32_t y,
                             CoreWS& ws)
 {
-    _kernel_oserror *err = vdu5_flush(ws);
+    MyError err = vdu5_flush(ws);
     if (err) {
         return err;
     }
@@ -248,7 +248,7 @@ _kernel_oserror *vdu5_delete(int32_t x,
     return vdu5_plotchar(127, x, y, ws);
 }
 
-_kernel_oserror *vdu5_flush(CoreWS& ws)
+MyError vdu5_flush(CoreWS& ws)
 {
     CoreJobWS *core_job_ws = ws.currentws;
     uint8_t count = core_job_ws->wrch().textBufferPos();

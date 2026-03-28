@@ -3,11 +3,14 @@
 
 #include "PDriver.h"
 #include "Constants.h"
+#include "EscapeState.h"
 #include "FontPaintState.h"
+#include "Intercept.h"
+#include "MsgCode.h"
 #include "OS.h"
 #include "FontBlock.h"
 
-#include "RLib/MessageTrans.h"
+#include "RLibX/MessageTrans.h"
 
 class CoreJobWS;
 class JobWS;
@@ -15,13 +18,11 @@ struct UserRectangle;
 
 class PDriverWS;
 
-typedef MessageTrans::Block MessageTransBlockBase; // For Norcroft.
-struct SharedMessages : MessageTransBlockBase {
-    uint32_t refCount;
-};
-
 class CoreWS {
 public:
+    // Return any current job.
+    CoreJobWS* getJob() { return currentws; }
+
     PDriverWS& toPDriverWS();
     const PDriverWS& toPDriverWS() const;
 
@@ -31,25 +32,12 @@ public:
     CoreJobWS* currentws; /* nullptr if there is no current job. */
     CoreJobWS* printjoblist;
 
-    /* intercept/passthrough flags */
-    uint8_t intercepting;
-    uint8_t shouldintercept;
-    uint8_t passthrough; // Should be Passthrough, but that's currently 32bit.
-    uint8_t wimpreportflag;
+    Interceptor m_interceptor;
 
-#if 0
-    // MessageTrans workspace (4 words + bool to flag if open - in BlockState)
-    // Only used if PrivMesssages <> "" (or, in C++, #ifndef). However, this
-    // code path is nonsense in the original ARM code - it corrupts, and
-    // uses incorrect, registers.
-    MessageTrans::BlockState privateMessages;
-#endif
-
-    /* Pointer to shared messages (between all loaded PDriver modules). */
-    struct SharedMessages *sharedMessages;
+    MsgCode messages;
 
     /* Last parameters used to switch output to a sprite. */
-    uint32_t spriteparams[4];
+    Sprite::VDUContext spriteparams;
 
     /* Global PDriver_Info. */
     struct GlobalPDriverInfo : PDriverInfo {
@@ -70,11 +58,12 @@ public:
     uint32_t ctrans_selgentab_R5;  // Flags. R5 for _SelectTable or _GenerateTable
 
     /* JPEG intercept workspace */
-    bool jpeg_ctransflag;
-    uint32_t jpeg_maxmemory;
+    bool jpeg_ctransflag;    // limits scope of ColourTrans intercept for JPEGs.
+    uint32_t jpeg_maxmemory; // max memory SpriteExtend requires for any JPEGs.
 
-    /* Counting pass */
-    uint32_t counting_pass;
+    // Counting pass. True if asking for rectangles only to count such things
+    // as JPEG memory requirements
+    bool counting_pass;
     UserRectangle *counting_nextrect;
 
     /* mjs fudge */
@@ -87,12 +76,7 @@ public:
     uint32_t vdupassdownparams[3];
 
     /* Escape handling */
-    uint8_t escapedepth;
-    uint8_t oldescapestate;
-    uint8_t oldescapeeffect;
-    uint8_t _pad_escape;
-
-    EnvironmentHandler oldescapehandler;
+    EscapeState m_escapeState;
 
     /* Transformed sprite/JPEG intercept workspace (max size). */
     uint32_t spriteinterceptws[8];
@@ -101,21 +85,13 @@ public:
      * JPEGtransnewmatrix, JPEGtranscoords
      */
 
-#if Medusa
-    /* Buffer for error messages (persists beyond job deletion). */
-    _kernel_oserror globalerrorbuffer;
-#endif
-
-    /* MessageTrans error block is avoided; use raw buffer instead. */
-    _kernel_oserror error_buffer;
-
     /* Printer-specific global workspace follows in memory. */
 
     FontPaintState& fontPaint() { return m_fontPaint; }
     const FontPaintState& fontPaint() const { return m_fontPaint; }
 };
 
-_kernel_oserror* allocatePDriverWS(CoreWS*& wsOut);
+MyError allocatePDriverWS(CoreWS*& wsOut);
 void freePDriverWS(CoreWS* ws);
 
 inline CoreWS*& coreWsSlot(void* pw)

@@ -1,6 +1,8 @@
 #pragma once
 
-#include "RLib/List.h"
+#include "RLibX/Utils/List.h"
+
+#include <stdint.h>
 
 struct DeclaredFont {
     DeclaredFont* m_next;
@@ -9,4 +11,4 @@ struct DeclaredFont {
     uint8_t* chars() const { return (uint8_t*)this + sizeof(*this); }
 };
 
-typedef List<DeclaredFont> DeclaredFontList;
+typedef riscos::Utils::List<DeclaredFont> DeclaredFontList;

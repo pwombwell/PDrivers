@@ -1,12 +1,12 @@
 #ifndef CORE_USERRECTANGLE_H
 #define CORE_USERRECTANGLE_H
 
-#include "RLib/List.h"
+#include "RLibX/Utils/List.h"
 
 /* User-specified rectangle definition (R9-relative in assembler). */
 class UserRectangle {
-    template <typename T>
-    friend class List;
+//    template <typename T>
+//    friend class riscos::Utils::List;
 
 public:
     UserRectangle* next() const { return m_next; }
@@ -19,10 +19,10 @@ public:
     int32_t recttransform[4];
     int32_t rectbottomleft[2];
 
-private:
+public: // FIXME: Norcroft bug - can't friend namespaces
     UserRectangle* m_next;
 };
 
-typedef List<UserRectangle> UserRectangleList;
+typedef riscos::Utils::List<UserRectangle> UserRectangleList;
 
 #endif

@@ -22,55 +22,55 @@
 extern "C" {
 #endif
 
-_kernel_oserror *Module_Initialisation(const char *tail, int podule_base,
+MyError Module_Initialisation(const char *tail, int podule_base,
                                        void *pw);
-_kernel_oserror *Module_Finalisation(int fatal, int podule_base, void *pw);
+MyError Module_Finalisation(int fatal, int podule_base, void *pw);
 void Module_Service(int service, _kernel_swi_regs *r, void *pw);
 
 extern void pdriver_entry(void);
 
-_kernel_oserror *PDriver_Info_Handler(int number, _kernel_swi_regs *r,
+MyError PDriver_Info_Handler(int number, _kernel_swi_regs *r,
                                       void *pw);
-_kernel_oserror *PDriver_SetInfo_Handler(int number, _kernel_swi_regs *r,
+MyError PDriver_SetInfo_Handler(int number, _kernel_swi_regs *r,
                                          void *pw);
-_kernel_oserror *PDriver_CheckFeatures_Handler(int number,
+MyError PDriver_CheckFeatures_Handler(int number,
                                                _kernel_swi_regs *r,
                                                void *pw);
-_kernel_oserror *PDriver_PageSize_Handler(int number, _kernel_swi_regs *r,
+MyError PDriver_PageSize_Handler(int number, _kernel_swi_regs *r,
                                           void *pw);
-_kernel_oserror *PDriver_SetPageSize_Handler(int number,
+MyError PDriver_SetPageSize_Handler(int number,
                                              _kernel_swi_regs *r, void *pw);
-_kernel_oserror *PDriver_CreateJob_Handler(int number, _kernel_swi_regs *r,
+MyError PDriver_CreateJob_Handler(int number, _kernel_swi_regs *r,
                                            void *pw);
-_kernel_oserror *PDriver_BadSWI_Handler(int number, _kernel_swi_regs *r,
+MyError PDriver_BadSWI_Handler(int number, _kernel_swi_regs *r,
                                         void *pw);
-_kernel_oserror *PDriver_FontSWI_Handler(int number, _kernel_swi_regs *r,
+MyError PDriver_FontSWI_Handler(int number, _kernel_swi_regs *r,
                                          void *pw);
-_kernel_oserror *PDriver_EndJob_Handler(int number, _kernel_swi_regs *r,
+MyError PDriver_EndJob_Handler(int number, _kernel_swi_regs *r,
                                         void *pw);
-_kernel_oserror *PDriver_AbortJob_Handler(int number, _kernel_swi_regs *r,
+MyError PDriver_AbortJob_Handler(int number, _kernel_swi_regs *r,
                                           void *pw);
-_kernel_oserror *PDriver_Reset_Handler(int number, _kernel_swi_regs *r,
+MyError PDriver_Reset_Handler(int number, _kernel_swi_regs *r,
                                        void *pw);
-_kernel_oserror *PDriver_GiveRectangle_Handler(int number,
+MyError PDriver_GiveRectangle_Handler(int number,
                                                _kernel_swi_regs *r,
                                                void *pw);
-_kernel_oserror *PDriver_DrawPage_Handler(int number, _kernel_swi_regs *r,
+MyError PDriver_DrawPage_Handler(int number, _kernel_swi_regs *r,
                                           void *pw);
-_kernel_oserror *PDriver_GetRectangle_Handler(int number,
+MyError PDriver_GetRectangle_Handler(int number,
                                               _kernel_swi_regs *r, void *pw);
-_kernel_oserror *PDriver_CancelJob_Handler(int number, _kernel_swi_regs *r,
+MyError PDriver_CancelJob_Handler(int number, _kernel_swi_regs *r,
                                            void *pw);
-_kernel_oserror *PDriver_DeclareFont_Handler(int number,
+MyError PDriver_DeclareFont_Handler(int number,
                                              _kernel_swi_regs *r, void *pw);
-_kernel_oserror *PDriver_BadSWI_Handler(int number, _kernel_swi_regs *r,
+MyError PDriver_BadSWI_Handler(int number, _kernel_swi_regs *r,
                                         void *pw);
-_kernel_oserror *PDriver_MiscOp_Handler(int number, _kernel_swi_regs *r,
+MyError PDriver_MiscOp_Handler(int number, _kernel_swi_regs *r,
                                         void *pw);
-_kernel_oserror *PDriver_JPEGSWI_Handler(int number, _kernel_swi_regs *r,
+MyError PDriver_JPEGSWI_Handler(int number, _kernel_swi_regs *r,
                                          void *pw);
 
-#define error_BAD_PDRIVER_SWI ((_kernel_oserror *) -1)
+#define error_BAD_PDRIVER_SWI ((MyError ) -1)
 
 #ifdef __cplusplus
 }

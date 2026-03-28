@@ -4,7 +4,7 @@
 #include "Core/FontBlock.h"
 #include "Core/OS.h"
 
-#include "RLib/FontString.h"
+#include "RLibX/Font/Identifier.h"
 
 #include <string.h>
 
@@ -41,7 +41,7 @@ const char* PrinterFontName::nullName()
 
 const char* PrinterFontName::locateOrDefault(const char* fontDefinition)
 {
-    const char* name = FontString(fontDefinition).locateName();
+    const char* name = Font::Identifier(fontDefinition).locateName();
     if (name == nullptr)
         return defaultName();
 
@@ -76,7 +76,7 @@ const char* PrinterFontName::resolveDeclaredOrDefault(const char* fontDefinition
         first = false;
 
         uint32_t size = sizeof(FontBlockEnumerationRecord);
-        _kernel_oserror* err = XPDriver_MiscOp(2, &enumRecord,
+        MyError err = XPDriver_MiscOp(2, &enumRecord,
                                                &size,
                                                &handleState,
                                                &flagsState);
@@ -87,7 +87,7 @@ const char* PrinterFontName::resolveDeclaredOrDefault(const char* fontDefinition
             continue;
 
         const char* local = (const char*)(uintptr_t)enumRecord.riscosName;
-        if (FontString(local).compareByNameEncodingMatrix(FontString(fontDefinition)) != 0)
+        if (Font::Identifier(local).compareByNameEncodingMatrix(Font::Identifier(fontDefinition)) != 0)
             continue;
 
         return (const char*)(uintptr_t)enumRecord.alienName;
@@ -129,7 +129,7 @@ PrinterFontResolution PrinterFontName::resolveForHandle(FontHandle handle,
     return resolution;
 }
 
-_kernel_oserror* PrinterFontName::noteDeclared(const char* alienName,
+MyError PrinterFontName::noteDeclared(const char* alienName,
                                                uint32_t flags)
 {
     uint32_t riscosName = (uint32_t)(uintptr_t)nullName();

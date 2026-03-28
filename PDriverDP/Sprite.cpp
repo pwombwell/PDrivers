@@ -17,7 +17,7 @@
 
 #include <swis.h>
 
-extern _kernel_oserror* jpeg_ctrans_handle(void* outTableDescriptor,
+extern MyError jpeg_ctrans_handle(void* outTableDescriptor,
                                            CoreWS& ws);
 
 static const int32_t kUnitScale[4] = {1, 1, 1, 1};
@@ -117,7 +117,7 @@ static void spriteBuildScaledDestination(JobWS& jobWS,
     destCoordsOut[5] = y;
 }
 
-static _kernel_oserror* spriteNormaliseSelector(const Sprite::Selector& sprite,
+static MyError spriteNormaliseSelector(const Sprite::Selector& sprite,
                                                 uint32_t reason,
                                                 uint32_t& normalisedReason,
                                                 Sprite::Area*& areaOut,
@@ -134,7 +134,7 @@ static _kernel_oserror* spriteNormaliseSelector(const Sprite::Selector& sprite,
         return nullptr;
 
     void* systemArea = nullptr;
-    _kernel_oserror* err = XOS_ReadDynamicArea(3, &systemArea);
+    MyError err = XOS_ReadDynamicArea(3, &systemArea);
     if (err != nullptr)
         return err;
 
@@ -144,7 +144,7 @@ static _kernel_oserror* spriteNormaliseSelector(const Sprite::Selector& sprite,
     return nullptr;
 }
 
-static _kernel_oserror* spritePrepareTranslationTable(const Sprite::Info& spriteInfo,
+static MyError spritePrepareTranslationTable(const Sprite::Info& spriteInfo,
                                                       uint32_t gcolAction,
                                                       const ColourTrans::Block* requestedTable,
                                                       const ColourTrans::Block*& tableOut,
@@ -153,7 +153,7 @@ static _kernel_oserror* spritePrepareTranslationTable(const Sprite::Info& sprite
                                                       CoreWS& ws)
 {
     tableOut = requestedTable;
-    _kernel_oserror* err = nullptr;
+    MyError err = nullptr;
 
 #if Medusa
     uint32_t log2bpp = 0;
@@ -190,7 +190,7 @@ static _kernel_oserror* spritePrepareTranslationTable(const Sprite::Info& sprite
     return nullptr;
 }
 
-static _kernel_oserror* spritePassTransformed(uint32_t reason,
+static MyError spritePassTransformed(uint32_t reason,
                                               const Sprite::Selector& sprite,
                                               uint32_t flags,
                                               const int32_t* sourceRect,
@@ -202,7 +202,7 @@ static _kernel_oserror* spritePassTransformed(uint32_t reason,
     uint32_t normalisedReason = 0;
     Sprite::Area* area = nullptr;
     const void* nameOrPtr = nullptr;
-    _kernel_oserror* err = spriteNormaliseSelector(sprite,
+    MyError err = spriteNormaliseSelector(sprite,
                                                    reason,
                                                    normalisedReason,
                                                    area,
@@ -224,7 +224,7 @@ static _kernel_oserror* spritePassTransformed(uint32_t reason,
                  table);
 }
 
-static _kernel_oserror* spritePutCommon(uint32_t reason,
+static MyError spritePutCommon(uint32_t reason,
                                         const Sprite::Selector& sprite,
                                         int32_t x,
                                         int32_t y,
@@ -238,7 +238,7 @@ static _kernel_oserror* spritePutCommon(uint32_t reason,
 
     JobWS& jobWS(toJobWS(*ws.currentws));
     Sprite::Info spriteInfo;
-    _kernel_oserror* err = spriteInfo.get(sprite);
+    MyError err = spriteInfo.get(sprite);
     if (err != nullptr)
         return err;
 
@@ -273,7 +273,7 @@ static _kernel_oserror* spritePutCommon(uint32_t reason,
                                  ws);
 }
 
-static _kernel_oserror* spriteTransformCommon(uint32_t reason,
+static MyError spriteTransformCommon(uint32_t reason,
                                               const Sprite::Selector& sprite,
                                               uint32_t flags,
                                               const int32_t* sourceRect,
@@ -287,7 +287,7 @@ static _kernel_oserror* spriteTransformCommon(uint32_t reason,
 
     JobWS& jobWS(toJobWS(*ws.currentws));
     Sprite::Info spriteInfo;
-    _kernel_oserror* err = spriteInfo.get(sprite);
+    MyError err = spriteInfo.get(sprite);
     if (err != nullptr)
         return err;
 
@@ -353,7 +353,7 @@ void sprite_free32Ktable(JobWS& jobWS)
     jobWS.colourTrans32K_4 = 0;
 }
 
-_kernel_oserror* sprite_put(uint32_t reason,
+MyError sprite_put(uint32_t reason,
                             const Sprite::Selector& sprite,
                             int32_t x,
                             int32_t y,
@@ -374,7 +374,7 @@ _kernel_oserror* sprite_put(uint32_t reason,
                            ws);
 }
 
-_kernel_oserror* sprite_mask(uint32_t reason,
+MyError sprite_mask(uint32_t reason,
                              const Sprite::Selector& sprite,
                              int32_t x,
                              int32_t y,
@@ -391,7 +391,7 @@ _kernel_oserror* sprite_mask(uint32_t reason,
     if (!gcol_lookupbg(disabled_vdu, &rgb, *ws.currentws))
         return nullptr;
 
-    _kernel_oserror* err = setBackgroundColour(rgb, ws);
+    MyError err = setBackgroundColour(rgb, ws);
     if (err != nullptr)
         return err;
 
@@ -405,7 +405,7 @@ _kernel_oserror* sprite_mask(uint32_t reason,
                            ws);
 }
 
-_kernel_oserror* sprite_plotmasktransformed(uint32_t reason,
+MyError sprite_plotmasktransformed(uint32_t reason,
                                             const Sprite::Selector& sprite,
                                             uint32_t flags,
                                             const int32_t* sourceRect,
@@ -424,7 +424,7 @@ _kernel_oserror* sprite_plotmasktransformed(uint32_t reason,
                                  ws);
 }
 
-_kernel_oserror* sprite_plotspritetransformed(uint32_t reason,
+MyError sprite_plotspritetransformed(uint32_t reason,
                                               const Sprite::Selector& sprite,
                                               uint32_t flags,
                                               const int32_t* sourceRect,

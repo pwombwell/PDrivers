@@ -61,7 +61,7 @@ static const Draw::Matrix *prepare_draw_matrix(CoreJobWS *core_job_ws,
     return (const Draw::Matrix *)(const void *)draw_matrix;
 }
 
-static _kernel_oserror *draw_fill(const uint8_t *path,
+static MyError draw_fill(const uint8_t *path,
                                  uint32_t flags,
                                  const Draw::Matrix *matrix,
                                  int32_t flatness,
@@ -78,12 +78,12 @@ static _kernel_oserror *draw_fill(const uint8_t *path,
 
     uint8_t saved = ws.passthrough;
     ws.passthrough = (uint8_t)(saved | Passthrough_Draw);
-    _kernel_oserror *err = XDraw_Fill(path, flags, draw_matrix, flat);
+    MyError err = XDraw_Fill(path, flags, draw_matrix, flat);
     ws.passthrough = saved;
     return err;
 }
 
-static _kernel_oserror *draw_stroke_internal(const uint8_t *path,
+static MyError draw_stroke_internal(const uint8_t *path,
                                             uint32_t flags,
                                             const Draw::Matrix *matrix,
                                             int32_t flatness,
@@ -103,13 +103,13 @@ static _kernel_oserror *draw_stroke_internal(const uint8_t *path,
 
     uint8_t saved = ws.passthrough;
     ws.passthrough = (uint8_t)(saved | Passthrough_Draw);
-    _kernel_oserror *err = XDraw_Stroke(path, flags, draw_matrix, flat,
+    MyError err = XDraw_Stroke(path, flags, draw_matrix, flat,
                                        thickness, cap_join, dash);
     ws.passthrough = saved;
     return err;
 }
 
-_kernel_oserror *draw_boundaryonly(const uint8_t *path,
+MyError draw_boundaryonly(const uint8_t *path,
                                   const Draw::Matrix *matrix,
                                   int32_t flatness,
                                   CoreWS& ws)
@@ -117,7 +117,7 @@ _kernel_oserror *draw_boundaryonly(const uint8_t *path,
     return draw_fill(path, 0x18u, matrix, flatness, ws);
 }
 
-_kernel_oserror *draw_interiornobdry(const uint8_t *path,
+MyError draw_interiornobdry(const uint8_t *path,
                                     uint32_t flags,
                                     const Draw::Matrix *matrix,
                                     int32_t flatness,
@@ -127,7 +127,7 @@ _kernel_oserror *draw_interiornobdry(const uint8_t *path,
     return draw_fill(path, fill_flags, matrix, flatness, ws);
 }
 
-_kernel_oserror *draw_interior(const uint8_t *path,
+MyError draw_interior(const uint8_t *path,
                               uint32_t flags,
                               const Draw::Matrix *matrix,
                               int32_t flatness,
@@ -137,7 +137,7 @@ _kernel_oserror *draw_interior(const uint8_t *path,
     return draw_fill(path, fill_flags, matrix, flatness, ws);
 }
 
-_kernel_oserror *draw_interiorwithbdry(const uint8_t *path,
+MyError draw_interiorwithbdry(const uint8_t *path,
                                       uint32_t flags,
                                       const Draw::Matrix *matrix,
                                       int32_t flatness,
@@ -147,7 +147,7 @@ _kernel_oserror *draw_interiorwithbdry(const uint8_t *path,
     return draw_fill(path, fill_flags, matrix, flatness, ws);
 }
 
-_kernel_oserror *draw_strokenobdry(const uint8_t *path,
+MyError draw_strokenobdry(const uint8_t *path,
                                   const Draw::Matrix *matrix,
                                   int32_t flatness,
                                   int32_t thickness,
@@ -159,7 +159,7 @@ _kernel_oserror *draw_strokenobdry(const uint8_t *path,
                                 thickness, cap_join, dash, ws);
 }
 
-_kernel_oserror *draw_stroke(const uint8_t *path,
+MyError draw_stroke(const uint8_t *path,
                             const Draw::Matrix *matrix,
                             int32_t flatness,
                             int32_t thickness,
@@ -171,7 +171,7 @@ _kernel_oserror *draw_stroke(const uint8_t *path,
                                 thickness, cap_join, dash, ws);
 }
 
-_kernel_oserror *draw_strokewithbdry(const uint8_t *path,
+MyError draw_strokewithbdry(const uint8_t *path,
                                     const Draw::Matrix *matrix,
                                     int32_t flatness,
                                     int32_t thickness,
@@ -183,7 +183,7 @@ _kernel_oserror *draw_strokewithbdry(const uint8_t *path,
                                 thickness, cap_join, dash, ws);
 }
 
-_kernel_oserror *draw_thinstroke(const uint8_t *path,
+MyError draw_thinstroke(const uint8_t *path,
                                 const Draw::Matrix *matrix,
                                 int32_t flatness,
                                 const uint32_t *dash,

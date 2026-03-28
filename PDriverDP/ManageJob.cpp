@@ -22,24 +22,24 @@ void sprite_clear32Ktable(JobWS& jobWS);
 void sprite_free32Ktable(JobWS& jobWS);
 #endif
 
-static _kernel_oserror* managejob_heapFail(const CoreWS& ws)
+static MyError managejob_heapFail(const CoreWS& ws)
 {
-    return LookupSingle(*(CoreWS *)&ws, ErrorBlock_HeapFail_Alloc);
+    return ws.messages.lookupSingle(ErrorBlock_HeapFail_Alloc);
 }
 
-static _kernel_oserror *set_printer_ignore(JobWS& jobWS)
+static MyError set_printer_ignore(JobWS& jobWS)
 {
     uint32_t r0 = 182;
     uint32_t r1 = 255;
     uint32_t r2 = 0;
-    _kernel_oserror *err = XOS_Byte(&r0, &r1, &r2);
+    MyError err = XOS_Byte(&r0, &r1, &r2);
     if (!err) {
         jobWS.output().setSavedPrinterIgnore((uint8_t)r1);
     }
     return err;
 }
 
-static _kernel_oserror *restore_printer_ignore(const JobWS& jobWS)
+static MyError restore_printer_ignore(const JobWS& jobWS)
 {
     uint32_t r0 = 182;
     uint32_t r1 = jobWS.output().savedPrinterIgnore();
@@ -47,7 +47,7 @@ static _kernel_oserror *restore_printer_ignore(const JobWS& jobWS)
     return XOS_Byte(&r0, &r1, &r2);
 }
 
-static _kernel_oserror *losebuffersprite(JobWS& jobWS,
+static MyError losebuffersprite(JobWS& jobWS,
                                         CoreWS& ws,
                                         DpBufferSprite& buffer)
 {
@@ -57,17 +57,17 @@ static _kernel_oserror *losebuffersprite(JobWS& jobWS,
         return nullptr;
 
     Sprite::Selector selector(myspriteop(&jobWS, buffer));
-    _kernel_oserror* err = Sprite::xdeleteSprite(selector);
+    MyError err = Sprite::xdeleteSprite(selector);
     buffer.reset();
     return err;
 }
 
-static _kernel_oserror *managejob_abortalt(JobWS& jobWS,
+static MyError managejob_abortalt(JobWS& jobWS,
                                           CoreWS& ws,
                                           uint32_t fatalityFlags)
 {
-    _kernel_oserror *firstErr = restore_printer_ignore(jobWS);
-    _kernel_oserror *err = restore_output_state(&jobWS, ws);
+    MyError firstErr = restore_printer_ignore(jobWS);
+    MyError err = restore_output_state(&jobWS, ws);
     if (!firstErr && err) {
         firstErr = err;
     }
@@ -146,7 +146,7 @@ static _kernel_oserror *managejob_abortalt(JobWS& jobWS,
     return firstErr;
 }
 
-_kernel_oserror *managejob_allocate(const CoreWS& ws,
+MyError managejob_allocate(const CoreWS& ws,
                                    CoreJobWS*& jobWS)
 {
     PDriverWS *dpWS = (PDriverWS *)&ws;
@@ -154,14 +154,13 @@ _kernel_oserror *managejob_allocate(const CoreWS& ws,
     if (dpWS->printer_pdumper_pointer == 0) {
         const char *cmd = (const char *)(uintptr_t)dpWS->pending_pdumper_command;
         if (cmd && cmd[0] != '\0') {
-            _kernel_oserror *cliErr = XOS_CLI(cmd);
+            MyError cliErr = XOS_CLI(cmd);
             if (cliErr) {
                 return cliErr;
             }
         }
         if (dpWS->printer_pdumper_pointer == 0) {
-            return LookupSingle(*(CoreWS *)&ws,
-                                ErrorBlock_PDumperUndeclared);
+            return ws.messages.lookupSingle(ErrorBlock_PDumperUndeclared);
         }
     }
 
@@ -179,7 +178,7 @@ _kernel_oserror *managejob_allocate(const CoreWS& ws,
     return nullptr;
 }
 
-_kernel_oserror* managejob_destroy(CoreJobWS* coreJobWS)
+MyError managejob_destroy(CoreJobWS* coreJobWS)
 {
     if (coreJobWS == nullptr)
         return nullptr;
@@ -188,7 +187,7 @@ _kernel_oserror* managejob_destroy(CoreJobWS* coreJobWS)
     return nullptr;
 }
 
-_kernel_oserror *managejob_init(const char *title,
+MyError managejob_init(const char *title,
                                CoreJobWS& coreJobWS,
                                CoreWS& ws)
 {
@@ -217,14 +216,14 @@ _kernel_oserror *managejob_init(const char *title,
     int32_t halftone = Divide((int32_t)coreJobWS.info.pixelResX,
                               (int32_t)coreJobWS.info.htoneResX);
     if (halftone >= 256) {
-        return LookupSingle(ws, ErrorBlock_PrintBadHalftone);
+        return ws.messages.lookupSingle(ErrorBlock_PrintBadHalftone);
     }
     jobWS.output().setHalftoneX((uint8_t)halftone);
 
     halftone = Divide((int32_t)coreJobWS.info.pixelResY,
                       (int32_t)coreJobWS.info.htoneResY);
     if (halftone >= 256) {
-        return LookupSingle(ws, ErrorBlock_PrintBadHalftone);
+        return ws.messages.lookupSingle(ErrorBlock_PrintBadHalftone);
     }
     jobWS.output().setHalftoneY((uint8_t)halftone);
 
@@ -236,7 +235,7 @@ _kernel_oserror *managejob_init(const char *title,
     return CallPDumperForJob(&jobWS, ws, PDumperReason_StartJob, &call);
 }
 
-_kernel_oserror *managejob_finalise(CoreJobWS *coreJobWS,
+MyError managejob_finalise(CoreJobWS *coreJobWS,
                                    CoreWS& ws)
 {
     if (coreJobWS == nullptr) {
@@ -245,7 +244,7 @@ _kernel_oserror *managejob_finalise(CoreJobWS *coreJobWS,
     return managejob_abortalt(toJobWS(*coreJobWS), ws, 1);
 }
 
-_kernel_oserror *managejob_suspend(CoreJobWS *coreJobWS,
+MyError managejob_suspend(CoreJobWS *coreJobWS,
                                   CoreWS& ws)
 {
     if (coreJobWS == nullptr) {
@@ -253,7 +252,7 @@ _kernel_oserror *managejob_suspend(CoreJobWS *coreJobWS,
     }
     JobWS& jobWS(toJobWS(*coreJobWS));
 
-    _kernel_oserror *err = restore_printer_ignore(jobWS);
+    MyError err = restore_printer_ignore(jobWS);
     if (err) {
         (void)makepersistenterror(ws, err);
         return err;
@@ -279,20 +278,20 @@ void managejob_resume(CoreJobWS *coreJobWS,
     JobWS& jobWS(toJobWS(*coreJobWS));
 
     if (jobWS.output().hasSpriteAreaSelection()) {
-        _kernel_oserror *err = redirect_output(&jobWS, ws);
+        MyError err = redirect_output(&jobWS, ws);
         if (err) {
             (void)makepersistenterror(ws, err);
             return;
         }
     }
 
-    _kernel_oserror *err = set_printer_ignore(jobWS);
+    MyError err = set_printer_ignore(jobWS);
     if (err) {
         (void)makepersistenterror(ws, err);
     }
 }
 
-_kernel_oserror *managejob_abort(CoreJobWS *coreJobWS,
+MyError managejob_abort(CoreJobWS *coreJobWS,
                                 CoreWS& ws)
 {
     if (coreJobWS == nullptr) {

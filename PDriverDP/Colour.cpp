@@ -114,7 +114,7 @@ uint32_t colour_rgbto256colpixval(uint32_t bbGGRR00,
     call.r3 = (uint32_t)(uintptr_t)&job_ws->config().pdumperWord();
     call.r4 = job_ws->output().halftoneWord();
 
-    _kernel_oserror *err = CallPDumperForJob(job_ws, ws,
+    MyError err = CallPDumperForJob(job_ws, ws,
                                             PDumperReason_ColourSet,
                                             &call);
     if (err) {
@@ -185,7 +185,7 @@ void colour_rgbtopixvalwide(uint32_t bbGGRR00,
     }
 }
 
-_kernel_oserror *colour_setrealrgb(uint32_t bbGGRR00,
+MyError colour_setrealrgb(uint32_t bbGGRR00,
                                    CoreWS& ws)
 {
     JobWS *job_ws = (JobWS *)ws.currentws;
@@ -201,7 +201,7 @@ _kernel_oserror *colour_setrealrgb(uint32_t bbGGRR00,
 
 #if NbppBufferOK
     if (job_ws->config().outputBpp() == 8) {
-        _kernel_oserror *err;
+        MyError err;
 #if Libra1
         if ((err = XOS_SetColour(0, pixval)) != nullptr)
             return err;
@@ -243,7 +243,7 @@ _kernel_oserror *colour_setrealrgb(uint32_t bbGGRR00,
     }
 
     const uint8_t *entry = table + (idx * 8u);
-    _kernel_oserror *err = vdu_counted_string(ws, setcolourandECF);
+    MyError err = vdu_counted_string(ws, setcolourandECF);
     if (err) {
         return err;
     }

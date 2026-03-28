@@ -12,7 +12,7 @@
  * encode units/packing and transformed-plot flags while call sites migrate.
  */
 
-inline _kernel_oserror* pagebox_setnewbox(const OS::Rect& rect, CoreWS& ws)
+inline MyError pagebox_setnewbox(const OS::Rect& rect, CoreWS& ws)
 {
     return pagebox_setnewbox(rect.left.raw(),
                              rect.bottom.raw(),
@@ -21,7 +21,7 @@ inline _kernel_oserror* pagebox_setnewbox(const OS::Rect& rect, CoreWS& ws)
                              ws);
 }
 
-inline _kernel_oserror* colour_setrealrgb(DeviceRgb colour, CoreWS& ws)
+inline MyError colour_setrealrgb(DeviceRgb colour, CoreWS& ws)
 {
     return colour_setrealrgb(colour.bbggrr00(), ws);
 }
@@ -41,27 +41,27 @@ inline DevicePixelValue colour_rgbtopixvalwide(DeviceRgb colour, CoreWS& ws)
     return pixel;
 }
 
-inline _kernel_oserror* font_bg(DeviceGCOL gcol, CoreWS& ws)
+inline MyError font_bg(DeviceGCOL gcol, CoreWS& ws)
 {
     return font_bg(gcol.raw(), ws);
 }
 
-inline _kernel_oserror* font_fg(DeviceGCOL gcol, CoreWS& ws)
+inline MyError font_fg(DeviceGCOL gcol, CoreWS& ws)
 {
     return font_fg(gcol.raw(), ws);
 }
 
-inline _kernel_oserror* font_absbg(DeviceRgb colour, CoreWS& ws)
+inline MyError font_absbg(DeviceRgb colour, CoreWS& ws)
 {
     return font_absbg(colour.bbggrr00(), ws);
 }
 
-inline _kernel_oserror* font_absfg(DeviceRgb colour, CoreWS& ws)
+inline MyError font_absfg(DeviceRgb colour, CoreWS& ws)
 {
     return font_absfg(colour.bbggrr00(), ws);
 }
 
-inline _kernel_oserror* sprite_put(uint32_t reason,
+inline MyError sprite_put(uint32_t reason,
                                    const Sprite::Selector& sprite,
                                    const OS::Point& point,
                                    uint32_t gcolAction,
@@ -81,7 +81,7 @@ inline _kernel_oserror* sprite_put(uint32_t reason,
                       ws);
 }
 
-inline _kernel_oserror* sprite_mask(uint32_t reason,
+inline MyError sprite_mask(uint32_t reason,
                                     const Sprite::Selector& sprite,
                                     const OS::Point& point,
                                     uint32_t gcolAction,
@@ -101,7 +101,7 @@ inline _kernel_oserror* sprite_mask(uint32_t reason,
                        ws);
 }
 
-inline _kernel_oserror* sprite_plotmasktransformed(uint32_t reason,
+inline MyError sprite_plotmasktransformed(uint32_t reason,
                                                    const Sprite::Selector& sprite,
                                                    const DeviceSourceRect* sourceRect,
                                                    uint32_t gcolAction,
@@ -120,7 +120,7 @@ inline _kernel_oserror* sprite_plotmasktransformed(uint32_t reason,
                                       ws);
 }
 
-inline _kernel_oserror* sprite_plotmasktransformed(uint32_t reason,
+inline MyError sprite_plotmasktransformed(uint32_t reason,
                                                    const Sprite::Selector& sprite,
                                                    const DeviceSourceRect* sourceRect,
                                                    uint32_t gcolAction,
@@ -139,7 +139,7 @@ inline _kernel_oserror* sprite_plotmasktransformed(uint32_t reason,
                                       ws);
 }
 
-inline _kernel_oserror* sprite_plotspritetransformed(uint32_t reason,
+inline MyError sprite_plotspritetransformed(uint32_t reason,
                                                      const Sprite::Selector& sprite,
                                                      const DeviceSourceRect* sourceRect,
                                                      uint32_t gcolAction,
@@ -158,7 +158,7 @@ inline _kernel_oserror* sprite_plotspritetransformed(uint32_t reason,
                                         ws);
 }
 
-inline _kernel_oserror* sprite_plotspritetransformed(uint32_t reason,
+inline MyError sprite_plotspritetransformed(uint32_t reason,
                                                      const Sprite::Selector& sprite,
                                                      const DeviceSourceRect* sourceRect,
                                                      uint32_t gcolAction,
@@ -177,17 +177,17 @@ inline _kernel_oserror* sprite_plotspritetransformed(uint32_t reason,
                                         ws);
 }
 
-inline _kernel_oserror* vdu5_char(uint8_t ch, const OS::Point& point, CoreWS& ws)
+inline MyError vdu5_char(uint8_t ch, const OS::Point& point, CoreWS& ws)
 {
     return vdu5_char(ch, point.x.raw(), point.y.raw(), ws);
 }
 
-inline _kernel_oserror* vdu5_delete(const OS::Point& point, CoreWS& ws)
+inline MyError vdu5_delete(const OS::Point& point, CoreWS& ws)
 {
     return vdu5_delete(point.x.raw(), point.y.raw(), ws);
 }
 
-inline _kernel_oserror* jpeg_plotscaled(const uint8_t* jpeg,
+inline MyError jpeg_plotscaled(const uint8_t* jpeg,
                                         const OS::Point& point,
                                         const DeviceScale* scale,
                                         uint32_t length,
@@ -203,7 +203,7 @@ inline _kernel_oserror* jpeg_plotscaled(const uint8_t* jpeg,
                            ws);
 }
 
-inline _kernel_oserror* jpeg_plottransformed(const uint8_t* jpeg,
+inline MyError jpeg_plottransformed(const uint8_t* jpeg,
                                              const Draw::Matrix* matrix,
                                              uint32_t length,
                                              CoreWS& ws)
@@ -215,7 +215,7 @@ inline _kernel_oserror* jpeg_plottransformed(const uint8_t* jpeg,
                                 ws);
 }
 
-inline _kernel_oserror* jpeg_plottransformed(const uint8_t* jpeg,
+inline MyError jpeg_plottransformed(const uint8_t* jpeg,
                                              const DeviceDestCoords& destCoords,
                                              uint32_t length,
                                              CoreWS& ws)
@@ -227,7 +227,7 @@ inline _kernel_oserror* jpeg_plottransformed(const uint8_t* jpeg,
                                 ws);
 }
 
-inline _kernel_oserror* picture_insert(const uint8_t* path,
+inline MyError picture_insert(const uint8_t* path,
                                        const OS::Point& bottomLeft,
                                        const OS::Point& bottomRight,
                                        const OS::Point& topLeft,

@@ -73,7 +73,7 @@ typedef struct DrawRegs {
 /* DrawV interception handler.
  * pass_on is set non-zero if the call should be passed to the previous owner.
  */
-_kernel_oserror *interceptdraw(CoreWS& ws,
+MyError interceptdraw(CoreWS& ws,
                               DrawRegs *regs,
                               int *pass_on);
 

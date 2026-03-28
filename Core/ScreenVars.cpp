@@ -16,28 +16,19 @@ static const OS::VDUVar wanted[] = {
     OS::VduExt_EndList
 };
 
-_kernel_oserror* ScreenVars::readForCurrentMode()
+MyError ScreenVars::readForCurrentMode()
 {
-    _kernel_oserror* err;
+    MyError err;
 
     int* out = (int*)&fgmode;
     if ((err = OS::xreadVduVariables(wanted, out)) != nullptr)
         return err;
 
-    combineFgWithTint();
-    combineBgWithTint();
-
-    return nullptr;
-}
-
-void ScreenVars::combineFgWithTint()
-{
     // Combine foreground GCOL and TINT into a single word
     fggcol = fggcol | (fgrgb << 8);
-}
 
-void ScreenVars::combineBgWithTint()
-{
     // Combine background GCOL and TINT into a single word
     bggcol = bggcol | (bgrgb << 8);
+
+    return nullptr;
 }

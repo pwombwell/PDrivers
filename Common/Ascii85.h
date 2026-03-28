@@ -11,7 +11,7 @@ class SharedOutputBuffer
 public:
     SharedOutputBuffer() : m_col(0) { }
 
-    _kernel_oserror* flush(FileHandle file);
+    MyError flush(FileHandle file);
 
     uint8_t col() const { return m_col; }
     void reset() { m_col = 0; }
@@ -32,19 +32,19 @@ public:
     Ascii85(JobWS& jobWS);
 
     // Flushes any pending BPUT data from the shared buffer.
-    _kernel_oserror* begin();
+    MyError begin();
 
     // Output a block of data as PostScript ASCII85 encoded data.
-    _kernel_oserror* output(const uint8_t* data, uint32_t length);
+    MyError output(const uint8_t* data, uint32_t length);
 
     // Output a single byte as PostScript ASCII85 encoded data.  
-    _kernel_oserror* output(uint8_t c);
+    MyError output(uint8_t c);
 
     // Flush and output end of data for ASCII85.
-    _kernel_oserror* end();
+    MyError end();
 
 private:
-    _kernel_oserror* encode(uint32_t value, uint32_t count);
+    MyError encode(uint32_t value, uint32_t count);
 
     SharedOutputBuffer& m_buffer;
     const FileHandle    m_file;

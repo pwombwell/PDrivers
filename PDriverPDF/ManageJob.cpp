@@ -16,9 +16,9 @@
 static const char for_name[] = "PDriver$For";
 static const char address_name[] = "PDriver$Address";
 
-static _kernel_oserror* managejob_heapFail(const CoreWS& ws)
+static MyError managejob_heapFail(const CoreWS& ws)
 {
-    return LookupSingle(*(CoreWS*)&ws, ErrorBlock_HeapFail_Alloc);
+    return ws.messages.lookupSingle(ErrorBlock_HeapFail_Alloc);
 }
 
 /* Subroutine to initialise the 'pixelvalues' table if necessary.
@@ -50,10 +50,10 @@ static void managejob_allocate_inittable(uint32_t *pixelvalues) {
     }
 }
 
-static _kernel_oserror *managejob_outputfontcomment(uint32_t supplied,
+static MyError managejob_outputfontcomment(uint32_t supplied,
                                                    PDriverWS& psWS)
 {
-    _kernel_oserror *err;
+    MyError err;
 
     if ((err = output_immstring("%%Document", psWS)) != nullptr)
         return err;
@@ -118,7 +118,7 @@ static _kernel_oserror *managejob_outputfontcomment(uint32_t supplied,
     return output_character('\n', psWS);
 }
 
-_kernel_oserror *managejob_allocate(const CoreWS& ws,
+MyError managejob_allocate(const CoreWS& ws,
                                     CoreJobWS*& jobWS)
 {
     PDriverWS& pdfWS = (PDriverWS&)ws;
@@ -138,7 +138,7 @@ _kernel_oserror *managejob_allocate(const CoreWS& ws,
     return nullptr;
 }
 
-_kernel_oserror* managejob_destroy(CoreJobWS* coreJobWS)
+MyError managejob_destroy(CoreJobWS* coreJobWS)
 {
     if (coreJobWS == nullptr)
         return nullptr;
@@ -152,13 +152,13 @@ _kernel_oserror* managejob_destroy(CoreJobWS* coreJobWS)
     return nullptr;
 }
 
-_kernel_oserror *managejob_init(const char* title,
+MyError managejob_init(const char* title,
                                CoreJobWS& coreJobWS,
                                CoreWS& ws)
 {
     JobWS& jobWS(toJobWS(coreJobWS));
     PDriverWS& psWS = (PDriverWS&)ws;
-    _kernel_oserror *err;
+    MyError err;
 
 #if PSDebugManageJ
     err = output_immstring("% managejob_init\n", psWS);
@@ -209,7 +209,7 @@ _kernel_oserror *managejob_init(const char* title,
     return nullptr;
 }
 
-_kernel_oserror *managejob_finalise(CoreJobWS *coreJobWS,
+MyError managejob_finalise(CoreJobWS *coreJobWS,
                                    CoreWS& ws)
 {
     if (coreJobWS == nullptr)
@@ -217,7 +217,7 @@ _kernel_oserror *managejob_finalise(CoreJobWS *coreJobWS,
 
     JobWS& jobWS(toJobWS(*coreJobWS));
     PDriverWS& psWS = (PDriverWS&)ws;
-    _kernel_oserror *err;
+    MyError err;
 
 #if PSDebugManageJ
     err = output_immstring("% managejob_finalise\n", psWS);
@@ -229,7 +229,7 @@ _kernel_oserror *managejob_finalise(CoreJobWS *coreJobWS,
     err = pdf_end_document(jobWS, psWS);
 
     /* Now free the list of declared fonts. */
-    _kernel_oserror *cleanupErr = jobWS.declaredfonts.empty();
+    MyError cleanupErr = jobWS.declaredfonts.empty();
     jobWS.m_pdfDocument.freeDynamicStorage();
 
     if (err != nullptr)
@@ -240,19 +240,17 @@ _kernel_oserror *managejob_finalise(CoreJobWS *coreJobWS,
     return nullptr;
 }
 
-_kernel_oserror *managejob_suspend(CoreJobWS *jobWS, CoreWS& ws)
+MyError managejob_suspend(CoreJobWS *jobWS, CoreWS&)
 {
-    (void)ws;
     return bput_flush(toJobWS(*jobWS));
 }
 
-void managejob_resume(CoreJobWS *jobWS, CoreWS& ws)
+MyError managejob_resume(CoreJobWS*, CoreWS&)
 {
-    (void)jobWS;
-    (void)ws;
+    return nullptr;
 }
 
-_kernel_oserror* managejob_abort(CoreJobWS *jobWS, CoreWS& ws)
+MyError managejob_abort(CoreJobWS *jobWS, CoreWS& ws)
 {
     (void)ws;
 

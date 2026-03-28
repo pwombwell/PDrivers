@@ -4,9 +4,11 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "RLib/OS.h"
+#include "RLib/Geometry/Rect.h"
 
 class ScreenVars;
+
+using riscos::Geometry::IntRect;
 
 class Vdu5State
 {

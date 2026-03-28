@@ -2,15 +2,17 @@
 
 #include "Core/ColTrans.h"
 
-#include "RLib/Types/ColourTrans.h"
-#include "RLib/Sprite.h"
+#include "RLib/ColourTrans.h"
+#include "RLib/Geometry/Size.h"
+#include "RLib/Geometry/Rect.h"
+#include "RLib/OS/Sprite.h"
 
 #include <new.h>
 
 class PDriverVWorkspace;
 
 struct SpriteState {
-    Size clip;              // Origin part stored in workspace - could move here?
+    Geometry::Size clip;    // Origin part stored in workspace - could move here?
     Sprite::Info info;
 
     const Sprite::Palette palette; // Used in preference to colourtrans table.
@@ -61,7 +63,7 @@ struct ColourTransBlock32K : ColourTrans::Block {
         m_magic2 = ThirtyTwoPlus;
     }
 
-    Error* makeColourTable(OS::Mode mode);
+    MyError makeColourTable(OS::Mode mode);
 
     uint8_t* entries() const {
         if (m_magic1 == ThirtyTwoPlus) // "32K+"
@@ -70,7 +72,7 @@ struct ColourTransBlock32K : ColourTrans::Block {
         return m_ptr.m_entries;
     }
 
-    Error* free() {
+    MyError free() {
         uint8_t* ptr = m_ptr.m_entries;
         m_ptr.m_entries = nullptr; 
 
@@ -112,7 +114,7 @@ private:
     ColourTransBlock32K** m_anchor;
 };
 
-_kernel_oserror* sprite_checkR5bit4(const Sprite::Selector& sprite,
+MyError sprite_checkR5bit4(const Sprite::Selector& sprite,
                                     uint32_t gcol_action,
                                     Sprite::Palette& palettePtr);
 
@@ -121,7 +123,7 @@ uint32_t sprite_map565(uint32_t value, int rgb);
 uint32_t sprite_map444(uint32_t value, int rgb);
 uint32_t sprite_map555(uint32_t value, int rgb);
 
-_kernel_oserror *sprite_make32Ktable(OS::Mode mode,
+MyError sprite_make32Ktable(OS::Mode mode,
                                      const ColourTrans::Block*& anchorBlock,
                                      PDriverVWorkspace *ws);
 #endif

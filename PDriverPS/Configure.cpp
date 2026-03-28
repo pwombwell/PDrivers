@@ -34,7 +34,7 @@ static const char extra_val[] = "";
 
 static const char title_string[] = "PDriverPS";
 
-static _kernel_oserror *ensure_var_default(const char *name, const char *value)
+static MyError ensure_var_default(const char *name, const char *value)
 {
     // Test if a var is set, if not, set it.
     int len, context;
@@ -49,10 +49,10 @@ static _kernel_oserror *ensure_var_default(const char *name, const char *value)
         return nullptr;
 }
 
-_kernel_oserror *configure_init(CoreWS& ws)
+MyError configure_init(CoreWS& ws)
 {
     PDriverWS* psWS = (PDriverWS *)&ws;
-    _kernel_oserror* err;
+    MyError err;
 
     /* Initialise data for PDriver_Info and PDriver_PageSize calls. */
     ws.globalInfo.pixelResX = 300;
@@ -112,12 +112,12 @@ void configure_finalise(CoreWS& ws)
     /* Debug close only in assembler builds; nothing to do here. */
 }
 
-_kernel_oserror *configure_setprinter(CoreWS& ws)
+MyError configure_setprinter(CoreWS& ws)
 {
-    return LookupSingle(ws, ErrorBlock_PrintBadSetPrinter);
+    return ws.messages.lookupSingle(ErrorBlock_PrintBadSetPrinter);
 }
 
-_kernel_oserror *configure_setdriver(const CoreSetDriverArgs *args,
+MyError configure_setdriver(const CoreSetDriverArgs *args,
                                     CoreWS& ws)
 {
     PDriverWS& psWS = *(PDriverWS *)&ws;
@@ -129,13 +129,13 @@ _kernel_oserror *configure_setdriver(const CoreSetDriverArgs *args,
     return nullptr;
 }
 
-_kernel_oserror *configure_vetinfo(int* regs)
+MyError configure_vetinfo(int* regs)
 {
     // Nothing to vet.
     return nullptr;
 }
 
-_kernel_oserror *configure_makeerror(uint32_t mask,
+MyError configure_makeerror(uint32_t mask,
                                     uint32_t value,
                                     uint32_t features,
                                     CoreWS& ws)
@@ -172,5 +172,5 @@ _kernel_oserror *configure_makeerror(uint32_t mask,
         }
     }
 
-    return LookupError(ws, *err_block, title_string);
+    return ws.messages.lookupError(*err_block, title_string);
 }

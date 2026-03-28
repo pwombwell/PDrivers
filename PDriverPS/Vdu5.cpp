@@ -24,7 +24,7 @@ static uint8_t *vducharsdefined_base(JobWS *ps_job_ws)
     return vducharsdefined_bytes(ps_job_ws) - 4;
 }
 
-static _kernel_oserror *vdu5_define(uint8_t ch,
+static MyError vdu5_define(uint8_t ch,
                                    JobWS& jobWS,
                                    PDriverWS& psWS)
 {
@@ -32,7 +32,7 @@ static _kernel_oserror *vdu5_define(uint8_t ch,
         return nullptr;
     }
 
-    _kernel_oserror *err = output_numberspace(ch, psWS);
+    MyError err = output_numberspace(ch, psWS);
     if (err) {
         return err;
     }
@@ -66,7 +66,7 @@ static _kernel_oserror *vdu5_define(uint8_t ch,
     return nullptr;
 }
 
-static _kernel_oserror *vdu5_emptybuffer(uint32_t count,
+static MyError vdu5_emptybuffer(uint32_t count,
                                         CoreWS& ws)
 {
     if (count == 0) {
@@ -78,7 +78,7 @@ static _kernel_oserror *vdu5_emptybuffer(uint32_t count,
     PDriverWS& psWS = (PDriverWS&)ws;
     int32_t size_x = core_job_ws->vdu5().charSize().x.raw();
     int32_t size_y = core_job_ws->vdu5().charSize().y.raw();
-    _kernel_oserror *err = nullptr;
+    MyError err = nullptr;
     if (size_x == 0 || size_y == 0) {
         core_job_ws->wrch().setTextBufferPos(0);
         return nullptr;
@@ -105,7 +105,7 @@ static _kernel_oserror *vdu5_emptybuffer(uint32_t count,
         if ((base[index] & mask) != 0) {
             continue;
         }
-        _kernel_oserror *define_err = vdu5_define(ch, *ps_job_ws, psWS);
+        MyError define_err = vdu5_define(ch, *ps_job_ws, psWS);
         if (define_err) {
             return define_err;
         }
@@ -139,7 +139,7 @@ static _kernel_oserror *vdu5_emptybuffer(uint32_t count,
     return nullptr;
 }
 
-_kernel_oserror *vdu5_char(uint8_t ch,
+MyError vdu5_char(uint8_t ch,
                           int32_t x,
                           int32_t y,
                           CoreWS& ws)
@@ -163,14 +163,14 @@ _kernel_oserror *vdu5_char(uint8_t ch,
     return nullptr;
 }
 
-_kernel_oserror *vdu5_delete(int32_t x,
+MyError vdu5_delete(int32_t x,
                             int32_t y,
                             CoreWS& ws)
 {
     CoreJobWS *core_job_ws = ws.currentws;
     JobWS *ps_job_ws = (JobWS *)ws.currentws;
     PDriverWS& psWS = (PDriverWS&)ws;
-    _kernel_oserror *err = nullptr;
+    MyError err = nullptr;
 #if PSCoordSpeedUps
     err = ensure_OScoords(*ps_job_ws, psWS);
     if (err) {
@@ -198,7 +198,7 @@ _kernel_oserror *vdu5_delete(int32_t x,
     return output_immstring("0 0 V\n", psWS);
 }
 
-_kernel_oserror *vdu5_flush(CoreWS& ws)
+MyError vdu5_flush(CoreWS& ws)
 {
     CoreJobWS *core_job_ws = ws.currentws;
     uint8_t count = core_job_ws->wrch().textBufferPos();

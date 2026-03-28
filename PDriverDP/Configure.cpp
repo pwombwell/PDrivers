@@ -37,7 +37,7 @@ static const uint8_t setdriver_table[] = {
 
 static const char title_string[] = "PDriverDP";
 
-_kernel_oserror *configure_init(CoreWS& ws)
+MyError configure_init(CoreWS& ws)
 {
     PDriverWS *dp_ws = (PDriverWS *)&ws;
 
@@ -97,14 +97,14 @@ void configure_finalise(CoreWS& ws)
         g_pdriverdp_ws = nullptr;
 }
 
-_kernel_oserror *configure_vetinfo(int* regs)
+MyError configure_vetinfo(int* regs)
 {
 #if !Libra1
     if (regs && (regs[3] & 1u) != 0u) {
         if (!g_pdriverdp_ws)
             return nullptr;
 
-        return LookupError(*g_pdriverdp_ws, ErrorBlock_PrintNoColour, title_string);
+        return g_pdriverdp_ws.messages->lookupError(ErrorBlock_PrintNoColour, title_string);
     }
 #else
     UNUSED(regs);
@@ -113,7 +113,7 @@ _kernel_oserror *configure_vetinfo(int* regs)
     return nullptr;
 }
 
-_kernel_oserror *configure_makeerror(uint32_t mask,
+MyError configure_makeerror(uint32_t mask,
                                     uint32_t value,
                                     uint32_t features,
                                     CoreWS& ws)
@@ -180,15 +180,15 @@ _kernel_oserror *configure_makeerror(uint32_t mask,
     if (!err_block) {
         return nullptr;
     }
-    return LookupError(ws, *err_block, title_string);
+    return ws.messages.lookupError(*err_block, title_string);
 }
 
-_kernel_oserror *configure_setprinter(CoreWS& ws)
+MyError configure_setprinter(CoreWS& ws)
 {
-    return LookupSingle(ws, ErrorBlock_PrintBadSetPrinter);
+    return ws.messages.lookupSingle(ErrorBlock_PrintBadSetPrinter);
 }
 
-_kernel_oserror *configure_setdriver(const CoreSetDriverArgs *args,
+MyError configure_setdriver(const CoreSetDriverArgs *args,
                                     CoreWS& ws)
 {
     if (!args) {
@@ -234,7 +234,7 @@ _kernel_oserror *configure_setdriver(const CoreSetDriverArgs *args,
                 (void)rma_free((const void *)(uintptr_t)dp_ws->printer_stringblockptr);
                 }
                 void *block;
-                _kernel_oserror *err = rma_claim(total_len, block);
+                MyError err = rma_claim(total_len, block);
                 if (err) {
                     return err;
                 }
@@ -288,7 +288,7 @@ _kernel_oserror *configure_setdriver(const CoreSetDriverArgs *args,
         call.r4 = (uint32_t)(uintptr_t)config_block;
         call.r5 = dp_ws->printer_configureword;
 
-        _kernel_oserror *err = CallPDumper(ws, PDumperReason_SetDriver, &call);
+        MyError err = CallPDumper(ws, PDumperReason_SetDriver, &call);
         dp_ws->pending_info_flag = 0;
         return err;
     }
@@ -308,7 +308,7 @@ _kernel_oserror *configure_setdriver(const CoreSetDriverArgs *args,
             dp_ws->pending_pdumper_command[i] = (uint8_t)ch;
         }
         if (i >= sizeof(dp_ws->pending_pdumper_command)) {
-            return LookupSingle(ws, ErrorBlock_PrintOverflow);
+            return ws.messages.lookupSingle(ErrorBlock_PrintOverflow);
         }
     } else {
         dp_ws->pending_pdumper_command[0] = 0;

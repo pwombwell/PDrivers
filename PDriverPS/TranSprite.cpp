@@ -21,11 +21,11 @@
 
 #include <stddef.h>
 
-static _kernel_oserror *transsprite_output_parallelogram_scaling(Sprite::ModeWord spriteMode,
+static MyError transsprite_output_parallelogram_scaling(Sprite::ModeWord spriteMode,
                                                                 uint32_t *log2bpc_out,
                                                                 PDriverWS& psWS)
 {
-    _kernel_oserror* err;
+    MyError err;
 
     uint32_t log2bpp;
     if ((err = OS::xreadModeVariable(spriteMode, OS::ModeVar_Log2BPP, log2bpp)) != nullptr)
@@ -58,12 +58,12 @@ static _kernel_oserror *transsprite_output_parallelogram_scaling(Sprite::ModeWor
     return nullptr;
 }
 
-static _kernel_oserror *transsprite_outputscaling(Sprite::ModeWord spriteMode,
+static MyError transsprite_outputscaling(Sprite::ModeWord spriteMode,
                                                 uint32_t *log2bpc_out,
                                                  JobWS& jobWS,
                                                  PDriverWS& psWS)
 {
-    _kernel_oserror* err;
+    MyError err;
 
     uint32_t xeigF, yeigF;
     if ((err = OS::xreadModeVariable(spriteMode, OS::ModeVar_XEigFactor, xeigF)) != nullptr)
@@ -118,7 +118,7 @@ static _kernel_oserror *transsprite_outputscaling(Sprite::ModeWord spriteMode,
     return nullptr;
 }
 
-static _kernel_oserror *transsprite_plot(uint32_t reason,
+static MyError transsprite_plot(uint32_t reason,
                                         const Sprite::Selector& sprite,
                                         uint32_t flags,
                                         const IntRect *sourceRect,
@@ -131,7 +131,7 @@ static _kernel_oserror *transsprite_plot(uint32_t reason,
     JobWS *ps_job_ws = (JobWS *)ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
     PsDocument& document(ps_job_ws->document());
-    _kernel_oserror *err = nullptr;
+    MyError err = nullptr;
     bool gsave_active = false;
     Sprite::Palette palette;
     int32_t srcWidth = 0;
@@ -255,7 +255,7 @@ static _kernel_oserror *transsprite_plot(uint32_t reason,
                         }
                     }
                     {
-                        _kernel_oserror *grestore_err = output_grestore(*ps_job_ws, psWS);
+                        MyError grestore_err = output_grestore(*ps_job_ws, psWS);
                         gsave_active = false;
                         if (!err) err = grestore_err;
                     }
@@ -337,7 +337,7 @@ static _kernel_oserror *transsprite_plot(uint32_t reason,
                                              srcWidth, srcHeight, useMask, *ps_job_ws, psWS);
                 }
                 {
-                    _kernel_oserror *grestore_err = output_grestore(*ps_job_ws, psWS);
+                    MyError grestore_err = output_grestore(*ps_job_ws, psWS);
                     gsave_active = false;
                     if (!err) err = grestore_err;
                 }
@@ -378,7 +378,7 @@ static _kernel_oserror *transsprite_plot(uint32_t reason,
 
 transsprite_cleanup:
     if (gsave_active) {
-        _kernel_oserror *grestore_err = output_grestore(*ps_job_ws, psWS);
+        MyError grestore_err = output_grestore(*ps_job_ws, psWS);
         if (!err)
             err = grestore_err;
     }
@@ -390,7 +390,7 @@ transsprite_cleanup:
     return err;
 }
 
-_kernel_oserror *sprite_plotmasktransformed(uint32_t reason,
+MyError sprite_plotmasktransformed(uint32_t reason,
                                             const Sprite::Selector& sprite,
                                            uint32_t flags,
                                            const int32_t *source_rect,
@@ -404,7 +404,7 @@ _kernel_oserror *sprite_plotmasktransformed(uint32_t reason,
                             trans_table, ws);
 }
 
-_kernel_oserror *sprite_plotspritetransformed(uint32_t reason,
+MyError sprite_plotspritetransformed(uint32_t reason,
                                               const Sprite::Selector& sprite,
                                              uint32_t flags,
                                              const int32_t *source_rect,

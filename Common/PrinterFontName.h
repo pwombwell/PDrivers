@@ -3,7 +3,6 @@
 
 #include "Core/PDriver.h"
 
-struct _kernel_oserror;
 struct FontBlockEnumerationRecord;
 
 class PrinterFontMapping
@@ -64,7 +63,7 @@ public:
                                                   FontBlockEnumerationRecord& enumRecord,
                                                   uint32_t resourceFlags,
                                                   uint32_t declaredFlags);
-    static _kernel_oserror* noteDeclared(const char* alienName,
+    static MyError noteDeclared(const char* alienName,
                                          uint32_t flags);
 
     static bool equalsIgnoreCase(const char* lhs, const char* rhs);

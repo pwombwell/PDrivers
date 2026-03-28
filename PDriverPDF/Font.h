@@ -4,7 +4,7 @@
 #include <stdint.h>
 
 #include "Core/Device.h"
-#include "RLib/FontString.h"
+#include "RLibX/Font/Identifier.h"
 
 /* Font handling entry points are declared in Core/Device.h. */
 

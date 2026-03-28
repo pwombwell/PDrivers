@@ -8,6 +8,6 @@
 /* Colour handling routines for the PostScript printer driver. */
 
 /* Ensure the correct colour is set in the PostScript output. */
-_kernel_oserror *colour_ensure(CoreWS& ws);
+MyError colour_ensure(CoreWS& ws);
 
 #endif

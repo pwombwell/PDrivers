@@ -5,9 +5,9 @@
 #include "GlobalWS.h"
 
 #include "RLib/OS.h"
-#include "RLib/Sprite.h"
+#include "RLib/OS/Sprite.h"
 
-_kernel_oserror* ColourTransBlock32K::makeColourTable(OS::Mode mode)
+MyError ColourTransBlock32K::makeColourTable(OS::Mode mode)
 {
     Sprite::ModeWord modeWord(mode);
     Sprite::Type spriteType = modeWord.type();
@@ -19,7 +19,7 @@ _kernel_oserror* ColourTransBlock32K::makeColourTable(OS::Mode mode)
         headerSize = ColourTransBlock32K::sizeOf32KPlusHeader();
     }
 
-    _kernel_oserror *err;
+    MyError err;
     uint32_t nColour;
     if ((err = OS::xreadModeVariable(mode,
                                      OS::ModeVar_NColour,
@@ -66,7 +66,7 @@ _kernel_oserror* ColourTransBlock32K::makeColourTable(OS::Mode mode)
         return err;
 
     if (headerSize == 0)
-        init32K(table);
+        init32K((uint8_t*)table);
     else
         init32KPlus(table, nColour - 1, modeFlags, log2bpp);
 
@@ -87,14 +87,14 @@ _kernel_oserror* ColourTransBlock32K::makeColourTable(OS::Mode mode)
 //
 // It does this by reading the sprite's palette, to return it, but sets it
 // to nullptr if is the wrong size.
-_kernel_oserror* sprite_checkR5bit4(const Sprite::Selector& sprite,
+MyError sprite_checkR5bit4(const Sprite::Selector& sprite,
                                     Sprite::TransformAction gcolAction,
                                     Sprite::Palette& palette)
 {
     if (!(gcolAction & Sprite::TransformAction_UsePalette))
         return nullptr;
 
-    _kernel_oserror* err;
+    MyError err;
     OS::Mode mode;
     if ((err = Sprite::xreadPalette(sprite, palette, mode)) != nullptr)
         return err;

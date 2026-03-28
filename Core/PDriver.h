@@ -43,7 +43,7 @@ struct PDriverInfo {
     };
 
     // Pixel resolution of printer (pixels/inch).
-    uint32_t    pixelResX;  
+    uint32_t    pixelResX;
     uint32_t    pixelResY;
 
     Features    features;

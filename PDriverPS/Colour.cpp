@@ -11,27 +11,27 @@
 
 #include <stddef.h>
 
-static _kernel_oserror *emit_grey(uint8_t grey,
+static MyError emit_grey(uint8_t grey,
                                   PDriverWS& ws)
 {
-    _kernel_oserror *err = output_numberspace((int32_t)grey, ws);
+    MyError err = output_numberspace((int32_t)grey, ws);
     if (err) {
         return err;
     }
     return output_immstring("G ", ws);
 }
 
-static _kernel_oserror *emit_rgb(uint32_t bbGGRR00,
+static MyError emit_rgb(uint32_t bbGGRR00,
                                  PDriverWS& ws)
 {
-    _kernel_oserror *err = output_rgbvalue(bbGGRR00, ws);
+    MyError err = output_rgbvalue(bbGGRR00, ws);
     if (err) {
         return err;
     }
     return output_immstring("C ", ws);
 }
 
-_kernel_oserror *colour_setrealrgb(uint32_t bbGGRR00, CoreWS& ws)
+MyError colour_setrealrgb(uint32_t bbGGRR00, CoreWS& ws)
 {
     CoreJobWS *core_job_ws = ws.currentws;
     JobWS& jobWS = (JobWS&)*core_job_ws;
@@ -65,7 +65,7 @@ _kernel_oserror *colour_setrealrgb(uint32_t bbGGRR00, CoreWS& ws)
 #endif
 }
 
-_kernel_oserror *colour_ensure(CoreWS& ws)
+MyError colour_ensure(CoreWS& ws)
 {
     CoreJobWS *core_job_ws = ws.currentws;
     JobWS& jobWS = (JobWS&)*core_job_ws;

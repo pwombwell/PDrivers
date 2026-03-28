@@ -21,30 +21,30 @@
 
 struct ColourTransBlock;
 
-static _kernel_oserror *transsprite_output_realspace(int32_t numerator,
+static MyError transsprite_output_realspace(int32_t numerator,
                                                     int32_t denominator,
                                                 PDriverWS& psWS)
 {
-    _kernel_oserror *err = output_real(numerator, denominator, psWS);
+    MyError err = output_real(numerator, denominator, psWS);
     if (err)
         return err;
 
     return output_character(' ', psWS);
 }
 
-static _kernel_oserror *transsprite_output_fixed16_16_space(int32_t value,
+static MyError transsprite_output_fixed16_16_space(int32_t value,
                                                            PDriverWS& psWS)
 {
     return transsprite_output_realspace(value, 65536, psWS);
 }
 
-static _kernel_oserror *transsprite_output_fixed24_8_space(int32_t value,
+static MyError transsprite_output_fixed24_8_space(int32_t value,
                                                         PDriverWS& psWS)
 {
     return transsprite_output_realspace(value, 256, psWS);
 }
 
-static _kernel_oserror *transsprite_output_integer_cm(int32_t a,
+static MyError transsprite_output_integer_cm(int32_t a,
                                                      int32_t b,
                                                      int32_t c,
                                                      int32_t d,
@@ -52,7 +52,7 @@ static _kernel_oserror *transsprite_output_integer_cm(int32_t a,
                                                      int32_t f,
                                                     PDriverWS& psWS)
 {
-    _kernel_oserror *err = output_numberspace(a, psWS);
+    MyError err = output_numberspace(a, psWS);
     if (err) {
         return err;
     }
@@ -79,7 +79,7 @@ static _kernel_oserror *transsprite_output_integer_cm(int32_t a,
     return output_immstring("cm\n", psWS);
 }
 
-static _kernel_oserror *transsprite_plot(uint32_t reason,
+static MyError transsprite_plot(uint32_t reason,
                                          const Sprite::Selector& sprite,
                                          uint32_t flags,
                                          const IntRect* sourceRect,
@@ -91,7 +91,7 @@ static _kernel_oserror *transsprite_plot(uint32_t reason,
     CoreJobWS *core_job_ws = ws.currentws;
     JobWS *ps_job_ws = (JobWS *)ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
-    _kernel_oserror *err;
+    MyError err;
     int gsave_active = 0;
     Sprite::Palette palette;
 
@@ -326,7 +326,7 @@ static _kernel_oserror *transsprite_plot(uint32_t reason,
 
 transsprite_cleanup:
     if (gsave_active) {
-        _kernel_oserror *grestore_err = output_grestore(*ps_job_ws, psWS);
+        MyError grestore_err = output_grestore(*ps_job_ws, psWS);
         if (!err) {
             err = grestore_err;
         }
@@ -339,7 +339,7 @@ transsprite_cleanup:
 }
 
 // Entry point from Device.h
-_kernel_oserror *sprite_plotmasktransformed(uint32_t reason,
+MyError sprite_plotmasktransformed(uint32_t reason,
                                             const Sprite::Selector& sprite,
                                             uint32_t flags,
                                             const IntRect* sourceRect,
@@ -354,7 +354,7 @@ _kernel_oserror *sprite_plotmasktransformed(uint32_t reason,
                             table, ws);
 }
 
-_kernel_oserror *sprite_plotmasktransformed(uint32_t reason,
+MyError sprite_plotmasktransformed(uint32_t reason,
                                             const Sprite::Selector& sprite,
                                             uint32_t flags,
                                             const int32_t *sourceRect,
@@ -369,7 +369,7 @@ _kernel_oserror *sprite_plotmasktransformed(uint32_t reason,
 }
 
 // Entry point from Device.h
-_kernel_oserror *sprite_plotspritetransformed(uint32_t reason,
+MyError sprite_plotspritetransformed(uint32_t reason,
                                               const Sprite::Selector& sprite,
                                               uint32_t flags,
                                               const IntRect* sourceRect,
@@ -384,7 +384,7 @@ _kernel_oserror *sprite_plotspritetransformed(uint32_t reason,
                             table, ws);
 }
 
-_kernel_oserror *sprite_plotspritetransformed(uint32_t reason,
+MyError sprite_plotspritetransformed(uint32_t reason,
                                               const Sprite::Selector& sprite,
                                               uint32_t flags,
                                               const int32_t *sourceRect,

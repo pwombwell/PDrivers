@@ -9,14 +9,14 @@
 #include "MsgCode.h"
 #include "Workspace.h"
 
-#include "RLib/Error.h"
+#include "RLib/OS/Error.h"
 
 #include <stdio.h>
 
-static _kernel_oserror *intdraw_return(CoreWS& ws,
-                                       _kernel_oserror *err)
+static MyError intdraw_return(CoreWS& ws,
+                                       MyError err)
 {
-    _kernel_oserror* escape_err = disableandcheckescapes(ws);
+    MyError escape_err = disableandcheckescapes(ws);
     if (escape_err)
         err = escape_err;
 
@@ -26,7 +26,7 @@ static _kernel_oserror *intdraw_return(CoreWS& ws,
     return err;
 }
 
-static _kernel_oserror* intdraw_processpath(CoreWS& ws,
+static MyError intdraw_processpath(CoreWS& ws,
                                             DrawRegs *regs,
                                             int *pass_on)
 {
@@ -43,20 +43,20 @@ static _kernel_oserror* intdraw_processpath(CoreWS& ws,
         return nullptr;
     }
 
-    _kernel_oserror* err;
+    MyError err;
     if ((err = checkpersistenterror(ws)) != nullptr)
         return err;
 
-    err = LookupSingle(ws, ErrorBlock_PrintCantDrawPlot);
+    err = ws.messages.lookupSingle(ErrorBlock_PrintCantDrawPlot);
     err = makepersistenterror(ws, err);
 
     return err;
 }
 
-static _kernel_oserror* intdraw_fill(CoreWS& ws,
+static MyError intdraw_fill(CoreWS& ws,
                                     DrawRegs *regs) {
     CoreJobWS& jobWS = *ws.currentws;
-    _kernel_oserror *err;
+    MyError err;
     
     if ((err = checkpersistenterror(ws)) != nullptr)
         return err;
@@ -125,7 +125,7 @@ static _kernel_oserror* intdraw_fill(CoreWS& ws,
         err = plot_fillclipbox(ws);
         break;
     default:
-        err = LookupSingle(ws, ErrorBlock_PrintCantThisFill);
+        err = ws.messages.lookupSingle(ErrorBlock_PrintCantThisFill);
         break;
     }
 
@@ -137,10 +137,10 @@ cleanup:
     return err;
 }
 
-static _kernel_oserror *intdraw_stroke(CoreWS& ws,
+static MyError intdraw_stroke(CoreWS& ws,
                                       DrawRegs *regs) {
     CoreJobWS& jobWS = *ws.currentws;
-    _kernel_oserror *err = checkpersistenterror(ws);
+    MyError err = checkpersistenterror(ws);
     uint32_t fill_style = 0;
     uint32_t selector = 0;
     uint32_t tmp = 0;
@@ -215,7 +215,7 @@ static _kernel_oserror *intdraw_stroke(CoreWS& ws,
             err = plot_fillclipbox(ws);
             break;
         default:
-            err = LookupSingle(ws, ErrorBlock_PrintCantThisFill);
+            err = ws.messages.lookupSingle(ErrorBlock_PrintCantThisFill);
             break;
         }
     } else {
@@ -242,7 +242,7 @@ static _kernel_oserror *intdraw_stroke(CoreWS& ws,
             err = plot_fillclipbox(ws);
             break;
         default:
-            err = LookupSingle(ws, ErrorBlock_PrintCantThisFill);
+            err = ws.messages.lookupSingle(ErrorBlock_PrintCantThisFill);
             break;
         }
     }
@@ -258,7 +258,7 @@ cleanup:
 /*
  * The DrawV interception routine.
  */
-_kernel_oserror *interceptdraw(CoreWS& ws,
+MyError interceptdraw(CoreWS& ws,
                               DrawRegs *regs,
                               int *pass_on) {
     if (pass_on) {

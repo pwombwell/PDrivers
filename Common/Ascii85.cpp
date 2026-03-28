@@ -3,10 +3,10 @@
 #include "Ascii85.h"
 #include "JobWS.h"
 
-#include "RLib/OSGBPB.h"
+#include "RLibX/OSGBPB.h"
 
 // SharedOutputBuffer -------------
-_kernel_oserror* SharedOutputBuffer::flush(FileHandle file)
+MyError SharedOutputBuffer::flush(FileHandle file)
 {
     if (m_col == 0)
         return nullptr;
@@ -32,14 +32,14 @@ Ascii85::Ascii85(JobWS& jobWS)
     m_numPendingBytes = 0;
 }
 
-_kernel_oserror* Ascii85::begin()
+MyError Ascii85::begin()
 {
     m_pendingBytes = 0;
     m_numPendingBytes = 0;
     return m_buffer.flush(m_file);
 }
 
-_kernel_oserror* Ascii85::encode(uint32_t value, uint32_t count)
+MyError Ascii85::encode(uint32_t value, uint32_t count)
 {
     char* buffer = m_buffer.bytes();
 
@@ -81,9 +81,9 @@ _kernel_oserror* Ascii85::encode(uint32_t value, uint32_t count)
     return OSGBPB::xwrite(m_file, buffer, col, unwritten);
 }
 
-_kernel_oserror* Ascii85::output(const uint8_t* data, uint32_t length)
+MyError Ascii85::output(const uint8_t* data, uint32_t length)
 {
-    _kernel_oserror* err;
+    MyError err;
 
     for (uint32_t i = 0; i < length; ++i) {
         m_pendingBytes = (m_pendingBytes << 8) | data[i];
@@ -101,9 +101,9 @@ _kernel_oserror* Ascii85::output(const uint8_t* data, uint32_t length)
     return nullptr;
 }
 
-_kernel_oserror* Ascii85::output(uint8_t value)
+MyError Ascii85::output(uint8_t value)
 {
-    _kernel_oserror* err;
+    MyError err;
 
     m_pendingBytes = (m_pendingBytes << 8) | value;
     m_numPendingBytes++;
@@ -119,9 +119,9 @@ _kernel_oserror* Ascii85::output(uint8_t value)
     return nullptr;
 }
 
-_kernel_oserror* Ascii85::end()
+MyError Ascii85::end()
 {
-    _kernel_oserror* err;
+    MyError err;
 
     if (m_numPendingBytes != 0) {
         if (m_numPendingBytes < 4)

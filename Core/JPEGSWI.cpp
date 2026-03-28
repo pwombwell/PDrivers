@@ -1,3 +1,5 @@
+#include "kernel.h"
+
 #include "PDriver.h"
 #include "cmhg.h"
 
@@ -33,29 +35,23 @@ static void jpegTransformOffset(const CoreWS& ws, int32_t& x, int32_t& y)
     y -= (jobWS.usersoffset[1] << 8);
 }
 
-extern "C" _kernel_oserror* PDriver_JPEGSWI_Handler(int,
-                                                    _kernel_swi_regs* regs,
-                                                    void* pw)
+// cmhg entry point.
+extern "C" _kernel_oserror*
+PDriver_JPEGSWI_Handler(int,
+                        _kernel_swi_regs* regs,
+                        void* pw)
 {
-    _kernel_oserror* err;
+    MyError err;
 
     CoreWS& ws = coreWs(pw);
     uint32_t reason = regs->r[8];
 
     switch (reason) {
-    case JPEG_PlotFileScaled:
-    case JPEG_PlotFileTransformed:
-    {
-        if ((err = LookupSingle(ws, ErrorBlock_PrintJPEGNoSupp)) != nullptr) {
-            err = makepersistenterror(ws, err);
-            return err;
-        }
-    }
 
     case JPEG_PlotTransformed:
     {
         if ((err = checkpersistenterror(ws)) != nullptr)
-            return err;
+            return err.toKernelOSError();
     
         const uint8_t* jpeg = (const uint8_t*)(uintptr_t)regs->r[0];
         uint32_t flags = regs->r[1];
@@ -93,13 +89,13 @@ extern "C" _kernel_oserror* PDriver_JPEGSWI_Handler(int,
         }
 
         if (err)
-            return err;
+            return err.toKernelOSError();
     }
 
     case JPEG_PlotScaled:
     {
         if ((err = checkpersistenterror(ws)) != nullptr)
-            return err;
+            return err.toKernelOSError();
 
         err = jpeg_plotscaled((const uint8_t*)(uintptr_t)regs->r[0],
                               (int32_t)regs->r[1],
@@ -108,13 +104,20 @@ extern "C" _kernel_oserror* PDriver_JPEGSWI_Handler(int,
                               regs->r[4],
                               regs->r[5],
                               ws);
-
         if (err)
-            return err;
+            return err.toKernelOSError();
     }
 
     default:
-        return nullptr;
+        // Original ARM doesn't fault unknown plot SWIs and just returns.
+    case JPEG_PlotFileScaled:
+    case JPEG_PlotFileTransformed:
+    {
+        if ((err = ws.messages.lookupSingle(ErrorBlock_PrintJPEGNoSupp)) != nullptr) {
+            err = makepersistenterror(ws, err);
+            return err.toKernelOSError();
+        }
+    }
     }
 
     ws.jpeg_ctransflag = false;

@@ -1,0 +1,49 @@
+#pragma once
+
+#include "../Types/OS.h"
+#include "../Types/OSMode.h"
+#include "../Types/ColourTrans.h"
+
+namespace ColourTrans {
+
+// Sets up a translation table in a buffer
+//
+// In:      r0 - sourceMode
+//          r1 - sourcePalette
+//          r2 - destMode
+//          r3 - destPalette
+//          r4 - transTab
+//          r5 - flags
+//          r6 - workspace
+//          r7 - transferFn
+//
+// Out:     r4 - size (X version only)
+//
+// Returns: r4 - size (non-X version only)
+//
+// Calls SWI ColourTrans_GenerateTable (0x40763)
+
+static MyError xgenerateTable(OS::Mode sourceMode, const OS::Palette* sourcePalette, OS::Mode destMode, const OS::Palette* destPalette, ColourTrans::Block* transTab, TableFlags flags, void* workspace, void* transferFn, int& size);
+
+// Sets the closest GCOL for a palette entry
+//
+// In:      r0 - colour
+//          r1 - mode
+//          r2 - destPalette
+//
+// Out:     r0 - gcol (X version only)
+//
+// Returns: r0 - gcol (non-X version only)
+//
+// Calls SWI ColourTrans_ReturnGCOLForMode (0x40745)
+
+static MyError xreturnGCOLForMode(OS::Colour colour, OS::Mode mode, OS::Palette const* destPalette, OS::GCOL& gcol);
+
+// Informs ColourTrans that the palette has been changed by some other means
+//
+// Calls SWI ColourTrans_InvalidateCache (0x40750)
+
+static MyError xinvalidateCache(void);
+
+
+} // namespace ColourTrans

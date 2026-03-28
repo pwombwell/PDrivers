@@ -14,22 +14,16 @@
 #include "Wrch.h"
 
 #include "RLib/Constants/Sprite.h"
-#include "RLib/Sprite.h"
+#include "RLib/OS/Sprite.h"
 
 #include "swis.h"
 
 #include <string.h>
 
-#if 0
-class AutoPassthrough {
-    AutoPassthrough(CoreWS& ws, Passthrough type) : m_ws(ws)
+VectorReturn::VectorReturn(MyError& error)
 {
-        m_start = ws.passthrough;
-        ws.passthrough |= type;
-    }
-    ~AutoPassthrough() { ws.passthrough = m_start; }
-
-#endif
+    m_return = (int)error.toKernelOSError();
+}
 
 extern const uint32_t WrchV;
 
@@ -40,16 +34,8 @@ static const uint32_t ByteV = 0x06u;
 
 void broadcast_vdu5_changed(CoreWS& ws, uint32_t code);
 
-extern _kernel_oserror* interceptcolour(CoreWS* ws, int* r, int* passOn);
-extern _kernel_oserror* interceptdraw(CoreWS& ws, DrawRegs* regs, int* passOn);
-
-static void setScreenParams(uint32_t* rawParams)
-{
-    rawParams[0] = Sprite::AreaValue_UserPtr + SpriteReason_SwitchOutputToSprite;
-    rawParams[1] = 0;
-    rawParams[2] = 0;
-    rawParams[3] = 1;
-}
+extern VectorReturn interceptcolour(CoreWS* ws, int* r);
+extern MyError interceptdraw(CoreWS& ws, DrawRegs* regs, int* passOn);
 
 static bool outputToCurrentJob(const CoreWS& ws)
 {
@@ -72,19 +58,19 @@ static void setDefaultDotPattern(CoreJobWS& jobWS)
 
 static int sprite_bad_operation(CoreWS& ws)
 {
-    _kernel_oserror* err = checkpersistenterror(ws);
+    MyError err = checkpersistenterror(ws);
     if (err != nullptr)
         return VECTOR_ERROR(err);
 
-    err = LookupSingle(ws, ErrorBlock_PrintCantThisSpriteOp);
+    err = ws.messages.lookupSingle(ErrorBlock_PrintCantThisSpriteOp);
     if (err != nullptr)
         err = makepersistenterror(ws, err);
     return VECTOR_ERROR(err);
 }
 
-static int sprite_finish(CoreWS& ws, _kernel_oserror* err)
+static int sprite_finish(CoreWS& ws, MyError err)
 {
-    _kernel_oserror* escapeErr = disableandcheckescapes(ws);
+    MyError escapeErr = disableandcheckescapes(ws);
     if (escapeErr != nullptr)
         err = escapeErr;
 
@@ -98,7 +84,7 @@ static int sprite_finish(CoreWS& ws, _kernel_oserror* err)
 
 static int sprite_begin(CoreWS& ws)
 {
-    _kernel_oserror* err = checkpersistenterror(ws);
+    MyError err = checkpersistenterror(ws);
     if (err != nullptr)
         return VECTOR_ERROR(err);
 
@@ -177,7 +163,7 @@ static const int32_t* sprite_matrix_or_identity(uint32_t flags,
 
 static int sprite_handle_select(_kernel_swi_regs* regs, CoreWS& ws)
 {
-    _kernel_oserror* err = checkpersistenterror(ws);
+    MyError err = checkpersistenterror(ws);
     if (err != nullptr)
         return VECTOR_ERROR(err);
 
@@ -205,7 +191,7 @@ static int sprite_handle_put(_kernel_swi_regs* regs,
     Sprite::Selector sprite(regs->r[0],
                             (const void*)(uintptr_t)regs->r[1],
                             (const void*)(uintptr_t)regs->r[2]);
-    _kernel_oserror* err = sprite_put(regs->r[0],
+    MyError err = sprite_put(regs->r[0],
                                       sprite,
                                       x,
                                       y,
@@ -227,7 +213,7 @@ static int sprite_handle_mask(_kernel_swi_regs* regs,
     if (result != VECTOR_CLAIM)
         return result;
 
-    _kernel_oserror* err = nullptr;
+    MyError err = nullptr;
     uint32_t rgb = 0;
     if (!gcol_lookupbg(disabled_vdu, &rgb, *ws.currentws)) {
         return sprite_finish(ws, nullptr);
@@ -258,7 +244,7 @@ static int sprite_handle_transformed(_kernel_swi_regs* regs, CoreWS& ws)
     if (result != VECTOR_CLAIM)
         return result;
 
-    _kernel_oserror* err = nullptr;
+    MyError err;
     uint32_t reason = regs->r[0] & 0xffu;
     uint32_t flags = regs->r[3];
     const int32_t* sourceRect = (flags & (1u << 1)) != 0u
@@ -303,7 +289,7 @@ static int sprite_handle_transformed(_kernel_swi_regs* regs, CoreWS& ws)
     return sprite_finish(ws, err);
 }
 
-static _kernel_oserror* claimVector(uint32_t vector,
+static MyError claimVector(uint32_t vector,
                                     void (*entry)(void),
                                     const CoreWS& ws)
 {
@@ -311,7 +297,7 @@ static _kernel_oserror* claimVector(uint32_t vector,
                  vector, (void*)entry, ws.modulePrivateWord);
 }
 
-static _kernel_oserror* releaseVector(uint32_t vector,
+static MyError releaseVector(uint32_t vector,
                                       void (*entry)(void),
                                       const CoreWS& ws)
 {
@@ -319,136 +305,17 @@ static _kernel_oserror* releaseVector(uint32_t vector,
                  vector, (void*)entry, ws.modulePrivateWord);
 }
 
-void initintercept(CoreWS& ws)
-{
-    ws.intercepting = 0;
-    ws.shouldintercept = (uint8_t)Intercept_All;
-    ws.passthrough = 0;
-    ws.wimpreportflag = 0;
-    setScreenParams(ws.spriteparams);
-}
-
-_kernel_oserror* claimMonitorOutput(CoreWS& ws)
+// move to ModuleEntry.cpp (originally from Header.s)
+MyError claimMonitorOutput(CoreWS& ws)
 {
     return claimVector(SpriteV, monitor_sprite_vector, ws);
 }
 
-_kernel_oserror* releaseMonitorOutput(CoreWS& ws)
+MyError releaseMonitorOutput(CoreWS& ws)
 {
     return releaseVector(SpriteV, monitor_sprite_vector, ws);
 }
 
-static _kernel_oserror* changeintercept_common(CoreWS& ws,
-                                               uint32_t intercept,
-                                               bool recursiveClear)
-{
-    uint32_t wanted = intercept;
-    uint32_t active = ws.intercepting;
-    _kernel_oserror* err = nullptr;
-
-    if (wanted != 0u) {
-        if (ws.wimpreportflag != 0u || !outputToCurrentJob(ws)) {
-            wanted = 0u;
-        }
-    }
-
-    uint32_t changed = wanted ^ active;
-    if (changed == 0u)
-        return nullptr;
-
-    if ((changed & Intercept_Wrch) != 0u) {
-        if ((wanted & Intercept_Wrch) != 0u) {
-            err = claimVector(WrchV, wrch_vector, ws);
-            if (err == nullptr)
-                broadcast_vdu5_changed(ws, ~0u);
-        } else {
-            err = releaseVector(WrchV, wrch_vector, ws);
-        }
-        if (err != nullptr)
-            goto fail;
-        active ^= Intercept_Wrch;
-    }
-
-    if ((changed & Intercept_ColTrans) != 0u) {
-        if ((wanted & Intercept_ColTrans) != 0u) {
-            err = claimVector(ColourV, colour_vector, ws);
-        } else {
-            err = releaseVector(ColourV, colour_vector, ws);
-        }
-        if (err != nullptr)
-            goto fail;
-        active ^= Intercept_ColTrans;
-    }
-
-    if ((changed & Intercept_Draw) != 0u) {
-        if ((wanted & Intercept_Draw) != 0u) {
-            err = claimVector(DrawV, draw_vector, ws);
-        } else {
-            err = releaseVector(DrawV, draw_vector, ws);
-        }
-        if (err != nullptr)
-            goto fail;
-        active ^= Intercept_Draw;
-    }
-
-    if ((changed & Intercept_Sprite) != 0u) {
-        if ((wanted & Intercept_Sprite) != 0u) {
-            err = claimVector(SpriteV, sprite_vector, ws);
-        } else {
-            err = releaseVector(SpriteV, sprite_vector, ws);
-        }
-        if (err != nullptr)
-            goto fail;
-        active ^= Intercept_Sprite;
-    }
-
-    if ((changed & Intercept_Byte) != 0u) {
-        if ((wanted & Intercept_Byte) != 0u) {
-            err = claimVector(ByteV, byte_vector, ws);
-        } else {
-            err = releaseVector(ByteV, byte_vector, ws);
-        }
-        if (err != nullptr)
-            goto fail;
-        active ^= Intercept_Byte;
-    }
-
-    if ((changed & Intercept_Font) != 0u) {
-        err = XOS_ServicePrint((wanted & Intercept_Font) != 0u);
-        if (err != nullptr)
-            goto fail;
-        active ^= Intercept_Font;
-    }
-
-    if ((changed & Intercept_JPEG) != 0u) {
-        err = XJPEG_PDriverIntercept((wanted & Intercept_JPEG) != 0u ? 1u : 0u);
-        if (err != nullptr)
-            goto fail;
-        active ^= Intercept_JPEG;
-    }
-
-    ws.intercepting = (uint8_t)active;
-    return nullptr;
-
-fail:
-    ws.intercepting = (uint8_t)active;
-    if (!recursiveClear) {
-        ws.shouldintercept = 0;
-        (void)changeintercept_common(ws, 0u, true);
-    }
-    return err;
-}
-
-_kernel_oserror* adjustintercept(CoreWS& ws)
-{
-    return changeintercept_common(ws, ws.shouldintercept, false);
-}
-
-_kernel_oserror* changeintercept(CoreWS& ws, uint32_t intercept)
-{
-    ws.shouldintercept = (uint8_t)intercept;
-    return changeintercept_common(ws, intercept, false);
-}
 
 int wrch_vector_handler(_kernel_swi_regs* regs, void* pw)
 {
@@ -457,61 +324,43 @@ int wrch_vector_handler(_kernel_swi_regs* regs, void* pw)
     if ((ws.passthrough & Passthrough_Wrch) != 0u)
         return VECTOR_PASSON;
 
-    _kernel_oserror* err = interceptwrch(ws, (uint8_t)regs->r[0]);
+    MyError err = interceptwrch(ws, (uint8_t)regs->r[0]);
     if (err != nullptr)
         return VECTOR_ERROR(err);
 
     return VECTOR_CLAIM;
 }
 
-int colour_vector_handler(_kernel_swi_regs* regs, void* pw)
+int colour_vector_handler(_kernel_swi_regs* kRegs, void* pw)
 {
-    CoreWS& ws = coreWs(pw);
-    int passOn = 0;
-    _kernel_oserror* err = interceptcolour(&ws, (int*)regs, &passOn);
+    InterceptorBase::Regs regs(kRegs);
 
-    if (passOn != 0)
-        return VECTOR_PASSON;
-    if (err != nullptr)
-        return VECTOR_ERROR(err);
-
-    return VECTOR_CLAIM;
+    return ColourTransInterceptor::intercept(regs).toCMHG();
 }
 
 int draw_vector_handler(_kernel_swi_regs* regs, void* pw)
 {
-    CoreWS& ws = coreWs(pw);
-    int passOn = 0;
-    _kernel_oserror* err = interceptdraw(ws, (DrawRegs*)regs, &passOn);
-
-    if (passOn != 0)
-        return VECTOR_PASSON;
-    if (err != nullptr)
-        return VECTOR_ERROR(err);
-
-    return VECTOR_CLAIM;
+    return interceptdraw((int*)regs).toCMHG();
 }
 
 int monitor_sprite_vector_handler(_kernel_swi_regs* regs, void* pw)
 {
     CoreWS& ws = coreWs(pw);
 
-    if ((ws.passthrough & Passthrough_Sprite) != 0u)
+    if (!!(ws.passthrough & Passthrough_Sprite))
         return VECTOR_PASSON;
 
-    uint32_t reason = regs->r[0] & 0xffu;
-    if (reason != SpriteReason_SwitchOutputToSprite
-        && reason != SpriteReason_SwitchOutputToMask) {
+    uint32_t reason = regs->r[0] & 0xff;
+    if (reason != SpriteReason_SwitchOutputToSprite &&
+        reason != SpriteReason_SwitchOutputToMask)
+    {
         return VECTOR_PASSON;
     }
 
-    if (ws.wimpreportflag != 0u)
+    if (ws.wimpReportFlag)
         return VECTOR_PASSON;
 
-    uint32_t originalR0 = (uint32_t)regs->r[0];
-    uint32_t originalR1 = (uint32_t)regs->r[1];
-    uint32_t originalR2 = (uint32_t)regs->r[2];
-    uint32_t originalR3 = (uint32_t)regs->r[3];
+    Sprite::VDUContext original(regs->r[0], regs->r[1], regs->r[2], regs->r[3]);
 
     if (ws.currenthandle != 0u && ws.currentws != nullptr && regs->r[2] == 0) {
         const Sprite::VDUContext& jobSpriteParams = ws.currentws->jobspriteparams;
@@ -527,7 +376,7 @@ int monitor_sprite_vector_handler(_kernel_swi_regs* regs, void* pw)
     uint32_t r3 = (uint32_t)regs->r[3];
     AutoPassthrough passthrough(ws, Passthrough_Sprite);
     (void)passthrough;
-    _kernel_oserror* err =
+    MyError err =
         XOS_CallAVector(SpriteV, &r0, &r1, &r2, &r3, nullptr, nullptr, nullptr, nullptr);
     if (err != nullptr)
         return VECTOR_ERROR(err);
@@ -537,11 +386,8 @@ int monitor_sprite_vector_handler(_kernel_swi_regs* regs, void* pw)
     regs->r[2] = (int)r2;
     regs->r[3] = (int)r3;
 
-    ws.spriteparams[0] = originalR0;
-    ws.spriteparams[1] = originalR1;
-    ws.spriteparams[2] = originalR2;
-    ws.spriteparams[3] = originalR3;
-
+    ws.spriteparams = original;
+ 
     err = adjustintercept(ws);
     if (err != nullptr)
         return VECTOR_ERROR(err);
@@ -637,11 +483,11 @@ int byte_vector_handler(_kernel_swi_regs* regs, void* pw)
         return VECTOR_CLAIM;
 
     if (reason == 0x87u) {
-        if (ws.spriteparams[2] == 0u)
+        if (ws.spriteparams.u.s.id == nullptr)
             return VECTOR_PASSON;
 
         const Sprite::Header* header =
-            (const Sprite::Header*)(uintptr_t)ws.spriteparams[2];
+            (const Sprite::Header*)ws.spriteparams.u.s.id;
         regs->r[1] = 0;
         regs->r[2] = Sprite::HeaderView(header).mode().toNumber();
         return VECTOR_CLAIM;
@@ -666,7 +512,7 @@ int byte_vector_handler(_kernel_swi_regs* regs, void* pw)
     uint32_t r2 = 255u;
     AutoPassthrough passthrough(ws, Passthrough_Byte);
     (void)passthrough;
-    _kernel_oserror* err =
+    MyError err =
         XOS_CallAVector(ByteV, &r0, &r1, &r2, nullptr, nullptr, nullptr, nullptr, nullptr);
     if (err != nullptr)
         return VECTOR_ERROR(err);
@@ -696,4 +542,130 @@ void broadcast_vdu5_changed(CoreWS& ws, uint32_t code)
 
     ws.currenthandle = savedHandle;
     ws.currentws = savedWs;
+}
+
+// Interceptor ----------------------------------------------------------------
+void Interceptor::init()
+{
+    m_intercepting = Intercept_None;
+    m_shouldIntercept = Intercept_All;
+    m_passthrough = Passthrough_None;
+    m_wimpReportFlag = false;
+
+    ws.spriteparams.setToScreen();
+}
+
+MyError Interceptor::adjust(MyError errIn)
+{
+    return change(errIn, m_shouldIntercept, false);
+}
+
+MyError Interceptor::change(MyError errIn, Intercept wanted)
+{
+    m_shouldIntercept = wanted;
+
+    return change(errIn, wanted, false);
+}
+
+MyError Interceptor::change(MyError errIn, Intercept wanted, bool recursed)
+{
+    MyError err;
+    Intercept active = m_intercepting;
+
+    if (wanted != Intercept_None) {
+        if (m_wimpReportFlag || !outputToCurrentJob(ws)) {
+            wanted = Intercept_None;
+        }
+    }
+
+    Intercept changed = wanted ^ active;
+    if (changed == Intercept_None)
+        return nullptr;
+
+    if (!!(changed & Intercept_Wrch)) {
+        if (!!(wanted & Intercept_Wrch)) {
+            err = claimVector(WrchV, wrch_vector, ws);
+            if (err == nullptr)
+                broadcast_vdu5_changed(ws, 0);
+        } else {
+            err = releaseVector(WrchV, wrch_vector, ws);
+        }
+        if (err != nullptr)
+            goto fail;
+        active ^= Intercept_Wrch;
+    }
+
+    if (!!(changed & Intercept_ColTrans)) {
+        if (!!(wanted & Intercept_ColTrans)) {
+            err = claimVector(ColourV, colour_vector, ws);
+        } else {
+            err = releaseVector(ColourV, colour_vector, ws);
+        }
+        if (err != nullptr)
+            goto fail;
+        active ^= Intercept_ColTrans;
+    }
+
+    if (!!(changed & Intercept_Draw)) {
+        if (!!(wanted & Intercept_Draw)) {
+            err = claimVector(DrawV, draw_vector, ws);
+        } else {
+            err = releaseVector(DrawV, draw_vector, ws);
+        }
+        if (err != nullptr)
+            goto fail;
+        active ^= Intercept_Draw;
+    }
+
+    if (!!(changed & Intercept_Sprite)) {
+        if (!!(wanted & Intercept_Sprite)) {
+            err = claimVector(SpriteV, sprite_vector, ws);
+        } else {
+            err = releaseVector(SpriteV, sprite_vector, ws);
+        }
+        if (err != nullptr)
+            goto fail;
+        active ^= Intercept_Sprite;
+    }
+
+    if (!!(changed & Intercept_Byte)) {
+        if (!!(wanted & Intercept_Byte)) {
+            err = claimVector(ByteV, byte_vector, ws);
+        } else {
+            err = releaseVector(ByteV, byte_vector, ws);
+        }
+        if (err != nullptr)
+            goto fail;
+        active ^= Intercept_Byte;
+    }
+
+    if (!!(changed & Intercept_Font)) {
+        err = XOS_ServicePrint(!!(wanted & Intercept_Font));
+        if (err != nullptr)
+            goto fail;
+        active ^= Intercept_Font;
+    }
+
+    if (!!(changed & Intercept_JPEG)) {
+        err = XJPEG_PDriverIntercept(!!(wanted & Intercept_JPEG) ? 1 : 0);
+        if (err != nullptr)
+            goto fail;
+        active ^= Intercept_JPEG;
+    }
+
+    m_intercepting = active;
+    return nullptr;
+
+fail:
+    m_intercepting = active;
+
+    if (!recursed) {
+        // Try to clear intercepts if this is not a recursive call. Note err
+        // is set, so it is preserved.
+        m_shouldIntercept = Intercept_None;
+
+        (void)change(err, Intercept_None, true);
+    }
+
+    return err;
 }

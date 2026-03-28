@@ -39,31 +39,26 @@ int findjob(CoreWS& ws,
     return 0;
 }
 
-_kernel_oserror *clearrectangles(CoreJobWS *job_ws)
+void clearrectangles(CoreJobWS *job_ws)
 {
-    return job_ws->rectlist.empty();
+    job_ws->rectlist.empty();
 }
 
-_kernel_oserror *deletejob(CoreWS& ws,
+MyError deletejob(CoreWS& ws,
                           CoreJobWS *job_ws,
-                          CoreJobWS **link_ptr) {
+                          CoreJobWS **link_ptr)
+{
     CoreJobWS *saved_ws = ws.currentws;
     ws.currentws = job_ws;
-    _kernel_oserror *err = font_losefont(0, ws);
+    MyError err = font_losefont(0, ws);
     ws.currentws = saved_ws;
     if (err) {
         return err;
     }
 
-    err = clearrectangles(job_ws);
-    if (err) {
-        return err;
-    }
+    clearrectangles(job_ws);
 
-    err = job_ws->jobfontlist.empty();
-    if (err) {
-        return err;
-    }
+    job_ws->jobfontlist.empty();
 
     if (job_ws->info.printer) {
         if ((err = rma_free(job_ws->info.printer)) != nullptr)

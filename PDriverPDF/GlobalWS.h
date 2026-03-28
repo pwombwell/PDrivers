@@ -8,7 +8,7 @@
 #include "Core/Workspace.h"
 
 #include "Core/ColTrans.h"
-#include "RLib/Sprite.h"
+#include "RLib/OS/Sprite.h"
 
 /* PDriverPDF.GlobalWS -> C */
 

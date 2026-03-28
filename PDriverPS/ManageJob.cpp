@@ -20,16 +20,16 @@ extern const char epilogue_filename[];
 static bool varExists(const char *name) {
     int32_t len, context;
     OS::VarType type = OS::VarType_String;
-    _kernel_oserror *err = OS::xreadVarValSize(name, 0, type, len, context, type);
+    MyError err = OS::xreadVarValSize(name, 0, type, len, context, type);
     if (err)
         return 0;
 
     return len != 0;
 }
 
-static _kernel_oserror* managejob_heapFail(const CoreWS& ws)
+static MyError managejob_heapFail(const CoreWS& ws)
 {
-    return LookupSingle(*(CoreWS*)&ws, ErrorBlock_HeapFail_Alloc);
+    return ws.messages.lookupSingle(ErrorBlock_HeapFail_Alloc);
 }
 
 /* Subroutine to initialise the 'pixelvalues' table if necessary.
@@ -62,10 +62,10 @@ static void managejob_allocate_inittable(uint32_t *pixelvalues) {
 }
 
 enum FontSupplied { FontSupplied_yes, FontSupplied_no };
-static _kernel_oserror* managejob_outputfontcomment(FontSupplied supplied,
+static MyError managejob_outputfontcomment(FontSupplied supplied,
                                                     PDriverWS& psWS)
 {
-    _kernel_oserror *err;
+    MyError err;
 
     if ((err = output_immstring("%%Document", psWS)) != nullptr)
         return err;
@@ -124,7 +124,7 @@ static _kernel_oserror* managejob_outputfontcomment(FontSupplied supplied,
     return output_character('\n', psWS);
 }
 
-_kernel_oserror* managejob_allocate(const CoreWS& ws,
+MyError managejob_allocate(const CoreWS& ws,
                                     CoreJobWS*& jobWS)
 {
     PDriverWS& psWS = (PDriverWS&)ws;
@@ -144,7 +144,7 @@ _kernel_oserror* managejob_allocate(const CoreWS& ws,
     return nullptr;
 }
 
-_kernel_oserror* managejob_destroy(CoreJobWS* coreJobWS)
+MyError managejob_destroy(CoreJobWS* coreJobWS)
 {
     if (coreJobWS == nullptr)
         return nullptr;
@@ -158,13 +158,13 @@ _kernel_oserror* managejob_destroy(CoreJobWS* coreJobWS)
     return nullptr;
 }
 
-_kernel_oserror *managejob_init(const char *title,
+MyError managejob_init(const char *title,
                                CoreJobWS& coreJobWS,
                                CoreWS& ws)
 {
     JobWS *ps_job_ws = &toJobWS(coreJobWS);
     PDriverWS& psWS = *(PDriverWS *)&ws;
-    _kernel_oserror *err;
+    MyError err;
 
 #if PSDebugManageJ
     err = output_immstring("% managejob_init\n", psWS);
@@ -267,7 +267,7 @@ _kernel_oserror *managejob_init(const char *title,
     return nullptr;
 }
 
-_kernel_oserror *managejob_finalise(CoreJobWS *job_ws,
+MyError managejob_finalise(CoreJobWS *job_ws,
                                    CoreWS& ws)
 {
     if (job_ws == nullptr) {
@@ -276,7 +276,7 @@ _kernel_oserror *managejob_finalise(CoreJobWS *job_ws,
     JobWS *ps_job_ws = (JobWS *)job_ws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
     PsDocument& document(ps_job_ws->document());
-    _kernel_oserror *err;
+    MyError err;
 
 #if PSDebugManageJ
     err = (output_immstring)("% managejob_finalise\n", psWS);
@@ -348,7 +348,7 @@ _kernel_oserror *managejob_finalise(CoreJobWS *job_ws,
     return err;
 }
 
-_kernel_oserror *managejob_suspend(CoreJobWS *job_ws,
+MyError managejob_suspend(CoreJobWS *job_ws,
                                   CoreWS& ws)
 {
     (void)ws;
@@ -362,7 +362,7 @@ void managejob_resume(CoreJobWS *job_ws,
     (void)ws;
 }
 
-_kernel_oserror *managejob_abort(CoreJobWS *job_ws,
+MyError managejob_abort(CoreJobWS *job_ws,
                                 CoreWS& ws)
 {
     (void)ws;

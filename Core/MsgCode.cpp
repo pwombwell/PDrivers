@@ -1,10 +1,12 @@
+#include "swis.h"
+
 #include "PDriver.h"
 #include "MsgCode.h"
 
 #include "OS.h"
 #include "Workspace.h"
 
-#include "RLib/Error.h"
+#include "RLib/OS/Error.h"
 #include "RLib/MessageTrans.h"
 
 MAKE_INTERNAT_ERROR_BLOCK(Escape, "Escape");
@@ -61,96 +63,110 @@ MAKE_INTERNAT_ERROR_BLOCK(PrintCantFontSpriteVDU, "NoFSVDU");
 MAKE_INTERNAT_ERROR_BLOCK(PrintCantUnkColV, "PrintCantUnkColV");
 #endif
 
-static const char* const kMessagesName =
-    "Resources:$.Resources.PDrivers.Messages";
-
-_kernel_oserror* OpenMessages(CoreWS& ws)
+MyError MsgCode::open()
 {
-    _kernel_oserror* err;
-    SharedMessages* shared = ws.sharedMessages;
+    MyError err;
 
-    if (!shared) {
-        bool serviced = false;
-        if ((err = XOS_ServicePDriverGetMessages(serviced, shared)) != nullptr)
+    if (!m_shared) {
+        // Ask other PDrivers to give us m_shared, if they have one.
+        uint32_t serviced;
+        if ((err = _swix(OS_ServiceCall, _IN(1)|_OUT(1)|_OUT(3),
+                         Service_PDriverGetMessages, &serviced, &m_shared)) != nullptr)
             return err;
 
-        if (!serviced || !shared) {
+        if (serviced != Service_Serviced || !m_shared) {
+            // Must use OS_Module to claim as other modules may free it.
             void* block = nullptr;
             if ((err = rma_claim(sizeof(SharedMessages), block)) != nullptr)
                 return err;
 
-            shared = (SharedMessages*)block;
-            shared->refCount = 0u;
+            SharedMessages* shared = (SharedMessages*)block;
+            shared->refCount = 0;
 
-            if ((err = MessageTrans::xopenFile(*shared, kMessagesName)) != nullptr) {
+            if ((err = MessageTrans::xopenFile(*shared,
+                    "Resources:$.Resources.PDrivers.Messages")) != nullptr)
+            {
                 rma_free(shared);
                 return err;
             }
-        }
 
-        ws.sharedMessages = shared;
+            m_shared = shared;
+        }
     }
 
-    shared->refCount++;
+    m_shared->refCount++;
+
     return nullptr;
 }
 
-void CloseMessages(CoreWS& ws)
+void MsgCode::close()
 {
-    SharedMessages* shared = ws.sharedMessages;
-    if (!shared || shared->refCount == 0u)
+    if (!m_shared || m_shared->refCount == 0)
         return;
 
-    shared->refCount--;
-    if (shared->refCount != 0u)
+    m_shared->refCount--;
+    if (m_shared->refCount != 0)
         return;
 
-    MessageTrans::xcloseFile(*shared);
-    rma_free(shared);
-    ws.sharedMessages = nullptr;
+    MessageTrans::xcloseFile(*m_shared);
+    rma_free(m_shared);
+    m_shared = nullptr;
 }
 
-_kernel_oserror* LookupError(CoreWS& ws, const ErrorView& error,
+MyError MsgCode::lookupError(const OS::ErrorView& token,
                              const char* param0, const char* param1,
                              const char* param2, const char* param3)
 {
-    _kernel_oserror* err = OpenMessages(ws);
+    MyError err = open();
     if (err)
         return err;
 
-    Error& translated = MessageTrans::xerrorLookup(error,
-                                                   *ws.sharedMessages,
-                                                   ws.error_buffer,
-                                                   param0, param1,
-                                                   param2, param3);
+    // `translated` could be a pointer to our workspaces's error buffer,
+    // or the passed in 'error' if the lookup failed. Or, potentially,
+    // a MessageTrans buffer if there're no shared messages.
+    MyError translated = MessageTrans::xerrorLookup(token,
+                                                    *m_shared,
+                                                    buffer,
+                                                    param0, param1,
+                                                    param2, param3);
 
-    CloseMessages(ws);
-    return &translated;
+    close();
+
+    return translated;
 }
 
-_kernel_oserror* LookupSingle(CoreWS& ws, const ErrorView& token)
+MyError MsgCode::lookupSingle(const OS::ErrorView& token)
 {
-    return LookupError(ws, token, nullptr, nullptr, nullptr, nullptr);
+    return lookupError(token, nullptr, nullptr, nullptr, nullptr);
 }
 
-_kernel_oserror* LookupToken(CoreWS& ws, const char* token,
+MyError MsgCode::lookupToken(const char* token,
                              const char*& result, uint32_t& resultLen)
 {
-    _kernel_oserror* err = OpenMessages(ws);
+    MyError err = open();
     if (err)
         return err;
 
-    err = MessageTrans::xlookup(*ws.sharedMessages, token, result, resultLen);
-    CloseMessages(ws);
+    err = MessageTrans::xlookup(*m_shared, token, result, resultLen);
+
+    close();
 
     return err;
 }
 
-void ServiceMessages(CoreWS& ws, uint32_t *r1, uint32_t *r3)
+MyError MsgCode::lookup(const char* token,
+                        char* buffer, uint32_t bufferLen,
+                        const char* param0, const char* param1,
+                        const char* param2, const char* param3)
 {
-    if (r3)
-        *r3 = (uint32_t)(uintptr_t)ws.sharedMessages;
+    return MessageTrans::xlookup(*m_shared, token, buffer, bufferLen,
+                                 param0, param1, param2, param3);
+}
 
-    if (r1 && ws.sharedMessages)
-        *r1 = Service_Serviced;
+void MsgCode::serviceMessages(_kernel_swi_regs* r)
+{
+    r->r[3] = (int32_t)m_shared;
+
+    if (m_shared == nullptr)
+        r->r[1] = Service_Serviced;
 }

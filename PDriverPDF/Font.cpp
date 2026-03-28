@@ -22,30 +22,30 @@
 #define PDF_FONT_STUB 1
 
 /* Transitional overloads while migrating backend entry points to workspace-last. */
-_kernel_oserror *font_restorecolours(int32_t handle, CoreWS& ws);
+MyError font_restorecolours(int32_t handle, CoreWS& ws);
 
 
 #if BeingDeveloped
 static const char forcekerns_name[] = "PDriver$PSForceKerning";
 #endif
 
-static _kernel_oserror *font_output_realspace(int32_t numerator,
+static MyError font_output_realspace(int32_t numerator,
                                              int32_t denominator,
                                             PDriverWS& psWS)
 {
-    _kernel_oserror *err = output_real(numerator, denominator, psWS);
+    MyError err = output_real(numerator, denominator, psWS);
     if (err) {
         return err;
     }
     return output_character(' ', psWS);
 }
 
-static _kernel_oserror *font_output_text_matrix(const Draw::Matrix& matrix,
+static MyError font_output_text_matrix(const Draw::Matrix& matrix,
                                                int32_t tx,
                                                int32_t ty,
                                             PDriverWS& psWS)
 {
-    _kernel_oserror *err = font_output_realspace(matrix.a.raw(), 65536, psWS);
+    MyError err = font_output_realspace(matrix.a.raw(), 65536, psWS);
     if (err) {
         return err;
     }
@@ -90,7 +90,7 @@ static const char *font_makepsfont_resolve_name(const char *name,
         flags |= (1u << 3);
     }
 
-    _kernel_oserror *err = XMakePSFont_MakeFont(MakePSFont::OutputHandle_NameOnly,
+    MyError err = XMakePSFont_MakeFont(MakePSFont::OutputHandle_NameOnly,
                                                name,
                                                buffer,
                                                &buffer_size,
@@ -101,11 +101,11 @@ static const char *font_makepsfont_resolve_name(const char *name,
     return buffer;
 }
 
-static _kernel_oserror *font_output_identity_text_matrix(int32_t tx,
+static MyError font_output_identity_text_matrix(int32_t tx,
                                                         int32_t ty,
                                                     PDriverWS& psWS)
 {
-    _kernel_oserror *err = output_immstring("1 0 0 1 ", psWS);
+    MyError err = output_immstring("1 0 0 1 ", psWS);
     if (err) {
         return err;
     }
@@ -120,10 +120,10 @@ static _kernel_oserror *font_output_identity_text_matrix(int32_t tx,
     return output_immstring("Tm\n", psWS);
 }
 
-static _kernel_oserror *font_output_pdf_charliteral(uint8_t ch,
+static MyError font_output_pdf_charliteral(uint8_t ch,
                                                    PDriverWS& psWS)
 {
-    _kernel_oserror *err = output_character('(', psWS);
+    MyError err = output_character('(', psWS);
     if (err) {
         return err;
     }
@@ -192,26 +192,26 @@ static uint32_t font_codeunit_bytes(uint32_t flags) {
     return 1u;
 }
 
-static _kernel_oserror *font_output_glyph_tj(const uint8_t *glyph,
+static MyError font_output_glyph_tj(const uint8_t *glyph,
                                             uint32_t glyph_len,
                                         PDriverWS& psWS)
 {
     if (glyph_len == 1u) {
-        _kernel_oserror *err = font_output_pdf_charliteral(glyph[0], psWS);
+        MyError err = font_output_pdf_charliteral(glyph[0], psWS);
         if (err) {
             return err;
         }
         return output_immstring(" Tj\n", psWS);
     }
 
-    _kernel_oserror *err = output_PSstring(glyph, glyph_len, psWS);
+    MyError err = output_PSstring(glyph, glyph_len, psWS);
     if (err) {
         return err;
     }
     return output_immstring("Tj\n", psWS);
 }
 
-static _kernel_oserror *font_make_reversed_units(const uint8_t *chunk,
+static MyError font_make_reversed_units(const uint8_t *chunk,
                                                 uint32_t length,
                                                 uint32_t unit_bytes,
                                                 uint8_t **reversed_out) {
@@ -221,7 +221,7 @@ static _kernel_oserror *font_make_reversed_units(const uint8_t *chunk,
     }
 
     void *block;
-    _kernel_oserror *err = rma_claim(length, block);
+    MyError err = rma_claim(length, block);
     if (err) {
         return err;
     }
@@ -237,7 +237,7 @@ static _kernel_oserror *font_make_reversed_units(const uint8_t *chunk,
     return nullptr;
 }
 
-static _kernel_oserror *font_scanstring_prefix(uint32_t font_handle,
+static MyError font_scanstring_prefix(uint32_t font_handle,
                                               const uint8_t *text,
                                               uint32_t length,
                                               uint32_t flags,
@@ -266,7 +266,7 @@ static _kernel_oserror *font_scanstring_prefix(uint32_t font_handle,
 
     int32_t scan_x = BigNum;
     int32_t scan_y = BigNum;
-    _kernel_oserror *err = XFont_ScanString((int32_t)font_handle, text, scan_flags,
+    MyError err = XFont_ScanString((int32_t)font_handle, text, scan_flags,
                                            &scan_x, &scan_y, coord_block,
                                            length, nullptr);
     if (err) {
@@ -278,7 +278,7 @@ static _kernel_oserror *font_scanstring_prefix(uint32_t font_handle,
     return nullptr;
 }
 
-static _kernel_oserror *font_draw_underline(uint32_t flags,
+static MyError font_draw_underline(uint32_t flags,
                                            int32_t start_x,
                                            int32_t start_y,
                                            int32_t end_x,
@@ -321,7 +321,7 @@ static _kernel_oserror *font_draw_underline(uint32_t flags,
         return nullptr;
     }
 
-    _kernel_oserror *err = output_save(jobWS, psWS);
+    MyError err = output_save(jobWS, psWS);
     if (err) {
         return err;
     }
@@ -390,7 +390,7 @@ static uint32_t font_getbgrgb(const CoreJobWS *core_job_ws,
 }
 
 /* Subroutine to print a chunk of rubout box. */
-static _kernel_oserror *font_dorubout(uint32_t bbGGRR00,
+static MyError font_dorubout(uint32_t bbGGRR00,
                                     int32_t left,
                                     int32_t right,
                                 CoreWS& ws)
@@ -418,7 +418,7 @@ static _kernel_oserror *font_dorubout(uint32_t bbGGRR00,
         return nullptr;
     }
 
-    _kernel_oserror *err = colour_setrealrgb(bbGGRR00, ws);
+    MyError err = colour_setrealrgb(bbGGRR00, ws);
     if (err) {
         return err;
     }
@@ -487,7 +487,7 @@ static void invalidate_fontstack(FontHandle font,
 }
 
 /* Printer specific code for SWI PDriver_DeclareFont. */
-_kernel_oserror *font_declare(const char *name,
+MyError font_declare(const char *name,
                              uint32_t flags,
                              CoreWS& ws)
 {
@@ -507,7 +507,7 @@ _kernel_oserror *font_declare(const char *name,
 
     size_t size = count + 8;
     void *block = nullptr;
-    _kernel_oserror *err = rma_claim(size, block);
+    MyError err = rma_claim(size, block);
     if (err) {
         return err;
     }
@@ -538,7 +538,7 @@ _kernel_oserror *font_declare(const char *name,
 
 #if BeingDeveloped
     int32_t len = -1;
-    _kernel_oserror *dev_err = OS::readVarVal(forcekerns_name, nullptr, &len, 0);
+    MyError dev_err = OS::readVarVal(forcekerns_name, nullptr, &len, 0);
     if (!dev_err && len != 0) {
         flags |= 2u;
     }
@@ -549,7 +549,7 @@ _kernel_oserror *font_declare(const char *name,
             jobWS.declaredfonts.init();
         }
 #if PSDebugFont
-        _kernel_oserror *err = output_immstring("% End of declared fonts\n", psWS);
+        MyError err = output_immstring("% End of declared fonts\n", psWS);
         if (err) {
             return err;
         }
@@ -565,7 +565,7 @@ _kernel_oserror *font_declare(const char *name,
 
     size_t size = count + 8;
     void *block;
-    _kernel_oserror *err = rma_claim(size, block);
+    MyError err = rma_claim(size, block);
     if (err) {
         return err;
     }
@@ -612,7 +612,7 @@ _kernel_oserror *font_declare(const char *name,
 }
 
 /* Invalidate any references to the font handle in the font stack. */
-_kernel_oserror *font_losefont(FontHandle font,
+MyError font_losefont(FontHandle font,
                                CoreWS& ws)
 {
     PDriverWS& psWS = (PDriverWS&)ws;
@@ -655,7 +655,7 @@ void font_fontslost(CoreWS& ws)
 }
 
 /* The string initialisation routine. */
-_kernel_oserror *font_stringstart(uint32_t *max_chars_minus1,
+MyError font_stringstart(uint32_t *max_chars_minus1,
                                  uint32_t *passes,
                                 CoreWS& ws)
 {
@@ -686,7 +686,7 @@ _kernel_oserror *font_stringstart(uint32_t *max_chars_minus1,
     CoreJobWS *core_job_ws = ws.currentws;
     JobWS& jobWS = (JobWS&)*ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
-    _kernel_oserror *err = nullptr;
+    MyError err = nullptr;
 #if PSDebugFont
     err = output_immstring("% font_stringstart\n", psWS);
     if (err) {
@@ -736,7 +736,7 @@ _kernel_oserror *font_stringstart(uint32_t *max_chars_minus1,
 }
 
 /* The string finalisation routine. */
-_kernel_oserror *font_stringend(CoreWS& ws)
+MyError font_stringend(CoreWS& ws)
 {
 #if PDF_FONT_STUB
     (void)ws;
@@ -747,7 +747,7 @@ _kernel_oserror *font_stringend(CoreWS& ws)
     PDriverWS& psWS = *(PDriverWS *)&ws;
 #if PSCoordSpeedUps
 #if PSDebugFont
-    _kernel_oserror *err = output_immstring("% font_stringend\n", psWS);
+    MyError err = output_immstring("% font_stringend\n", psWS);
     if (err) {
         return err;
     }
@@ -756,7 +756,7 @@ _kernel_oserror *font_stringend(CoreWS& ws)
     return nullptr;
 #else
 #if PSDebugFont
-    _kernel_oserror *err = output_immstring("% font_stringend\n", psWS);
+    MyError err = output_immstring("% font_stringend\n", psWS);
     if (err) {
         return err;
     }
@@ -767,7 +767,7 @@ _kernel_oserror *font_stringend(CoreWS& ws)
 }
 
 /* The pass initialisation routine. */
-_kernel_oserror *font_passstart(uint32_t pass,
+MyError font_passstart(uint32_t pass,
                                CoreWS& ws)
 {
     const FontPaintState& fontPaint = ws.fontPaint();
@@ -784,7 +784,7 @@ _kernel_oserror *font_passstart(uint32_t pass,
     }
 #endif
 
-    _kernel_oserror *err = font_restorecolours(handle, ws);
+    MyError err = font_restorecolours(handle, ws);
     if (err) {
         return err;
     }
@@ -801,7 +801,7 @@ _kernel_oserror *font_passstart(uint32_t pass,
     CoreJobWS *core_job_ws = ws.currentws;
     JobWS& jobWS = (JobWS&)*ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
-    _kernel_oserror *err = nullptr;
+    MyError err = nullptr;
 #if PSDebugFont
     err = output_immstring("% font_passstart\n", psWS);
     if (err) {
@@ -833,7 +833,7 @@ _kernel_oserror *font_passstart(uint32_t pass,
 }
 
 /* The pass finalisation routine. */
-_kernel_oserror *font_passend(uint32_t pass,
+MyError font_passend(uint32_t pass,
                              CoreWS& ws)
 {
     const FontPaintState& fontPaint = ws.fontPaint();
@@ -859,7 +859,7 @@ _kernel_oserror *font_passend(uint32_t pass,
     }
 
 #if PSDebugFont
-    _kernel_oserror *err = output_immstring("% font_passend\n", psWS);
+    MyError err = output_immstring("% font_passend\n", psWS);
     if (err) {
         return err;
     }
@@ -875,7 +875,7 @@ _kernel_oserror *font_passend(uint32_t pass,
 }
 
 /* Printer specific code to handle the painting of a string chunk. */
-_kernel_oserror *font_paintchunk(const uint8_t *chunk,
+MyError font_paintchunk(const uint8_t *chunk,
                                 int32_t x,
                                 int32_t y,
                                 uint32_t length,
@@ -887,7 +887,7 @@ _kernel_oserror *font_paintchunk(const uint8_t *chunk,
     CoreJobWS *core_job_ws = ws.currentws;
     JobWS& jobWS = (JobWS&)*ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
-    _kernel_oserror *err = nullptr;
+    MyError err = nullptr;
 
     if (length == 0) {
         return nullptr;
@@ -1132,7 +1132,7 @@ font_stub_cleanup:
     CoreJobWS *core_job_ws = ws.currentws;
     JobWS& jobWS = (JobWS&)*ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
-    _kernel_oserror *err = nullptr;
+    MyError err = nullptr;
 #if PSDebugFont
     err = output_immstring("% font_paintchunk\n", psWS);
     if (err) {
@@ -1507,7 +1507,7 @@ font_stub_cleanup:
 }
 
 /* The string colour setting routines. */
-_kernel_oserror *font_bg(uint32_t gcol,
+MyError font_bg(uint32_t gcol,
                         CoreWS& ws)
 {
 #if PDF_FONT_STUB
@@ -1520,7 +1520,7 @@ _kernel_oserror *font_bg(uint32_t gcol,
     JobWS& jobWS = (JobWS&)*ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
 #if PSDebugFont
-    _kernel_oserror *err = output_immstring("% font_bg\n", psWS);
+    MyError err = output_immstring("% font_bg\n", psWS);
     if (err) {
         return err;
     }
@@ -1533,7 +1533,7 @@ _kernel_oserror *font_bg(uint32_t gcol,
 #endif
 }
 
-_kernel_oserror *font_fg(uint32_t gcol,
+MyError font_fg(uint32_t gcol,
                         CoreWS& ws)
 {
 #if PDF_FONT_STUB
@@ -1546,7 +1546,7 @@ _kernel_oserror *font_fg(uint32_t gcol,
     JobWS& jobWS = (JobWS&)*ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
 #if PSDebugFont
-    _kernel_oserror *err = output_immstring("%! font_fg\n", psWS);
+    MyError err = output_immstring("%! font_fg\n", psWS);
     if (err) {
         return err;
     }
@@ -1559,7 +1559,7 @@ _kernel_oserror *font_fg(uint32_t gcol,
 #endif
 }
 
-_kernel_oserror *font_absbg(uint32_t bbGGRR00,
+MyError font_absbg(uint32_t bbGGRR00,
                            CoreWS& ws)
 {
 #if PDF_FONT_STUB
@@ -1572,7 +1572,7 @@ _kernel_oserror *font_absbg(uint32_t bbGGRR00,
     JobWS& jobWS = (JobWS&)*ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
 #if PSDebugFont
-    _kernel_oserror *err = output_immstring("% font_absbg\n", psWS);
+    MyError err = output_immstring("% font_absbg\n", psWS);
     if (err) {
         return err;
     }
@@ -1585,7 +1585,7 @@ _kernel_oserror *font_absbg(uint32_t bbGGRR00,
 #endif
 }
 
-_kernel_oserror *font_absfg(uint32_t bbGGRR00,
+MyError font_absfg(uint32_t bbGGRR00,
                            CoreWS& ws)
 {
 #if PDF_FONT_STUB
@@ -1598,7 +1598,7 @@ _kernel_oserror *font_absfg(uint32_t bbGGRR00,
     JobWS& jobWS = (JobWS&)*ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
 #if PSDebugFont
-    _kernel_oserror *err = output_immstring("% font_absfg\n", psWS);
+    MyError err = output_immstring("% font_absfg\n", psWS);
     if (err) {
         return err;
     }
@@ -1611,7 +1611,7 @@ _kernel_oserror *font_absfg(uint32_t bbGGRR00,
 #endif
 }
 
-_kernel_oserror *font_coloffset(int32_t offset,
+MyError font_coloffset(int32_t offset,
                                CoreWS& ws)
 {
 #if PDF_FONT_STUB
@@ -1624,7 +1624,7 @@ _kernel_oserror *font_coloffset(int32_t offset,
     JobWS& jobWS = (JobWS&)*ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
 #if PSDebugFont
-    _kernel_oserror *err = output_immstring("% font_coloffset\n", psWS);
+    MyError err = output_immstring("% font_coloffset\n", psWS);
     if (err) {
         return err;
     }
@@ -1637,7 +1637,7 @@ _kernel_oserror *font_coloffset(int32_t offset,
 #endif
 }
 
-_kernel_oserror *font_savecolours(CoreWS& ws)
+MyError font_savecolours(CoreWS& ws)
 {
 #if PDF_FONT_STUB
     CoreJobWS *core_job_ws = ws.currentws;
@@ -1649,7 +1649,7 @@ _kernel_oserror *font_savecolours(CoreWS& ws)
     JobWS& jobWS = (JobWS&)*ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
 #if PSDebugFont
-    _kernel_oserror *err = output_immstring("% font_savecolours\n", psWS);
+    MyError err = output_immstring("% font_savecolours\n", psWS);
     if (err) {
         return err;
     }
@@ -1662,7 +1662,7 @@ _kernel_oserror *font_savecolours(CoreWS& ws)
 #endif
 }
 
-_kernel_oserror *font_restorecolours(int32_t handle,
+MyError font_restorecolours(int32_t handle,
                                     CoreWS& ws)
 {
 #if PDF_FONT_STUB

@@ -74,9 +74,9 @@ int32_t Vdu5State::verticalCharOrigin(const IntRect& graphicsWindow,
     return graphicsWindow.y0 - pixel + m_charSize.y.raw();
 }
 
-_kernel_oserror *initvdu5info(CoreWS& ws)
+MyError initvdu5info(CoreWS& ws)
 {
-    _kernel_oserror *err = vdu5_flush(ws);
+    MyError err = vdu5_flush(ws);
     if (err) {
         return err;
     }

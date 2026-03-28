@@ -23,7 +23,7 @@
 
 static const int32_t kUnitScale[4] = {1, 1, 1, 1};
 
-static _kernel_oserror* jpegInfoDimensions(const uint8_t* jpeg,
+static MyError jpegInfoDimensions(const uint8_t* jpeg,
                                            uint32_t length,
                                            uint32_t* widthOut,
                                            uint32_t* heightOut,
@@ -33,7 +33,7 @@ static _kernel_oserror* jpegInfoDimensions(const uint8_t* jpeg,
     uint32_t width = 0;
     uint32_t height = 0;
     uint32_t workspace = 0;
-    _kernel_oserror* err = _swix(JPEG_Info,
+    MyError err = _swix(JPEG_Info,
                                  _INR(0, 2) | _OUT(2) | _OUT(3) | _OUT(6),
                                  reason,
                                  jpeg,
@@ -139,7 +139,7 @@ static bool jpegNeedsColourTrans(const JobWS& jobWS)
     return jobWS.config().stripType() <= 2;
 }
 
-_kernel_oserror* jpeg_ctrans_handle(void* outTableDescriptor,
+MyError jpeg_ctrans_handle(void* outTableDescriptor,
                                     CoreWS& ws)
 {
     JobWS& jobWS(toJobWS(*ws.currentws));
@@ -154,7 +154,7 @@ _kernel_oserror* jpeg_ctrans_handle(void* outTableDescriptor,
 
     if (jobWS.colourTrans32K.entries() == nullptr) {
         void* table = nullptr;
-        _kernel_oserror* err = rma_claim(32u * 1024u, table);
+        MyError err = rma_claim(32u * 1024u, table);
         if (err != nullptr)
             return err;
 
@@ -194,7 +194,7 @@ _kernel_oserror* jpeg_ctrans_handle(void* outTableDescriptor,
     return nullptr;
 }
 
-_kernel_oserror* jpeg_plotscaled(const uint8_t* jpeg,
+MyError jpeg_plotscaled(const uint8_t* jpeg,
                                  int32_t x,
                                  int32_t y,
                                  const int32_t* scale,
@@ -207,7 +207,7 @@ _kernel_oserror* jpeg_plotscaled(const uint8_t* jpeg,
     uint32_t width = 0;
     uint32_t height = 0;
     uint32_t workspace = 0;
-    _kernel_oserror* err = jpegInfoDimensions(jpeg, length, &width, &height,
+    MyError err = jpegInfoDimensions(jpeg, length, &width, &height,
                                               &workspace);
     if (err != nullptr)
         return err;
@@ -249,7 +249,7 @@ _kernel_oserror* jpeg_plotscaled(const uint8_t* jpeg,
     return err;
 }
 
-_kernel_oserror* jpeg_plottransformed(const uint8_t* jpeg,
+MyError jpeg_plottransformed(const uint8_t* jpeg,
                                       uint32_t flags,
                                       const int32_t* matrixOrCoords,
                                       uint32_t length,
@@ -259,7 +259,7 @@ _kernel_oserror* jpeg_plottransformed(const uint8_t* jpeg,
     uint32_t width = 0;
     uint32_t height = 0;
     uint32_t workspace = 0;
-    _kernel_oserror* err = jpegInfoDimensions(jpeg, length, &width, &height,
+    MyError err = jpegInfoDimensions(jpeg, length, &width, &height,
                                               &workspace);
     if (err != nullptr)
         return err;

@@ -9,7 +9,7 @@
 
 static const uint8_t set_text_width_string[] = {4, 23, 17, 7, 6};
 
-_kernel_oserror *vdu5_char(uint8_t ch,
+MyError vdu5_char(uint8_t ch,
                            int32_t x,
                            int32_t y,
                            CoreWS& ws)
@@ -23,7 +23,7 @@ _kernel_oserror *vdu5_char(uint8_t ch,
     uint8_t saved = ws.passthrough;
     ws.passthrough = (uint8_t)(saved | passthrough_spr);
 
-    _kernel_oserror *err = vdu_counted_string(ws, set_text_width_string);
+    MyError err = vdu_counted_string(ws, set_text_width_string);
     if (err) {
         ws.passthrough = saved;
         return err;
@@ -81,11 +81,11 @@ _kernel_oserror *vdu5_char(uint8_t ch,
     return err;
 }
 
-_kernel_oserror *vdu5_delete(int32_t x,
+MyError vdu5_delete(int32_t x,
                              int32_t y,
                              CoreWS& ws)
 {
-    _kernel_oserror *err = vdu5_char((uint8_t)' ', x, y, ws);
+    MyError err = vdu5_char((uint8_t)' ', x, y, ws);
     if (err) {
         return err;
     }
@@ -97,7 +97,7 @@ _kernel_oserror *vdu5_delete(int32_t x,
     return err;
 }
 
-_kernel_oserror *vdu5_flush(CoreWS& ws)
+MyError vdu5_flush(CoreWS& ws)
 {
     (void)ws;
     return nullptr;

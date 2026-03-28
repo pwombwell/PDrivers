@@ -6,20 +6,20 @@
 class CoreWS;
 
 /* Make an error persistent, normally adding a suffix. */
-_kernel_oserror* makepersistenterror(CoreWS& ws,
-                                    _kernel_oserror* err);
+MyError makepersistenterror(CoreWS& ws,
+                                    MyError err);
 
 /* Make an error persistent without adding a suffix. */
-_kernel_oserror* makepersistentnosuffix(CoreWS& ws,
-                                       _kernel_oserror* err);
+MyError makepersistentnosuffix(CoreWS& ws,
+                                       MyError err);
 
 /* Return the pending persistent error (if any). */
-_kernel_oserror* checkpersistenterror(CoreWS& ws);
+MyError checkpersistenterror(CoreWS& ws);
 
 /* Enable escape handling and passthrough of OS_WriteC. */
-_kernel_oserror* enableescapes(CoreWS& ws);
+MyError enableescapes(CoreWS& ws);
 
 /* Disable escapes and report any pending escape condition. */
-_kernel_oserror* disableandcheckescapes(CoreWS& ws);
+MyError disableandcheckescapes(CoreWS& ws);
 
 #endif

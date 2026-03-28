@@ -11,7 +11,7 @@ typedef struct JobWS JobWS;
 struct ColourTransBlock;
 
 /* Sprite handling routines for the PDF printer driver. */
-_kernel_oserror *sprite_commonoutput(const Sprite::Selector& spriteIn,
+MyError sprite_commonoutput(const Sprite::Selector& spriteIn,
                                      const Sprite::Info& spriteInfo,
                                      const Size& clip,
                                      const ColourTrans::Block* table,
@@ -20,7 +20,7 @@ _kernel_oserror *sprite_commonoutput(const Sprite::Selector& spriteIn,
                                      uint32_t log2bpc,
                                      CoreWS& ws);
 
-_kernel_oserror *sprite_mask_commonoutput(const Sprite::Selector& spriteIn,
+MyError sprite_mask_commonoutput(const Sprite::Selector& spriteIn,
                                                  const Sprite::Info& spriteInfo,
                                                  const Size& clip,
                                                  CoreWS& ws);

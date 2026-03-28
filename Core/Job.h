@@ -9,20 +9,30 @@
 #include "Vdu5State.h"
 #include "WrchState.h"
 
-#include "RLib/Sprite.h"
+#include "RLib/OS/Sprite.h"
 
 class JobWS;
 
-// Print job global workspace.
+// Print job. Probably rename JobCore?
 class CoreJobWS {
 public:
-    JobWS& jobWS(); // Return subclass.
+    JobWS& jobWS(); // Cast to subclass.
 
-    // errorbuffer / textbuffer overlaid.
-    union {
-        _kernel_oserror error;
-        char textbuffer[textbufferlen];
-    } errorbuffer;
+    // Subroutine to make a persistent error, normally adding a suffix.
+    MyError makePersistentError(MyError srcError);
+
+    // Subroutine to make a persistent error, not adding a suffix.
+    MyError makePersistentNoSuffix(MyError srcError);
+
+    // Subroutine to return a persistent error, if it exists.
+    MyError getPersistentError() const;
+
+
+
+public:
+    // Original ARM had union of textbuffer and errorbuffer, but
+    // errorbuffer hasn't been used since pre-Medusa.
+    char textbuffer[textbufferlen];
 
     // In the original ARM implementation, r11 actually points here, so
     // 'errorbuffer' is a -ve offset. Increases reach, I suppose.
@@ -71,7 +81,6 @@ public:
     WrchState m_wrch;
 
     uint8_t disabled;
-    bool persistenterror;
     uint8_t illustrationjob;
 
 #if DoFontSpriteVdu
@@ -81,12 +90,6 @@ public:
     uint8_t fontplotseqlen;
     uint8_t cursorcontrol;
     uint8_t dottedlength;
-
-#if DoFontSpriteVdu
-    uint8_t _pad_flags;
-#else
-    uint8_t _pad_flags[2];
-#endif
 
     uint32_t currentsprite[3];
 
@@ -105,6 +108,9 @@ public:
 
     WrchState& wrch() { return m_wrch; }
     const WrchState& wrch() const { return m_wrch; }
+
+private:
+    bool m_persistentError; // `persistenterror`
 };
 
 // Include from the implementation's directory.

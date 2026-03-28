@@ -3,7 +3,7 @@
 
 #include "CtrlString.h"
 
-#include "RLib/List.h"
+#include "RLibX/Utils/List.h"
 
 class CoreWS;
 
@@ -47,12 +47,12 @@ private:
  */
 class FontBlock {
 public:
-    static _kernel_oserror* create(CtrlString riscos,
+    static MyError create(CtrlString riscos,
                                    CtrlString alien,
                                    FontBlockResourceFlags flags,
                                    FontBlock*& newBlock);
 
-    _kernel_oserror* copy(FontBlock*& newBlock) const;
+    MyError copy(FontBlock*& newBlock) const;
 
     const char* riscos() const { return (const char *)this + sizeof(*this); }
     const char* alien() const { return m_alienName; }
@@ -91,11 +91,11 @@ struct FontBlockEnumeration {
     uint32_t                    handle;
 };
 
-class FontBlockList : public List<FontBlock>
+class FontBlockList : public Utils::List<FontBlock>
 {
 public:
     FontBlock* findByRiscosName(CtrlString riscosName) const;
-    _kernel_oserror* addFont(CoreWS& ws, const FontBlockAddRequest& request);
+    MyError addFont(CoreWS& ws, const FontBlockAddRequest& request);
     void enumerate(FontBlockEnumeration& enumeration) const;
 };
 

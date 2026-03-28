@@ -6,7 +6,6 @@
 #include "PDriverPDF/Records.h"
 
 class PDriverWS;
-struct _kernel_oserror;
 
 namespace PDF {
 
@@ -46,7 +45,7 @@ public:
     void freeDynamicStorage();
     ObjectId newObject();
 
-    _kernel_oserror* ensureOffsetCapacity(ObjectId objectId);
+    MyError ensureOffsetCapacity(ObjectId objectId);
 
     uint32_t fileOffset() const { return m_fileOffset; }
     void noteOutputByte() { m_fileOffset += 1; }
@@ -122,7 +121,7 @@ public:
     void freeDynamicStorage();
     void freeResourceStorage();
     void noteOutputByte();
-    _kernel_oserror* createNewPage();
+    MyError createNewPage();
 
     ObjectTable& objectTable() { return m_objectTable; }
     const ObjectTable& objectTable() const { return m_objectTable; }
@@ -141,20 +140,20 @@ public:
     ImageRecord* firstImage() const { return m_resources.firstImage(); }
     FontRecord* firstFont() const { return m_resources.firstFont(); }
 
-    _kernel_oserror* registerImage(const uint8_t* jpeg,
+    MyError registerImage(const uint8_t* jpeg,
                                    uint32_t length,
                                    uint32_t width,
                                    uint32_t height,
                                    ImageColourSpace colourSpace,
                                    PDriverWS& pdfWS,
                                    ImageRecord*& imageRecord);
-    _kernel_oserror* registerFont(const char* fontName,
+    MyError registerFont(const char* fontName,
                                   FontEncoding encoding,
                                   PDriverWS& pdfWS,
                                   FontRecord*& fontRecord);
 
 private:
-    _kernel_oserror* ensurePageRefCapacity();
+    MyError ensurePageRefCapacity();
     ObjectId newObject() { return m_objectTable.newObject(); }
 
     ObjectTable       m_objectTable;

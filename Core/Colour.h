@@ -14,7 +14,7 @@ uint32_t gcol_lookup(uint32_t gcol_tint, const CoreJobWS& jobWS);
 uint32_t pixval_lookup(uint32_t pixval, const CoreJobWS& jobWS);
 
 /* Read the current VDU variables into the job workspace. */
-_kernel_oserror* readcurvduvariables(CoreJobWS& jobWS);
+MyError readcurvduvariables(CoreJobWS& jobWS);
 
 /* Determine the foreground or background colour.
  * Returns nonzero if colour lookup succeeded and rgb_out is valid.

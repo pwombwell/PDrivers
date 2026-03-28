@@ -1,0 +1,59 @@
+#pragma once
+
+#include "RLib/Base/Fixed.h"
+#include "RLib/Base/NumericLimits.h"
+
+#include <stdint.h>
+
+namespace riscos {
+namespace Geometry {
+
+// Rectangle class.
+//
+// Requires Base::NumericLimits<T> to be specialised.
+template<typename T>
+struct Rect {
+    T x0, y0, x1, y1;
+
+    T width() const { return x1 - x0; }
+    T height() const { return y1 - y0; }
+
+    void setEmpty() {
+        x0 = y0 = Base::numericMax((T*)0);
+        x1 = y1 = Base::numericLowest((T*)0);
+    }
+
+    bool isEmpty() const { return x1 <= x0 || y1 <= y0; }
+
+    void set(int32_t left, int32_t bottom, int32_t right, int32_t top) {
+        x0 = left;
+        y0 = bottom;
+        x1 = right;
+        y1 = top;
+    }
+
+    void offsetBy(int32_t dx, int32_t dy) {
+        x0 += dx;
+        y0 += dy;
+        x1 += dx;
+        y1 += dy;
+    }
+
+    void clipWith(const Rect& rect) {
+        if (x0 < rect.x0) x0 = rect.x0;
+        if (y0 < rect.y0) y0 = rect.y0;
+        if (x1 > rect.x1) x1 = rect.x1;
+        if (y1 > rect.y1) y1 = rect.y1;
+    }
+        
+    void unionWith(const Rect& rect) {
+        if (x0 > rect.x0) x0 = rect.x0;
+        if (y0 > rect.y0) y0 = rect.y0;
+        if (x1 < rect.x1) x1 = rect.x1;
+        if (y1 < rect.y1) y1 = rect.y1;
+    }
+};
+
+typedef Rect<int32_t> IntRect;
+
+} } // namespace riscos::Geometry

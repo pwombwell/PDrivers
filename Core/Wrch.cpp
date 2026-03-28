@@ -29,7 +29,7 @@ typedef struct WrchContext {
     int32_t handle;
 } WrchContext;
 
-typedef _kernel_oserror *(*PlotFn)(int32_t x2, int32_t y2,
+typedef MyError (*PlotFn)(int32_t x2, int32_t y2,
                                   int32_t x1, int32_t y1,
                                   int32_t x0, int32_t y0,
                                   CoreWS& ws);
@@ -44,8 +44,8 @@ static int32_t wrch_horizontalcharorg(const CoreJobWS *core_job_ws,
 static int32_t wrch_verticalcharorg(const CoreJobWS *core_job_ws,
                                     uint8_t cursorcontrol);
 
-static _kernel_oserror *wrch_return(WrchContext *ctx, _kernel_oserror *err) {
-    _kernel_oserror *escape_err = disableandcheckescapes(ctx->ws);
+static MyError wrch_return(WrchContext *ctx, MyError err) {
+    MyError escape_err = disableandcheckescapes(ctx->ws);
     if (escape_err) {
         err = escape_err;
     }
@@ -111,13 +111,13 @@ static int32_t wrch_verticalcharorg(const CoreJobWS *core_job_ws,
                                                   cursorcontrol);
 }
 
-static _kernel_oserror *wrch_passdownchar(WrchContext *ctx, uint8_t ch) {
+static MyError wrch_passdownchar(WrchContext *ctx, uint8_t ch) {
     /* Pass directly to the remaining WrchV chain with passthrough set so our
      * interceptor declines the recursive call. */
     uint8_t old_passthrough = ctx->ws.passthrough;
     ctx->ws.passthrough |= (uint8_t)Passthrough_Wrch;
     uint32_t r0 = ch;
-    _kernel_oserror *err = XOS_CallAVector(WrchV,
+    MyError err = XOS_CallAVector(WrchV,
                                            &r0,
                                            nullptr,
                                            nullptr,
@@ -130,11 +130,11 @@ static _kernel_oserror *wrch_passdownchar(WrchContext *ctx, uint8_t ch) {
     return err;
 }
 
-static _kernel_oserror *wrch_passdownstring(WrchContext *ctx,
+static MyError wrch_passdownstring(WrchContext *ctx,
                                            const uint8_t *str,
                                            uint32_t length) {
     for (uint32_t i = 0; i < length; ++i) {
-        _kernel_oserror *err = wrch_passdownchar(ctx, str[i]);
+        MyError err = wrch_passdownchar(ctx, str[i]);
         if (err) {
             return err;
         }
@@ -142,15 +142,15 @@ static _kernel_oserror *wrch_passdownstring(WrchContext *ctx,
     return nullptr;
 }
 
-static _kernel_oserror *wrch_passcontrolseq(WrchContext *ctx, uint8_t initial);
-static _kernel_oserror *wrch_controlsequence(WrchContext *ctx, uint8_t initial);
+static MyError wrch_passcontrolseq(WrchContext *ctx, uint8_t initial);
+static MyError wrch_controlsequence(WrchContext *ctx, uint8_t initial);
 
-static _kernel_oserror *wrch_noprintercontrol(WrchContext *ctx) {
-    return LookupSingle(ctx->ws, ErrorBlock_PrintCantPrinterVDU);
+static MyError wrch_noprintercontrol(WrchContext *ctx) {
+    return ctx->ws.messages.lookupSingle(ErrorBlock_PrintCantPrinterVDU);
 }
 
-static _kernel_oserror *wrch_noVDU4chars(WrchContext *ctx) {
-    return LookupSingle(ctx->ws, ErrorBlock_PrintCantVDU4);
+static MyError wrch_noVDU4chars(WrchContext *ctx) {
+    return ctx>ws.messages.lookupSingle(ErrorBlock_PrintCantVDU4);
 }
 
 static void wrch_enable(CoreJobWS *core_job_ws)
@@ -195,12 +195,12 @@ static void wrch_lineback(CoreJobWS *core_job_ws)
                       -advance.y.raw());
 }
 
-static _kernel_oserror *wrch_clearbox(WrchContext *ctx) {
+static MyError wrch_clearbox(WrchContext *ctx) {
     uint32_t rgb = 0;
     if (!gcol_lookupbg(0u, &rgb, *ctx->core_job_ws)) {
         return nullptr;
     }
-    _kernel_oserror *err = colour_setrealrgb(rgb, ctx->ws);
+    MyError err = colour_setrealrgb(rgb, ctx->ws);
     if (err) {
         return err;
     }
@@ -234,21 +234,21 @@ static void wrch_setgcol(CoreJobWS *core_job_ws, uint8_t colour,
     gcol[3] = 0;
 }
 
-static _kernel_oserror *wrch_nomodechanges(WrchContext *ctx) {
-    return LookupSingle(ctx->ws, ErrorBlock_PrintCantModeChange);
+static MyError wrch_nomodechanges(WrchContext *ctx) {
+    return ctx->ws.messages.lookupSingle(ErrorBlock_PrintCantModeChange);
 }
 
-static _kernel_oserror *wrch_cannothandlevdu23(WrchContext *ctx) {
-    return LookupSingle(ctx->ws, ErrorBlock_PrintCantThisVDU23);
+static MyError wrch_cannothandlevdu23(WrchContext *ctx) {
+    return ctx->ws.messages.lookupSingle(ErrorBlock_PrintCantThisVDU23);
 }
 
-static _kernel_oserror *wrch_delete(WrchContext *ctx) {
+static MyError wrch_delete(WrchContext *ctx) {
     uint32_t rgb = 0;
     if (!gcol_lookupbg(0u, &rgb, *ctx->core_job_ws)) {
         return nullptr;
     }
 
-    _kernel_oserror *err = colour_setrealrgb(rgb, ctx->ws);
+    MyError err = colour_setrealrgb(rgb, ctx->ws);
     if (err) {
         return err;
     }
@@ -274,8 +274,8 @@ static _kernel_oserror *wrch_delete(WrchContext *ctx) {
     return vdu5_delete(x, y, ctx->ws);
 }
 
-static _kernel_oserror *wrch_passcontrolseq(WrchContext *ctx, uint8_t initial) {
-    _kernel_oserror *err = wrch_passdownchar(ctx, initial);
+static MyError wrch_passcontrolseq(WrchContext *ctx, uint8_t initial) {
+    MyError err = wrch_passdownchar(ctx, initial);
     if (err) {
         return err;
     }
@@ -296,15 +296,15 @@ static _kernel_oserror *wrch_passcontrolseq(WrchContext *ctx, uint8_t initial) {
     return err;
 }
 
-static _kernel_oserror *wrch_setdotpattern(WrchContext *ctx) {
+static MyError wrch_setdotpattern(WrchContext *ctx) {
     const uint8_t *queue_end = wrch_queue_end(ctx->core_job_ws);
     memcpy(ctx->core_job_ws->dottedpattern, queue_end - 8,
            sizeof(ctx->core_job_ws->dottedpattern));
     return nullptr;
 }
 
-static _kernel_oserror *wrch_setcursorcontrol(WrchContext *ctx) {
-    _kernel_oserror *err = vdu5_flush(ctx->ws);
+static MyError wrch_setcursorcontrol(WrchContext *ctx) {
+    MyError err = vdu5_flush(ctx->ws);
     if (err) {
         return err;
     }
@@ -320,20 +320,20 @@ static _kernel_oserror *wrch_setcursorcontrol(WrchContext *ctx) {
     return nullptr;
 }
 
-static _kernel_oserror *wrch_setfgtint(WrchContext *ctx) {
+static MyError wrch_setfgtint(WrchContext *ctx) {
     uint8_t *queue_end = wrch_queue_end(ctx->core_job_ws);
     ((uint8_t *)&ctx->core_job_ws->screenVars.fggcol)[0] = queue_end[-7];
     return nullptr;
 }
 
-static _kernel_oserror *wrch_setbgtint(WrchContext *ctx) {
+static MyError wrch_setbgtint(WrchContext *ctx) {
     uint8_t *queue_end = wrch_queue_end(ctx->core_job_ws);
     ((uint8_t *)&ctx->core_job_ws->screenVars.bggcol)[0] = queue_end[-7];
     return nullptr;
 }
 
-static _kernel_oserror *wrch_changecharsize(WrchContext *ctx) {
-    _kernel_oserror *err = vdu5_flush(ctx->ws);
+static MyError wrch_changecharsize(WrchContext *ctx) {
+    MyError err = vdu5_flush(ctx->ws);
     if (err) {
         return err;
     }
@@ -365,7 +365,7 @@ static _kernel_oserror *wrch_changecharsize(WrchContext *ctx) {
     return nullptr;
 }
 
-static _kernel_oserror *wrch_vdu23_17(WrchContext *ctx) {
+static MyError wrch_vdu23_17(WrchContext *ctx) {
     uint8_t *queue_end = wrch_queue_end(ctx->core_job_ws);
     uint8_t reason = queue_end[-8];
 
@@ -393,7 +393,7 @@ static _kernel_oserror *wrch_vdu23_17(WrchContext *ctx) {
 /* Font/sprite VDU 23 handlers are not yet fully ported. */
 #endif
 
-static _kernel_oserror *wrch_vdu23(WrchContext *ctx) {
+static MyError wrch_vdu23(WrchContext *ctx) {
     uint8_t *queue_end = wrch_queue_end(ctx->core_job_ws);
     uint8_t reason = queue_end[-9];
 
@@ -447,14 +447,14 @@ static _kernel_oserror *wrch_vdu23(WrchContext *ctx) {
     case 25:
     case 26:
     case 27:
-        return LookupSingle(ctx->ws, ErrorBlock_PrintCantFontSpriteVDU);
+        return ctx->ws.messages.lookupSingle(ErrorBlock_PrintCantFontSpriteVDU);
 #endif
     default:
         return wrch_cannothandlevdu23(ctx);
     }
 }
 
-static _kernel_oserror *wrch_setclipbox(WrchContext *ctx) {
+static MyError wrch_setclipbox(WrchContext *ctx) {
     uint32_t lower = wrch_queue_word(ctx->core_job_ws, 8);
     int32_t left = (int16_t)(lower & 0xFFFFu);
     int32_t bottom = (int16_t)(lower >> 16);
@@ -482,7 +482,7 @@ static _kernel_oserror *wrch_setclipbox(WrchContext *ctx) {
 }
 
 #if DoFontSpriteVdu
-static _kernel_oserror *wrch_plot_fontcall_dispatch(int32_t x2, int32_t y2,
+static MyError wrch_plot_fontcall_dispatch(int32_t x2, int32_t y2,
                                                    int32_t x1, int32_t y1,
                                                    int32_t x0, int32_t y0,
                                                    CoreWS& ws)
@@ -501,7 +501,7 @@ static _kernel_oserror *wrch_plot_fontcall_dispatch(int32_t x2, int32_t y2,
     return nullptr;
 }
 
-static _kernel_oserror *wrch_plot_spritecall_dispatch(int32_t x2, int32_t y2,
+static MyError wrch_plot_spritecall_dispatch(int32_t x2, int32_t y2,
                                                      int32_t x1, int32_t y1,
                                                      int32_t x0, int32_t y0,
                                                      CoreWS& ws)
@@ -525,7 +525,7 @@ static _kernel_oserror *wrch_plot_spritecall_dispatch(int32_t x2, int32_t y2,
     uint32_t r2 = core_job_ws->currentsprite[2];
 
     if (r0 == 0u) {
-        return LookupSingle(ws, ErrorBlock_PrintNoCurrentSprite);
+        return ws.messages.lookupSingle(ErrorBlock_PrintNoCurrentSprite);
     }
 
     if (action == 2u) {
@@ -549,9 +549,9 @@ static _kernel_oserror *wrch_plot_spritecall_dispatch(int32_t x2, int32_t y2,
 }
 #endif
 
-static _kernel_oserror *wrch_plot_dispatch_error(CoreWS& ws,
+static MyError wrch_plot_dispatch_error(CoreWS& ws,
                                                 const ErrorView& err_block) {
-    return LookupSingle(ws, err_block);
+    return ws.messages.lookupSingle(err_block);
 }
 
 #define ERRVIEW_PTR(e) ((const ErrorView *)&(e))
@@ -609,12 +609,12 @@ static const PlotDispatch wrch_plot_dispatch[] = {
     { nullptr, ERRVIEW_PTR(ErrorBlock_PrintCantUndefPlot) }  /* 31 */
 };
 
-static _kernel_oserror *wrch_plot(WrchContext *ctx) {
+static MyError wrch_plot(WrchContext *ctx) {
     uint8_t *queue_end = wrch_queue_end(ctx->core_job_ws);
     uint8_t plot_type = queue_end[-5];
     uint32_t rgb = 0;
     int want_background = 0;
-    _kernel_oserror *err = nullptr;
+    MyError err = nullptr;
 
     if (plot_type == 0xB8u || plot_type == 0xBCu) {
         plot_type &= (uint8_t)~0xF8u;
@@ -703,9 +703,9 @@ normal_return:
     return nullptr;
 }
 
-static _kernel_oserror *wrch_controlsequence(WrchContext *ctx,
+static MyError wrch_controlsequence(WrchContext *ctx,
                                             uint8_t initial) {
-    _kernel_oserror *err = vdu5_flush(ctx->ws);
+    MyError err = vdu5_flush(ctx->ws);
     if (err) {
         return err;
     }
@@ -803,7 +803,7 @@ static _kernel_oserror *wrch_controlsequence(WrchContext *ctx,
     }
 }
 
-_kernel_oserror *wrch_defaultbox(CoreWS& ws)
+MyError wrch_defaultbox(CoreWS& ws)
 {
     WrchContext ctx;
     ctx.ws = ws;
@@ -838,7 +838,7 @@ _kernel_oserror *wrch_defaultbox(CoreWS& ws)
     return pagebox_setmaxbox(ctx.ws);
 }
 
-_kernel_oserror *wrch_selectsprite(CoreWS& ws,
+MyError wrch_selectsprite(CoreWS& ws,
                                   const void *sprite_area,
                                   const void *sprite_name) {
     (void)sprite_area;
@@ -848,11 +848,11 @@ _kernel_oserror *wrch_selectsprite(CoreWS& ws,
     /* TODO: still to be implemented. */
     return nullptr;
 #else
-    return LookupSingle(ws, ErrorBlock_PrintCantFontSpriteVDU);
+    return ws.messages.lookupSingle(ErrorBlock_PrintCantFontSpriteVDU);
 #endif
 }
 
-_kernel_oserror *interceptwrch(CoreWS& ws, uint8_t ch) {
+MyError interceptwrch(CoreWS& ws, uint8_t ch) {
     /* Is this VDU output we're not interested in? */
     if ((ws.passthrough & Passthrough_Wrch) != 0u) {
         return nullptr;
@@ -868,7 +868,7 @@ _kernel_oserror *interceptwrch(CoreWS& ws, uint8_t ch) {
     ctx.core_job_ws = ws.currentws;
     ctx.handle = (int32_t)ws.currenthandle;
 
-    _kernel_oserror *err = checkpersistenterror(ws);
+    MyError err = checkpersistenterror(ws);
     if (err) {
         return err;
     }

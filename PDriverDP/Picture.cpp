@@ -7,7 +7,7 @@
 
 #include "RLib/Error.h"
 
-_kernel_oserror *picture_insert(int32_t handle,
+MyError picture_insert(int32_t handle,
                                const uint8_t *path,
                                int32_t bl_x, int32_t bl_y,
                                int32_t br_x, int32_t br_y,
@@ -22,5 +22,5 @@ _kernel_oserror *picture_insert(int32_t handle,
     (void)br_y;
     (void)tl_x;
     (void)tl_y;
-    return LookupError(ws, ErrorBlock_PrintNoIncludedFiles, "PDriverDP");
+    return ws.messages.lookupError(ErrorBlock_PrintNoIncludedFiles, "PDriverDP");
 }

@@ -10,7 +10,7 @@ PsFontCatalog::PsFontCatalog()
     clearMappings();
 }
 
-_kernel_oserror* PsFontCatalog::freeDynamicStorage()
+MyError PsFontCatalog::freeDynamicStorage()
 {
     return m_declaredFonts.empty();
 }

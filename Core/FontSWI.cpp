@@ -12,8 +12,9 @@
 #include "Core/PDriver.h"
 #include "Core/Workspace.h"
 
-#include "RLib/Error.h"
-#include "RLib/FontString.h"
+#include "RLib/OS/Error.h"
+#include "RLibX/Font/Identifier.h"
+#include "RLibX/Font/ReadDefn.h"
 
 #include <string.h>
 
@@ -24,52 +25,69 @@ enum {
     FontReason_SetPalette = 0x13u
 };
 
-static const uint32_t kFontReadDefnFull = 0x4C4C5546u; /* "FULL" */
 static const uint32_t kBitClear = FontPaintFlag_CoordsBlk |
                                   FontPaintFlag_Matrix |
                                   FontPaintFlag_Length |
                                   FontPaintFlag_UseHandle |
                                   FontPaintFlag_Mpoint;
 
-class FontEncodingCache
+// Called every char(!). Determines if the font handle's changed,
+// if not returns the previous is-utf8 flag.
+class FontUtf8Cache
 {
 public:
-    FontEncodingCache()
-        : m_font(0)
-        , m_isUtf8(false)
-        , m_valid(false)
-    {}
+    FontUtf8Cache() : m_font(0), m_utf8(false) {}
 
-    _kernel_oserror* isUtf8(CoreWS& ws, FontHandle fontHandle, bool& isUtf8Out)
-    {
-        if (!m_valid || m_font != fontHandle) {
-            char* buffer = (char*)&ws.error_buffer;
-            int32_t sizeX = 0;
-            int32_t sizeY = 0;
-            _kernel_oserror* err = XFont_ReadDefn((int32_t)fontHandle,
-                                                  buffer,
-                                                  kFontReadDefnFull,
-                                                  &sizeX,
-                                                  &sizeY);
-            if (err != nullptr)
-                return err;
+    MyError lookup(FontHandle font);
 
-            m_font = fontHandle;
-            m_isUtf8 = FontString(buffer).fieldEqualsAscii('E', "utf8");
-            m_valid = true;
-        }
-
-        isUtf8Out = m_isUtf8;
-        return nullptr;
-    }
+    bool isUtf8() const { return m_utf8; }
 
 private:
     FontHandle m_font;
-    bool       m_isUtf8;
-    bool       m_valid;
+    bool m_utf8;
 };
 
-static _kernel_oserror* fontswi_paint(FontHandle font,
+MyError FontUtf8Cache::lookup(FontHandle font)
+{
+    if (m_font == font)
+        return nullptr;
+
+    Font::ReadDefn defn;
+
+    MyError err = defn.init(font);
+    if (err)
+        return err;
+
+    Font::Identifier id = defn.getIdentifier();
+
+    m_utf8 = id.fieldEqualsAscii('E', "utf8");
+    m_font = font;
+
+    return nullptr;
+}
+
+static MyError fontswi_paint_scanstring(FontPaintFlag flags,
+                                        const uint8_t* string,
+                                        uint32_t length,
+                                        int32_t& scan_x,
+                                        int32_t& scan_y,
+                                        uint32_t& split_count)
+{
+    uint32_t scan_flags = 0x140120u;
+#if UCSText
+    scan_flags |= flags & (FontPaintFlag_16bit | FontPaintFlag_32bit);
+#endif
+    if ((flags & FontPaintFlag_Kern) != 0u)
+        scan_flags |= (1u << 9);
+
+    int32_t scan_block[5] = {0, 0, 0, 0, ' '};
+    return XFont_ScanString(0, string, scan_flags,
+                            &scan_x, &scan_y, scan_block,
+                            length, &split_count);
+}
+
+
+static MyError fontswi_paint(FontHandle font,
                                       const uint8_t* string,
                                       FontPaintFlag flags,
                                       int32_t x, int32_t y,
@@ -78,7 +96,7 @@ static _kernel_oserror* fontswi_paint(FontHandle font,
                                       uint32_t length,
                                       CoreWS& ws);
 
-static _kernel_oserror* fontswi_paint(_kernel_swi_regs* regs, CoreWS& ws)
+static MyError fontswi_paint(_kernel_swi_regs* regs, CoreWS& ws)
 {
     // R0   Font handle (if applicable)
     // R1   Pointer to string (may include control characters)
@@ -101,13 +119,13 @@ static _kernel_oserror* fontswi_paint(_kernel_swi_regs* regs, CoreWS& ws)
                          coordBlock, matrix, length, ws);
 }
 
-static _kernel_oserror *fontswi_setcolours(int32_t bg,
+static MyError fontswi_setcolours(int32_t bg,
                                           int32_t fg,
                                           int32_t offset,
                                           CoreWS& ws)
 {
     CoreJobWS *core_job_ws = ws.currentws;
-    _kernel_oserror *err = nullptr;
+    MyError err = nullptr;
 
 #if !FontColourFixes
     if (bg != -1) {
@@ -240,7 +258,7 @@ static uint32_t fontswi_setpalette_interpolate(uint32_t divisor,
     return accum / divisor;
 }
 
-static _kernel_oserror *fontswi_setpalette(int32_t bg_index,
+static MyError fontswi_setpalette(int32_t bg_index,
                                            int32_t fg_index,
                                            int32_t offset,
                                            uint32_t bg_rgb,
@@ -248,7 +266,7 @@ static _kernel_oserror *fontswi_setpalette(int32_t bg_index,
                                            CoreWS& ws)
 {
     CoreJobWS *core_job_ws = ws.currentws;
-    _kernel_oserror *err = nullptr;
+    MyError err = nullptr;
 
     bg_index &= 0xF;
     fg_index &= 0xF;
@@ -309,11 +327,11 @@ static _kernel_oserror *fontswi_setpalette(int32_t bg_index,
     return nullptr;
 }
 
-static _kernel_oserror *fontswi_setfontcolours(CoreWS& ws,
+static MyError fontswi_setfontcolours(CoreWS& ws,
                                               int32_t bg,
                                               int32_t fg,
                                               int32_t offset) {
-    _kernel_oserror *err = checkpersistenterror(ws);
+    MyError err = checkpersistenterror(ws);
     if (err) {
         return err;
     }
@@ -334,7 +352,7 @@ static _kernel_oserror *fontswi_setfontcolours(CoreWS& ws,
     }
 
     {
-        _kernel_oserror *escape_err = disableandcheckescapes(ws);
+        MyError escape_err = disableandcheckescapes(ws);
         if (!err && escape_err) {
             err = escape_err;
         }
@@ -345,13 +363,13 @@ static _kernel_oserror *fontswi_setfontcolours(CoreWS& ws,
     return err;
 }
 
-static _kernel_oserror *fontswi_setpalette_swi(CoreWS& ws,
+static MyError fontswi_setpalette_swi(CoreWS& ws,
                                               int32_t bg_index,
                                               int32_t fg_index,
                                               int32_t offset,
                                               uint32_t bg_rgb,
                                               uint32_t fg_rgb) {
-    _kernel_oserror *err = checkpersistenterror(ws);
+    MyError err = checkpersistenterror(ws);
     if (err) {
         return err;
     }
@@ -365,7 +383,7 @@ static _kernel_oserror *fontswi_setpalette_swi(CoreWS& ws,
     }
 
     {
-        _kernel_oserror *escape_err = disableandcheckescapes(ws);
+        MyError escape_err = disableandcheckescapes(ws);
         if (!err && escape_err) {
             err = escape_err;
         }
@@ -376,7 +394,7 @@ static _kernel_oserror *fontswi_setpalette_swi(CoreWS& ws,
     return err;
 }
 
-static _kernel_oserror *fontswi_losefont(FontHandle font, CoreWS& ws)
+static MyError fontswi_losefont(FontHandle font, CoreWS& ws)
 {
     CoreJobWS *saved_ws = ws.currentws;
     uint32_t saved_handle = ws.currenthandle;
@@ -385,7 +403,7 @@ static _kernel_oserror *fontswi_losefont(FontHandle font, CoreWS& ws)
     while (job) {
         ws.currentws = job;
         ws.currenthandle = job->jobhandle;
-        _kernel_oserror *err = font_losefont(font, ws);
+        MyError err = font_losefont(font, ws);
         if (err) {
             ws.currentws = saved_ws;
             ws.currenthandle = saved_handle;
@@ -399,7 +417,7 @@ static _kernel_oserror *fontswi_losefont(FontHandle font, CoreWS& ws)
     return nullptr;
 }
 
-static _kernel_oserror *fontswi_paint_nextposition(CoreWS& ws,
+static MyError fontswi_paint_nextposition(CoreWS& ws,
                                                   const uint8_t *chunk,
                                                   uint32_t length)
 {
@@ -421,7 +439,7 @@ static _kernel_oserror *fontswi_paint_nextposition(CoreWS& ws,
 
     int32_t scan_x = BigNum;
     int32_t scan_y = BigNum;
-    _kernel_oserror *err = XFont_ScanString((int32_t)handle, chunk, flags,
+    MyError err = XFont_ScanString((int32_t)handle, chunk, flags,
                                            &scan_x, &scan_y, coordBlock,
                                            length, nullptr);
     if (err) {
@@ -432,7 +450,7 @@ static _kernel_oserror *fontswi_paint_nextposition(CoreWS& ws,
     return nullptr;
 }
 
-static _kernel_oserror* fontswi_paint_printable(CoreWS& ws,
+static MyError fontswi_paint_printable(CoreWS& ws,
                                                 FontPaintStream& stream,
                                                 bool isUtf8,
                                                 uint32_t pass)
@@ -443,7 +461,7 @@ static _kernel_oserror* fontswi_paint_printable(CoreWS& ws,
     fontPaint.setCurrentFlagsFromMatrix();
 
     uint32_t length = stream.printableLength(isUtf8);
-    _kernel_oserror* err = nullptr;
+    MyError err = nullptr;
 
     err = fontswi_paint_nextposition(ws, start, length);
     if (err) {
@@ -468,7 +486,7 @@ static _kernel_oserror* fontswi_paint_printable(CoreWS& ws,
     return nullptr;
 }
 
-static _kernel_oserror* fontswi_paint_nocoordsblock(FontPaintState& fontPaint,
+static MyError fontswi_paint_nocoordsblock(FontPaintState& fontPaint,
                                                     FontPaintFlag flags,
                                                     int32_t x,
                                                     CoreJobWS& jobWS)
@@ -478,7 +496,7 @@ static _kernel_oserror* fontswi_paint_nocoordsblock(FontPaintState& fontPaint,
     // getting and converting the justification region into coordinate offsets
     // and then reading the four points for the rubout box and then stashing them
     // in the block in 1/72000" format.
-    _kernel_oserror* err;
+    MyError err;
 
     fontPaint.clearAdjustments();
 
@@ -529,7 +547,7 @@ static _kernel_oserror* fontswi_paint_nocoordsblock(FontPaintState& fontPaint,
     return nullptr;
 }
 
-static _kernel_oserror* fontswi_paint(FontHandle font,
+static MyError fontswi_paint(FontHandle font,
                                       const uint8_t* string,
                                       FontPaintFlag flags,
                                       int32_t x, int32_t y,
@@ -538,7 +556,7 @@ static _kernel_oserror* fontswi_paint(FontHandle font,
                                       uint32_t length,
                                       CoreWS& ws)
 {
-    _kernel_oserror* err;
+    MyError err;
 
     CoreJobWS* jobWS = ws.currentws;
     FontPaintState& fontPaint = ws.fontPaint();
@@ -546,10 +564,8 @@ static _kernel_oserror* fontswi_paint(FontHandle font,
     if ((err = checkpersistenterror(ws)) != nullptr)
         return err;
 
-    uint32_t scan_flags = 0;
     int32_t scan_x = BigNum;
     int32_t scan_y = BigNum;
-    int32_t scan_block[5] = {0, 0, 0, 0, ' '};
     uint32_t split_count = 0;
     const uint8_t* string_end = nullptr;
     int32_t user_off_x = 0;
@@ -576,20 +592,11 @@ static _kernel_oserror* fontswi_paint(FontHandle font,
         y = py;
     }
 
-    scan_flags = 0x140120u;
-#if UCSText
-    scan_flags |= flags & (FontPaintFlag_16bit | FontPaintFlag_32bit);
-#endif
-    if ((flags & FontPaintFlag_Kern) != 0u) {
-        scan_flags |= (1u << 9);
-    }
-
-    err = XFont_ScanString(0, string, scan_flags,
-                           &scan_x, &scan_y, scan_block,
-                           length, &split_count);
-    if (err) {
+    err = fontswi_paint_scanstring(flags, string, length,
+                                   scan_x, scan_y, split_count);
+    if (err)
         goto fontswi_paint_cleanup;
-    }
+
     fontPaint.setScanResults(scan_x, scan_y, split_count);
 
     if ((flags & FontPaintFlag_CoordsBlk) != 0u) {
@@ -649,7 +656,7 @@ static _kernel_oserror* fontswi_paint(FontHandle font,
         err = font_stringstart(&max_chars_minus1, &passes, ws);
         (void)max_chars_minus1;
         if (!err) {
-            FontEncodingCache encodingCache;
+            FontUtf8Cache utf8Cache;
             for (uint32_t pass = passes; pass > 0; --pass) {
                 fontPaint.beginPass();
 
@@ -660,23 +667,22 @@ static _kernel_oserror* fontswi_paint(FontHandle font,
                 FontPaintStream stream(string, fontPaint.m_initialFlags, string_end);
                 while (!stream.atEnd()) {
                     FontPaintStream next(stream);
-                    bool isUtf8 = false;
                     uint32_t c = next.peekUnsigned();
                     if (c > 0x7f) {
-                        err = encodingCache.isUtf8(ws, fontPaint.m_font, isUtf8);
+                        err = utf8Cache.lookup(fontPaint.m_font);
                         if (err != nullptr)
                             break;
                     }
 
-                    c = next.nextChar(isUtf8);
+                    c = next.nextChar(utf8Cache.isUtf8());
                     if (c >= 32) {
-                        if (!isUtf8) {
-                            err = encodingCache.isUtf8(ws, fontPaint.m_font, isUtf8);
+                        if (!utf8Cache.isUtf8()) {
+                            err = utf8Cache.lookup(fontPaint.m_font);
                             if (err != nullptr)
                                 break;
                         }
 
-                        err = fontswi_paint_printable(ws, stream, isUtf8, pass);
+                        err = fontswi_paint_printable(ws, stream, utf8Cache.isUtf8(), pass);
                         if (err != nullptr)
                             break;
                         continue;
@@ -788,7 +794,7 @@ static _kernel_oserror* fontswi_paint(FontHandle font,
                         break;
 
                     default:
-                        err = LookupSingle(ws, ErrorBlock_PrintCantThisFontPaint);
+                        err = ws.messages.lookupSingle(ErrorBlock_PrintCantThisFontPaint);
                         break;
                     }
 
@@ -798,7 +804,7 @@ static _kernel_oserror* fontswi_paint(FontHandle font,
 
 fontswi_paint_passdone:
                 {
-                    _kernel_oserror *pass_err = font_passend(pass, ws);
+                    MyError pass_err = font_passend(pass, ws);
                     if (!err && pass_err) {
                         err = pass_err;
                     }
@@ -815,20 +821,20 @@ fontswi_paint_passdone:
     }
 
     {
-        _kernel_oserror *set_err = XFont_SetFont(fontPaint.m_font);
+        MyError set_err = XFont_SetFont(fontPaint.m_font);
         if (set_err)
             err = set_err;
     }
 
 fontswi_paint_cleanup:
     {
-        _kernel_oserror *adj_err = changeintercept(ws, Intercept_All);
+        MyError adj_err = changeintercept(ws, Intercept_All);
         if (!err && adj_err) {
             err = adj_err;
         }
     }
     {
-        _kernel_oserror *escape_err = disableandcheckescapes(ws);
+        MyError escape_err = disableandcheckescapes(ws);
         if (!err && escape_err) {
             err = escape_err;
         }
@@ -839,14 +845,14 @@ fontswi_paint_cleanup:
     return err;
 }
 
-static _kernel_oserror* PDriver_FontSWI(_kernel_swi_regs* regs, void* pw)
+static MyError PDriver_FontSWI(_kernel_swi_regs* regs, void* pw)
 {
     CoreWS& ws = coreWs(pw);
 
     if (ws.counting_pass != 0u)
         return nullptr;
 
-    _kernel_oserror *err = nullptr;
+    MyError err = nullptr;
     uint32_t reason = regs->r[8];
 
     switch (reason) {
@@ -886,5 +892,5 @@ _kernel_oserror* PDriver_FontSWI_Handler(int number,
                                          void* pw)
 {
     (void)number;
-    return PDriver_FontSWI(regs, pw);
+    return PDriver_FontSWI(regs, pw).toKernelOSError();
 }

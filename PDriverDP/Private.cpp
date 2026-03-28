@@ -17,33 +17,33 @@
 #include <string.h>
 #include <swis.h>
 
-_kernel_oserror *vdu_char(CoreWS& ws, uint8_t ch) {
+MyError vdu_char(CoreWS& ws, uint8_t ch) {
     uint8_t saved = ws.passthrough;
     ws.passthrough = (uint8_t)(saved | passthrough_wrch);
-    _kernel_oserror *err = XOS_WriteC((uint32_t)ch);
+    MyError err = XOS_WriteC((uint32_t)ch);
     ws.passthrough = saved;
     return err;
 }
 
-_kernel_oserror *vdu_stringN(CoreWS& ws,
+MyError vdu_stringN(CoreWS& ws,
                             const uint8_t *data,
                             uint32_t len) {
     uint8_t saved = ws.passthrough;
     ws.passthrough = (uint8_t)(saved | passthrough_wrch);
-    _kernel_oserror *err = XOS_WriteN(data, len);
+    MyError err = XOS_WriteN(data, len);
     ws.passthrough = saved;
     return err;
 }
 
-_kernel_oserror *vdu_pair(CoreWS& ws, uint32_t value) {
-    _kernel_oserror *err = vdu_char(ws, (uint8_t)(value & 0xFFu));
+MyError vdu_pair(CoreWS& ws, uint32_t value) {
+    MyError err = vdu_char(ws, (uint8_t)(value & 0xFFu));
     if (err) {
         return err;
     }
     return vdu_char(ws, (uint8_t)((value >> 8) & 0xFFu));
 }
 
-_kernel_oserror *vdu_counted_string(CoreWS& ws,
+MyError vdu_counted_string(CoreWS& ws,
                                    const uint8_t *data) {
     if (!data) {
         return nullptr;
@@ -84,7 +84,7 @@ int32_t YScale(JobWS *job_ws, int32_t value) {
 
 /* ---- PDumper helpers ---- */
 
-static _kernel_oserror *call_pdumper_entry(PDumperRecord *pdumper,
+static MyError call_pdumper_entry(PDumperRecord *pdumper,
                                           uint32_t reason,
                                           PDumperCall *call) {
     if (!pdumper || !pdumper->branch_table) {
@@ -94,11 +94,11 @@ static _kernel_oserror *call_pdumper_entry(PDumperRecord *pdumper,
     return entry(pdumper->workspace, reason, call);
 }
 
-_kernel_oserror *CallPDumper(CoreWS& ws,
+MyError CallPDumper(CoreWS& ws,
                             uint32_t reason,
                             PDumperCall *call) {
     PDriverWS *dp_ws = (PDriverWS *)&ws;
-    _kernel_oserror *err = enableescapes(ws);
+    MyError err = enableescapes(ws);
     if (err) {
         return err;
     }
@@ -145,18 +145,18 @@ _kernel_oserror *CallPDumper(CoreWS& ws,
     }
 #endif
 
-    _kernel_oserror *err2 = disableandcheckescapes(ws);
+    MyError err2 = disableandcheckescapes(ws);
     return err ? err : err2;
 }
 
-_kernel_oserror *CallPDumperForJob(JobWS *job_ws,
+MyError CallPDumperForJob(JobWS *job_ws,
                                   CoreWS& ws,
                                   uint32_t reason,
                                   PDumperCall *call) {
     if (!job_ws)
         return nullptr;
 
-    _kernel_oserror *err = enableescapes(ws);
+    MyError err = enableescapes(ws);
     if (err) {
         return err;
     }
@@ -203,7 +203,7 @@ _kernel_oserror *CallPDumperForJob(JobWS *job_ws,
     }
 #endif
 
-    _kernel_oserror *err2 = disableandcheckescapes(ws);
+    MyError err2 = disableandcheckescapes(ws);
     return err ? err : err2;
 }
 
@@ -216,9 +216,9 @@ Sprite::Selector myspriteop(JobWS* job_ws, DpBufferSprite& buffer)
 }
 
 // swap output to the sprite at the start of the job_currentbuffer sprite area
-_kernel_oserror *redirect_output(JobWS *job_ws, CoreWS& ws)
+MyError redirect_output(JobWS *job_ws, CoreWS& ws)
 {
-    _kernel_oserror* err;
+    MyError err;
     Sprite::Area* spriteArea = job_ws->output().spriteArea();
 
     // need to get redirection params in sprite pointer form for recognition by main code
@@ -267,9 +267,9 @@ _kernel_oserror *redirect_output(JobWS *job_ws, CoreWS& ws)
 }
 
 // Swap output away from our sprite.
-_kernel_oserror *restore_output_state(JobWS *job_ws, CoreWS& ws)
+MyError restore_output_state(JobWS *job_ws, CoreWS& ws)
 {
-    _kernel_oserror* err;
+    MyError err;
 
     if (job_ws->output().savedVduState().isUnset())
         return nullptr;
@@ -427,14 +427,14 @@ uint32_t BigSquareRoot(uint32_t hi, uint32_t lo) {
 
 /* ---- Rotation helpers ---- */
 
-static _kernel_oserror* resolveBufferHeader(JobWS* jobWS,
+static MyError resolveBufferHeader(JobWS* jobWS,
                                             const DpBufferSprite& buffer,
                                             Sprite::ResolvedSelector& resolved,
                                             Sprite::Header*& header,
                                             CoreWS& ws)
 {
     AutoPassthrough autoPT(ws, Passthrough_Sprite);
-    _kernel_oserror* err = buffer.selector(jobWS->output().spriteArea()).resolve(resolved);
+    MyError err = buffer.selector(jobWS->output().spriteArea()).resolve(resolved);
     if (err != nullptr)
         return err;
 
@@ -442,7 +442,7 @@ static _kernel_oserror* resolveBufferHeader(JobWS* jobWS,
     return nullptr;
 }
 
-static _kernel_oserror* flipCurrentBuffer(JobWS* jobWS,
+static MyError flipCurrentBuffer(JobWS* jobWS,
                                           uint32_t reason,
                                           CoreWS& ws)
 {
@@ -511,7 +511,7 @@ static FastRotateKind classifyFastRotate(const JobWS& jobWS,
     }
 }
 
-static _kernel_oserror* copyPixelRotated90(const Sprite::HeaderView& sourceHeader,
+static MyError copyPixelRotated90(const Sprite::HeaderView& sourceHeader,
                                            const Sprite::HeaderView& destinationHeader,
                                            uint32_t pixelBytes,
                                            uint32_t pixelBits)
@@ -546,7 +546,7 @@ static _kernel_oserror* copyPixelRotated90(const Sprite::HeaderView& sourceHeade
     return nullptr;
 }
 
-static _kernel_oserror* copyPixelRotated90Fast32(const Sprite::HeaderView& sourceHeader,
+static MyError copyPixelRotated90Fast32(const Sprite::HeaderView& sourceHeader,
                                                  const Sprite::HeaderView& destinationHeader)
 {
     uint32_t sourceWidth = sourceHeader.width(32);
@@ -576,7 +576,7 @@ static _kernel_oserror* copyPixelRotated90Fast32(const Sprite::HeaderView& sourc
     return nullptr;
 }
 
-static _kernel_oserror* copyPixelRotated270Fast32(const Sprite::HeaderView& sourceHeader,
+static MyError copyPixelRotated270Fast32(const Sprite::HeaderView& sourceHeader,
                                                   const Sprite::HeaderView& destinationHeader)
 {
     uint32_t sourceWidth = sourceHeader.width(32);
@@ -606,7 +606,7 @@ static _kernel_oserror* copyPixelRotated270Fast32(const Sprite::HeaderView& sour
     return nullptr;
 }
 
-static _kernel_oserror* copyPixelRotated90Fast8(const Sprite::HeaderView& sourceHeader,
+static MyError copyPixelRotated90Fast8(const Sprite::HeaderView& sourceHeader,
                                                 const Sprite::HeaderView& destinationHeader)
 {
     uint32_t sourceWidth = sourceHeader.width(8);
@@ -640,7 +640,7 @@ static _kernel_oserror* copyPixelRotated90Fast8(const Sprite::HeaderView& source
     return nullptr;
 }
 
-static _kernel_oserror* copyPixelRotated270Fast8(const Sprite::HeaderView& sourceHeader,
+static MyError copyPixelRotated270Fast8(const Sprite::HeaderView& sourceHeader,
                                                  const Sprite::HeaderView& destinationHeader)
 {
     uint32_t sourceWidth = sourceHeader.width(8);
@@ -676,13 +676,13 @@ static _kernel_oserror* copyPixelRotated270Fast8(const Sprite::HeaderView& sourc
     return nullptr;
 }
 
-_kernel_oserror* flip_buffer(JobWS* jobWS,
+MyError flip_buffer(JobWS* jobWS,
                              CoreWS& ws)
 {
     if (!jobWS->output().bufferMarked())
         return nullptr;
 
-    _kernel_oserror* err = restore_output_state(jobWS, ws);
+    MyError err = restore_output_state(jobWS, ws);
     if (err != nullptr)
         return err;
 
@@ -702,7 +702,7 @@ _kernel_oserror* flip_buffer(JobWS* jobWS,
     return redirect_output(jobWS, ws);
 }
 
-static _kernel_oserror* copySpriteWithRotateGeneric(JobWS* jobWS,
+static MyError copySpriteWithRotateGeneric(JobWS* jobWS,
                                                     const DpBufferSprite& source,
                                                     const DpBufferSprite& destination,
                                                     CoreWS& ws)
@@ -712,7 +712,7 @@ static _kernel_oserror* copySpriteWithRotateGeneric(JobWS* jobWS,
     Sprite::Header* sourceHeaderPtr = nullptr;
     Sprite::Header* destinationHeaderPtr = nullptr;
 
-    _kernel_oserror* err = resolveBufferHeader(jobWS, source, sourceResolved, sourceHeaderPtr, ws);
+    MyError err = resolveBufferHeader(jobWS, source, sourceResolved, sourceHeaderPtr, ws);
     if (err != nullptr)
         return err;
 
@@ -734,7 +734,7 @@ static _kernel_oserror* copySpriteWithRotateGeneric(JobWS* jobWS,
     return nullptr;
 }
 
-static _kernel_oserror* copySpriteWithRotateFast(JobWS* jobWS,
+static MyError copySpriteWithRotateFast(JobWS* jobWS,
                                                  const DpBufferSprite& source,
                                                  const DpBufferSprite& destination,
                                                  FastRotateKind fastRotateKind,
@@ -745,7 +745,7 @@ static _kernel_oserror* copySpriteWithRotateFast(JobWS* jobWS,
     Sprite::Header* sourceHeaderPtr = nullptr;
     Sprite::Header* destinationHeaderPtr = nullptr;
 
-    _kernel_oserror* err = resolveBufferHeader(jobWS, source, sourceResolved, sourceHeaderPtr, ws);
+    MyError err = resolveBufferHeader(jobWS, source, sourceResolved, sourceHeaderPtr, ws);
     if (err != nullptr)
         return err;
 
@@ -784,7 +784,7 @@ static FastRotateKind fastRotateKind(JobWS* jobWS,
     Sprite::Header* sourceHeaderPtr = nullptr;
     Sprite::Header* destinationHeaderPtr = nullptr;
 
-    _kernel_oserror* err = resolveBufferHeader(jobWS, source, sourceResolved, sourceHeaderPtr, ws);
+    MyError err = resolveBufferHeader(jobWS, source, sourceResolved, sourceHeaderPtr, ws);
     if (err != nullptr)
         return FastRotate_None;
 
@@ -797,7 +797,7 @@ static FastRotateKind fastRotateKind(JobWS* jobWS,
                               Sprite::HeaderView(*destinationHeaderPtr));
 }
 
-_kernel_oserror* copysprite_withrotate(JobWS* jobWS,
+MyError copysprite_withrotate(JobWS* jobWS,
                                        const DpBufferSprite& source,
                                        const DpBufferSprite& destination,
                                        CoreWS& ws)
@@ -805,7 +805,7 @@ _kernel_oserror* copysprite_withrotate(JobWS* jobWS,
     return copySpriteWithRotateGeneric(jobWS, source, destination, ws);
 }
 
-_kernel_oserror* do_copysprite_withrotate(JobWS* jobWS,
+MyError do_copysprite_withrotate(JobWS* jobWS,
                                           const DpBufferSprite& source,
                                           const DpBufferSprite& destination,
                                           CoreWS& ws)

@@ -21,17 +21,17 @@ typedef struct PDumperCall {
     uint32_t r8;
 } PDumperCall;
 
-typedef _kernel_oserror *(*PDumperEntry)(void *workspace,
+typedef MyError (*PDumperEntry)(void *workspace,
                                         uint32_t reason,
                                         PDumperCall *call);
 
 /* Common VDU output helpers (passthrough aware). */
-_kernel_oserror *vdu_char(CoreWS& ws, uint8_t ch);
-_kernel_oserror *vdu_stringN(CoreWS& ws,
+MyError vdu_char(CoreWS& ws, uint8_t ch);
+MyError vdu_stringN(CoreWS& ws,
                             const uint8_t *data,
                             uint32_t len);
-_kernel_oserror *vdu_pair(CoreWS& ws, uint32_t value);
-_kernel_oserror *vdu_counted_string(CoreWS& ws,
+MyError vdu_pair(CoreWS& ws, uint32_t value);
+MyError vdu_counted_string(CoreWS& ws,
                                    const uint8_t *data);
 
 /* Coordinate scaling helpers. */
@@ -40,21 +40,21 @@ int32_t YScale(JobWS *job_ws, int32_t value);
 int32_t Divide(int32_t value, int32_t divisor);
 
 /* Colour / sprite helpers shared across DP files. */
-_kernel_oserror* setBackgroundColour(uint32_t bbGGRR00, CoreWS& ws);
+MyError setBackgroundColour(uint32_t bbGGRR00, CoreWS& ws);
 
 /* PDumper call helpers. */
-_kernel_oserror *CallPDumper(CoreWS& ws,
+MyError CallPDumper(CoreWS& ws,
                             uint32_t reason,
                             PDumperCall *call);
-_kernel_oserror *CallPDumperForJob(JobWS *job_ws,
+MyError CallPDumperForJob(JobWS *job_ws,
                                   CoreWS& ws,
                                   uint32_t reason,
                                   PDumperCall *call);
 
 /* Sprite redirection helpers. */
-_kernel_oserror *redirect_output(JobWS *job_ws,
+MyError redirect_output(JobWS *job_ws,
                                 CoreWS& ws);
-_kernel_oserror *restore_output_state(JobWS *job_ws,
+MyError restore_output_state(JobWS *job_ws,
                                      CoreWS& ws);
 
 // Combine Sprite::Id with Sprite::Header.
@@ -79,13 +79,13 @@ uint32_t SquareRoot(uint32_t value);
 uint32_t BigSquareRoot(uint32_t hi, uint32_t lo);
 
 /* Rotation helpers (still provided in assembler if not converted). */
-_kernel_oserror* flip_buffer(JobWS* jobWS,
+MyError flip_buffer(JobWS* jobWS,
                              CoreWS& ws);
-_kernel_oserror* copysprite_withrotate(JobWS* jobWS,
+MyError copysprite_withrotate(JobWS* jobWS,
                                        const DpBufferSprite& source,
                                        const DpBufferSprite& destination,
                                        CoreWS& ws);
-_kernel_oserror* do_copysprite_withrotate(JobWS* jobWS,
+MyError do_copysprite_withrotate(JobWS* jobWS,
                                           const DpBufferSprite& source,
                                           const DpBufferSprite& destination,
                                           CoreWS& ws);

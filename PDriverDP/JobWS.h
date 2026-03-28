@@ -210,7 +210,6 @@ public:
 
 private:
     uint8_t                 m_rotationId;
-    uint8_t                 m_padRotation[3];
 
     uint32_t                m_sprHeadSize;
     uint32_t                m_sprBlockSize;
@@ -311,7 +310,6 @@ struct JobWS : public CoreJobWS
     uint8_t          m_fontFgGcol;
     uint8_t          m_fontColourOffset;
     uint8_t          m_stashedPassthrough;
-    uint8_t          m_padFontFlags;
 
     /* ColourTrans 32K table (4 words). */
     ColourTransBlock32K colourTrans32K; // ours are three... What's the extra for?

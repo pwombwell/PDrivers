@@ -1,10 +1,11 @@
 #ifndef CORE_MSGCODE_H
 #define CORE_MSGCODE_H
 
-#include "RLib/Error.h"
+#include "kernel.h"
 
-class CoreWS;
-class ErrorView;
+#include "RLib/RLib.h"
+#include "RLib/OS/Error.h"
+#include "RLib/MessageTrans.h"
 
 DECLARE_INTERNAT_ERROR_BLOCK(Escape, "Escape");
 DECLARE_INTERNAT_ERROR_BLOCK(HeapFail_Alloc, "HeapFailAlloc");
@@ -66,27 +67,106 @@ DECLARE_INTERNAT_ERROR_BLOCK(FontTooLong, "FontTooLong");
 DECLARE_INTERNAT_ERROR_BLOCK(PrintNoCurrentSprite, "PrintNoCurrentSprite");
 #endif
 
-/* Internationalisation helpers (mirrors Core/MsgCode.s). */
+// Internationalisation helpers (mirrors Core/MsgCode.s).
+class MsgCode {
+public:
+    MsgCode() : m_shared(nullptr) { }
 
-/* Open and close the shared/private messages files. */
-_kernel_oserror *OpenMessages(CoreWS& ws);
-void CloseMessages(CoreWS& ws);
+    MyError open();
+    void close();
 
-/* Lookup an error token with optional %0 substitution. */
-_kernel_oserror *LookupError(CoreWS& ws, const ErrorView& error,
-                             const char* param0 = nullptr,
-                             const char* param1 = nullptr,
-                             const char* param2 = nullptr,
-                             const char* param3 = nullptr);
+    template<size_t N>
+    MyError lookupError(const OS::ErrorBlock<N>& error,
+                        const char* param0 = nullptr,
+                        const char* param1 = nullptr,
+                        const char* param2 = nullptr,
+                        const char* param3 = nullptr);
 
-/* Lookup a token without substitution. */
-_kernel_oserror *LookupSingle(CoreWS& ws, const ErrorView& token);
+    // Lookup a token without substitution.
+    MyError lookupSingle(const OS::ErrorView& token);
 
-/* Lookup a token string. */
-_kernel_oserror *LookupToken(CoreWS& ws, const char* token,
-                             const char*& result, uint32_t& resultLen);
+    // Lookup a token string.
+    MyError lookupToken(const char* token,
+                        const char*& result, uint32_t& resultLen);
 
-/* Service handler for shared messages block. */
-void ServiceMessages(CoreWS& ws, uint32_t *r1, uint32_t *r3);
+    MyError lookup(const char* token,
+                   char* buffer, uint32_t bufferLen,
+                   const char* param0 = nullptr,
+                   const char* param1 = nullptr,
+                   const char* param2 = nullptr,
+                   const char* param3 = nullptr);
+
+    // Entry point for Service_PDriverGetMessages.
+    void serviceMessages(_kernel_swi_regs* r);
+
+    // Helper to auto-close messagetrans.
+    class ScopedOpen {
+    public:
+        ScopedOpen(MsgCode& msgs) : m_msgs(msgs), m_open(false) { }
+        ~ScopedOpen() {
+            if (m_open)
+                m_msgs.close();
+        }
+
+        MsgCode& operator*() const { return m_msgs; }
+
+        MyError open() {
+            MyError err = m_msgs.open();
+            if (err)
+                return err;
+            
+            m_open = true;
+
+            return nullptr;
+        }
+
+        // Optional force-early-close.
+        void close() {
+            if (!m_open)
+                return;
+
+            m_msgs.close();
+            m_open = false;
+        }
+
+    private:
+        MsgCode& m_msgs;
+        bool     m_open;
+    };
+
+private:
+    MyError lookupError(const OS::ErrorView& error,
+                        const char* param0, const char* param1,
+                        const char* param2, const char* param3);
+
+private:
+#if 0
+    // MessageTrans workspace (4 words + bool to flag if open - in BlockState)
+    // Only used if PrivMesssages <> "" (or, in C++, #ifndef). However, this
+    // code path is nonsense in the original ARM code - it corrupts, and
+    // uses incorrect, registers.
+    MessageTrans::BlockState m_private;
+#endif
+
+    // SharedMessages is a reference-counted MessageTrans block allocated in
+    // the RMA that's literally shared between all PDrivers.
+    struct SharedMessages : MessageTrans::Block {
+        uint32_t refCount;
+    };
+
+    SharedMessages* m_shared;
+
+    // Error buffer for our simple MessageTrans lookups.
+    OS::MaxErrorBlock buffer;
+};
+
+template<size_t N>
+MyError MsgCode::lookupError(const OS::ErrorBlock<N>& error,
+                             const char* param0, const char* param1,
+                             const char* param2, const char* param3)
+{
+    // Simplify the template, but as a private method.
+    return lookupError((const OS::ErrorView&)error, param0, param1, param2, param3);
+}
 
 #endif

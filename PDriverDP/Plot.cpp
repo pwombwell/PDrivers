@@ -39,7 +39,7 @@ static const Draw::Matrix *plot_builddrawmatrix(JobWS *job_ws,
     return (const Draw::Matrix *)(const void *)matrix;
 }
 
-static _kernel_oserror *plot_strokeit(const int32_t *path,
+static MyError plot_strokeit(const int32_t *path,
                                      JobWS *job_ws,
                                      CoreWS& ws)
 {
@@ -52,7 +52,7 @@ static _kernel_oserror *plot_strokeit(const int32_t *path,
     return XDraw_Stroke(path, flags, matrix, 0, 512, joinstyles, dash);
 }
 
-static _kernel_oserror *plot_fillit(const int32_t *path,
+static MyError plot_fillit(const int32_t *path,
                                    JobWS *job_ws,
                                    CoreWS& ws)
 {
@@ -61,7 +61,7 @@ static _kernel_oserror *plot_fillit(const int32_t *path,
     flags |= (1u << 16);
 #endif
     const Draw::Matrix *matrix = plot_builddrawmatrix(job_ws, ws.currentws);
-    _kernel_oserror *err = XDraw_Fill(path, flags, matrix, 0);
+    MyError err = XDraw_Fill(path, flags, matrix, 0);
     if (err) {
         return err;
     }
@@ -257,14 +257,14 @@ static void plot_nostart(int32_t *x1, int32_t *y1, int32_t x2, int32_t y2) {
 }
 
 #if defined(RealDottedLines) && RealDottedLines
-static _kernel_oserror *plot_generate_dot_dash(JobWS *job_ws,
+static MyError plot_generate_dot_dash(JobWS *job_ws,
                                               CoreWS& ws)
 {
     (void)ws;
     uint32_t r0 = 163;
     uint32_t r1 = 242;
     uint32_t r2 = 65;
-    _kernel_oserror *err = XOS_Byte(&r0, &r1, &r2);
+    MyError err = XOS_Byte(&r0, &r1, &r2);
     if (err) {
         return err;
     }
@@ -600,7 +600,7 @@ static int32_t *plot_generate_arc_path(JobWS *job_ws,
     return end;
 }
 
-_kernel_oserror *plot_linebothends(int32_t x2, int32_t y2,
+MyError plot_linebothends(int32_t x2, int32_t y2,
                                   int32_t x1, int32_t y1,
                                   int32_t x0, int32_t y0,
                                   CoreWS& ws)
@@ -615,7 +615,7 @@ _kernel_oserror *plot_linebothends(int32_t x2, int32_t y2,
     return plot_strokeit(path, job_ws, ws);
 }
 
-_kernel_oserror *plot_linestartonly(int32_t x2, int32_t y2,
+MyError plot_linestartonly(int32_t x2, int32_t y2,
                                    int32_t x1, int32_t y1,
                                    int32_t x0, int32_t y0,
                                    CoreWS& ws)
@@ -626,7 +626,7 @@ _kernel_oserror *plot_linestartonly(int32_t x2, int32_t y2,
     return plot_linebothends(x2, y2, x1, y1, x0, y0, ws);
 }
 
-_kernel_oserror *plot_lineendonly(int32_t x2, int32_t y2,
+MyError plot_lineendonly(int32_t x2, int32_t y2,
                                  int32_t x1, int32_t y1,
                                  int32_t x0, int32_t y0,
                                  CoreWS& ws)
@@ -637,7 +637,7 @@ _kernel_oserror *plot_lineendonly(int32_t x2, int32_t y2,
     return plot_linebothends(x2, y2, x1, y1, x0, y0, ws);
 }
 
-_kernel_oserror *plot_linenoends(int32_t x2, int32_t y2,
+MyError plot_linenoends(int32_t x2, int32_t y2,
                                 int32_t x1, int32_t y1,
                                 int32_t x0, int32_t y0,
                                 CoreWS& ws)
@@ -649,7 +649,7 @@ _kernel_oserror *plot_linenoends(int32_t x2, int32_t y2,
     return plot_linebothends(x2, y2, x1, y1, x0, y0, ws);
 }
 
-_kernel_oserror *plot_line(int32_t x2, int32_t y2,
+MyError plot_line(int32_t x2, int32_t y2,
                           int32_t x1, int32_t y1,
                           int32_t x0, int32_t y0,
                           CoreWS& ws)
@@ -658,7 +658,7 @@ _kernel_oserror *plot_line(int32_t x2, int32_t y2,
 }
 
 #if defined(RealDottedLines) && RealDottedLines
-_kernel_oserror *plot_dottedbothends(int32_t x2, int32_t y2,
+MyError plot_dottedbothends(int32_t x2, int32_t y2,
                                     int32_t x1, int32_t y1,
                                     int32_t x0, int32_t y0,
                                     CoreWS& ws)
@@ -669,7 +669,7 @@ _kernel_oserror *plot_dottedbothends(int32_t x2, int32_t y2,
         return nullptr;
 
     JobWS *job_ws = (JobWS *)ws.currentws;
-    _kernel_oserror *err = plot_generate_dot_dash(job_ws, ws);
+    MyError err = plot_generate_dot_dash(job_ws, ws);
     if (err) {
         return err;
     }
@@ -679,7 +679,7 @@ _kernel_oserror *plot_dottedbothends(int32_t x2, int32_t y2,
     return err;
 }
 
-_kernel_oserror *plot_dottedstartonly(int32_t x2, int32_t y2,
+MyError plot_dottedstartonly(int32_t x2, int32_t y2,
                                      int32_t x1, int32_t y1,
                                      int32_t x0, int32_t y0,
                                      CoreWS& ws)
@@ -688,7 +688,7 @@ _kernel_oserror *plot_dottedstartonly(int32_t x2, int32_t y2,
     return plot_dottedbothends(x2, y2, x1, y1, x0, y0, ws);
 }
 
-_kernel_oserror *plot_dottedendonly(int32_t x2, int32_t y2,
+MyError plot_dottedendonly(int32_t x2, int32_t y2,
                                    int32_t x1, int32_t y1,
                                    int32_t x0, int32_t y0,
                                    CoreWS& ws)
@@ -697,7 +697,7 @@ _kernel_oserror *plot_dottedendonly(int32_t x2, int32_t y2,
     return plot_dottedbothends(x2, y2, x1, y1, x0, y0, ws);
 }
 
-_kernel_oserror *plot_dottednoends(int32_t x2, int32_t y2,
+MyError plot_dottednoends(int32_t x2, int32_t y2,
                                   int32_t x1, int32_t y1,
                                   int32_t x0, int32_t y0,
                                   CoreWS& ws)
@@ -707,7 +707,7 @@ _kernel_oserror *plot_dottednoends(int32_t x2, int32_t y2,
     return plot_dottedbothends(x2, y2, x1, y1, x0, y0, ws);
 }
 
-_kernel_oserror *plot_dotted(int32_t x2, int32_t y2,
+MyError plot_dotted(int32_t x2, int32_t y2,
                             int32_t x1, int32_t y1,
                             int32_t x0, int32_t y0,
                             CoreWS& ws)
@@ -716,7 +716,7 @@ _kernel_oserror *plot_dotted(int32_t x2, int32_t y2,
 }
 #endif
 
-_kernel_oserror *plot_strokecircle(int32_t x2, int32_t y2,
+MyError plot_strokecircle(int32_t x2, int32_t y2,
                                   int32_t x1, int32_t y1,
                                   int32_t x0, int32_t y0,
                                   CoreWS& ws)
@@ -731,7 +731,7 @@ _kernel_oserror *plot_strokecircle(int32_t x2, int32_t y2,
     return plot_strokeit(path, job_ws, ws);
 }
 
-_kernel_oserror *plot_fillcircle(int32_t x2, int32_t y2,
+MyError plot_fillcircle(int32_t x2, int32_t y2,
                                 int32_t x1, int32_t y1,
                                 int32_t x0, int32_t y0,
                                 CoreWS& ws)
@@ -746,7 +746,7 @@ _kernel_oserror *plot_fillcircle(int32_t x2, int32_t y2,
     return plot_fillit(path, job_ws, ws);
 }
 
-_kernel_oserror *plot_strokearc(int32_t x2, int32_t y2,
+MyError plot_strokearc(int32_t x2, int32_t y2,
                                int32_t x1, int32_t y1,
                                int32_t x0, int32_t y0,
                                CoreWS& ws)
@@ -760,7 +760,7 @@ _kernel_oserror *plot_strokearc(int32_t x2, int32_t y2,
     return plot_strokeit(plot_path_words(job_ws), job_ws, ws);
 }
 
-_kernel_oserror *plot_fillchord(int32_t x2, int32_t y2,
+MyError plot_fillchord(int32_t x2, int32_t y2,
                                int32_t x1, int32_t y1,
                                int32_t x0, int32_t y0,
                                CoreWS& ws)
@@ -775,7 +775,7 @@ _kernel_oserror *plot_fillchord(int32_t x2, int32_t y2,
     return plot_fillit(plot_path_words(job_ws), job_ws, ws);
 }
 
-_kernel_oserror *plot_fillsector(int32_t x2, int32_t y2,
+MyError plot_fillsector(int32_t x2, int32_t y2,
                                 int32_t x1, int32_t y1,
                                 int32_t x0, int32_t y0,
                                 CoreWS& ws)
@@ -790,7 +790,7 @@ _kernel_oserror *plot_fillsector(int32_t x2, int32_t y2,
     return plot_fillit(plot_path_words(job_ws), job_ws, ws);
 }
 
-_kernel_oserror *plot_strokeellipse(int32_t x2, int32_t y2,
+MyError plot_strokeellipse(int32_t x2, int32_t y2,
                                   int32_t x1, int32_t y1,
                                   int32_t x0, int32_t y0,
                                   CoreWS& ws)
@@ -800,7 +800,7 @@ _kernel_oserror *plot_strokeellipse(int32_t x2, int32_t y2,
     return plot_strokeit(path, job_ws, ws);
 }
 
-_kernel_oserror *plot_fillellipse(int32_t x2, int32_t y2,
+MyError plot_fillellipse(int32_t x2, int32_t y2,
                                  int32_t x1, int32_t y1,
                                  int32_t x0, int32_t y0,
                                  CoreWS& ws)
@@ -810,7 +810,7 @@ _kernel_oserror *plot_fillellipse(int32_t x2, int32_t y2,
     return plot_fillit(path, job_ws, ws);
 }
 
-_kernel_oserror *plot_parallelogram(int32_t x2, int32_t y2,
+MyError plot_parallelogram(int32_t x2, int32_t y2,
                                    int32_t x1, int32_t y1,
                                    int32_t x0, int32_t y0,
                                    CoreWS& ws)
@@ -845,7 +845,7 @@ _kernel_oserror *plot_parallelogram(int32_t x2, int32_t y2,
     return plot_fillit(path, job_ws, ws);
 }
 
-_kernel_oserror *plot_rectangle(int32_t x2, int32_t y2,
+MyError plot_rectangle(int32_t x2, int32_t y2,
                                int32_t x1, int32_t y1,
                                int32_t x0, int32_t y0,
                                CoreWS& ws)
@@ -877,7 +877,7 @@ _kernel_oserror *plot_rectangle(int32_t x2, int32_t y2,
     return plot_fillit(path, job_ws, ws);
 }
 
-_kernel_oserror *plot_triangle(int32_t x2, int32_t y2,
+MyError plot_triangle(int32_t x2, int32_t y2,
                               int32_t x1, int32_t y1,
                               int32_t x0, int32_t y0,
                               CoreWS& ws)
@@ -906,7 +906,7 @@ _kernel_oserror *plot_triangle(int32_t x2, int32_t y2,
     return plot_fillit(path, job_ws, ws);
 }
 
-_kernel_oserror *plot_point(int32_t x2, int32_t y2,
+MyError plot_point(int32_t x2, int32_t y2,
                            int32_t x1, int32_t y1,
                            int32_t x0, int32_t y0,
                            CoreWS& ws)
@@ -920,7 +920,7 @@ _kernel_oserror *plot_point(int32_t x2, int32_t y2,
     return plot_rectangle(x1, y1, x2, y2, 0, 0, ws);
 }
 
-_kernel_oserror *plot_fillclipbox(CoreWS& ws)
+MyError plot_fillclipbox(CoreWS& ws)
 {
     CoreJobWS *core_job_ws = ws.currentws;
     if ((core_job_ws->disabled & disabled_nullclip) != 0u) {

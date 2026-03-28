@@ -11,10 +11,10 @@ const PDriverWS& CoreWS::toPDriverWS() const
     return *(const PDriverWS*)this;
 }
 
-_kernel_oserror* allocatePDriverWS(CoreWS*& wsOut)
+MyError allocatePDriverWS(CoreWS*& wsOut)
 {
     void* block = nullptr;
-    _kernel_oserror* err = rma_claim(sizeof(PDriverWS), block);
+    MyError err = rma_claim(sizeof(PDriverWS), block);
     if (err != nullptr)
         return err;
 

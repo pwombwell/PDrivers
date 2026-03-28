@@ -14,9 +14,9 @@ static inline CoreWS& wsFromPdf(PDriverWS& pdfWS)
     return (CoreWS&)pdfWS;
 }
 
-static _kernel_oserror* pdfHeapFail(PDriverWS& pdfWS)
+static MyError pdfHeapFail(PDriverWS& pdfWS)
 {
-    return LookupSingle(wsFromPdf(pdfWS), ErrorBlock_HeapFail_Alloc);
+    return pdfWS.messages.lookupSingle(ErrorBlock_HeapFail_Alloc);
 }
 
 namespace PDF {
@@ -114,7 +114,7 @@ ObjectId ObjectTable::newObject()
     return objectId;
 }
 
-_kernel_oserror* ObjectTable::ensureOffsetCapacity(ObjectId objectId)
+MyError ObjectTable::ensureOffsetCapacity(ObjectId objectId)
 {
     uint32_t needed = objectId.value() + 1;
     if (m_offsetsCap >= needed)
@@ -125,7 +125,7 @@ _kernel_oserror* ObjectTable::ensureOffsetCapacity(ObjectId objectId)
         newCap *= 2;
 
     void* newBlock = nullptr;
-    _kernel_oserror* err = rma_claim(newCap * sizeof(uint32_t), newBlock);
+    MyError err = rma_claim(newCap * sizeof(uint32_t), newBlock);
     if (err != nullptr)
         return err;
 
@@ -231,7 +231,7 @@ void Document::noteOutputByte()
     m_page.noteOutputByte();
 }
 
-_kernel_oserror* Document::ensurePageRefCapacity()
+MyError Document::ensurePageRefCapacity()
 {
     if (m_pageRefsCount < m_pageRefsCap)
         return nullptr;
@@ -239,7 +239,7 @@ _kernel_oserror* Document::ensurePageRefCapacity()
     uint32_t newCap = (m_pageRefsCap == 0) ? 64 : m_pageRefsCap * 2;
 
     void* newBlock = nullptr;
-    _kernel_oserror* err = rma_claim(newCap * sizeof(PageRef), newBlock);
+    MyError err = rma_claim(newCap * sizeof(PageRef), newBlock);
     if (err != nullptr)
         return err;
 
@@ -253,9 +253,9 @@ _kernel_oserror* Document::ensurePageRefCapacity()
     return nullptr;
 }
 
-_kernel_oserror* Document::createNewPage()
+MyError Document::createNewPage()
 {
-    _kernel_oserror* err = ensurePageRefCapacity();
+    MyError err = ensurePageRefCapacity();
     if (err != nullptr)
         return err;
 
@@ -265,7 +265,7 @@ _kernel_oserror* Document::createNewPage()
     return nullptr;
 }
 
-_kernel_oserror* Document::registerImage(const uint8_t* jpeg,
+MyError Document::registerImage(const uint8_t* jpeg,
                                          uint32_t length,
                                          uint32_t width,
                                          uint32_t height,
@@ -289,7 +289,7 @@ _kernel_oserror* Document::registerImage(const uint8_t* jpeg,
     return nullptr;
 }
 
-_kernel_oserror* Document::registerFont(const char* fontName,
+MyError Document::registerFont(const char* fontName,
                                         FontEncoding encoding,
                                         PDriverWS& pdfWS,
                                         FontRecord*& fontRecord)

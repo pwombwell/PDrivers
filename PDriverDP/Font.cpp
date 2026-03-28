@@ -66,7 +66,7 @@ static uint32_t pixval256toRgb(uint32_t pixval, const CoreWS& ws)
     return ((blue << 16) | (green << 20) | (red << 12));
 }
 
-static _kernel_oserror* fontSetColours(CoreWS& ws)
+static MyError fontSetColours(CoreWS& ws)
 {
     JobWS& jobWS(currentJobWS(ws));
 
@@ -88,11 +88,11 @@ static _kernel_oserror* fontSetColours(CoreWS& ws)
                  0u, 0u, 0u, jobWS.m_fontBG, jobWS.m_fontFG, 0u);
 }
 
-static _kernel_oserror* fontSetScaleFactor(JobWS& jobWS)
+static MyError fontSetScaleFactor(JobWS& jobWS)
 {
     int32_t xFactor = 0;
     int32_t yFactor = 0;
-    _kernel_oserror* err = _swix(Font_ReadScaleFactor,
+    MyError err = _swix(Font_ReadScaleFactor,
                                  _OUTR(1,2),
                                  &xFactor, &yFactor);
     if (err != nullptr)
@@ -115,7 +115,7 @@ static _kernel_oserror* fontSetScaleFactor(JobWS& jobWS)
     return _swix(Font_SetScaleFactor, _INR(1,2), xFactor, yFactor);
 }
 
-static _kernel_oserror* fontRestoreScale(JobWS& jobWS)
+static MyError fontRestoreScale(JobWS& jobWS)
 {
     int32_t* previousScale = jobWS.prevFontScaleWords();
     return _swix(Font_SetScaleFactor, _INR(1,2),
@@ -151,7 +151,7 @@ static void copyWidthValue(uint8_t*& out,
         *out++ = (uint8_t)value;
 }
 
-_kernel_oserror* font_declare(const char* name,
+MyError font_declare(const char* name,
                               uint32_t flags,
                               CoreWS& ws)
 {
@@ -161,14 +161,14 @@ _kernel_oserror* font_declare(const char* name,
     return nullptr;
 }
 
-_kernel_oserror* font_fg(uint32_t gcol, CoreWS& ws)
+MyError font_fg(uint32_t gcol, CoreWS& ws)
 {
     JobWS& jobWS = currentJobWS(ws);
     jobWS.m_fontFgGcol = (uint8_t)gcol;
     return font_coloffset((int32_t)jobWS.m_fontColourOffset, ws);
 }
 
-_kernel_oserror* font_coloffset(int32_t offset, CoreWS& ws)
+MyError font_coloffset(int32_t offset, CoreWS& ws)
 {
     JobWS& jobWS = currentJobWS(ws);
     jobWS.m_fontColourOffset = (uint8_t)offset;
@@ -181,7 +181,7 @@ _kernel_oserror* font_coloffset(int32_t offset, CoreWS& ws)
     return font_absfg(rgb, ws);
 }
 
-_kernel_oserror* font_absfg(uint32_t bbGGRR00, CoreWS& ws)
+MyError font_absfg(uint32_t bbGGRR00, CoreWS& ws)
 {
     JobWS& jobWS = currentJobWS(ws);
     jobWS.m_fontFgGcol = 0xFFu;
@@ -196,13 +196,13 @@ _kernel_oserror* font_absfg(uint32_t bbGGRR00, CoreWS& ws)
     return nullptr;
 }
 
-_kernel_oserror* font_bg(uint32_t gcol, CoreWS& ws)
+MyError font_bg(uint32_t gcol, CoreWS& ws)
 {
     uint32_t rgb = pixval_lookup(gcol, *ws.currentws);
     return font_absbg(rgb, ws);
 }
 
-_kernel_oserror* font_absbg(uint32_t bbGGRR00, CoreWS& ws)
+MyError font_absbg(uint32_t bbGGRR00, CoreWS& ws)
 {
     JobWS& jobWS = currentJobWS(ws);
 
@@ -216,13 +216,13 @@ _kernel_oserror* font_absbg(uint32_t bbGGRR00, CoreWS& ws)
     return nullptr;
 }
 
-_kernel_oserror* font_savecolours(CoreWS& ws)
+MyError font_savecolours(CoreWS& ws)
 {
     (void)ws;
     return nullptr;
 }
 
-_kernel_oserror* font_stringstart(uint32_t* maxCharsMinus1,
+MyError font_stringstart(uint32_t* maxCharsMinus1,
                                   uint32_t* passes,
                                   CoreWS& ws)
 {
@@ -249,14 +249,14 @@ _kernel_oserror* font_stringstart(uint32_t* maxCharsMinus1,
     return nullptr;
 }
 
-_kernel_oserror* font_passstart(uint32_t pass, CoreWS& ws)
+MyError font_passstart(uint32_t pass, CoreWS& ws)
 {
     (void)pass;
     (void)ws;
     return nullptr;
 }
 
-_kernel_oserror* font_paintchunk(const uint8_t* chunk,
+MyError font_paintchunk(const uint8_t* chunk,
                                  int32_t x,
                                  int32_t y,
                                  uint32_t length,
@@ -270,7 +270,7 @@ _kernel_oserror* font_paintchunk(const uint8_t* chunk,
 
     JobWS& jobWS = currentJobWS(ws);
     FontPaintState& fontPaint = ws.fontPaint();
-    _kernel_oserror* err = fontSetScaleFactor(jobWS);
+    MyError err = fontSetScaleFactor(jobWS);
     if (err != nullptr)
         return err;
 
@@ -381,25 +381,25 @@ _kernel_oserror* font_paintchunk(const uint8_t* chunk,
                 fontPaint.m_matrix.raw(),
                 length);
 
-    _kernel_oserror* restoreErr = fontRestoreScale(jobWS);
+    MyError restoreErr = fontRestoreScale(jobWS);
     return err != nullptr ? err : restoreErr;
 }
 
-_kernel_oserror* font_passend(uint32_t pass, CoreWS& ws)
+MyError font_passend(uint32_t pass, CoreWS& ws)
 {
     (void)pass;
     (void)ws;
     return nullptr;
 }
 
-_kernel_oserror* font_stringend(CoreWS& ws)
+MyError font_stringend(CoreWS& ws)
 {
     JobWS& jobWS = currentJobWS(ws);
     ws.passthrough = jobWS.m_stashedPassthrough;
     return nullptr;
 }
 
-_kernel_oserror* font_losefont(FontHandle handle, CoreWS& ws)
+MyError font_losefont(FontHandle handle, CoreWS& ws)
 {
     JobWS& jobWS = currentJobWS(ws);
     uint8_t* slavedFonts = jobWS.slavedFonts();
@@ -417,7 +417,7 @@ _kernel_oserror* font_losefont(FontHandle handle, CoreWS& ws)
         FontHandle slave = slavedFonts[index];
         slavedFonts[index] = 0;
         if (slave != 0u) {
-            _kernel_oserror* err = _swix(Font_LoseFont, _IN(0), slave);
+            MyError err = _swix(Font_LoseFont, _IN(0), slave);
             if (err != nullptr)
                 return err;
         }

@@ -19,11 +19,11 @@ int findjob(CoreWS& ws,
             CoreJobWS ***link_ptr_out);
 
 /* Unlink and delete a job workspace. */
-_kernel_oserror *deletejob(CoreWS& ws,
+MyError deletejob(CoreWS& ws,
                           CoreJobWS *job_ws,
                           CoreJobWS **link_ptr);
 
 /* Remove all rectangles from a job. */
-_kernel_oserror *clearrectangles(CoreJobWS *job_ws);
+void clearrectangles(CoreJobWS *job_ws);
 
 #endif

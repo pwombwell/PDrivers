@@ -2,10 +2,11 @@
 #include "FontBlock.h"
 
 #include "MsgCode.h"
+#include "Workspace.h"
 
 #include <string.h>
 
-_kernel_oserror* FontBlock::create(CtrlString riscos,
+MyError FontBlock::create(CtrlString riscos,
                                    CtrlString alien,
                                    FontBlockResourceFlags flags,
                                    FontBlock*& newBlock)
@@ -17,7 +18,7 @@ _kernel_oserror* FontBlock::create(CtrlString riscos,
     uint32_t total = (uint32_t)sizeof(FontBlock) + riscosLen + alienLen;
 
     void* block = nullptr;
-    _kernel_oserror* err = rma_claim(total, block);
+    MyError err = rma_claim(total, block);
     if (err)
         return err;
 
@@ -39,12 +40,12 @@ _kernel_oserror* FontBlock::create(CtrlString riscos,
     return nullptr;
 }
 
-_kernel_oserror* FontBlock::copy(FontBlock*& newBlock) const
+MyError FontBlock::copy(FontBlock*& newBlock) const
 {
     newBlock = nullptr;
 
     void* block = nullptr;
-    _kernel_oserror* err = rma_claim(m_size, block);
+    MyError err = rma_claim(m_size, block);
     if (err)
         return err;
 
@@ -83,7 +84,7 @@ FontBlock* FontBlockList::findByRiscosName(CtrlString riscosName) const
     return nullptr;
 }
 
-_kernel_oserror* FontBlockList::addFont(CoreWS& ws,
+MyError FontBlockList::addFont(CoreWS& ws,
                                         const FontBlockAddRequest& request)
 {
     FontBlock* existing = findByRiscosName(request.riscosName);
@@ -91,11 +92,11 @@ _kernel_oserror* FontBlockList::addFont(CoreWS& ws,
         if (request.addFlags.contains(FontBlockAddFlags::Bit_OverwriteExisting))
             return remove(existing);
 
-        return LookupSingle(ws, ErrorBlock_PrintNoDuplicates);
+        return ws.messages.lookupSingle(ErrorBlock_PrintNoDuplicates);
     }
 
     FontBlock* newBlock = nullptr;
-    _kernel_oserror* err = FontBlock::create(request.riscosName,
+    MyError err = FontBlock::create(request.riscosName,
                                              request.alienName,
                                              request.resourceFlags,
                                              newBlock);

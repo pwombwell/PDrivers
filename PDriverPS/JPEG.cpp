@@ -30,21 +30,21 @@ static inline uint32_t *jpeg_trans_ydpi_slot(PDriverWS& psWS)
     return &psWS.globaltempws.jpegPlotting.jpeg_trans_ydpi;
 }
 
-static _kernel_oserror *jpeg_translate_by(int32_t x,
+static MyError jpeg_translate_by(int32_t x,
                                          int32_t y,
                                          PDriverWS& psWS)
 {
     if ((x | y) == 0) {
         return nullptr;
     }
-    _kernel_oserror *err = output_coordpair(x, y, psWS);
+    MyError err = output_coordpair(x, y, psWS);
     if (err) {
         return err;
     }
     return output_immstring("T\n", psWS);
 }
 
-static _kernel_oserror *jpeg_scaling(const int32_t *scale,
+static MyError jpeg_scaling(const int32_t *scale,
                                     int32_t height,
                                     const CoreJobWS *core_job_ws,
                                     PDriverWS& psWS)
@@ -64,7 +64,7 @@ static _kernel_oserror *jpeg_scaling(const int32_t *scale,
     scale_x <<= core_job_ws->screenVars.currxeig;
     scale_y <<= core_job_ws->screenVars.curryeig;
 
-    _kernel_oserror *err = output_coordpair(scale_x, scale_x_den, psWS);
+    MyError err = output_coordpair(scale_x, scale_x_den, psWS);
     if (err) {
         return err;
     }
@@ -83,7 +83,7 @@ static _kernel_oserror *jpeg_scaling(const int32_t *scale,
     return output_immstring("JM\n", psWS);
 }
 
-static _kernel_oserror *jpeg_output_to_buffersprite(uint32_t width,
+static MyError jpeg_output_to_buffersprite(uint32_t width,
                                                    uint32_t height,
                                                    uint32_t flags,
                                                     PDriverWS& psWS)
@@ -93,7 +93,7 @@ static _kernel_oserror *jpeg_output_to_buffersprite(uint32_t width,
 
     uint32_t bytes = (width << 3) + 64;
     void* block;
-    _kernel_oserror* err = rma_claim(bytes, block);
+    MyError err = rma_claim(bytes, block);
     if (err)
         return err;
 
@@ -128,14 +128,14 @@ static void jpeg_release_buffersprite(PDriverWS& psWS)
     (void)rma_free(sprite_area);
 }
 
-static _kernel_oserror *jpeg_psimage_output_from_sprite(const uint8_t *jpeg,
+static MyError jpeg_psimage_output_from_sprite(const uint8_t *jpeg,
                                                        uint32_t length,
                                                        uint32_t width,
                                                        uint32_t height,
                                                        uint32_t flags,
                                                        PDriverWS& psWS)
 {
-    _kernel_oserror *err = XJPEG_PDriverIntercept(0);
+    MyError err = XJPEG_PDriverIntercept(0);
     if (err) {
         return err;
     }
@@ -210,7 +210,7 @@ static _kernel_oserror *jpeg_psimage_output_from_sprite(const uint8_t *jpeg,
     return nullptr;
 }
 
-static _kernel_oserror *jpeg_do_outputL2(const uint8_t *jpeg,
+static MyError jpeg_do_outputL2(const uint8_t *jpeg,
                                         uint32_t length,
                                         uint32_t width,
                                         uint32_t height,
@@ -218,7 +218,7 @@ static _kernel_oserror *jpeg_do_outputL2(const uint8_t *jpeg,
                                         PDriverWS& psWS)
 {
     JobWS& jobWS(toJobWS(*psWS.currentws));
-    _kernel_oserror *err = output_coordpair((int32_t)width, (int32_t)height, psWS);
+    MyError err = output_coordpair((int32_t)width, (int32_t)height, psWS);
     if (err)
         return err;
 
@@ -262,7 +262,7 @@ static _kernel_oserror *jpeg_do_outputL2(const uint8_t *jpeg,
     return jpeg_psimage_output_from_sprite(jpeg, length, width, height, flags, psWS);
 }
 
-static _kernel_oserror *jpeg_do_output(const uint8_t *jpeg,
+static MyError jpeg_do_output(const uint8_t *jpeg,
                                       uint32_t length,
                                       uint32_t width,
                                       uint32_t height,
@@ -270,7 +270,7 @@ static _kernel_oserror *jpeg_do_output(const uint8_t *jpeg,
                                       JobWS& jobWS,
                                       PDriverWS& psWS)
 {
-    _kernel_oserror *err = nullptr;
+    MyError err = nullptr;
 
     if (jobWS.document().level2()) {
         err = jpeg_do_outputL2(jpeg, length, width, height, flags, psWS);
@@ -307,13 +307,13 @@ static _kernel_oserror *jpeg_do_output(const uint8_t *jpeg,
     return XJPEG_PDriverIntercept(1);
 }
 
-static _kernel_oserror *jpeg_trans_matrix_scaling(uint32_t height,
+static MyError jpeg_trans_matrix_scaling(uint32_t height,
                                                  PDriverWS& psWS)
 {
     uint32_t xdpi = *jpeg_trans_xdpi_slot(psWS);
     uint32_t ydpi = *jpeg_trans_ydpi_slot(psWS);
 
-    _kernel_oserror *err = output_coordpair(180, (int32_t)xdpi, psWS);
+    MyError err = output_coordpair(180, (int32_t)xdpi, psWS);
     if (err) {
         return err;
     }
@@ -332,14 +332,14 @@ static _kernel_oserror *jpeg_trans_matrix_scaling(uint32_t height,
     return output_immstring("JM\n", psWS);
 }
 
-_kernel_oserror *jpeg_ctrans_handle(void* outTableDescriptor,
+MyError jpeg_ctrans_handle(void* outTableDescriptor,
                                    CoreWS& ws) {
     (void)outTableDescriptor;
     (void)ws;
     return nullptr;
 }
 
-_kernel_oserror *jpeg_plotscaled(const uint8_t *jpeg,
+MyError jpeg_plotscaled(const uint8_t *jpeg,
                                 int32_t x,
                                 int32_t y,
                                 const int32_t *scale,
@@ -351,7 +351,7 @@ _kernel_oserror *jpeg_plotscaled(const uint8_t *jpeg,
     JobWS *ps_job_ws = (JobWS *)ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
     (void)flags;
-    _kernel_oserror *err = nullptr;
+    MyError err = nullptr;
     uint32_t width = 0;
     uint32_t height = 0;
     uint32_t info_flags = 0;
@@ -405,7 +405,7 @@ cleanup:
     return err;
 }
 
-_kernel_oserror *jpeg_plottransformed(const uint8_t *jpeg,
+MyError jpeg_plottransformed(const uint8_t *jpeg,
                                      uint32_t flags,
                                      const int32_t *matrix_or_coords,
                                      uint32_t length,
@@ -414,7 +414,7 @@ _kernel_oserror *jpeg_plottransformed(const uint8_t *jpeg,
         CoreJobWS *core_job_ws = ws.currentws;
     JobWS *ps_job_ws = (JobWS *)ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
-    _kernel_oserror *err = nullptr;
+    MyError err = nullptr;
     uint32_t width = 0;
     uint32_t height = 0;
     uint32_t info_flags = 0;

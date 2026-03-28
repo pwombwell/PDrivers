@@ -11,7 +11,7 @@ extern const char epilogue_filename[];
 extern const char psfeed_filename[];
 extern const char pspaper_filename[];
 
-_kernel_oserror *pagebox_insertfile(const char *filename,
+MyError pagebox_insertfile(const char *filename,
                                    CoreWS& ws);
 
 #endif

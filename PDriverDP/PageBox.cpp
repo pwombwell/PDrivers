@@ -145,7 +145,7 @@ static const uint8_t kEightByEightEcfBytes[] = {
 #endif
 #endif
 
-_kernel_oserror* setBackgroundColour(uint32_t bbGGRR00, CoreWS& ws)
+MyError setBackgroundColour(uint32_t bbGGRR00, CoreWS& ws)
 {
     JobWS& jobWS(toJobWS(*ws.currentws));
     (void)jobWS;
@@ -181,7 +181,7 @@ _kernel_oserror* setBackgroundColour(uint32_t bbGGRR00, CoreWS& ws)
         }
 
         const uint8_t* entry = table + (index * 8u);
-        _kernel_oserror* err = vdu_counted_string(ws, kSetBackgroundColourAndEcf);
+        MyError err = vdu_counted_string(ws, kSetBackgroundColourAndEcf);
         if (err != nullptr)
             return err;
 
@@ -213,7 +213,7 @@ _kernel_oserror* setBackgroundColour(uint32_t bbGGRR00, CoreWS& ws)
                     ((pixval & 0x70u) >> 1) |
                     ((pixval & 0x08u) << 3);
 
-    _kernel_oserror* err = vdu_pair(ws, 18);
+    MyError err = vdu_pair(ws, 18);
     if (err != nullptr)
         return err;
     err = vdu_char(ws, (uint8_t)((gcol >> 2) | 0x80u));
@@ -381,7 +381,7 @@ static void setBufferName(DpBufferSprite& buffer, uint32_t index)
     } while (index != 0 && pos > 0);
 }
 
-static _kernel_oserror* deleteBufferSprite(JobWS& jobWS,
+static MyError deleteBufferSprite(JobWS& jobWS,
                                            DpBufferSprite& buffer,
                                            CoreWS& ws)
 {
@@ -389,24 +389,24 @@ static _kernel_oserror* deleteBufferSprite(JobWS& jobWS,
         return nullptr;
 
     AutoPassthrough autoPT(ws, Passthrough_Sprite);
-    _kernel_oserror* err = Sprite::xdeleteSprite(buffer.selector(jobWS.output().spriteArea()));
+    MyError err = Sprite::xdeleteSprite(buffer.selector(jobWS.output().spriteArea()));
     buffer.reset();
     return err;
 }
 
-static _kernel_oserror* releaseBufferState(JobWS& jobWS, CoreWS& ws)
+static MyError releaseBufferState(JobWS& jobWS, CoreWS& ws)
 {
-    _kernel_oserror* firstErr = restore_output_state(&jobWS, ws);
+    MyError firstErr = restore_output_state(&jobWS, ws);
 
     for (uint32_t i = 1; i <= createdOutputBufferCount(jobWS); ++i) {
-        _kernel_oserror* err = deleteBufferSprite(jobWS, jobWS.output().lineBuffer(i), ws);
+        MyError err = deleteBufferSprite(jobWS, jobWS.output().lineBuffer(i), ws);
         if (firstErr == nullptr && err != nullptr)
             firstErr = err;
     }
     jobWS.output().lineBuffer(0).reset();
 
     {
-        _kernel_oserror* err = deleteBufferSprite(jobWS, jobWS.output().rotationBuffer(), ws);
+        MyError err = deleteBufferSprite(jobWS, jobWS.output().rotationBuffer(), ws);
         if (firstErr == nullptr && err != nullptr)
             firstErr = err;
     }
@@ -414,14 +414,14 @@ static _kernel_oserror* releaseBufferState(JobWS& jobWS, CoreWS& ws)
     jobWS.output().currentBuffer() = nullptr;
 
     if (jobWS.output().vduSaveArea() != nullptr) {
-        _kernel_oserror* err = rma_free(jobWS.output().vduSaveArea());
+        MyError err = rma_free(jobWS.output().vduSaveArea());
         if (firstErr == nullptr && err != nullptr)
             firstErr = err;
         jobWS.output().vduSaveArea() = nullptr;
     }
 
     if (jobWS.output().ownsSpriteAreaAllocation()) {
-        _kernel_oserror* err = rma_free(jobWS.output().spriteArea());
+        MyError err = rma_free(jobWS.output().spriteArea());
         if (firstErr == nullptr && err != nullptr)
             firstErr = err;
     }
@@ -441,7 +441,7 @@ static _kernel_oserror* releaseBufferState(JobWS& jobWS, CoreWS& ws)
     return firstErr;
 }
 
-static _kernel_oserror* createBufferSprite(JobWS& jobWS,
+static MyError createBufferSprite(JobWS& jobWS,
                                            DpBufferSprite& buffer,
                                            uint32_t index,
                                            uint32_t widthPixels,
@@ -458,9 +458,9 @@ static _kernel_oserror* createBufferSprite(JobWS& jobWS,
                                  outputBufferMode(jobWS));
 }
 
-static _kernel_oserror* prepareCurrentBuffer(JobWS& jobWS, CoreWS& ws)
+static MyError prepareCurrentBuffer(JobWS& jobWS, CoreWS& ws)
 {
-    _kernel_oserror* err = redirect_output(&jobWS, ws);
+    MyError err = redirect_output(&jobWS, ws);
     if (err != nullptr)
         return err;
 
@@ -531,7 +531,7 @@ static bool rectTransformState(const UserRectangle& rect,
     return true;
 }
 
-static _kernel_oserror* computePrintArea(const CoreJobWS& coreJobWS,
+static MyError computePrintArea(const CoreJobWS& coreJobWS,
                                          JobWS& jobWS,
                                          CoreWS& ws)
 {
@@ -548,7 +548,7 @@ static _kernel_oserror* computePrintArea(const CoreJobWS& coreJobWS,
         int32_t xScale = 0;
         int32_t yScale = 0;
         if (!rectTransformState(*rect, rotationId, xScale, yScale))
-            return LookupSingle(ws, ErrorBlock_PrintBadTransform);
+            return ws.messages.lookupSingle(ErrorBlock_PrintBadTransform);
 
         if ((rotationId & 1u) != 0u)
             jobWS.output().setRotationId(3);
@@ -592,7 +592,7 @@ static void initialiseCurrentRectangle(CoreJobWS& coreJobWS, JobWS& jobWS)
     jobWS.output().currentRectRef() = coreJobWS.rectlist.head();
 }
 
-static _kernel_oserror* startPage(int32_t copies, JobWS& jobWS, CoreWS& ws)
+static MyError startPage(int32_t copies, JobWS& jobWS, CoreWS& ws)
 {
     PDumperCall call = {0};
     call.r0 = (uint32_t)copies;
@@ -604,14 +604,14 @@ static _kernel_oserror* startPage(int32_t copies, JobWS& jobWS, CoreWS& ws)
     call.r6 = jobWS.config().leftMargin();
     call.r7 = jobWS.info.pixelResX | (jobWS.info.pixelResY << 16);
 
-    _kernel_oserror* err = CallPDumperForJob(&jobWS, ws, PDumperReason_StartPage, &call);
+    MyError err = CallPDumperForJob(&jobWS, ws, PDumperReason_StartPage, &call);
     if (err == nullptr)
         jobWS.output().setCurrentLine(-(int32_t)jobWS.output().topMargin());
 
     return err;
 }
 
-static _kernel_oserror* endPage(int32_t copiesIn,
+static MyError endPage(int32_t copiesIn,
                                 int32_t* copiesOut,
                                 JobWS& jobWS,
                                 CoreWS& ws)
@@ -623,7 +623,7 @@ static _kernel_oserror* endPage(int32_t copiesIn,
     call.r3 = (uint32_t)(uintptr_t)&jobWS.config().pdumperWord();
     call.r4 = (uint32_t)(uintptr_t)jobWS.config().configBytes();
 
-    _kernel_oserror* err = CallPDumperForJob(&jobWS, ws, PDumperReason_EndPage, &call);
+    MyError err = CallPDumperForJob(&jobWS, ws, PDumperReason_EndPage, &call);
     if (err != nullptr)
         return err;
 
@@ -631,11 +631,11 @@ static _kernel_oserror* endPage(int32_t copiesIn,
     return nullptr;
 }
 
-static _kernel_oserror* configurePrintAreaMetrics(CoreJobWS& coreJobWS,
+static MyError configurePrintAreaMetrics(CoreJobWS& coreJobWS,
                                                   JobWS& jobWS,
                                                   CoreWS& ws)
 {
-    _kernel_oserror* err = computePrintArea(coreJobWS, jobWS, ws);
+    MyError err = computePrintArea(coreJobWS, jobWS, ws);
     if (err != nullptr)
         return err;
 
@@ -646,7 +646,7 @@ static _kernel_oserror* configurePrintAreaMetrics(CoreJobWS& coreJobWS,
     int32_t widthMp = printArea[2] - printArea[0];
 
     if (heightMp <= 0 || widthMp <= 0)
-        return LookupSingle(ws, ErrorBlock_PrintRectanglesMiss);
+        return ws.messages.lookupSingle(ErrorBlock_PrintRectanglesMiss);
 
     jobWS.output().setTotalHeight(scaledMpToPixels(heightMp, coreJobWS.info.pixelResY));
     jobWS.output().setTopMargin(scaledMpToPixels(topBlankMp, coreJobWS.info.pixelResY));
@@ -805,14 +805,14 @@ static bool tryExpandSystemSpriteArea(uint32_t minimumBytes,
     return true;
 }
 
-static _kernel_oserror* claimPrivateSpriteArea(uint32_t maximumBytes,
+static MyError claimPrivateSpriteArea(uint32_t maximumBytes,
                                                JobWS& jobWS,
                                                CoreWS& ws,
                                                uint32_t& stripGroupsOut)
 {
     uint32_t largestFree = 0;
     uint32_t totalFree = 0;
-    _kernel_oserror* err = XOS_ModuleRMADesc(largestFree, totalFree);
+    MyError err = XOS_ModuleRMADesc(largestFree, totalFree);
     if (err != nullptr)
         return err;
 
@@ -827,7 +827,7 @@ static _kernel_oserror* claimPrivateSpriteArea(uint32_t maximumBytes,
     if (largestFree > maximumBytes)
         largestFree = maximumBytes;
     if (largestFree <= spriteControlBytes(jobWS) + ws.jpeg_maxmemory)
-        return LookupSingle(ws, ErrorBlock_PrintNoFreeMemory);
+        return ws.messages.lookupSingle(ErrorBlock_PrintNoFreeMemory);
 
     uint32_t pixelBytes = largestFree - spriteControlBytes(jobWS) - ws.jpeg_maxmemory;
     stripGroupsOut = pixelBytes / bytesPerDumpGroup(jobWS);
@@ -848,10 +848,10 @@ static _kernel_oserror* claimPrivateSpriteArea(uint32_t maximumBytes,
         --stripGroupsOut;
     }
 
-    return LookupSingle(ws, ErrorBlock_PrintNoFreeMemory);
+    return ws.messages.lookupSingle(ErrorBlock_PrintNoFreeMemory);
 }
 
-static _kernel_oserror* createConfiguredBuffers(uint32_t stripGroups,
+static MyError createConfiguredBuffers(uint32_t stripGroups,
                                                 JobWS& jobWS,
                                                 CoreWS& ws)
 {
@@ -866,21 +866,21 @@ static _kernel_oserror* createConfiguredBuffers(uint32_t stripGroups,
     jobWS.output().setDumpPassImageCount(0);
 
     if (jobWS.output().rotationId() != 0u) {
-        _kernel_oserror* err = createBufferSprite(jobWS, jobWS.output().rotationBuffer(),
+        MyError err = createBufferSprite(jobWS, jobWS.output().rotationBuffer(),
                                                   nameIndex++, stripRows, lineLength, ws);
         if (err != nullptr)
             return err;
     }
 
     for (uint32_t pass = 1; pass <= configuredPassCount(jobWS); ++pass) {
-        _kernel_oserror* err = createBufferSprite(jobWS, jobWS.output().lineBuffer(pass),
+        MyError err = createBufferSprite(jobWS, jobWS.output().lineBuffer(pass),
                                                   nameIndex++, lineLength, stripRows, ws);
         if (err != nullptr)
             return err;
     }
 
     if (hasExtra32bppBuffer(jobWS)) {
-        _kernel_oserror* err = createBufferSprite(jobWS,
+        MyError err = createBufferSprite(jobWS,
                                                   jobWS.output().lineBuffer(configuredPassCount(jobWS) + 1u),
                                                   nameIndex++, lineLength << 2, stripRows, ws);
         if (err != nullptr)
@@ -895,12 +895,12 @@ static _kernel_oserror* createConfiguredBuffers(uint32_t stripGroups,
     return nullptr;
 }
 
-static _kernel_oserror* pageboxMemorySetup(int32_t copies,
+static MyError pageboxMemorySetup(int32_t copies,
                                            CoreJobWS& coreJobWS,
                                            JobWS& jobWS,
                                            CoreWS& ws)
 {
-    _kernel_oserror* err = releaseBufferState(jobWS, ws);
+    MyError err = releaseBufferState(jobWS, ws);
     if (err != nullptr)
         return err;
 
@@ -938,7 +938,7 @@ static _kernel_oserror* pageboxMemorySetup(int32_t copies,
 
     if (saveAreaBytes <= 0) {
         (void)releaseBufferState(jobWS, ws);
-        return LookupSingle(ws, ErrorBlock_PrintNoFreeMemory);
+        return ws.messages.lookupSingle(ErrorBlock_PrintNoFreeMemory);
     }
 
     void* saveBlock = nullptr;
@@ -965,7 +965,7 @@ static _kernel_oserror* pageboxMemorySetup(int32_t copies,
     return err;
 }
 
-static _kernel_oserror* resolveBufferImage(const JobWS& jobWS,
+static MyError resolveBufferImage(const JobWS& jobWS,
                                            const DpBufferSprite& buffer,
                                            uint8_t*& imageOut,
                                            uint32_t& rowBytesOut,
@@ -974,7 +974,7 @@ static _kernel_oserror* resolveBufferImage(const JobWS& jobWS,
 {
     Sprite::ResolvedSelector resolved;
     AutoPassthrough autoPT(ws, Passthrough_Sprite);
-    _kernel_oserror* err = buffer.selector(jobWS.output().spriteArea()).resolve(resolved);
+    MyError err = buffer.selector(jobWS.output().spriteArea()).resolve(resolved);
     if (err != nullptr)
         return err;
 
@@ -985,7 +985,7 @@ static _kernel_oserror* resolveBufferImage(const JobWS& jobWS,
     return nullptr;
 }
 
-static _kernel_oserror* prepareDumpSource(JobWS& jobWS,
+static MyError prepareDumpSource(JobWS& jobWS,
                                           uintptr_t& dumpData,
                                           uint32_t& rowBytes,
                                           uint32_t& bufferRows,
@@ -995,7 +995,7 @@ static _kernel_oserror* prepareDumpSource(JobWS& jobWS,
 
     if (!usesPassBufferCycling(jobWS)) {
         uint8_t* image = nullptr;
-        _kernel_oserror* err = resolveBufferImage(jobWS,
+        MyError err = resolveBufferImage(jobWS,
                                                   jobWS.output().lineBuffer(0),
                                                   image,
                                                   rowBytes,
@@ -1013,7 +1013,7 @@ static _kernel_oserror* prepareDumpSource(JobWS& jobWS,
         uint8_t* image = nullptr;
         uint32_t passRowBytes = 0;
         uint32_t passRows = 0;
-        _kernel_oserror* err = resolveBufferImage(jobWS,
+        MyError err = resolveBufferImage(jobWS,
                                                   jobWS.output().lineBuffer(pass),
                                                   image,
                                                   passRowBytes,
@@ -1030,7 +1030,7 @@ static _kernel_oserror* prepareDumpSource(JobWS& jobWS,
     if (hasExtra32bppBuffer(jobWS)) {
         uint8_t* image = nullptr;
         uint32_t expandedRowBytes = 0;
-        _kernel_oserror* err = resolveBufferImage(jobWS,
+        MyError err = resolveBufferImage(jobWS,
                                                   jobWS.output().lineBuffer(configuredPassCount(jobWS) + 1u),
                                                   image,
                                                   expandedRowBytes,
@@ -1067,7 +1067,7 @@ static void advanceDumpSource(JobWS& jobWS,
         jobWS.output().dumpPassImages()[configuredPassCount(jobWS)] += step << 2;
 }
 
-static _kernel_oserror* dumpOneChunk(JobWS& jobWS,
+static MyError dumpOneChunk(JobWS& jobWS,
                                      uintptr_t dumpData,
                                      int32_t& rowsRemaining,
                                      uint32_t rowBytes,
@@ -1093,7 +1093,7 @@ static _kernel_oserror* dumpOneChunk(JobWS& jobWS,
     call.r7 = (uint32_t)(uintptr_t)jobWS.config().configBytes();
     call.r8 = (uint32_t)(uintptr_t)&jobWS.config().pdumperWord();
 
-    _kernel_oserror* err = CallPDumperForJob(&jobWS, ws, PDumperReason_OutputDump, &call);
+    MyError err = CallPDumperForJob(&jobWS, ws, PDumperReason_OutputDump, &call);
     if (err != nullptr)
         return err;
 
@@ -1102,9 +1102,9 @@ static _kernel_oserror* dumpOneChunk(JobWS& jobWS,
     return nullptr;
 }
 
-static _kernel_oserror* dumpCurrentBuffer(JobWS& jobWS, CoreWS& ws)
+static MyError dumpCurrentBuffer(JobWS& jobWS, CoreWS& ws)
 {
-    _kernel_oserror* err = restore_output_state(&jobWS, ws);
+    MyError err = restore_output_state(&jobWS, ws);
     if (err != nullptr)
         return err;
 
@@ -1167,7 +1167,7 @@ static void swapClipDimensions(JobWS& jobWS)
     jobWS.output().setClipSize(clipHeight, clipWidth);
 }
 
-static _kernel_oserror* finalisePreparedBuffer(JobWS& jobWS,
+static MyError finalisePreparedBuffer(JobWS& jobWS,
                                                CoreWS& ws)
 {
     if (jobWS.output().currentBuffer() != &jobWS.output().lineBuffer(0)) {
@@ -1177,7 +1177,7 @@ static _kernel_oserror* finalisePreparedBuffer(JobWS& jobWS,
                                                                 jobWS.output().lineBuffer(0),
                                                                 ws);
 
-        _kernel_oserror* err = nullptr;
+        MyError err = nullptr;
         if (!useFastCopy) {
             err = flip_buffer(&jobWS, ws);
             if (err != nullptr)
@@ -1194,7 +1194,7 @@ static _kernel_oserror* finalisePreparedBuffer(JobWS& jobWS,
         if (err != nullptr)
             return err;
     } else {
-        _kernel_oserror* err = flip_buffer(&jobWS, ws);
+        MyError err = flip_buffer(&jobWS, ws);
         if (err != nullptr)
             return err;
     }
@@ -1203,11 +1203,11 @@ static _kernel_oserror* finalisePreparedBuffer(JobWS& jobWS,
     return nullptr;
 }
 
-static _kernel_oserror* prepareCurrentRectangleBuffer(JobWS& jobWS,
+static MyError prepareCurrentRectangleBuffer(JobWS& jobWS,
                                                       CoreWS& ws)
 {
     if ((jobWS.output().rotationId() & 1) != 0) {
-        _kernel_oserror* err = restore_output_state(&jobWS, ws);
+        MyError err = restore_output_state(&jobWS, ws);
         if (err != nullptr)
             return err;
 
@@ -1241,7 +1241,7 @@ static _kernel_oserror* prepareCurrentRectangleBuffer(JobWS& jobWS,
     return flip_buffer(&jobWS, ws);
 }
 
-static _kernel_oserror* prepareRectangle(const UserRectangle& rect,
+static MyError prepareRectangle(const UserRectangle& rect,
                                          JobWS& jobWS,
                                          CoreJobWS& coreJobWS,
                                          bool& prepared,
@@ -1340,7 +1340,7 @@ static _kernel_oserror* prepareRectangle(const UserRectangle& rect,
     jobWS.output().setCurrentOffset(scaledOriginOffset(originXMp, currentXScale),
                                     scaledOriginOffset(originYMp, currentYScale));
 
-    _kernel_oserror* err = prepareCurrentRectangleBuffer(jobWS, ws);
+    MyError err = prepareCurrentRectangleBuffer(jobWS, ws);
     if (err != nullptr)
         return err;
 
@@ -1360,7 +1360,7 @@ static _kernel_oserror* prepareRectangle(const UserRectangle& rect,
     return nullptr;
 }
 
-_kernel_oserror* pagebox_setup(int32_t copies,
+MyError pagebox_setup(int32_t copies,
                                uint32_t page_sequence,
                                const char* page_number,
                                CoreWS& ws)
@@ -1373,7 +1373,7 @@ _kernel_oserror* pagebox_setup(int32_t copies,
 
     ws.jpeg_maxmemory = 0u;
 
-    _kernel_oserror* err = configurePrintAreaMetrics(coreJobWS, jobWS, ws);
+    MyError err = configurePrintAreaMetrics(coreJobWS, jobWS, ws);
     if (err != nullptr)
         return err;
 
@@ -1385,7 +1385,7 @@ _kernel_oserror* pagebox_setup(int32_t copies,
     return pageboxMemorySetup(copies, coreJobWS, jobWS, ws);
 }
 
-_kernel_oserror* pagebox_nextbox(int32_t copies_in,
+MyError pagebox_nextbox(int32_t copies_in,
                                  int32_t* copies_out,
                                  uint32_t* rect_id_out,
                                  int32_t* left_out,
@@ -1418,12 +1418,12 @@ _kernel_oserror* pagebox_nextbox(int32_t copies_in,
         }
 
         ws.counting_pass = 0u;
-        _kernel_oserror* err = pageboxMemorySetup(copies_in, coreJobWS, jobWS, ws);
+        MyError err = pageboxMemorySetup(copies_in, coreJobWS, jobWS, ws);
         if (err != nullptr)
             return err;
     }
 
-    _kernel_oserror* err = finalisePreparedBuffer(jobWS, ws);
+    MyError err = finalisePreparedBuffer(jobWS, ws);
     if (err != nullptr)
         return err;
 
@@ -1538,7 +1538,7 @@ _kernel_oserror* pagebox_nextbox(int32_t copies_in,
     }
 }
 
-_kernel_oserror* pagebox_setmaxbox(CoreWS& ws)
+MyError pagebox_setmaxbox(CoreWS& ws)
 {
     CoreJobWS& jobWS(*ws.currentws);
 
@@ -1549,7 +1549,7 @@ _kernel_oserror* pagebox_setmaxbox(CoreWS& ws)
                              ws);
 }
 
-_kernel_oserror* pagebox_setnewbox(int32_t left,
+MyError pagebox_setnewbox(int32_t left,
                                    int32_t bottom,
                                    int32_t right,
                                    int32_t top,
@@ -1599,7 +1599,7 @@ _kernel_oserror* pagebox_setnewbox(int32_t left,
     right -= 1;
     top -= 1;
 
-    _kernel_oserror* err = vdu_char(ws, 24);
+    MyError err = vdu_char(ws, 24);
     if (err != nullptr)
         return err;
     err = vdu_pair(ws, (uint32_t)left);
@@ -1614,12 +1614,12 @@ _kernel_oserror* pagebox_setnewbox(int32_t left,
     return vdu_pair(ws, (uint32_t)top);
 }
 
-_kernel_oserror* pagebox_cleartobg(CoreWS& ws)
+MyError pagebox_cleartobg(CoreWS& ws)
 {
     if ((ws.currentws->disabled & disabled_nullclip) != 0u)
         return nullptr;
 
-    _kernel_oserror* err = setBackgroundColour((uint32_t)ws.currentws->usersbg, ws);
+    MyError err = setBackgroundColour((uint32_t)ws.currentws->usersbg, ws);
     if (err != nullptr)
         return err;
 

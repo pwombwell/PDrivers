@@ -13,7 +13,7 @@ class PsFontCatalog
 {
 public:
     PsFontCatalog();
-    _kernel_oserror* freeDynamicStorage();
+    MyError freeDynamicStorage();
 
     DeclaredFontList& declaredFonts() { return m_declaredFonts; }
     const DeclaredFontList& declaredFonts() const { return m_declaredFonts; }

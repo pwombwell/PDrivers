@@ -4,6 +4,7 @@
 #include "PDriver.h"
 
 #include "FontPaintState.h"
+#include "RLib/Geometry/Rect.h"
 
 enum FontPaintControlCode {
     FontPaintControl_End = 0,
@@ -25,7 +26,7 @@ enum FontPaintControlCode {
 struct FontPaintCoords
 {
     FontPaintAdjustments m_adjustments;
-    IntRect              m_ruboutBox;
+    Geometry::IntRect    m_ruboutBox;
 };
 
 #endif
