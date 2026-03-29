@@ -31,7 +31,7 @@ static OS::MaxErrorBlock s_errorBuffer; // globalerrorbuffer
 #endif
 
 // Subroutine to make a persistent error, normally adding a suffix.
-MyError CoreJobWS::makePersistentError(MyError srcError)
+MyError CoreJobWS::makePersistentError(MyError srcError, CoreWS& ws)
 {
     MyError err;
 
@@ -60,7 +60,7 @@ MyError CoreJobWS::makePersistentError(MyError srcError)
     // Keep room for the looked-up suffix and the final terminator.
     const uint32_t errMessSize = 252;
     if (suffixLen >= errMessSize)
-        return makePersistentNoSuffix(ws, srcError);
+        return makePersistentNoSuffix(srcError);
 
     const uint32_t maxPrefixChars = errMessSize - suffixLen - 1;
 

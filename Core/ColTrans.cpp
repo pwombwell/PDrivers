@@ -4,6 +4,7 @@
 #include "ColTrans.h"
 
 #include "Constants.h"
+#include "Device.h"
 #include "Error.h"
 #include "Intercept.h"
 #include "Job.h"
@@ -15,48 +16,13 @@
 
 #include "swis.h"
 
-/* Printer-specific helpers. */
-extern uint8_t colour_rgbtopixval(uint32_t bbGGRR00,
-                                  CoreWS& ws);
-extern void colour_rgbtopixvalwide(uint32_t bbGGRR00,
-                                   uint32_t *value_out,
-                                   uint32_t *bytes_out,
-                                   CoreWS& ws);
-extern MyError jpeg_ctrans_handle(void* outTableDescriptor,
-                                          CoreWS& ws);
-extern MyError vdu5_flush(CoreWS& ws);
-extern MyError font_absbg(uint32_t bbGGRR00, CoreWS& ws);
-extern MyError font_absfg(uint32_t bbGGRR00, CoreWS& ws);
-extern MyError font_coloffset(int32_t offset, CoreWS& ws);
-
-
-
-/* SWI constants supplied by system headers or assembly. */
-extern const uint32_t PaletteV;
-extern const uint32_t paletteV_Read;
-extern const uint32_t paletteV_Complete;
-extern const uint32_t SpriteReason_ReadSpriteSize;
-
 #define ARRAY_SIZE(a) (sizeof(a) / sizeof((a)[0]))
-
-#if 0
-static MyError InterceptColTrans::return(MyError err) {
-    MyError escape_err = ws.m_error.disableAndCheck();
-    if (escape_err) {
-        err = escape_err;
-    }
-    if (err) {
-        err = makepersistenterror(m_ws, err);
-    }
-    return err;
-}
-#endif
 
 VectorReturn InterceptColTrans::pass()
 {
     MyError err = m_ws.m_escapeState.disableAndCheck();
     if (err)
-        return m_job.makePersistentError(err);
+        return m_job.makePersistentError(err, m_ws);
 
     return VectorReturn::pass();
 }
@@ -146,7 +112,7 @@ static MyError intcolour_16or32(uintptr_t spriteOrMode,
     if (isSpriteAreaPtr(spriteOrMode)) {
         // Get OS::Mode from sprite, returning error if pointing to nonsense.
         if ((err = getSpriteMode((Sprite::Area*)spriteOrMode,
-                                        r1, r5, mode)) != nullptr)
+                                 r1, r5, mode)) != nullptr)
             return err;
 
         // mode has been replaced by the sprite's mode.
@@ -334,6 +300,8 @@ uint32_t intcolour_readpalette(uint32_t pixval, uint32_t entries) {
     return firstFlash;
 }
 
+// Given a palette entry (BBGGRRxx), return (and set) the closest GCOL
+// in the current mode and palette. 
 VectorReturn InterceptColTrans::setGCOL(Regs& regs)
 {
     // Avoid interference with a buffered with sequence of VDU 5 characters.
@@ -343,21 +311,7 @@ VectorReturn InterceptColTrans::setGCOL(Regs& regs)
 
     uint32_t rgb = regs[0] & ~0xFFu;
 
-    if (regs[3] & 0x80u) {
-        m_job.screenVars.bgmode = regs[4];
-        m_job.screenVars.bgrgb = rgb;
-
-        uint32_t gcol = m_job.screenVars.bggcol;
-        gcol = (gcol & 0x00FFFFFFu) | 0x80000000u;
-        m_job.screenVars.bggcol = gcol;
-    } else {
-        m_job.screenVars.fgmode = regs[4];
-        m_job.screenVars.fgrgb = rgb;
-
-        uint32_t gcol = m_job.screenVars.fggcol;
-        gcol = (gcol & 0x00FFFFFFu) | 0x80000000u;
-        m_job.screenVars.fggcol = gcol;
-    }
+    m_job.screenVars.setGCOLandColour(OS::GCOLAction(regs[4]), regs[3], rgb);
 
     // Convert into ColourTrans_ReturnGCOL to get the returned GCOL.
     regs[8] = ColourTrans_ReturnGCOL - ColourTrans_SelectTable;
@@ -413,19 +367,7 @@ VectorReturn InterceptColTrans::setOppGCOL(Regs& regs)
     uint32_t rgb = regs[0] & ~0xFFu;
     rgb = oppositeColour(rgb);
 
-    if (regs[3] & 0x80u) {
-        m_job.screenVars.bgmode = regs[4];
-        m_job.screenVars.bgrgb = rgb;
-        uint32_t gcol = m_job.screenVars.bggcol;
-        gcol = (gcol & 0x00FFFFFFu) | 0x80000000u;
-        m_job.screenVars.bggcol = gcol;
-    } else {
-        m_job.screenVars.fgmode = regs[4];
-        m_job.screenVars.fgrgb = rgb;
-        uint32_t gcol = m_job.screenVars.fggcol;
-        gcol = (gcol & 0x00FFFFFFu) | 0x80000000u;
-        m_job.screenVars.fggcol = gcol;
-    }
+    m_job.screenVars.setGCOLandColour(OS::GCOLAction(regs[4]), regs[3], rgb);
 
     regs[8] = ColourTrans_ReturnOppGCOL - ColourTrans_SelectTable;
 
@@ -576,9 +518,6 @@ VectorReturn InterceptColTrans::intercept(Regs& regs, CoreWS& ws)
     if (err)
         return VectorReturn(err);
 
-    if ((err = ws.m_escapeState.enable()) != nullptr)
-        return VectorReturn(job->makePersistentError(err));
-
     // Error if the reason code is out of range. Otherwise process the call.
     if (regs[8] >= ARRAY_SIZE(intcolour_table)) {
 #if VectorErrors
@@ -586,12 +525,12 @@ VectorReturn InterceptColTrans::intercept(Regs& regs, CoreWS& ws)
         err = job->makePersistentError(err);
         return VectorReturn(err);
 #else
-        err = ws.m_escapeState.disableAndCheck();
-        if (err)
-            err = job->makePersistentError(err);
-        return VectorReturn(err);
+        return VectorReturn::pass();
 #endif
     }
+
+    if ((err = ws.m_escapeState.enable()) != nullptr)
+        return VectorReturn(job->makePersistentError(err, ws));
 
     Handler handler = intcolour_table[regs[8]];
     VectorReturn ret = (colTrans.*handler)(regs);
@@ -601,7 +540,7 @@ VectorReturn InterceptColTrans::intercept(Regs& regs, CoreWS& ws)
 
     err = ws.m_escapeState.disableAndCheck();
     if (err)
-        err = job->makePersistentError(err);
+        err = job->makePersistentError(err, ws);
 
     if (ret.isError())
         return ret;

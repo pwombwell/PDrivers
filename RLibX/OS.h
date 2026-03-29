@@ -13,14 +13,14 @@ namespace OS {
 class Mode;
 
 enum GCOLAction {
-    GCOLAction_Source   = 0, // Dest = Source
-    GCOLAction_B        = 1, // Dest = Dest OR Source
-    GCOLAction_C        = 2, // Dest = Dest AND Source
-    GCOLAction_D        = 3, // Dest = Dest EOR Source
-    GCOLAction_NotDest  = 4, // Dest = NOT Dest
-    GCOLAction_Dest     = 5, // Dest = Dest
-    GCOLAction_G        = 6, // Dest = Dest AND NOT Source
-    GCOLAction_H        = 7  // Dest = Dest OR NOT Source
+    GCOLAction_src      = 0, // Dest = Source
+    GCOLAction_OR       = 1, // Dest = Dest OR Source
+    GCOLAction_AND      = 2, // Dest = Dest AND Source
+    GCOLAction_EOR      = 3, // Dest = Dest EOR Source
+    GCOLAction_NOT_dst  = 4, // Dest = NOT Dest
+    GCOLAction_dst      = 5, // Dest = Dest
+    GCOLAction_AND_NOT  = 6, // Dest = Dest AND NOT Source
+    GCOLAction_OR_NOT   = 7  // Dest = Dest OR NOT Source
 };
 
 typedef unsigned char Action;

@@ -10,11 +10,9 @@
 #include "Error.h"
 #include "Job.h"
 #include "MsgCode.h"
+#include "Sprite.h"
 #include "Workspace.h"
 #include "Wrch.h"
-
-#include "RLib/Constants/Sprite.h"
-#include "RLib/OS/Sprite.h"
 
 #include "swis.h"
 
@@ -35,7 +33,6 @@ static const uint32_t ByteV = 0x06u;
 void broadcast_vdu5_changed(CoreWS& ws, uint32_t code);
 
 extern VectorReturn interceptcolour(CoreWS* ws, int* r);
-extern MyError interceptdraw(CoreWS& ws, DrawRegs* regs, int* passOn);
 
 static bool outputToCurrentJob(const CoreWS& ws)
 {
@@ -56,239 +53,6 @@ static void setDefaultDotPattern(CoreJobWS& jobWS)
     jobWS.dottedlength = 8;
 }
 
-static int sprite_bad_operation(CoreWS& ws)
-{
-    MyError err = checkpersistenterror(ws);
-    if (err != nullptr)
-        return VECTOR_ERROR(err);
-
-    err = ws.messages.lookupSingle(ErrorBlock_PrintCantThisSpriteOp);
-    if (err != nullptr)
-        err = makepersistenterror(ws, err);
-    return VECTOR_ERROR(err);
-}
-
-static int sprite_finish(CoreWS& ws, MyError err)
-{
-    MyError escapeErr = disableandcheckescapes(ws);
-    if (escapeErr != nullptr)
-        err = escapeErr;
-
-    if (err != nullptr) {
-        err = makepersistenterror(ws, err);
-        return VECTOR_ERROR(err);
-    }
-
-    return VECTOR_CLAIM;
-}
-
-static int sprite_begin(CoreWS& ws)
-{
-    MyError err = checkpersistenterror(ws);
-    if (err != nullptr)
-        return VECTOR_ERROR(err);
-
-    err = enableescapes(ws);
-    if (err != nullptr)
-        return sprite_finish(ws, err);
-
-    err = vdu5_flush(ws);
-    if (err != nullptr)
-        return sprite_finish(ws, err);
-
-    return VECTOR_CLAIM;
-}
-
-static bool sprite_supported_reason(uint32_t reason)
-{
-    switch (reason) {
-    case SpriteReason_SelectSprite:
-    case SpriteReason_PutSprite:
-    case SpriteReason_PutSpriteUserCoords:
-    case SpriteReason_PlotMask:
-    case SpriteReason_PlotMaskUserCoords:
-    case SpriteReason_PlotMaskScaled:
-    case SpriteReason_PutSpriteScaled:
-    case SpriteReason_PlotMaskTransformed:
-    case SpriteReason_PutSpriteTransformed:
-        return true;
-
-    case SpriteReason_ScreenSave:
-    case SpriteReason_ScreenLoad:
-    case SpriteReason_GetSprite:
-    case SpriteReason_GetSpriteUserCoords:
-    case SpriteReason_PutSpriteGreyScaled:
-        return false;
-
-    default:
-        return false;
-    }
-}
-
-static bool sprite_bad_reason(uint32_t reason)
-{
-    switch (reason) {
-    case SpriteReason_ScreenSave:
-    case SpriteReason_ScreenLoad:
-    case SpriteReason_GetSprite:
-    case SpriteReason_GetSpriteUserCoords:
-    case SpriteReason_PutSpriteGreyScaled:
-        return true;
-
-    default:
-        return false;
-    }
-}
-
-static const int32_t* sprite_matrix_or_identity(uint32_t flags,
-                                                const int32_t* matrixOrCoords)
-{
-    static const int32_t kIdentityMatrix[6] = {
-        0x10000,
-        0,
-        0,
-        0x10000,
-        0,
-        0
-    };
-
-    if ((flags & 1u) != 0u)
-        return matrixOrCoords;
-
-    if (matrixOrCoords != nullptr)
-        return matrixOrCoords;
-
-    return kIdentityMatrix;
-}
-
-static int sprite_handle_select(_kernel_swi_regs* regs, CoreWS& ws)
-{
-    MyError err = checkpersistenterror(ws);
-    if (err != nullptr)
-        return VECTOR_ERROR(err);
-
-    err = wrch_selectsprite(ws,
-                            (const void*)(uintptr_t)regs->r[1],
-                            (const void*)(uintptr_t)regs->r[2]);
-    if (err != nullptr) {
-        err = makepersistenterror(ws, err);
-        return VECTOR_ERROR(err);
-    }
-
-    return VECTOR_CLAIM;
-}
-
-static int sprite_handle_put(_kernel_swi_regs* regs,
-                             CoreWS& ws,
-                             int32_t x,
-                             int32_t y,
-                             const int32_t* scale)
-{
-    int result = sprite_begin(ws);
-    if (result != VECTOR_CLAIM)
-        return result;
-
-    Sprite::Selector sprite(regs->r[0],
-                            (const void*)(uintptr_t)regs->r[1],
-                            (const void*)(uintptr_t)regs->r[2]);
-    MyError err = sprite_put(regs->r[0],
-                                      sprite,
-                                      x,
-                                      y,
-                                      regs->r[5],
-                                      scale,
-                                      (const ColourTrans::Block*)(intptr_t)regs->r[7],
-                                      (int32_t)ws.currenthandle,
-                                      ws);
-    return sprite_finish(ws, err);
-}
-
-static int sprite_handle_mask(_kernel_swi_regs* regs,
-                              CoreWS& ws,
-                              int32_t x,
-                              int32_t y,
-                              const int32_t* scale)
-{
-    int result = sprite_begin(ws);
-    if (result != VECTOR_CLAIM)
-        return result;
-
-    MyError err = nullptr;
-    uint32_t rgb = 0;
-    if (!gcol_lookupbg(disabled_vdu, &rgb, *ws.currentws)) {
-        return sprite_finish(ws, nullptr);
-    }
-
-    err = colour_setrealrgb(rgb, ws);
-    if (err != nullptr)
-        return sprite_finish(ws, err);
-
-    Sprite::Selector sprite(regs->r[0],
-                            (const void*)(uintptr_t)regs->r[1],
-                            (const void*)(uintptr_t)regs->r[2]);
-    err = sprite_mask(regs->r[0],
-                      sprite,
-                      x,
-                      y,
-                      regs->r[5],
-                      scale,
-                      (const ColourTrans::Block*)(intptr_t)regs->r[7],
-                      (int32_t)ws.currenthandle,
-                      ws);
-    return sprite_finish(ws, err);
-}
-
-static int sprite_handle_transformed(_kernel_swi_regs* regs, CoreWS& ws)
-{
-    int result = sprite_begin(ws);
-    if (result != VECTOR_CLAIM)
-        return result;
-
-    MyError err;
-    uint32_t reason = regs->r[0] & 0xffu;
-    uint32_t flags = regs->r[3];
-    const int32_t* sourceRect = (flags & (1u << 1)) != 0u
-        ? (const int32_t*)(uintptr_t)regs->r[4]
-        : nullptr;
-    const int32_t* matrixOrCoords =
-        sprite_matrix_or_identity(flags, (const int32_t*)(uintptr_t)regs->r[6]);
-
-    Sprite::Selector sprite(regs->r[0],
-                            (const void*)(uintptr_t)regs->r[1],
-                            (const void*)(uintptr_t)regs->r[2]);
-
-    if (reason == SpriteReason_PlotMaskTransformed) {
-        uint32_t rgb = 0;
-        if (!gcol_lookupbg(disabled_vdu, &rgb, *ws.currentws)) {
-            return sprite_finish(ws, nullptr);
-        }
-
-        err = colour_setrealrgb(rgb, ws);
-        if (err != nullptr)
-            return sprite_finish(ws, err);
-
-        err = sprite_plotmasktransformed(regs->r[0],
-                                         sprite,
-                                         flags,
-                                         sourceRect,
-                                         regs->r[5],
-                                         matrixOrCoords,
-                                         (const ColourTrans::Block*)(intptr_t)regs->r[7],
-                                         ws);
-    } else {
-        err = sprite_plotspritetransformed(regs->r[0],
-                                           sprite,
-                                           flags,
-                                           sourceRect,
-                                           regs->r[5],
-                                           matrixOrCoords,
-                                           (const ColourTrans::Block*)(intptr_t)regs->r[7],
-                                           ws);
-    }
-
-    return sprite_finish(ws, err);
-}
-
 static MyError claimVector(uint32_t vector,
                                     void (*entry)(void),
                                     const CoreWS& ws)
@@ -305,7 +69,6 @@ static MyError releaseVector(uint32_t vector,
                  vector, (void*)entry, ws.modulePrivateWord);
 }
 
-// move to ModuleEntry.cpp (originally from Header.s)
 MyError claimMonitorOutput(CoreWS& ws)
 {
     return claimVector(SpriteV, monitor_sprite_vector, ws);
@@ -315,7 +78,6 @@ MyError releaseMonitorOutput(CoreWS& ws)
 {
     return releaseVector(SpriteV, monitor_sprite_vector, ws);
 }
-
 
 int wrch_vector_handler(_kernel_swi_regs* regs, void* pw)
 {
@@ -340,132 +102,9 @@ int colour_vector_handler(_kernel_swi_regs* kRegs, void* pw)
 
 int draw_vector_handler(_kernel_swi_regs* regs, void* pw)
 {
-    return interceptdraw((int*)regs).toCMHG();
-}
+    InterceptorBase::Regs drawRegs(regs);
 
-int monitor_sprite_vector_handler(_kernel_swi_regs* regs, void* pw)
-{
-    CoreWS& ws = coreWs(pw);
-
-    if (!!(ws.passthrough & Passthrough_Sprite))
-        return VECTOR_PASSON;
-
-    uint32_t reason = regs->r[0] & 0xff;
-    if (reason != SpriteReason_SwitchOutputToSprite &&
-        reason != SpriteReason_SwitchOutputToMask)
-    {
-        return VECTOR_PASSON;
-    }
-
-    if (ws.wimpReportFlag)
-        return VECTOR_PASSON;
-
-    Sprite::VDUContext original(regs->r[0], regs->r[1], regs->r[2], regs->r[3]);
-
-    if (ws.currenthandle != 0u && ws.currentws != nullptr && regs->r[2] == 0) {
-        const Sprite::VDUContext& jobSpriteParams = ws.currentws->jobspriteparams;
-        regs->r[0] = (int)jobSpriteParams.rawWord(0);
-        regs->r[1] = (int)jobSpriteParams.rawWord(1);
-        regs->r[2] = (int)jobSpriteParams.rawWord(2);
-        regs->r[3] = (int)jobSpriteParams.rawWord(3);
-    }
-
-    uint32_t r0 = (uint32_t)regs->r[0];
-    uint32_t r1 = (uint32_t)regs->r[1];
-    uint32_t r2 = (uint32_t)regs->r[2];
-    uint32_t r3 = (uint32_t)regs->r[3];
-    AutoPassthrough passthrough(ws, Passthrough_Sprite);
-    (void)passthrough;
-    MyError err =
-        XOS_CallAVector(SpriteV, &r0, &r1, &r2, &r3, nullptr, nullptr, nullptr, nullptr);
-    if (err != nullptr)
-        return VECTOR_ERROR(err);
-
-    regs->r[0] = (int)r0;
-    regs->r[1] = (int)r1;
-    regs->r[2] = (int)r2;
-    regs->r[3] = (int)r3;
-
-    ws.spriteparams = original;
- 
-    err = adjustintercept(ws);
-    if (err != nullptr)
-        return VECTOR_ERROR(err);
-
-    return VECTOR_CLAIM;
-}
-
-int sprite_vector_handler(_kernel_swi_regs* regs, void* pw)
-{
-    CoreWS& ws = coreWs(pw);
-
-    if ((ws.passthrough & Passthrough_Sprite) != 0u)
-        return VECTOR_PASSON;
-
-    if (ws.currentws == nullptr)
-        return VECTOR_PASSON;
-
-    uint32_t highReason = regs->r[0] >> 8;
-    if (highReason >= 3u)
-        return VECTOR_PASSON;
-
-    uint32_t reason = regs->r[0] & 0xffu;
-    if (!sprite_supported_reason(reason)) {
-        if (sprite_bad_reason(reason))
-            return sprite_bad_operation(ws);
-        return VECTOR_PASSON;
-    }
-
-    if (ws.counting_pass != 0u)
-        return VECTOR_CLAIM;
-
-    switch (reason) {
-    case SpriteReason_SelectSprite:
-        if (regs->r[0] >= 0x100u)
-            return VECTOR_PASSON;
-        return sprite_handle_select(regs, ws);
-
-    case SpriteReason_PutSprite:
-        return sprite_handle_put(regs,
-                                 ws,
-                                 ws.currentws->oldpoint[0],
-                                 ws.currentws->oldpoint[1],
-                                 (const int32_t*)-1);
-
-    case SpriteReason_PutSpriteUserCoords:
-    case SpriteReason_PutSpriteScaled:
-        return sprite_handle_put(regs,
-                                 ws,
-                                 (int32_t)regs->r[3],
-                                 (int32_t)regs->r[4],
-                                 reason == SpriteReason_PutSpriteScaled
-                                     ? (const int32_t*)(uintptr_t)regs->r[6]
-                                     : (const int32_t*)-1);
-
-    case SpriteReason_PlotMask:
-        return sprite_handle_mask(regs,
-                                  ws,
-                                  ws.currentws->oldpoint[0],
-                                  ws.currentws->oldpoint[1],
-                                  (const int32_t*)-1);
-
-    case SpriteReason_PlotMaskUserCoords:
-    case SpriteReason_PlotMaskScaled:
-        return sprite_handle_mask(regs,
-                                  ws,
-                                  (int32_t)regs->r[3],
-                                  (int32_t)regs->r[4],
-                                  reason == SpriteReason_PlotMaskScaled
-                                      ? (const int32_t*)(uintptr_t)regs->r[6]
-                                      : (const int32_t*)-1);
-
-    case SpriteReason_PlotMaskTransformed:
-    case SpriteReason_PutSpriteTransformed:
-        return sprite_handle_transformed(regs, ws);
-
-    default:
-        return VECTOR_PASSON;
-    }
+    return InterceptDraw::intercept(drawRegs, coreWs(pw)).toCMHG();
 }
 
 int byte_vector_handler(_kernel_swi_regs* regs, void* pw)

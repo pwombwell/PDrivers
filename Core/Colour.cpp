@@ -66,12 +66,12 @@ static int gcol_lookupcommon(int32_t mode,
                              uint32_t *rgb_out,
                             CoreJobWS& jobWS)
 {
-    uint8_t disabled = jobWS.disabled;
+    Disabled disabled = jobWS.disabled;
 
     if ((mode & 7) != 0) {
-        disabled |= (uint8_t)disabled_colour;
+        disabled |= Disabled_Colour;
     } else {
-        disabled &= (uint8_t)~disabled_colour;
+        disabled &= ~Disabled_Colour;
     }
     jobWS.disabled = disabled;
 

@@ -3,6 +3,9 @@
 
 #include <stdint.h>
 
+#include "Intercept.h"
+
+class CoreJobWS;
 class CoreWS;
 
 /* Constants from Hdr/Draw. */
@@ -56,25 +59,24 @@ class CoreWS;
 #define ProcessPath_Reflatten 0x40000000u
 #define ProcessPath_Float 0x80000000u
 
-/* DrawV interception register block (R0-R9). */
-typedef struct DrawRegs {
-    uint32_t r0;
-    uint32_t r1;
-    uint32_t r2;
-    uint32_t r3;
-    uint32_t r4;
-    uint32_t r5;
-    uint32_t r6;
-    uint32_t r7;
-    uint32_t r8;
-    uint32_t r9;
-} DrawRegs;
+class InterceptDraw : public InterceptorBase {
+public:
+    static VectorReturn intercept(Regs& regs, CoreWS& ws);
 
-/* DrawV interception handler.
- * pass_on is set non-zero if the call should be passed to the previous owner.
- */
-MyError interceptdraw(CoreWS& ws,
-                              DrawRegs *regs,
-                              int *pass_on);
+private:
+    InterceptDraw(CoreWS& ws, CoreJobWS& job)
+        : m_ws(ws), m_job(job)
+    { }
+
+    VectorReturn fill(Regs& regs);
+    VectorReturn stroke(Regs& regs);
+    VectorReturn processPath(Regs& regs);
+    VectorReturn pass();
+    VectorReturn drawReturn(MyError err);
+
+private:
+    CoreWS&    m_ws;
+    CoreJobWS& m_job;
+};
 
 #endif

@@ -29,6 +29,8 @@ enum Passthrough /* : uint8_t */ {
 };
 DEFINE_ENUM_BITWISE_OPERATORS(Passthrough);
 
+class CoreWS;
+
 class InterceptorBase {
 public:
     class Regs {
@@ -94,6 +96,7 @@ public:
     bool hasPassthrough(Passthrough v) const { return !!(m_passthrough & v); }
 
     void setWimpReportError(bool open) { m_wimpReportFlag = open; }
+    bool hasWimpReportError() const { return m_wimpReportFlag; }
 
 private:
     MyError change(MyError errIn, Intercept wanted, bool recursed);
@@ -116,7 +119,6 @@ class AutoPassthrough {
 public:
     AutoPassthrough(Interceptor& interceptor, Passthrough type) : m_interceptor(interceptor)
 {
-    interceptor.setPassthrough(type);
         m_start = interceptor.getPassthrough();
         interceptor.addPassthrough(type);
     }
@@ -139,11 +141,15 @@ public:
     bool isError() const { return m_ret > 1; }
 
     int toCMHG() const { return (int)m_ret; }
+    MyError toError() const { return MyError((const OS::ErrorBlock<1>&)m_ret); }
 
 private:
     VectorReturn();
 
     uint32_t m_ret;
 };
+
+MyError claimMonitorOutput(CoreWS& ws);
+MyError releaseMonitorOutput(CoreWS& ws);
 
 #endif

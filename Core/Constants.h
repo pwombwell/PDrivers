@@ -1,6 +1,8 @@
 #ifndef CORE_CONSTANTS_H
 #define CORE_CONSTANTS_H
 
+#include "RLibX/Utils/EnumBitmaskOps.h"
+
 /* Core.Constants -> C */
 
 #define TopBit 0x80000000u
@@ -8,10 +10,13 @@
 #define BigNum 0x02000000u
 
 /* Values for the 'disabled' flags. */
-#define disabled_vdu (1u << 0)
-#define disabled_colour (1u << 1)
-#define disabled_nopage (1u << 2)
-#define disabled_nullclip (1u << 3)
+enum Disabled {
+    Disabled_VDU        = 1u<<0,
+    Disabled_Colour     = 1u<<1,
+    Disabled_NoPage     = 1u<<2,
+    Disabled_NullClip   = 1u<<3
+};
+DEFINE_ENUM_BITWISE_OPERATORS(Disabled);
 
 /* Flags used by Font_Paint. */
 enum FontPaintFlag /* : uint32_t */ {

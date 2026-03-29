@@ -3,7 +3,47 @@
 
 #include <stdint.h>
 
+#include "Intercept.h"
+
+class CoreJobWS;
 class CoreWS;
+
+class InterceptWrch
+{
+public:
+    static MyError intercept(CoreWS& ws, uint8_t ch);
+
+    InterceptWrch(CoreWS& ws);
+    MyError passControlSeq(uint8_t initial);
+
+private:
+    MyError finish(MyError err);
+    MyError passDownChar(uint8_t ch);
+    MyError passDownString(const uint8_t* str, uint32_t length);
+    MyError controlSequence(uint8_t initial);
+    MyError noPrinterControl();
+    MyError noVDU4Chars();
+    MyError clearBox();
+    MyError noModeChanges();
+    MyError cannotHandleVDU23();
+    MyError deleteChar();
+    MyError setDotPattern();
+    MyError setCursorControl();
+    MyError setFGTint();
+    MyError setBGTint();
+    MyError changeCharSize();
+    MyError vdu23_17();
+    MyError vdu23();
+    MyError setClipBox();
+    MyError plot();
+
+private:
+    CoreWS&     m_ws;
+    CoreJobWS&  m_job;
+    FileHandle  m_handle;
+
+    Regs&       m_regs;
+};
 
 /* The WrchV interception routine. */
 MyError interceptwrch(CoreWS& ws, uint8_t ch);

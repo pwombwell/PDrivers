@@ -19,7 +19,7 @@ public:
     JobWS& jobWS(); // Cast to subclass.
 
     // Subroutine to make a persistent error, normally adding a suffix.
-    MyError makePersistentError(MyError srcError);
+    MyError makePersistentError(MyError srcError, CoreWS& ws);
 
     // Subroutine to make a persistent error, not adding a suffix.
     MyError makePersistentNoSuffix(MyError srcError);
@@ -80,7 +80,7 @@ public:
 
     WrchState m_wrch;
 
-    uint8_t disabled;
+    Disabled disabled;
     uint8_t illustrationjob;
 
 #if DoFontSpriteVdu
