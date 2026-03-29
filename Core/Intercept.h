@@ -139,7 +139,7 @@ private:
 // Based on cmhg's return values - error pointer or bool.
 class VectorReturn {
 public:
-    VectorReturn(MyError& error) { m_ret = uint32_t(error.raw()); }
+    VectorReturn(const MyError& error) { m_ret = uint32_t(uintptr_t(error.raw())); }
 
     static VectorReturn claim() { VectorReturn v; v.m_ret = 0; return v; }
     static VectorReturn pass() { VectorReturn v; v.m_ret = 1; return v; }

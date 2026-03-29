@@ -1,6 +1,7 @@
 #ifndef CORE_USERRECTANGLE_H
 #define CORE_USERRECTANGLE_H
 
+#include "PDriver.h"
 #include "RLibX/Utils/List.h"
 
 /* User-specified rectangle definition (R9-relative in assembler). */
@@ -14,10 +15,10 @@ public:
     uint32_t rectangleid;
     uint32_t rectanglebg;
 
-    int32_t rectoffset[2];
-    int32_t rectbox[2];
-    int32_t recttransform[4];
-    int32_t rectbottomleft[2];
+    Point<OS::Unit> rectoffset;
+    Point<OS::Unit> rectbox; // size
+    Base::Fixed<16> recttransform[4];
+    Point<OS::Millipoint> rectbottomleft;
 
 public: // FIXME: Norcroft bug - can't friend namespaces
     UserRectangle* m_next;

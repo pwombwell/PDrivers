@@ -10,7 +10,11 @@
 #include "OS.h"
 
 #include "RLib/RLib.h"
+#include "RLib/Geometry/Point.h"
+#include "RLibX/OS.h"
 
+// Norcroft bug: Can't do "using riscos::Geometry::Point;"
+using namespace riscos::Geometry;
 
 // Represents the PDriver_SetInfo registers.
 struct PDriverInfo {
@@ -62,12 +66,12 @@ struct PDriverInfo {
 
 // Represents the PDriver_PageSize registers.
 struct PDriverPageSize {
-    uint32_t width;
-    uint32_t height;
-    uint32_t leftX;
-    uint32_t bottomY;
-    uint32_t rightX;
-    uint32_t topY;
+    OS::Millipoint width;
+    OS::Millipoint height;
+    OS::Millipoint leftX;
+    OS::Millipoint bottomY;
+    OS::Millipoint rightX;
+    OS::Millipoint topY;
 };
 
 // Usually relative to the bottom left of the current rectangle.

@@ -87,7 +87,7 @@ static void freeModuleWorkspace(void* pw)
 
 static MyError declareDriver(void* pw)
 {
-    return _swix(XPDriver_DeclareDriver,
+    return _swix(PDriver_DeclareDriver,
                  _INR(0,2),
                  (void*)&pdriver_entry,
                  pw,

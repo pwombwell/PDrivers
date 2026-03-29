@@ -402,9 +402,7 @@ MyError output_numberspace(int32_t value, PDriverWS& ws)
     return output_expansionbuffer(ws, len);
 }
 
-MyError output_real(int32_t numerator,
-                            int32_t denominator,
-                            PDriverWS& ws)
+MyError output_real(int32_t numerator, int32_t denominator, PDriverWS& ws)
 {
     if (denominator == 0)
         return output_number(numerator, ws);

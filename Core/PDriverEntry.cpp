@@ -1,7 +1,6 @@
 #include "cmhg.h"
 
 #include "PDriver.h"
-#include "PDriverEntry.h"
 
 #include "Colour.h"
 #include "Constants.h"
@@ -25,24 +24,6 @@
 
 static const char kBlankDescriptionToken[] = "none";
 
-enum PDriverHandlerNumber {
-    PDriverHandler_CheckFeatures = 2,
-    PDriverHandler_PageSize = 3,
-    PDriverHandler_SetPageSize = 4,
-    PDriverHandler_SelectJob = 5,
-    PDriverHandler_EndJob = 8,
-    PDriverHandler_AbortJob = 9,
-    PDriverHandler_Reset = 10,
-    PDriverHandler_GiveRectangle = 11,
-    PDriverHandler_DrawPage = 12,
-    PDriverHandler_GetRectangle = 13,
-    PDriverHandler_CancelJob = 14,
-    PDriverHandler_CancelJobWithError = 18,
-    PDriverHandler_SelectIllustration = 19,
-    PDriverHandler_DeclareFont = 21,
-    PDriverHandler_MiscOp = 26,
-    PDriverHandler_MiscOpForDriver = 27
-};
 
 enum PDriverMiscOp {
     PDriverMiscOp_AddFont       = 0,
@@ -586,43 +567,28 @@ static MyError PDriver_PageSize(_kernel_swi_regs *regs, void *pw) {
     const CoreJobWS *job_ws =
         (ws.currenthandle != 0u) ? ws.currentws : nullptr;
 
-    regs->r[1] = job_ws ? job_ws->pageSize.width : ws.pageSize.width;
-    regs->r[2] = job_ws ? job_ws->pageSize.height : ws.pageSize.height;
-    regs->r[3] = job_ws ? job_ws->pageSize.leftX : ws.pageSize.leftX;
-    regs->r[4] = job_ws ? job_ws->pageSize.bottomY : ws.pageSize.bottomY;
-    regs->r[5] = job_ws ? job_ws->pageSize.rightX : ws.pageSize.rightX;
-    regs->r[6] = job_ws ? job_ws->pageSize.topY : ws.pageSize.topY;
+    regs->r[1] = job_ws ? job_ws->pageSize.width.raw() : ws.pageSize.width.raw();
+    regs->r[2] = job_ws ? job_ws->pageSize.height.raw() : ws.pageSize.height.raw();
+    regs->r[3] = job_ws ? job_ws->pageSize.leftX.raw() : ws.pageSize.leftX.raw();
+    regs->r[4] = job_ws ? job_ws->pageSize.bottomY.raw() : ws.pageSize.bottomY.raw();
+    regs->r[5] = job_ws ? job_ws->pageSize.rightX.raw() : ws.pageSize.rightX.raw();
+    regs->r[6] = job_ws ? job_ws->pageSize.topY.raw() : ws.pageSize.topY.raw();
     return nullptr;
 }
 
-static MyError PDriver_SetPageSize(_kernel_swi_regs *regs, void *pw) {
+_kernel_oserror* PDriver_SelectIllustration_Handler(_kernel_swi_regs *regs, void *pw)
+{
     CoreWS& ws = coreWs(pw);
 
-    ws.pageSize.width = regs->r[1];
-    ws.pageSize.height = regs->r[2];
-    ws.pageSize.leftX = regs->r[3];
-    ws.pageSize.bottomY = regs->r[4];
-    ws.pageSize.rightX = regs->r[5];
-    ws.pageSize.topY = regs->r[6];
-    return nullptr;
+    return selectjob_common(regs, ws, true).toKernelOSError();
 }
 
-static MyError PDriver_SelectIllustration(_kernel_swi_regs *regs, void *pw) {
-    CoreWS& ws = coreWs(pw);
-
-    return selectjob_common(regs, ws, 1);
-}
-
-static MyError PDriver_SelectJob(_kernel_swi_regs *regs, void *pw) {
-    CoreWS& ws = coreWs(pw);
-
-    return selectjob_common(regs, ws, 0);
-}
-
-static MyError PDriver_CurrentJob(_kernel_swi_regs *regs, void *pw) {
+_kernel_oserror* PDriver_CurrentJob_Handler(_kernel_swi_regs *regs, void *pw)
+{
     CoreWS& ws = coreWs(pw);
 
     regs->r[0] = ws.currenthandle;
+
     return nullptr;
 }
 
@@ -798,17 +764,16 @@ static MyError PDriver_GiveRectangle(_kernel_swi_regs *regs, void *pw) {
     int32_t right = box[2];
     int32_t top = box[3];
 
-    rect->rectoffset[0] = left;
-    rect->rectoffset[1] = bottom;
-    rect->rectbox[0] = right - left;
-    rect->rectbox[1] = top - bottom;
+    rect->rectoffset.x.value = left;
+    rect->rectoffset.y.value = bottom;
+    rect->rectbox.x.value = right - left;
+    rect->rectbox.y.value = top - bottom;
 
-    const int32_t *transform = (const int32_t *)(uintptr_t)regs->r[2];
-    memcpy(rect->recttransform, transform, sizeof(rect->recttransform));
+    const Base::Fixed<16>* transform = (const Base::Fixed<16> *)(uintptr_t)regs->r[2];
+    memcpy(&rect->recttransform, transform, sizeof(rect->recttransform));
 
-    const int32_t *bottomleft = (const int32_t *)(uintptr_t)regs->r[3];
-    rect->rectbottomleft[0] = bottomleft[0];
-    rect->rectbottomleft[1] = bottomleft[1];
+    const Point<OS::Millipoint> *bottomleft = (const Point<OS::Millipoint> *)(uintptr_t)regs->r[3];
+    rect->rectbottomleft = *bottomleft;
 
     return nullptr;
 }
@@ -835,7 +800,7 @@ static MyError PDriver_DrawPage(_kernel_swi_regs *regs, void *pw) {
     if (!err) {
         uint32_t flags = regs->r[0] & 0xFF000000u;
         regs->r[0] -= flags;
-        ws.counting_pass = (flags & 0x01000000u) ? 1u : 0u;
+        ws.counting_pass = (flags & 0x01000000u) ? true : false;
     }
 
     if (!err) {
@@ -915,9 +880,8 @@ static MyError PDriver_CancelJob(_kernel_swi_regs *regs, void *pw) {
     return nullptr;
 }
 
-static MyError PDriver_EnumerateJobs(_kernel_swi_regs *regs, void *pw) {
-    CoreWS& ws = coreWs(pw);
-
+static MyError PDriver_EnumerateJobs(_kernel_swi_regs *regs, CoreWS& ws)
+{
     uint32_t prev = regs->r[0];
     CoreJobWS *job_ws = nullptr;
     CoreJobWS **link_ptr = nullptr;
@@ -934,9 +898,14 @@ static MyError PDriver_EnumerateJobs(_kernel_swi_regs *regs, void *pw) {
     return nullptr;
 }
 
-static MyError PDriver_CancelJobWithError(_kernel_swi_regs *regs, void *pw) {
+_kernel_oserror* PDriver_EnumerateJobs_Handler(_kernel_swi_regs *regs, void *pw)
+{
     CoreWS& ws = coreWs(pw);
+    return PDriver_EnumerateJobs(regs, ws).toKernelOSError();
+}
 
+
+static MyError PDriver_CancelJobWithError(_kernel_swi_regs *regs, CoreWS& ws) {
     uint32_t handle = regs->r[0];
     CoreJobWS *job_ws = nullptr;
     CoreJobWS **link_ptr = nullptr;
@@ -945,7 +914,7 @@ static MyError PDriver_CancelJobWithError(_kernel_swi_regs *regs, void *pw) {
         return ws.messages.lookupSingle(ErrorBlock_PrintNoSuchJob);
     }
 
-    MyError err = (MyError )(uintptr_t)regs->r[1];
+    MyError err = (MyError)(uintptr_t)regs->r[1];
     CoreJobWS *saved_ws = ws.currentws;
     ws.currentws = job_ws;
     (void)makepersistentnosuffix(ws, err);
@@ -1027,18 +996,25 @@ _kernel_oserror* PDriver_SetPageSize_Handler(int number,
                                              _kernel_swi_regs* regs,
                                              void* pw)
 {
-    (void)number;
-    return PDriver_SetPageSize(regs, pw).toKernelOSError();
+    CoreWS& ws = coreWs(pw);
+
+    ws.pageSize.width = regs->r[1];
+    ws.pageSize.height = regs->r[2];
+    ws.pageSize.leftX = regs->r[3];
+    ws.pageSize.bottomY = regs->r[4];
+    ws.pageSize.rightX = regs->r[5];
+    ws.pageSize.topY = regs->r[6];
+
+    return nullptr;
 }
 
 _kernel_oserror* PDriver_CreateJob_Handler(int number,
                                            _kernel_swi_regs* regs,
                                            void* pw)
 {
-    if (number == PDriverHandler_SelectIllustration)
-        return PDriver_SelectIllustration(regs, pw).toKernelOSError();
+    CoreWS& ws = coreWs(pw);
 
-    return PDriver_SelectJob(regs, pw).toKernelOSError();
+    return selectjob_common(regs, ws, false).toKernelOSError();
 }
 
 _kernel_oserror* PDriver_EndJob_Handler(int number,
@@ -1093,9 +1069,6 @@ _kernel_oserror* PDriver_CancelJob_Handler(int number,
                                            _kernel_swi_regs* regs,
                                            void* pw)
 {
-    if (number == PDriverHandler_CancelJobWithError)
-        return PDriver_CancelJobWithError(regs, pw).toKernelOSError();
-
     return PDriver_CancelJob(regs, pw).toKernelOSError();
 }
 
@@ -1110,6 +1083,12 @@ _kernel_oserror* PDriver_DeclareFont_Handler(int number,
 static FontBlockList& miscop_fontList(CoreWS& ws)
 {
     return (ws.currenthandle != 0) ? ws.currentws->jobfontlist : ws.fontlist;
+}
+
+_kernel_oserror* PDriver_CancelJobWithError_Handler(_kernel_swi_regs *regs, void *pw)
+{
+    CoreWS& ws = coreWs(pw);
+    return PDriver_CancelJobWithError(regs, ws).toKernelOSError();
 }
 
 // ----------------------------------------------------------------------------

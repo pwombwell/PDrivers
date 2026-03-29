@@ -1,6 +1,7 @@
 #ifndef COMMON_DEVICETYPED_H
 #define COMMON_DEVICETYPED_H
 
+#include "Core/PDriver.h"
 #include "Core/Device.h"
 
 #include "DeviceTypes.h"
@@ -63,7 +64,7 @@ inline MyError font_absfg(DeviceRgb colour, CoreWS& ws)
 
 inline MyError sprite_put(uint32_t reason,
                                    const Sprite::Selector& sprite,
-                                   const OS::Point& point,
+                                   const Point<OS::Unit>& point,
                                    uint32_t gcolAction,
                                    const DeviceScale* scale,
                                    const ColourTrans::Block* table,
@@ -83,7 +84,7 @@ inline MyError sprite_put(uint32_t reason,
 
 inline MyError sprite_mask(uint32_t reason,
                                     const Sprite::Selector& sprite,
-                                    const OS::Point& point,
+                                    const Point<OS::Unit>& point,
                                     uint32_t gcolAction,
                                     const DeviceScale* scale,
                                     const ColourTrans::Block* table,
@@ -177,18 +178,18 @@ inline MyError sprite_plotspritetransformed(uint32_t reason,
                                         ws);
 }
 
-inline MyError vdu5_char(uint8_t ch, const OS::Point& point, CoreWS& ws)
+inline MyError vdu5_char(uint8_t ch, const Point<OS::Unit>& point, CoreWS& ws)
 {
     return vdu5_char(ch, point.x.raw(), point.y.raw(), ws);
 }
 
-inline MyError vdu5_delete(const OS::Point& point, CoreWS& ws)
+inline MyError vdu5_delete(const Point<OS::Unit>& point, CoreWS& ws)
 {
     return vdu5_delete(point.x.raw(), point.y.raw(), ws);
 }
 
 inline MyError jpeg_plotscaled(const uint8_t* jpeg,
-                                        const OS::Point& point,
+                                        const Point<OS::Unit>& point,
                                         const DeviceScale* scale,
                                         uint32_t length,
                                         uint32_t flags,
@@ -228,9 +229,9 @@ inline MyError jpeg_plottransformed(const uint8_t* jpeg,
 }
 
 inline MyError picture_insert(const uint8_t* path,
-                                       const OS::Point& bottomLeft,
-                                       const OS::Point& bottomRight,
-                                       const OS::Point& topLeft,
+                                       const Point<OS::Unit>& bottomLeft,
+                                       const Point<OS::Unit>& bottomRight,
+                                       const Point<OS::Unit>& topLeft,
                                        CoreWS& ws)
 {
     return picture_insert(path,

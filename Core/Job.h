@@ -53,16 +53,16 @@ public:
     // The user's co-ordinates for the bottom left corner of the box currently
     // being plotted, and its size. Units are untransformed OS co-ordinates
     // (i.e. 1/180 inch if the transformation is the identity) in both cases.
-    OS::Point usersoffset;
-    int32_t usersbox[2];
+    Point<OS::Unit> usersoffset;
+    Point<OS::Unit> usersbox;
 
     // The user's transformation for the current rectangle, as supplied.
     // Dimensionless, fixed binary with 16 binary places.
-    Draw::Unit userstransform[4];
+    Base::Fixed<16> userstransform[4];
 
     // Where the user wants the bottom left corner of the current rectangle to go.
     // Units are millipoints.
-    int32_t usersbottomleft[2];
+    Point<OS::Millipoint> usersbottomleft;
 
     // r0-r3 of internal OS_SpriteOp calls for interception checks.
     Sprite::VDUContext jobspriteparams;
@@ -79,11 +79,11 @@ public:
 
     uint32_t numberofpages;
 
-    OS::Point origin;
-    OS::Point thispoint;
-    OS::Point oldpoint;
-    OS::Point olderpoint;
-    OS::Point oldestpoint;
+    Point<OS::Unit> origin;
+    Point<OS::Unit> thispoint;
+    Point<OS::Unit> oldpoint;
+    Point<OS::Unit> olderpoint;
+    Point<OS::Unit> oldestpoint;
 
     IntRect graphicswindow;
 

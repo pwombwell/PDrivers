@@ -25,36 +25,47 @@ enum GCOLAction {
 
 typedef unsigned char Action;
 
-// OS::Units.
+// OS::Units. 1/180th inch.
 struct Unit {
     Unit() : value(0) {}
     /*explicit*/ Unit(int32_t valueIn) : value(valueIn) {}
 
     int32_t raw() const { return value; }
 
-    Unit& operator += (const Unit& rhs) { value += rhs.value; return *this; }
-    const Unit& operator-() const { Unit u(-value); return u; }
+    Unit& operator+=(const Unit& rhs) { value += rhs.value; return *this; }
+    Unit& operator-=(const Unit& rhs) { value -= rhs.value; return *this; }
+
+    Unit operator+(const Unit& rhs) const { return Unit(value + rhs.value); }
+    Unit operator-(const Unit& rhs) const { return Unit(value - rhs.value); }
+    Unit operator-() const { return Unit(-value); }
 
     int32_t value;
 };
 
-// A point, in OS::Units.
-struct Point {
-    Unit x;
-    Unit y;
+// 1/72000th inch. Not sure where Millipoints would be best placed.
+struct Millipoint {
+    Millipoint() : value(0) {}
+    /*explicit*/ Millipoint(int32_t valueIn) : value(valueIn) {}
 
-    Point() {}
-    Point(Unit xValue, Unit yValue)
-        : x(xValue), y(yValue) {}
+    int32_t raw() const { return value; }
 
-    Point& operator += (const Point& rhs) { offset(rhs); return *this; }
-    Point& operator -= (const Point& rhs) { offset(-rhs); return *this; }
-    const Point& operator-() const { Point p(-x, -y); return p; }
-
-    void offset(const Point& offset) {
-        x += offset.x;
-        y += offset.y;
+    Unit toOSUnit() const {
+        return Unit(roundToOS(value));
     }
+
+    Millipoint& operator+=(const Millipoint& rhs) { value += rhs.value; return *this; }
+    Millipoint& operator-=(const Millipoint& rhs) { value -= rhs.value; return *this; }
+
+    Millipoint operator+(const Millipoint& rhs) const { return Millipoint(value + rhs.value); }
+    Millipoint operator-(const Millipoint& rhs) const { return Millipoint(value - rhs.value); }
+    Millipoint operator-() const { return Millipoint(-value); }
+
+private:
+    static int32_t roundToOS(int32_t n) {
+        return (n >= 0) ? ((n + 200) / 400) : ((n - 200) / 400);
+    }
+
+    int32_t value;
 };
 
 struct Rect {

@@ -14,48 +14,32 @@
 
 /* Page control and box generation routines for the PDF printer driver. */
 
-static MyError pdf_rect(int32_t x,
-                                int32_t y,
-                                int32_t w,
-                                int32_t h,
-                            PDriverWS& psWS)
+static MyError pdf_rect(OS::Unit x,
+                        OS::Unit y,
+                        OS::Unit w,
+                        OS::Unit h,
+                        PDriverWS& psWS)
 {
-    MyError err = output_numberspace(x, psWS);
-    if (err) {
+    MyError err;
+    if ((err = output_numberspace(x.raw(), psWS)) != nullptr)
         return err;
-    }
-    err = output_numberspace(y, psWS);
-    if (err) {
+    if ((err = output_numberspace(y.raw(), psWS)) != nullptr)
         return err;
-    }
-    err = output_numberspace(w, psWS);
-    if (err) {
+    if ((err = output_numberspace(w.raw(), psWS)) != nullptr)
         return err;
-    }
-    err = output_numberspace(h, psWS);
-    if (err) {
+    if ((err = output_numberspace(h.raw(), psWS)) != nullptr)
         return err;
-    }
+
     return output_immstring("re\n", psWS);
 }
 
-static MyError output_realspace(int32_t numerator,
-                                        int32_t denominator,
-                                    PDriverWS& psWS)
+static MyError output_realspace(Base::Fixed<16> v, PDriverWS& psWS)
 {
-    MyError err = output_real(numerator, denominator, psWS);
+    MyError err = output_real(v.raw(), 65536, psWS);
     if (err) {
         return err;
     }
     return output_character(' ', psWS);
-}
-
-static int32_t pagebox_mp_to_units(int32_t mp_value) {
-    /* Convert millipoints to OS units (1 OS unit = 400 millipoints). */
-    if (mp_value >= 0) {
-        return (mp_value + 200) / 400;
-    }
-    return (mp_value - 200) / 400;
 }
 
 static MyError pagebox_clearclips(JobWS& jobWS,
@@ -105,8 +89,8 @@ MyError pagebox_setup(int32_t copies,
     ps_job_ws->jobclipped = 0;
 
     return pdf_begin_page(0, 0,
-                          (int32_t)core_job_ws->pageSize.width,
-                          (int32_t)core_job_ws->pageSize.height,
+                          core_job_ws->pageSize.width.raw(),
+                          core_job_ws->pageSize.height.raw(),
                           *ps_job_ws, psWS);
 }
 
@@ -143,9 +127,9 @@ MyError pagebox_nextbox(int32_t copies_in,
         if (err) {
             return err;
         }
-        if (copies_out) {
-            *copies_out = 0;
-        }
+
+        *copies_out = 0;
+
         return nullptr;
     }
 
@@ -153,42 +137,25 @@ MyError pagebox_nextbox(int32_t copies_in,
 
     core_job_ws->usersbg = rect->rectanglebg;
 
-    core_job_ws->usersbottomleft[0] = rect->rectbottomleft[0];
-    core_job_ws->usersbottomleft[1] = rect->rectbottomleft[1];
-
+    core_job_ws->usersbottomleft = rect->rectbottomleft;
     core_job_ws->userstransform[0] = rect->recttransform[0];
     core_job_ws->userstransform[1] = rect->recttransform[1];
     core_job_ws->userstransform[2] = rect->recttransform[2];
     core_job_ws->userstransform[3] = rect->recttransform[3];
-
-    core_job_ws->usersoffset[0] = rect->rectoffset[0];
-    core_job_ws->usersoffset[1] = rect->rectoffset[1];
-    core_job_ws->usersbox[0] = rect->rectbox[0];
-    core_job_ws->usersbox[1] = rect->rectbox[1];
+    core_job_ws->usersoffset = rect->rectoffset;
+    core_job_ws->usersbox = rect->rectbox;
 
     MyError err = pagebox_setmaxbox(ws);
     if (err) {
         return err;
     }
 
-    if (copies_out) {
-        *copies_out = copies_in;
-    }
-    if (rect_id_out) {
-        *rect_id_out = rect->rectangleid;
-    }
-    if (left_out) {
-        *left_out = 0;
-    }
-    if (bottom_out) {
-        *bottom_out = 0;
-    }
-    if (right_out) {
-        *right_out = rect->rectbox[0];
-    }
-    if (top_out) {
-        *top_out = rect->rectbox[1];
-    }
+    *copies_out = copies_in;
+    *rect_id_out = rect->rectangleid;
+    *left_out = 0;
+    *bottom_out = 0;
+    *right_out = rect->rectbox.x.raw();
+    *top_out = rect->rectbox.y.raw();
 
     return nullptr;
 }
@@ -215,60 +182,38 @@ MyError pagebox_setmaxbox(CoreWS& ws)
         return err;
     }
 
-    int32_t left = pagebox_mp_to_units((int32_t)core_job_ws->pageSize.leftX);
-    int32_t bottom = pagebox_mp_to_units((int32_t)core_job_ws->pageSize.bottomY);
-    int32_t width = pagebox_mp_to_units((int32_t)(core_job_ws->pageSize.rightX - core_job_ws->pageSize.leftX));
-    int32_t height = pagebox_mp_to_units((int32_t)(core_job_ws->pageSize.topY - core_job_ws->pageSize.bottomY));
+    OS::Millipoint left = core_job_ws->pageSize.leftX;
+    OS::Millipoint bottom = core_job_ws->pageSize.bottomY;
+    OS::Millipoint width = core_job_ws->pageSize.rightX - core_job_ws->pageSize.leftX;
+    OS::Millipoint height = core_job_ws->pageSize.topY - core_job_ws->pageSize.bottomY;
 
-    err = pdf_rect(left, bottom, width, height, psWS);
-    if (err) {
+    if ((err = pdf_rect(left.toOSUnit(), bottom.toOSUnit(), width.toOSUnit(), height.toOSUnit(), psWS)) != nullptr)
         return err;
-    }
-    err = output_immstring("W\nn\n", psWS);
-    if (err) {
+    if ((err = output_immstring("W\nn\n", psWS)) != nullptr)
         return err;
-    }
 
-    err = output_immstring("q\n", psWS);
-    if (err) {
+    if ((err = output_immstring("q\n", psWS)) != nullptr)
         return err;
-    }
 
-    err = output_realspace(core_job_ws->userstransform[0], 65536, psWS);
-    if (err) {
+    if ((err = output_realspace(core_job_ws->userstransform[0], psWS)) != nullptr)
         return err;
-    }
-    err = output_realspace(core_job_ws->userstransform[1], 65536, psWS);
-    if (err) {
+    if ((err = output_realspace(core_job_ws->userstransform[1], psWS)) != nullptr)
         return err;
-    }
-    err = output_realspace(core_job_ws->userstransform[2], 65536, psWS);
-    if (err) {
+    if ((err = output_realspace(core_job_ws->userstransform[2], psWS)) != nullptr)
         return err;
-    }
-    err = output_realspace(core_job_ws->userstransform[3], 65536, psWS);
-    if (err) {
+    if ((err = output_realspace(core_job_ws->userstransform[3], psWS)) != nullptr)
         return err;
-    }
 
-    int32_t trans_x = pagebox_mp_to_units(core_job_ws->usersbottomleft[0]);
-    int32_t trans_y = pagebox_mp_to_units(core_job_ws->usersbottomleft[1]);
-    err = output_numberspace(trans_x, psWS);
-    if (err) {
+    Point<OS::Millipoint>& trans(core_job_ws->usersbottomleft);
+    if ((err = output_numberspace(trans.x.toOSUnit().raw(), psWS)) != nullptr)
         return err;
-    }
-    err = output_numberspace(trans_y, psWS);
-    if (err) {
+    if ((err = output_numberspace(trans.y.toOSUnit().raw(), psWS)) != nullptr)
         return err;
-    }
-    err = output_immstring("cm\n", psWS);
-    if (err) {
+    if ((err = output_immstring("cm\n", psWS)) != nullptr)
         return err;
-    }
 
-    int32_t box_w = core_job_ws->usersbox[0];
-    int32_t box_h = core_job_ws->usersbox[1];
-    err = pdf_rect(0, 0, box_w, box_h, psWS);
+    Point<OS::Unit> boxSize = core_job_ws->usersbox;
+    err = pdf_rect(0, 0, boxSize.x, boxSize.y, psWS);
     if (err) {
         return err;
     }

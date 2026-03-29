@@ -18,8 +18,8 @@
 /* Draw call handling routines for the PDF printer driver. */
 
 static const int32_t *draw_matrix_ptr = nullptr;
-static int32_t draw_offset_x = 0;
-static int32_t draw_offset_y = 0;
+
+static Point<OS::Unit> drawOffset;
 
 static MyError draw_output_fixed24_8_space(int64_t value_24_8,
                                                     int32_t offset_os,
@@ -179,11 +179,11 @@ static MyError draw_outputcoords(int32_t x, int32_t y,
         y_out += f;
     }
 
-    MyError err = draw_output_fixed24_8_space(x_out, draw_offset_x, psWS);
+    MyError err = draw_output_fixed24_8_space(x_out, drawOffset.x.raw(), psWS);
     if (err) {
         return err;
     }
-    return draw_output_fixed24_8_space(y_out, draw_offset_y, psWS);
+    return draw_output_fixed24_8_space(y_out, drawOffset.y.raw(), psWS);
 }
 
 static MyError draw_moveto(int32_t x,
@@ -350,8 +350,9 @@ static MyError draw_outputtransformandflatness(const Draw::Matrix *matrix,
 #endif
 
     draw_matrix_ptr = matrix ? (const int32_t *)(const void *)matrix : default_matrix;
-    draw_offset_x = core_job_ws->origin[0] - core_job_ws->usersoffset[0];
-    draw_offset_y = core_job_ws->origin[1] - core_job_ws->usersoffset[1];
+
+    drawOffset = core_job_ws->origin - core_job_ws->usersoffset;
+
     (void)flatness;
     return nullptr;
 }

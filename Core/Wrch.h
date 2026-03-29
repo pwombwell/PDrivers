@@ -12,8 +12,6 @@ class InterceptWrch : public InterceptorBase {
 public:
     static VectorReturn intercept(Regs& regs, CoreWS& ws);
 
-    MyError passControlSeq(uint8_t initial);
-
 private:
     InterceptWrch(CoreWS& ws, CoreJobWS& job, FileHandle handle, Regs& regs)
         : m_ws(ws), m_job(job), m_handle(handle), m_regs(regs)
@@ -25,6 +23,7 @@ private:
     VectorReturn finish(VectorReturn ret);
     VectorReturn passDownChar(uint8_t ch);
     VectorReturn passDownString(const uint8_t* str, uint32_t length);
+    VectorReturn passControlSeq(uint8_t initial);
     VectorReturn controlSequence(uint8_t initial);
     MyError noPrinterControl();
     MyError noVDU4Chars();
@@ -37,8 +36,8 @@ private:
     MyError setFGTint();
     MyError setBGTint();
     MyError changeCharSize();
-    MyError vdu23_17();
-    MyError vdu23();
+    VectorReturn vdu23_17();
+    VectorReturn vdu23();
     MyError setClipBox();
     MyError plot();
 
@@ -50,8 +49,6 @@ private:
     Regs&       m_regs;
 };
 
-/* The WrchV interception routine. */
-MyError interceptwrch(CoreWS& ws, uint8_t ch);
 
 /* Deal with a VDU 26 sequence (set default box and cursors). */
 MyError wrch_defaultbox(CoreWS& ws);
