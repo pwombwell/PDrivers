@@ -46,12 +46,12 @@ static MyError pagebox_clearclips(JobWS& jobWS,
                                           PDriverWS& psWS)
 {
     MyError err = nullptr;
-    if (jobWS.jobclipped != 0) {
+    if (jobWS.jobclipped) {
         err = output_immstring("Q\n", psWS);
         if (err) {
             return err;
         }
-        jobWS.jobclipped = 0;
+        jobWS.jobclipped = false;
     }
     while (jobWS.jobbaseclip != 0) {
         err = output_immstring("Q\n", psWS);
@@ -86,7 +86,7 @@ MyError pagebox_setup(int32_t copies,
 
     ps_job_ws->currentrect = core_job_ws->rectlist.head();
     ps_job_ws->jobbaseclip = 0;
-    ps_job_ws->jobclipped = 0;
+    ps_job_ws->jobclipped = false;
 
     return pdf_begin_page(0, 0,
                           core_job_ws->pageSize.width.raw(),
@@ -213,14 +213,10 @@ MyError pagebox_setmaxbox(CoreWS& ws)
         return err;
 
     Point<OS::Unit> boxSize = core_job_ws->usersbox;
-    err = pdf_rect(0, 0, boxSize.x, boxSize.y, psWS);
-    if (err) {
+    if ((err = pdf_rect(0, 0, boxSize.x, boxSize.y, psWS)) != nullptr)
         return err;
-    }
-    err = output_immstring("W\nn\n", psWS);
-    if (err) {
+    if ((err = output_immstring("W\nn\n", psWS)) != nullptr)
         return err;
-    }
 
     ps_job_ws->jobbaseclip = 2;
     return nullptr;
@@ -261,22 +257,18 @@ MyError pagebox_setnewbox(int32_t left,
     }
 #endif
 
-    MyError err = pagebox_setmaxbox(ws);
-    if (err) {
+    MyError err;
+    
+    if ((err = pagebox_setmaxbox(ws)) != nullptr)
         return err;
-    }
-    err = output_immstring("q\n", psWS);
-    if (err) {
+    if ((err = output_immstring("q\n", psWS)) != nullptr)
         return err;
-    }
-    ps_job_ws->jobclipped = 1;
+    ps_job_ws->jobclipped = true;
 
     int32_t width = right - left;
     int32_t height = top - bottom;
-    err = pdf_rect(left, bottom, width, height, psWS);
-    if (err) {
+    if ((err = pdf_rect(left, bottom, width, height, psWS)) != nullptr)
         return err;
-    }
     return output_immstring("W\nn\n", psWS);
 }
 

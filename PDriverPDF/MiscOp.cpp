@@ -9,7 +9,7 @@
 
 #include "RLib/OS/Error.h"
 
-/* Device-specific MiscOp handling for the PostScript printer driver.
+/* Device-specific MiscOp handling for the PDF printer driver.
  * All requests are unsupported, so return the standard bad MiscOp error.
  */
 

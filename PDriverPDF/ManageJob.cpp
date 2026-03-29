@@ -176,7 +176,7 @@ MyError managejob_init(const char* title,
     /* Current colour is unknown. */
     jobWS.currentcolptr = &jobWS.currentcols[0];
     jobWS.currentcols[0] = 0xFFFFFFFFu;
-    jobWS.jobclipped = 0;
+    jobWS.jobclipped = false;
     jobWS.jobbaseclip = 0;
 
     /* Initialise the list of declared fonts to "no list". */

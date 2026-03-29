@@ -605,7 +605,6 @@ MyError picture_insert(const uint8_t *path,
 /*
  * Decode backend-private MiscOp reasons (bit 31 set in original SWI reason).
  *
- * args mirrors mutable r1-r7 argument block for the call.
  */
 MyError miscop_decode(uint32_t reason, _kernel_swi_regs* args, CoreWS& ws);
 

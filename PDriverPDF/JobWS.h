@@ -80,7 +80,7 @@ public:
     uint8_t jobusectrld;
     uint8_t jobverbose;
     uint8_t jobaccents;
-    uint8_t jobclipped;
+    bool jobclipped;
     uint8_t jobbaseclip;
     uint8_t joblevel2;
     uint8_t sendprologue;
