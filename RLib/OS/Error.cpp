@@ -1,4 +1,5 @@
 #include "Error.h"
+#include "Core/Constants.h"
 #include "RLib/RLib.h"
 
 namespace riscos { namespace OS {

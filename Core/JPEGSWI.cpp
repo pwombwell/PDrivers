@@ -29,10 +29,10 @@ static void jpegTransformOffset(const CoreWS& ws, int32_t& x, int32_t& y)
 {
     const CoreJobWS& jobWS = *ws.currentws;
 
-    x += (jobWS.origin[0] << 8);
-    y += (jobWS.origin[1] << 8);
-    x -= (jobWS.usersoffset[0] << 8);
-    y -= (jobWS.usersoffset[1] << 8);
+    x += (jobWS.origin.x.raw() << 8);
+    y += (jobWS.origin.y.raw() << 8);
+    x -= (jobWS.usersoffset.x.raw() << 8);
+    y -= (jobWS.usersoffset.y.raw() << 8);
 }
 
 // cmhg entry point.

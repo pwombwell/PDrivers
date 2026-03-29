@@ -8,7 +8,7 @@
 #include "Core/OS.h"
 #include "Core/Workspace.h"
 
-#include "RLib/Error.h"
+#include "RLib/OS/Error.h"
 
 #include <string.h>
 
@@ -165,16 +165,14 @@ MyError configure_makeerror(uint32_t mask,
     }
 
     /* Match the assembler's conditional selection of the error token. */
-    const ErrorView* err_block = &ErrorBlock_PrintColourNotConfig.view();
-    if ((mismatch & 0x1u) == 0) {
-        err_block = &ErrorBlock_PrintNoScreenDump.view();
-        if ((mismatch & 0x1000000u) == 0) {
-            err_block = &ErrorBlock_PrintNoIncludedFiles.view();
-            if ((mismatch & 0x4000000u) == 0) {
-                err_block = &ErrorBlock_PrintBadFeatures.view();
-            }
-        }
-    }
+    if ((mismatch & 0x1u) != 0)
+        return ws.messages.lookupError(ErrorBlock_PrintColourNotConfig, title_string);
 
-    return ws.messages.lookupError(*err_block, title_string);
+    if ((mismatch & 0x1000000u) != 0)
+        return ws.messages.lookupError(ErrorBlock_PrintNoScreenDump, title_string);
+
+    if ((mismatch & 0x4000000u) != 0)
+        return ws.messages.lookupError(ErrorBlock_PrintNoIncludedFiles, title_string);
+
+    return ws.messages.lookupError(ErrorBlock_PrintBadFeatures, title_string);
 }

@@ -52,6 +52,8 @@ public:
 // Maybe rename InterceptManager?
 class Interceptor {
 public:
+    void bind(CoreWS& ws) { m_ws = &ws; }
+
     // Routine to initialise the interception data to its standard state just
     // after the printer driver is initialised or after a soft reset. Assumptions
     // made:
@@ -102,6 +104,9 @@ private:
     MyError change(MyError errIn, Intercept wanted, bool recursed);
 
 private:
+    CoreWS& ws() const { return *m_ws; }
+
+private:
     // Which vectors (and font calls) we are currently intercepting.
     Intercept   m_intercepting;
 
@@ -113,6 +118,8 @@ private:
 
     // Whether this print job is suspended because of the Wimp reporting an error.
     bool        m_wimpReportFlag;
+
+    CoreWS*     m_ws;
 };
 
 class AutoPassthrough {
@@ -151,5 +158,8 @@ private:
 
 MyError claimMonitorOutput(CoreWS& ws);
 MyError releaseMonitorOutput(CoreWS& ws);
+void initintercept(CoreWS& ws);
+MyError adjustintercept(CoreWS& ws);
+MyError changeintercept(CoreWS& ws, Intercept wanted);
 
 #endif

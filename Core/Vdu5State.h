@@ -38,10 +38,22 @@ public:
     OS::Point& autoAdvance() { return m_autoAdvance; }
 
 private:
+    // The current VDU 5 character size and spacing, in OS units
     OS::Point m_charSize;
     OS::Point m_charSpacing;
+
+    // The amounts one is currently supposed to move by to advance one VDU 5
+    // character position and one VDU 5 character line. Each of these differs from
+    // 'vdu5charspace' in that one component is zero and the other may be negated,
+    // depending on the setting of 'cursorcontrol'.
     OS::Point m_charAdvance;
+
+    // The amount one is currently supposed to move by to advance one VDU 5 line.
     OS::Point m_lineAdvance;
+
+    // The amount one is currently automatically supposed to advance by after
+    // printing a VDU 5 character. Differs from 'vdu5charadvance' in that both
+    // components are zero if bit 5 of 'cursorcontrol' is set.
     OS::Point m_autoAdvance;
 };
 

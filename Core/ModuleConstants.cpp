@@ -1,6 +1,7 @@
 #include "cmhg.h"
 
 #include "Constants.h"
+#include "Intercept.h"
 
 #include <stdint.h>
 

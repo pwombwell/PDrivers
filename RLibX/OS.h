@@ -25,15 +25,20 @@ enum GCOLAction {
 
 typedef unsigned char Action;
 
+// OS::Units.
 struct Unit {
     Unit() : value(0) {}
     /*explicit*/ Unit(int32_t valueIn) : value(valueIn) {}
 
     int32_t raw() const { return value; }
 
+    Unit& operator += (const Unit& rhs) { value += rhs.value; return *this; }
+    const Unit& operator-() const { Unit u(-value); return u; }
+
     int32_t value;
 };
 
+// A point, in OS::Units.
 struct Point {
     Unit x;
     Unit y;
@@ -41,6 +46,15 @@ struct Point {
     Point() {}
     Point(Unit xValue, Unit yValue)
         : x(xValue), y(yValue) {}
+
+    Point& operator += (const Point& rhs) { offset(rhs); return *this; }
+    Point& operator -= (const Point& rhs) { offset(-rhs); return *this; }
+    const Point& operator-() const { Point p(-x, -y); return p; }
+
+    void offset(const Point& offset) {
+        x += offset.x;
+        y += offset.y;
+    }
 };
 
 struct Rect {

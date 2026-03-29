@@ -8,19 +8,24 @@
 class CoreJobWS;
 class CoreWS;
 
-class InterceptWrch
-{
+class InterceptWrch : public InterceptorBase {
 public:
-    static MyError intercept(CoreWS& ws, uint8_t ch);
+    static VectorReturn intercept(Regs& regs, CoreWS& ws);
 
-    InterceptWrch(CoreWS& ws);
     MyError passControlSeq(uint8_t initial);
 
 private:
-    MyError finish(MyError err);
-    MyError passDownChar(uint8_t ch);
-    MyError passDownString(const uint8_t* str, uint32_t length);
-    MyError controlSequence(uint8_t initial);
+    InterceptWrch(CoreWS& ws, CoreJobWS& job, FileHandle handle, Regs& regs)
+        : m_ws(ws), m_job(job), m_handle(handle), m_regs(regs)
+    { }
+
+    // Continuation of `interceptwrch`, but as a class member.
+    VectorReturn intercept();
+
+    VectorReturn finish(VectorReturn ret);
+    VectorReturn passDownChar(uint8_t ch);
+    VectorReturn passDownString(const uint8_t* str, uint32_t length);
+    VectorReturn controlSequence(uint8_t initial);
     MyError noPrinterControl();
     MyError noVDU4Chars();
     MyError clearBox();

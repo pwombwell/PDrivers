@@ -577,7 +577,7 @@ static MyError sprite_output_paletted_inline(const Sprite::ResolvedSelector& spr
 
 MyError sprite_mask_commonoutput(const Sprite::Selector& spriteIn,
                                           const Sprite::Info& spriteInfo,
-                                          const Size& clip,
+                                          const Geometry::Size& clip,
                                           CoreWS& ws)
 {
     JobWS *ps_job_ws = (JobWS *)ws.currentws;
@@ -681,7 +681,7 @@ MyError sprite_mask_commonoutput(const Sprite::Selector& spriteIn,
 
 MyError sprite_commonoutput(const Sprite::Selector& spriteIn,
                                      const Sprite::Info& spriteInfo,
-                                     const Size& clip,
+                                     const Geometry::Size& clip,
                                      const ColourTrans::Block* table,
                                      const Sprite::Palette& palette,
                                      bool useMask,
@@ -742,9 +742,9 @@ MyError sprite_put(const Sprite::Selector& sprite,
     ps_job_ws->sourceclip_x = 0;
     ps_job_ws->sourceclip_y = 0;
 
-    uint8_t old_passthrough = ws.passthrough;
-    psWS.globaltempws.spritePlotting.sprpassthrough = old_passthrough;
-    ws.passthrough = (uint8_t)(old_passthrough | Passthrough_Sprite);
+    Passthrough old_passthrough = ws.m_interceptor.getPassthrough();
+    psWS.globaltempws.spritePlotting.sprpassthrough = (uint8_t)old_passthrough;
+    ws.m_interceptor.addPassthrough(Passthrough_Sprite);
 
 #if PSCoordSpeedUps
     if ((err = ensure_OScoords(*ps_job_ws, psWS)) != nullptr)
@@ -776,7 +776,7 @@ MyError sprite_put(const Sprite::Selector& sprite,
     if (!spriteInfo.hasMask())
         useMask = false;
 
-    if ((gcolAction & Sprite::PlotAction_GCOLMask) != OS::GCOLAction_Source) {
+    if ((gcolAction & Sprite::PlotAction_GCOLMask) != OS::GCOLAction_src) {
         err = output_grestore(*ps_job_ws, psWS);
         goto sprite_put_cleanup;
     }
@@ -857,7 +857,7 @@ sprite_put_cleanup:
 #if Medusa
     // colourTrans32K should be auto-destroyed.
 #endif
-    ws.passthrough = old_passthrough;
+    ws.m_interceptor.setPassthrough(old_passthrough);
 
     return err;
 }
@@ -882,9 +882,9 @@ MyError sprite_mask(const Sprite::Selector& sprite,
     ps_job_ws->sourceclip_x = 0;
     ps_job_ws->sourceclip_y = 0;
 
-    uint8_t old_passthrough = ws.passthrough;
-    psWS.globaltempws.spritePlotting.sprpassthrough = old_passthrough;
-    ws.passthrough = (uint8_t)(old_passthrough | Passthrough_Sprite);
+    Passthrough old_passthrough = ws.m_interceptor.getPassthrough();
+    psWS.globaltempws.spritePlotting.sprpassthrough = (uint8_t)old_passthrough;
+    ws.m_interceptor.addPassthrough(Passthrough_Sprite);
 
 #if PSCoordSpeedUps
     err = ensure_OScoords(*ps_job_ws, psWS);
@@ -959,7 +959,7 @@ MyError sprite_mask(const Sprite::Selector& sprite,
     err = output_grestore(*ps_job_ws, psWS);
 
 sprite_mask_cleanup:
-    ws.passthrough = old_passthrough;
+    ws.m_interceptor.setPassthrough(old_passthrough);
     return err;
 }
 

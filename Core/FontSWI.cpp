@@ -504,8 +504,8 @@ static MyError fontswi_paint_nocoordsblock(FontPaintState& fontPaint,
         fontPaint.setSpaceAdjustment(0);
     } else {
         // Get the justification final point
-        int32_t justifyX = jobWS.oldpoint[0];
-        int32_t justifyY = jobWS.oldpoint[1];
+        int32_t justifyX = jobWS.oldpoint.x.raw();
+        int32_t justifyY = jobWS.oldpoint.y.raw();
 
         if ((err = XFont_Converttopoints(&justifyX, &justifyY)) != nullptr)
             return err;
@@ -528,13 +528,13 @@ static MyError fontswi_paint_nocoordsblock(FontPaintState& fontPaint,
     }
 
     if (!!(flags & FontPaintFlag_Rubout)) {
-        int32_t rubout_top_x = jobWS.olderpoint[0];
-        int32_t rubout_top_y = jobWS.olderpoint[1];
+        int32_t rubout_top_x = jobWS.olderpoint.x.raw();
+        int32_t rubout_top_y = jobWS.olderpoint.y.raw();
         if ((err = XFont_Converttopoints(&rubout_top_x, &rubout_top_y)) != nullptr)
             return err;
 
-        int32_t rubout_bottom_x = jobWS.oldestpoint[0];
-        int32_t rubout_bottom_y = jobWS.oldestpoint[1];
+        int32_t rubout_bottom_x = jobWS.oldestpoint.x.raw();
+        int32_t rubout_bottom_y = jobWS.oldestpoint.y.raw();
         if ((err = XFont_Converttopoints(&rubout_bottom_x, &rubout_bottom_y)) != nullptr)
             return err;
 
@@ -577,7 +577,8 @@ static MyError fontswi_paint(FontHandle font,
     if (!err)
         err = vdu5_flush(ws);
     if (!err)
-        err = changeintercept(ws, Intercept_All - Intercept_Font);
+        err = ws.m_interceptor.change(nullptr,
+                                      (Intercept)(Intercept_All & ~Intercept_Font));
     if (err)
         goto fontswi_paint_cleanup;
 
@@ -622,8 +623,8 @@ static MyError fontswi_paint(FontHandle font,
         string_end = string + length;
     }
 
-    user_off_x = jobWS->usersoffset[0];
-    user_off_y = jobWS->usersoffset[1];
+    user_off_x = jobWS->usersoffset.x.raw();
+    user_off_y = jobWS->usersoffset.y.raw();
     err = XFont_Converttopoints(&user_off_x, &user_off_y);
     if (err) {
         goto fontswi_paint_cleanup;
@@ -828,7 +829,7 @@ fontswi_paint_passdone:
 
 fontswi_paint_cleanup:
     {
-        MyError adj_err = changeintercept(ws, Intercept_All);
+        MyError adj_err = ws.m_interceptor.change(nullptr, Intercept_All);
         if (!err && adj_err) {
             err = adj_err;
         }

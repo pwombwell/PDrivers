@@ -37,13 +37,8 @@ static void initModuleState(CoreWS& ws)
     ws.counting_nextrect = 0;
     ws.temprmablock = 0;
 
-    ws.vdupassdownparams[0] = 0;
-    ws.vdupassdownparams[1] = 0;
-    ws.vdupassdownparams[2] = 0;
-
-    ws.escapedepth = 0;
-    ws.oldescapestate = 0;
-    ws.oldescapeeffect = 0;
+    ws.m_escapeState.bind(ws.m_interceptor, ws.messages);
+    ws.m_escapeState.reset();
 }
 
 static void releaseTempRmaBlock(CoreWS& ws)
@@ -196,7 +191,7 @@ void Module_Service(int service, _kernel_swi_regs* r, void* pw)
         break;
 
     case Service_WimpReportError:
-        ws->m_interception.setWimpReportError(bool(r->r[0]));
+        ws->m_interceptor.setWimpReportError(bool(r->r[0]));
 
         if (ws->currenthandle != 0) {
             if (r->r[0] != 0)
@@ -205,7 +200,8 @@ void Module_Service(int service, _kernel_swi_regs* r, void* pw)
                 err = managejob_resume(ws->currentws, *ws);
         }
 
-        (void) ws.m_interception.adjust(err, *ws);
+        ws->m_interceptor.bind(*ws);
+        (void)ws->m_interceptor.adjust(err);
         break;
 
     case Service_PDriverGetMessages:

@@ -23,7 +23,7 @@ VectorReturn InterceptDraw::drawReturn(MyError err)
         err = escapeErr;
 
     if (err)
-        err = m_job.makePersistentError(err);
+        err = m_job.makePersistentError(err, m_ws);
 
     return VectorReturn(err);
 }
@@ -38,23 +38,23 @@ VectorReturn InterceptDraw::processPath(Regs& regs)
     if (reasonMinusOne > 1)
         return pass();
 
-    MyError err = m_job.getPersistentError();
+    MyError err = m_job.checkPersistentError();
     if (err)
         return VectorReturn(err);
 
     err = m_ws.messages.lookupSingle(ErrorBlock_PrintCantDrawPlot);
-    err = m_job.makePersistentError(err);
+    err = m_job.makePersistentError(err, m_ws);
     return VectorReturn(err);
 }
 
 VectorReturn InterceptDraw::fill(Regs& regs)
 {
-    MyError err = m_job.getPersistentError();
+    MyError err = m_job.checkPersistentError();
     if (err)
         return VectorReturn(err);
 
     if ((err = m_ws.m_escapeState.enable()) != nullptr)
-        return VectorReturn(m_job.makePersistentError(err));
+        return VectorReturn(m_job.makePersistentError(err, m_ws));
 
     if ((err = vdu5_flush(m_ws)) != nullptr)
         return drawReturn(err);
@@ -125,12 +125,12 @@ VectorReturn InterceptDraw::fill(Regs& regs)
 
 VectorReturn InterceptDraw::stroke(Regs& regs)
 {
-    MyError err = m_job.getPersistentError();
+    MyError err = m_job.checkPersistentError();
     if (err)
         return VectorReturn(err);
 
     if ((err = m_ws.m_escapeState.enable()) != nullptr)
-        return VectorReturn(m_job.makePersistentError(err));
+        return VectorReturn(m_job.makePersistentError(err, m_ws));
 
     if ((err = vdu5_flush(m_ws)) != nullptr)
         return drawReturn(err);

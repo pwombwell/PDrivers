@@ -3,6 +3,7 @@
 
 #include "Core/Device.h"
 
+#include "RLib/Geometry/Size.h"
 #include "RLib/OS.h"
 
 typedef struct PDriverWS PDriverWS;
@@ -13,7 +14,7 @@ struct ColourTransBlock;
 /* Sprite handling routines for the PDF printer driver. */
 MyError sprite_commonoutput(const Sprite::Selector& spriteIn,
                                      const Sprite::Info& spriteInfo,
-                                     const Size& clip,
+                                     const Geometry::Size& clip,
                                      const ColourTrans::Block* table,
                                      const Sprite::Palette& palette,
                                      bool useMask,
@@ -22,7 +23,7 @@ MyError sprite_commonoutput(const Sprite::Selector& spriteIn,
 
 MyError sprite_mask_commonoutput(const Sprite::Selector& spriteIn,
                                                  const Sprite::Info& spriteInfo,
-                                                 const Size& clip,
+                                                 const Geometry::Size& clip,
                                                  CoreWS& ws);
 
 

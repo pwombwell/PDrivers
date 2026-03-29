@@ -7,7 +7,7 @@
 #include "Core/MsgCode.h"
 #include "Core/Workspace.h"
 
-#include "RLib/Error.h"
+#include "RLib/OS/Error.h"
 
 /* Device-specific MiscOp handling for the PostScript printer driver.
  * All requests are unsupported, so return the standard bad MiscOp error.

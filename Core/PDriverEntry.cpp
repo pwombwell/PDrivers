@@ -62,7 +62,21 @@ static void defaultdotpattern(CoreJobWS *core_job_ws)
 static MyError selectjob_copyfontlist(CoreWS& ws,
                                               CoreJobWS *job_ws)
 {
-    return ws.fontlist.copy(job_ws->jobfontlist);
+    job_ws->jobfontlist.init();
+
+    for (const FontBlock* block = ws.fontlist.head();
+         block != nullptr;
+         block = block->next())
+    {
+        FontBlock* copy = nullptr;
+        MyError err = block->copy(copy);
+        if (err)
+            return err;
+
+        job_ws->jobfontlist.addTail(copy);
+    }
+
+    return nullptr;
 }
 
 static MyError miscop_addfont(const _kernel_swi_regs& regs,
@@ -79,7 +93,8 @@ static MyError miscop_addfont(const _kernel_swi_regs& regs,
 
 static MyError miscop_removefonts(CoreWS& ws)
 {
-    return miscop_fontList(ws).empty();
+    miscop_fontList(ws).empty();
+    return nullptr;
 }
 
 static MyError miscop_enumfonts(_kernel_swi_regs& regs,
@@ -131,7 +146,7 @@ static MyError getrectangle_shared(CoreWS& ws,
     if (copies == 0) {
         clearrectangles(core_job_ws);
 
-        core_job_ws->disabled = (uint8_t)disabled_nopage;
+        core_job_ws->disabled = Disabled_NoPage;
         core_job_ws->copiestodo = 0;
         regs->r[0] = 0;
         return nullptr;
@@ -145,15 +160,15 @@ static MyError getrectangle_shared(CoreWS& ws,
             out[2] = right;
             out[3] = top;
         }
-        core_job_ws->disabled = 0;
+        core_job_ws->disabled = Disabled(0);
         core_job_ws->copiestodo = (uint32_t)copies;
         regs->r[0] = ((uint32_t)copies) | (1u << 24);
         regs->r[2] = rect_id;
         return nullptr;
     }
 
-    int32_t off_x = core_job_ws->usersoffset[0];
-    int32_t off_y = core_job_ws->usersoffset[1];
+    int32_t off_x = core_job_ws->usersoffset.x.raw();
+    int32_t off_y = core_job_ws->usersoffset.y.raw();
     left += off_x;
     bottom += off_y;
     right += off_x;
@@ -178,7 +193,7 @@ static MyError getrectangle_shared(CoreWS& ws,
         err = pagebox_cleartobg(ws);
     }
     if (!err) {
-        core_job_ws->screenVars.bgmode = 0;
+        core_job_ws->screenVars.bgmode = OS::GCOLAction(0);
         uint32_t gcol = (uint32_t)core_job_ws->screenVars.bggcol;
         gcol = (gcol & 0x00FFFFFFu) | 0x80000000u;
         core_job_ws->screenVars.bggcol = (int32_t)gcol;
@@ -192,7 +207,7 @@ static MyError getrectangle_shared(CoreWS& ws,
         return makepersistenterror(ws, err);
     }
 
-    core_job_ws->disabled = 0;
+    core_job_ws->disabled = Disabled(0);
     core_job_ws->copiestodo = (uint32_t)copies;
     regs->r[0] = (uint32_t)copies;
     regs->r[2] = rect_id;
@@ -292,7 +307,7 @@ static MyError selectjob_common(_kernel_swi_regs *regs,
 
     new_job->pageSize = ws.pageSize;
 
-    new_job->persistenterror = 0;
+    new_job->clearPersistentError();
     new_job->wrch().reset();
 #if DoFontSpriteVdu
     new_job->doingfontplot = 0;
@@ -327,7 +342,7 @@ static MyError selectjob_common(_kernel_swi_regs *regs,
         goto selectjob_deallocateandpreviousjob;
     }
 
-    new_job->disabled = (uint8_t)disabled_nopage;
+    new_job->disabled = Disabled_NoPage;
     new_job->numberofpages = 0;
 
     {
@@ -428,10 +443,11 @@ selectjob_previousjob:
 //  the class of printers supported by the printer driver.
 //
 // ----------------------------------------------------------------------------
-MyError PDriver_Info_Handler(int number, _kernel_swi_regs *regs, void *pw)
+_kernel_oserror* PDriver_Info_Handler(int number, _kernel_swi_regs *regs, void *pw)
 {
     CoreWS& ws = coreWs(pw);
     (void)number;
+    MyError err = nullptr;
 
     const CoreJobWS *job_ws =
         (ws.currenthandle != 0u) ? ws.currentws : nullptr;
@@ -457,20 +473,20 @@ MyError PDriver_Info_Handler(int number, _kernel_swi_regs *regs, void *pw)
     }
 
     if (regs->r[4] == 0) {
+        MsgCode::ScopedOpen msgs(ws.messages);
         const char *token = nullptr;
         uint32_t length = 0;
-        MyError err = LookupToken(ws,
-                                          kBlankDescriptionToken,
-                                          token,
-                                          length);
+        err = msgs.open();
+        if (!err)
+            err = (*msgs).lookupToken(kBlankDescriptionToken, token, length);
         if (err)
-            return err;
+            return err.toKernelOSError();
 
         ws.globalInfo.nameLength = length;
         {
             void *block;
             if ((err = rma_claim(length, block)) != nullptr)
-                return err;
+                return err.toKernelOSError();
 
             ws.globalInfo.printerName = (char *)block;
             CtrlString(token).copyAsNul((char *)block);
@@ -506,14 +522,14 @@ MyError PDriver_Info_Handler(int number, _kernel_swi_regs *regs, void *pw)
 //  whatever values were in effect when they were started.
 //
 // ----------------------------------------------------------------------------
-MyError PDriver_SetInfo_Handler(int number, _kernel_swi_regs *regs, void *pw)
+_kernel_oserror* PDriver_SetInfo_Handler(int number, _kernel_swi_regs *regs, void *pw)
 {
     (void)number;
     CoreWS& ws = coreWs(pw);
     MyError err;
 
     if ((err = configure_vetinfo(&regs->r[0])) != nullptr)
-        return err;
+        return err.toKernelOSError();
 
     // Only allow colour/monochrome bit modification
     int features = ws.globalInfo.features & ~PDriverInfo::Colour_Colour;
@@ -528,7 +544,7 @@ MyError PDriver_SetInfo_Handler(int number, _kernel_swi_regs *regs, void *pw)
 
     if (ws.globalInfo.printerName) {
         if ((err = rma_free(ws.globalInfo.printerName)) != nullptr)
-            return err;
+            return err.toKernelOSError();
 
         ws.globalInfo.printerName = nullptr;
     }
@@ -539,7 +555,14 @@ MyError PDriver_SetInfo_Handler(int number, _kernel_swi_regs *regs, void *pw)
     CtrlString printerName((const char *)(uintptr_t)regs->r[4]);
     ws.globalInfo.nameLength = printerName.size();
 
-    return printerName.strdup(ws.globalInfo.printerName);
+    void* block = nullptr;
+    err = rma_claim(ws.globalInfo.nameLength, block);
+    if (err != nullptr)
+        return err.toKernelOSError();
+
+    ws.globalInfo.printerName = (char*)block;
+    printerName.copyAsNul((char*)ws.globalInfo.printerName);
+    return nullptr;
 }
 
 static MyError PDriver_CheckFeatures(_kernel_swi_regs *regs, void *pw) {
@@ -735,7 +758,7 @@ static MyError PDriver_Reset(_kernel_swi_regs *regs, void *pw)
     }
 
     if (!err)
-        err = ws.fontlist.empty();
+        ws.fontlist.empty();
 
     return err;
 }
@@ -984,104 +1007,104 @@ static MyError PDriver_DeclareFont(_kernel_swi_regs *regs, void *pw) {
     return err;
 }
 
-MyError PDriver_CheckFeatures_Handler(int number,
+_kernel_oserror* PDriver_CheckFeatures_Handler(int number,
                                                _kernel_swi_regs* regs,
                                                void* pw)
 {
     (void)number;
-    return PDriver_CheckFeatures(regs, pw);
+    return PDriver_CheckFeatures(regs, pw).toKernelOSError();
 }
 
-MyError PDriver_PageSize_Handler(int number,
+_kernel_oserror* PDriver_PageSize_Handler(int number,
                                           _kernel_swi_regs* regs,
                                           void* pw)
 {
     (void)number;
-    return PDriver_PageSize(regs, pw);
+    return PDriver_PageSize(regs, pw).toKernelOSError();
 }
 
-MyError PDriver_SetPageSize_Handler(int number,
+_kernel_oserror* PDriver_SetPageSize_Handler(int number,
                                              _kernel_swi_regs* regs,
                                              void* pw)
 {
     (void)number;
-    return PDriver_SetPageSize(regs, pw);
+    return PDriver_SetPageSize(regs, pw).toKernelOSError();
 }
 
-MyError PDriver_CreateJob_Handler(int number,
+_kernel_oserror* PDriver_CreateJob_Handler(int number,
                                            _kernel_swi_regs* regs,
                                            void* pw)
 {
     if (number == PDriverHandler_SelectIllustration)
-        return PDriver_SelectIllustration(regs, pw);
+        return PDriver_SelectIllustration(regs, pw).toKernelOSError();
 
-    return PDriver_SelectJob(regs, pw);
+    return PDriver_SelectJob(regs, pw).toKernelOSError();
 }
 
-MyError PDriver_EndJob_Handler(int number,
+_kernel_oserror* PDriver_EndJob_Handler(int number,
                                         _kernel_swi_regs* regs,
                                         void* pw)
 {
     (void)number;
-    return PDriver_EndJob(regs, pw);
+    return PDriver_EndJob(regs, pw).toKernelOSError();
 }
 
-MyError PDriver_AbortJob_Handler(int number,
+_kernel_oserror* PDriver_AbortJob_Handler(int number,
                                           _kernel_swi_regs* regs,
                                           void* pw)
 {
     (void)number;
-    return PDriver_AbortJob(regs, pw);
+    return PDriver_AbortJob(regs, pw).toKernelOSError();
 }
 
-MyError PDriver_Reset_Handler(int number,
+_kernel_oserror* PDriver_Reset_Handler(int number,
                                        _kernel_swi_regs* regs,
                                        void* pw)
 {
     (void)number;
-    return PDriver_Reset(regs, pw);
+    return PDriver_Reset(regs, pw).toKernelOSError();
 }
 
-MyError PDriver_GiveRectangle_Handler(int number,
+_kernel_oserror* PDriver_GiveRectangle_Handler(int number,
                                                _kernel_swi_regs* regs,
                                                void* pw)
 {
     (void)number;
-    return PDriver_GiveRectangle(regs, pw);
+    return PDriver_GiveRectangle(regs, pw).toKernelOSError();
 }
 
-MyError PDriver_DrawPage_Handler(int number,
+_kernel_oserror* PDriver_DrawPage_Handler(int number,
                                           _kernel_swi_regs* regs,
                                           void* pw)
 {
     (void)number;
-    return PDriver_DrawPage(regs, pw);
+    return PDriver_DrawPage(regs, pw).toKernelOSError();
 }
 
-MyError PDriver_GetRectangle_Handler(int number,
+_kernel_oserror* PDriver_GetRectangle_Handler(int number,
                                               _kernel_swi_regs* regs,
                                               void* pw)
 {
     (void)number;
-    return PDriver_GetRectangle(regs, pw);
+    return PDriver_GetRectangle(regs, pw).toKernelOSError();
 }
 
-MyError PDriver_CancelJob_Handler(int number,
+_kernel_oserror* PDriver_CancelJob_Handler(int number,
                                            _kernel_swi_regs* regs,
                                            void* pw)
 {
     if (number == PDriverHandler_CancelJobWithError)
-        return PDriver_CancelJobWithError(regs, pw);
+        return PDriver_CancelJobWithError(regs, pw).toKernelOSError();
 
-    return PDriver_CancelJob(regs, pw);
+    return PDriver_CancelJob(regs, pw).toKernelOSError();
 }
 
-MyError PDriver_DeclareFont_Handler(int number,
+_kernel_oserror* PDriver_DeclareFont_Handler(int number,
                                              _kernel_swi_regs* regs,
                                              void* pw)
 {
     (void)number;
-    return PDriver_DeclareFont(regs, pw);
+    return PDriver_DeclareFont(regs, pw).toKernelOSError();
 }
 
 static FontBlockList& miscop_fontList(CoreWS& ws)
@@ -1109,7 +1132,7 @@ static FontBlockList& miscop_fontList(CoreWS& ws)
 //  they effect the current global settings.
 // 
 // ----------------------------------------------------------------------------
-MyError PDriver_MiscOp_Handler(int, _kernel_swi_regs* regs, void* pw)
+_kernel_oserror* PDriver_MiscOp_Handler(int, _kernel_swi_regs* regs, void* pw)
 {
     CoreWS& ws = coreWs(pw);
 
@@ -1117,7 +1140,7 @@ MyError PDriver_MiscOp_Handler(int, _kernel_swi_regs* regs, void* pw)
 
     // If bit 31 set then pass to device specific code
     if ((reason & TopBit) != 0u)
-        return miscop_decode(reason, regs, ws);
+        return miscop_decode(reason, regs, ws).toKernelOSError();
 
     MyError err;
 
@@ -1139,5 +1162,5 @@ MyError PDriver_MiscOp_Handler(int, _kernel_swi_regs* regs, void* pw)
         break;
     }
 
-    return err;
+    return err.toKernelOSError();
 }

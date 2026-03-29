@@ -175,7 +175,7 @@ int InterceptSprite::handleMask(_kernel_swi_regs* regs,
         return result;
 
     uint32_t rgb = 0;
-    if (!gcol_lookupbg(disabled_vdu, &rgb, *m_ws.currentws))
+    if (!gcol_lookupbg(Disabled_VDU, &rgb, *m_ws.currentws))
         return finish(nullptr);
 
     MyError err = colour_setrealrgb(rgb, m_ws);
@@ -218,7 +218,7 @@ int InterceptSprite::handleTransformed(_kernel_swi_regs* regs)
     MyError err;
     if (reason == SpriteReason_PlotMaskTransformed) {
         uint32_t rgb = 0;
-        if (!gcol_lookupbg(disabled_vdu, &rgb, *m_ws.currentws))
+        if (!gcol_lookupbg(Disabled_VDU, &rgb, *m_ws.currentws))
             return finish(nullptr);
 
         err = colour_setrealrgb(rgb, m_ws);
@@ -331,8 +331,8 @@ int InterceptSprite::intercept(_kernel_swi_regs* regs, CoreWS& ws)
 
     case SpriteReason_PutSprite:
         return sprite.handlePut(regs,
-                                ws.currentws->oldpoint[0],
-                                ws.currentws->oldpoint[1],
+                                ws.currentws->oldpoint.x.raw(),
+                                ws.currentws->oldpoint.y.raw(),
                                 (const int32_t*)-1);
 
     case SpriteReason_PutSpriteUserCoords:
@@ -346,8 +346,8 @@ int InterceptSprite::intercept(_kernel_swi_regs* regs, CoreWS& ws)
 
     case SpriteReason_PlotMask:
         return sprite.handleMask(regs,
-                                 ws.currentws->oldpoint[0],
-                                 ws.currentws->oldpoint[1],
+                                 ws.currentws->oldpoint.x.raw(),
+                                 ws.currentws->oldpoint.y.raw(),
                                  (const int32_t*)-1);
 
     case SpriteReason_PlotMaskUserCoords:

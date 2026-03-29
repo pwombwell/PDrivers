@@ -18,11 +18,6 @@
 
 #include <string.h>
 
-VectorReturn::VectorReturn(MyError& error)
-{
-    m_return = (int)error.toKernelOSError();
-}
-
 extern const uint32_t WrchV;
 
 static const uint32_t ColourV = 0x22u;
@@ -39,12 +34,12 @@ static bool outputToCurrentJob(const CoreWS& ws)
     if (ws.currenthandle == 0u || ws.currentws == nullptr)
         return false;
 
-    if (ws.spriteparams[2] == 0u)
+    if (ws.spriteparams.rawWord(2) == 0u)
         return true;
 
-    return memcmp(ws.spriteparams,
-                  &ws.currentws->jobspriteparams,
-                  sizeof(uint32_t) * 3u) == 0;
+    return ws.spriteparams.rawWord(0) == ws.currentws->jobspriteparams.rawWord(0) &&
+           ws.spriteparams.rawWord(1) == ws.currentws->jobspriteparams.rawWord(1) &&
+           ws.spriteparams.rawWord(2) == ws.currentws->jobspriteparams.rawWord(2);
 }
 
 static void setDefaultDotPattern(CoreJobWS& jobWS)
@@ -58,7 +53,7 @@ static MyError claimVector(uint32_t vector,
                                     const CoreWS& ws)
 {
     return _swix(OS_Claim, _INR(0,2),
-                 vector, (void*)entry, ws.modulePrivateWord);
+                 vector, entry, ws.modulePrivateWord);
 }
 
 static MyError releaseVector(uint32_t vector,
@@ -66,7 +61,7 @@ static MyError releaseVector(uint32_t vector,
                                       const CoreWS& ws)
 {
     return _swix(OS_Release, _INR(0,2),
-                 vector, (void*)entry, ws.modulePrivateWord);
+                 vector, entry, ws.modulePrivateWord);
 }
 
 MyError claimMonitorOutput(CoreWS& ws)
@@ -79,39 +74,32 @@ MyError releaseMonitorOutput(CoreWS& ws)
     return releaseVector(SpriteV, monitor_sprite_vector, ws);
 }
 
-int wrch_vector_handler(_kernel_swi_regs* regs, void* pw)
+int wrch_vector_handler(_kernel_swi_regs* kernelRegs, void* pw)
 {
-    CoreWS& ws = coreWs(pw);
+    InterceptorBase::Regs regs(kernelRegs);
 
-    if ((ws.passthrough & Passthrough_Wrch) != 0u)
-        return VECTOR_PASSON;
-
-    MyError err = interceptwrch(ws, (uint8_t)regs->r[0]);
-    if (err != nullptr)
-        return VECTOR_ERROR(err);
-
-    return VECTOR_CLAIM;
+    return InterceptWrch::intercept(regs, coreWs(pw)).toCMHG();
 }
 
-int colour_vector_handler(_kernel_swi_regs* kRegs, void* pw)
+int colour_vector_handler(_kernel_swi_regs* kernelRegs, void* pw)
 {
-    InterceptorBase::Regs regs(kRegs);
+    InterceptorBase::Regs regs(kernelRegs);
 
     return InterceptColTrans::intercept(regs, coreWs(pw)).toCMHG();
 }
 
-int draw_vector_handler(_kernel_swi_regs* regs, void* pw)
+int draw_vector_handler(_kernel_swi_regs* kernelRegs, void* pw)
 {
-    InterceptorBase::Regs drawRegs(regs);
+    InterceptorBase::Regs regs(kernelRegs);
 
-    return InterceptDraw::intercept(drawRegs, coreWs(pw)).toCMHG();
+    return InterceptDraw::intercept(regs, coreWs(pw)).toCMHG();
 }
 
 int byte_vector_handler(_kernel_swi_regs* regs, void* pw)
 {
     CoreWS& ws = coreWs(pw);
 
-    if ((ws.passthrough & Passthrough_Byte) != 0u)
+    if (ws.m_interceptor.hasPassthrough(Passthrough_Byte))
         return VECTOR_PASSON;
 
     uint32_t reason = regs->r[0] & 0xffu;
@@ -122,11 +110,11 @@ int byte_vector_handler(_kernel_swi_regs* regs, void* pw)
         return VECTOR_CLAIM;
 
     if (reason == 0x87u) {
-        if (ws.spriteparams.u.s.id == nullptr)
+        uintptr_t id = (uintptr_t)ws.spriteparams.rawWord(2);
+        if (id == 0u)
             return VECTOR_PASSON;
 
-        const Sprite::Header* header =
-            (const Sprite::Header*)ws.spriteparams.u.s.id;
+        const Sprite::Header* header = (const Sprite::Header*)id;
         regs->r[1] = 0;
         regs->r[2] = Sprite::HeaderView(header).mode().toNumber();
         return VECTOR_CLAIM;
@@ -149,7 +137,7 @@ int byte_vector_handler(_kernel_swi_regs* regs, void* pw)
     uint32_t r0 = 0xDAu;
     uint32_t r1 = 0u;
     uint32_t r2 = 255u;
-    AutoPassthrough passthrough(ws, Passthrough_Byte);
+    AutoPassthrough passthrough(ws.m_interceptor, Passthrough_Byte);
     (void)passthrough;
     MyError err =
         XOS_CallAVector(ByteV, &r0, &r1, &r2, nullptr, nullptr, nullptr, nullptr, nullptr);
@@ -186,6 +174,8 @@ void broadcast_vdu5_changed(CoreWS& ws, uint32_t code)
 // Interceptor ----------------------------------------------------------------
 void Interceptor::init()
 {
+    CoreWS& ws = this->ws();
+
     m_intercepting = Intercept_None;
     m_shouldIntercept = Intercept_All;
     m_passthrough = Passthrough_None;
@@ -208,6 +198,8 @@ MyError Interceptor::change(MyError errIn, Intercept wanted)
 
 MyError Interceptor::change(MyError errIn, Intercept wanted, bool recursed)
 {
+    CoreWS& ws = this->ws();
+
     MyError err;
     Intercept active = m_intercepting;
 
@@ -307,4 +299,22 @@ fail:
     }
 
     return err;
+}
+
+void initintercept(CoreWS& ws)
+{
+    ws.m_interceptor.bind(ws);
+    ws.m_interceptor.init();
+}
+
+MyError adjustintercept(CoreWS& ws)
+{
+    ws.m_interceptor.bind(ws);
+    return ws.m_interceptor.adjust(nullptr);
+}
+
+MyError changeintercept(CoreWS& ws, Intercept wanted)
+{
+    ws.m_interceptor.bind(ws);
+    return ws.m_interceptor.change(nullptr, wanted);
 }

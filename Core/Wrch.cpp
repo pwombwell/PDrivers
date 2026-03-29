@@ -38,45 +38,37 @@ static int32_t wrch_horizontalcharorg(const CoreJobWS *core_job_ws,
 static int32_t wrch_verticalcharorg(const CoreJobWS *core_job_ws,
                                     uint8_t cursorcontrol);
 
-InterceptWrch::InterceptWrch(CoreWS& ws)
-    : m_ws(ws), m_job(ws.currentws), m_handle((int32_t)ws.currenthandle)
-{
-}
-
 VectorReturn InterceptWrch::finish(VectorReturn ret)
 {
-    MyError escapeErr = disableandcheckescapes(m_ws);
+    MyError escapeErr = m_ws.m_escapeState.disableAndCheck();
     if (escapeErr)
         ret = escapeErr;
 
     if (ret.isError())
-        ret = makepersistenterror(m_ws, ret.getError());
+        ret = m_job.makePersistentError(ret.toError());
 
     return ret;
 }
 
-static uint8_t *wrch_queue_end(CoreJobWS *core_job_ws)
+static uint8_t *wrch_queue_end(CoreJobWS& job)
 {
-    return core_job_ws->wrch().queueEnd();
+    return job.wrch().queueEnd();
 }
 
-static uint32_t wrch_queue_word(const CoreJobWS *core_job_ws,
+static uint32_t wrch_queue_word(const CoreJobWS& job,
                                 size_t offset_from_end) {
-    return core_job_ws->wrch().queueWord(offset_from_end);
+    return job.wrch().queueWord(offset_from_end);
 }
 
-static void wrch_autoadvance(CoreJobWS *core_job_ws)
+static void wrch_autoadvance(CoreJobWS& job)
 {
-    const OS::Point& advance(core_job_ws->vdu5().autoAdvance());
-    core_job_ws->oldpoint[0] += advance.x.raw();
-    core_job_ws->oldpoint[1] += advance.y.raw();
+    const OS::Point& advance(job.vdu5().autoAdvance());
+    job.oldpoint.offset(advance);
 }
 
-static void wrch_updatecursor(CoreJobWS *core_job_ws,
-                              int32_t dx,
-                              int32_t dy) {
-    core_job_ws->oldpoint[0] += dx;
-    core_job_ws->oldpoint[1] += dy;
+static void wrch_updatecursor(CoreJobWS& job, OS::Point advance)
+{
+    job.oldpoint.offset(advance);
 }
 
 static void wrch_tabcursor_common(CoreJobWS *core_job_ws,
@@ -88,14 +80,15 @@ static void wrch_tabcursor_common(CoreJobWS *core_job_ws,
                                           core_job_ws->cursorcontrol);
     const OS::Point& charAdvance(core_job_ws->vdu5().charAdvance());
     const OS::Point& lineAdvance(core_job_ws->vdu5().lineAdvance());
+
     int32_t x = base_x +
         charAdvance.x.raw() * (int32_t)tabx +
         lineAdvance.x.raw() * (int32_t)taby;
     int32_t y = base_y +
         charAdvance.y.raw() * (int32_t)tabx +
         lineAdvance.y.raw() * (int32_t)taby;
-    core_job_ws->oldpoint[0] = x;
-    core_job_ws->oldpoint[1] = y;
+    core_job_ws->oldpoint.x.value = x;
+    core_job_ws->oldpoint.y.value = y;
 }
 
 static int32_t wrch_horizontalcharorg(const CoreJobWS *core_job_ws,
@@ -113,9 +106,9 @@ static int32_t wrch_verticalcharorg(const CoreJobWS *core_job_ws,
 
 VectorReturn InterceptWrch::passDownChar(uint8_t ch)
 {
-    /* Pass directly to the remaining WrchV chain with passthrough set so our
-     * interceptor declines the recursive call. */
-    AutoPassthrough passthrough(m_ws.m_interceptor, Passthrough_Wrch);
+    // Pass directly to the remaining WrchV chain with passthrough set so our
+    // interceptor declines the recursive call.
+    m_ws.m_interceptor.addPassthrough(Passthrough_Wrch);
 
     m_regs[0] = ch;
 
@@ -156,33 +149,25 @@ static void wrch_disable(CoreJobWS *core_job_ws)
 static void wrch_backspace(CoreJobWS *core_job_ws)
 {
     const OS::Point& advance(core_job_ws->vdu5().charAdvance());
-    wrch_updatecursor(core_job_ws,
-                      -advance.x.raw(),
-                      -advance.y.raw());
+    wrch_updatecursor(core_job_ws, -advance);
 }
 
 static void wrch_forwardspace(CoreJobWS *core_job_ws)
 {
     const OS::Point& advance(core_job_ws->vdu5().charAdvance());
-    wrch_updatecursor(core_job_ws,
-                      advance.x.raw(),
-                      advance.y.raw());
+    wrch_updatecursor(core_job_ws, advance);
 }
 
 static void wrch_linefeed(CoreJobWS *core_job_ws)
 {
     const OS::Point& advance(core_job_ws->vdu5().lineAdvance());
-    wrch_updatecursor(core_job_ws,
-                      advance.x.raw(),
-                      advance.y.raw());
+    wrch_updatecursor(core_job_ws, advance);
 }
 
 static void wrch_lineback(CoreJobWS *core_job_ws)
 {
     const OS::Point& advance(core_job_ws->vdu5().lineAdvance());
-    wrch_updatecursor(core_job_ws,
-                      -advance.x.raw(),
-                      -advance.y.raw());
+    wrch_updatecursor(core_job_ws, -advance);
 }
 
 MyError InterceptWrch::clearBox()
@@ -235,25 +220,19 @@ MyError InterceptWrch::deleteChar()
     if (err)
         return err;
 
-    const OS::Point& advance(m_job->vdu5().autoAdvance());
-    int32_t dx = advance.x.raw();
-    int32_t dy = advance.y.raw();
-    int32_t x = m_job->oldpoint[0] - dx;
-    int32_t y = m_job->oldpoint[1] - dy;
-    m_job->oldpoint[0] = x;
-    m_job->oldpoint[1] = y;
+    const OS::Point& advance(m_job.vdu5().autoAdvance());
+
+    m_job.oldpoint -= advance;
+    OS::Point p(m_job.oldpoint);
 
     int32_t pixel = 1;
-    pixel <<= m_job->screenVars.curryeig;
-    y += pixel;
+    pixel <<= m_job.screenVars.curryeig;
+    p.y += pixel;
 
-    x += m_job->origin[0];
-    y += m_job->origin[1];
+    p += m_job.origin;
+    p -= m_job.usersoffset;
 
-    x -= m_job->usersoffset[0];
-    y -= m_job->usersoffset[1];
-
-    return vdu5_delete(x, y, m_ws);
+    return vdu5_delete(p.x.raw(), p.y.raw(), m_ws);
 }
 
 VectorReturn InterceptWrch::passControlSeq(uint8_t initial)
@@ -282,8 +261,8 @@ VectorReturn InterceptWrch::passControlSeq(uint8_t initial)
 MyError InterceptWrch::setDotPattern()
 {
     const uint8_t *queue_end = wrch_queue_end(m_job);
-    memcpy(m_job->dottedpattern, queue_end - 8,
-           sizeof(m_job->dottedpattern));
+    memcpy(m_job.dottedpattern, queue_end - 8,
+           sizeof(m_job.dottedpattern));
     return nullptr;
 }
 
@@ -294,11 +273,11 @@ MyError InterceptWrch::setCursorControl()
         return err;
 
     uint8_t *queue_end = wrch_queue_end(m_job);
-    uint8_t cursorcontrol = m_job->cursorcontrol;
+    uint8_t cursorcontrol = m_job.cursorcontrol;
     cursorcontrol &= queue_end[-7];
     cursorcontrol ^= queue_end[-8];
     cursorcontrol |= 0x40u;
-    m_job->cursorcontrol = cursorcontrol;
+    m_job.cursorcontrol = cursorcontrol;
 
     adjustvdu5advances(m_job);
     return nullptr;
@@ -307,14 +286,14 @@ MyError InterceptWrch::setCursorControl()
 MyError InterceptWrch::setFGTint()
 {
     uint8_t *queue_end = wrch_queue_end(m_job);
-    ((uint8_t *)&m_job->screenVars.fggcol)[0] = queue_end[-7];
+    ((uint8_t *)&m_job.screenVars.fggcol)[0] = queue_end[-7];
     return nullptr;
 }
 
 MyError InterceptWrch::setBGTint()
 {
     uint8_t *queue_end = wrch_queue_end(m_job);
-    ((uint8_t *)&m_job->screenVars.bggcol)[0] = queue_end[-7];
+    ((uint8_t *)&m_job.screenVars.bggcol)[0] = queue_end[-7];
     return nullptr;
 }
 
@@ -330,8 +309,8 @@ MyError InterceptWrch::changeCharSize()
     uint32_t x = word0 >> 16;
     uint32_t y = word1 & 0xFFFFu;
 
-    uint32_t xeig = m_job->screenVars.currxeig;
-    uint32_t yeig = m_job->screenVars.curryeig;
+    uint32_t xeig = m_job.screenVars.currxeig;
+    uint32_t yeig = m_job.screenVars.curryeig;
     x <<= xeig;
     y <<= yeig;
 
@@ -339,12 +318,12 @@ MyError InterceptWrch::changeCharSize()
     uint8_t flags = queue_end[-7];
 
     if ((flags & 0x02u) != 0u) {
-        m_job->vdu5().charSize().x = (int32_t)x;
-        m_job->vdu5().charSize().y = (int32_t)y;
+        m_job.vdu5().charSize().x = (int32_t)x;
+        m_job.vdu5().charSize().y = (int32_t)y;
     }
     if ((flags & 0x04u) != 0u) {
-        m_job->vdu5().charSpacing().x = (int32_t)x;
-        m_job->vdu5().charSpacing().y = (int32_t)y;
+        m_job.vdu5().charSpacing().x = (int32_t)x;
+        m_job.vdu5().charSpacing().y = (int32_t)y;
     }
 
     adjustvdu5advances(m_job);
@@ -360,7 +339,7 @@ VectorReturn InterceptWrch::vdu23_17()
     case 0:
     case 1:
     case 5:
-        return nullptr;
+        return VectorReturn::pass();
     case 2:
         return setFGTint();
     case 3:
@@ -430,7 +409,7 @@ VectorReturn InterceptWrch::vdu23()
     case 26:
     case 27:
         /* TODO: font/sprite VDU 23 handlers. */
-        return wrch_cannothandlevdu23(ctx);
+        return cannotHandleVDU23();
 #else
     case 25:
     case 26:
@@ -452,20 +431,20 @@ MyError InterceptWrch::setClipBox()
     int32_t right = (int16_t)(upper & 0xFFFFu);
     int32_t top = (int16_t)(upper >> 16);
 
-    left += m_job->origin[0];
-    bottom += m_job->origin[1];
-    right += m_job->origin[0];
-    top += m_job->origin[1];
+    left += m_job.origin[0];
+    bottom += m_job.origin[1];
+    right += m_job.origin[0];
+    top += m_job.origin[1];
 
     right += 1;
     top += 1;
 
-    m_job->graphicswindow.set(left, bottom, right, top);
+    m_job.graphicswindow.set(left, bottom, right, top);
 
-    left -= m_job->usersoffset[0];
-    bottom -= m_job->usersoffset[1];
-    right -= m_job->usersoffset[0];
-    top -= m_job->usersoffset[1];
+    left -= m_job.usersoffset.x.raw();
+    bottom -= m_job.usersoffset.y.raw();
+    right -= m_job.usersoffset.x.raw();
+    top -= m_job.usersoffset.y.raw();
 
     return pagebox_setnewbox(left, bottom, right, top, m_ws);
 }
@@ -619,75 +598,56 @@ MyError InterceptWrch::plot()
         return wrch_plot_dispatch_error(m_ws, *dispatch.err);
 
     uint32_t word = wrch_queue_word(m_job, 4);
-    int32_t x2 = (int16_t)(word & 0xFFFFu);
-    int32_t y2 = (int16_t)(word >> 16);
+
+    OS::Point p2(int16_t(word & 0xFFFFu), int16_t(word >> 16));
 
     if ((plot_type & 0x04u) == 0u) {
-        x2 += m_job->oldpoint[0];
-        y2 += m_job->oldpoint[1];
+        p2 += m_job.oldpoint;
     } else {
-        x2 += m_job->origin[0];
-        y2 += m_job->origin[1];
+        p2 += m_job.origin;
     }
 
-    m_job->thispoint[0] = x2;
-    m_job->thispoint[1] = y2;
+    m_job.thispoint = p2;
 
-    int32_t x1 = m_job->oldpoint[0];
-    int32_t y1 = m_job->oldpoint[1];
-    int32_t x0 = m_job->olderpoint[0];
-    int32_t y0 = m_job->olderpoint[1];
+    OS::Point p1 = m_job.oldpoint;
+    OS::Point p0 = m_job.olderpoint;
 
-    int32_t offset_x = m_job->usersoffset[0];
-    int32_t offset_y = m_job->usersoffset[1];
-    x2 -= offset_x;
-    y2 -= offset_y;
-    x1 -= offset_x;
-    y1 -= offset_y;
-    x0 -= offset_x;
-    y0 -= offset_y;
+    p2 -= m_job.usersoffset;
+    p1 -= m_job.usersoffset;
+    p0 -= m_job.usersoffset;
 
     uint32_t colour_type = plot_type & 0x03u;
-    if (colour_type == 0u || colour_type == 2u) {
+    if (colour_type == 0u|| colour_type == 2)
         goto normal_return;
-    }
 
-    want_background = (colour_type == 3u);
-    if (!gcol_lookupfgorbg(want_background, 0u, &rgb, *m_job))
+    want_background = (colour_type == 3);
+    if (!gcol_lookupfgorbg(want_background, 0, &rgb, *m_job))
         goto normal_return;
 
     err = colour_setrealrgb(rgb, m_ws);
     if (err)
         return err;
 
-    err = dispatch.fn(x2, y2, x1, y1, x0, y0, m_ws);
+    err = dispatch.fn(p2.x.raw(), p2.y.raw(), 
+                      p1.x.raw(), p1.y.raw(),
+                      p0.x.raw(), p0.y.raw(), m_ws);
     if (err)
         return err;
 
 normal_return:
 #if DoFontSpriteVdu
-    if (m_job->doingfontplot == 0u)
+    if (m_job.doingfontplot == 0u)
 #endif
     {
-        int32_t new_x = m_job->thispoint[0];
-        int32_t new_y = m_job->thispoint[1];
-        int32_t old_x = m_job->oldpoint[0];
-        int32_t old_y = m_job->oldpoint[1];
-        int32_t older_x = m_job->olderpoint[0];
-        int32_t older_y = m_job->olderpoint[1];
-
-        m_job->oldpoint[0] = new_x;
-        m_job->oldpoint[1] = new_y;
-        m_job->olderpoint[0] = old_x;
-        m_job->olderpoint[1] = old_y;
-        m_job->oldestpoint[0] = older_x;
-        m_job->oldestpoint[1] = older_y;
+        m_job.oldestpoint = m_job.olderpoint;
+        m_job.olderpoint = m_job.oldpoint;
+        m_job.oldpoint = newpoint;
     }
 
     return nullptr;
 }
 
-VectorReturn InterceptWrch::controlSequence(uint8_t initial)
+MyError InterceptWrch::controlSequence(uint8_t initial)
 {
     CoreJobWS* job = m_job;
 
@@ -790,19 +750,14 @@ MyError wrch_defaultbox(CoreWS& ws)
 {
     CoreJobWS* job = ws.currentws;
 
-    job->origin[0] = 0;
-    job->origin[1] = 0;
-    job->thispoint[0] = 0;
-    job->thispoint[1] = 0;
-    job->oldpoint[0] = 0;
-    job->oldpoint[1] = 0;
-    job->olderpoint[0] = 0;
-    job->olderpoint[1] = 0;
-    job->oldestpoint[0] = 0;
-    job->oldestpoint[1] = 0;
+    job->origin = OS::Point();
+    job->thispoint = OS::Point();
+    job->oldpoint = OS::Point();
+    job->olderpoint = OS::Point();
+    job->oldestpoint = OS::Point();
 
-    int32_t left = job->usersoffset[0];
-    int32_t bottom = job->usersoffset[1];
+    int32_t left = job->usersoffset.x.raw();
+    int32_t bottom = job->usersoffset.y.raw*();
     int32_t right = job->usersbox[0] + left;
     int32_t top = job->usersbox[1] + bottom;
 
@@ -832,39 +787,57 @@ MyError wrch_selectsprite(CoreWS& ws,
 #endif
 }
 
-MyError interceptwrch(CoreWS& ws, uint8_t ch) {
-    return InterceptWrch::intercept(ws, ch);
+VectorReturn InterceptWrch::intercept(Regs& regs, CoreWS& ws)
+{
+    // Is this VDU output we're not interested in?
+    if (ws.m_interceptor.hasPassthrough(Passthrough_Wrch))
+        return VectorReturn::pass();
+
+    // intercept but do precisely nothing if it is a counting pass
+    if (ws.counting_pass)
+        return VectorReturn::pass();
+
+    // Pick up current job's workspace, check for persistent errors, enable
+    // ESCAPEs and pass through recursive OS_WriteC's
+
+    InterceptWrch self(ws, *ws.currentws, ws.currenthandle, regs);
+
+    return self.intercept();
 }
 
-VectorReturn InterceptWrch::intercept(CoreWS& ws, uint8_t ch)
+VectorReturn InterceptWrch::intercept()
 {
-    /* Is this VDU output we're not interested in? */
-    if (ws.m_interceptor.hasPassthrough(Passthrough_Wrch))
-        return nullptr;
-
-    /* intercept but do precisely nothing if it is a counting pass */
-    if (ws.counting_pass != 0u)
-        return nullptr;
-
-    InterceptWrch wrch(ws);
-
-    VectorReturn ret = checkpersistenterror(ws);
+    // Continuation of `interceptwrch`, but as a class member.
+    VectorReturn ret = m_job.checkPersistentError();
     if (ret.isError())
         return ret;
 
-    ret = enableescapes(ws);
+    ret = m_ws.m_escapeState.enable();
     if (ret.isError())
-        return wrch.finish(ret);
+        return finish(ret);
 
-    CoreJobWS *core_job_ws = wrch.m_job;
+#ifdef DoFontSpriteVdu
+        LDRB    R2,doingfontplot
+        CMP     R2,#0                           ;NB clears V
+        BNE     interceptwrch_fontplot
+#endif
 
-    if (core_job_ws->wrch().queueActive()) {
-        uint8_t pos = core_job_ws->wrch().appendQueued(ch);
-        if (pos == 0u) {
-            uint8_t initial = core_job_ws->wrch().initialChar();
-            ret = wrch.controlSequence(initial);
+    // Note 'ch' can apparently be > 0xff, which printer
+    // drivers do not handle.
+
+    // Are we queueing VDU characters?
+    if (m_job.wrch().queueActive()) {
+        uint8_t pos = m_job.wrch().appendQueued(ch);
+        if (pos == 0) {
+            uint8_t initial = m_job.wrch().initialChar();
+            ret = controlSequence(initial);
+
+            // FIXME Finish?
         }
-        return wrch.finish(ret);
+
+
+        // FIXME: CHECK
+        return finish(ret);
     }
 
     if (ch < 32u) {
@@ -874,46 +847,43 @@ VectorReturn InterceptWrch::intercept(CoreWS& ws, uint8_t ch)
         };
         uint8_t length = wrch_lengths[ch];
         if (length != 0u) {
-            core_job_ws->wrch().beginSequence(ch, length);
-            return wrch.finish(nullptr);
+            m_job.wrch().beginSequence(ch, length);
+            return finish(nullptr);
         }
-        ret = wrch.controlSequence(ch);
-        return wrch.finish(ret);
+        ret = controlSequence(ch);
+        return finish(ret);
     }
 
     if (ch == 127u) {
-        ret = wrch.controlSequence(32u);
-        return wrch.finish(ret);
+        ret = controlSequence(32u);
+        return finish(ret);
     }
 
     /* This is a text character. First set the correct colour. */
     uint32_t rgb = 0;
-    if (!gcol_lookupfg(0u, &rgb, *core_job_ws)) {
-        wrch_autoadvance(core_job_ws);
-        return wrch.finish(nullptr);
+    if (!gcol_lookupfg(0u, &rgb, m_job)) {
+        wrch_autoadvance(m_job);
+        return finish(nullptr);
     }
 
     ret = colour_setrealrgb(rgb, ws);
-    if (ret)
-        return wrch.finish(ret);
+    if (ret.isError())
+        return finish(ret);
 
     /* Calculate the top left corner of the character. */
     int32_t pixel = 1;
-    pixel <<= core_job_ws->screenVars.curryeig;
+    pixel <<= m_job.screenVars.curryeig;
 
-    int32_t x = core_job_ws->oldpoint[0];
-    int32_t y = core_job_ws->oldpoint[1] + pixel;
+    OS::Point pos = m_job.oldpoint;
+    pos.y += pixel;
 
-    x += core_job_ws->origin[0];
-    y += core_job_ws->origin[1];
+    pos += m_job.origin;
+    pos += m_job.usersoffset;
 
-    x -= core_job_ws->usersoffset[0];
-    y -= core_job_ws->usersoffset[1];
-
-    ret = vdu5_char(ch, x, y, ws);
+    ret = vdu5_char(ch, pos.x.raw(), pos.y.raw(), ws);
     if (ret)
-        return wrch.finish(ret);
+        return finish(ret);
 
-    wrch_autoadvance(core_job_ws);
-    return wrch.finish(nullptr);
+    wrch_autoadvance(m_job);
+    return finish(nullptr);
 }

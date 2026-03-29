@@ -114,9 +114,9 @@ static MyError transsprite_plot(uint32_t reason,
     ColourTransBlock32K colourTrans32K;
 #endif
 
-    uint8_t old_passthrough = ws.passthrough;
-    psWS.globaltempws.spritePlotting.sprpassthrough = old_passthrough;
-    ws.passthrough = (uint8_t)(old_passthrough | Passthrough_Sprite);
+    Passthrough old_passthrough = ws.m_interceptor.getPassthrough();
+    psWS.globaltempws.spritePlotting.sprpassthrough = (uint8_t)old_passthrough;
+    ws.m_interceptor.addPassthrough(Passthrough_Sprite);
 
     int32_t spriteWidth = spriteInfo.width();
     int32_t spriteHeight = spriteInfo.height();
@@ -162,7 +162,7 @@ static MyError transsprite_plot(uint32_t reason,
     if (spriteWidth < 0)  { flippedX = true; spriteWidth = -spriteWidth; }
     if (spriteHeight < 0) { flippedY = true; spriteHeight = -spriteHeight; }
 
-    Size clip(spriteWidth, spriteHeight); // potentially clipped size
+    Geometry::Size clip(spriteWidth, spriteHeight); // potentially clipped size
 
 #if PSCoordSpeedUps
     err = ensure_OScoords(*ps_job_ws, psWS);
@@ -190,7 +190,7 @@ static MyError transsprite_plot(uint32_t reason,
         if (!spriteInfo.hasMask())
             useMask = false;
 
-        if ((gcolAction & Sprite::PlotAction_GCOLMask) != OS::GCOLAction_Source) {
+        if ((gcolAction & Sprite::PlotAction_GCOLMask) != OS::GCOLAction_src) {
             err = output_grestore(*ps_job_ws, psWS);
             gsave_active = false;
             goto transsprite_cleanup;
@@ -334,7 +334,7 @@ transsprite_cleanup:
 #if Medusa
     // colourTrans32K will free up in its destructor.
 #endif
-    ws.passthrough = old_passthrough;
+    ws.m_interceptor.setPassthrough(old_passthrough);
     return err;
 }
 

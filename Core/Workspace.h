@@ -72,9 +72,6 @@ public:
     /* Temp RMA block to release on soft break */
     void *temprmablock;
 
-    /* VDU pass-down params */
-    uint32_t vdupassdownparams[3];
-
     /* Escape handling */
     EscapeState m_escapeState;
 

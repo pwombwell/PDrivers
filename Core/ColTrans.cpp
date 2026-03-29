@@ -507,14 +507,13 @@ VectorReturn InterceptColTrans::intercept(Regs& regs, CoreWS& ws)
 
     // Pick up current job's workspace, check for persistent errors, enable
     // ESCAPEs and pass through recursive OS_WriteC's
-
     CoreJobWS* job = ws.currentws;
     if (job == nullptr)
         return VectorReturn::pass();
 
     InterceptColTrans colTrans(ws, (JobWS&)*job, ws.currenthandle);
 
-    MyError err = job->getPersistentError();
+    MyError err = job->checkPersistentError();
     if (err)
         return VectorReturn(err);
 

@@ -18,7 +18,7 @@ static const char address_name[] = "PDriver$Address";
 
 static MyError managejob_heapFail(const CoreWS& ws)
 {
-    return ws.messages.lookupSingle(ErrorBlock_HeapFail_Alloc);
+    return const_cast<CoreWS&>(ws).messages.lookupSingle(ErrorBlock_HeapFail_Alloc);
 }
 
 /* Subroutine to initialise the 'pixelvalues' table if necessary.
@@ -229,14 +229,11 @@ MyError managejob_finalise(CoreJobWS *coreJobWS,
     err = pdf_end_document(jobWS, psWS);
 
     /* Now free the list of declared fonts. */
-    MyError cleanupErr = jobWS.declaredfonts.empty();
+    jobWS.declaredfonts.empty();
     jobWS.m_pdfDocument.freeDynamicStorage();
 
     if (err != nullptr)
         return err;
-    if (cleanupErr != nullptr)
-        return cleanupErr;
-
     return nullptr;
 }
 

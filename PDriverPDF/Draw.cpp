@@ -10,7 +10,7 @@
 #include "Core/OS.h"
 #include "Core/Workspace.h"
 
-#include "RLib/Error.h"
+#include "RLib/OS/Error.h"
 
 #include <stddef.h>
 #include <stdint.h>
@@ -990,7 +990,10 @@ MyError draw_stroke(const uint8_t *path,
         }
 
         MyError release_err = release_temp_rma_block(ws);
-        return release_err ? release_err : nullptr;
+        if (release_err)
+            return release_err;
+
+        return nullptr;
     }
 
     MyError err = draw_outputtransformandflatness(matrix, flatness,

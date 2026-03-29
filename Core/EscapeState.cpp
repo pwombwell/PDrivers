@@ -1,12 +1,14 @@
 #include "swis.h"
 #include "cmhg.h"
 
-#include "RLib.h"
 #include "EscapeState.h"
 #include "Intercept.h"
 #include "MsgCode.h"
+#include "OS.h"
 
-#include "OSByte.h"
+#include "RLibX/OSByte.h"
+
+static const uint32_t OSChangeEnvironment_EscapeHandler = 9u;
 
 // `enableescapes`
 // Subroutine to set up to pass OS_WriteC's through and then enable ESCAPEs.
@@ -20,7 +22,7 @@ MyError EscapeState::enable()
     if (++m_depth != 1)
         return nullptr;
 
-    m_intercept.setPassthrough(Passthrough_Wrch);
+    m_intercept->setPassthrough(Passthrough_Wrch);
 
     if ((err = OSByte::osbyte1(OSByte::Var_EscapeState, 0, 0, m_oldState)) != nullptr)
         return err;
@@ -55,7 +57,7 @@ MyError EscapeState::disableAndCheck()
     if (m_depth != 0)
         return nullptr;
 
-    m_intercept.setPassthrough(Passthrough_None);
+    m_intercept->setPassthrough(Passthrough_None);
 
     if ((err = OSByte::write(OSByte::Var_EscapeState, m_oldState)) != nullptr)
         return err;
@@ -76,5 +78,5 @@ MyError EscapeState::disableAndCheck()
     if (!escPending)
         return nullptr;
 
-    return m_msgCode.lookupSingle(ErrorBlock_Escape);
+    return m_msgCode->lookupSingle(ErrorBlock_Escape);
 }

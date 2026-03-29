@@ -45,7 +45,7 @@ MyError CoreJobWS::makePersistentError(MyError srcError, CoreWS& ws)
 
     const char* suffix;
     uint32_t suffixLen;
-    if ((err = msgs.lookupToken(s_cancelSuffixToken, suffix, suffixLen)) != nullptr)
+    if ((err = (*msgs).lookupToken(s_cancelSuffixToken, suffix, suffixLen)) != nullptr)
         return err;
 
     // We want srcError's string to be copied and terminated with the
@@ -97,9 +97,9 @@ MyError CoreJobWS::makePersistentError(MyError srcError, CoreWS& ws)
     OS::MaxErrorBlock& dst = s_errorBuffer;
 
     dst.errnum = srcError.errnum();
-    if ((err = msgs.lookup(s_cancelSuffixToken,
-                           dst.errmess, sizeof(dst.errmess),
-                           temp)) != nullptr)
+    if ((err = (*msgs).lookup(s_cancelSuffixToken,
+                              dst.errmess, sizeof(dst.errmess),
+                              temp)) != nullptr)
         return err;
 
     m_persistentError = true;
@@ -141,7 +141,7 @@ MyError CoreJobWS::makePersistentNoSuffix(MyError err)
     return errorBuffer;
 }
 
-MyError CoreJobWS::getPersistentError()
+MyError CoreJobWS::checkPersistentError() const
 {
     if (!m_persistentError)
         return nullptr;
