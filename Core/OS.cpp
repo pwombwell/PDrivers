@@ -25,10 +25,6 @@ extern const uint32_t UpCall_PDumperAction = 23u;
 
 static const uint32_t OSChangeEnvironment_EscapeHandler = 9u;
 
-static void ignore_escape_handler(void)
-{
-}
-
 MyError rma_claim(size_t size, void*& block)
 {
     // No idea if this is necessary, but the string allocs in PDriver do this.
@@ -57,30 +53,6 @@ MyError OS_CallPaletteV(uint32_t logical, uint32_t type,
 
     return nullptr;
 }
-
-MyError changeEscapeHandler(EnvironmentHandler& prev)
-{
-    MyError err;
-    uint32_t old_r1;
-    uint32_t old_r2;
-    uint32_t old_r3;
-
-    if ((err = _swix(OS_ChangeEnvironment, _INR(0,3)|_OUTR(1,3),
-                     OSChangeEnvironment_EscapeHandler,
-                     (uintptr_t)&ignore_escape_handler, 0u, 0u,
-                     &old_r1, &old_r2, &old_r3)) != nullptr)
-    {
-        return err;
-    }
-
-    prev[0] = (void *)(uintptr_t)old_r1;
-    prev[1] = (void *)(uintptr_t)old_r2;
-    prev[2] = (void *)(uintptr_t)old_r3;
-
-    return nullptr;
-}
-
-
 
 
 MyError XOS_ReadVarVal(const char *name, char *buffer,

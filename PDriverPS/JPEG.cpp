@@ -11,7 +11,7 @@
 #include "Core/OS.h"
 #include "Core/Workspace.h"
 
-#include "RLib/Sprite.h"
+#include "RLibX/Sprite.h"
 
 #include <stddef.h>
 

@@ -12,7 +12,7 @@
 #include "Core/OS.h"
 #include "Core/Workspace.h"
 
-#include "RLib/Error.h"
+#include "RLib/OS/Error.h"
 
 extern const uint32_t Module_Version;
 
@@ -38,7 +38,7 @@ static MyError miscop_addpdumper(CoreWS& ws,
     }
 
     MyError err = miscop_removepdumper(ws, args);
-    if (err && err->errnum != ErrorBlock_PDumperUndeclared.errnum) {
+    if (err && err.errnum() != ErrorBlock_PDumperUndeclared.errnum) {
         return err;
     }
 

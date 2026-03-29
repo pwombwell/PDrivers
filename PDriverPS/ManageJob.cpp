@@ -29,7 +29,7 @@ static bool varExists(const char *name) {
 
 static MyError managejob_heapFail(const CoreWS& ws)
 {
-    return ws.messages.lookupSingle(ErrorBlock_HeapFail_Alloc);
+    return const_cast<CoreWS&>(ws).messages.lookupSingle(ErrorBlock_HeapFail_Alloc);
 }
 
 /* Subroutine to initialise the 'pixelvalues' table if necessary.
@@ -355,11 +355,12 @@ MyError managejob_suspend(CoreJobWS *job_ws,
     return bput_flush(toJobWS(*job_ws));
 }
 
-void managejob_resume(CoreJobWS *job_ws,
-                      CoreWS& ws)
+MyError managejob_resume(CoreJobWS *job_ws,
+                         CoreWS& ws)
 {
     (void)job_ws;
     (void)ws;
+    return nullptr;
 }
 
 MyError managejob_abort(CoreJobWS *job_ws,

@@ -10,7 +10,7 @@
 #include "Core/OS.h"
 #include "Core/Workspace.h"
 
-#include "RLib/Error.h"
+#include "RLib/OS/Error.h"
 
 #include <string.h>
 
@@ -19,9 +19,6 @@ extern const uint32_t PDriverInfo_TransformedFonts;
 extern const uint32_t PDriverInfo_MiscOp;
 extern const uint32_t PDriverInfo_SetDevice;
 extern const uint32_t PDriverInfo_DrawPageFlags;
-
-extern const uint32_t Service_PDumperStarting;
-extern const uint32_t Service_PDumperDying;
 
 CoreWS *g_pdriverdp_ws = nullptr;
 
@@ -104,7 +101,7 @@ MyError configure_vetinfo(int* regs)
         if (!g_pdriverdp_ws)
             return nullptr;
 
-        return g_pdriverdp_ws.messages->lookupError(ErrorBlock_PrintNoColour, title_string);
+        return g_pdriverdp_ws->messages.lookupError(ErrorBlock_PrintNoColour, title_string);
     }
 #else
     UNUSED(regs);
@@ -118,17 +115,15 @@ MyError configure_makeerror(uint32_t mask,
                                     uint32_t features,
                                     CoreWS& ws)
 {
-    (void)mask;
+    UNUSED(mask);
     uint32_t mismatch = value ^ features;
 
-    mismatch &= ~0x6u;          /* ignore colour restrictions */
-    mismatch &= ~0x700u;        /* ignore plot capability */
-
-    if ((mismatch & ~0xE00u) == 0) {
-        return nullptr;
+    /* If configured for colour, ignore colour request mismatch. */
+    if (features & 0x1u) {
+        mismatch &= ~0x1u;
     }
 
-    /* Skip bits that should not raise errors. */
+    /* Ignore colour restrictions and plotting capability mismatches. */
     mismatch &= ~0x6u;
     mismatch &= ~0x700u;
 
@@ -136,51 +131,19 @@ MyError configure_makeerror(uint32_t mask,
         return nullptr;
     }
 
-    int bit = 0;
-    while (((mismatch >> bit) & 1u) == 0u && bit < 31) {
-        bit++;
-    }
+    if ((mismatch & 0x1u) != 0)
+        return ws.messages.lookupError(ErrorBlock_PrintNoColour, title_string);
 
-    const ErrorView* table[32] = {
-        (ErrorView*)&ErrorBlock_PrintNoColour,   /* bit 0 */
-        nullptr,                        /* bit 1 */
-        nullptr,                        /* bit 2 */
-        (ErrorView*)&ErrorBlock_PrintBadFeatures,/* bit 3 */
-        (ErrorView*)&ErrorBlock_PrintBadFeatures,/* bit 4 */
-        (ErrorView*)&ErrorBlock_PrintBadFeatures,/* bit 5 */
-        (ErrorView*)&ErrorBlock_PrintBadFeatures,/* bit 6 */
-        (ErrorView*)&ErrorBlock_PrintBadFeatures,/* bit 7 */
-        nullptr,                        /* bit 8 */
-        nullptr,                        /* bit 9 */
-        nullptr,                        /* bit 10 */
-        (ErrorView*)&ErrorBlock_PrintBadFeatures,/* bit 11 */
-        (ErrorView*)&ErrorBlock_PrintBadFeatures,/* bit 12 */
-        (ErrorView*)&ErrorBlock_PrintBadFeatures,/* bit 13 */
-        (ErrorView*)&ErrorBlock_PrintBadFeatures,/* bit 14 */
-        (ErrorView*)&ErrorBlock_PrintBadFeatures,/* bit 15 */
-        (ErrorView*)&ErrorBlock_PrintBadFeatures,/* bit 16 */
-        (ErrorView*)&ErrorBlock_PrintBadFeatures,/* bit 17 */
-        (ErrorView*)&ErrorBlock_PrintBadFeatures,/* bit 18 */
-        (ErrorView*)&ErrorBlock_PrintBadFeatures,/* bit 19 */
-        (ErrorView*)&ErrorBlock_PrintBadFeatures,/* bit 20 */
-        (ErrorView*)&ErrorBlock_PrintBadFeatures,/* bit 21 */
-        (ErrorView*)&ErrorBlock_PrintBadFeatures,/* bit 22 */
-        (ErrorView*)&ErrorBlock_PrintBadFeatures,/* bit 23 */
-        (ErrorView*)&ErrorBlock_PrintNoScreenDump,   /* bit 24 */
-        (ErrorView*)&ErrorBlock_PrintBadTransform,   /* bit 25 */
-        (ErrorView*)&ErrorBlock_PrintNoIncludedFiles,/* bit 26 */
-        nullptr,                            /* bit 27 */
-        (ErrorView*)&ErrorBlock_PrintBadFeatures,    /* bit 28 */
-        (ErrorView*)&ErrorBlock_PrintBadFeatures,    /* bit 29 */
-        (ErrorView*)&ErrorBlock_PrintBadFeatures,    /* bit 30 */
-        (ErrorView*)&ErrorBlock_PrintBadFeatures     /* bit 31 */
-    };
+    if ((mismatch & 0x1000000u) != 0)
+        return ws.messages.lookupError(ErrorBlock_PrintNoScreenDump, title_string);
 
-    const ErrorView *err_block = table[bit];
-    if (!err_block) {
-        return nullptr;
-    }
-    return ws.messages.lookupError(*err_block, title_string);
+    if ((mismatch & 0x2000000u) != 0)
+        return ws.messages.lookupError(ErrorBlock_PrintBadTransform, title_string);
+
+    if ((mismatch & 0x4000000u) != 0)
+        return ws.messages.lookupError(ErrorBlock_PrintNoIncludedFiles, title_string);
+
+    return ws.messages.lookupError(ErrorBlock_PrintBadFeatures, title_string);
 }
 
 MyError configure_setprinter(CoreWS& ws)

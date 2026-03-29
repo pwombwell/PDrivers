@@ -9,7 +9,7 @@
 #include "Core/OS.h"
 #include "Core/Workspace.h"
 
-#include "RLib/OSGBPB.h"
+#include "RLibX/OSGBPB.h"
 
 #include <stddef.h>
 

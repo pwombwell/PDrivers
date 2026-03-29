@@ -10,7 +10,7 @@
 #include "Core/OS.h"
 #include "Core/Workspace.h"
 
-#include "RLib/Error.h"
+#include "RLib/OS/Error.h"
 
 #include <stddef.h>
 
@@ -218,8 +218,8 @@ static MyError draw_outputtransformandflatness(const Draw::Matrix *matrix,
         }
     }
 
-    int32_t tx = core_job_ws->origin[0] - core_job_ws->usersoffset[0];
-    int32_t ty = core_job_ws->origin[1] - core_job_ws->usersoffset[1];
+    int32_t tx = core_job_ws->origin.x.raw() - core_job_ws->usersoffset.x.raw();
+    int32_t ty = core_job_ws->origin.y.raw() - core_job_ws->usersoffset.y.raw();
     err = output_coordpair(tx, ty, psWS);
     if (err) {
         return err;
@@ -875,11 +875,17 @@ MyError draw_stroke(const uint8_t *path,
         err = output_grestore(*ps_job_ws, psWS);
         if (err) {
             MyError release_err = release_temp_rma_block(ws);
-            return release_err ? release_err : err;
+            if (release_err)
+                return release_err;
+
+            return err;
         }
 
         MyError release_err = release_temp_rma_block(ws);
-        return release_err ? release_err : nullptr;
+        if (release_err)
+            return release_err;
+
+        return nullptr;
     }
 
     MyError err = draw_outputtransformandflatness(matrix, flatness,

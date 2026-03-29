@@ -388,7 +388,7 @@ static MyError deleteBufferSprite(JobWS& jobWS,
     if (!buffer.hasName())
         return nullptr;
 
-    AutoPassthrough autoPT(ws, Passthrough_Sprite);
+    AutoPassthrough autoPT(ws.m_interceptor, Passthrough_Sprite);
     MyError err = Sprite::xdeleteSprite(buffer.selector(jobWS.output().spriteArea()));
     buffer.reset();
     return err;
@@ -450,7 +450,7 @@ static MyError createBufferSprite(JobWS& jobWS,
 {
     setBufferName(buffer, index);
 
-    AutoPassthrough autoPT(ws, Passthrough_Sprite);
+    AutoPassthrough autoPT(ws.m_interceptor, Passthrough_Sprite);
     return Sprite::xcreateSprite(buffer.selector(jobWS.output().spriteArea()),
                                  spritePaletteBytes(jobWS) != 0,
                                  (int)widthPixels,
@@ -474,7 +474,7 @@ static MyError prepareCurrentBuffer(JobWS& jobWS, CoreWS& ws)
     if (err != nullptr)
         return err;
 
-    ws.currentws->disabled |= disabled_nullclip;
+    ws.currentws->disabled = Disabled(ws.currentws->disabled | Disabled_NullClip);
     jobWS.output().setBufferMarked(false);
     return nullptr;
 }
@@ -493,10 +493,10 @@ static bool rectTransformState(const UserRectangle& rect,
                                int32_t& xScale,
                                int32_t& yScale)
 {
-    int32_t xx = rect.recttransform[0];
-    int32_t yx = rect.recttransform[1];
-    int32_t xy = rect.recttransform[2];
-    int32_t yy = rect.recttransform[3];
+    int32_t xx = rect.recttransform[0].raw();
+    int32_t yx = rect.recttransform[1].raw();
+    int32_t xy = rect.recttransform[2].raw();
+    int32_t yy = rect.recttransform[3].raw();
 
     bool diagonalZero = (xx == 0 && yy == 0);
     bool offDiagonalZero = (yx == 0 && xy == 0);
@@ -553,36 +553,36 @@ static MyError computePrintArea(const CoreJobWS& coreJobWS,
         if ((rotationId & 1u) != 0u)
             jobWS.output().setRotationId(3);
 
-        update_limits(area, rect->rectbottomleft[0], rect->rectbottomleft[1]);
+        update_limits(area, rect->rectbottomleft.x.raw(), rect->rectbottomleft.y.raw());
 
         int32_t transformedX = 0;
         int32_t transformedY = 0;
-        transform_point(rect->recttransform,
-                        rect->rectbox[0],
-                        rect->rectbox[1],
+        transform_point((const int32_t *)(const void *)rect->recttransform,
+                        rect->rectbox.x.raw(),
+                        rect->rectbox.y.raw(),
                         &transformedX,
                         &transformedY);
         update_limits(area,
-                      rect->rectbottomleft[0] + transformedX,
-                      rect->rectbottomleft[1] + transformedY);
+                      rect->rectbottomleft.x.raw() + transformedX,
+                      rect->rectbottomleft.y.raw() + transformedY);
     }
 
     if (area[0] > area[2] || area[1] > area[3]) {
-        area[0] = (int32_t)coreJobWS.pageSize.leftX;
-        area[1] = (int32_t)coreJobWS.pageSize.bottomY;
-        area[2] = (int32_t)coreJobWS.pageSize.leftX;
-        area[3] = (int32_t)coreJobWS.pageSize.bottomY;
+        area[0] = coreJobWS.pageSize.leftX.raw();
+        area[1] = coreJobWS.pageSize.bottomY.raw();
+        area[2] = coreJobWS.pageSize.leftX.raw();
+        area[3] = coreJobWS.pageSize.bottomY.raw();
         return nullptr;
     }
 
-    if (area[0] < (int32_t)coreJobWS.pageSize.leftX)
-        area[0] = (int32_t)coreJobWS.pageSize.leftX;
-    if (area[1] < (int32_t)coreJobWS.pageSize.bottomY)
-        area[1] = (int32_t)coreJobWS.pageSize.bottomY;
-    if (area[2] > (int32_t)coreJobWS.pageSize.rightX)
-        area[2] = (int32_t)coreJobWS.pageSize.rightX;
-    if (area[3] > (int32_t)coreJobWS.pageSize.topY)
-        area[3] = (int32_t)coreJobWS.pageSize.topY;
+    if (area[0] < coreJobWS.pageSize.leftX.raw())
+        area[0] = coreJobWS.pageSize.leftX.raw();
+    if (area[1] < coreJobWS.pageSize.bottomY.raw())
+        area[1] = coreJobWS.pageSize.bottomY.raw();
+    if (area[2] > coreJobWS.pageSize.rightX.raw())
+        area[2] = coreJobWS.pageSize.rightX.raw();
+    if (area[3] > coreJobWS.pageSize.topY.raw())
+        area[3] = coreJobWS.pageSize.topY.raw();
 
     return nullptr;
 }
@@ -641,8 +641,8 @@ static MyError configurePrintAreaMetrics(CoreJobWS& coreJobWS,
 
     const int32_t* printArea = jobWS.output().printAreaWords();
     int32_t heightMp = printArea[3] - printArea[1];
-    int32_t topBlankMp = (int32_t)coreJobWS.pageSize.topY - printArea[3];
-    int32_t leftBlankMp = printArea[0] - (int32_t)coreJobWS.pageSize.leftX;
+    int32_t topBlankMp = coreJobWS.pageSize.topY.raw() - printArea[3];
+    int32_t leftBlankMp = printArea[0] - coreJobWS.pageSize.leftX.raw();
     int32_t widthMp = printArea[2] - printArea[0];
 
     if (heightMp <= 0 || widthMp <= 0)
@@ -927,7 +927,7 @@ static MyError pageboxMemorySetup(int32_t copies,
 
     int saveAreaBytes = 0;
     {
-        AutoPassthrough autoPT(ws, Passthrough_Sprite);
+        AutoPassthrough autoPT(ws.m_interceptor, Passthrough_Sprite);
         err = Sprite::xreadSaveAreaSize(jobWS.output().lineBuffer(0).selector(jobWS.output().spriteArea()),
                                         saveAreaBytes);
     }
@@ -973,7 +973,7 @@ static MyError resolveBufferImage(const JobWS& jobWS,
                                            CoreWS& ws)
 {
     Sprite::ResolvedSelector resolved;
-    AutoPassthrough autoPT(ws, Passthrough_Sprite);
+    AutoPassthrough autoPT(ws.m_interceptor, Passthrough_Sprite);
     MyError err = buffer.selector(jobWS.output().spriteArea()).resolve(resolved);
     if (err != nullptr)
         return err;
@@ -1110,7 +1110,7 @@ static MyError dumpCurrentBuffer(JobWS& jobWS, CoreWS& ws)
 
     Sprite::ResolvedSelector resolved;
     {
-        AutoPassthrough autoPT(ws, Passthrough_Sprite);
+        AutoPassthrough autoPT(ws.m_interceptor, Passthrough_Sprite);
         err = jobWS.output().lineBuffer(0).selector(jobWS.output().spriteArea()).resolve(resolved);
         if (err != nullptr)
             return err;
@@ -1266,10 +1266,10 @@ static MyError prepareRectangle(const UserRectangle& rect,
 
     int32_t top = Divide(stripTopPixels * 72000, (int32_t)coreJobWS.info.pixelResY) + printArea[1];
     int32_t bottom = Divide(stripBottomPixels * 72000, (int32_t)coreJobWS.info.pixelResY) + printArea[1];
-    int32_t left = printArea[0] - rect.rectbottomleft[0];
-    int32_t right = printArea[2] - rect.rectbottomleft[0];
-    bottom -= rect.rectbottomleft[1];
-    top -= rect.rectbottomleft[1];
+    int32_t left = printArea[0] - rect.rectbottomleft.x.raw();
+    int32_t right = printArea[2] - rect.rectbottomleft.x.raw();
+    bottom -= rect.rectbottomleft.y.raw();
+    top -= rect.rectbottomleft.y.raw();
 
     if ((rotationId & 1u) != 0u) {
         int32_t rotatedLeft = bottom;
@@ -1316,8 +1316,8 @@ static MyError prepareRectangle(const UserRectangle& rect,
         transformedTop = temp;
     }
 
-    int32_t rectWidthMp = rect.rectbox[0] * 400;
-    int32_t rectHeightMp = rect.rectbox[1] * 400;
+    int32_t rectWidthMp = rect.rectbox.x.raw() * 400;
+    int32_t rectHeightMp = rect.rectbox.y.raw() * 400;
     if (transformedRight < 0 || transformedTop < 0)
         return nullptr;
     if (transformedLeft > rectWidthMp || transformedBottom > rectHeightMp)
@@ -1345,16 +1345,16 @@ static MyError prepareRectangle(const UserRectangle& rect,
         return err;
 
     coreJobWS.usersbg = rect.rectanglebg;
-    coreJobWS.usersoffset[0] = rect.rectoffset[0];
-    coreJobWS.usersoffset[1] = rect.rectoffset[1];
-    coreJobWS.usersbox[0] = rect.rectbox[0];
-    coreJobWS.usersbox[1] = rect.rectbox[1];
+    coreJobWS.usersoffset.x = rect.rectoffset.x;
+    coreJobWS.usersoffset.y = rect.rectoffset.y;
+    coreJobWS.usersbox.x = rect.rectbox.x;
+    coreJobWS.usersbox.y = rect.rectbox.y;
     coreJobWS.userstransform[0] = rect.recttransform[0];
     coreJobWS.userstransform[1] = rect.recttransform[1];
     coreJobWS.userstransform[2] = rect.recttransform[2];
     coreJobWS.userstransform[3] = rect.recttransform[3];
-    coreJobWS.usersbottomleft[0] = rect.rectbottomleft[0];
-    coreJobWS.usersbottomleft[1] = rect.rectbottomleft[1];
+    coreJobWS.usersbottomleft.x = rect.rectbottomleft.x;
+    coreJobWS.usersbottomleft.y = rect.rectbottomleft.y;
 
     prepared = true;
     return nullptr;
@@ -1407,13 +1407,13 @@ MyError pagebox_nextbox(int32_t copies_in,
             if (rect_id_out != nullptr)
                 *rect_id_out = rect->rectangleid;
             if (left_out != nullptr)
-                *left_out = rect->rectoffset[0];
+                *left_out = rect->rectoffset.x.raw();
             if (bottom_out != nullptr)
-                *bottom_out = rect->rectoffset[1];
+                *bottom_out = rect->rectoffset.y.raw();
             if (right_out != nullptr)
-                *right_out = rect->rectoffset[0] + rect->rectbox[0];
+                *right_out = rect->rectoffset.x.raw() + rect->rectbox.x.raw();
             if (top_out != nullptr)
-                *top_out = rect->rectoffset[1] + rect->rectbox[1];
+                *top_out = rect->rectoffset.y.raw() + rect->rectbox.y.raw();
             return nullptr;
         }
 
@@ -1544,8 +1544,8 @@ MyError pagebox_setmaxbox(CoreWS& ws)
 
     return pagebox_setnewbox(0,
                              0,
-                             jobWS.usersbox[0],
-                             jobWS.usersbox[1],
+                             jobWS.usersbox.x.raw(),
+                             jobWS.usersbox.y.raw(),
                              ws);
 }
 
@@ -1581,11 +1581,11 @@ MyError pagebox_setnewbox(int32_t left,
     if (right < 0 || top < 0 ||
         left > (int32_t)jobWS.output().clipWidth() ||
         bottom > (int32_t)jobWS.output().clipHeight()) {
-        ws.currentws->disabled |= disabled_nullclip;
+        ws.currentws->disabled = Disabled(ws.currentws->disabled | Disabled_NullClip);
         return nullptr;
     }
 
-    ws.currentws->disabled &= ~disabled_nullclip;
+    ws.currentws->disabled = Disabled(ws.currentws->disabled & ~Disabled_NullClip);
 
     if (left < 0)
         left = 0;
@@ -1616,7 +1616,7 @@ MyError pagebox_setnewbox(int32_t left,
 
 MyError pagebox_cleartobg(CoreWS& ws)
 {
-    if ((ws.currentws->disabled & disabled_nullclip) != 0u)
+    if ((ws.currentws->disabled & Disabled_NullClip) != 0u)
         return nullptr;
 
     MyError err = setBackgroundColour((uint32_t)ws.currentws->usersbg, ws);

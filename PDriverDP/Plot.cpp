@@ -34,8 +34,8 @@ static const Draw::Matrix *plot_builddrawmatrix(JobWS *job_ws,
     matrix[1] = 0;
     matrix[2] = 0;
     matrix[3] = 0x10000;
-    matrix[4] = scale_coord(core_job_ws->usersoffset[0]);
-    matrix[5] = scale_coord(core_job_ws->usersoffset[1]);
+    matrix[4] = scale_coord(core_job_ws->usersoffset.x.raw());
+    matrix[5] = scale_coord(core_job_ws->usersoffset.y.raw());
     return (const Draw::Matrix *)(const void *)matrix;
 }
 
@@ -923,7 +923,7 @@ MyError plot_point(int32_t x2, int32_t y2,
 MyError plot_fillclipbox(CoreWS& ws)
 {
     CoreJobWS *core_job_ws = ws.currentws;
-    if ((core_job_ws->disabled & disabled_nullclip) != 0u) {
+    if ((core_job_ws->disabled & Disabled_NullClip) != 0u) {
         return nullptr;
     }
     return vdu_counted_string(ws, plot_clgstring);

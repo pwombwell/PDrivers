@@ -14,8 +14,8 @@
 #include "Core/OS.h"
 #include "Core/Workspace.h"
 
-#include "RLib/Error.h"
-#include "RLib/Sprite.h"
+#include "RLib/OS/Error.h"
+#include "RLibX/Sprite.h"
 
 #if Medusa
 void sprite_clear32Ktable(JobWS& jobWS);
@@ -24,7 +24,7 @@ void sprite_free32Ktable(JobWS& jobWS);
 
 static MyError managejob_heapFail(const CoreWS& ws)
 {
-    return ws.messages.lookupSingle(ErrorBlock_HeapFail_Alloc);
+    return const_cast<CoreWS&>(ws).messages.lookupSingle(ErrorBlock_HeapFail_Alloc);
 }
 
 static MyError set_printer_ignore(JobWS& jobWS)
@@ -51,7 +51,7 @@ static MyError losebuffersprite(JobWS& jobWS,
                                         CoreWS& ws,
                                         DpBufferSprite& buffer)
 {
-    AutoPassthrough autoPT(ws, Passthrough_Sprite);
+    AutoPassthrough autoPT(ws.m_interceptor, Passthrough_Sprite);
 
     if (!buffer.hasName())
         return nullptr;
@@ -160,7 +160,7 @@ MyError managejob_allocate(const CoreWS& ws,
             }
         }
         if (dpWS->printer_pdumper_pointer == 0) {
-            return ws.messages.lookupSingle(ErrorBlock_PDumperUndeclared);
+            return const_cast<CoreWS&>(ws).messages.lookupSingle(ErrorBlock_PDumperUndeclared);
         }
     }
 
@@ -269,11 +269,11 @@ MyError managejob_suspend(CoreJobWS *coreJobWS,
     return nullptr;
 }
 
-void managejob_resume(CoreJobWS *coreJobWS,
-                      CoreWS& ws)
+MyError managejob_resume(CoreJobWS *coreJobWS,
+                         CoreWS& ws)
 {
     if (coreJobWS == nullptr) {
-        return;
+        return nullptr;
     }
     JobWS& jobWS(toJobWS(*coreJobWS));
 
@@ -281,7 +281,7 @@ void managejob_resume(CoreJobWS *coreJobWS,
         MyError err = redirect_output(&jobWS, ws);
         if (err) {
             (void)makepersistenterror(ws, err);
-            return;
+            return nullptr;
         }
     }
 
@@ -289,6 +289,7 @@ void managejob_resume(CoreJobWS *coreJobWS,
     if (err) {
         (void)makepersistenterror(ws, err);
     }
+    return nullptr;
 }
 
 MyError managejob_abort(CoreJobWS *coreJobWS,

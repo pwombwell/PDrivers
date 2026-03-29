@@ -1,3 +1,4 @@
+#include "kernel.h"
 #include "Core/PDriver.h"
 #include "Private.h"
 
@@ -11,27 +12,23 @@
 #include "Core/Workspace.h"
 
 #include "RLib/Constants/Sprite.h"
-#include "RLib/Error.h"
-#include "RLib/Sprite.h"
+#include "RLib/OS/Error.h"
+#include "RLibX/Sprite.h"
 
 #include <string.h>
 #include <swis.h>
 
 MyError vdu_char(CoreWS& ws, uint8_t ch) {
-    uint8_t saved = ws.passthrough;
-    ws.passthrough = (uint8_t)(saved | passthrough_wrch);
+    AutoPassthrough autoPT(ws.m_interceptor, Passthrough_Wrch);
     MyError err = XOS_WriteC((uint32_t)ch);
-    ws.passthrough = saved;
     return err;
 }
 
 MyError vdu_stringN(CoreWS& ws,
                             const uint8_t *data,
                             uint32_t len) {
-    uint8_t saved = ws.passthrough;
-    ws.passthrough = (uint8_t)(saved | passthrough_wrch);
+    AutoPassthrough autoPT(ws.m_interceptor, Passthrough_Wrch);
     MyError err = XOS_WriteN(data, len);
-    ws.passthrough = saved;
     return err;
 }
 
@@ -116,7 +113,7 @@ MyError CallPDumper(CoreWS& ws,
         }
         uint32_t mask = 1u << strip_type;
         if ((pdumper->striptypemask & mask) == 0u) {
-            return XPDumper_LookupError(ErrorBlock_PDumperBadStrip.view().toError(), "PDriverDP");
+            return XPDumper_LookupError(MyError(ErrorBlock_PDumperBadStrip), "PDriverDP");
         }
     }
 #endif
@@ -174,7 +171,7 @@ MyError CallPDumperForJob(JobWS *job_ws,
         }
         uint32_t mask = 1u << strip_type;
         if ((pdumper->striptypemask & mask) == 0u) {
-            return XPDumper_LookupError(ErrorBlock_PDumperBadStrip.view().toError(), "PDriverDP");
+            return XPDumper_LookupError(MyError(ErrorBlock_PDumperBadStrip), "PDriverDP");
         }
     }
 #endif
@@ -238,7 +235,7 @@ MyError redirect_output(JobWS *job_ws, CoreWS& ws)
     Sprite::Selector selector(spriteArea, spriteId->name());
 
     {
-        AutoPassthrough autoPT(ws, Passthrough_Sprite);
+        AutoPassthrough autoPT(ws.m_interceptor, Passthrough_Sprite);
         if ((err = selector.resolve(resolved)) != nullptr)
             return err;
 
@@ -275,7 +272,7 @@ MyError restore_output_state(JobWS *job_ws, CoreWS& ws)
         return nullptr;
 
     {
-        AutoPassthrough autoPT(ws, Passthrough_Sprite);
+        AutoPassthrough autoPT(ws.m_interceptor, Passthrough_Sprite);
         job_ws->output().savedVduState().restore();
     }
 
@@ -433,7 +430,7 @@ static MyError resolveBufferHeader(JobWS* jobWS,
                                             Sprite::Header*& header,
                                             CoreWS& ws)
 {
-    AutoPassthrough autoPT(ws, Passthrough_Sprite);
+    AutoPassthrough autoPT(ws.m_interceptor, Passthrough_Sprite);
     MyError err = buffer.selector(jobWS->output().spriteArea()).resolve(resolved);
     if (err != nullptr)
         return err;
@@ -451,7 +448,7 @@ static MyError flipCurrentBuffer(JobWS* jobWS,
 
     Sprite::Selector selector = myspriteop(jobWS, *jobWS->output().currentBuffer());
 
-    AutoPassthrough autoPT(ws, Passthrough_Sprite);
+    AutoPassthrough autoPT(ws.m_interceptor, Passthrough_Sprite);
     return _swix(OS_SpriteOp,
                  _INR(0, 2),
                  selector.areaValue() | reason,
@@ -522,7 +519,7 @@ static MyError copyPixelRotated90(const Sprite::HeaderView& sourceHeader,
     uint32_t destinationHeight = destinationHeader.height();
 
     if (destinationWidth != sourceHeight || destinationHeight != sourceWidth)
-        return (_kernel_oserror*)ErrorBlock_PrintBadTransform.view().toError();
+        return ErrorBlock_PrintBadTransform;
 
     const uint8_t* sourceBase = sourceHeader.imagePtr();
     uint8_t* destinationBase = destinationHeader.imagePtr();
@@ -555,7 +552,7 @@ static MyError copyPixelRotated90Fast32(const Sprite::HeaderView& sourceHeader,
     uint32_t destinationHeight = destinationHeader.height();
 
     if (destinationWidth != sourceHeight || destinationHeight != sourceWidth)
-        return (_kernel_oserror*)ErrorBlock_PrintBadTransform.view().toError();
+        return ErrorBlock_PrintBadTransform;
 
     const uint32_t* sourceBase = (const uint32_t*)sourceHeader.imagePtr();
     uint32_t* destinationBase = (uint32_t*)destinationHeader.imagePtr();
@@ -585,7 +582,7 @@ static MyError copyPixelRotated270Fast32(const Sprite::HeaderView& sourceHeader,
     uint32_t destinationHeight = destinationHeader.height();
 
     if (destinationWidth != sourceHeight || destinationHeight != sourceWidth)
-        return (_kernel_oserror*)ErrorBlock_PrintBadTransform.view().toError();
+        return ErrorBlock_PrintBadTransform;
 
     const uint32_t* sourceBase = (const uint32_t*)sourceHeader.imagePtr();
     uint32_t* destinationBase = (uint32_t*)destinationHeader.imagePtr();
@@ -615,7 +612,7 @@ static MyError copyPixelRotated90Fast8(const Sprite::HeaderView& sourceHeader,
     uint32_t destinationHeight = destinationHeader.height();
 
     if (destinationWidth != sourceHeight || destinationHeight != sourceWidth)
-        return (_kernel_oserror*)ErrorBlock_PrintBadTransform.view().toError();
+        return ErrorBlock_PrintBadTransform;
     if ((sourceHeight & 3) != 0)
         return copyPixelRotated90(sourceHeader, destinationHeader, 1, 8);
 
@@ -649,7 +646,7 @@ static MyError copyPixelRotated270Fast8(const Sprite::HeaderView& sourceHeader,
     uint32_t destinationHeight = destinationHeader.height();
 
     if (destinationWidth != sourceHeight || destinationHeight != sourceWidth)
-        return (_kernel_oserror*)ErrorBlock_PrintBadTransform.view().toError();
+        return ErrorBlock_PrintBadTransform;
     if ((sourceHeight & 3) != 0)
         return copyPixelRotated90(sourceHeader, destinationHeader, 1, 8);
 
@@ -723,7 +720,7 @@ static MyError copySpriteWithRotateGeneric(JobWS* jobWS,
     uint32_t pixelBits = outputPixelBits(*jobWS);
     uint32_t pixelBytes = pixelBits >> 3;
     if (pixelBytes == 0)
-        return (_kernel_oserror*)ErrorBlock_PrintBadTransform.view().toError();
+        return ErrorBlock_PrintBadTransform;
 
     Sprite::HeaderView sourceHeader(*sourceHeaderPtr);
     Sprite::HeaderView destinationHeader(*destinationHeaderPtr);
@@ -770,7 +767,7 @@ static MyError copySpriteWithRotateFast(JobWS* jobWS,
         return copyPixelRotated270Fast32(sourceHeader, destinationHeader);
 
     default:
-        return (_kernel_oserror*)ErrorBlock_PrintBadTransform.view().toError();
+        return ErrorBlock_PrintBadTransform;
     }
 }
 

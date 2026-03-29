@@ -1,7 +1,7 @@
 #ifndef PDRIVERDP_CONSTANTS_H
 #define PDRIVERDP_CONSTANTS_H
 
-#include "RLib/List.h"
+#include "RLibX/Utils/List.h"
 
 /* PDriverDP.Constants -> C */
 
@@ -14,9 +14,6 @@
 
 /* PDumper record layout (mirrors PDriverDP/Constants.s). */
 class PDumperRecord {
-    template <typename T>
-    friend class List;
-
 public:
     PDumperRecord* next() const { return m_next; }
 
@@ -27,10 +24,10 @@ public:
     uint32_t branches;
     uint32_t striptypemask;
 
-private:
+public: // FIXME: Norcroft bug - can't friend namespaces
     PDumperRecord* m_next;
 };
 
-typedef List<PDumperRecord> PDumperRecordList;
+typedef riscos::Utils::List<PDumperRecord> PDumperRecordList;
 
 #endif

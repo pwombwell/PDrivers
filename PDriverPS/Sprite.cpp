@@ -1203,7 +1203,7 @@ static MyError sprite_putchunk(const Sprite::Selector& sprite,
         goto sprite_putchunk_restore;
 #endif
 
-    if ((action & Sprite::PlotAction_Mask) != OS::GCOLAction_Source) {
+    if ((action & Sprite::PlotAction_Mask) != OS::GCOLAction_src) {
         // no need to restore to this as we restore to the previous one.
         Sprite::VDUContext tmpContext;
 
@@ -1921,7 +1921,7 @@ MyError sprite_put(const Sprite::Selector& sprite,
 
     jobWS.document().clearSourceClip();
 
-    AutoPassthrough autoPT(ws, Passthrough_Sprite);
+    AutoPassthrough autoPT(ws.m_interceptor, Passthrough_Sprite);
 
 #if PSCoordSpeedUps
     err = ensure_OScoords(jobWS, psWS);
@@ -1955,7 +1955,7 @@ MyError sprite_put(const Sprite::Selector& sprite,
     if (!spriteInfo.hasMask())
         useMask = false;
 
-    if ((gcolAction & Sprite::PlotAction_GCOLMask) != OS::GCOLAction_Source) {
+    if ((gcolAction & Sprite::PlotAction_GCOLMask) != OS::GCOLAction_src) {
         err = output_grestore(jobWS, psWS);
         goto sprite_put_cleanup;
     }
@@ -2058,7 +2058,7 @@ MyError sprite_mask(const Sprite::Selector& sprite,
 
     jobWS.document().clearSourceClip();
 
-    AutoPassthrough autoPT(ws, Passthrough_Sprite);
+    AutoPassthrough autoPT(ws.m_interceptor, Passthrough_Sprite);
 
 #if PSCoordSpeedUps
     err = ensure_OScoords(jobWS, psWS);

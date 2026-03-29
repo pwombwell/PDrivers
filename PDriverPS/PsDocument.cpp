@@ -12,7 +12,8 @@ PsFontCatalog::PsFontCatalog()
 
 MyError PsFontCatalog::freeDynamicStorage()
 {
-    return m_declaredFonts.empty();
+    m_declaredFonts.empty();
+    return nullptr;
 }
 
 void PsFontCatalog::clearMappings()
@@ -50,12 +51,17 @@ UserRectangle* PsDocument::takeCurrentRect()
 
 void PsDocument::resetBoundingBox()
 {
-    m_boundingBox.empty();
+    m_boundingBox.setEmpty();
 }
 
 void PsDocument::includeBoundingBox(int32_t left, int32_t bottom, int32_t right, int32_t top)
 {
-    m_boundingBox.include(left, bottom, right, top);
+    IntRect rect;
+    rect.set(left, bottom, right, top);
+    if (m_boundingBox.isEmpty())
+        m_boundingBox = rect;
+    else
+        m_boundingBox.unionWith(rect);
 }
 
 void PsDocument::boundingBoxOrEmpty(int32_t& left, int32_t& bottom, int32_t& right, int32_t& top) const

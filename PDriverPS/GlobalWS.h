@@ -7,7 +7,7 @@
 #include "Common/Ascii85.h"
 #include "Core/Workspace.h"
 
-#include "RLib/Sprite.h"
+#include "RLibX/Sprite.h"
 
 /* PDriverPS.GlobalWS -> C */
 

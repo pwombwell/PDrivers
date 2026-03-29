@@ -52,10 +52,10 @@ static void pagebox_mergepointintopagebbox(int32_t x,
     int32_t cy_lo = 0, cy_hi = 0;
     int32_t dy_lo = 0, dy_hi = 0;
 
-    arith_dpmult(rect->recttransform[0], x, &ax_lo, &ax_hi);
-    arith_dpmult(rect->recttransform[1], x, &bx_lo, &bx_hi);
-    arith_dpmult(rect->recttransform[2], y, &cy_lo, &cy_hi);
-    arith_dpmult(rect->recttransform[3], y, &dy_lo, &dy_hi);
+    arith_dpmult(rect->recttransform[0].raw(), x, &ax_lo, &ax_hi);
+    arith_dpmult(rect->recttransform[1].raw(), x, &bx_lo, &bx_hi);
+    arith_dpmult(rect->recttransform[2].raw(), y, &cy_lo, &cy_hi);
+    arith_dpmult(rect->recttransform[3].raw(), y, &dy_lo, &dy_hi);
 
     int64_t axcy = ((int64_t)ax_hi << 32) | (uint32_t)ax_lo;
     axcy += ((int64_t)cy_hi << 32) | (uint32_t)cy_lo;
@@ -66,8 +66,8 @@ static void pagebox_mergepointintopagebbox(int32_t x,
     int64_t scaled_x = axcy * 25;
     int64_t scaled_y = bxdy * 25;
 
-    scaled_x += ((int64_t)rect->rectbottomleft[0] << 12);
-    scaled_y += ((int64_t)rect->rectbottomleft[1] << 12);
+    scaled_x += ((int64_t)rect->rectbottomleft.x.raw() << 12);
+    scaled_y += ((int64_t)rect->rectbottomleft.y.raw() << 12);
 
     const uint32_t divisor = 1000u << 12;
     int32_t xq = 0;
@@ -206,11 +206,11 @@ MyError pagebox_setup(int32_t copies,
     const UserRectangle *rect = core_job_ws->rectlist.head();
     while (rect != nullptr) {
         pagebox_mergepointintopagebbox(0, 0, rect, &left, &bottom, &right, &top);
-        pagebox_mergepointintopagebbox(rect->rectbox[0], 0, rect,
+        pagebox_mergepointintopagebbox(rect->rectbox.x.raw(), 0, rect,
                                        &left, &bottom, &right, &top);
-        pagebox_mergepointintopagebbox(rect->rectbox[0], rect->rectbox[1], rect,
+        pagebox_mergepointintopagebbox(rect->rectbox.x.raw(), rect->rectbox.y.raw(), rect,
                                        &left, &bottom, &right, &top);
-        pagebox_mergepointintopagebbox(0, rect->rectbox[1], rect,
+        pagebox_mergepointintopagebbox(0, rect->rectbox.y.raw(), rect,
                                        &left, &bottom, &right, &top);
         rect = rect->next();
     }
@@ -283,10 +283,10 @@ MyError pagebox_setup(int32_t copies,
         return err;
     }
 
-    int32_t leftX = core_job_ws->pageSize.leftX;
-    int32_t bottomY = core_job_ws->pageSize.bottomY;
-    int32_t rightX = core_job_ws->pageSize.rightX;
-    int32_t topY = core_job_ws->pageSize.topY;
+    int32_t leftX = core_job_ws->pageSize.leftX.raw();
+    int32_t bottomY = core_job_ws->pageSize.bottomY.raw();
+    int32_t rightX = core_job_ws->pageSize.rightX.raw();
+    int32_t topY = core_job_ws->pageSize.topY.raw();
 
     err = output_numberspace(leftX, psWS);
     if (err) {
@@ -391,10 +391,10 @@ MyError pagebox_nextbox(int32_t copies_in,
 
     core_job_ws->usersbg = rect->rectanglebg;
 
-    core_job_ws->usersbottomleft[0] = rect->rectbottomleft[0];
-    core_job_ws->usersbottomleft[1] = rect->rectbottomleft[1];
+    core_job_ws->usersbottomleft.x = rect->rectbottomleft.x;
+    core_job_ws->usersbottomleft.y = rect->rectbottomleft.y;
 
-    err = output_numberspace(rect->rectbottomleft[0], psWS);
+    err = output_numberspace(rect->rectbottomleft.x.raw(), psWS);
     if (err) {
         return err;
     }
@@ -402,7 +402,7 @@ MyError pagebox_nextbox(int32_t copies_in,
     if (err) {
         return err;
     }
-    err = output_numberspace(rect->rectbottomleft[1], psWS);
+    err = output_numberspace(rect->rectbottomleft.y.raw(), psWS);
     if (err) {
         return err;
     }
@@ -416,11 +416,11 @@ MyError pagebox_nextbox(int32_t copies_in,
     core_job_ws->userstransform[2] = rect->recttransform[2];
     core_job_ws->userstransform[3] = rect->recttransform[3];
 
-    err = output_coordpair(rect->recttransform[0], rect->recttransform[1], psWS);
+    err = output_coordpair(rect->recttransform[0].raw(), rect->recttransform[1].raw(), psWS);
     if (err) {
         return err;
     }
-    err = output_coordpair(rect->recttransform[2], rect->recttransform[3], psWS);
+    err = output_coordpair(rect->recttransform[2].raw(), rect->recttransform[3].raw(), psWS);
     if (err) {
         return err;
     }
@@ -433,12 +433,12 @@ MyError pagebox_nextbox(int32_t copies_in,
     ps_job_ws->coordsystem = 0;
 #endif
 
-    core_job_ws->usersoffset[0] = rect->rectoffset[0];
-    core_job_ws->usersoffset[1] = rect->rectoffset[1];
-    core_job_ws->usersbox[0] = rect->rectbox[0];
-    core_job_ws->usersbox[1] = rect->rectbox[1];
+    core_job_ws->usersoffset.x = rect->rectoffset.x;
+    core_job_ws->usersoffset.y = rect->rectoffset.y;
+    core_job_ws->usersbox.x = rect->rectbox.x;
+    core_job_ws->usersbox.y = rect->rectbox.y;
 
-    err = output_coordpair(rect->rectbox[0], rect->rectbox[1], psWS);
+    err = output_coordpair(rect->rectbox.x.raw(), rect->rectbox.y.raw(), psWS);
     if (err) {
         return err;
     }
@@ -462,10 +462,10 @@ MyError pagebox_nextbox(int32_t copies_in,
         *bottom_out = 0;
     }
     if (right_out) {
-        *right_out = rect->rectbox[0];
+        *right_out = rect->rectbox.x.raw();
     }
     if (top_out) {
-        *top_out = rect->rectbox[1];
+        *top_out = rect->rectbox.y.raw();
     }
 
     return nullptr;
@@ -737,7 +737,7 @@ MyError pagebox_insertfile(const char *filename,
             goto close_and_error;
         }
         if (escaped) {
-            err = ErrorBlock_Escape;
+            err = MyError(ErrorBlock_Escape);
             goto close_and_error;
         }
 

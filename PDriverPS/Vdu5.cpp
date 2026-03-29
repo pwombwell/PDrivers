@@ -95,7 +95,7 @@ static MyError vdu5_emptybuffer(uint32_t count,
     }
 #endif
 
-    uint8_t *buf = (uint8_t *)core_job_ws->errorbuffer.textbuffer;
+    uint8_t *buf = (uint8_t *)core_job_ws->textbuffer;
     uint8_t *base = vducharsdefined_base(ps_job_ws);
 
     for (uint32_t i = 0; i < count; ++i) {
@@ -152,7 +152,7 @@ MyError vdu5_char(uint8_t ch,
         ps_job_ws->startofvdu5str[1] = y;
     }
 
-    uint8_t *buf = (uint8_t *)core_job_ws->errorbuffer.textbuffer;
+    uint8_t *buf = (uint8_t *)core_job_ws->textbuffer;
     buf[pos] = ch;
     pos++;
     core_job_ws->wrch().setTextBufferPos((uint8_t)pos);

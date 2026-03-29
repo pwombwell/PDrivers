@@ -48,9 +48,6 @@ MyError OS_CallPaletteV(uint32_t logical, uint32_t type,
                                  uint32_t &firstFlash, uint32_t &secondFlash,
                                  bool &complete);
 
-MyError changeEscapeHandler(EnvironmentHandler &previous);
-MyError restoreEscapeHandler(EnvironmentHandler previous);
-
 /* SWI wrapper declarations. Implementations can map to kernel_swi or a library. */
 MyError XOS_ReadVarVal(const char *name, char *buffer,
                                int32_t *len, uint32_t flags);

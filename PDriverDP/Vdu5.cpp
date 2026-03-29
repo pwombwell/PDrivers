@@ -4,6 +4,7 @@
 #include "Private.h"
 
 #include "Core/Constants.h"
+#include "Core/Intercept.h"
 #include "Core/Job.h"
 #include "Core/Workspace.h"
 
@@ -15,17 +16,15 @@ MyError vdu5_char(uint8_t ch,
                            CoreWS& ws)
 {
     CoreJobWS *core_job_ws = ws.currentws;
-    if (core_job_ws->disabled & disabled_nullclip) {
+    if (core_job_ws->disabled & Disabled_NullClip) {
         return nullptr;
     }
 
     JobWS *job_ws = (JobWS *)ws.currentws;
-    uint8_t saved = ws.passthrough;
-    ws.passthrough = (uint8_t)(saved | passthrough_spr);
+    AutoPassthrough autoPT(ws.m_interceptor, Passthrough_Sprite);
 
     MyError err = vdu_counted_string(ws, set_text_width_string);
     if (err) {
-        ws.passthrough = saved;
         return err;
     }
 
@@ -33,7 +32,6 @@ MyError vdu5_char(uint8_t ch,
     size_x >>= bufferpix_l2size;
     err = vdu_pair(ws, (uint32_t)size_x);
     if (err) {
-        ws.passthrough = saved;
         return err;
     }
 
@@ -41,13 +39,11 @@ MyError vdu5_char(uint8_t ch,
     size_y >>= bufferpix_l2size;
     err = vdu_pair(ws, (uint32_t)size_y);
     if (err) {
-        ws.passthrough = saved;
         return err;
     }
 
     err = vdu_pair(ws, 0);
     if (err) {
-        ws.passthrough = saved;
         return err;
     }
 
@@ -62,22 +58,18 @@ MyError vdu5_char(uint8_t ch,
 
     err = vdu_pair(ws, 25 + (4 << 8));
     if (err) {
-        ws.passthrough = saved;
         return err;
     }
     err = vdu_pair(ws, (uint32_t)x_pos);
     if (err) {
-        ws.passthrough = saved;
         return err;
     }
     err = vdu_pair(ws, (uint32_t)y_pos);
     if (err) {
-        ws.passthrough = saved;
         return err;
     }
 
     err = vdu_char(ws, ch);
-    ws.passthrough = saved;
     return err;
 }
 
@@ -90,10 +82,8 @@ MyError vdu5_delete(int32_t x,
         return err;
     }
 
-    uint8_t saved = ws.passthrough;
-    ws.passthrough = (uint8_t)(saved | passthrough_spr);
+    AutoPassthrough autoPT(ws.m_interceptor, Passthrough_Sprite);
     err = vdu_char(ws, 127);
-    ws.passthrough = saved;
     return err;
 }
 

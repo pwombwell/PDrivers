@@ -1,3 +1,4 @@
+#include "kernel.h"
 #include "Core/PDriver.h"
 
 #include "Colour.h"
@@ -77,13 +78,13 @@ static MyError fontSetColours(CoreWS& ws)
     if (jobWS.config().use1bpp() != 0u)
 #endif
     {
-        AutoPassthrough autoPassthrough(ws, Passthrough_ColTrans);
+        AutoPassthrough autoPassthrough(ws.m_interceptor, Passthrough_ColTrans);
         return _swix(Font_SetFontColours, _INR(0,3),
                      0u, jobWS.m_fontBG, jobWS.m_fontFG, 0u);
     }
 #endif
 
-    AutoPassthrough autoPassthrough(ws, Passthrough_ColTrans);
+    AutoPassthrough autoPassthrough(ws.m_interceptor, Passthrough_ColTrans);
     return _swix(Font_SetPalette, _INR(1,6),
                  0u, 0u, 0u, jobWS.m_fontBG, jobWS.m_fontFG, 0u);
 }
@@ -227,9 +228,9 @@ MyError font_stringstart(uint32_t* maxCharsMinus1,
                                   CoreWS& ws)
 {
     JobWS& jobWS = currentJobWS(ws);
-    uint8_t savedPassthrough = ws.passthrough;
-    jobWS.m_stashedPassthrough = savedPassthrough;
-    ws.passthrough = (uint8_t)(savedPassthrough | Passthrough_Wrch | Passthrough_Draw);
+    Passthrough savedPassthrough = ws.m_interceptor.getPassthrough();
+    jobWS.m_stashedPassthrough = (uint8_t)savedPassthrough;
+    ws.m_interceptor.setPassthrough(Passthrough(savedPassthrough | Passthrough_Wrch | Passthrough_Draw));
 
     uint32_t widthFlags = ws.fontPaint().m_initialFlags &
                           (FontPaintFlag_16bit | FontPaintFlag_32bit);
@@ -265,7 +266,7 @@ MyError font_paintchunk(const uint8_t* chunk,
 {
     (void)pass;
 
-    if ((ws.currentws->disabled & disabled_nullclip) != 0u)
+    if ((ws.currentws->disabled & Disabled_NullClip) != 0u)
         return nullptr;
 
     JobWS& jobWS = currentJobWS(ws);
@@ -395,7 +396,7 @@ MyError font_passend(uint32_t pass, CoreWS& ws)
 MyError font_stringend(CoreWS& ws)
 {
     JobWS& jobWS = currentJobWS(ws);
-    ws.passthrough = jobWS.m_stashedPassthrough;
+    ws.m_interceptor.setPassthrough((Passthrough)jobWS.m_stashedPassthrough);
     return nullptr;
 }
 

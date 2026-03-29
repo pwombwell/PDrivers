@@ -84,7 +84,6 @@ public:
     uint8_t jobbaseclip;
     uint8_t joblevel2;
     uint8_t sendprologue;
-    uint8_t _pad_flags[1];
 
     /* Source clipping offsets. */
     int32_t sourceclip_x;

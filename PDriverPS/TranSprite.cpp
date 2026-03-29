@@ -152,7 +152,7 @@ static MyError transsprite_plot(uint32_t reason,
     ColourTransBlock32K colourTrans32K;
 #endif
 
-    AutoPassthrough autoPT(ws, Passthrough_Sprite);
+    AutoPassthrough autoPT(ws.m_interceptor, Passthrough_Sprite);
 
     Sprite::Info spriteInfo;
     if ((err = spriteInfo.get(sprite)) != nullptr)
@@ -224,7 +224,7 @@ static MyError transsprite_plot(uint32_t reason,
             if (!spriteInfo.hasMask())
                 useMask = false;
             
-            if ((gcolAction & Sprite::PlotAction_GCOLMask) != OS::GCOLAction_Source) {
+            if ((gcolAction & Sprite::PlotAction_GCOLMask) != OS::GCOLAction_src) {
                 err = output_grestore(*ps_job_ws, psWS);
                 gsave_active = false;
                 goto transsprite_cleanup;
@@ -312,7 +312,7 @@ static MyError transsprite_plot(uint32_t reason,
         if (!spriteInfo.hasMask())
             useMask = false;
 
-    if ((gcolAction & Sprite::PlotAction_GCOLMask) != OS::GCOLAction_Source) {
+    if ((gcolAction & Sprite::PlotAction_GCOLMask) != OS::GCOLAction_src) {
             err = output_grestore(*ps_job_ws, psWS);
             gsave_active = false;
             goto transsprite_cleanup;

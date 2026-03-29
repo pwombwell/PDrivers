@@ -1,3 +1,4 @@
+#include "kernel.h"
 #include "Core/PDriver.h"
 
 #include "Colour.h"
@@ -10,7 +11,7 @@
 #include "Core/OS.h"
 #include "Core/Workspace.h"
 
-#include "RLib/Error.h"
+#include "RLib/OS/Error.h"
 
 #include "swis.h"
 
@@ -218,7 +219,7 @@ MyError jpeg_plotscaled(const uint8_t* jpeg,
         return nullptr;
     }
 
-    if ((ws.currentws->disabled & disabled_nullclip) != 0u)
+    if ((ws.currentws->disabled & Disabled_NullClip) != 0u)
         return nullptr;
 
     ws.jpeg_ctransflag = jpegNeedsColourTrans(jobWS);
@@ -270,7 +271,7 @@ MyError jpeg_plottransformed(const uint8_t* jpeg,
         return nullptr;
     }
 
-    if ((ws.currentws->disabled & disabled_nullclip) != 0u)
+    if ((ws.currentws->disabled & Disabled_NullClip) != 0u)
         return nullptr;
 
     ws.jpeg_ctransflag = jpegNeedsColourTrans(jobWS);

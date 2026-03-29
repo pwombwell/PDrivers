@@ -4,6 +4,7 @@
 #include "Private.h"
 
 #include "Core/Constants.h"
+#include "Core/Intercept.h"
 #include "Core/Job.h"
 #include "Core/OS.h"
 #include "Core/Workspace.h"
@@ -42,13 +43,13 @@ static const Draw::Matrix *prepare_draw_matrix(CoreJobWS *core_job_ws,
         : identity_matrix;
 
     int32_t tx = m[4];
-    tx -= (core_job_ws->usersoffset[0] << 8);
+    tx -= (core_job_ws->usersoffset.x.raw() << 8);
     tx = XScale(job_ws, tx);
     tx -= (int32_t)job_ws->output().currentXOffset();
     draw_matrix[4] = tx;
 
     int32_t ty = m[5];
-    ty -= (core_job_ws->usersoffset[1] << 8);
+    ty -= (core_job_ws->usersoffset.y.raw() << 8);
     ty = YScale(job_ws, ty);
     ty -= (int32_t)job_ws->output().currentYOffset();
     draw_matrix[5] = ty;
@@ -68,7 +69,7 @@ static MyError draw_fill(const uint8_t *path,
                                  CoreWS& ws)
 {
     CoreJobWS *core_job_ws = ws.currentws;
-    if (core_job_ws->disabled & disabled_nullclip) {
+    if (core_job_ws->disabled & Disabled_NullClip) {
         return nullptr;
     }
 
@@ -76,10 +77,8 @@ static MyError draw_fill(const uint8_t *path,
     int32_t flat = compute_flatness(job_ws, flatness);
     const Draw::Matrix *draw_matrix = prepare_draw_matrix(core_job_ws, job_ws, matrix);
 
-    uint8_t saved = ws.passthrough;
-    ws.passthrough = (uint8_t)(saved | Passthrough_Draw);
+    AutoPassthrough autoPT(ws.m_interceptor, Passthrough_Draw);
     MyError err = XDraw_Fill(path, flags, draw_matrix, flat);
-    ws.passthrough = saved;
     return err;
 }
 
@@ -93,7 +92,7 @@ static MyError draw_stroke_internal(const uint8_t *path,
                                             CoreWS& ws)
 {
     CoreJobWS *core_job_ws = ws.currentws;
-    if (core_job_ws->disabled & disabled_nullclip) {
+    if (core_job_ws->disabled & Disabled_NullClip) {
         return nullptr;
     }
 
@@ -101,11 +100,9 @@ static MyError draw_stroke_internal(const uint8_t *path,
     int32_t flat = compute_flatness(job_ws, flatness);
     const Draw::Matrix *draw_matrix = prepare_draw_matrix(core_job_ws, job_ws, matrix);
 
-    uint8_t saved = ws.passthrough;
-    ws.passthrough = (uint8_t)(saved | Passthrough_Draw);
+    AutoPassthrough autoPT(ws.m_interceptor, Passthrough_Draw);
     MyError err = XDraw_Stroke(path, flags, draw_matrix, flat,
                                        thickness, cap_join, dash);
-    ws.passthrough = saved;
     return err;
 }
 
