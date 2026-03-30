@@ -16,6 +16,10 @@ static MyError xreadDefn(FontHandle handle,
                         int32_t* yOut);
 static MyError xreadDefnSize(FontHandle handle, uint32_t flags, uint32_t& sizeOut);
 static MyError xconverttopoints(int32_t* xInOut, int32_t* yInOut);
+
+static MyError convertToPoints(OS::Point x, OS::Point y,
+                               OS::Millipoint& x, OS::Millipoint& y);
+
 static MyError xscanString(FontHandle handle,
                             const uint8_t* str,
                             uint32_t flags,

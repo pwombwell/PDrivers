@@ -5,7 +5,6 @@
 
 #include "Constants.h"
 #include "Device.h"
-#include "Error.h"
 #include "Intercept.h"
 #include "Job.h"
 #include "MsgCode.h"

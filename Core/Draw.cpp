@@ -3,7 +3,6 @@
 
 #include "Colour.h"
 #include "Constants.h"
-#include "Error.h"
 #include "Device.h"
 #include "Job.h"
 #include "MsgCode.h"

@@ -26,7 +26,7 @@ enum FontPaintControlCode {
 struct FontPaintCoords
 {
     FontPaintAdjustments m_adjustments;
-    Geometry::IntRect    m_ruboutBox;
+    FontPaintRect        m_ruboutBox;
 };
 
 #endif

@@ -7,7 +7,6 @@
 #include "Private.h"
 
 #include "Core/Constants.h"
-#include "Core/Error.h"
 #include "Core/Intercept.h"
 #include "Core/Job.h"
 #include "Core/MsgCode.h"
@@ -254,13 +253,13 @@ MyError managejob_suspend(CoreJobWS *coreJobWS,
 
     MyError err = restore_printer_ignore(jobWS);
     if (err) {
-        (void)makepersistenterror(ws, err);
+        (void)coreJobWS->makePersistentError(err, ws);
         return err;
     }
 
     err = restore_output_state(&jobWS, ws);
     if (err) {
-        (void)makepersistenterror(ws, err);
+        (void)coreJobWS->makePersistentError(err, ws);
         return err;
     }
 
@@ -280,14 +279,14 @@ MyError managejob_resume(CoreJobWS *coreJobWS,
     if (jobWS.output().hasSpriteAreaSelection()) {
         MyError err = redirect_output(&jobWS, ws);
         if (err) {
-            (void)makepersistenterror(ws, err);
+            (void)coreJobWS->makePersistentError(err, ws);
             return nullptr;
         }
     }
 
     MyError err = set_printer_ignore(jobWS);
     if (err) {
-        (void)makepersistenterror(ws, err);
+        (void)coreJobWS->makePersistentError(err, ws);
     }
     return nullptr;
 }

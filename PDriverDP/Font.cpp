@@ -258,8 +258,7 @@ MyError font_passstart(uint32_t pass, CoreWS& ws)
 }
 
 MyError font_paintchunk(const uint8_t* chunk,
-                                 int32_t x,
-                                 int32_t y,
+                                 const Point<OS::Millipoint>& position,
                                  uint32_t length,
                                  uint32_t pass,
                                  CoreWS& ws)
@@ -269,6 +268,8 @@ MyError font_paintchunk(const uint8_t* chunk,
     if ((ws.currentws->disabled & Disabled_NullClip) != 0u)
         return nullptr;
 
+    int32_t x = position.x.raw();
+    int32_t y = position.y.raw();
     JobWS& jobWS = currentJobWS(ws);
     FontPaintState& fontPaint = ws.fontPaint();
     MyError err = fontSetScaleFactor(jobWS);
@@ -325,8 +326,8 @@ MyError font_paintchunk(const uint8_t* chunk,
     uint8_t* buffer = jobWS.plot().fontChunkBuffer();
 
     copyWidthValue(buffer, widthFlags, 25, false);
-    copyWidthValue(buffer, widthFlags, fontPaint.m_underlinePosition, true);
-    copyWidthValue(buffer, widthFlags, fontPaint.m_underlineThickness, false);
+    copyWidthValue(buffer, widthFlags, fontPaint.m_underlinePosition.raw(), true);
+    copyWidthValue(buffer, widthFlags, fontPaint.m_underlineThickness.raw(), false);
 
     memcpy(buffer, chunk, length);
     buffer += length;
@@ -359,14 +360,15 @@ MyError font_paintchunk(const uint8_t* chunk,
     }
 
     DpFontPaintBlock* paintBlock = (DpFontPaintBlock*)(void *)jobWS.fontCoordBlockWords();
-    paintBlock->spaceAddX = fontPaint.m_adjustments.m_spaceAddX;
-    paintBlock->spaceAddY = fontPaint.m_adjustments.m_spaceAddY;
-    paintBlock->charAddX = fontPaint.m_adjustments.m_charAddX;
-    paintBlock->charAddY = fontPaint.m_adjustments.m_charAddY;
-    paintBlock->ruboutX0 = fontPaint.m_ruboutStart - originX;
-    paintBlock->ruboutY0 = fontPaint.m_ruboutBox.y0 - originY;
-    paintBlock->ruboutX1 = fontPaint.m_ruboutEnd - originX;
-    paintBlock->ruboutY1 = fontPaint.m_ruboutBox.y1 - originY;
+    paintBlock->spaceAddX = fontPaint.m_adjustments.m_spaceAddX.raw();
+    paintBlock->spaceAddY = fontPaint.m_adjustments.m_spaceAddY.raw();
+    paintBlock->charAddX = fontPaint.m_adjustments.m_charAddX.raw();
+    paintBlock->charAddY = fontPaint.m_adjustments.m_charAddY.raw();
+    
+    paintBlock->ruboutX0 = fontPaint.m_ruboutStart.raw() - originX;
+    paintBlock->ruboutY0 = fontPaint.m_ruboutBox.y0.raw() - originY;
+    paintBlock->ruboutX1 = fontPaint.m_ruboutEnd.raw() - originX;
+    paintBlock->ruboutY1 = fontPaint.m_ruboutBox.y1.raw() - originY;
 
     uint32_t flags = fontPaint.m_flags | FontPaintFlag_CoordsBlk;
     flags &= ~(FontPaintFlag_Justify | FontPaintFlag_Mpoint);

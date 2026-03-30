@@ -3,10 +3,11 @@
 
 #include <string.h>
 
+#include "Common/DeviceTyped.h"
+
 #include "Colour.h"
 #include "Constants.h"
 #include "Device.h"
-#include "Error.h"
 #include "Job.h"
 #include "MsgCode.h"
 #include "OS.h"
@@ -23,10 +24,10 @@ extern const uint32_t WrchV;
 /* Helpers from other core modules. */
 extern void broadcast_vdu5_changed(CoreWS& ws, uint32_t code);
 
-typedef MyError (*PlotFn)(int32_t x2, int32_t y2,
-                                  int32_t x1, int32_t y1,
-                                  int32_t x0, int32_t y0,
-                                  CoreWS& ws);
+typedef MyError (*PlotFn)(const Point<OS::Unit>& p2,
+                          const Point<OS::Unit>& p1,
+                          const Point<OS::Unit>& p0,
+                          CoreWS& ws);
 
 typedef struct PlotDispatch {
     PlotFn fn;
@@ -232,7 +233,7 @@ MyError InterceptWrch::deleteChar()
     p += m_job.origin;
     p -= m_job.usersoffset;
 
-    return vdu5_delete(p.x.raw(), p.y.raw(), m_ws);
+    return vdu5_delete(p, m_ws);
 }
 
 VectorReturn InterceptWrch::passControlSeq(uint8_t initial)
@@ -450,17 +451,14 @@ MyError InterceptWrch::setClipBox()
 }
 
 #if DoFontSpriteVdu
-static MyError wrch_plot_fontcall_dispatch(int32_t x2, int32_t y2,
-                                                   int32_t x1, int32_t y1,
-                                                   int32_t x0, int32_t y0,
+static MyError wrch_plot_fontcall_dispatch(const Point<OS::Unit>& p2,
+                                                   const Point<OS::Unit>& p1,
+                                                   const Point<OS::Unit>& p0,
                                                    CoreWS& ws)
 {
-    (void)x2;
-    (void)y2;
-    (void)x1;
-    (void)y1;
-    (void)x0;
-    (void)y0;
+    (void)p2;
+    (void)p1;
+    (void)p0;
     CoreJobWS *core_job_ws = ws.currentws;
     uint8_t *queue_end = wrch_queue_end(core_job_ws);
     uint8_t plot_type = queue_end[-5];
@@ -469,17 +467,14 @@ static MyError wrch_plot_fontcall_dispatch(int32_t x2, int32_t y2,
     return nullptr;
 }
 
-static MyError wrch_plot_spritecall_dispatch(int32_t x2, int32_t y2,
-                                                     int32_t x1, int32_t y1,
-                                                     int32_t x0, int32_t y0,
+static MyError wrch_plot_spritecall_dispatch(const Point<OS::Unit>& p2,
+                                                     const Point<OS::Unit>& p1,
+                                                     const Point<OS::Unit>& p0,
                                                      CoreWS& ws)
 {
-    (void)x2;
-    (void)y2;
-    (void)x1;
-    (void)y1;
-    (void)x0;
-    (void)y0;
+    (void)p2;
+    (void)p1;
+    (void)p0;
     CoreJobWS *core_job_ws = ws.currentws;
     uint8_t *queue_end = wrch_queue_end(core_job_ws);
     uint8_t plot_type = queue_end[-5];
@@ -628,9 +623,7 @@ MyError InterceptWrch::plot()
     if (err)
         return err;
 
-    err = dispatch.fn(p2.x.raw(), p2.y.raw(), 
-                      p1.x.raw(), p1.y.raw(),
-                      p0.x.raw(), p0.y.raw(), m_ws);
+    err = dispatch.fn(p2, p1, p0, m_ws);
     if (err)
         return err;
 
@@ -882,7 +875,7 @@ VectorReturn InterceptWrch::intercept()
     pos += m_job.origin;
     pos -= m_job.usersoffset;
 
-    ret = vdu5_char(c, pos.x.raw(), pos.y.raw(), m_ws);
+    ret = vdu5_char(c, pos, m_ws);
     if (ret.isError())
         return finish(ret);
 

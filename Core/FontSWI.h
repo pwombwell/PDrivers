@@ -1,0 +1,63 @@
+#ifndef CORE_FONTSWI_H
+#define CORE_FONTSWI_H
+
+#include "FontPaint.h"
+#include "Intercept.h"
+
+class CoreJobWS;
+class CoreWS;
+class FontPaintStream;
+
+class InterceptFontSWI : public InterceptorBase {
+public:
+    static MyError intercept(Regs& regs, CoreWS& ws);
+
+private:
+    InterceptFontSWI(Regs& regs, CoreWS& ws, CoreJobWS& job)
+        : m_regs(regs), m_ws(ws), m_job(job)
+    { }
+
+    MyError paint();
+    MyError paint(FontHandle font,
+                  const uint8_t* string,
+                  FontPaintFlag flags,
+                  FontPaintPoint position,
+                  const FontPaintCoords* coordBlock,
+                  const int32_t* matrix,
+                  uint32_t length);
+    MyError setFontColours(int32_t bg,
+                           int32_t fg,
+                           int32_t offset);
+    MyError setPaletteSWI(int32_t bgIndex,
+                          int32_t fgIndex,
+                          int32_t offset,
+                          uint32_t bgRgb,
+                          uint32_t fgRgb);
+
+    static MyError loseFont(FontHandle font, CoreWS& ws);
+
+    MyError setColours(int32_t bg,
+                       int32_t fg,
+                       int32_t offset);
+    MyError setPalette(int32_t bgIndex,
+                       int32_t fgIndex,
+                       int32_t offset,
+                       uint32_t bgRgb,
+                       uint32_t fgRgb);
+    MyError paintNextPosition(const uint8_t* chunk,
+                              uint32_t length);
+    MyError paintPrintable(FontPaintStream& stream,
+                           bool isUtf8,
+                           uint32_t pass);
+    MyError paintNoCoordsBlock(FontPaintFlag flags,
+                               OS::Millipoint x);
+    MyError finish(MyError err);
+    MyError finishPaint(MyError err);
+
+private:
+    Regs&       m_regs;
+    CoreWS&     m_ws;
+    CoreJobWS&  m_job;
+};
+
+#endif

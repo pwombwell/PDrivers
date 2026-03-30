@@ -7,7 +7,6 @@
 #include "Colour.h"
 #include "Device.h"
 #include "Draw.h"
-#include "Error.h"
 #include "Job.h"
 #include "MsgCode.h"
 #include "Sprite.h"

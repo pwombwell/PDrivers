@@ -8,6 +8,7 @@
 #include "Intercept.h"
 
 class CoreWS;
+class CoreJobWS;
 
 class InterceptSprite : public InterceptorBase
 {
@@ -16,8 +17,8 @@ public:
     static int monitor(_kernel_swi_regs* regs, CoreWS& ws);
 
 private:
-    InterceptSprite(CoreWS& ws)
-        : m_ws(ws)
+    InterceptSprite(CoreWS& ws, CoreJobWS& job)
+        : m_ws(ws), m_job(job)
     { }
 
     int badOperation();
@@ -42,6 +43,7 @@ private:
 
 private:
     CoreWS& m_ws;
+    CoreJobWS& m_job;
 };
 
 #endif

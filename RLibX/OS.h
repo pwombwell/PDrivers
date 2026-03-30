@@ -39,6 +39,13 @@ struct Unit {
     Unit operator-(const Unit& rhs) const { return Unit(value - rhs.value); }
     Unit operator-() const { return Unit(-value); }
 
+    bool operator==(const Unit& rhs) const { return value == rhs.value; }
+    bool operator!=(const Unit& rhs) const { return value != rhs.value; }
+    bool operator< (const Unit& rhs) const { return value < rhs.value; }
+    bool operator<=(const Unit& rhs) const { return value <= rhs.value; }
+    bool operator> (const Unit& rhs) const { return value > rhs.value; }
+    bool operator>=(const Unit& rhs) const { return value >= rhs.value; }
+
     int32_t value;
 };
 
@@ -59,6 +66,13 @@ struct Millipoint {
     Millipoint operator+(const Millipoint& rhs) const { return Millipoint(value + rhs.value); }
     Millipoint operator-(const Millipoint& rhs) const { return Millipoint(value - rhs.value); }
     Millipoint operator-() const { return Millipoint(-value); }
+
+    bool operator==(const Millipoint& rhs) const { return value == rhs.value; }
+    bool operator!=(const Millipoint& rhs) const { return value != rhs.value; }
+    bool operator< (const Millipoint& rhs) const { return value < rhs.value; }
+    bool operator<=(const Millipoint& rhs) const { return value <= rhs.value; }
+    bool operator> (const Millipoint& rhs) const { return value > rhs.value; }
+    bool operator>=(const Millipoint& rhs) const { return value >= rhs.value; }
 
 private:
     static int32_t roundToOS(int32_t n) {

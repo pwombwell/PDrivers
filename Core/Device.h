@@ -2,6 +2,7 @@
 #define CORE_DEVICE_H
 
 #include "OS.h"
+#include "RLib/Geometry/Point.h"
 
 // For _kernel_swi_regs - should probably switch to something
 // better (only r1-r7 are used.)
@@ -514,12 +515,11 @@ MyError font_passstart(uint32_t pass,
 /*
  * Paint one printable chunk.
  *
- * chunk points to printable characters only; x/y are paint position in
+ * chunk points to printable characters only; position is the paint position in
  * millipoints relative to lower-left of user's box.
  */
 MyError font_paintchunk(const uint8_t *chunk,
-                                int32_t x,
-                                int32_t y,
+                                const riscos::Geometry::Point<OS::Millipoint>& position,
                                 uint32_t length,
                                 uint32_t pass,
                                 CoreWS& ws);
@@ -553,9 +553,13 @@ MyError jpeg_ctrans_handle(void* outTableDescriptor,
 /*
  * Handle intercepted JPEG_PlotScaled calls.
  *
- * jpeg points to JPEG data. x/y are plot coordinates.
- * scale points to 4 scaling factors or nullptr for unit scale.
- * length is JPEG byte size.
+ *   R0 = pointer to JPEG loaded in memory
+ *   R1 = x coordinate for plot
+ *   R2 = y coordinate for plot
+ *   R3 = pointer to scale factors or 0
+ *   R4 = length of data in memory (bytes)
+ *   R5 = Flags (ignored by this routine)
+ *         b0 set: dither output when plotting 24 bit JPEG at 8bpp or below
  */
 MyError jpeg_plotscaled(const uint8_t *jpeg,
                                 int32_t x,

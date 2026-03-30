@@ -5,7 +5,6 @@
 #include "PDriverDP.h"
 
 #include "Core/Constants.h"
-#include "Core/Error.h"
 #include "Core/Intercept.h"
 #include "Core/Job.h"
 #include "Core/MsgCode.h"
@@ -95,7 +94,7 @@ MyError CallPDumper(CoreWS& ws,
                             uint32_t reason,
                             PDumperCall *call) {
     PDriverWS *dp_ws = (PDriverWS *)&ws;
-    MyError err = enableescapes(ws);
+    MyError err = ws.m_escapeState.enable();
     if (err) {
         return err;
     }
@@ -142,7 +141,7 @@ MyError CallPDumper(CoreWS& ws,
     }
 #endif
 
-    MyError err2 = disableandcheckescapes(ws);
+    MyError err2 = ws.m_escapeState.disableAndCheck();
     return err ? err : err2;
 }
 
@@ -153,7 +152,7 @@ MyError CallPDumperForJob(JobWS *job_ws,
     if (!job_ws)
         return nullptr;
 
-    MyError err = enableescapes(ws);
+    MyError err = ws.m_escapeState.enable();
     if (err) {
         return err;
     }
@@ -200,7 +199,7 @@ MyError CallPDumperForJob(JobWS *job_ws,
     }
 #endif
 
-    MyError err2 = disableandcheckescapes(ws);
+    MyError err2 = ws.m_escapeState.disableAndCheck();
     return err ? err : err2;
 }
 

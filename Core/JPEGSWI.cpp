@@ -4,7 +4,6 @@
 #include "cmhg.h"
 
 #include "Device.h"
-#include "Error.h"
 #include "Job.h"
 #include "MsgCode.h"
 #include "Workspace.h"
@@ -42,15 +41,15 @@ PDriver_JPEGSWI_Handler(int,
                         void* pw)
 {
     MyError err;
-
     CoreWS& ws = coreWs(pw);
+    CoreJobWS* job = ws.currentws;
     uint32_t reason = regs->r[8];
 
     switch (reason) {
 
     case JPEG_PlotTransformed:
     {
-        if ((err = checkpersistenterror(ws)) != nullptr)
+        if (job != nullptr && (err = job->checkPersistentError()) != nullptr)
             return err.toKernelOSError();
     
         const uint8_t* jpeg = (const uint8_t*)(uintptr_t)regs->r[0];
@@ -90,11 +89,13 @@ PDriver_JPEGSWI_Handler(int,
 
         if (err)
             return err.toKernelOSError();
+
+        break;
     }
 
     case JPEG_PlotScaled:
     {
-        if ((err = checkpersistenterror(ws)) != nullptr)
+        if (job != nullptr && (err = job->checkPersistentError()) != nullptr)
             return err.toKernelOSError();
 
         err = jpeg_plotscaled((const uint8_t*)(uintptr_t)regs->r[0],
@@ -106,19 +107,25 @@ PDriver_JPEGSWI_Handler(int,
                               ws);
         if (err)
             return err.toKernelOSError();
+
+        break;
     }
 
     default:
         // Original ARM doesn't fault unknown plot SWIs and just returns.
+        break;
     case JPEG_PlotFileScaled:
     case JPEG_PlotFileTransformed:
     {
         if ((err = ws.messages.lookupSingle(ErrorBlock_PrintJPEGNoSupp)) != nullptr) {
-            err = makepersistenterror(ws, err);
+            if (job != nullptr)
+                err = job->makePersistentError(err, ws);
             return err.toKernelOSError();
         }
+        break;
     }
     }
 
     ws.jpeg_ctransflag = false;
+    return nullptr;
 }

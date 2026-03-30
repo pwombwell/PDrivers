@@ -54,10 +54,10 @@ static MyError font_dorubout(CoreWS& ws,
                                     int32_t right) {
     const FontPaintState& fontPaint = ws.fontPaint();
     (void)jobWS;
-    int32_t box_left = fontPaint.m_ruboutBox.x0;
-    int32_t box_bottom = fontPaint.m_ruboutBox.y0;
-    int32_t box_right = fontPaint.m_ruboutBox.x1;
-    int32_t box_top = fontPaint.m_ruboutBox.y1;
+    int32_t box_left = fontPaint.m_ruboutBox.x0.raw();
+    int32_t box_bottom = fontPaint.m_ruboutBox.y0.raw();
+    int32_t box_right = fontPaint.m_ruboutBox.x1.raw();
+    int32_t box_top = fontPaint.m_ruboutBox.y1.raw();
 
     if (left < box_left) {
         left = box_left;
@@ -362,7 +362,7 @@ MyError font_passstart(uint32_t pass, CoreWS& ws)
     uint32_t rgb = font_getbgrgb(jobWS);
     uint32_t *pending = &psWS.globaltempws.fontPlotting.pendingrubout_rgb;
     pending[0] = rgb;
-    pending[1] = (uint32_t)fontPaint.m_ruboutBox.x0;
+    pending[1] = (uint32_t)fontPaint.m_ruboutBox.x0.raw();
     return nullptr;
 }
 
@@ -387,19 +387,20 @@ MyError font_passend(uint32_t pass,
     uint32_t *pending = &psWS.globaltempws.fontPlotting.pendingrubout_rgb;
     uint32_t rgb = pending[0];
     int32_t left = (int32_t)pending[1];
-    int32_t right = fontPaint.m_ruboutBox.x1;
+    int32_t right = fontPaint.m_ruboutBox.x1.raw();
 
     return font_dorubout(ws, jobWS, psWS, rgb, left, right);
 }
 
 /* Printer specific code to handle the painting of a string chunk. */
 MyError font_paintchunk(const uint8_t *chunk,
-                                int32_t x,
-                                int32_t y,
+                                const Point<OS::Millipoint>& position,
                                 uint32_t length,
                                 uint32_t pass,
                                 CoreWS& ws)
 {
+    int32_t x = position.x.raw();
+    int32_t y = position.y.raw();
     JobWS& jobWS = (JobWS&)ws.currentws;
     const FontPaintState& fontPaint = ws.fontPaint();
     PDriverWS& psWS = (PDriverWS&)ws;
@@ -569,8 +570,8 @@ MyError font_paintchunk(const uint8_t *chunk,
         int32_t start_x = x;
         int32_t start_y = y;
         if ((flags & FontPaintFlag_Reversed) != 0) {
-            start_x = fontPaint.m_paintEndPosition.x();
-            start_y = fontPaint.m_paintEndPosition.y();
+            start_x = fontPaint.m_paintEndPosition.x.raw();
+            start_y = fontPaint.m_paintEndPosition.y.raw();
         }
         err = output_coordpair(start_x, start_y, psWS);
         if (err) {
@@ -583,10 +584,10 @@ MyError font_paintchunk(const uint8_t *chunk,
         }
     }
 
-    int32_t spaceaddX = fontPaint.m_adjustments.m_spaceAddX;
-    int32_t spaceaddY = fontPaint.m_adjustments.m_spaceAddY;
-    int32_t charaddX = fontPaint.m_adjustments.m_charAddX;
-    int32_t charaddY = fontPaint.m_adjustments.m_charAddY;
+    int32_t spaceaddX = fontPaint.m_adjustments.m_spaceAddX.raw();
+    int32_t spaceaddY = fontPaint.m_adjustments.m_spaceAddY.raw();
+    int32_t charaddX = fontPaint.m_adjustments.m_charAddX.raw();
+    int32_t charaddY = fontPaint.m_adjustments.m_charAddY.raw();
 
     if ((spaceaddX | spaceaddY | charaddX | charaddY) != 0) {
         err = output_coordpair(spaceaddX, spaceaddY, psWS);
@@ -632,13 +633,13 @@ MyError font_paintchunk(const uint8_t *chunk,
             return err;
         }
 
-        int32_t ulpos = fontPaint.m_underlinePosition;
-        int32_t ulthick = fontPaint.m_underlineThickness;
+        int32_t ulpos = fontPaint.m_underlinePosition.raw();
+        int32_t ulthick = fontPaint.m_underlineThickness.raw();
         if (ulthick != 0) {
             int32_t start_x = x;
             int32_t start_y = y;
-            int32_t end_x = fontPaint.m_paintEndPosition.x();
-            int32_t end_y = fontPaint.m_paintEndPosition.y();
+            int32_t end_x = fontPaint.m_paintEndPosition.x.raw();
+            int32_t end_y = fontPaint.m_paintEndPosition.y.raw();
 
             if ((flags & FontPaintFlag_Reversed) == 0) {
                 end_x -= start_x;
@@ -675,8 +676,8 @@ MyError font_paintchunk(const uint8_t *chunk,
                 start_x = x;
                 start_y = y;
             } else {
-                start_x = fontPaint.m_paintEndPosition.x();
-                start_y = fontPaint.m_paintEndPosition.y();
+                start_x = fontPaint.m_paintEndPosition.x.raw();
+                start_y = fontPaint.m_paintEndPosition.y.raw();
             }
         }
         err = output_coordpair(start_x, start_y, psWS);
@@ -715,8 +716,8 @@ MyError font_paintchunk(const uint8_t *chunk,
                 start_x = x;
                 start_y = y;
             } else {
-                start_x = fontPaint.m_paintEndPosition.x();
-                start_y = fontPaint.m_paintEndPosition.y();
+                start_x = fontPaint.m_paintEndPosition.x.raw();
+                start_y = fontPaint.m_paintEndPosition.y.raw();
             }
         }
         err = output_coordpair(start_x, start_y, psWS);
@@ -724,8 +725,8 @@ MyError font_paintchunk(const uint8_t *chunk,
             return err;
         }
 
-        int32_t ulpos = fontPaint.m_underlinePosition;
-        int32_t ulthick = fontPaint.m_underlineThickness;
+        int32_t ulpos = fontPaint.m_underlinePosition.raw();
+        int32_t ulthick = fontPaint.m_underlineThickness.raw();
         if (ulthick != 0) {
             int32_t ulpos_signed = (int32_t)((int8_t)ulpos);
             err = output_coordpair(ulpos_signed, ulthick, psWS);

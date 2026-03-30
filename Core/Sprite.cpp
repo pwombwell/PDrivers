@@ -3,10 +3,11 @@
 
 #include "cmhg.h"
 
+#include "Common/DeviceTyped.h"
+
 #include "Colour.h"
 #include "Constants.h"
 #include "Device.h"
-#include "Error.h"
 #include "Job.h"
 #include "MsgCode.h"
 #include "Workspace.h"
@@ -83,24 +84,24 @@ const int32_t* InterceptSprite::matrixOrIdentity(uint32_t flags,
 
 int InterceptSprite::badOperation()
 {
-    MyError err = checkpersistenterror(m_ws);
+    MyError err = m_job.checkPersistentError();
     if (err != nullptr)
         return VECTOR_ERROR(err);
 
     err = m_ws.messages.lookupSingle(ErrorBlock_PrintCantThisSpriteOp);
     if (err != nullptr)
-        err = makepersistenterror(m_ws, err);
+        err = m_job.makePersistentError(err, m_ws);
     return VECTOR_ERROR(err);
 }
 
 int InterceptSprite::finish(MyError err)
 {
-    MyError escapeErr = disableandcheckescapes(m_ws);
+    MyError escapeErr = m_ws.m_escapeState.disableAndCheck();
     if (escapeErr != nullptr)
         err = escapeErr;
 
     if (err != nullptr) {
-        err = makepersistenterror(m_ws, err);
+        err = m_job.makePersistentError(err, m_ws);
         return VECTOR_ERROR(err);
     }
 
@@ -109,11 +110,11 @@ int InterceptSprite::finish(MyError err)
 
 int InterceptSprite::begin()
 {
-    MyError err = checkpersistenterror(m_ws);
+    MyError err = m_job.checkPersistentError();
     if (err != nullptr)
         return VECTOR_ERROR(err);
 
-    err = enableescapes(m_ws);
+    err = m_ws.m_escapeState.enable();
     if (err != nullptr)
         return finish(err);
 
@@ -126,7 +127,7 @@ int InterceptSprite::begin()
 
 int InterceptSprite::handleSelect(_kernel_swi_regs* regs)
 {
-    MyError err = checkpersistenterror(m_ws);
+    MyError err = m_job.checkPersistentError();
     if (err != nullptr)
         return VECTOR_ERROR(err);
 
@@ -134,7 +135,7 @@ int InterceptSprite::handleSelect(_kernel_swi_regs* regs)
                             (const void*)(uintptr_t)regs->r[1],
                             (const void*)(uintptr_t)regs->r[2]);
     if (err != nullptr) {
-        err = makepersistenterror(m_ws, err);
+        err = m_job.makePersistentError(err, m_ws);
         return VECTOR_ERROR(err);
     }
 
@@ -153,10 +154,10 @@ int InterceptSprite::handlePut(_kernel_swi_regs* regs,
     Sprite::Selector sprite(regs->r[0],
                             (const void*)(uintptr_t)regs->r[1],
                             (const void*)(uintptr_t)regs->r[2]);
+    Point<OS::Unit> point(x, y);
     MyError err = sprite_put(regs->r[0],
                              sprite,
-                             x,
-                             y,
+                             point,
                              regs->r[5],
                              scale,
                              (const ColourTrans::Block*)(intptr_t)regs->r[7],
@@ -185,10 +186,10 @@ int InterceptSprite::handleMask(_kernel_swi_regs* regs,
     Sprite::Selector sprite(regs->r[0],
                             (const void*)(uintptr_t)regs->r[1],
                             (const void*)(uintptr_t)regs->r[2]);
+    Point<OS::Unit> point(x, y);
     err = sprite_mask(regs->r[0],
                       sprite,
-                      x,
-                      y,
+                      point,
                       regs->r[5],
                       scale,
                       (const ColourTrans::Block*)(intptr_t)regs->r[7],
@@ -312,7 +313,7 @@ int InterceptSprite::intercept(_kernel_swi_regs* regs, CoreWS& ws)
     uint32_t reason = regs->r[0] & 0xffu;
     if (!supportedReason(reason)) {
         if (badReason(reason)) {
-            InterceptSprite sprite(ws);
+            InterceptSprite sprite(ws, *ws.currentws);
             return sprite.badOperation();
         }
         return VECTOR_PASSON;
@@ -321,7 +322,7 @@ int InterceptSprite::intercept(_kernel_swi_regs* regs, CoreWS& ws)
     if (ws.counting_pass != 0u)
         return VECTOR_CLAIM;
 
-    InterceptSprite sprite(ws);
+    InterceptSprite sprite(ws, *ws.currentws);
 
     switch (reason) {
     case SpriteReason_SelectSprite:

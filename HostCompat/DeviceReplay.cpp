@@ -1,5 +1,7 @@
 #include "Core/PDriver.h"
 
+#include "Common/DeviceTyped.h"
+
 #include "Core/Device.h"
 #include "Core/Job.h"
 #include "Core/Sprite.h"
@@ -273,45 +275,42 @@ static bool dispatch(const std::vector<std::string>& tokens,
                op == "plot_fillellipse") {
         err = ensureJob(replay);
         if (err == nullptr) {
-            int32_t x2 = argSigned(tokens, 1, 0);
-            int32_t y2 = argSigned(tokens, 2, 0);
-            int32_t x1 = argSigned(tokens, 3, 0);
-            int32_t y1 = argSigned(tokens, 4, 0);
-            int32_t x0 = argSigned(tokens, 5, 0);
-            int32_t y0 = argSigned(tokens, 6, 0);
+            Point<OS::Unit> p2(argSigned(tokens, 1, 0), argSigned(tokens, 2, 0));
+            Point<OS::Unit> p1(argSigned(tokens, 3, 0), argSigned(tokens, 4, 0));
+            Point<OS::Unit> p0(argSigned(tokens, 5, 0), argSigned(tokens, 6, 0));
 
             if (op == "plot_linebothends")
-                err = plot_linebothends(x2, y2, x1, y1, x0, y0, replay.m_ws);
+                err = plot_linebothends(p2, p1, p0, replay.m_ws);
             else if (op == "plot_linestartonly")
-                err = plot_linestartonly(x2, y2, x1, y1, x0, y0, replay.m_ws);
+                err = plot_linestartonly(p2, p1, p0, replay.m_ws);
             else if (op == "plot_lineendonly")
-                err = plot_lineendonly(x2, y2, x1, y1, x0, y0, replay.m_ws);
+                err = plot_lineendonly(p2, p1, p0, replay.m_ws);
             else if (op == "plot_linenoends")
-                err = plot_linenoends(x2, y2, x1, y1, x0, y0, replay.m_ws);
+                err = plot_linenoends(p2, p1, p0, replay.m_ws);
             else if (op == "plot_line")
-                err = plot_line(x2, y2, x1, y1, x0, y0, replay.m_ws);
+                err = plot_line(p2, p1, p0, replay.m_ws);
             else if (op == "plot_point")
-                err = plot_point(x2, y2, x1, y1, x0, y0, replay.m_ws);
+                err = plot_point(p2, p1, p0, replay.m_ws);
             else if (op == "plot_triangle")
-                err = plot_triangle(x2, y2, x1, y1, x0, y0, replay.m_ws);
+                err = plot_triangle(p2, p1, p0, replay.m_ws);
             else if (op == "plot_rectangle")
-                err = plot_rectangle(x2, y2, x1, y1, x0, y0, replay.m_ws);
+                err = plot_rectangle(p2, p1, p0, replay.m_ws);
             else if (op == "plot_parallelogram")
-                err = plot_parallelogram(x2, y2, x1, y1, x0, y0, replay.m_ws);
+                err = plot_parallelogram(p2, p1, p0, replay.m_ws);
             else if (op == "plot_strokecircle")
-                err = plot_strokecircle(x2, y2, x1, y1, x0, y0, replay.m_ws);
+                err = plot_strokecircle(p2, p1, p0, replay.m_ws);
             else if (op == "plot_fillcircle")
-                err = plot_fillcircle(x2, y2, x1, y1, x0, y0, replay.m_ws);
+                err = plot_fillcircle(p2, p1, p0, replay.m_ws);
             else if (op == "plot_strokearc")
-                err = plot_strokearc(x2, y2, x1, y1, x0, y0, replay.m_ws);
+                err = plot_strokearc(p2, p1, p0, replay.m_ws);
             else if (op == "plot_fillchord")
-                err = plot_fillchord(x2, y2, x1, y1, x0, y0, replay.m_ws);
+                err = plot_fillchord(p2, p1, p0, replay.m_ws);
             else if (op == "plot_fillsector")
-                err = plot_fillsector(x2, y2, x1, y1, x0, y0, replay.m_ws);
+                err = plot_fillsector(p2, p1, p0, replay.m_ws);
             else if (op == "plot_strokeellipse")
-                err = plot_strokeellipse(x2, y2, x1, y1, x0, y0, replay.m_ws);
+                err = plot_strokeellipse(p2, p1, p0, replay.m_ws);
             else if (op == "plot_fillellipse")
-                err = plot_fillellipse(x2, y2, x1, y1, x0, y0, replay.m_ws);
+                err = plot_fillellipse(p2, p1, p0, replay.m_ws);
         }
     } else if (op == "plot_fillclipbox") {
         err = ensureJob(replay);
@@ -362,9 +361,9 @@ static bool dispatch(const std::vector<std::string>& tokens,
             // by captured sprite assets and shimmed OS_SpriteOp queries.
             Sprite::Selector sprite(SpriteReason_SelectSprite, nullptr, nullptr);
             if (op == "sprite_put")
-                err = sprite_put(reason, sprite, x, y, gcol, nullptr, nullptr, handle, replay.m_ws);
+                err = sprite_put(reason, sprite, Point<OS::Unit>(x, y), gcol, nullptr, nullptr, handle, replay.m_ws);
             else
-                err = sprite_mask(reason, sprite, x, y, gcol, nullptr, nullptr, handle, replay.m_ws);
+                err = sprite_mask(reason, sprite, Point<OS::Unit>(x, y), gcol, nullptr, nullptr, handle, replay.m_ws);
         }
     } else if (op == "sprite_plotmasktransformed" || op == "sprite_plotspritetransformed") {
         err = ensureJob(replay);
@@ -384,14 +383,14 @@ static bool dispatch(const std::vector<std::string>& tokens,
         err = ensureJob(replay);
         if (err == nullptr)
             err = vdu5_char((uint8_t)argUnsigned(tokens, 1, 0),
-                            argSigned(tokens, 2, 0),
-                            argSigned(tokens, 3, 0),
+                            Point<OS::Unit>(argSigned(tokens, 2, 0),
+                                            argSigned(tokens, 3, 0)),
                             replay.m_ws);
     } else if (op == "vdu5_delete") {
         err = ensureJob(replay);
         if (err == nullptr)
-            err = vdu5_delete(argSigned(tokens, 1, 0),
-                              argSigned(tokens, 2, 0),
+            err = vdu5_delete(Point<OS::Unit>(argSigned(tokens, 1, 0),
+                                              argSigned(tokens, 2, 0)),
                               replay.m_ws);
     } else if (op == "vdu5_flush") {
         err = ensureJob(replay);
@@ -446,8 +445,8 @@ static bool dispatch(const std::vector<std::string>& tokens,
             uint32_t length = argUnsigned(tokens, 1, 0);
             std::vector<uint8_t> chunk(length, 0);
             err = font_paintchunk(length ? &chunk[0] : nullptr,
-                                  argSigned(tokens, 2, 0),
-                                  argSigned(tokens, 3, 0),
+                                  Point<OS::Millipoint>(argSigned(tokens, 2, 0),
+                                                        argSigned(tokens, 3, 0)),
                                   length,
                                   argUnsigned(tokens, 4, 0),
                                   replay.m_ws);

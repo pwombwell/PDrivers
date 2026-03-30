@@ -653,8 +653,7 @@ MyError font_passend(uint32_t pass,
 }
 
 MyError font_paintchunk(const uint8_t* chunk,
-                                int32_t x,
-                                int32_t y,
+                                const Point<OS::Millipoint>& position,
                                 uint32_t length,
                                 uint32_t pass,
                                 CoreWS& ws)
@@ -662,8 +661,8 @@ MyError font_paintchunk(const uint8_t* chunk,
     UNUSED(chunk);
     return captureLogf(ws, "font_paintchunk %u %ld %ld %u",
                        (unsigned)length,
-                       (long)x,
-                       (long)y,
+                       (long)position.x.raw(),
+                       (long)position.y.raw(),
                        (unsigned)pass);
 }
 

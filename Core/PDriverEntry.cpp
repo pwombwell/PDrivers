@@ -6,7 +6,6 @@
 #include "Constants.h"
 #include "CtrlString.h"
 #include "Device.h"
-#include "Error.h"
 #include "Intercept.h"
 #include "Job.h"
 #include "JobManager.h"
@@ -117,12 +116,12 @@ static MyError getrectangle_shared(CoreWS& ws,
                               ws);
     }
 
-    MyError escape_err = disableandcheckescapes(ws);
+    MyError escape_err = ws.m_escapeState.disableAndCheck();
     if (escape_err)
         err = escape_err;
 
     if (err)
-        return makepersistenterror(ws, err);
+        return core_job_ws->makePersistentError(err, ws);
 
     if (copies == 0) {
         clearrectangles(core_job_ws);
@@ -185,7 +184,7 @@ static MyError getrectangle_shared(CoreWS& ws,
     }
 
     if (err) {
-        return makepersistenterror(ws, err);
+        return core_job_ws->makePersistentError(err, ws);
     }
 
     core_job_ws->disabled = Disabled(0);
@@ -327,7 +326,7 @@ static MyError selectjob_common(_kernel_swi_regs *regs,
     new_job->numberofpages = 0;
 
     {
-        MyError escape_err = enableescapes(ws);
+        MyError escape_err = ws.m_escapeState.enable();
         if (!err && escape_err) {
             err = escape_err;
         }
@@ -341,7 +340,7 @@ static MyError selectjob_common(_kernel_swi_regs *regs,
         err = selectjob_copyfontlist(ws, new_job);
     }
     {
-        MyError escape_err = disableandcheckescapes(ws);
+        MyError escape_err = ws.m_escapeState.disableAndCheck();
         if (!err && escape_err) {
             err = escape_err;
         }
@@ -609,7 +608,7 @@ static MyError PDriver_EndJob(_kernel_swi_regs *regs, void *pw) {
 
     CoreJobWS *saved_ws = ws.currentws;
     ws.currentws = job_ws;
-    err = checkpersistenterror(ws);
+    err = job_ws->checkPersistentError();
     ws.currentws = saved_ws;
     if (err)
         return err;
@@ -622,7 +621,7 @@ static MyError PDriver_EndJob(_kernel_swi_regs *regs, void *pw) {
     }
 
     {
-        MyError escape_err = enableescapes(ws);
+        MyError escape_err = ws.m_escapeState.enable();
         if (!err && escape_err) {
             err = escape_err;
         }
@@ -631,7 +630,7 @@ static MyError PDriver_EndJob(_kernel_swi_regs *regs, void *pw) {
         err = managejob_finalise(job_ws, ws);
     }
     {
-        MyError escape_err = disableandcheckescapes(ws);
+        MyError escape_err = ws.m_escapeState.disableAndCheck();
         if (!err && escape_err) {
             err = escape_err;
         }
@@ -641,9 +640,7 @@ static MyError PDriver_EndJob(_kernel_swi_regs *regs, void *pw) {
     }
 
     if (err) {
-        ws.currentws = job_ws;
-        err = makepersistenterror(ws, err);
-        ws.currentws = saved_ws;
+        err = job_ws->makePersistentError(err, ws);
 
         return err;
     }
@@ -737,19 +734,19 @@ static MyError PDriver_GiveRectangle(_kernel_swi_regs *regs, void *pw) {
         return ws.messages.lookupSingle(ErrorBlock_PrintNoJobSelected);
 
     CoreJobWS *job_ws = ws.currentws;
-    err = checkpersistenterror(ws);
+    err = job_ws->checkPersistentError();
     if (err)
         return err;
 
     if (job_ws->copiestodo != 0u) {
         err = ws.messages.lookupSingle(ErrorBlock_PrintPrintingPage);
-        err = makepersistenterror(ws, err);
+        err = job_ws->makePersistentError(err, ws);
         return err;
     }
 
     void *block;
     if ((err = rma_claim(sizeof(UserRectangle), block)) != nullptr)
-        return makepersistenterror(ws, err);
+        return job_ws->makePersistentError(err, ws);
 
     UserRectangle *rect = (UserRectangle *)block;
 
@@ -785,7 +782,7 @@ static MyError PDriver_DrawPage(_kernel_swi_regs *regs, void *pw) {
         return ws.messages.lookupSingle(ErrorBlock_PrintNoJobSelected);
 
     CoreJobWS *job_ws = ws.currentws;
-    MyError err = checkpersistenterror(ws);
+    MyError err = job_ws->checkPersistentError();
     if (err)
         return err;
 
@@ -812,7 +809,7 @@ static MyError PDriver_DrawPage(_kernel_swi_regs *regs, void *pw) {
     }
 
     {
-        MyError escape_err = enableescapes(ws);
+        MyError escape_err = ws.m_escapeState.enable();
         if (!err && escape_err) {
             err = escape_err;
         }
@@ -835,7 +832,7 @@ static MyError PDriver_GetRectangle(_kernel_swi_regs *regs, void *pw) {
         return ws.messages.lookupSingle(ErrorBlock_PrintNoJobSelected);
 
     CoreJobWS *job_ws = ws.currentws;
-    MyError err = checkpersistenterror(ws);
+    MyError err = job_ws->checkPersistentError();
     if (err)
         return err;
 
@@ -848,7 +845,7 @@ static MyError PDriver_GetRectangle(_kernel_swi_regs *regs, void *pw) {
     }
 
     {
-        MyError escape_err = enableescapes(ws);
+        MyError escape_err = ws.m_escapeState.enable();
         if (!err && escape_err) {
             err = escape_err;
         }
@@ -872,10 +869,7 @@ static MyError PDriver_CancelJob(_kernel_swi_regs *regs, void *pw) {
     }
 
     MyError err = ws.messages.lookupSingle(ErrorBlock_PrintCancelled);
-    CoreJobWS *saved_ws = ws.currentws;
-    ws.currentws = job_ws;
-    (void)makepersistentnosuffix(ws, err);
-    ws.currentws = saved_ws;
+    (void)job_ws->makePersistentNoSuffix(err);
 
     return nullptr;
 }
@@ -915,10 +909,7 @@ static MyError PDriver_CancelJobWithError(_kernel_swi_regs *regs, CoreWS& ws) {
     }
 
     MyError err = (MyError)(uintptr_t)regs->r[1];
-    CoreJobWS *saved_ws = ws.currentws;
-    ws.currentws = job_ws;
-    (void)makepersistentnosuffix(ws, err);
-    ws.currentws = saved_ws;
+    (void)job_ws->makePersistentNoSuffix(err);
     return nullptr;
 }
 
@@ -930,7 +921,7 @@ static MyError PDriver_DeclareFont(_kernel_swi_regs *regs, void *pw) {
     }
 
     CoreJobWS *job_ws = ws.currentws;
-    MyError err = checkpersistenterror(ws);
+    MyError err = job_ws->checkPersistentError();
     if (err)
         return err;
 
