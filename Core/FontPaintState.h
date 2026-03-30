@@ -164,11 +164,6 @@ public:
         m_startPosition = startPosition;
     }
 
-    void offsetRuboutBox(int32_t dx, int32_t dy)
-    {
-        m_ruboutBox.offsetBy(dx, dy);
-    }
-
     void beginPass()
     {
         m_font = m_initialFont;

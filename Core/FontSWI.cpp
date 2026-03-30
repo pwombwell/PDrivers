@@ -543,13 +543,31 @@ MyError InterceptFontSWI::paint()
     // R5   Pointer to block (if applicable)
     // R6   Pointer to transformation matrix (if applicable)
     // R7   Length (if applicable)
+    MyError err;
+
     FontHandle font = m_regs[0];
     const uint8_t* string = (const uint8_t*)(uintptr_t)m_regs[1];
     FontPaintFlag flags = FontPaintFlag(m_regs[2]);
-    FontPaintPoint position((int32_t)m_regs[3], (int32_t)m_regs[4]);
+    Point<int32_t> pos((int32_t)m_regs[3], (int32_t)m_regs[4]); // unknown unit
     const FontPaintCoords* coordBlock = (const FontPaintCoords*)(uintptr_t)m_regs[5];
     const int32_t* matrix = (const int32_t*)(uintptr_t)m_regs[6];
     uint32_t length = m_regs[7];
+
+    if ((err = m_job.checkPersistentError()) != nullptr)
+        return err;
+
+    // Ensure passed in X, Y are millipoints.
+    FontPaintPoint position; 
+    if ((flags & FontPaintFlag_Mpoint) == 0) {
+        Point<OS::Unit> posOS;
+        posOS.x = OS::Unit(pos.x);
+        posOS.y = OS::Unit(pos.y);
+
+        if ((err = Font::convertToPoints(posOS, position)) != nullptr)
+            return err;
+    } else {
+        position = Point<OS::Millipoint>(pos.x, pos.y);
+    }
 
     return paint(font, string, flags, position, coordBlock, matrix, length);
 }
@@ -564,9 +582,6 @@ MyError InterceptFontSWI::paint(FontHandle font,
 {
     MyError err;
     FontPaintState& fontPaint = m_ws.fontPaint();
-
-    if ((err = m_job.checkPersistentError()) != nullptr)
-        return err;
 
     OS::Millipoint scan_x(BigNum);
     OS::Millipoint scan_y(BigNum);
@@ -643,7 +658,7 @@ MyError InterceptFontSWI::paint(FontHandle font,
     position -= user_offset;
 
     fontPaint.setInitialState(font_handle, string, initflags, position);
-    fontPaint.offsetRuboutBox(-user_offset.x.raw(), -user_offset.y.raw());
+    fontPaint.m_ruboutBox.offsetBy(-user_offset.x, -user_offset.y);
 
     err = font_savecolours(m_ws);
     if (!err) {
