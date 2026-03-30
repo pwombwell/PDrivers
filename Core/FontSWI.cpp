@@ -93,27 +93,6 @@ static MyError fontswi_paint_scanstring(FontPaintFlag flags,
     return err;
 }
 
-static MyError fontswi_convert_to_points(FontPaintPoint& position)
-{
-    int32_t x = position.x.raw();
-    int32_t y = position.y.raw();
-    MyError err = XFont_Converttopoints(&x, &y);
-    if (!err)
-        position = FontPaintPoint(x, y);
-    return err;
-}
-
-static MyError fontswi_convert_to_points(const Point<OS::Unit>& position,
-                                         FontPaintPoint& points)
-{
-    int32_t x = position.x.raw();
-    int32_t y = position.y.raw();
-    MyError err = XFont_Converttopoints(&x, &y);
-    if (!err)
-        points = FontPaintPoint(x, y);
-    return err;
-}
-
 MyError InterceptFontSWI::setColours(int32_t bg,
                                      int32_t fg,
                                      int32_t offset)
@@ -488,8 +467,7 @@ MyError InterceptFontSWI::paintNoCoordsBlock(FontPaintFlag flags,
         // Get the justification final point.
         FontPaintPoint justify;
 
-        if ((err = Font::convertToPoints(m_job.oldpoint,
-                                         justify)) != nullptr)
+        if ((err = Font::convertToPoints(m_job.oldpoint, justify)) != nullptr)
             return err;
 
         // We now calculate the justification offsets within the line, this is quite
@@ -600,12 +578,6 @@ MyError InterceptFontSWI::paint(FontHandle font,
     if (err)
         return finishPaint(err);
 
-    if ((flags & FontPaintFlag_Mpoint) != 0) {
-        err = fontswi_convert_to_points(position);
-        if (err)
-            return finishPaint(err);
-    }
-
     err = fontswi_paint_scanstring(flags, string, length,
                                    scan_x, scan_y, split_count);
     if (err)
@@ -636,7 +608,7 @@ MyError InterceptFontSWI::paint(FontHandle font,
         string_end = string + length;
     }
 
-    err = fontswi_convert_to_points(m_job.usersoffset, user_offset);
+    err = Font::convertToPoints(m_job.usersoffset, user_offset);
     if (err) {
         return finishPaint(err);
     }
