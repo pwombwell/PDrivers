@@ -121,9 +121,8 @@ public:
         m_adjustments = adjustments;
     }
 
-    void setSpaceAdjustment(int32_t spaceAddX)
-    {
-        m_adjustments.m_spaceAddX = OS::Millipoint(spaceAddX);
+    void setSpaceAdjustment(OS::Millipoint spaceAddX) {
+        m_adjustments.m_spaceAddX = spaceAddX;
     }
 
     void setRuboutBox(const FontPaintRect& ruboutBox)

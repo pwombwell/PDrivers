@@ -486,21 +486,21 @@ MyError InterceptFontSWI::paintNoCoordsBlock(FontPaintFlag flags,
         fontPaint.setSpaceAdjustment(0);
     } else {
         // Get the justification final point.
-        int32_t justifyX = m_job.oldpoint.x.raw();
-        int32_t justifyY = m_job.oldpoint.y.raw();
+        FontPaintPoint justify;
 
-        if ((err = XFont_Converttopoints(&justifyX, &justifyY)) != nullptr)
+        if ((err = Font::convertToPoints(m_job.oldpoint,
+                                         justify)) != nullptr)
             return err;
 
         // We now calculate the justification offsets within the line, this is quite
         // simple as we already know the number of space characters and the maximum
         // offsets within the line.
 
-        int32_t remaining = justifyX - x.raw() - m_ws.fontPaint().m_maxHorizontalOffset.raw();
-        int32_t spaceAdd = 0;
+        OS::Millipoint remaining = justify.x - x - m_ws.fontPaint().m_maxHorizontalOffset;
+        OS::Millipoint spaceAdd = 0;
 
         if (m_ws.fontPaint().m_spaceCount != 0) {
-            int32_t absRemaining = remaining < 0 ? -remaining : remaining;
+            OS::Millipoint absRemaining = remaining < 0 ? -remaining : remaining;
             spaceAdd = absRemaining / m_ws.fontPaint().m_spaceCount;
             if (remaining < 0)
                 spaceAdd = -spaceAdd;
@@ -510,20 +510,15 @@ MyError InterceptFontSWI::paintNoCoordsBlock(FontPaintFlag flags,
     }
 
     if (!!(flags & FontPaintFlag_Rubout)) {
-        int32_t rubout_top_x = m_job.olderpoint.x.raw();
-        int32_t rubout_top_y = m_job.olderpoint.y.raw();
-        if ((err = XFont_Converttopoints(&rubout_top_x, &rubout_top_y)) != nullptr)
+        FontPaintPoint topRight;
+        if ((err = Font::convertToPoints(m_job.olderpoint, topRight)) != nullptr)
             return err;
 
-        int32_t rubout_bottom_x = m_job.oldestpoint.x.raw();
-        int32_t rubout_bottom_y = m_job.oldestpoint.y.raw();
-        if ((err = XFont_Converttopoints(&rubout_bottom_x, &rubout_bottom_y)) != nullptr)
+        FontPaintPoint bottomLeft;
+        if ((err = Font::convertToPoints(m_job.olderpoint, bottomLeft)) != nullptr)
             return err;
 
-        m_ws.fontPaint().setRuboutBox(rubout_bottom_x,
-                                      rubout_bottom_y,
-                                      rubout_top_x,
-                                      rubout_top_y);
+        m_ws.fontPaint().setRuboutBox(Rect<OS::Millipoint>(bottomLeft, topRight));
     }
 
     return nullptr;

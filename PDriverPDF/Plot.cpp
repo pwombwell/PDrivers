@@ -90,7 +90,8 @@ static MyError pdf_rect(int32_t x,
                                 int32_t h,
                             PDriverWS& psWS)
 {
-    IntRect rect = { x, y, x + w, y + h };
+    IntRect rect(x, y, x + w, y + h);
+
     return pdf_rect(rect, psWS);
 }
 

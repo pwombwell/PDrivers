@@ -1,6 +1,6 @@
 #pragma once
 
-#include "RLib/Base/Fixed.h"
+#include "Point.h"
 #include "RLib/Base/NumericLimits.h"
 
 #include <stdint.h>
@@ -15,6 +15,12 @@ template<typename T>
 struct Rect {
     T x0, y0, x1, y1;
 
+    Rect() { }
+    Rect(T x0, T y0, T x1, T y1) : x0(x0), y0(y0), x1(x1), y1(y1) { }
+    Rect(Point<T> bottomLeft, Point<T> topRight)
+        : x0(bottomLeft.x), y0(bottomLeft.y), x1(topRight.x), y1(topRight.y)
+    { }
+
     T width() const { return x1 - x0; }
     T height() const { return y1 - y0; }
 
@@ -25,14 +31,14 @@ struct Rect {
 
     bool isEmpty() const { return x1 <= x0 || y1 <= y0; }
 
-    void set(int32_t left, int32_t bottom, int32_t right, int32_t top) {
+    void set(T left, T bottom, T right, T top) {
         x0 = left;
         y0 = bottom;
         x1 = right;
         y1 = top;
     }
 
-    void offsetBy(int32_t dx, int32_t dy) {
+    void offsetBy(T dx, T dy) {
         x0 += dx;
         y0 += dy;
         x1 += dx;

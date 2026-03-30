@@ -65,6 +65,8 @@ struct Millipoint {
 
     Millipoint operator+(const Millipoint& rhs) const { return Millipoint(value + rhs.value); }
     Millipoint operator-(const Millipoint& rhs) const { return Millipoint(value - rhs.value); }
+    Millipoint operator/(const Millipoint& rhs) const { return Millipoint(value / rhs.value); }
+
     Millipoint operator-() const { return Millipoint(-value); }
 
     bool operator==(const Millipoint& rhs) const { return value == rhs.value; }
