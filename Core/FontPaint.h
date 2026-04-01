@@ -26,7 +26,7 @@ enum FontPaintControlCode {
 struct FontPaintCoords
 {
     FontPaintAdjustments m_adjustments;
-    FontPaintRect        m_ruboutBox;
+    FontRect        m_ruboutBox;
 };
 
 #endif

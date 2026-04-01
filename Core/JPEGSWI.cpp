@@ -8,6 +8,8 @@
 #include "MsgCode.h"
 #include "Workspace.h"
 
+#include "RLib/Draw.h"
+
 #ifndef JPEG_Info
 #define JPEG_Info 0x00049980
 #endif
@@ -24,14 +26,19 @@
 #define JPEG_PlotFileTransformed 0x00049985
 #endif
 
-static void jpegTransformOffset(const CoreWS& ws, int32_t& x, int32_t& y)
+// `puttrans_offsetR8R9`
+static void offset(Point<Draw::Unit>& p, CoreJobWS& job)
 {
-    const CoreJobWS& jobWS = *ws.currentws;
+    p += job.origin;
+    p -= job.usersoffset;
+}
 
-    x += (jobWS.origin.x.raw() << 8);
-    y += (jobWS.origin.y.raw() << 8);
-    x -= (jobWS.usersoffset.x.raw() << 8);
-    y -= (jobWS.usersoffset.y.raw() << 8);
+static void offset(Draw::Unit& x, Draw::Unit& y, CoreJobWS& job)
+{
+    x += job.origin.dx;
+    y += job.origin.dy;
+    x -= job.usersoffset.dx;
+    y -= job.usersoffset.dy;
 }
 
 // cmhg entry point.
@@ -57,33 +64,27 @@ PDriver_JPEGSWI_Handler(int,
         const int32_t* matrixOrCoords = (const int32_t*)(uintptr_t)regs->r[2];
         uint32_t length = regs->r[3];
 
-        if ((flags & 1u) != 0u) {
-            int32_t adjustedCoords[8];
+        if ((flags & 1u) != 0) {
+            Sprite::Coords coords;
 
-            for (int i = 0; i < 8; i += 2) {
-                adjustedCoords[i + 0] = matrixOrCoords[i + 0];
-                adjustedCoords[i + 1] = matrixOrCoords[i + 1];
-                jpegTransformOffset(ws, adjustedCoords[i + 0], adjustedCoords[i + 1]);
+            for (int i = 0; i < 4; i++) {
+                Draw::Unit x = Draw::Unit::fromRaw(matrixOrCoords[i*2  ]);
+                Draw::Unit y = Draw::Unit::fromRaw(matrixOrCoords[i*2+1]);
+                coords.points[i] = Point<Draw::Unit>(x, y);
+
+                offset(coords.points[i], *job);
             }
 
-            err = jpeg_plottransformed(jpeg,
-                                       flags,
-                                       adjustedCoords,
-                                       length,
+            err = jpeg_plottransformed(jpeg, length,
+                                       nullptr, &coords,
                                        ws);
         } else {
-            int32_t adjustedMatrix[6];
+            Draw::Matrix matrix = Draw::Matrix::fromRaw6(matrixOrCoords);
 
-            for (int i = 0; i < 6; ++i) {
-                adjustedMatrix[i] = matrixOrCoords[i];
-            }
+            offset(matrix.e, matrix.f, *job);
 
-            jpegTransformOffset(ws, adjustedMatrix[4], adjustedMatrix[5]);
-
-            err = jpeg_plottransformed(jpeg,
-                                       flags,
-                                       adjustedMatrix,
-                                       length,
+            err = jpeg_plottransformed(jpeg, length, 
+                                       &matrix, nullptr,
                                        ws);
         }
 

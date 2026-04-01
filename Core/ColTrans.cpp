@@ -127,7 +127,7 @@ static MyError intcolour_16or32(uintptr_t spriteOrMode,
 }
 #endif
 
-VectorReturn InterceptColTrans::selectTable(Regs& regs)
+VectorReturn InterceptColTrans::selectTable(OS::Regs& regs)
 {
     // Pass through to ColourTrans if destination mode <> -1.
     if (int32_t(regs[2]) != -1)
@@ -155,7 +155,7 @@ VectorReturn InterceptColTrans::selectTable(Regs& regs)
     return tableGenerate(regs);
 }
 
-VectorReturn InterceptColTrans::generateTable(Regs& regs)
+VectorReturn InterceptColTrans::generateTable(OS::Regs& regs)
 {
     uint32_t top_byte = regs[5] >> 24;
     if (top_byte != 0u && int32_t(regs[2]) != -1)
@@ -179,7 +179,7 @@ VectorReturn InterceptColTrans::generateTable(Regs& regs)
     return tableGenerate(regs);
 }
 
-VectorReturn InterceptColTrans::tableGenerate(Regs& regs)
+VectorReturn InterceptColTrans::tableGenerate(OS::Regs& regs)
 {
     uint32_t callerR5 = regs[5]; // can probably bin m_ws.ctrans_selgentab_R5
     MyError err;
@@ -301,7 +301,7 @@ uint32_t intcolour_readpalette(uint32_t pixval, uint32_t entries) {
 
 // Given a palette entry (BBGGRRxx), return (and set) the closest GCOL
 // in the current mode and palette. 
-VectorReturn InterceptColTrans::setGCOL(Regs& regs)
+VectorReturn InterceptColTrans::setGCOL(OS::Regs& regs)
 {
     // Avoid interference with a buffered with sequence of VDU 5 characters.
     MyError err = vdu5_flush(m_ws);
@@ -340,14 +340,14 @@ static uint32_t oppositeColour(uint32_t bgr0)
     return bgr0;
 }
 
-VectorReturn InterceptColTrans::retCN(Regs& regs)
+VectorReturn InterceptColTrans::retCN(OS::Regs& regs)
 {
     // Pass on to printer-dependent code.
     regs[0] = colour_rgbtopixval(regs[0], m_ws);
     return VectorReturn::claim();
 }
 
-VectorReturn InterceptColTrans::retModeCN(Regs& regs)
+VectorReturn InterceptColTrans::retModeCN(OS::Regs& regs)
 {
     // Convert to ReturnColourNumber if "current mode" requested; pass through, otherwise.
     if (int32_t(regs[1]) != -1)
@@ -356,7 +356,7 @@ VectorReturn InterceptColTrans::retModeCN(Regs& regs)
     return retCN(regs);
 }
 
-VectorReturn InterceptColTrans::setOppGCOL(Regs& regs)
+VectorReturn InterceptColTrans::setOppGCOL(OS::Regs& regs)
 {
     // Avoid interference with a buffered with sequence of VDU 5 characters.
     MyError err = vdu5_flush(m_ws);
@@ -373,7 +373,7 @@ VectorReturn InterceptColTrans::setOppGCOL(Regs& regs)
     return pass();
 }
 
-VectorReturn InterceptColTrans::retOppCN(Regs& regs)
+VectorReturn InterceptColTrans::retOppCN(OS::Regs& regs)
 {
     uint32_t rgb = oppositeColour(regs[0]);
     regs[0] = (uint32_t)colour_rgbtopixval(rgb, m_ws);
@@ -381,7 +381,7 @@ VectorReturn InterceptColTrans::retOppCN(Regs& regs)
     return VectorReturn::claim();
 }
 
-VectorReturn InterceptColTrans::retModeOppCN(Regs& regs)
+VectorReturn InterceptColTrans::retModeOppCN(OS::Regs& regs)
 {
     if (int32_t(regs[1]) != -1)
         return pass();
@@ -389,7 +389,7 @@ VectorReturn InterceptColTrans::retModeOppCN(Regs& regs)
     return retOppCN(regs);
 }
 
-VectorReturn InterceptColTrans::setFontCols(Regs& regs)
+VectorReturn InterceptColTrans::setFontCols(OS::Regs& regs)
 {
     // The original assembly performed a 26-bit mode switch to SVC here as
     // the ColourV handler runs in SVC in 32-bit builds.
@@ -443,7 +443,7 @@ VectorReturn InterceptColTrans::setFontCols(Regs& regs)
     return VectorReturn::claim();
 }
 
-typedef VectorReturn (InterceptColTrans::*Handler)(InterceptorBase::Regs&);
+typedef VectorReturn (InterceptColTrans::*Handler)(OS::Regs&);
 
 static const Handler intcolour_table[] = {
     &InterceptColTrans::selectTable,    /* SelectTable */
@@ -485,7 +485,7 @@ static const Handler intcolour_table[] = {
 };
 
 // The ColourV interception routine. `interceptcolour`
-VectorReturn InterceptColTrans::intercept(Regs& regs, CoreWS& ws)
+VectorReturn InterceptColTrans::intercept(OS::Regs& regs, CoreWS& ws)
 {
     // Is this a ColourTrans call we're not interested in?
     if (ws.m_interceptor.hasPassthrough(Passthrough_ColTrans))

@@ -1,0 +1,25 @@
+#pragma once
+
+#include "RLib/RLib.h"
+
+namespace riscos {
+namespace Geometry {
+
+template<typename T>
+struct Offset {
+    T dx;
+    T dy;
+
+    Offset() {}
+    Offset(const Offset& rhs) : dx(rhs.dx), dy(rhs.dy) {}
+    Offset(const T& dx, const T& dy) : dx(dx), dy(dy) {}
+
+    Offset& operator+=(const Offset& rhs) { dx += rhs.dx; dy += rhs.dy; return *this; }
+    Offset& operator-=(const Offset& rhs) { dx -= rhs.dx; dy -= rhs.dy; return *this; }
+
+    Offset operator+(const Offset& rhs) const { return Offset(dx + rhs.dx, dy + rhs.dy); }
+    Offset operator-(const Offset& rhs) const { return Offset(dx - rhs.dx, dy - rhs.dy); }
+    Offset operator-() const { return Offset(-dx, -dy); }
+};
+
+} } // namsepace riscos::Geometry

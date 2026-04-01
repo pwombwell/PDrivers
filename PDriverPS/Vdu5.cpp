@@ -1,5 +1,5 @@
 #include "Core/PDriver.h"
-#include "Vdu5.h"
+#include "VDU5.h"
 
 #include "Colour.h"
 #include "GlobalWS.h"

@@ -1,92 +1,58 @@
 #include "PDriver.h"
-#include "Vdu5.h"
+#include "VDU5.h"
 
 #include "Device.h"
 #include "Job.h"
 #include "Workspace.h"
 
-void Vdu5State::init(uint8_t& cursorControl)
+MyError VDU5::init(uint8_t& cursorControl, CoreWS& ws)
 {
-    m_charSize.x = 16;
-    m_charSize.y = 32;
-    m_charSpacing.x = 16;
-    m_charSpacing.y = 32;
-    cursorControl = 0x40u;
+    MyError err = vdu5_flush(ws);
+    if (err)
+        return err;
+
+    m_charSize.width = 16;
+    m_charSize.height = 32;
+    m_charSpacing.dx = 16;
+    m_charSpacing.dy = 32;
+
+    cursorControl = 0x40;
     adjustAdvances(cursorControl);
 }
 
-void Vdu5State::adjustAdvances(uint8_t cursorControl)
+// Routine to calculate the character and line advances from the information
+// in 'vdu5charspace' and 'm_cursorControl'.
+void VDU5::adjustAdvances(uint8_t cursorControl)
 {
-    int32_t x = m_charSpacing.x.raw();
-    int32_t y = m_charSpacing.y.raw();
+    // Get defined character spacing.
+    Offset<OS::Unit> charAdvance = m_charSpacing;
 
-    if ((cursorControl & 0x02u) != 0u) {
-        x = -x;
-    }
-    if ((cursorControl & 0x04u) == 0u) {
-        y = -y;
-    }
+    // Change signs of spacing to get the sum of the two advances.
+    if ((cursorControl & 0x02u) != 0u)
+        charAdvance.dx = -charAdvance.dx;
 
-    int32_t lineX = x;
-    int32_t lineY = y;
+    if ((cursorControl & 0x04u) == 0u)
+        charAdvance.dy = -charAdvance.dy;
 
+    Offset<OS::Unit> lineAdvance = charAdvance;
+
+    // Make appropriate movement horizontal and vertical.
     if ((cursorControl & 0x08u) == 0u) {
-        y = 0;
-        lineX = 0;
+        charAdvance.dy = 0;
+        lineAdvance.dx = 0;
     } else {
-        x = 0;
-        lineY = 0;
+        charAdvance.dx = 0;
+        lineAdvance.dy = 0;
     }
 
-    int32_t autoX = x;
-    int32_t autoY = y;
-    if ((cursorControl & 0x20u) != 0u) {
-        autoX = 0;
-        autoY = 0;
-    }
+    // Set automatic advance to character advance.
+    Offset<OS::Unit> autoAdvance(charAdvance);
 
-    m_charAdvance.x = x;
-    m_charAdvance.y = y;
-    m_lineAdvance.x = lineX;
-    m_lineAdvance.y = lineY;
-    m_autoAdvance.x = autoX;
-    m_autoAdvance.y = autoY;
-}
+    // Then disable automatic advance if required.
+    if ((cursorControl & 0x20u) != 0u)
+        autoAdvance = Offset<OS::Unit>(0, 0);
 
-int32_t Vdu5State::horizontalCharOrigin(const IntRect& graphicsWindow,
-                                        uint8_t cursorControl) const
-{
-    if ((cursorControl & 0x02u) == 0u) {
-        return graphicsWindow.x0;
-    }
-    return graphicsWindow.x1 - m_charSize.x.raw();
-}
-
-int32_t Vdu5State::verticalCharOrigin(const IntRect& graphicsWindow,
-                                      const ScreenVars& screenVars,
-                                      uint8_t cursorControl) const
-{
-    int32_t pixel = 1;
-    pixel <<= screenVars.curryeig;
-    if ((cursorControl & 0x04u) == 0u) {
-        return graphicsWindow.y1 - pixel;
-    }
-    return graphicsWindow.y0 - pixel + m_charSize.y.raw();
-}
-
-MyError initvdu5info(CoreWS& ws)
-{
-    MyError err = vdu5_flush(ws);
-    if (err) {
-        return err;
-    }
-
-    CoreJobWS* jobWS = ws.currentws;
-    jobWS->vdu5().init(jobWS->cursorcontrol);
-    return nullptr;
-}
-
-void adjustvdu5advances(CoreJobWS* coreJobWS)
-{
-    coreJobWS->vdu5().adjustAdvances(coreJobWS->cursorcontrol);
+    m_charAdvance = charAdvance;
+    m_lineAdvance = lineAdvance;
+    m_autoAdvance = autoAdvance;
 }

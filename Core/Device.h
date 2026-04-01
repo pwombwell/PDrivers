@@ -2,7 +2,10 @@
 #define CORE_DEVICE_H
 
 #include "OS.h"
-#include "RLib/Geometry/Point.h"
+
+// should probably be able to forward declare these.
+#include "RLib/Geometry.h"
+#include "RLibX/Sprite.h"
 
 // For _kernel_swi_regs - should probably switch to something
 // better (only r1-r7 are used.)
@@ -144,16 +147,12 @@ MyError pagebox_setup(int32_t copies,
  * If copies_out != 0, rect/box outputs are valid.
  *
  * On success this also prepares usersbg/usersoffset/usersbox/userstransform/
- * usersbottomleft state for the returned box (as per Device.s contract).
+ * usersbottomleft state for the returned box.
  */
-MyError pagebox_nextbox(int32_t copies_in,
-                                int32_t *copies_out,
-                                uint32_t *rect_id_out,
-                                int32_t *left_out,
-                                int32_t *bottom_out,
-                                int32_t *right_out,
-                                int32_t *top_out,
-                                CoreWS& ws);
+MyError pagebox_nextbox(uint32_t& copies,
+                        uint32_t& rectId,
+                        Geometry::Rect<OS::Unit>& box,
+                        CoreWS& ws);
 
 /* Return to the maximum clip box for the current print area. */
 MyError pagebox_setmaxbox(CoreWS& ws);
@@ -166,11 +165,7 @@ MyError pagebox_cleartobg(CoreWS& ws);
  *
  * Backend should clip to intersection(new box, current maximum clip box).
  */
-MyError pagebox_setnewbox(int32_t left,
-                                  int32_t bottom,
-                                  int32_t right,
-                                  int32_t top,
-                                  CoreWS& ws);
+MyError pagebox_setnewbox(const Geometry::Rect<OS::Unit>& box, CoreWS& ws);
 
 /*
  * Box/coordinate conventions (from Device.s):
@@ -519,7 +514,7 @@ MyError font_passstart(uint32_t pass,
  * millipoints relative to lower-left of user's box.
  */
 MyError font_paintchunk(const uint8_t *chunk,
-                                const riscos::Geometry::Point<OS::Millipoint>& position,
+                                const Geometry::Point<OS::Millipoint>& position,
                                 uint32_t length,
                                 uint32_t pass,
                                 CoreWS& ws);
@@ -575,11 +570,10 @@ MyError jpeg_plotscaled(const uint8_t *jpeg,
  * flags bit 0 set => matrix_or_coords points to destination coords,
  * otherwise it points to a transform matrix.
  */
-MyError jpeg_plottransformed(const uint8_t *jpeg,
-                                     uint32_t flags,
-                                     const int32_t *matrix_or_coords,
-                                     uint32_t length,
-                                     CoreWS& ws);
+MyError jpeg_plottransformed(const uint8_t *jpeg, uint32_t length,
+                             Draw::Matrix* matrix,
+                             Sprite::Coords* coords,
+                             CoreWS& ws);
 
 
 /* Screen dump handling. */

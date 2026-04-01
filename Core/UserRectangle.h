@@ -15,8 +15,8 @@ public:
     uint32_t rectangleid;
     uint32_t rectanglebg;
 
-    Point<OS::Unit> rectoffset;
-    Point<OS::Unit> rectbox; // size
+    Offset<OS::Unit> rectoffset;
+    Size<OS::Unit> rectbox;
     Base::Fixed<16> recttransform[4];
     Point<OS::Millipoint> rectbottomleft;
 

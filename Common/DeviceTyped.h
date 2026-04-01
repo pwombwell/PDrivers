@@ -13,14 +13,6 @@
  * encode units/packing and transformed-plot flags while call sites migrate.
  */
 
-inline MyError pagebox_setnewbox(const OS::Rect& rect, CoreWS& ws)
-{
-    return pagebox_setnewbox(rect.left.raw(),
-                             rect.bottom.raw(),
-                             rect.right.raw(),
-                             rect.top.raw(),
-                             ws);
-}
 
 inline MyError colour_setrealrgb(DeviceRgb colour, CoreWS& ws)
 {
@@ -475,30 +467,6 @@ inline MyError jpeg_plotscaled(const uint8_t* jpeg,
                            length,
                            flags,
                            ws);
-}
-
-inline MyError jpeg_plottransformed(const uint8_t* jpeg,
-                                             const Draw::Matrix* matrix,
-                                             uint32_t length,
-                                             CoreWS& ws)
-{
-    return jpeg_plottransformed(jpeg,
-                                0,
-                                device_draw_matrix_raw(matrix),
-                                length,
-                                ws);
-}
-
-inline MyError jpeg_plottransformed(const uint8_t* jpeg,
-                                             const DeviceDestCoords& destCoords,
-                                             uint32_t length,
-                                             CoreWS& ws)
-{
-    return jpeg_plottransformed(jpeg,
-                                1u << 0,
-                                device_dest_coords_raw(&destCoords),
-                                length,
-                                ws);
 }
 
 inline MyError picture_insert(const uint8_t* path,

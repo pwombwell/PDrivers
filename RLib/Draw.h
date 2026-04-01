@@ -1,6 +1,7 @@
 #pragma once
 
 #include "RLib/RLib.h"
+#include "RLibX/OS.h" // For OS::Unit - clearly in the wrong directory
 #include "Geometry.h"
 #include "Base/Fixed.h"
 
@@ -10,6 +11,7 @@ namespace Draw {
 // A Draw::Unit is a 24:08 fixed point type.
 typedef Base::Fixed<8> Unit;
 typedef Geometry::Rect<Unit> Rect;
+typedef Geometry::Point<Unit> Point;
 
 struct Matrix {
     Base::Fixed<16> a, b, c, d;
@@ -68,6 +70,43 @@ struct Matrix {
     void setIdentity() {
         *this = identity();
     }
+
+    void scaleX(const Base::Fixed<16>& s) {
+        a *= s;
+        c *= s;
+        e *= s;
+    }
+
+    void scaleY(const Base::Fixed<16>& s) {
+        b *= s;
+        d *= s;
+        f *= s;
+    }
+
+    void translate(const Geometry::Offset<Base::Fixed<8> >& s) {
+        e += s.dx;
+        f += s.dy;
+    }
+
+    Point transformPoint(const Point& p) const {
+        int64_t x = ((int64_t)a.raw() * p.x.raw()) + ((int64_t)c.raw() * p.y.raw());
+        int64_t y = ((int64_t)b.raw() * p.x.raw()) + ((int64_t)d.raw() * p.y.raw());
+        return Point(Unit::fromRaw(x >> 16) + e, Unit::fromRaw(y >> 16) + f);
+    }
 };
 
-} } // namespace riscos::Draw
+} // namespace Draw
+
+// Some conversions. Best placed outside the Draw namespace so they're more
+// easily found by the compiler.
+inline Draw::Unit& operator+=(Draw::Unit& lhs, const OS::Unit& rhs) {
+    lhs += Draw::Unit::fromInt(rhs.raw());
+    return lhs;
+}
+
+inline Draw::Unit& operator-=(Draw::Unit& lhs, const OS::Unit& rhs) {
+    lhs -= Draw::Unit::fromInt(rhs.raw());
+    return lhs;
+}
+
+} // namespace riscos

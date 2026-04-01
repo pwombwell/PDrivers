@@ -75,21 +75,21 @@ MyError releaseMonitorOutput(CoreWS& ws)
 
 int wrch_vector_handler(_kernel_swi_regs* kernelRegs, void* pw)
 {
-    InterceptorBase::Regs regs(kernelRegs);
+    OS::Regs regs(kernelRegs);
 
     return InterceptWrch::intercept(regs, coreWs(pw)).toCMHG();
 }
 
 int colour_vector_handler(_kernel_swi_regs* kernelRegs, void* pw)
 {
-    InterceptorBase::Regs regs(kernelRegs);
+    OS::Regs regs(kernelRegs);
 
     return InterceptColTrans::intercept(regs, coreWs(pw)).toCMHG();
 }
 
 int draw_vector_handler(_kernel_swi_regs* kernelRegs, void* pw)
 {
-    InterceptorBase::Regs regs(kernelRegs);
+    OS::Regs regs(kernelRegs);
 
     return InterceptDraw::intercept(regs, coreWs(pw)).toCMHG();
 }

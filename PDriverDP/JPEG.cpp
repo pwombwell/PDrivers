@@ -70,12 +70,10 @@ static void jpegScaleCoords(JobWS& jobWS,
     y = (YScale(&jobWS, y << 8) - (int32_t)jobWS.output().currentYOffset()) >> 8;
 }
 
-static void jpegOffsetCoords(JobWS& jobWS,
-                             int32_t& x,
-                             int32_t& y)
+static void jpegOffsetCoords(Point<Draw::Unit> p, Point<int32_t>& out, JobWS& job)
 {
-    x = XScale(&jobWS, x) - (int32_t)jobWS.output().currentXOffset();
-    y = YScale(&jobWS, y) - (int32_t)jobWS.output().currentYOffset();
+    out.x = XScale(&job, p.x.raw()) - (int32_t)job.output().currentXOffset();
+    out.y = YScale(&job, p.y.raw()) - (int32_t)job.output().currentYOffset();
 }
 
 static const int32_t* jpegResolveScaleBlock(const int32_t* scale)
@@ -250,11 +248,9 @@ MyError jpeg_plotscaled(const uint8_t* jpeg,
     return err;
 }
 
-MyError jpeg_plottransformed(const uint8_t* jpeg,
-                                      uint32_t flags,
-                                      const int32_t* matrixOrCoords,
-                                      uint32_t length,
-                                      CoreWS& ws)
+MyError jpeg_plottransformed(const uint8_t* jpeg, uint32_t length,
+                             Draw::Matrix* matrixPtr, Sprite::Coords* coordsPtr,
+                             CoreWS& ws)
 {
     JobWS& jobWS(toJobWS(*ws.currentws));
     uint32_t width = 0;
@@ -279,35 +275,36 @@ MyError jpeg_plottransformed(const uint8_t* jpeg,
     if (err != nullptr)
         return err;
 
-    if ((flags & 1u) != 0u) {
-        int32_t adjustedCoords[8];
-        for (int i = 0; i < 8; i += 2) {
-            adjustedCoords[i] = matrixOrCoords[i];
-            adjustedCoords[i + 1] = matrixOrCoords[i + 1];
-            jpegOffsetCoords(jobWS, adjustedCoords[i], adjustedCoords[i + 1]);
+    if (coordsPtr) {
+        const Sprite::Coords& coords(*coordsPtr);
+
+        Point<Draw::Unit> scaledCoords[4];
+
+        for (int i = 0; i < 4; i++) {
+            jpegOffsetCoords(coords[i], scaledCoords[i], jobWS);
         }
 
         err = _swix(JPEG_PlotTransformed,
                     _INR(0, 3),
                     jpeg,
-                    flags,
-                    adjustedCoords,
+                    1u<<1, // coords
+                    &scaledCoords,
                     length);
     } else {
-        int32_t adjustedMatrix[6];
-        adjustedMatrix[0] = XScale(&jobWS, matrixOrCoords[0]);
-        adjustedMatrix[1] = YScale(&jobWS, matrixOrCoords[1]);
-        adjustedMatrix[2] = XScale(&jobWS, matrixOrCoords[2]);
-        adjustedMatrix[3] = YScale(&jobWS, matrixOrCoords[3]);
-        adjustedMatrix[4] = matrixOrCoords[4];
-        adjustedMatrix[5] = matrixOrCoords[5];
-        jpegOffsetCoords(jobWS, adjustedMatrix[4], adjustedMatrix[5]);
+        Draw::Matrix adjustedMatrix = *matrixPtr;
+
+        // OS to pixels. Multiply by bufferpix_l2size. We copy the ARM original
+        // that does this after the scaling, so loses precision.
+        adjustedMatrix.scaleX(jobWS.output().currentXScaleNEW() * 2 / 180);
+        adjustedMatrix.scaleY(jobWS.output().currentYScaleNEW() * 2 / 180);
+
+        adjustedMatrix.translate(-jobWS.output().currentOffset());
 
         err = _swix(JPEG_PlotTransformed,
                     _INR(0, 3),
                     jpeg,
-                    flags,
-                    adjustedMatrix,
+                    0, // matrix
+                    &adjustedMatrix,
                     length);
     }
 

@@ -9,24 +9,24 @@ class JobWS;
 
 class InterceptColTrans : public InterceptorBase {
 public:
-    static VectorReturn intercept(Regs& regs, CoreWS& ws);
+    static VectorReturn intercept(OS::Regs& regs, CoreWS& ws);
 
 private:
     InterceptColTrans(CoreWS& ws, JobWS& job, FileHandle handle)
         : m_ws(ws), m_job(job), m_handle(handle)
     { }
 
-    VectorReturn selectTable(Regs& regs);
-    VectorReturn setGCOL(Regs& regs);
-    VectorReturn retCN(Regs& regs);
-    VectorReturn retModeCN(Regs& regs);
-    VectorReturn setOppGCOL(Regs& regs);
-    VectorReturn retOppCN(Regs& regs);
-    VectorReturn retModeOppCN(Regs& regs);
-    VectorReturn setFontCols(Regs& regs);
-    VectorReturn generateTable(Regs& regs);
+    VectorReturn selectTable(OS::Regs& regs);
+    VectorReturn setGCOL(OS::Regs& regs);
+    VectorReturn retCN(OS::Regs& regs);
+    VectorReturn retModeCN(OS::Regs& regs);
+    VectorReturn setOppGCOL(OS::Regs& regs);
+    VectorReturn retOppCN(OS::Regs& regs);
+    VectorReturn retModeOppCN(OS::Regs& regs);
+    VectorReturn setFontCols(OS::Regs& regs);
+    VectorReturn generateTable(OS::Regs& regs);
 
-    VectorReturn tableGenerate(Regs& regs);
+    VectorReturn tableGenerate(OS::Regs& regs);
     VectorReturn pass();
 
 private:

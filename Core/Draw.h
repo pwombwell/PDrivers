@@ -61,16 +61,16 @@ class CoreWS;
 
 class InterceptDraw : public InterceptorBase {
 public:
-    static VectorReturn intercept(Regs& regs, CoreWS& ws);
+    static VectorReturn intercept(OS::Regs& regs, CoreWS& ws);
 
 private:
     InterceptDraw(CoreWS& ws, CoreJobWS& job)
         : m_ws(ws), m_job(job)
     { }
 
-    VectorReturn fill(Regs& regs);
-    VectorReturn stroke(Regs& regs);
-    VectorReturn processPath(Regs& regs);
+    VectorReturn fill(OS::Regs& regs);
+    VectorReturn stroke(OS::Regs& regs);
+    VectorReturn processPath(OS::Regs& regs);
     VectorReturn pass();
     VectorReturn drawReturn(MyError err);
 

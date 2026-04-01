@@ -7,7 +7,7 @@
 #include "JobWS.h"
 #include "PDriverPS.h"
 #include "Private.h"
-#include "Vdu5.h"
+#include "VDU5.h"
 
 #include "Core/Job.h"
 #include "Core/OS.h"

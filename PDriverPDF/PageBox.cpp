@@ -5,7 +5,7 @@
 #include "PDriverPDF.h"
 #include "Plot.h"
 #include "Private.h"
-#include "Vdu5.h"
+#include "VDU5.h"
 
 #include "Core/Job.h"
 #include "Core/Workspace.h"
@@ -94,68 +94,52 @@ MyError pagebox_setup(int32_t copies,
                           *ps_job_ws, psWS);
 }
 
-MyError pagebox_nextbox(int32_t copies_in,
-                                int32_t *copies_out,
-                                uint32_t *rect_id_out,
-                                int32_t *left_out,
-                                int32_t *bottom_out,
-                                int32_t *right_out,
-                                int32_t *top_out,
-                                CoreWS& ws)
+MyError pagebox_nextbox(uint32_t& copies,
+                        uint32_t& rectId,
+                        Geometry::Rect<OS::Unit>& box,
+                        CoreWS& ws)
 {
-    CoreJobWS *core_job_ws = ws.currentws;
-    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    MyError err;
+    JobWS& job = (JobWS&)*ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
 #if PSDebugPageBox
-    MyError err = output_immstring("% pagebox_nextbox\n", psWS);
-    if (err) {
+    if ((err = output_immstring("% pagebox_nextbox\n", psWS)) != nullptr)
         return err;
-    }
 #endif
 
-    UserRectangle *rect = ps_job_ws->currentrect;
-    if (rect != nullptr) {
-        ps_job_ws->currentrect = rect->next();
-    }
+    UserRectangle *rect = job.currentrect;
+    if (rect != nullptr)
+        job.currentrect = rect->next();
 
     if (rect == nullptr) {
-        MyError err = pagebox_clearclips(*ps_job_ws, psWS);
-        if (err) {
+        if ((err = pagebox_clearclips(job, psWS)) != nullptr)
             return err;
-        }
-        err = pdf_end_page(*ps_job_ws, psWS);
-        if (err) {
+        if ((err = pdf_end_page(job, psWS)) != nullptr)
             return err;
-        }
 
-        *copies_out = 0;
+        copies = 0;
 
         return nullptr;
     }
 
     vdu5_changed(ws, (uint32_t)-1);
 
-    core_job_ws->usersbg = rect->rectanglebg;
+    job.usersbg = rect->rectanglebg;
 
-    core_job_ws->usersbottomleft = rect->rectbottomleft;
-    core_job_ws->userstransform[0] = rect->recttransform[0];
-    core_job_ws->userstransform[1] = rect->recttransform[1];
-    core_job_ws->userstransform[2] = rect->recttransform[2];
-    core_job_ws->userstransform[3] = rect->recttransform[3];
-    core_job_ws->usersoffset = rect->rectoffset;
-    core_job_ws->usersbox = rect->rectbox;
+    job.usersbottomleft = rect->rectbottomleft;
 
-    MyError err = pagebox_setmaxbox(ws);
-    if (err) {
+    job.userstransform[0] = rect->recttransform[0];
+    job.userstransform[1] = rect->recttransform[1];
+    job.userstransform[2] = rect->recttransform[2];
+    job.userstransform[3] = rect->recttransform[3];
+    job.usersoffset = rect->rectoffset;
+    job.usersbox = rect->rectbox;
+
+    if ((err = pagebox_setmaxbox(ws)) != nullptr)
         return err;
-    }
 
-    *copies_out = copies_in;
-    *rect_id_out = rect->rectangleid;
-    *left_out = 0;
-    *bottom_out = 0;
-    *right_out = rect->rectbox.x.raw();
-    *top_out = rect->rectbox.y.raw();
+    rectId = rect->rectangleid;
+    box = Geometry::Rect<OS::Unit>(Offset<OS::Unit>(0,0), rect->rectbox);
 
     return nullptr;
 }
@@ -212,8 +196,8 @@ MyError pagebox_setmaxbox(CoreWS& ws)
     if ((err = output_immstring("cm\n", psWS)) != nullptr)
         return err;
 
-    Point<OS::Unit> boxSize = core_job_ws->usersbox;
-    if ((err = pdf_rect(0, 0, boxSize.x, boxSize.y, psWS)) != nullptr)
+    Size<OS::Unit> boxSize = core_job_ws->usersbox;
+    if ((err = pdf_rect(0, 0, boxSize.width, boxSize.height, psWS)) != nullptr)
         return err;
     if ((err = output_immstring("W\nn\n", psWS)) != nullptr)
         return err;
@@ -241,11 +225,7 @@ MyError pagebox_cleartobg(CoreWS& ws)
     return plot_fillclipbox(ws);
 }
 
-MyError pagebox_setnewbox(int32_t left,
-                                  int32_t bottom,
-                                  int32_t right,
-                                  int32_t top,
-                                  CoreWS& ws)
+MyError pagebox_setnewbox(const Rect<OS::Unit>& box, CoreWS& ws)
 {
     CoreJobWS *core_job_ws = ws.currentws;
     JobWS *ps_job_ws = (JobWS *)ws.currentws;
@@ -265,9 +245,7 @@ MyError pagebox_setnewbox(int32_t left,
         return err;
     ps_job_ws->jobclipped = true;
 
-    int32_t width = right - left;
-    int32_t height = top - bottom;
-    if ((err = pdf_rect(left, bottom, width, height, psWS)) != nullptr)
+    if ((err = pdf_rect(box.x0, box.y0, box.width(), box.height(), psWS)) != nullptr)
         return err;
     return output_immstring("W\nn\n", psWS);
 }

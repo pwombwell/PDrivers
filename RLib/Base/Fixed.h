@@ -9,15 +9,15 @@
 namespace riscos {
 namespace Base {
 
-template<uint8_t FractionBits>
+template<uint8_t Shift>
 class Fixed
 {
 public:
-    enum { k_fractionBits = FractionBits };
+    enum { kShift = Shift };
 
     Fixed() : m_v(0) {}
     Fixed(const Fixed& rhs) : m_v(rhs.m_v) {}
-//    explicit Fixed(int32_t i) : m_v(i << k_fractionBits) {}
+//    explicit Fixed(int32_t i) : m_v(i << Shift) {}
 
     Fixed& operator=(const Fixed& rhs) {
         m_v = rhs.m_v;
@@ -27,7 +27,7 @@ public:
     // Construct from an integer.
     static Fixed fromInt(int32_t i) {
         Fixed r;
-        r.m_v = i << k_fractionBits;
+        r.m_v = i << Shift;
         return r;
     }
 
@@ -40,14 +40,18 @@ public:
 
     int32_t raw() const { return m_v; }
 
-    int32_t toIntTruncated() const { return m_v >> k_fractionBits; }
+    int32_t toIntTruncated() const { return m_v >> Shift; }
 
     Fixed operator-() const { return Fixed::fromRaw(-m_v); }
 
     Fixed& operator+=(const Fixed& o) { m_v += o.m_v; return *this; }
     Fixed& operator-=(const Fixed& o) { m_v -= o.m_v; return *this; }
+
+    template<uint8_t S> Fixed& operator*=(const Fixed<S>& v) {
+        m_v = (int32_t)(((int64_t)m_v * v.raw()) >> S); return *this;
+    }
     Fixed& operator*=(int32_t i) { m_v *= i; return *this; }
-    Fixed& operator/=(int32_t i) { m_v /= i; return *this; }
+    Fixed& operator/=(int32_t i); // wrong rounding: { m_v /= i; return *this; }
 
     Fixed operator+(const Fixed& o) const { Fixed r(*this); r += o; return r; }
     Fixed operator-(const Fixed& o) const { Fixed r(*this); r -= o; return r; }
@@ -65,29 +69,37 @@ private:
     int32_t m_v;
 };
 
+template<uint8_t Shift>
+Fixed<Shift>& Fixed<Shift>::operator/=(int32_t i)
+{
+    m_v = (m_v >= 0) ? ((m_v + i / 2) / i)
+                     : -(((-m_v) + i / 2) / i);
+    return *this;
+}
+
 // Fails on Norcroft C++.
-// template<uint8_t FractionBits>
-// struct NumericLimits< Fixed<FractionBits> >
+// template<uint8_t Shift>
+// struct NumericLimits< Fixed<Shift> >
 // {
-//     static Fixed<FractionBits> min() {
-//         return Fixed<FractionBits>::fromRaw(1);
+//     static Fixed<Shift> min() {
+//         return Fixed<Shift>::fromRaw(1);
 //     }
 // 
-//     static Fixed<FractionBits> max() {
-//         return Fixed<FractionBits>::fromRaw(0x7fffffff);
+//     static Fixed<Shift> max() {
+//         return Fixed<Shift>::fromRaw(0x7fffffff);
 //     }
 // 
-//     static Fixed<FractionBits> lowest() {
-//         return Fixed<FractionBits>::fromRaw((int32_t)0x80000000u);
+//     static Fixed<Shift> lowest() {
+//         return Fixed<Shift>::fromRaw((int32_t)0x80000000u);
 //     }
 // };
-template<uint8_t FractionBits>
-inline Fixed<FractionBits> numericMax(Fixed<FractionBits>*) {
-    return Fixed<FractionBits>::fromRaw(0x7fffffff);
+template<uint8_t Shift>
+inline Fixed<Shift> numericMax(Fixed<Shift>*) {
+    return Fixed<Shift>::fromRaw(0x7fffffff);
 }
-template<uint8_t FractionBits>
-inline Fixed<FractionBits> numericLowest(Fixed<FractionBits>*) {
-    return Fixed<FractionBits>::fromRaw((int32_t)0x80000000u);
+template<uint8_t Shift>
+inline Fixed<Shift> numericLowest(Fixed<Shift>*) {
+    return Fixed<Shift>::fromRaw((int32_t)0x80000000u);
 }
 
 typedef Fixed<8> _DrawUnit;

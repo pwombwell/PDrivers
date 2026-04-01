@@ -37,7 +37,14 @@ struct Unit {
 
     Unit operator+(const Unit& rhs) const { return Unit(value + rhs.value); }
     Unit operator-(const Unit& rhs) const { return Unit(value - rhs.value); }
+    Unit operator*(uint32_t rhs) const { return Unit(value * rhs); }
+
     Unit operator-() const { return Unit(-value); }
+
+    Unit& operator++()    { value++; return *this; }
+    Unit operator++(int) { Unit tmp(*this); ++*this; return tmp; }
+    Unit& operator--()    { value--; return *this; }
+    Unit operator--(int) { Unit tmp(*this); --*this; return tmp; }
 
     bool operator==(const Unit& rhs) const { return value == rhs.value; }
     bool operator!=(const Unit& rhs) const { return value != rhs.value; }
@@ -82,20 +89,6 @@ private:
     }
 
     int32_t value;
-};
-
-struct Rect {
-    Unit left;
-    Unit bottom;
-    Unit right;
-    Unit top;
-
-    Rect() {}
-    Rect(Unit leftValue, Unit bottomValue, Unit rightValue, Unit topValue)
-        : left(leftValue)
-        , bottom(bottomValue)
-        , right(rightValue)
-        , top(topValue) {}
 };
 
 // Scaling factors for plotting

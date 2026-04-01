@@ -27,7 +27,7 @@ VectorReturn InterceptDraw::drawReturn(MyError err)
     return VectorReturn(err);
 }
 
-VectorReturn InterceptDraw::processPath(Regs& regs)
+VectorReturn InterceptDraw::processPath(OS::Regs& regs)
 {
     // This is a Draw_ProcessPath call. We can hand it on to the Draw module if
     // it isn't meant to produce screen output. Otherwise, we produce an error.
@@ -46,7 +46,7 @@ VectorReturn InterceptDraw::processPath(Regs& regs)
     return VectorReturn(err);
 }
 
-VectorReturn InterceptDraw::fill(Regs& regs)
+VectorReturn InterceptDraw::fill(OS::Regs& regs)
 {
     MyError err = m_job.checkPersistentError();
     if (err)
@@ -122,7 +122,7 @@ VectorReturn InterceptDraw::fill(Regs& regs)
     return drawReturn(err);
 }
 
-VectorReturn InterceptDraw::stroke(Regs& regs)
+VectorReturn InterceptDraw::stroke(OS::Regs& regs)
 {
     MyError err = m_job.checkPersistentError();
     if (err)
@@ -225,7 +225,7 @@ VectorReturn InterceptDraw::stroke(Regs& regs)
     return drawReturn(err);
 }
 
-VectorReturn InterceptDraw::intercept(Regs& regs, CoreWS& ws)
+VectorReturn InterceptDraw::intercept(OS::Regs& regs, CoreWS& ws)
 {
     /* Is this Draw output we're not interested in? */
     if (ws.m_interceptor.hasPassthrough(Passthrough_Draw))

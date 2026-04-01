@@ -10,10 +10,10 @@ class FontPaintStream;
 
 class InterceptFontSWI : public InterceptorBase {
 public:
-    static MyError intercept(Regs& regs, CoreWS& ws);
+    static MyError intercept(OS::Regs& regs, CoreWS& ws);
 
 private:
-    InterceptFontSWI(Regs& regs, CoreWS& ws, CoreJobWS& job)
+    InterceptFontSWI(OS::Regs& regs, CoreWS& ws, CoreJobWS& job)
         : m_regs(regs), m_ws(ws), m_job(job)
     { }
 
@@ -21,7 +21,7 @@ private:
     MyError paint(FontHandle font,
                   const uint8_t* string,
                   FontPaintFlag flags,
-                  FontPaintPoint position,
+                  FontPoint position,
                   const FontPaintCoords* coordBlock,
                   const int32_t* matrix,
                   uint32_t length);
@@ -55,7 +55,7 @@ private:
     MyError finishPaint(MyError err);
 
 private:
-    Regs&       m_regs;
+    OS::Regs&   m_regs;
     CoreWS&     m_ws;
     CoreJobWS&  m_job;
 };

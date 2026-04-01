@@ -8,8 +8,9 @@
 #include "RLib/Draw.h"
 #include "RLib/Geometry.h"
 
-typedef Point<OS::Millipoint> FontPaintPoint;
-typedef Geometry::Rect<OS::Millipoint> FontPaintRect;
+typedef Offset<OS::Millipoint> FontOffset;
+typedef Point<OS::Millipoint> FontPoint;
+typedef Geometry::Rect<OS::Millipoint> FontRect;
 
 class FontPaintAdjustments
 {
@@ -72,7 +73,7 @@ public:
 
     void setPaintEndOffset(OS::Millipoint dx, OS::Millipoint dy)
     {
-        m_paintEndPosition = FontPaintPoint(m_paintPosition.x + dx,
+        m_paintEndPosition = FontPoint(m_paintPosition.x + dx,
                                             m_paintPosition.y + dy);
     }
     void setPaintEndOffset(int32_t dx, int32_t dy)
@@ -125,7 +126,7 @@ public:
         m_adjustments.m_spaceAddX = spaceAddX;
     }
 
-    void setRuboutBox(const FontPaintRect& ruboutBox)
+    void setRuboutBox(const FontRect& ruboutBox)
     {
         m_ruboutBox = ruboutBox;
     }
@@ -156,7 +157,7 @@ public:
     void setInitialState(FontHandle initialFont,
                          const uint8_t* stringAddress,
                          uint32_t initialFlags,
-                         const FontPaintPoint& startPosition)
+                         const FontPoint& startPosition)
     {
         m_initialFont = initialFont;
         m_stringAddress = stringAddress;
@@ -172,11 +173,6 @@ public:
         m_underlineThickness = 0;
         m_paintPosition = m_startPosition;
         m_ruboutStart = m_ruboutBox.x0;
-    }
-
-    void applyMovement(int32_t dx, int32_t dy)
-    {
-        m_paintPosition.offset(FontPaintPoint(dx, dy));
     }
 
     void setUnderline(int32_t position, int32_t thickness)
@@ -199,10 +195,10 @@ public:
     FontHandle          m_initialFont;
     const uint8_t*      m_stringAddress;
     uint32_t            m_initialFlags;
-    FontPaintPoint      m_startPosition;
+    FontPoint      m_startPosition;
 
-    FontPaintPoint      m_paintPosition;
-    FontPaintPoint      m_paintEndPosition;
+    FontPoint      m_paintPosition;
+    FontPoint      m_paintEndPosition;
 
     FontHandle          m_font;
     uint32_t            m_flags;
@@ -211,7 +207,7 @@ public:
     OS::Millipoint      m_underlineThickness;
 
     FontPaintAdjustments m_adjustments;
-    FontPaintRect       m_ruboutBox;            // Rubout box (if needed) in millipoints
+    FontRect            m_ruboutBox;            // Rubout box (if needed) in millipoints
 
     OS::Millipoint      m_ruboutStart;          // Start point of the current rubout section
     OS::Millipoint      m_ruboutEnd;            // End point of current rubout section

@@ -1345,16 +1345,13 @@ static MyError prepareRectangle(const UserRectangle& rect,
         return err;
 
     coreJobWS.usersbg = rect.rectanglebg;
-    coreJobWS.usersoffset.x = rect.rectoffset.x;
-    coreJobWS.usersoffset.y = rect.rectoffset.y;
-    coreJobWS.usersbox.x = rect.rectbox.x;
-    coreJobWS.usersbox.y = rect.rectbox.y;
+    coreJobWS.usersoffset = rect.rectoffset;
+    coreJobWS.usersbox = rect.rectbox;
     coreJobWS.userstransform[0] = rect.recttransform[0];
     coreJobWS.userstransform[1] = rect.recttransform[1];
     coreJobWS.userstransform[2] = rect.recttransform[2];
     coreJobWS.userstransform[3] = rect.recttransform[3];
-    coreJobWS.usersbottomleft.x = rect.rectbottomleft.x;
-    coreJobWS.usersbottomleft.y = rect.rectbottomleft.y;
+    coreJobWS.usersbottomleft = rect.rectbottomleft;
 
     prepared = true;
     return nullptr;
@@ -1385,46 +1382,32 @@ MyError pagebox_setup(int32_t copies,
     return pageboxMemorySetup(copies, coreJobWS, jobWS, ws);
 }
 
-MyError pagebox_nextbox(int32_t copies_in,
-                                 int32_t* copies_out,
-                                 uint32_t* rect_id_out,
-                                 int32_t* left_out,
-                                 int32_t* bottom_out,
-                                 int32_t* right_out,
-                                 int32_t* top_out,
-                                 CoreWS& ws)
+MyError pagebox_nextbox(uint32_t& copies,
+                        uint32_t& rectId,
+                        Rect<OS::Unit>& box,
+                        CoreWS& ws)
 {
+    MyError err;
     CoreJobWS& coreJobWS(*ws.currentws);
     JobWS& jobWS(toJobWS(coreJobWS));
 
-    if (ws.counting_pass != 0u) {
+    if (!ws.counting_pass) {
         UserRectangle* rect = ws.counting_nextrect;
         if (rect != nullptr) {
             ws.counting_nextrect = rect->next();
 
-            if (copies_out != nullptr)
-                *copies_out = copies_in;
-            if (rect_id_out != nullptr)
-                *rect_id_out = rect->rectangleid;
-            if (left_out != nullptr)
-                *left_out = rect->rectoffset.x.raw();
-            if (bottom_out != nullptr)
-                *bottom_out = rect->rectoffset.y.raw();
-            if (right_out != nullptr)
-                *right_out = rect->rectoffset.x.raw() + rect->rectbox.x.raw();
-            if (top_out != nullptr)
-                *top_out = rect->rectoffset.y.raw() + rect->rectbox.y.raw();
+            rectId = rect->rectangleid;
+            box = Rect<OS::Unit>(rect->rectoffset, rect->rectbox);
+
             return nullptr;
         }
 
         ws.counting_pass = 0u;
-        MyError err = pageboxMemorySetup(copies_in, coreJobWS, jobWS, ws);
-        if (err != nullptr)
+        if ((err = pageboxMemorySetup(copies, coreJobWS, jobWS, ws)) != nullptr)
             return err;
     }
 
-    MyError err = finalisePreparedBuffer(jobWS, ws);
-    if (err != nullptr)
+    if ((err = finalisePreparedBuffer(jobWS, ws)) != nullptr)
         return err;
 
     UserRectangle* rect = jobWS.output().currentRect();
@@ -1454,19 +1437,15 @@ MyError pagebox_nextbox(int32_t copies_in,
                 if (err != nullptr)
                     return err;
 
-                if (copies_out != nullptr)
-                    *copies_out = copies_in;
-                if (rect_id_out != nullptr)
-                    *rect_id_out = rect->rectangleid;
-                if (left_out != nullptr)
-                    *left_out = left;
-                if (bottom_out != nullptr)
-                    *bottom_out = bottom;
-                if (right_out != nullptr)
-                    *right_out = right;
-                if (top_out != nullptr)
-                    *top_out = top;
+                rectId = rect->rectangleid;
+
+                box.x0 = left;
+                box.y0 = bottom;
+                box.x1 = right;
+                box.y1 = top;
+
                 jobWS.output().setBufferMarked(true);
+
                 return nullptr;
             }
 
@@ -1518,19 +1497,16 @@ MyError pagebox_nextbox(int32_t copies_in,
         }
 
         int32_t nextCopies = 0;
-        err = endPage(copies_in, &nextCopies, jobWS, ws);
+        err = endPage(copies, &nextCopies, jobWS, ws);
         if (err != nullptr)
             return err;
 
         if (nextCopies == 0) {
-            if (copies_out != nullptr)
-                *copies_out = 0;
+            copies = 0;
             return nullptr;
         }
 
-        copies_in = nextCopies;
-        err = pageboxMemorySetup(copies_in, coreJobWS, jobWS, ws);
-        if (err != nullptr)
+        if ((err = pageboxMemorySetup(nextCopies, coreJobWS, jobWS, ws)) != nullptr)
             return err;
 
         initialiseCurrentRectangle(coreJobWS, jobWS);

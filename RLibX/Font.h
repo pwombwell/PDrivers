@@ -2,6 +2,7 @@
 
 #include "RLib/RLib.h"
 #include "RLib/Geometry/Point.h"
+#include "RLib/Geometry/Offset.h"
 #include "RLibX/OS.h"
 
 namespace riscos {
@@ -23,6 +24,7 @@ MyError convertToPoints(OS::Unit x, OS::Unit y,
                         OS::Millipoint& xOut, OS::Millipoint& yOut);
 
 MyError convertToPoints(Point<OS::Unit> p, Point<OS::Millipoint>& pOut);
+MyError convertToPoints(Offset<OS::Unit> p, Offset<OS::Millipoint>& pOut);
 
                                static MyError xscanString(FontHandle handle,
                             const uint8_t* str,

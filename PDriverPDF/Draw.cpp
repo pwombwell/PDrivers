@@ -17,15 +17,11 @@
 
 /* Draw call handling routines for the PDF printer driver. */
 
-static const int32_t *draw_matrix_ptr = nullptr;
-
-static Point<OS::Unit> drawOffset;
-
 static MyError draw_output_fixed24_8_space(int64_t value_24_8,
                                                     int32_t offset_os,
                                                     PDriverWS& psWS)
 {
-    /* Draw internal units are 24.8 fixed in OS units (1/256th OS unit). */
+    // Draw internal units are 24.8 fixed in OS units (1/256th OS unit).
     const int64_t denom = 256;
     int64_t total = value_24_8 + ((int64_t)offset_os * denom);
 
@@ -150,9 +146,9 @@ static MyError draw_check_escape(void) {
 #else
     MyError err = XOS_ReadEscapeState(&escaped);
 #endif
-    if (err) {
+    if (err)
         return err;
-    }
+
     if (escaped)
         return ErrorBlock_Escape;
 
@@ -162,28 +158,13 @@ static MyError draw_check_escape(void) {
 static MyError draw_outputcoords(int32_t x, int32_t y,
                                           PDriverWS& psWS)
 {
-    int64_t x_out = x;
-    int64_t y_out = y;
 
-    if (draw_matrix_ptr) {
-        int64_t a = draw_matrix_ptr[0];
-        int64_t b = draw_matrix_ptr[1];
-        int64_t c = draw_matrix_ptr[2];
-        int64_t d = draw_matrix_ptr[3];
-        int64_t e = draw_matrix_ptr[4];
-        int64_t f = draw_matrix_ptr[5];
 
-        x_out = ((a * x) + (c * y)) >> 16;
-        x_out += e;
-        y_out = ((b * x) + (d * y)) >> 16;
-        y_out += f;
-    }
-
-    MyError err = draw_output_fixed24_8_space(x_out, drawOffset.x.raw(), psWS);
+    MyError err = draw_output_fixed24_8_space(x, 0, psWS);
     if (err) {
         return err;
     }
-    return draw_output_fixed24_8_space(y_out, drawOffset.y.raw(), psWS);
+    return draw_output_fixed24_8_space(y, 0, psWS);
 }
 
 static MyError draw_moveto(int32_t x,
@@ -322,38 +303,27 @@ static MyError draw_outputtransformandflatness(const Draw::Matrix *matrix,
                                                        int32_t flatness,
                                                        CoreWS& ws)
 {
+    MyError err;
     CoreJobWS *core_job_ws = ws.currentws;
     JobWS *ps_job_ws = (JobWS *)ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
-    static const int32_t default_matrix[6] = {
-        0x10000, 0, 0, 0x10000, 0, 0
-    };
 
 #if PSCoordSpeedUps
-    MyError err = ensure_OScoords(*ps_job_ws, psWS);
-    if (err) {
+    if ((err = ensure_OScoords(*ps_job_ws, psWS)) != nullptr)
         return err;
-    }
-    err = colour_ensure(ws);
-    if (err) {
+    if ((err = colour_ensure(ws)) != nullptr)
         return err;
-    }
-    err = output_gsave(*ps_job_ws, psWS);
-    if (err) {
+    if ((err = output_gsave(*ps_job_ws, psWS)) != nullptr)
         return err;
-    }
 #else
-    MyError err = output_gsave(*ps_job_ws, psWS);
-    if (err) {
+    if ((err = output_gsave(*ps_job_ws, psWS)) != nullptr)
         return err;
-    }
 #endif
 
-    draw_matrix_ptr = matrix ? (const int32_t *)(const void *)matrix : default_matrix;
+    // draw_matrix = matrix ? *matrix : Draw::Matrix::identity();
 
-    drawOffset = core_job_ws->origin - core_job_ws->usersoffset;
+    Offset<OS::Unit> offset = core_job_ws->origin - core_job_ws->usersoffset;
 
-    (void)flatness;
     return nullptr;
 }
 

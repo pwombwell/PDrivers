@@ -16,10 +16,16 @@ static MyError jpeg_output_realspace(PDriverWS& psWS,
                                              int32_t numerator,
                                              int32_t denominator) {
     MyError err = output_real(numerator, denominator, psWS);
-    if (err) {
+    if (err)
         return err;
-    }
+
     return output_character(' ', psWS);
+}
+
+template<uint8_t T>
+MyError jpeg_output_fixed_space(const Base::Fixed<T>& v, PDriverWS& psWS)
+{
+    return jpeg_output_realspace(psWS, v.raw(), 1u<<T);
 }
 
 static MyError jpeg_output_fixed16_16_space(PDriverWS& psWS,
@@ -127,20 +133,17 @@ MyError jpeg_plotscaled(const uint8_t *jpeg,
     return nullptr;
 }
 
-MyError jpeg_plottransformed(const uint8_t *jpeg,
-                                     uint32_t flags,
-                                     const int32_t *matrix_or_coords,
-                                     uint32_t length,
-                                     CoreWS& ws)
+MyError jpeg_plottransformed(const uint8_t* jpeg, uint32_t length,
+                             Draw::Matrix* matrixPtr, Sprite::Coords* coordsPtr,
+                             CoreWS& ws)
 {
     CoreJobWS *core_job_ws = ws.currentws;
     JobWS *ps_job_ws = (JobWS *)ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
     MyError err = nullptr;
 
-    if (ws.counting_pass != 0u) {
+    if (ws.counting_pass)
         return nullptr;
-    }
 
     uint32_t width = 0;
     uint32_t height = 0;
@@ -167,47 +170,42 @@ MyError jpeg_plottransformed(const uint8_t *jpeg,
         return err;
     }
 
-    if ((flags & 1u) != 0u) {
-        const int32_t *p = matrix_or_coords;
-        int32_t x0 = p[0];
-        int32_t y0 = p[1];
-        int32_t x1 = p[2];
-        int32_t y1 = p[3];
-        int32_t x3 = p[6];
-        int32_t y3 = p[7];
+    if (coordsPtr != nullptr) {
+        const Sprite::Coords& coords(*coordsPtr);
 
-        int32_t a = x1 - x0;
-        int32_t b = y1 - y0;
-        int32_t c = x3 - x0;
-        int32_t d = y3 - y0;
-        int32_t e = x0;
-        int32_t f = y0;
+        Draw::Unit a = coords[1].x - coords[0].x; // x1 - x0;
+        Draw::Unit b = coords[1].y - coords[0].y; // y1 - y0;
+        Draw::Unit c = coords[3].x - coords[0].x; // x3 - x0;
+        Draw::Unit d = coords[3].y - coords[0].y; // y3 - y0;
+        Draw::Unit e = coords[0].x;               // x0;
+        Draw::Unit f = coords[0].y;               // y0;
 
-        if ((err = jpeg_output_fixed24_8_space(psWS, a)) != nullptr)
+        if ((err = jpeg_output_fixed_space(a, psWS)) != nullptr)
             return err;
-        if ((err = jpeg_output_fixed24_8_space(psWS, b)) != nullptr)
+        if ((err = jpeg_output_fixed_space(b, psWS)) != nullptr)
             return err;
-        if ((err = jpeg_output_fixed24_8_space(psWS, c)) != nullptr)
+        if ((err = jpeg_output_fixed_space(c, psWS)) != nullptr)
             return err;
-        if ((err = jpeg_output_fixed24_8_space(psWS, d)) != nullptr)
+        if ((err = jpeg_output_fixed_space(d, psWS)) != nullptr)
             return err;
-        if ((err = jpeg_output_fixed24_8_space(psWS, e)) != nullptr)
+        if ((err = jpeg_output_fixed_space(e, psWS)) != nullptr)
             return err;
-        if ((err = jpeg_output_fixed24_8_space(psWS, f)) != nullptr)
+        if ((err = jpeg_output_fixed_space(f, psWS)) != nullptr)
             return err;
     } else {
-        const int32_t *p = matrix_or_coords;
-        if ((err = jpeg_output_fixed16_16_space(psWS, p[0])) != nullptr)
+        const Draw::Matrix& matrix(*matrixPtr);
+
+        if ((err = jpeg_output_fixed_space(matrix.a, psWS)) != nullptr)
             return err;
-        if ((err = jpeg_output_fixed16_16_space(psWS, p[1])) != nullptr)
+        if ((err = jpeg_output_fixed_space(matrix.b, psWS)) != nullptr)
             return err;
-        if ((err = jpeg_output_fixed16_16_space(psWS, p[2])) != nullptr)
+        if ((err = jpeg_output_fixed_space(matrix.c, psWS)) != nullptr)
             return err;
-        if ((err = jpeg_output_fixed16_16_space(psWS, p[3])) != nullptr)
+        if ((err = jpeg_output_fixed_space(matrix.d, psWS)) != nullptr)
             return err;
-        if ((err = jpeg_output_fixed24_8_space(psWS, p[4])) != nullptr)
+        if ((err = jpeg_output_fixed_space(matrix.e, psWS)) != nullptr)
             return err;
-        if ((err = jpeg_output_fixed24_8_space(psWS, p[5])) != nullptr)
+        if ((err = jpeg_output_fixed_space(matrix.f, psWS)) != nullptr)
             return err;
         if ((err = output_immstring("cm\n", psWS)) != nullptr)
             return err;

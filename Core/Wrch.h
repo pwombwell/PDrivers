@@ -10,10 +10,10 @@ class CoreWS;
 
 class InterceptWrch : public InterceptorBase {
 public:
-    static VectorReturn intercept(Regs& regs, CoreWS& ws);
+    static VectorReturn intercept(OS::Regs& regs, CoreWS& ws);
 
 private:
-    InterceptWrch(CoreWS& ws, CoreJobWS& job, FileHandle handle, Regs& regs)
+    InterceptWrch(CoreWS& ws, CoreJobWS& job, FileHandle handle, OS::Regs& regs)
         : m_ws(ws), m_job(job), m_handle(handle), m_regs(regs)
     { }
 
@@ -46,7 +46,7 @@ private:
     CoreJobWS&  m_job;
     FileHandle  m_handle;
 
-    Regs&       m_regs;
+    OS::Regs&   m_regs;
 };
 
 

@@ -167,12 +167,19 @@ public:
     UserRectangle* currentRect() const { return m_currentRect; }
     UserRectangle*& currentRectRef() { return m_currentRect; }
 
-    uint32_t currentXScale() const { return m_currentXScale; }
-    uint32_t currentYScale() const { return m_currentYScale; }
-    uint32_t currentXOffset() const { return m_currentXOffset; }
-    uint32_t currentYOffset() const { return m_currentYOffset; }
+    uint32_t currentXScale() const { return m_currentXScale.raw(); }
+    uint32_t currentYScale() const { return m_currentYScale.raw(); }
+    Base::Fixed<16> currentXScaleNEW() const { return m_currentXScale; }
+    Base::Fixed<16> currentYScaleNEW() const { return m_currentYScale; }
+
+    uint32_t currentXOffset() const { return m_currentOffset.dx.raw(); }
+    uint32_t currentYOffset() const { return m_currentOffset.dy.raw(); }
+
+    Offset<Draw::Unit> currentOffset() const { return m_currentOffset; }
+
     uint32_t clipWidth() const { return m_clipWidth; }
     uint32_t clipHeight() const { return m_clipHeight; }
+
     uint8_t rotationId() const { return m_rotationId; }
     uint32_t totalHeight() const { return m_totalHeight; }
     uint32_t currentLine() const { return m_currentLine; }
@@ -190,13 +197,12 @@ public:
     }
     void setCurrentScale(int32_t xScale, int32_t yScale)
     {
-        m_currentXScale = (uint32_t)xScale;
-        m_currentYScale = (uint32_t)yScale;
+        m_currentXScale.fromInt(xScale);
+        m_currentYScale.fromInt(yScale);
     }
-    void setCurrentOffset(int32_t xOffset, int32_t yOffset)
-    {
-        m_currentXOffset = (uint32_t)xOffset;
-        m_currentYOffset = (uint32_t)yOffset;
+    void setCurrentOffset(int32_t xOffset, int32_t yOffset) {
+        m_currentOffset.dx.fromRaw(xOffset);
+        m_currentOffset.dy.fromRaw(yOffset);
     }
     void setTotalHeight(uint32_t value) { m_totalHeight = value; }
     void setCurrentLine(int32_t value) { m_currentLine = (uint32_t)value; }
@@ -239,10 +245,11 @@ private:
     uint32_t                m_totalHeight;
     uint32_t                m_currentLine;
     uint32_t                m_topMargin;
-    uint32_t                m_currentXScale;
-    uint32_t                m_currentYScale;
-    uint32_t                m_currentXOffset;
-    uint32_t                m_currentYOffset;
+
+    Base::Fixed<16>         m_currentXScale;
+    Base::Fixed<16>         m_currentYScale;
+
+    Offset<Draw::Unit>      m_currentOffset;
 
     uint32_t                m_stepAlong;
     uint8_t                 m_hThorPos;

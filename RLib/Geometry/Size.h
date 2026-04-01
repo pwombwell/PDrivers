@@ -5,13 +5,14 @@
 namespace riscos {
 namespace Geometry {
 
-// A Size container, using unsigned values.
+// A Size container.
+template<typename T>
 struct Size {
     Size() { (void)this; }
-    Size(uint32_t width, uint32_t height) : width(width), height(height) { }
+    Size(T width, T height) : width(width), height(height) { }
     Size(const Size& size) : width(size.width), height(size.height) { }
 
-    uint32_t width, height;
+    T width, height;
 };
 
 } } // namespace riscos::Geometry

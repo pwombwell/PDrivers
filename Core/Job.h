@@ -6,7 +6,7 @@
 #include "RLib/Geometry.h"
 #include "ScreenVars.h"
 #include "UserRectangle.h"
-#include "Vdu5State.h"
+#include "VDU5.h"
 #include "WrchState.h"
 
 #include "RLib/OS/Sprite.h"
@@ -53,8 +53,8 @@ public:
     // The user's co-ordinates for the bottom left corner of the box currently
     // being plotted, and its size. Units are untransformed OS co-ordinates
     // (i.e. 1/180 inch if the transformation is the identity) in both cases.
-    Point<OS::Unit> usersoffset;
-    Point<OS::Unit> usersbox;
+    Offset<OS::Unit> usersoffset;
+    Size<OS::Unit>   usersbox;
 
     // The user's transformation for the current rectangle, as supplied.
     // Dimensionless, fixed binary with 16 binary places.
@@ -70,8 +70,6 @@ public:
     // PDriver_Info.
     PDriverInfo info;
 
-//    void *info_nameblock;
-
     // PDriver_PageSize.
     PDriverPageSize pageSize;
 
@@ -79,19 +77,19 @@ public:
 
     uint32_t numberofpages;
 
-    Point<OS::Unit> origin;
+    Offset<OS::Unit> origin;
     Point<OS::Unit> thispoint;
     Point<OS::Unit> oldpoint;
     Point<OS::Unit> olderpoint;
     Point<OS::Unit> oldestpoint;
 
-    IntRect graphicswindow;
+    Rect<OS::Unit> graphicswindow;
 
     ScreenVars screenVars;
 
     uint8_t dottedpattern[8];
 
-    Vdu5State m_vdu5;
+    VDU5 m_vdu5;
 
     WrchState m_wrch;
 
@@ -103,7 +101,7 @@ public:
 #endif
 
     uint8_t fontplotseqlen;
-    uint8_t cursorcontrol;
+    uint8_t m_cursorControl;
     uint8_t dottedlength;
 
     uint32_t currentsprite[3];
@@ -118,8 +116,8 @@ public:
 
     /* Printer-specific job workspace follows in memory. */
 
-    Vdu5State& vdu5() { return m_vdu5; }
-    const Vdu5State& vdu5() const { return m_vdu5; }
+    VDU5& vdu5() { return m_vdu5; }
+    const VDU5& vdu5() const { return m_vdu5; }
 
     WrchState& wrch() { return m_wrch; }
     const WrchState& wrch() const { return m_wrch; }

@@ -465,7 +465,7 @@ MyError InterceptFontSWI::paintNoCoordsBlock(FontPaintFlag flags,
         fontPaint.setSpaceAdjustment(0);
     } else {
         // Get the justification final point.
-        FontPaintPoint justify;
+        FontPoint justify;
 
         if ((err = Font::convertToPoints(m_job.oldpoint, justify)) != nullptr)
             return err;
@@ -488,11 +488,11 @@ MyError InterceptFontSWI::paintNoCoordsBlock(FontPaintFlag flags,
     }
 
     if (!!(flags & FontPaintFlag_Rubout)) {
-        FontPaintPoint topRight;
+        FontPoint topRight;
         if ((err = Font::convertToPoints(m_job.olderpoint, topRight)) != nullptr)
             return err;
 
-        FontPaintPoint bottomLeft;
+        FontPoint bottomLeft;
         if ((err = Font::convertToPoints(m_job.olderpoint, bottomLeft)) != nullptr)
             return err;
 
@@ -535,7 +535,7 @@ MyError InterceptFontSWI::paint()
         return err;
 
     // Ensure passed in X, Y are millipoints.
-    FontPaintPoint position; 
+    FontPoint position; 
     if ((flags & FontPaintFlag_Mpoint) == 0) {
         Point<OS::Unit> posOS;
         posOS.x = OS::Unit(pos.x);
@@ -553,7 +553,7 @@ MyError InterceptFontSWI::paint()
 MyError InterceptFontSWI::paint(FontHandle font,
                                 const uint8_t* string,
                                 FontPaintFlag flags,
-                                FontPaintPoint position,
+                                FontPoint position,
                                 const FontPaintCoords* coordBlock,
                                 const int32_t* matrix,
                                 uint32_t length)
@@ -565,7 +565,7 @@ MyError InterceptFontSWI::paint(FontHandle font,
     OS::Millipoint scan_y(BigNum);
     uint32_t split_count = 0;
     const uint8_t* string_end = nullptr;
-    FontPaintPoint user_offset(0, 0);
+    FontOffset user_offset(0, 0);
     FontHandle font_handle = 0;
     uint32_t initflags = 0;
 
@@ -630,7 +630,7 @@ MyError InterceptFontSWI::paint(FontHandle font,
     position -= user_offset;
 
     fontPaint.setInitialState(font_handle, string, initflags, position);
-    fontPaint.m_ruboutBox.offsetBy(-user_offset.x, -user_offset.y);
+    fontPaint.m_ruboutBox.offsetBy(-user_offset);
 
     err = font_savecolours(m_ws);
     if (!err) {
@@ -681,12 +681,12 @@ MyError InterceptFontSWI::paint(FontHandle font,
 
                     case FontPaintControl_HorizontalMove:
                     case FontPaintControl_VerticalMove: {
-                        int32_t delta = stream.readDelta();
+                        OS::Millipoint delta = stream.readDelta();
 
                         if (c == FontPaintControl_VerticalMove) {
-                            fontPaint.applyMovement(0, delta);
+                            fontPaint.m_paintPosition += FontOffset(0, delta);
                         } else {
-                            fontPaint.applyMovement(delta, 0);
+                            fontPaint.m_paintPosition += FontOffset(delta, 0);
                         }
                         break;
                     }
@@ -812,7 +812,7 @@ fontswi_paint_passdone:
     return finishPaint(err);
 }
 
-MyError InterceptFontSWI::intercept(Regs& regs, CoreWS& ws)
+MyError InterceptFontSWI::intercept(OS::Regs& regs, CoreWS& ws)
 {
     if (ws.counting_pass != 0u)
         return nullptr;
@@ -871,6 +871,6 @@ _kernel_oserror* PDriver_FontSWI_Handler(int number,
 {
     (void)number;
     CoreWS& ws = coreWs(pw);
-    InterceptorBase::Regs r(regs);
+    OS::Regs r(regs);
     return InterceptFontSWI::intercept(r, ws).toKernelOSError();
 }

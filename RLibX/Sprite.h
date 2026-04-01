@@ -3,8 +3,9 @@
 #include "RLib/RLib.h"
 
 #include "RLib/OS/Sprite.h"
-
 #include "RLib/Geometry.h"
+#include "RLib/Base/Fixed.h"
+
 #include "OS.h"
 
 namespace riscos {
@@ -234,18 +235,18 @@ public:
     // Return width/height in pixels (unlike the Header).
     uint32_t width() const { return m_size.width; }
     uint32_t height() const { return m_size.height; }
-    const Geometry::Size& size() const { return m_size; }
+    const Geometry::Size<uint32_t>& size() const { return m_size; }
     OS::Mode mode() const { return m_mode; }
     bool hasMask() const { return m_hasMask; }
 
     void setWidth(uint32_t width) { m_size.width = width; }
     void setHeight(uint32_t height) { m_size.height = height; }
-    void setSize(const Geometry::Size& size) { m_size = size; }
+    void setSize(const Geometry::Size<uint32_t>& size) { m_size = size; }
     void setMode(OS::Mode mode) { m_mode = mode; }
     void setHasMask(bool hasMask) { m_hasMask = hasMask; }
 
 private:
-    Geometry::Size  m_size;
+    Geometry::Size<uint32_t>  m_size;
     OS::Mode        m_mode;
     bool            m_hasMask;
 };
@@ -445,6 +446,16 @@ private:
             VDUSaveArea*    saveArea;
         } s;
     } u;
+};
+
+// Coords block for PlotTransformed.
+// Note that Fixed<8> is the same type as a Draw::Unit.
+// https://www.riscosopen.org/wiki/documentation/show/OS_SpriteOp%2056
+struct Coords {
+    Geometry::Point<Base::Fixed<8> > points[4]; // Note Norcroft requires "> >".
+
+    Geometry::Point<Base::Fixed<8> >& operator[](size_t i) { return points[i]; }
+    const Geometry::Point<Base::Fixed<8> >& operator[](size_t i) const { return points[i]; }
 };
 
 // ----------------------------------------------------------------------------
