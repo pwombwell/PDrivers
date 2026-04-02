@@ -24,9 +24,9 @@ extern const uint32_t WrchV;
 /* Helpers from other core modules. */
 extern void broadcast_vdu5_changed(CoreWS& ws, uint32_t code);
 
-typedef MyError (*PlotFn)(const Point<OS::Unit>& p2,
-                          const Point<OS::Unit>& p1,
-                          const Point<OS::Unit>& p0,
+typedef MyError (*PlotFn)(const Point<OS::Unit>& p0, // new point
+                          const Point<OS::Unit>& p1, // old point
+                          const Point<OS::Unit>& p2, // older point
                           CoreWS& ws);
 
 typedef struct PlotDispatch {
@@ -443,9 +443,9 @@ MyError InterceptWrch::setClipBox()
 }
 
 #if DoFontSpriteVdu
-static MyError wrch_plot_fontcall_dispatch(const Point<OS::Unit>& p2,
+static MyError wrch_plot_fontcall_dispatch(const Point<OS::Unit>& p0,
                                                    const Point<OS::Unit>& p1,
-                                                   const Point<OS::Unit>& p0,
+                                                   const Point<OS::Unit>& p2,
                                                    CoreWS& ws)
 {
     (void)p2;
@@ -461,12 +461,9 @@ static MyError wrch_plot_fontcall_dispatch(const Point<OS::Unit>& p2,
 
 static MyError wrch_plot_spritecall_dispatch(const Point<OS::Unit>& p2,
                                                      const Point<OS::Unit>& p1,
-                                                     const Point<OS::Unit>& p0,
+                                                     const Point<OS::Unit>& p2,
                                                      CoreWS& ws)
 {
-    (void)p2;
-    (void)p1;
-    (void)p0;
     CoreJobWS *core_job_ws = ws.currentws;
     uint8_t *queue_end = wrch_queue_end(core_job_ws);
     uint8_t plot_type = queue_end[-5];
@@ -505,7 +502,8 @@ static MyError wrch_plot_spritecall_dispatch(const Point<OS::Unit>& p2,
 #endif
 
 static MyError wrch_plot_dispatch_error(CoreWS& ws,
-                                                const OS::ErrorView& err_block) {
+                                        const OS::ErrorView& err_block)
+{
     return ws.messages.lookupSingle(err_block);
 }
 
@@ -586,25 +584,25 @@ MyError InterceptWrch::plot()
 
     uint32_t word = wrch_queue_word(m_job, 4);
 
-    Point<OS::Unit> p2;
+    Point<OS::Unit> p0;
 
     if ((plot_type & 0x04u) == 0) {
         // Move relative.
-        p2 = m_job.oldpoint;
-        p2 += Offset<OS::Unit>(int16_t(word & 0xFFFFu), int16_t(word >> 16));
+        p0 = m_job.oldpoint;
+        p0 += Offset<OS::Unit>(int16_t(word & 0xFFFFu), int16_t(word >> 16));
     } else {
-        p2 = Point<OS::Unit>(int16_t(word & 0xFFFFu), int16_t(word >> 16));
-        p2 += m_job.origin;
+        p0 = Point<OS::Unit>(int16_t(word & 0xFFFFu), int16_t(word >> 16));
+        p0 += m_job.origin;
     }
 
-    m_job.thispoint = p2;
+    m_job.thispoint = p0;
 
     Point<OS::Unit> p1 = m_job.oldpoint;
-    Point<OS::Unit> p0 = m_job.olderpoint;
+    Point<OS::Unit> p2 = m_job.olderpoint;
 
-    p2 -= m_job.usersoffset;
-    p1 -= m_job.usersoffset;
     p0 -= m_job.usersoffset;
+    p1 -= m_job.usersoffset;
+    p2 -= m_job.usersoffset;
 
     uint32_t colour_type = plot_type & 0x03u;
     if (colour_type == 0|| colour_type == 2)
@@ -618,7 +616,7 @@ MyError InterceptWrch::plot()
     if (err)
         return err;
 
-    err = dispatch.fn(p2, p1, p0, m_ws);
+    err = dispatch.fn(p0, p1, p2, m_ws);
     if (err)
         return err;
 

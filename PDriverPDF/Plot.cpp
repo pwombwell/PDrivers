@@ -84,6 +84,29 @@ static MyError pdf_rect(const IntRect& rect,
     return output_immstring("re\n", psWS);
 }
 
+static MyError pdf_rect(const Rect<OS::Unit>& rect,
+                        PDriverWS& psWS)
+{
+    MyError err = output_numberspace(pdf_units(rect.x0.raw()), psWS);
+    if (err != nullptr) {
+        return err;
+    }
+    err = output_numberspace(pdf_units(rect.y0.raw()), psWS);
+    if (err != nullptr) {
+        return err;
+    }
+    err = output_numberspace(pdf_units(rect.width().raw()), psWS);
+    if (err != nullptr) {
+        return err;
+    }
+    err = output_numberspace(pdf_units(rect.height().raw()), psWS);
+    if (err != nullptr) {
+        return err;
+    }
+
+    return output_immstring("re\n", psWS);
+}
+
 static MyError pdf_rect(int32_t x,
                                 int32_t y,
                                 int32_t w,
@@ -1239,7 +1262,7 @@ MyError plot_fillellipse(int32_t x2, int32_t y2,
 MyError plot_fillclipbox(CoreWS& ws)
 {
     PDriverWS& psWS = *(PDriverWS *)&ws;
-    const IntRect& graphicsWindow = ws.currentws->graphicswindow;
+    const Rect<OS::Unit>& graphicsWindow = ws.currentws->graphicswindow;
     if (graphicsWindow.isEmpty()) {
         return nullptr;
     }

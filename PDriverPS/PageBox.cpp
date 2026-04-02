@@ -206,11 +206,11 @@ MyError pagebox_setup(int32_t copies,
     const UserRectangle *rect = core_job_ws->rectlist.head();
     while (rect != nullptr) {
         pagebox_mergepointintopagebbox(0, 0, rect, &left, &bottom, &right, &top);
-        pagebox_mergepointintopagebbox(rect->rectbox.x.raw(), 0, rect,
+        pagebox_mergepointintopagebbox(rect->rectbox.width.raw(), 0, rect,
                                        &left, &bottom, &right, &top);
-        pagebox_mergepointintopagebbox(rect->rectbox.x.raw(), rect->rectbox.y.raw(), rect,
+        pagebox_mergepointintopagebbox(rect->rectbox.width.raw(), rect->rectbox.height.raw(), rect,
                                        &left, &bottom, &right, &top);
-        pagebox_mergepointintopagebbox(0, rect->rectbox.y.raw(), rect,
+        pagebox_mergepointintopagebbox(0, rect->rectbox.height.raw(), rect,
                                        &left, &bottom, &right, &top);
         rect = rect->next();
     }
@@ -433,12 +433,12 @@ MyError pagebox_nextbox(int32_t copies_in,
     ps_job_ws->coordsystem = 0;
 #endif
 
-    core_job_ws->usersoffset.x = rect->rectoffset.x;
-    core_job_ws->usersoffset.y = rect->rectoffset.y;
-    core_job_ws->usersbox.x = rect->rectbox.x;
-    core_job_ws->usersbox.y = rect->rectbox.y;
+    core_job_ws->usersoffset.dx = rect->rectoffset.dx;
+    core_job_ws->usersoffset.dy = rect->rectoffset.dy;
+    core_job_ws->usersbox.width = rect->rectbox.width;
+    core_job_ws->usersbox.height = rect->rectbox.height;
 
-    err = output_coordpair(rect->rectbox.x.raw(), rect->rectbox.y.raw(), psWS);
+    err = output_coordpair(rect->rectbox.width.raw(), rect->rectbox.height.raw(), psWS);
     if (err) {
         return err;
     }
@@ -462,10 +462,10 @@ MyError pagebox_nextbox(int32_t copies_in,
         *bottom_out = 0;
     }
     if (right_out) {
-        *right_out = rect->rectbox.x.raw();
+        *right_out = rect->rectbox.width.raw();
     }
     if (top_out) {
-        *top_out = rect->rectbox.y.raw();
+        *top_out = rect->rectbox.height.raw();
     }
 
     return nullptr;

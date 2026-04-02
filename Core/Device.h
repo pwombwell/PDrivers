@@ -15,6 +15,8 @@ struct ColourTransBlock;
 class CoreWS;
 class CoreJobWS;
 
+using namespace Geometry;
+
 /* Backend-agnostic printer device entry points (contracts from Core/Device.s). */
 
 /*
@@ -212,94 +214,94 @@ void colour_rgbtopixvalwide(uint32_t bbGGRR00,
  *
  * Dotted variants use job_ws dottedpattern/dottedlength.
  */
-MyError plot_linebothends(int32_t x2, int32_t y2,
-                                  int32_t x1, int32_t y1,
-                                  int32_t x0, int32_t y0,
-                                  CoreWS& ws);
-MyError plot_linestartonly(int32_t x2, int32_t y2,
-                                   int32_t x1, int32_t y1,
-                                   int32_t x0, int32_t y0,
-                                   CoreWS& ws);
-MyError plot_lineendonly(int32_t x2, int32_t y2,
-                                 int32_t x1, int32_t y1,
-                                 int32_t x0, int32_t y0,
-                                 CoreWS& ws);
-MyError plot_linenoends(int32_t x2, int32_t y2,
-                                int32_t x1, int32_t y1,
-                                int32_t x0, int32_t y0,
-                                CoreWS& ws);
-MyError plot_line(int32_t x2, int32_t y2,
-                          int32_t x1, int32_t y1,
-                          int32_t x0, int32_t y0,
+MyError plot_linebothends(const Point<OS::Unit>& p0, // new point.
+                          const Point<OS::Unit>& p1, // old point.
+                          const Point<OS::Unit>& p2, // older point.
+                          CoreWS& ws);
+MyError plot_linestartonly(const Point<OS::Unit>& p0, // new point.
+                          const Point<OS::Unit>& p1, // old point.
+                          const Point<OS::Unit>& p2, // older point.
+                          CoreWS& ws);
+MyError plot_lineendonly(const Point<OS::Unit>& p0, // new point.
+                          const Point<OS::Unit>& p1, // old point.
+                          const Point<OS::Unit>& p2, // older point.
+                          CoreWS& ws);
+MyError plot_linenoends(const Point<OS::Unit>& p0, // new point.
+                          const Point<OS::Unit>& p1, // old point.
+                          const Point<OS::Unit>& p2, // older point.
+                          CoreWS& ws);
+MyError plot_line(const Point<OS::Unit>& p0, // new point.
+                          const Point<OS::Unit>& p1, // old point.
+                          const Point<OS::Unit>& p2, // older point.
                           CoreWS& ws);
 
 #if defined(RealDottedLines) && RealDottedLines
-MyError plot_dottedbothends(int32_t x2, int32_t y2,
-                                    int32_t x1, int32_t y1,
-                                    int32_t x0, int32_t y0,
-                                    CoreWS& ws);
-MyError plot_dottedstartonly(int32_t x2, int32_t y2,
-                                     int32_t x1, int32_t y1,
-                                     int32_t x0, int32_t y0,
-                                     CoreWS& ws);
-MyError plot_dottedendonly(int32_t x2, int32_t y2,
-                                   int32_t x1, int32_t y1,
-                                   int32_t x0, int32_t y0,
-                                   CoreWS& ws);
-MyError plot_dottednoends(int32_t x2, int32_t y2,
-                                  int32_t x1, int32_t y1,
-                                  int32_t x0, int32_t y0,
-                                  CoreWS& ws);
-MyError plot_dotted(int32_t x2, int32_t y2,
-                            int32_t x1, int32_t y1,
-                            int32_t x0, int32_t y0,
-                            CoreWS& ws);
+MyError plot_dottedbothends(const Point<OS::Unit>& p0, // new point.
+                          const Point<OS::Unit>& p1, // old point.
+                          const Point<OS::Unit>& p2, // older point.
+                          CoreWS& ws);
+MyError plot_dottedstartonly(const Point<OS::Unit>& p0, // new point.
+                          const Point<OS::Unit>& p1, // old point.
+                          const Point<OS::Unit>& p2, // older point.
+                          CoreWS& ws);
+MyError plot_dottedendonly(const Point<OS::Unit>& p0, // new point.
+                          const Point<OS::Unit>& p1, // old point.
+                          const Point<OS::Unit>& p2, // older point.
+                          CoreWS& ws);
+MyError plot_dottednoends(const Point<OS::Unit>& p0, // new point.
+                          const Point<OS::Unit>& p1, // old point.
+                          const Point<OS::Unit>& p2, // older point.
+                          CoreWS& ws);
+MyError plot_dotted(const Point<OS::Unit>& p0, // new point.
+                          const Point<OS::Unit>& p1, // old point.
+                          const Point<OS::Unit>& p2, // older point.
+                          CoreWS& ws);
 #endif
 
-MyError plot_point(int32_t x2, int32_t y2,
-                           int32_t x1, int32_t y1,
-                           int32_t x0, int32_t y0,
-                           CoreWS& ws);
-MyError plot_triangle(int32_t x2, int32_t y2,
-                              int32_t x1, int32_t y1,
-                              int32_t x0, int32_t y0,
-                              CoreWS& ws);
-MyError plot_rectangle(int32_t x2, int32_t y2,
-                               int32_t x1, int32_t y1,
-                               int32_t x0, int32_t y0,
-                               CoreWS& ws);
-MyError plot_parallelogram(int32_t x2, int32_t y2,
-                                   int32_t x1, int32_t y1,
-                                   int32_t x0, int32_t y0,
-                                   CoreWS& ws);
-MyError plot_strokecircle(int32_t x2, int32_t y2,
-                                  int32_t x1, int32_t y1,
-                                  int32_t x0, int32_t y0,
-                                  CoreWS& ws);
-MyError plot_fillcircle(int32_t x2, int32_t y2,
-                                int32_t x1, int32_t y1,
-                                int32_t x0, int32_t y0,
-                                CoreWS& ws);
-MyError plot_strokearc(int32_t x2, int32_t y2,
-                               int32_t x1, int32_t y1,
-                               int32_t x0, int32_t y0,
-                               CoreWS& ws);
-MyError plot_fillchord(int32_t x2, int32_t y2,
-                               int32_t x1, int32_t y1,
-                               int32_t x0, int32_t y0,
-                               CoreWS& ws);
-MyError plot_fillsector(int32_t x2, int32_t y2,
-                                int32_t x1, int32_t y1,
-                                int32_t x0, int32_t y0,
-                                CoreWS& ws);
-MyError plot_strokeellipse(int32_t x2, int32_t y2,
-                                   int32_t x1, int32_t y1,
-                                   int32_t x0, int32_t y0,
-                                   CoreWS& ws);
-MyError plot_fillellipse(int32_t x2, int32_t y2,
-                                 int32_t x1, int32_t y1,
-                                 int32_t x0, int32_t y0,
-                                 CoreWS& ws);
+MyError plot_point(const Point<OS::Unit>& p0, // new point.
+                          const Point<OS::Unit>& p1, // old point.
+                          const Point<OS::Unit>& p2, // older point.
+                          CoreWS& ws);
+MyError plot_triangle(const Point<OS::Unit>& p0, // new point.
+                          const Point<OS::Unit>& p1, // old point.
+                          const Point<OS::Unit>& p2, // older point.
+                          CoreWS& ws);
+MyError plot_rectangle(const Point<OS::Unit>& p0, // new point.
+                          const Point<OS::Unit>& p1, // old point.
+                          const Point<OS::Unit>& p2, // older point.
+                          CoreWS& ws);
+MyError plot_parallelogram(const Point<OS::Unit>& p0, // new point.
+                          const Point<OS::Unit>& p1, // old point.
+                          const Point<OS::Unit>& p2, // older point.
+                          CoreWS& ws);
+MyError plot_strokecircle(const Point<OS::Unit>& p0, // new point.
+                          const Point<OS::Unit>& p1, // old point.
+                          const Point<OS::Unit>& p2, // older point.
+                          CoreWS& ws);
+MyError plot_fillcircle(const Point<OS::Unit>& p0, // new point.
+                          const Point<OS::Unit>& p1, // old point.
+                          const Point<OS::Unit>& p2, // older point.
+                          CoreWS& ws);
+MyError plot_strokearc(const Point<OS::Unit>& p0, // new point.
+                          const Point<OS::Unit>& p1, // old point.
+                          const Point<OS::Unit>& p2, // older point.
+                          CoreWS& ws);
+MyError plot_fillchord(const Point<OS::Unit>& p0, // new point.
+                          const Point<OS::Unit>& p1, // old point.
+                          const Point<OS::Unit>& p2, // older point.
+                          CoreWS& ws);
+MyError plot_fillsector(const Point<OS::Unit>& p0, // new point.
+                          const Point<OS::Unit>& p1, // old point.
+                          const Point<OS::Unit>& p2, // older point.
+                          CoreWS& ws);
+MyError plot_strokeellipse(const Point<OS::Unit>& p0, // new point.
+                          const Point<OS::Unit>& p1, // old point.
+                          const Point<OS::Unit>& p2, // older point.
+                          CoreWS& ws);
+MyError plot_fillellipse(const Point<OS::Unit>& p0, // new point.
+                          const Point<OS::Unit>& p1, // old point.
+                          const Point<OS::Unit>& p2, // older point.
+                          CoreWS& ws);
 
 /* Fill the current clipping box. */
 MyError plot_fillclipbox(CoreWS& ws);

@@ -218,8 +218,8 @@ static MyError draw_outputtransformandflatness(const Draw::Matrix *matrix,
         }
     }
 
-    int32_t tx = core_job_ws->origin.x.raw() - core_job_ws->usersoffset.x.raw();
-    int32_t ty = core_job_ws->origin.y.raw() - core_job_ws->usersoffset.y.raw();
+    int32_t tx = core_job_ws->origin.dx.raw() - core_job_ws->usersoffset.dx.raw();
+    int32_t ty = core_job_ws->origin.dy.raw() - core_job_ws->usersoffset.dy.raw();
     err = output_coordpair(tx, ty, psWS);
     if (err) {
         return err;

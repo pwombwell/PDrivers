@@ -577,7 +577,7 @@ static MyError sprite_output_paletted_inline(const Sprite::ResolvedSelector& spr
 
 MyError sprite_mask_commonoutput(const Sprite::Selector& spriteIn,
                                           const Sprite::Info& spriteInfo,
-                                          const Geometry::Size& clip,
+                                          const Geometry::Size<uint32_t>& clip,
                                           CoreWS& ws)
 {
     JobWS *ps_job_ws = (JobWS *)ws.currentws;
@@ -681,7 +681,7 @@ MyError sprite_mask_commonoutput(const Sprite::Selector& spriteIn,
 
 MyError sprite_commonoutput(const Sprite::Selector& spriteIn,
                                      const Sprite::Info& spriteInfo,
-                                     const Geometry::Size& clip,
+                                     const Geometry::Size<uint32_t>& clip,
                                      const ColourTrans::Block* table,
                                      const Sprite::Palette& palette,
                                      bool useMask,

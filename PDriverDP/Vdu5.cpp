@@ -1,5 +1,5 @@
 #include "Core/PDriver.h"
-#include "VDU5.h"
+#include "Core/VDU5.h"
 
 #include "Private.h"
 
@@ -28,14 +28,14 @@ MyError vdu5_char(uint8_t ch,
         return err;
     }
 
-    int32_t size_x = XScale(job_ws, core_job_ws->vdu5().charSize().x.raw());
+    int32_t size_x = XScale(job_ws, core_job_ws->vdu5().charSize().width.raw());
     size_x >>= bufferpix_l2size;
     err = vdu_pair(ws, (uint32_t)size_x);
     if (err) {
         return err;
     }
 
-    int32_t size_y = YScale(job_ws, core_job_ws->vdu5().charSize().y.raw());
+    int32_t size_y = YScale(job_ws, core_job_ws->vdu5().charSize().height.raw());
     size_y >>= bufferpix_l2size;
     err = vdu_pair(ws, (uint32_t)size_y);
     if (err) {

@@ -264,9 +264,8 @@ class DpPlotWorkspace
 public:
     DpPlotWorkspace() : m_dashStyle(0) { }
 
-    int32_t* drawMatrixWords() { return m_drawMatrix.raw(); }
-    int32_t* pathWords() { return (int32_t *)(void *)m_path; }
-    uint8_t* fontChunkBuffer() { return m_path; }
+    Draw::PathComponent* path() { return m_path; }
+    uint8_t* fontChunkBuffer() { return (uint8_t*)m_path; }
     uint32_t fontChunkBufferBytes() const
     {
         return sizeof(m_path) + sizeof(m_dashPattern);
@@ -291,8 +290,7 @@ public:
     void clearDashStyle() { m_dashStyle = 0; }
 
 private:
-    Draw::Matrix m_drawMatrix;
-    uint8_t  m_path[4 * DpJobPathWords];
+    Draw::PathComponent m_path[DpJobPathWords];
     uint8_t  m_dashPattern[4 * DpJobDashPatternWords];
     uint32_t m_dashStyle;
     uint8_t  m_spriteScale[4 * DpJobSpriteScaleWords];

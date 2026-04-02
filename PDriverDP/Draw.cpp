@@ -36,20 +36,17 @@ static int32_t compute_flatness(JobWS *job_ws,
 
 static const Draw::Matrix *prepare_draw_matrix(CoreJobWS *core_job_ws,
                                                 JobWS *job_ws,
-                                                const Draw::Matrix *matrix) {
-    int32_t *draw_matrix = job_ws->plot().drawMatrixWords();
-    const int32_t *m = matrix
-        ? (const int32_t *)(const void *)matrix
-        : identity_matrix;
+                                                const Draw::Matrix *matrixPtr) {
+    Draw::Matrix matrix = matrixPtr ? *matrixPtr : Draw::Matrix::identity();
 
     int32_t tx = m[4];
-    tx -= (core_job_ws->usersoffset.x.raw() << 8);
+    tx -= (core_job_ws->usersoffset.dx.raw() << 8);
     tx = XScale(job_ws, tx);
     tx -= (int32_t)job_ws->output().currentXOffset();
     draw_matrix[4] = tx;
 
     int32_t ty = m[5];
-    ty -= (core_job_ws->usersoffset.y.raw() << 8);
+    ty -= (core_job_ws->usersoffset.dy.raw() << 8);
     ty = YScale(job_ws, ty);
     ty -= (int32_t)job_ws->output().currentYOffset();
     draw_matrix[5] = ty;

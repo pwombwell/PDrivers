@@ -558,8 +558,8 @@ static MyError computePrintArea(const CoreJobWS& coreJobWS,
         int32_t transformedX = 0;
         int32_t transformedY = 0;
         transform_point((const int32_t *)(const void *)rect->recttransform,
-                        rect->rectbox.x.raw(),
-                        rect->rectbox.y.raw(),
+                        rect->rectbox.width.raw(),
+                        rect->rectbox.height.raw(),
                         &transformedX,
                         &transformedY);
         update_limits(area,
@@ -1316,8 +1316,8 @@ static MyError prepareRectangle(const UserRectangle& rect,
         transformedTop = temp;
     }
 
-    int32_t rectWidthMp = rect.rectbox.x.raw() * 400;
-    int32_t rectHeightMp = rect.rectbox.y.raw() * 400;
+    int32_t rectWidthMp = rect.rectbox.width.raw() * 400;
+    int32_t rectHeightMp = rect.rectbox.height.raw() * 400;
     if (transformedRight < 0 || transformedTop < 0)
         return nullptr;
     if (transformedLeft > rectWidthMp || transformedBottom > rectHeightMp)
@@ -1517,19 +1517,19 @@ MyError pagebox_nextbox(uint32_t& copies,
 MyError pagebox_setmaxbox(CoreWS& ws)
 {
     CoreJobWS& jobWS(*ws.currentws);
-
-    return pagebox_setnewbox(0,
-                             0,
-                             jobWS.usersbox.x.raw(),
-                             jobWS.usersbox.y.raw(),
-                             ws);
+    Rect<OS::Unit> clipBox;
+    clipBox.x0 = OS::Unit(0);
+    clipBox.y0 = OS::Unit(0);
+    clipBox.x1 = jobWS.usersbox.width;
+    clipBox.y1 = jobWS.usersbox.height;
+    return pagebox_setnewbox(clipBox, ws);
 }
 
-MyError pagebox_setnewbox(int32_t left,
-                                   int32_t bottom,
-                                   int32_t right,
-                                   int32_t top,
-                                   CoreWS& ws)
+static MyError pagebox_setnewbox_raw(int32_t left,
+                                     int32_t bottom,
+                                     int32_t right,
+                                     int32_t top,
+                                     CoreWS& ws)
 {
     JobWS& jobWS(toJobWS(*ws.currentws));
 
@@ -1588,6 +1588,15 @@ MyError pagebox_setnewbox(int32_t left,
     if (err != nullptr)
         return err;
     return vdu_pair(ws, (uint32_t)top);
+}
+
+MyError pagebox_setnewbox(const Rect<OS::Unit>& box, CoreWS& ws)
+{
+    return pagebox_setnewbox_raw(box.x0.raw(),
+                                 box.y0.raw(),
+                                 box.x1.raw(),
+                                 box.y1.raw(),
+                                 ws);
 }
 
 MyError pagebox_cleartobg(CoreWS& ws)

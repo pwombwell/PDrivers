@@ -76,8 +76,8 @@ static MyError vdu5_emptybuffer(uint32_t count,
     CoreJobWS *core_job_ws = ws.currentws;
     JobWS *ps_job_ws = (JobWS *)ws.currentws;
     PDriverWS& psWS = (PDriverWS&)ws;
-    int32_t size_x = core_job_ws->vdu5().charSize().x.raw();
-    int32_t size_y = core_job_ws->vdu5().charSize().y.raw();
+    int32_t size_x = core_job_ws->vdu5().charSize().width.raw();
+    int32_t size_y = core_job_ws->vdu5().charSize().height.raw();
     MyError err = nullptr;
     if (size_x == 0 || size_y == 0) {
         core_job_ws->wrch().setTextBufferPos(0);
@@ -125,8 +125,8 @@ static MyError vdu5_emptybuffer(uint32_t count,
     if (err) {
         return err;
     }
-    err = output_coordpair(core_job_ws->vdu5().autoAdvance().x.raw(),
-                           core_job_ws->vdu5().autoAdvance().y.raw(), psWS);
+    err = output_coordpair(core_job_ws->vdu5().autoAdvance().dx.raw(),
+                           core_job_ws->vdu5().autoAdvance().dy.raw(), psWS);
     if (err) {
         return err;
     }
@@ -190,8 +190,8 @@ MyError vdu5_delete(int32_t x,
     if (err) {
         return err;
     }
-    err = output_coordpair(core_job_ws->vdu5().charSize().x.raw(),
-                           core_job_ws->vdu5().charSize().y.raw(), psWS);
+    err = output_coordpair(core_job_ws->vdu5().charSize().width.raw(),
+                           core_job_ws->vdu5().charSize().height.raw(), psWS);
     if (err) {
         return err;
     }

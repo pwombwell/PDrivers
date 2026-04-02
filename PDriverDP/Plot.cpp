@@ -1,5 +1,4 @@
 #include "Core/PDriver.h"
-#include "Plot.h"
 
 #include "JobWS.h"
 #include "Private.h"
@@ -17,55 +16,50 @@ static const uint8_t plot_clgstring[] = {
     12, 25, 4, 0, 0, 0, 0, 25, (5 + 96), 255, 127, 255, 127
 };
 
-static inline int32_t scale_coord(int32_t value) {
+static inline int32_t Draw::fromOSUnit(int32_t value) {
     return (int32_t)((int64_t)value << 8);
 }
 
-static inline int32_t *plot_path_words(JobWS *job_ws)
+static inline Draw::PathComponent* plot_path_words(JobWS& job)
 {
-    return job_ws->plot().pathWords();
+    return job.plot().path();
 }
 
-static const Draw::Matrix *plot_builddrawmatrix(JobWS *job_ws,
-                                                CoreJobWS *core_job_ws)
+static Draw::Matrix plot_builddrawmatrix(JobWS& job)
 {
-    int32_t *matrix = job_ws->plot().drawMatrixWords();
-    matrix[0] = 0x10000;
-    matrix[1] = 0;
-    matrix[2] = 0;
-    matrix[3] = 0x10000;
-    matrix[4] = scale_coord(core_job_ws->usersoffset.x.raw());
-    matrix[5] = scale_coord(core_job_ws->usersoffset.y.raw());
-    return (const Draw::Matrix *)(const void *)matrix;
+    Draw::Matrix matrix = Draw::Matrix::identity();
+    matrix.translate(Draw::toDraw(job.usersoffset));
+
+    return matrix;
 }
 
-static MyError plot_strokeit(const int32_t *path,
-                                     JobWS *job_ws,
+static MyError plot_strokeit(const Draw::PathComponent* path,
+                                     JobWS& job,
                                      CoreWS& ws)
 {
     uint32_t flags = 0;
 #if PrinterDrawBit
     flags |= (1u << 16);
 #endif
-    const Draw::Matrix *matrix = plot_builddrawmatrix(job_ws, ws.currentws);
-    const uint32_t *dash = job_ws->plot().dashStyle();
-    return XDraw_Stroke(path, flags, matrix, 0, 512, joinstyles, dash);
+    Draw::Matrix matrix = plot_builddrawmatrix(job);
+    const uint32_t *dash = job.plot().dashStyle();
+    return XDraw_Stroke(path, flags, &matrix, 0, 512, joinstyles, dash);
 }
 
-static MyError plot_fillit(const int32_t *path,
-                                   JobWS *job_ws,
+static MyError plot_fillit(const PathComponent *path,
+                                   JobWS& job,
                                    CoreWS& ws)
 {
     uint32_t flags = 0;
 #if PrinterDrawBit
     flags |= (1u << 16);
 #endif
-    const Draw::Matrix *matrix = plot_builddrawmatrix(job_ws, ws.currentws);
-    MyError err = XDraw_Fill(path, flags, matrix, 0);
+    const Draw::Matrix matrix = plot_builddrawmatrix(job);
+    MyError err = XDraw_Fill(path, flags, &matrix, 0);
     if (err) {
         return err;
     }
-    return plot_strokeit(path, job_ws, ws);
+    return plot_strokeit(path, job, ws);
 }
 
 static int32_t plot_timesK(int32_t value) {
@@ -90,23 +84,27 @@ static void get_radius_and_bezier_factor(uint32_t radius_sq,
     }
 }
 
-static const int32_t *plot_generate_line_path(JobWS *job_ws,
-                                              int32_t x2, int32_t y2,
-                                              int32_t x1, int32_t y1) {
-    int32_t *path = plot_path_words(job_ws);
-    path[0] = 2;
-    path[1] = scale_coord(x1);
-    path[2] = scale_coord(y1);
-    path[3] = 8;
-    path[4] = scale_coord(x2);
-    path[5] = scale_coord(y2);
-    path[6] = 0;
+static const Draw::PathComponent* plot_generate_line_path(Point<OS::Unit> p0,
+                                                Point<OS::Unit> p1,
+                                                JobWS& job)
+{
+    Draw::PathComponent* path = plot_path_words(job);
+
+    path[0] = Draw::DrawOp_Move;
+    path[1] = Draw::fromOSUnit(p1.x);
+    path[2] = Draw::fromOSUnit(y1);
+    path[3] = Draw::DrawOp_Line;
+    path[4] = Draw::fromOSUnit(x2);
+    path[5] = Draw::fromOSUnit(y2);
+    path[6] = Draw::DrawOp_End;
+
     return path;
 }
 
-static const int32_t *plot_generate_circle_path(JobWS *job_ws,
-                                                int32_t x2, int32_t y2,
-                                                int32_t x1, int32_t y1) {
+static const Draw::PathComponent& plot_generate_circle_path(JobWS& job,
+                                                Point<OS::Unit> p0,
+                                                Point<OS::Unit> p1)
+{
     int32_t dx = x1 - x2;
     int32_t dy = y1 - y2;
     uint32_t radius_sq = (uint32_t)((int64_t)dx * dx + (int64_t)dy * dy);
@@ -114,59 +112,61 @@ static const int32_t *plot_generate_circle_path(JobWS *job_ws,
     int32_t k = 0;
     get_radius_and_bezier_factor(radius_sq, &radius, &k);
 
-    int32_t cx = scale_coord(x1);
-    int32_t cy = scale_coord(y1);
+    int32_t cx = Draw::fromOSUnit(x1);
+    int32_t cy = Draw::fromOSUnit(y1);
 
-    int32_t *p = plot_path_words(job_ws);
+    Draw::PathComponent* path = plot_path_words(job);
+    Draw::PathComponent* p = path;
     int32_t y_bottom = cy - radius;
 
-    *p++ = 2;
+    *p++ = Draw::DrawOp_Move;
     *p++ = cx;
     *p++ = y_bottom;
-    *p++ = 6;
+    *p++ = Draw::DrawOp_Bezier;
     *p++ = cx + k;
     *p++ = y_bottom;
     *p++ = cx + radius;
     *p++ = cy - k;
     *p++ = cx + radius;
     *p++ = cy;
-    *p++ = 6;
+    *p++ = Draw::DrawOp_Bezier;
     *p++ = cx + radius;
     *p++ = cy + k;
     *p++ = cx + k;
     *p++ = cy + radius;
     *p++ = cx;
     *p++ = cy + radius;
-    *p++ = 6;
+    *p++ = Draw::DrawOp_Bezier;
     *p++ = cx - k;
     *p++ = cy + radius;
     *p++ = cx - radius;
     *p++ = cy + k;
     *p++ = cx - radius;
     *p++ = cy;
-    *p++ = 6;
+    *p++ = Draw::DrawOp_Bezier;
     *p++ = cx - radius;
     *p++ = cy - k;
     *p++ = cx - k;
     *p++ = y_bottom;
     *p++ = cx;
     *p++ = y_bottom;
-    *p++ = 0;
+    *p++ = Draw::DrawOp_End;
 
-    return plot_path_words(job_ws);
+    return plot_path_words(job);
 }
 
-static const int32_t *plot_generate_ellipse_path(JobWS *job_ws,
+static const Draw::PathComponent* plot_generate_ellipse_path(JobWS& job,
                                                  int32_t x2, int32_t y2,
                                                  int32_t x1, int32_t y1,
                                                  int32_t cx, int32_t cy) {
-    int32_t r2 = scale_coord(x2);
-    int32_t r3 = scale_coord(y2);
-    int32_t r4 = scale_coord(x1);
-    int32_t r6 = scale_coord(cx);
-    int32_t r7 = scale_coord(cy);
+    int32_t r2 = Draw::fromOSUnit(x2);
+    int32_t r3 = Draw::fromOSUnit(y2);
+    int32_t r4 = Draw::fromOSUnit(x1);
+    int32_t r6 = Draw::fromOSUnit(cx);
+    int32_t r7 = Draw::fromOSUnit(cy);
 
-    int32_t *path = plot_path_words(job_ws);
+    Draw::PathComponent* path = plot_path_words(job);
+    Draw::PathComponent* p = &path;
 
     path[1] = r4;
     path[29] = r4;
@@ -257,7 +257,7 @@ static void plot_nostart(int32_t *x1, int32_t *y1, int32_t x2, int32_t y2) {
 }
 
 #if defined(RealDottedLines) && RealDottedLines
-static MyError plot_generate_dot_dash(JobWS *job_ws,
+static MyError plot_generate_dot_dash(JobWS& job,
                                               CoreWS& ws)
 {
     (void)ws;
@@ -274,10 +274,10 @@ static MyError plot_generate_dot_dash(JobWS *job_ws,
         length = 64u;
     }
 
-    uint32_t *pattern_words = job_ws->plot().dashPatternWords();
-    uint8_t *pattern_bytes = job_ws->plot().dashPatternBytes();
+    uint32_t *pattern_words = job.plot().dashPatternWords();
+    uint8_t *pattern_bytes = job.plot().dashPatternBytes();
 
-    job_ws->plot().setDashStyle(pattern_words);
+    job.plot().setDashStyle(pattern_words);
 
     pattern_bytes[0] = 6;
     r0 = 10;
@@ -397,58 +397,59 @@ static int plot_need_boundary(int32_t ax, int32_t ay, int32_t bx, int32_t by) {
 }
 
 static void plot_quarter_controls(int32_t ax, int32_t ay,
-                                  int32_t radius, int32_t k,
-                                  int32_t *c1x, int32_t *c1y,
-                                  int32_t *c2x, int32_t *c2y) {
+                                  Draw::Unit radius, Draw::Unit k,
+                                  Point<Draw::Unit>& c1,
+                                  Point<Draw::Unit>& c2) {
     if (ax != 0) {
         if (ax > 0) {
-            *c1x = radius;
-            *c1y = k;
-            *c2x = k;
-            *c2y = radius;
+            c1.x = radius;
+            c1.y = k;
+            c2.x = k;
+            c2.y = radius;
         } else {
-            *c1x = -radius;
-            *c1y = -k;
-            *c2x = -k;
-            *c2y = -radius;
+            c1.x = -radius;
+            c1.y = -k;
+            c2.x = -k;
+            c2.y = -radius;
         }
         return;
     }
 
     if (ay > 0) {
-        *c1x = -k;
-        *c1y = radius;
-        *c2x = -radius;
-        *c2y = k;
+        c1.x = -k;
+        c1.y = radius;
+        c2.x = -radius;
+        c2.y = k;
     } else {
-        *c1x = k;
-        *c1y = -radius;
-        *c2x = radius;
-        *c2y = -k;
+        c1.x = k;
+        c1.y = -radius;
+        c2.x = radius;
+        c2.y = -k;
     }
 }
 
-static int32_t *plot_generate_arc_path(JobWS *job_ws,
-                                       int32_t x2, int32_t y2,
-                                       int32_t x1, int32_t y1,
-                                       int32_t cx, int32_t cy) {
-    int32_t r2 = x2 - cx;
-    int32_t r3 = y2 - cy;
-    int32_t r4 = x1 - cx;
-    int32_t r5 = y1 - cy;
+static PathComponent* plot_generate_arc_path(JobWS& job,
+                                    Point<OS::Unit> p0,
+                                    Point<OS::Unit> p1,
+                                    Point<OS::Unit> c)
+{
+    OS::Unit r2 = p0.x - c.x;
+    OS::Unit r3 = p0.y - c.y;
+    OS::Unit r4 = p1.x - c.x;
+    OS::Unit r5 = p1.y - c.y;
 
     uint32_t radius_sq = (uint32_t)((int64_t)r4 * r4 + (int64_t)r5 * r5);
     uint32_t angle_sq = (uint32_t)((int64_t)r2 * r2 + (int64_t)r3 * r3);
 
-    int32_t radius = 0;
-    int32_t k_quarter = 0;
+    Draw::Unit radius;
+    Draw::Unit k_quarter;
     get_radius_and_bezier_factor(radius_sq, &radius, &k_quarter);
     int32_t angle_len = (int32_t)SquareRoot(angle_sq);
 
-    r2 = scale_coord(r2);
-    r3 = scale_coord(r3);
-    r4 = scale_coord(r4);
-    r5 = scale_coord(r5);
+    r2 = Draw::fromOSUnit(r2);
+    r3 = Draw::fromOSUnit(r3);
+    r4 = Draw::fromOSUnit(r4);
+    r5 = Draw::fromOSUnit(r5);
 
     if (angle_len == 0) {
         r2 = r4;
@@ -474,8 +475,8 @@ static int32_t *plot_generate_arc_path(JobWS *job_ws,
         }
     }
 
-    int32_t *path = plot_path_words(job_ws);
-    *path++ = 2;
+    Draw::PathComponent* path = plot_path_words(job);
+    *path++ = Draw::DrawOp_Move;
     *path++ = r4;
     *path++ = r5;
 
@@ -495,14 +496,13 @@ static int32_t *plot_generate_arc_path(JobWS *job_ws,
         }
 
         if (r4 == 0 || r5 == 0) {
-            int32_t c1x = 0, c1y = 0, c2x = 0, c2y = 0;
-            plot_quarter_controls(r4, r5, radius, k_quarter,
-                                  &c1x, &c1y, &c2x, &c2y);
-            *path++ = 6;
-            *path++ = c1x;
-            *path++ = c1y;
-            *path++ = c2x;
-            *path++ = c2y;
+            Point<Draw::Unit> c1, c2;
+            plot_quarter_controls(r4, r5, radius, k_quarter, c1, c2);
+            *path++ = Draw::DrawOp_Bezier;
+            *path++ = c1.x;
+            *path++ = c1.y;
+            *path++ = c2.x;
+            *path++ = c2.y;
         } else {
             int32_t ax = r4 >> 8;
             int32_t ay = r5 >> 8;
@@ -566,10 +566,10 @@ static int32_t *plot_generate_arc_path(JobWS *job_ws,
     }
 
     int32_t *end = path;
-    int32_t cx_scaled = scale_coord(cx);
-    int32_t cy_scaled = scale_coord(cy);
+    int32_t cx_scaled = Draw::fromOSUnit(cx);
+    int32_t cy_scaled = Draw::fromOSUnit(cy);
 
-    int32_t *ptr = plot_path_words(job_ws) + 1;
+    Draw::PathComponent* ptr = plot_path_words(job) + 1;
     if (ptr + 1 <= end) {
         ptr[0] += cx_scaled;
         ptr[1] += cy_scaled;
@@ -600,25 +600,23 @@ static int32_t *plot_generate_arc_path(JobWS *job_ws,
     return end;
 }
 
-MyError plot_linebothends(int32_t x2, int32_t y2,
-                                  int32_t x1, int32_t y1,
-                                  int32_t x0, int32_t y0,
-                                  CoreWS& ws)
+MyError plot_linebothends(const Point<OS::Unit>& p0, // new point.
+                          const Point<OS::Unit>& p1, // old point.
+                          const Point<OS::Unit>& p2, // older point.
+                          CoreWS& ws)
 {
-    (void)x0;
-    (void)y0;
     if (!ws.currentws)
         return nullptr;
 
-    JobWS *job_ws = (JobWS *)ws.currentws;
-    const int32_t *path = plot_generate_line_path(job_ws, x2, y2, x1, y1);
-    return plot_strokeit(path, job_ws, ws);
+    JobWS& job = (JobWS *)ws.currentws;
+    const int32_t *path = plot_generate_line_path(job, x2, y2, x1, y1);
+    return plot_strokeit(path, job, ws);
 }
 
-MyError plot_linestartonly(int32_t x2, int32_t y2,
-                                   int32_t x1, int32_t y1,
-                                   int32_t x0, int32_t y0,
-                                   CoreWS& ws)
+MyError plot_linestartonly(const Point<OS::Unit>& p0, // new point.
+                          const Point<OS::Unit>& p1, // old point.
+                          const Point<OS::Unit>& p2, // older point.
+                          CoreWS& ws)
 {
     (void)x0;
     (void)y0;
@@ -626,10 +624,10 @@ MyError plot_linestartonly(int32_t x2, int32_t y2,
     return plot_linebothends(x2, y2, x1, y1, x0, y0, ws);
 }
 
-MyError plot_lineendonly(int32_t x2, int32_t y2,
-                                 int32_t x1, int32_t y1,
-                                 int32_t x0, int32_t y0,
-                                 CoreWS& ws)
+MyError plot_lineendonly(const Point<OS::Unit>& p0, // new point.
+                          const Point<OS::Unit>& p1, // old point.
+                          const Point<OS::Unit>& p2, // older point.
+                          CoreWS& ws)
 {
     (void)x0;
     (void)y0;
@@ -637,10 +635,10 @@ MyError plot_lineendonly(int32_t x2, int32_t y2,
     return plot_linebothends(x2, y2, x1, y1, x0, y0, ws);
 }
 
-MyError plot_linenoends(int32_t x2, int32_t y2,
-                                int32_t x1, int32_t y1,
-                                int32_t x0, int32_t y0,
-                                CoreWS& ws)
+MyError plot_linenoends(const Point<OS::Unit>& p0, // new point.
+                          const Point<OS::Unit>& p1, // old point.
+                          const Point<OS::Unit>& p2, // older point.
+                          CoreWS& ws)
 {
     (void)x0;
     (void)y0;
@@ -649,181 +647,180 @@ MyError plot_linenoends(int32_t x2, int32_t y2,
     return plot_linebothends(x2, y2, x1, y1, x0, y0, ws);
 }
 
-MyError plot_line(int32_t x2, int32_t y2,
-                          int32_t x1, int32_t y1,
-                          int32_t x0, int32_t y0,
+MyError plot_line(const Point<OS::Unit>& p0, // new point.
+                          const Point<OS::Unit>& p1, // old point.
+                          const Point<OS::Unit>& p2, // older point.
                           CoreWS& ws)
 {
     return plot_linebothends(x2, y2, x1, y1, x0, y0, ws);
 }
 
 #if defined(RealDottedLines) && RealDottedLines
-MyError plot_dottedbothends(int32_t x2, int32_t y2,
-                                    int32_t x1, int32_t y1,
-                                    int32_t x0, int32_t y0,
-                                    CoreWS& ws)
+MyError plot_dottedbothends(const Point<OS::Unit>& p0, // new point.
+                          const Point<OS::Unit>& p1, // old point.
+                          const Point<OS::Unit>& p2, // older point.
+                          CoreWS& ws)
 {
     (void)x0;
     (void)y0;
     if (!ws.currentws)
         return nullptr;
 
-    JobWS *job_ws = (JobWS *)ws.currentws;
-    MyError err = plot_generate_dot_dash(job_ws, ws);
+    JobWS& job = (JobWS *)ws.currentws;
+    MyError err = plot_generate_dot_dash(job, ws);
     if (err) {
         return err;
     }
-    const int32_t *path = plot_generate_line_path(job_ws, x2, y2, x1, y1);
-    err = plot_strokeit(path, job_ws, ws);
-    job_ws->plot().clearDashStyle();
+    const int32_t *path = plot_generate_line_path(job, x2, y2, x1, y1);
+    err = plot_strokeit(path, job, ws);
+    job.plot().clearDashStyle();
     return err;
 }
 
-MyError plot_dottedstartonly(int32_t x2, int32_t y2,
-                                     int32_t x1, int32_t y1,
-                                     int32_t x0, int32_t y0,
-                                     CoreWS& ws)
+MyError plot_dottedstartonly(const Point<OS::Unit>& p0, // new point.
+                          const Point<OS::Unit>& p1, // old point.
+                          const Point<OS::Unit>& p2, // older point.
+                          CoreWS& ws)
 {
     plot_noend(&x2, &y2, x1, y1);
     return plot_dottedbothends(x2, y2, x1, y1, x0, y0, ws);
 }
 
-MyError plot_dottedendonly(int32_t x2, int32_t y2,
-                                   int32_t x1, int32_t y1,
-                                   int32_t x0, int32_t y0,
-                                   CoreWS& ws)
+MyError plot_dottedendonly(const Point<OS::Unit>& p0, // new point.
+                          const Point<OS::Unit>& p1, // old point.
+                          const Point<OS::Unit>& p2, // older point.
+                          CoreWS& ws)
 {
     plot_nostart(&x1, &y1, x2, y2);
     return plot_dottedbothends(x2, y2, x1, y1, x0, y0, ws);
 }
 
-MyError plot_dottednoends(int32_t x2, int32_t y2,
-                                  int32_t x1, int32_t y1,
-                                  int32_t x0, int32_t y0,
-                                  CoreWS& ws)
+MyError plot_dottednoends(const Point<OS::Unit>& p0, // new point.
+                          const Point<OS::Unit>& p1, // old point.
+                          const Point<OS::Unit>& p2, // older point.
+                          CoreWS& ws)
 {
     plot_nostart(&x1, &y1, x2, y2);
     plot_noend(&x2, &y2, x1, y1);
     return plot_dottedbothends(x2, y2, x1, y1, x0, y0, ws);
 }
 
-MyError plot_dotted(int32_t x2, int32_t y2,
-                            int32_t x1, int32_t y1,
-                            int32_t x0, int32_t y0,
-                            CoreWS& ws)
+MyError plot_dotted(const Point<OS::Unit>& p0, // new point.
+                          const Point<OS::Unit>& p1, // old point.
+                          const Point<OS::Unit>& p2, // older point.
+                          CoreWS& ws)
 {
     return plot_dottedbothends(x2, y2, x1, y1, x0, y0, ws);
 }
 #endif
 
-MyError plot_strokecircle(int32_t x2, int32_t y2,
-                                  int32_t x1, int32_t y1,
-                                  int32_t x0, int32_t y0,
-                                  CoreWS& ws)
+MyError plot_strokecircle(const Point<OS::Unit>& p0, // new point.
+                          const Point<OS::Unit>& p1, // old point.
+                          const Point<OS::Unit>& p2, // older point.
+                          CoreWS& ws)
+{
+    if (!ws.currentws)
+        return nullptr;
+
+    JobWS& job = (JobWS *)ws.currentws;
+    const Draw::PathComponent* path = plot_generate_circle_path(job, p0, p1);
+    return plot_strokeit(path, job, ws);
+}
+
+MyError plot_fillcircle(const Point<OS::Unit>& p0, // new point.
+                          const Point<OS::Unit>& p1, // old point.
+                          const Point<OS::Unit>& p2, // older point.
+                          CoreWS& ws)
 {
     (void)x0;
     (void)y0;
     if (!ws.currentws)
         return nullptr;
 
-    JobWS *job_ws = (JobWS *)ws.currentws;
-    const int32_t *path = plot_generate_circle_path(job_ws, x2, y2, x1, y1);
-    return plot_strokeit(path, job_ws, ws);
+    JobWS& job = (JobWS *)ws.currentws;
+    const Draw::PathComponent* path = plot_generate_circle_path(job, x2, y2, x1, y1);
+    return plot_fillit(path, job, ws);
 }
 
-MyError plot_fillcircle(int32_t x2, int32_t y2,
-                                int32_t x1, int32_t y1,
-                                int32_t x0, int32_t y0,
-                                CoreWS& ws)
-{
-    (void)x0;
-    (void)y0;
-    if (!ws.currentws)
-        return nullptr;
-
-    JobWS *job_ws = (JobWS *)ws.currentws;
-    const int32_t *path = plot_generate_circle_path(job_ws, x2, y2, x1, y1);
-    return plot_fillit(path, job_ws, ws);
-}
-
-MyError plot_strokearc(int32_t x2, int32_t y2,
-                               int32_t x1, int32_t y1,
-                               int32_t x0, int32_t y0,
-                               CoreWS& ws)
+MyError plot_strokearc(const Point<OS::Unit>& p0, // new point.
+                          const Point<OS::Unit>& p1, // old point.
+                          const Point<OS::Unit>& p2, // older point.
+                          CoreWS& ws)
 {
     if (!ws.currentws)
         return nullptr;
 
-    JobWS *job_ws = (JobWS *)ws.currentws;
-    int32_t *end = plot_generate_arc_path(job_ws, x2, y2, x1, y1, x0, y0);
-    *end = 0;
-    return plot_strokeit(plot_path_words(job_ws), job_ws, ws);
+    JobWS& job = (JobWS *)ws.currentws;
+    PathComponent* end = plot_generate_arc_path(p0, p1, p2, job);
+    *end = Draw::DrawOp_End;
+
+    return plot_strokeit(plot_path_words(job), job, ws);
 }
 
-MyError plot_fillchord(int32_t x2, int32_t y2,
-                               int32_t x1, int32_t y1,
-                               int32_t x0, int32_t y0,
-                               CoreWS& ws)
+MyError plot_fillchord(const Point<OS::Unit>& p0, // new point.
+                       const Point<OS::Unit>& p1, // old point.
+                       const Point<OS::Unit>& p2, // older point.
+                       CoreWS& ws)
 {
     if (!ws.currentws)
         return nullptr;
 
-    JobWS *job_ws = (JobWS *)ws.currentws;
-    int32_t *end = plot_generate_arc_path(job_ws, x2, y2, x1, y1, x0, y0);
-    *end++ = 5;
-    *end++ = 0;
-    return plot_fillit(plot_path_words(job_ws), job_ws, ws);
+    JobWS& job = (JobWS *)ws.currentws;
+    Draw::PathComponent* end = plot_generate_arc_path(p0, p1, p2, job);
+    *end++ = Draw::DrawOp_CloseSubPathLine;
+    *end++ = Draw::DrawOp_End;
+    return plot_fillit(plot_path_words(job), job, ws);
 }
 
-MyError plot_fillsector(int32_t x2, int32_t y2,
-                                int32_t x1, int32_t y1,
-                                int32_t x0, int32_t y0,
-                                CoreWS& ws)
+MyError plot_fillsector(const Point<OS::Unit>& p0, // new point.
+                          const Point<OS::Unit>& p1, // old point.
+                          const Point<OS::Unit>& p2, // older point.
+                          CoreWS& ws)
 {
-    JobWS *job_ws = (JobWS *)ws.currentws;
-    int32_t *end = plot_generate_arc_path(job_ws, x2, y2, x1, y1, x0, y0);
+    JobWS& job = (JobWS *)ws.currentws;
+    Draw::PathComponent* end = plot_generate_arc_path(p0, p1, p2, job);
     *end++ = 8;
-    *end++ = scale_coord(x0);
-    *end++ = scale_coord(y0);
+    *end++ = Draw::fromOSUnit(x0);
+    *end++ = Draw::fromOSUnit(y0);
     *end++ = 5;
     *end++ = 0;
-    return plot_fillit(plot_path_words(job_ws), job_ws, ws);
+    return plot_fillit(plot_path_words(job), job, ws);
 }
 
-MyError plot_strokeellipse(int32_t x2, int32_t y2,
-                                  int32_t x1, int32_t y1,
-                                  int32_t x0, int32_t y0,
-                                  CoreWS& ws)
+MyError plot_strokeellipse(const Point<OS::Unit>& p0, // new point.
+                          const Point<OS::Unit>& p1, // old point.
+                          const Point<OS::Unit>& p2, // older point.
+                          CoreWS& ws)
 {
-    JobWS *job_ws = (JobWS *)ws.currentws;
-    const int32_t *path = plot_generate_ellipse_path(job_ws, x2, y2, x1, y1, x0, y0);
-    return plot_strokeit(path, job_ws, ws);
+    JobWS& job = (JobWS *)ws.currentws;
+    const Draw::PathComponent* path = plot_generate_ellipse_path(job, x2, y2, x1, y1, x0, y0);
+    return plot_strokeit(path, job, ws);
 }
 
-MyError plot_fillellipse(int32_t x2, int32_t y2,
-                                 int32_t x1, int32_t y1,
-                                 int32_t x0, int32_t y0,
-                                 CoreWS& ws)
+MyError plot_fillellipse(const Point<OS::Unit>& p0, // new point.
+                          const Point<OS::Unit>& p1, // old point.
+                          const Point<OS::Unit>& p2, // older point.
+                          CoreWS& ws)
 {
-    JobWS *job_ws = (JobWS *)ws.currentws;
-    const int32_t *path = plot_generate_ellipse_path(job_ws, x2, y2, x1, y1, x0, y0);
-    return plot_fillit(path, job_ws, ws);
+    JobWS& job = (JobWS *)ws.currentws;
+    const Draw::PathComponent* path = plot_generate_ellipse_path(job, x2, y2, x1, y1, x0, y0);
+    return plot_fillit(path, job, ws);
 }
 
-MyError plot_parallelogram(int32_t x2, int32_t y2,
-                                   int32_t x1, int32_t y1,
-                                   int32_t x0, int32_t y0,
-                                   CoreWS& ws)
+MyError plot_parallelogram(const Point<OS::Unit>& p0, // new point.
+                          const Point<OS::Unit>& p1, // old point.
+                          const Point<OS::Unit>& p2, // older point.
+                          CoreWS& ws)
 {
-    JobWS *job_ws = (JobWS *)ws.currentws;
-    int32_t *path = plot_path_words(job_ws);
+    JobWS& job = (JobWS *)ws.currentws;
+    Draw::PathComponent* path = plot_path_words(job);
 
-    int32_t sx0 = scale_coord(x0);
-    int32_t sy0 = scale_coord(y0);
-    int32_t sx1 = scale_coord(x1);
-    int32_t sy1 = scale_coord(y1);
-    int32_t sx2 = scale_coord(x2);
-    int32_t sy2 = scale_coord(y2);
+    int32_t sx0 = Draw::fromOSUnit(x0);
+    int32_t sy0 = Draw::fromOSUnit(y0);
+    int32_t sx1 = Draw::fromOSUnit(x1);
+    int32_t sy1 = Draw::fromOSUnit(y1);
+    int32_t sx2 = Draw::fromOSUnit(x2);
+    int32_t sy2 = Draw::fromOSUnit(y2);
 
     int32_t last_x = sx0 + sx2 - sx1;
     int32_t last_y = sy0 + sy2 - sy1;
@@ -842,88 +839,83 @@ MyError plot_parallelogram(int32_t x2, int32_t y2,
     path[11] = last_y;
     path[12] = 0;
 
-    return plot_fillit(path, job_ws, ws);
+    return plot_fillit(path, job, ws);
 }
 
-MyError plot_rectangle(int32_t x2, int32_t y2,
-                               int32_t x1, int32_t y1,
-                               int32_t x0, int32_t y0,
-                               CoreWS& ws)
+MyError plot_rectangle(const Point<OS::Unit>& p0, // new point.
+                          const Point<OS::Unit>& p1, // old point.
+                          const Point<OS::Unit>& p2, // older point.
+                          CoreWS& ws)
 {
-    (void)x0;
-    (void)y0;
-    JobWS *job_ws = (JobWS *)ws.currentws;
-    int32_t *path = plot_path_words(job_ws);
+    JobWS& job = (JobWS *)ws.currentws;
+    Draw::PathComponent* path = plot_path_words(job);
 
-    int32_t sx1 = scale_coord(x1);
-    int32_t sy1 = scale_coord(y1);
-    int32_t sx2 = scale_coord(x2);
-    int32_t sy2 = scale_coord(y2);
+    Draw::Point s0(Draw::fromOSUnit(p0));
+    Draw::Point s1(Draw::fromOSUnit(p1));
 
-    path[0] = 2;
-    path[1] = sx1;
-    path[2] = sy1;
-    path[3] = 8;
-    path[4] = sx2;
-    path[5] = sy1;
-    path[6] = 8;
-    path[7] = sx2;
-    path[8] = sy2;
-    path[9] = 5;
-    path[10] = sx1;
-    path[11] = sy2;
-    path[12] = 0;
+    path[0] = Draw::DrawOp_Move;
+    path[1] = s1.x;
+    path[2] = s1.y;
+    path[3] = Draw::DrawOp_Line;
+    path[4] = s0.x;
+    path[5] = s1.y;
+    path[6] = Draw::DrawOp_Line;
+    path[7] = s0.x;
+    path[8] = s0.y;
+    path[9] = Draw::DrawOp_CloseSubPathLine;
+    path[10] = s1.x;
+    path[11] = s0.y;
+    path[12] = Draw::DrawOp_End;
 
-    return plot_fillit(path, job_ws, ws);
+    return plot_fillit(path, job, ws);
 }
 
-MyError plot_triangle(int32_t x2, int32_t y2,
-                              int32_t x1, int32_t y1,
-                              int32_t x0, int32_t y0,
-                              CoreWS& ws)
+MyError plot_triangle(const Point<OS::Unit>& p0, // new point.
+                          const Point<OS::Unit>& p1, // old point.
+                          const Point<OS::Unit>& p2, // older point.
+                          CoreWS& ws)
 {
-    JobWS *job_ws = (JobWS *)ws.currentws;
-    int32_t *path = plot_path_words(job_ws);
+    JobWS& job = (JobWS *)ws.currentws;
+    Draw::PathComponent* path = plot_path_words(job);
 
-    int32_t sx0 = scale_coord(x0);
-    int32_t sy0 = scale_coord(y0);
-    int32_t sx1 = scale_coord(x1);
-    int32_t sy1 = scale_coord(y1);
-    int32_t sx2 = scale_coord(x2);
-    int32_t sy2 = scale_coord(y2);
+    Draw::Point s0(Draw::fromOSUnit(p0));
+    Draw::Point s1(Draw::fromOSUnit(p1));
+    Draw::Point s2(Draw::fromOSUnit(p2));
 
-    path[0] = 2;
-    path[1] = sx0;
-    path[2] = sy0;
-    path[3] = 8;
-    path[4] = sx1;
-    path[5] = sy1;
-    path[6] = 5;
-    path[7] = sx2;
-    path[8] = sy2;
-    path[9] = 0;
+    path[0] = Draw::DrawOp_Move;
+    path[1] = s2.x;
+    path[2] = s2.y;
+    path[3] = Draw::DrawOp_Line;
+    path[4] = s1.x;
+    path[5] = s1.y;
+    path[6] = Draw::DrawOp_Line;
+    path[7] = s2.x;
+    path[8] = s2.y;
+    path[9] = Draw::DrawOp_CloseSubPathLine;
 
-    return plot_fillit(path, job_ws, ws);
+    return plot_fillit(path, job, ws);
 }
 
-MyError plot_point(int32_t x2, int32_t y2,
-                           int32_t x1, int32_t y1,
-                           int32_t x0, int32_t y0,
-                           CoreWS& ws)
+// Plot a rectangle that fills a pixel.
+MyError plot_point(const Point<OS::Unit>& p0, // new point.
+                          const Point<OS::Unit>& p1, // old point.
+                          const Point<OS::Unit>& p2, // older point.
+                          CoreWS& ws)
 {
-    (void)x0;
-    (void)y0;
+    p0 -= Offset<OS::Unit>(1,1); // const failure
+    p1 = p0 + Offset<OS::Unit>(2,2);
+
     x2 -= 1;
     y2 -= 1;
     x1 = x2 + 2;
     y1 = y2 + 2;
-    return plot_rectangle(x1, y1, x2, y2, 0, 0, ws);
+    return plot_rectangle(p1, p2, 0, 0, ws);
 }
 
 MyError plot_fillclipbox(CoreWS& ws)
 {
     CoreJobWS *core_job_ws = ws.currentws;
-    if ((core_job_ws->disabled & Disabled_NullClip) != 0u) {
+    if ((core_job.disabled & Disabled_NullClip) != 0u) {
         return nullptr;
     }
     return vdu_counted_string(ws, plot_clgstring);

@@ -26,30 +26,18 @@ static const int32_t kUnitScale[4] = {1, 1, 1, 1};
 
 static MyError jpegInfoDimensions(const uint8_t* jpeg,
                                            uint32_t length,
-                                           uint32_t* widthOut,
-                                           uint32_t* heightOut,
-                                           uint32_t* workspaceOut)
+                                           Size<uint32_t> size,
+                                           uint32_t& workspace)
 {
-    uint32_t reason = 1;
-    uint32_t width = 0;
-    uint32_t height = 0;
-    uint32_t workspace = 0;
     MyError err = _swix(JPEG_Info,
-                                 _INR(0, 2) | _OUT(2) | _OUT(3) | _OUT(6),
-                                 reason,
-                                 jpeg,
-                                 length,
-                                 &width,
-                                 &height,
-                                 &workspace);
-    if (err == nullptr) {
-        if (widthOut != nullptr)
-            *widthOut = width;
-        if (heightOut != nullptr)
-            *heightOut = height;
-        if (workspaceOut != nullptr)
-            *workspaceOut = workspace;
-    }
+                        _INR(0, 2) | _OUTR(2,3) | _OUT(6),
+                        1,
+                        jpeg,
+                        length,
+                        &size.width,
+                        &size.height,
+                        &workspace);
+                                 
     return err;
 }
 
@@ -278,7 +266,7 @@ MyError jpeg_plottransformed(const uint8_t* jpeg, uint32_t length,
     if (coordsPtr) {
         const Sprite::Coords& coords(*coordsPtr);
 
-        Point<Draw::Unit> scaledCoords[4];
+        Point<int32_t> scaledCoords[4];
 
         for (int i = 0; i < 4; i++) {
             jpegOffsetCoords(coords[i], scaledCoords[i], jobWS);

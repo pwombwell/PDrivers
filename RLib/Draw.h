@@ -8,6 +8,18 @@
 namespace riscos {
 namespace Draw {
 
+enum DrawOp {
+    DrawOp_End              = 0,
+    DrawOp_ContinueAt       = 1, // [->pointer to continuation path]
+    DrawOp_Move             = 2, // [x, y] Start path.
+    DrawOp_MoveInternal     = 3, // [x, y] Move - don't start new path.
+    DrawOp_CloseSubPathMove = 4,
+    DrawOp_CloseSubPathLine = 5,
+    DrawOp_Bezier           = 6, // [cx1, cy1, cx2, cy2, x, y]
+    DrawOp_MoveInternal2    = 7, // [x, y] Move - don't start new path.
+    DrawOp_Line             = 8  // [x, y] Line.
+};
+
 // A Draw::Unit is a 24:08 fixed point type.
 typedef Base::Fixed<8> Unit;
 typedef Geometry::Rect<Unit> Rect;
@@ -95,17 +107,55 @@ struct Matrix {
     }
 };
 
+// A path consists of a DrawOp, a Draw::Unit, or a pointer to a continuation
+// path. Only parsing the path can tell you what it actually is.
+class PathComponent {
+public:
+    PathComponent() { }
+    PathComponent(DrawOp op) { u.op = op; }
+    PathComponent(Unit unit) { u.unit = unit; }
+
+    PathComponent& PathComponent::operator=(const PathComponent &rhs) {
+        u.v = rhs.u.v;
+    }
+
+    DrawOp op() const { return u.op; }
+    Unit unit() const { return u.unit; }
+
+private:
+    union {
+        uint32_t    v;
+        DrawOp      op;
+        Unit        unit;
+    } u;
+};
+
+// Some explicit conversions.
+inline Unit fromOSUnit(OS::Unit v) {
+    return Unit::fromRaw(v.raw() << 8);
+}
+
+inline Point fromOSUnit(const Geometry::Point<OS::Unit>& p) {
+    return Point(fromOSUnit(p.x), fromOSUnit(p.y));
+}
+
+inline Geometry::Offset<Unit> fromOSUnit(const Geometry::Offset<OS::Unit>& p) {
+    return Geometry::Offset<Unit>(fromOSUnit(p.dx), fromOSUnit(p.dy));
+}
+
 } // namespace Draw
 
-// Some conversions. Best placed outside the Draw namespace so they're more
+// Some implicit conversions - only OS::Unit to Draw::Unit since the other
+// way round is probably a bug.
+// These are best placed outside the Draw namespace so they're more
 // easily found by the compiler.
 inline Draw::Unit& operator+=(Draw::Unit& lhs, const OS::Unit& rhs) {
-    lhs += Draw::Unit::fromInt(rhs.raw());
+    lhs += Draw::fromOSUnit(rhs);
     return lhs;
 }
 
 inline Draw::Unit& operator-=(Draw::Unit& lhs, const OS::Unit& rhs) {
-    lhs -= Draw::Unit::fromInt(rhs.raw());
+    lhs -= Draw::fromOSUnit(rhs);
     return lhs;
 }
 
