@@ -12,7 +12,7 @@
 class PDriverVWorkspace;
 
 struct SpriteState {
-    Geometry::Size clip;    // Origin part stored in workspace - could move here?
+    Geometry::Size<int32_t> clip;    // Origin part stored in workspace - could move here?
     Sprite::Info info;
 
     const Sprite::Palette palette; // Used in preference to colourtrans table.

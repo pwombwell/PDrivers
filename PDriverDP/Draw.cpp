@@ -9,10 +9,6 @@
 #include "Core/OS.h"
 #include "Core/Workspace.h"
 
-static const int32_t identity_matrix[6] = {
-    0x10000, 0, 0, 0x10000, 0, 0
-};
-
 static int32_t compute_flatness(JobWS *job_ws,
                                 int32_t flatness) {
     if (flatness != 0) {
@@ -25,8 +21,7 @@ static int32_t compute_flatness(JobWS *job_ws,
         scale = (int32_t)job_ws->output().currentYScale();
     }
 
-    int32_t scaled = 0;
-    divide_and_scale(flat * 180, scale, &scaled);
+    int32_t scaled = divide_and_scale(flat * 180, scale);
     flat = scaled >> bufferpix_l2size;
     if (flat == 0) {
         flat = 1;
@@ -34,29 +29,28 @@ static int32_t compute_flatness(JobWS *job_ws,
     return flat;
 }
 
-static const Draw::Matrix *prepare_draw_matrix(CoreJobWS *core_job_ws,
-                                                JobWS *job_ws,
-                                                const Draw::Matrix *matrixPtr) {
+static Base::Fixed<16> draw_axis_scale(const JobWS& job_ws, bool x_axis)
+{
+    Base::Fixed<16> scale = x_axis
+        ? job_ws.output().currentXScaleNEW()
+        : job_ws.output().currentYScaleNEW();
+    scale *= 2;
+    scale /= 180;
+    return scale;
+}
+
+static Draw::Matrix prepare_draw_matrix(const CoreJobWS& core_job_ws,
+                                        const JobWS& job_ws,
+                                        const Draw::Matrix* matrixPtr)
+{
     Draw::Matrix matrix = matrixPtr ? *matrixPtr : Draw::Matrix::identity();
 
-    int32_t tx = m[4];
-    tx -= (core_job_ws->usersoffset.dx.raw() << 8);
-    tx = XScale(job_ws, tx);
-    tx -= (int32_t)job_ws->output().currentXOffset();
-    draw_matrix[4] = tx;
+    matrix.translate(-Draw::fromOSUnit(core_job_ws.usersoffset));
+    matrix.scaleX(draw_axis_scale(job_ws, true));
+    matrix.scaleY(draw_axis_scale(job_ws, false));
+    matrix.translate(-job_ws.output().currentOffset());
 
-    int32_t ty = m[5];
-    ty -= (core_job_ws->usersoffset.dy.raw() << 8);
-    ty = YScale(job_ws, ty);
-    ty -= (int32_t)job_ws->output().currentYOffset();
-    draw_matrix[5] = ty;
-
-    draw_matrix[0] = XScale(job_ws, m[0]);
-    draw_matrix[2] = XScale(job_ws, m[2]);
-    draw_matrix[1] = YScale(job_ws, m[1]);
-    draw_matrix[3] = YScale(job_ws, m[3]);
-
-    return (const Draw::Matrix *)(const void *)draw_matrix;
+    return matrix;
 }
 
 static MyError draw_fill(const uint8_t *path,
@@ -72,10 +66,10 @@ static MyError draw_fill(const uint8_t *path,
 
     JobWS *job_ws = (JobWS *)ws.currentws;
     int32_t flat = compute_flatness(job_ws, flatness);
-    const Draw::Matrix *draw_matrix = prepare_draw_matrix(core_job_ws, job_ws, matrix);
+    Draw::Matrix draw_matrix = prepare_draw_matrix(*core_job_ws, *job_ws, matrix);
 
     AutoPassthrough autoPT(ws.m_interceptor, Passthrough_Draw);
-    MyError err = XDraw_Fill(path, flags, draw_matrix, flat);
+    MyError err = XDraw_Fill(path, flags, &draw_matrix, flat);
     return err;
 }
 
@@ -95,10 +89,10 @@ static MyError draw_stroke_internal(const uint8_t *path,
 
     JobWS *job_ws = (JobWS *)ws.currentws;
     int32_t flat = compute_flatness(job_ws, flatness);
-    const Draw::Matrix *draw_matrix = prepare_draw_matrix(core_job_ws, job_ws, matrix);
+    Draw::Matrix draw_matrix = prepare_draw_matrix(*core_job_ws, *job_ws, matrix);
 
     AutoPassthrough autoPT(ws.m_interceptor, Passthrough_Draw);
-    MyError err = XDraw_Stroke(path, flags, draw_matrix, flat,
+    MyError err = XDraw_Stroke(path, flags, &draw_matrix, flat,
                                        thickness, cap_join, dash);
     return err;
 }

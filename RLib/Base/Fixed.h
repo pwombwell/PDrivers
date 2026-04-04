@@ -9,15 +9,20 @@
 namespace riscos {
 namespace Base {
 
+template<uint8_t Shift> class BigFixed;
+
+// 32-bit fixed-point value. Multiplies truncate.
 template<uint8_t Shift>
 class Fixed
 {
 public:
-    enum { kShift = Shift };
+    // enum { kShift = Shift };
 
     Fixed() : m_v(0) {}
     Fixed(const Fixed& rhs) : m_v(rhs.m_v) {}
 //    explicit Fixed(int32_t i) : m_v(i << Shift) {}
+
+    static Fixed zero() { return fromRaw(0); }
 
     Fixed& operator=(const Fixed& rhs) {
         m_v = rhs.m_v;
@@ -65,6 +70,16 @@ public:
     bool operator> (const Fixed& o) const { return m_v > o.m_v; }
     bool operator>=(const Fixed& o) const { return m_v >= o.m_v; }
 
+    // Explicit 32x32 bit -> 32 bit mul, truncating.
+    template<uint8_t S> Fixed mul(const Fixed<S>& rhs) const {
+        return Fixed::fromRaw(int64_t(m_v) * rhs.raw() >> S);
+    }
+
+    // Explicit 32x32 bit -> 64 bit mul.
+    //template<uint8_t S> BigFixed<Shift+S> mul64(const Fixed<S>& rhs) const;
+    // Norcroft can't cope with the templated variant.
+    BigFixed<16> mul64(const Fixed<8>& rhs) const;
+
 private:
     int32_t m_v;
 };
@@ -75,6 +90,92 @@ Fixed<Shift>& Fixed<Shift>::operator/=(int32_t i)
     m_v = (m_v >= 0) ? ((m_v + i / 2) / i)
                      : -(((-m_v) + i / 2) / i);
     return *this;
+}
+
+// 64-bit fixed-point container. Intended for temporary results with Fixed<>.
+template<uint8_t Shift>
+class BigFixed
+{
+public:
+//    enum { kShift = Shift }; // Norcroft doesn't like this
+
+    BigFixed() : m_v(0) {}
+    BigFixed(const BigFixed& rhs) : m_v(rhs.m_v) {}
+//    explicit Fixed(int32_t i) : m_v(i << Shift) {}
+
+    BigFixed& operator=(const BigFixed& rhs) {
+        m_v = rhs.m_v;
+        return *this;
+    }
+
+    // Construct from raw underlying fixed-point bits.
+    static BigFixed fromRaw(int64_t raw) {
+        BigFixed r;
+        r.m_v = raw;
+        return r;
+    }
+
+    int64_t raw() const { return m_v; }
+
+    BigFixed operator-() const { return BigFixed::fromRaw(-m_v); }
+
+    BigFixed& operator+=(const BigFixed& o) { m_v += o.m_v; return *this; }
+    BigFixed& operator-=(const BigFixed& o) { m_v -= o.m_v; return *this; }
+
+    template<uint8_t S> BigFixed& operator*=(const Fixed<S>& v) {
+        m_v = (m_v * v.raw()) >> S; return *this;
+    }
+    BigFixed& operator*=(int32_t i) { m_v *= i; return *this; }
+    BigFixed& operator/=(int32_t i); // wrong rounding: { m_v /= i; return *this; }
+
+    BigFixed operator+(const BigFixed& o) const { BigFixed r(*this); r += o; return r; }
+    BigFixed operator-(const BigFixed& o) const { BigFixed r(*this); r -= o; return r; }
+    BigFixed operator*(int32_t i) const { BigFixed r(*this); r *= i; return r; }
+    BigFixed operator/(int32_t i) const { BigFixed r(*this); r /= i; return r; }
+
+//    template<uint8_t S>
+//    Fixed<Shift - S> operator/(Fixed<S> o) const {
+//        static_assert(Shift > S, "BigFixed must have a larger shift than Fixed.");
+//        return Fixed<Shift-S>::fromRaw(m_v / o.raw());
+//    }
+
+//    Fixed<8> operator/(const Fixed<8>& b) const { return Fixed<8>::fromRaw(m_v / b.raw()); }
+
+    bool operator==(const BigFixed& o) const { return m_v == o.m_v; }
+    bool operator!=(const BigFixed& o) const { return m_v != o.m_v; }
+    bool operator< (const BigFixed& o) const { return m_v < o.m_v; }
+    bool operator<=(const BigFixed& o) const { return m_v <= o.m_v; }
+    bool operator> (const BigFixed& o) const { return m_v > o.m_v; }
+    bool operator>=(const BigFixed& o) const { return m_v >= o.m_v; }
+
+private:
+    int64_t m_v;
+};
+
+#if 0
+// Norcroft doesn't seem keen on the templated versions.
+template<uint8_t Shift>
+template<uint8_t S>
+BigFixed<Shift + S> Fixed<Shift>::mul64(const Fixed<S>& rhs) const
+{
+    return BigFixed<Shift + S>::fromRaw((int64_t)m_v * rhs.raw());
+}
+
+template<uint8_t Shift1, uint8_t Shift2>
+Fixed<Shift1 - Shift2> operator/(const BigFixed<Shift1>& a, const Fixed<Shift2>& b) {
+    static_assert(Shift1 > Shift2, "BigFixed must have a larger shift than Fixed.");
+    return Fixed<Shift1-Shift2>::fromRaw(a.raw() / b.raw());
+}
+#endif
+
+template<>
+BigFixed<16> Fixed<8>::mul64(const Fixed<8>& rhs) const
+{
+    return BigFixed<16>::fromRaw((int64_t)m_v * rhs.raw());
+}
+
+inline Fixed<8> operator/(const BigFixed<16>& a, const Fixed<8>& b) {
+    return Fixed<8>::fromRaw(a.raw() / b.raw());
 }
 
 // Fails on Norcroft C++.

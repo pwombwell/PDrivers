@@ -9,6 +9,7 @@
 #include "Workspace.h"
 
 #include "RLib/Draw.h"
+#include "RLib/Geometry.h"
 
 #ifndef JPEG_Info
 #define JPEG_Info 0x00049980

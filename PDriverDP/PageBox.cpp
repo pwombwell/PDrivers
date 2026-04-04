@@ -1287,10 +1287,10 @@ static MyError prepareRectangle(const UserRectangle& rect,
     int32_t transformedBottom = 0;
     int32_t transformedTop = 0;
 
-    divide_and_scale(left, xScaleFactor, &transformedLeft);
-    divide_and_scale(right, xScaleFactor, &transformedRight);
-    divide_and_scale(bottom, yScaleFactor, &transformedBottom);
-    divide_and_scale(top, yScaleFactor, &transformedTop);
+    transformedLeft = divide_and_scale(left, xScaleFactor);
+    transformedRight = divide_and_scale(right, xScaleFactor);
+    transformedBottom = divide_and_scale(bottom, yScaleFactor);
+    transformedTop = divide_and_scale(top, yScaleFactor);
 
     if ((rotationId & 2u) != 0u) {
         transformedLeft = -transformedLeft;

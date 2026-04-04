@@ -1,8 +1,32 @@
 #include "OS.h"
 
+#include "Draw.h"
+
 #include "swis.h"
 
+namespace riscos {
 namespace OS {
+
+BigUnit
+BigUnit::sqrt() const
+{
+    uint32_t v = value;
+    uint64_t res = 0;
+    uint64_t bit = 1ull << 62;
+    while (bit > v) {
+        bit >>= 2;
+    }
+    while (bit != 0) {
+        if (v >= res + bit) {
+            v -= res + bit;
+            res = (res >> 1) + bit;
+        } else {
+            res >>= 1;
+        }
+        bit >>= 2;
+    }
+    return (uint32_t)res;
+}
 
 MyError xreadVarValSize(char const* var, int context, VarType varType,
                            int& used, int& contextOut, VarType& varTypeOut)
@@ -207,4 +231,4 @@ MyError xreadDynamicArea(DynamicAreaNo area, void*& areaStart,
                  area, &areaStart, &size, &sizeLimit);
 }
 
-} // namespace OS
+} } // namespace riscos::OS

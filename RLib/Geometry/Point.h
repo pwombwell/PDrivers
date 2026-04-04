@@ -1,3 +1,5 @@
+#ifndef RLIB_GEOMETRY_POINT_H
+#define RLIB_GEOMETRY_POINT_H
 #pragma once
 
 #include "RLib/RLib.h"
@@ -27,6 +29,10 @@ struct Point {
     Point operator+(const Point& rhs) const { return Point(x + rhs.x, y + rhs.y); }
     Point operator-(const Point& rhs) const { return Point(x - rhs.x, y - rhs.y); }
     Point operator-() const { return Point(-x, -y); }
+
+    bool operator==(const Point& rhs) const { return x == rhs.x && y == rhs.y; }
 };
 
 } } // namsepace riscos::Geometry
+
+#endif

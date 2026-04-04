@@ -22,6 +22,9 @@ struct Rect {
     Rect(Point<T> bottomLeft, Point<T> topRight)
         : x0(bottomLeft.x), y0(bottomLeft.y), x1(topRight.x), y1(topRight.y)
     { }
+    Rect(Point<T> bottomLeft, Size<T> size)
+        : x0(bottomLeft.x), y0(bottomLeft.y), x1(x0 + size.width), y1(y0 + size.height)
+    { }
     Rect(Offset<T> bottomLeft, Size<T> size)
         : x0(bottomLeft.dx), y0(bottomLeft.dy), x1(x0 + size.width), y1(y0 + size.height)
     { }

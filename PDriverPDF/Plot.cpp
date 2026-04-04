@@ -220,7 +220,7 @@ static int32_t plot_timesK(int32_t value) {
     return (int32_t)accum;
 }
 
-static int32_t plot_divide_and_scale(int32_t value, int32_t divisor) {
+static int32_t divide_and_scale(int32_t value, int32_t divisor) {
     if (divisor == 0) {
         return 0;
     }
@@ -482,7 +482,7 @@ static MyError plot_output_arc_path(int32_t end_x,
                 cross = -cross;
             }
             int32_t divisor = cross + (cross << 1);
-            int32_t k = plot_divide_and_scale(numerator, divisor);
+            int32_t k = divide_and_scale(numerator, divisor);
             if (k < 0) {
                 k = -k;
             }

@@ -9,7 +9,11 @@
 namespace riscos {
 class MyError;
 
+namespace Base { template<uint8_t Shift> class Fixed; }
+namespace Draw { typedef Base::Fixed<8> Unit; }
+
 namespace OS {
+struct BigUnit;
 class Mode;
 
 enum GCOLAction {
@@ -53,6 +57,9 @@ struct Unit {
     bool operator> (const Unit& rhs) const { return value > rhs.value; }
     bool operator>=(const Unit& rhs) const { return value >= rhs.value; }
 
+    // 32x32 bit -> 64 bit mul without loss of precision.
+    BigUnit mul64(const Unit& rhs) const;
+
     int32_t value;
 };
 
@@ -90,6 +97,38 @@ private:
 
     int32_t value;
 };
+
+// Helper for OS::Unit^2 without loss of precision.
+struct BigUnit {
+public:
+    BigUnit(int64_t v) : value(v) { }
+    BigUnit(Unit v) : value(v.raw()) { }
+
+    int64_t raw() const { return value; }
+
+    BigUnit operator+(const BigUnit& rhs) const { return BigUnit(value + rhs.value); }
+    BigUnit operator-(const BigUnit& rhs) const { return BigUnit(value - rhs.value); }
+    BigUnit operator*(int32_t i) const { return BigUnit(value * i); }
+
+    BigUnit operator<<(size_t i) const { return BigUnit(value<<i); }
+
+    bool operator==(const Unit& rhs) const { return value == rhs.value; }
+    bool operator< (const Unit& rhs) const { return value < rhs.value; }
+
+    BigUnit operator-() const { return BigUnit(-value); }
+
+    // 64x64 bit -> 64 bit mul with loss of precision.
+    BigUnit mul(const BigUnit& rhs) const { return value * rhs.value; }
+    BigUnit sqrt() const;
+
+    int64_t value;
+};
+
+inline BigUnit Unit::mul64(const Unit& rhs) const {
+    return BigUnit((int64_t)value * rhs.value);
+}
+
+inline BigUnit operator-(Unit a, BigUnit b) { return BigUnit(int64_t(a.raw())) - b; }
 
 // Scaling factors for plotting
 struct Factors {

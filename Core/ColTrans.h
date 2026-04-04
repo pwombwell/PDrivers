@@ -27,12 +27,17 @@ private:
     VectorReturn generateTable(OS::Regs& regs);
 
     VectorReturn tableGenerate(OS::Regs& regs);
+    VectorReturn pass(OS::Regs& regs) { return pass(); }
     VectorReturn pass();
 
 private:
     CoreWS&     m_ws;
     JobWS&      m_job;
     FileHandle  m_handle;
+
+    typedef VectorReturn (InterceptColTrans::*Handler)(OS::Regs&);
+
+    static const Handler s_table[];
 };
 
 /* Deal with calling the PaletteV and then read palette. */

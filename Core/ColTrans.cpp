@@ -201,7 +201,7 @@ VectorReturn InterceptColTrans::tableGenerate(OS::Regs& regs)
     // Allow ColourTrans calls.. preserving the old state of the flags word
     AutoPassthrough autoPT(m_ws.m_interceptor, Passthrough_ColTrans);
 
-    uint8_t* outTable = (uint8_t*)regs[4];  // Return buffer to be filled
+    uint8_t* outTable = (uint8_t*)(uintptr_t)regs[4];  // Return buffer to be filled
     ScopedAlloc<uint32_t> tempTable;        // No temporary store allocated yet
 
     // Return the size of the table of palette entries generated
@@ -210,12 +210,12 @@ VectorReturn InterceptColTrans::tableGenerate(OS::Regs& regs)
                                   (uint32_t)ColourTrans::TableFlags_ReturnPaletteTable);
     uint32_t size = 0;
     err = ColourTrans::generateTableGetSize((OS::Mode)regs[0],
-                                            (const OS::PaletteBase*)regs[1],
+                                            (const OS::PaletteBase*)(uintptr_t)regs[1],
                                             (OS::Mode)regs[2],
-                                            (const OS::PaletteBase*)regs[3],
+                                            (const OS::PaletteBase*)(uintptr_t)regs[3],
                                             flags,
                                             size);
-    
+
     // Attempt to claim a buffer big enough to put all the physical palette entries into
     if (!err)
         err = tempTable.allocateBytes(size);
@@ -223,9 +223,9 @@ VectorReturn InterceptColTrans::tableGenerate(OS::Regs& regs)
     if (!err) {
         // Fill the buffer with the physical colours for converting to pixel values
         err = ColourTrans::generateTable((OS::Mode)regs[0],
-                                         (const OS::PaletteBase*)regs[1],
+                                         (const OS::PaletteBase*)(uintptr_t)regs[1],
                                          (OS::Mode)regs[2],
-                                         (const OS::PaletteBase*)regs[3],
+                                         (const OS::PaletteBase*)(uintptr_t)regs[3],
                                          (ColourTrans::Block*)tempTable.get(),
                                          flags);
     }
@@ -443,9 +443,7 @@ VectorReturn InterceptColTrans::setFontCols(OS::Regs& regs)
     return VectorReturn::claim();
 }
 
-typedef VectorReturn (InterceptColTrans::*Handler)(OS::Regs&);
-
-static const Handler intcolour_table[] = {
+const InterceptColTrans::Handler InterceptColTrans::s_table[] = {
     &InterceptColTrans::selectTable,    /* SelectTable */
     &InterceptColTrans::pass,           /* SelectGCOLTable */
     &InterceptColTrans::pass,           /* ReturnGCOL */
@@ -500,8 +498,8 @@ VectorReturn InterceptColTrans::intercept(OS::Regs& regs, CoreWS& ws)
     // If array entry is zero, pass to previous owner without entering the
     // printer driver's error-handling environment, and in particular
     // without having the chance to generate a persistent error.
-    if (regs[8] < ARRAY_SIZE(intcolour_table))
-        if (intcolour_table[regs[8]] == nullptr)
+    if (regs[8] < ARRAY_SIZE(s_table))
+        if (s_table[regs[8]] == nullptr)
             return VectorReturn::pass();
 
     // Pick up current job's workspace, check for persistent errors, enable
@@ -517,7 +515,7 @@ VectorReturn InterceptColTrans::intercept(OS::Regs& regs, CoreWS& ws)
         return VectorReturn(err);
 
     // Error if the reason code is out of range. Otherwise process the call.
-    if (regs[8] >= ARRAY_SIZE(intcolour_table)) {
+    if (regs[8] >= ARRAY_SIZE(s_table)) {
 #if VectorErrors
         err = ws.messages.lookupSingle(&ErrorBlock_PrintCantUnkColV);
         err = job->makePersistentError(err);
@@ -530,8 +528,9 @@ VectorReturn InterceptColTrans::intercept(OS::Regs& regs, CoreWS& ws)
     if ((err = ws.m_escapeState.enable()) != nullptr)
         return VectorReturn(job->makePersistentError(err, ws));
 
-    Handler handler = intcolour_table[regs[8]];
-    VectorReturn ret = (colTrans.*handler)(regs);
+    Handler handler = s_table[regs[8]];
+    // Norcroft doesn't support (colTrans.*handler)(regs);
+    VectorReturn ret = ((&colTrans)->*handler)(regs);
 
     if (ret.isClaim())
         return ret;

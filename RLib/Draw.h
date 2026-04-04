@@ -1,3 +1,5 @@
+#ifndef RLIB_DRAW_H
+#define RLIB_DRAW_H
 #pragma once
 
 #include "RLib/RLib.h"
@@ -111,23 +113,30 @@ struct Matrix {
 // path. Only parsing the path can tell you what it actually is.
 class PathComponent {
 public:
-    PathComponent() { }
-    PathComponent(DrawOp op) { u.op = op; }
-    PathComponent(Unit unit) { u.unit = unit; }
+    PathComponent() : m_v(0) { }
+    PathComponent(DrawOp op) : m_v((uint32_t)op) { }
+    PathComponent(Unit unit) : m_v((uint32_t)unit.raw()) { }
 
-    PathComponent& PathComponent::operator=(const PathComponent &rhs) {
-        u.v = rhs.u.v;
+    PathComponent& operator=(const PathComponent &rhs) {
+        m_v = rhs.m_v;
+        return *this;
     }
 
-    DrawOp op() const { return u.op; }
-    Unit unit() const { return u.unit; }
+    PathComponent& operator=(DrawOp op) {
+        m_v = (uint32_t)op;
+        return *this;
+    }
+
+    PathComponent& operator=(Unit unit) {
+        m_v = (uint32_t)unit.raw();
+        return *this;
+    }
+
+    DrawOp op() const { return (DrawOp)m_v; }
+    Unit unit() const { return Unit::fromRaw((int32_t)m_v); }
 
 private:
-    union {
-        uint32_t    v;
-        DrawOp      op;
-        Unit        unit;
-    } u;
+    uint32_t m_v;
 };
 
 // Some explicit conversions.
@@ -147,8 +156,8 @@ inline Geometry::Offset<Unit> fromOSUnit(const Geometry::Offset<OS::Unit>& p) {
 
 // Some implicit conversions - only OS::Unit to Draw::Unit since the other
 // way round is probably a bug.
-// These are best placed outside the Draw namespace so they're more
-// easily found by the compiler.
+// These are best placed outside in a common namespace so they're
+// found by g++.
 inline Draw::Unit& operator+=(Draw::Unit& lhs, const OS::Unit& rhs) {
     lhs += Draw::fromOSUnit(rhs);
     return lhs;
@@ -160,3 +169,5 @@ inline Draw::Unit& operator-=(Draw::Unit& lhs, const OS::Unit& rhs) {
 }
 
 } // namespace riscos
+
+#endif

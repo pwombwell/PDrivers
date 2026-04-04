@@ -74,7 +74,11 @@ void extended_divide(int32_t dividend_hi, int32_t dividend_lo,
                      uint32_t *remainder);
 
 /* Misc helpers. */
-void divide_and_scale(int32_t value, int32_t divisor, int32_t *out);
+int32_t divide_and_scale(int32_t value, int32_t divisor);
+Base::Fixed<16> divideAndScale(const OS::BigUnit& a, const OS::BigUnit& b);
+
+Draw::Unit scaleAndSqrt(const OS::BigUnit& v);
+
 uint32_t SquareRoot(uint32_t value);
 uint32_t BigSquareRoot(uint32_t hi, uint32_t lo);
 

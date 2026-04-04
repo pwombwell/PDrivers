@@ -6,7 +6,7 @@
 namespace riscos {
 namespace Draw {
 
-using riscos:MyError;
+using riscos::MyError;
 using namespace riscos::Draw;
 
 static MyError xfill(const void* path,

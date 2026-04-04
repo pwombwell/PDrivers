@@ -378,23 +378,44 @@ void extended_divide(int32_t dividend_hi, int32_t dividend_lo,
     }
 }
 
-void divide_and_scale(int32_t value, int32_t divisor, int32_t *out) {
-    if (!out) {
-        return;
-    }
-    if (divisor == 0) {
-        *out = 0;
-        return;
-    }
+// return r0*2^16/r1
+int32_t divide_and_scale(int32_t value, int32_t divisor) {
+    if (divisor == 0)
+        return 0;
+
     int32_t sign = (value < 0) ? -1 : 1;
     int64_t abs_val = (value < 0) ? -(int64_t)value : (int64_t)value;
     int64_t numerator = abs_val << 16;
     numerator += (divisor >> 1);
     int64_t q = numerator / divisor;
-    *out = (int32_t)(sign * q);
+    return (int32_t)(sign * q);
+}
+
+// return r0*2^16/r1
+Base::Fixed<16> divideAndScale(const OS::BigUnit& num, const OS::BigUnit& divisor)
+{
+    int64_t d = divisor.value < 0 ? -divisor.value : divisor.value;
+    if (d == 0)
+        return Base::Fixed<16>::zero();
+
+    int32_t sign = (num.value < 0) ? -1 : 1;
+    int64_t numerator = ((num.value < 0) ? -num.value : num.value) << 16;
+    int64_t q = (numerator + (d >> 1)) / d;
+    if (sign < 0)
+        q = -q;
+
+    return Base::Fixed<16>::fromRaw((int32_t)q);
 }
 
 /* ---- Square roots ---- */
+//   SquareRoot - Calculate the square root of a 32-bit number
+//     Adapted for use on radius calculations: given a 32-bit number,
+//     return the square root of input*2^16
+//       (i.e. answer scaled up by 8 places, i.e. scaled for Draw coord)
+Draw::Unit scaleAndSqrt(const OS::BigUnit& v)
+{
+    return Draw::Unit::fromRaw((v << 16).sqrt().raw());
+}
 
 uint32_t SquareRoot(uint32_t value) {
     uint64_t scaled = (uint64_t)value << 16;
@@ -402,6 +423,7 @@ uint32_t SquareRoot(uint32_t value) {
                          (uint32_t)(scaled & 0xFFFFFFFFu));
 }
 
+// BigSquareRoot - Calculate the square root of a 64-bit number
 uint32_t BigSquareRoot(uint32_t hi, uint32_t lo) {
     uint64_t value = ((uint64_t)hi << 32) | lo;
     uint64_t res = 0;
