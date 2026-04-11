@@ -1,3 +1,5 @@
+#include "kernel.h"
+
 #include "OSGBPB.h"
 
 #include "swis.h"

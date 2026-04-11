@@ -1,3 +1,5 @@
+#include "kernel.h"
+
 #include "PDriver.h"
 
 #include "swis.h"

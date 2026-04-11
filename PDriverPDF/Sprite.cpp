@@ -680,13 +680,13 @@ MyError sprite_mask_commonoutput(const Sprite::Selector& spriteIn,
 
 
 MyError sprite_commonoutput(const Sprite::Selector& spriteIn,
-                                     const Sprite::Info& spriteInfo,
-                                     const Geometry::Size<uint32_t>& clip,
-                                     const ColourTrans::Block* table,
-                                     const Sprite::Palette& palette,
-                                     bool useMask,
-                                     uint32_t log2bpc,
-                                     CoreWS& ws)
+                            const Sprite::Info& spriteInfo,
+                            const Geometry::Size<uint32_t>& clip,
+                            const ColourTrans::Block* table,
+                            const Sprite::Palette& palette,
+                            bool useMask,
+                            uint32_t log2bpc,
+                            CoreWS& ws)
 {
     (void)log2bpc;
 

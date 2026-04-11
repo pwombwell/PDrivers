@@ -168,8 +168,7 @@ Fixed<Shift1 - Shift2> operator/(const BigFixed<Shift1>& a, const Fixed<Shift2>&
 }
 #endif
 
-template<>
-BigFixed<16> Fixed<8>::mul64(const Fixed<8>& rhs) const
+template<> inline BigFixed<16> Fixed<8>::mul64(const Fixed<8>& rhs) const
 {
     return BigFixed<16>::fromRaw((int64_t)m_v * rhs.raw());
 }

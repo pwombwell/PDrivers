@@ -1,4 +1,7 @@
+#include "kernel.h"
+
 #include "RLib/RLib.h"
+
 #include "OSByte.h"
 
 #include "swis.h"

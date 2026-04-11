@@ -389,7 +389,7 @@ static MyError deleteBufferSprite(JobWS& jobWS,
         return nullptr;
 
     AutoPassthrough autoPT(ws.m_interceptor, Passthrough_Sprite);
-    MyError err = Sprite::xdeleteSprite(buffer.selector(jobWS.output().spriteArea()));
+    MyError err = Sprite::deleteSprite(buffer.selector(jobWS.output().spriteArea()));
     buffer.reset();
     return err;
 }
@@ -451,11 +451,11 @@ static MyError createBufferSprite(JobWS& jobWS,
     setBufferName(buffer, index);
 
     AutoPassthrough autoPT(ws.m_interceptor, Passthrough_Sprite);
-    return Sprite::xcreateSprite(buffer.selector(jobWS.output().spriteArea()),
-                                 spritePaletteBytes(jobWS) != 0,
-                                 (int)widthPixels,
-                                 (int)heightPixels,
-                                 outputBufferMode(jobWS));
+    return Sprite::create(buffer.selector(jobWS.output().spriteArea()),
+                          spritePaletteBytes(jobWS) != 0,
+                          (int)widthPixels,
+                          (int)heightPixels,
+                          outputBufferMode(jobWS));
 }
 
 static MyError prepareCurrentBuffer(JobWS& jobWS, CoreWS& ws)
@@ -928,8 +928,8 @@ static MyError pageboxMemorySetup(int32_t copies,
     int saveAreaBytes = 0;
     {
         AutoPassthrough autoPT(ws.m_interceptor, Passthrough_Sprite);
-        err = Sprite::xreadSaveAreaSize(jobWS.output().lineBuffer(0).selector(jobWS.output().spriteArea()),
-                                        saveAreaBytes);
+        err = Sprite::readSaveAreaSize(jobWS.output().lineBuffer(0).selector(jobWS.output().spriteArea()),
+                                       saveAreaBytes);
     }
     if (err != nullptr) {
         (void)releaseBufferState(jobWS, ws);
@@ -1115,7 +1115,7 @@ static MyError dumpCurrentBuffer(JobWS& jobWS, CoreWS& ws)
         if (err != nullptr)
             return err;
 
-        err = Sprite::xremoveLeftHandWastage(resolved);
+        err = Sprite::removeLeftHandWastage(resolved);
         if (err != nullptr)
             return err;
     }

@@ -1,8 +1,8 @@
 #pragma once
 
-#include "../Types/OS.h"
-#include "../Types/OSMode.h"
-#include "../Types/ColourTrans.h"
+#include "RLib/Types/OS.h"
+#include "RLib/Types/OSMode.h"
+#include "RLib/Types/ColourTrans.h"
 
 namespace ColourTrans {
 
@@ -23,7 +23,7 @@ namespace ColourTrans {
 //
 // Calls SWI ColourTrans_GenerateTable (0x40763)
 
-static MyError xgenerateTable(OS::Mode sourceMode, const OS::Palette* sourcePalette, OS::Mode destMode, const OS::Palette* destPalette, ColourTrans::Block* transTab, TableFlags flags, void* workspace, void* transferFn, int& size);
+static MyError generateTable(OS::Mode sourceMode, const OS::Palette* sourcePalette, OS::Mode destMode, const OS::Palette* destPalette, ColourTrans::Block* transTab, TableFlags flags, void* workspace, void* transferFn, int& size);
 
 // Sets the closest GCOL for a palette entry
 //
@@ -37,13 +37,13 @@ static MyError xgenerateTable(OS::Mode sourceMode, const OS::Palette* sourcePale
 //
 // Calls SWI ColourTrans_ReturnGCOLForMode (0x40745)
 
-static MyError xreturnGCOLForMode(OS::Colour colour, OS::Mode mode, OS::Palette const* destPalette, OS::GCOL& gcol);
+static MyError returnGCOLForMode(OS::Colour colour, OS::Mode mode, OS::Palette const* destPalette, OS::GCOL& gcol);
 
 // Informs ColourTrans that the palette has been changed by some other means
 //
 // Calls SWI ColourTrans_InvalidateCache (0x40750)
 
-static MyError xinvalidateCache(void);
+static MyError invalidateCache(void);
 
 
 } // namespace ColourTrans

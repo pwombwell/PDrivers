@@ -1,3 +1,5 @@
+#include "kernel.h"
+
 #include "JPEG.h"
 
 #include "swis.h"
@@ -11,6 +13,18 @@
 #ifndef JPEG_PDriverIntercept
 #define JPEG_PDriverIntercept 0x00049986
 #endif
+
+namespace riscos {
+namespace JPEG {
+
+MyError Info::parse(const void* jpeg, uint32_t len)
+{
+    MyError err = _swix(JPEG_Info,
+                        _INR(0, 2) | _OUT(0), _OUTR(2,6),
+                        1u<<0, jpeg, len,
+                        &m_flags, &m_width, &m_height,
+                        &m_dpiX, m_dpiY, &m_workspace);
+}
 
 MyError JPEG::xinfoDimensions(const void* image,
                              int size,
@@ -49,3 +63,5 @@ MyError JPEG::xpDriverIntercept(PrintFlags flags, PrintFlags* flagsOut)
         *flagsOut = oldFlags;
     return nullptr;
 }
+
+} } // namespace riscos::JPEG

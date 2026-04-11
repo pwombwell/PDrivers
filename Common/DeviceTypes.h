@@ -25,18 +25,6 @@ private:
     int32_t m_value;
 };
 
-class DeviceMilliPoint
-{
-public:
-    DeviceMilliPoint() : m_value(0) {}
-    /*explicit*/ DeviceMilliPoint(int32_t value) : m_value(value) {}
-
-    int32_t raw() const { return m_value; }
-
-private:
-    int32_t m_value;
-};
-
 class DeviceRgb
 {
 public:

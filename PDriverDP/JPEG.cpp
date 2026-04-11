@@ -24,24 +24,6 @@
 
 static const int32_t kUnitScale[4] = {1, 1, 1, 1};
 
-static MyError jpegInfoDimensions(const uint8_t* jpeg,
-                                  uint32_t length,
-                                  uint32_t& width,
-                                  uint32_t& height,
-                                  uint32_t& workspace)
-{
-    MyError err = _swix(JPEG_Info,
-                        _INR(0, 2) | _OUTR(2,3) | _OUT(6),
-                        1,
-                        jpeg,
-                        length,
-                        &width,
-                        &height,
-                        &workspace);
-                                 
-    return err;
-}
-
 static int32_t jpegDivideOrIdentity(int32_t dividend,
                                     int32_t divisor)
 {
@@ -190,18 +172,16 @@ MyError jpeg_plotscaled(const uint8_t* jpeg,
                                  uint32_t flags,
                                  CoreWS& ws)
 {
-    (void)flags;
+    MyError err;
     JobWS& jobWS(toJobWS(*ws.currentws));
-    uint32_t width = 0;
-    uint32_t height = 0;
-    uint32_t workspace = 0;
-    MyError err = jpegInfoDimensions(jpeg, length, width, height, workspace);
-    if (err != nullptr)
+
+    JPEG::Info info;
+    if ((err = info.parse(jpeg, length)) != nullptr)
         return err;
 
     if (ws.counting_pass != 0u) {
-        if (workspace > ws.jpeg_maxmemory)
-            ws.jpeg_maxmemory = workspace;
+        if (info.workspace() > ws.jpeg_maxmemory)
+            ws.jpeg_maxmemory = info.workspace();
         return nullptr;
     }
 
@@ -215,8 +195,7 @@ MyError jpeg_plotscaled(const uint8_t* jpeg,
 
     int32_t adjustedCoords[8];
     jpegBuildScaledDestination(jobWS,
-                               width,
-                               height,
+                               info.width(), info.height(),
                                x,
                                y,
                                jpegResolveScaleBlock(scale),
@@ -236,65 +215,102 @@ MyError jpeg_plotscaled(const uint8_t* jpeg,
     return err;
 }
 
+static bool skip(const JPEG::Info& info, CoreWS& ws)
+{
+    if (ws.counting_pass) {
+        if (info.workspace() > ws.jpeg_maxmemory)
+            ws.jpeg_maxmemory = info.workspace();
+        return true;
+    }
+
+    if (!!(ws.currentws->disabled & Disabled_NullClip))
+        return true;
+
+    return false;
+}
+
+static MyError commonPrologue(CoreWS& ws)
+{
+    MyError err;
+    JobWS& job = (JobWS&)*ws.currentws;
+
+    ws.jpeg_ctransflag = jpegNeedsColourTrans(job);
+    if ((err = XJPEG_PDriverIntercept(ws.jpeg_ctransflag ? 2u : 0u)) != nullptr)
+        return err;
+
+    return nullptr;
+}
+
+// Device.h entry point.
 MyError jpeg_plottransformed(const uint8_t* jpeg, uint32_t length,
-                             Draw::Matrix* matrixPtr, Sprite::Coords* coordsPtr,
+                             const Draw::Matrix& matrix, CoreWS& ws)
+{
+    MyError err;
+    JobWS& job(toJobWS(*ws.currentws));
+
+    JPEG::Info info;
+    if ((err = info.parse(jpeg, length)) != nullptr)
+        return err;
+
+    if (skip(info, ws))
+        return nullptr;
+
+    if ((err = commonPrologue(ws)) != nullptr)
+        return err;
+
+    Draw::Matrix adjustedMatrix = matrix;
+
+    // OS to pixels. Multiply by bufferpix_l2size. We copy the ARM original
+    // that does this after the scaling, so loses precision.
+    adjustedMatrix.scaleX(job.output().currentXScaleNEW() * 2 / 180);
+    adjustedMatrix.scaleY(job.output().currentYScaleNEW() * 2 / 180);
+
+    adjustedMatrix.translate(-job.output().currentOffset());
+
+    err = _swix(JPEG_PlotTransformed,
+                _INR(0, 3),
+                jpeg,
+                0, // matrix
+                &adjustedMatrix,
+                length);
+    if (err != nullptr)
+        return err;
+
+    err = XJPEG_PDriverIntercept(1);
+    ws.jpeg_ctransflag = false;
+    return err;
+}
+
+// Device.h entry point.
+MyError jpeg_plottransformed(const uint8_t* jpeg, uint32_t length,
+                             const Sprite::Coords& coords,
                              CoreWS& ws)
 {
-    JobWS& jobWS(toJobWS(*ws.currentws));
-    uint32_t width = 0;
-    uint32_t height = 0;
-    uint32_t workspace = 0;
-    MyError err = jpegInfoDimensions(jpeg, length, width, height, workspace);
-    if (err != nullptr)
+    MyError err;
+    JobWS& job(toJobWS(*ws.currentws));
+
+    JPEG::Info info;
+    if ((err = info.parse(jpeg, length)) != nullptr)
         return err;
 
-    if (ws.counting_pass != 0u) {
-        if (workspace > ws.jpeg_maxmemory)
-            ws.jpeg_maxmemory = workspace;
-        return nullptr;
-    }
-
-    if ((ws.currentws->disabled & Disabled_NullClip) != 0u)
+    if (skip(info, ws))
         return nullptr;
 
-    ws.jpeg_ctransflag = jpegNeedsColourTrans(jobWS);
-    err = XJPEG_PDriverIntercept(ws.jpeg_ctransflag ? 2u : 0u);
-    if (err != nullptr)
+    if ((err = commonPrologue(ws)) != nullptr)
         return err;
 
-    if (coordsPtr) {
-        const Sprite::Coords& coords(*coordsPtr);
+    Point<int32_t> scaledCoords[4];
 
-        Point<int32_t> scaledCoords[4];
-
-        for (int i = 0; i < 4; i++) {
-            jpegOffsetCoords(coords[i], scaledCoords[i], jobWS);
-        }
-
-        err = _swix(JPEG_PlotTransformed,
-                    _INR(0, 3),
-                    jpeg,
-                    1u<<1, // coords
-                    &scaledCoords,
-                    length);
-    } else {
-        Draw::Matrix adjustedMatrix = *matrixPtr;
-
-        // OS to pixels. Multiply by bufferpix_l2size. We copy the ARM original
-        // that does this after the scaling, so loses precision.
-        adjustedMatrix.scaleX(jobWS.output().currentXScaleNEW() * 2 / 180);
-        adjustedMatrix.scaleY(jobWS.output().currentYScaleNEW() * 2 / 180);
-
-        adjustedMatrix.translate(-jobWS.output().currentOffset());
-
-        err = _swix(JPEG_PlotTransformed,
-                    _INR(0, 3),
-                    jpeg,
-                    0, // matrix
-                    &adjustedMatrix,
-                    length);
+    for (int i = 0; i < 4; i++) {
+        jpegOffsetCoords(coords[i], scaledCoords[i], job);
     }
 
+    err = _swix(JPEG_PlotTransformed,
+                _INR(0, 3),
+                jpeg,
+                1u<<1, // coords
+                &scaledCoords,
+                length);
     if (err != nullptr)
         return err;
 

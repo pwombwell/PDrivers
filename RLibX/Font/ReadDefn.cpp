@@ -1,3 +1,5 @@
+#include "kernel.h"
+
 #include "ReadDefn.h"
 
 #include "swis.h"
@@ -6,9 +8,7 @@
 namespace riscos { namespace Font {
 
 ReadDefn::ReadDefn()
-    , m_buffer(nullptr)
-    , m_pointsX(0)
-    , m_pointsY(0)
+    : m_buffer(nullptr)
     , m_dpiX(0)
     , m_dpiY(0)
     , m_age(0)
@@ -23,7 +23,7 @@ ReadDefn::~ReadDefn()
 
 MyError ReadDefn::init(FontHandle handle)
 {
-    uint32_t size = 0;
+    uint32_t size;
     MyError err = _swix(Font_ReadDefn, _INR(0,1)|_IN(3)|_OUT(2),
                         handle, 0, 0x4c4c5546, &size);
     if (err)

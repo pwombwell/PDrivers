@@ -508,7 +508,8 @@ static bool dispatch(const std::vector<std::string>& tokens,
     } else if (op == "picture_insert") {
         err = ensureJob(replay);
         if (err == nullptr)
-            err = picture_insert(nullptr,
+            err = picture_insert(0,
+                                 nullptr,
                                  argSigned(tokens, 1, 0), argSigned(tokens, 2, 0),
                                  argSigned(tokens, 3, 0), argSigned(tokens, 4, 0),
                                  argSigned(tokens, 5, 0), argSigned(tokens, 6, 0),

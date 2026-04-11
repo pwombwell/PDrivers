@@ -2,6 +2,7 @@
 #define RLIBX_FONT_READDEFN_H
 
 #include "RLib/RLib.h"
+#include "RLib/Draw.h"
 
 #include "Identifier.h"
 
@@ -19,8 +20,8 @@ public:
 private:
     char*       m_buffer;
 
-    uint32_t    m_pointsX; // x16
-    uint32_t    m_pointsY; // x16
+    Draw::Unit  m_pointsX;
+    Draw::Unit  m_pointsY;
     uint32_t    m_dpiX;
     uint32_t    m_dpiY;
     uint32_t    m_age;

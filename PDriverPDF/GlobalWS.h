@@ -51,8 +51,6 @@ public:
         struct {
             Sprite::Area* jpeg_buffer_sprite;
             Sprite::VDUContext jpeg_buffersp_save;
-            uint32_t jpeg_trans_xdpi;
-            uint32_t jpeg_trans_ydpi;
         } jpegPlotting;
 
         struct {

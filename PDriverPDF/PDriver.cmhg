@@ -16,7 +16,8 @@ finalisation-code: Module_Finalisation
 ;   &78: Service_PDriverGetMessages
 service-call-handler: Module_Service &27 &46 &57 &65 &78
 
-vector-handlers: wrch_vector(error-capable:), colour_vector(error-capable:), draw_vector(error-capable:), monitor_sprite_vector(error-capable:), sprite_vector(error-capable:), byte_vector(error-capable:)
+vector-handlers: wrch_vector(error-capable:), colour_vector(error-capable:), draw_vector(error-capable:), sprite_vector(error-capable:), byte_vector(error-capable:)
+vector-traps: monitor_sprite_vector
 
 ; Excape handler must specify r12 as the private word so it is not corrupted on exit.
 generic-veneers: escape_handler(private-word: r12)

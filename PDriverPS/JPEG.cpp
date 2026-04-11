@@ -1,5 +1,4 @@
 #include "Core/PDriver.h"
-#include "JPEG.h"
 
 #include "GlobalWS.h"
 #include "JobWS.h"
@@ -7,6 +6,7 @@
 #include "Private.h"
 
 #include "Core/Constants.h"
+#include "Core/Device.h"
 #include "Core/Job.h"
 #include "Core/OS.h"
 #include "Core/Workspace.h"
@@ -15,19 +15,16 @@
 
 #include <stddef.h>
 
+enum PS_JPEG_Flags {
+    PS_JPEG_Flags_None            = 0,
+    PS_JPEG_Flags_Image_Grey      = 1u << 0, // from source image.
+    PS_JPEG_Flags_Printer_Grey    = 1u << 1  // from pdriver.
+};
+DEFINE_ENUM_BITWISE_OPERATORS(PS_JPEG_Flags);
+
 static inline Sprite::Area **jpeg_buffer_sprite_slot(PDriverWS& psWS)
 {
     return (Sprite::Area **)&psWS.globaltempws.jpegPlotting.jpeg_buffer_sprite;
-}
-
-static inline uint32_t *jpeg_trans_xdpi_slot(PDriverWS& psWS)
-{
-    return &psWS.globaltempws.jpegPlotting.jpeg_trans_xdpi;
-}
-
-static inline uint32_t *jpeg_trans_ydpi_slot(PDriverWS& psWS)
-{
-    return &psWS.globaltempws.jpegPlotting.jpeg_trans_ydpi;
 }
 
 static MyError jpeg_translate_by(int32_t x,
@@ -64,37 +61,26 @@ static MyError jpeg_scaling(const int32_t *scale,
     scale_x <<= core_job_ws->screenVars.currxeig;
     scale_y <<= core_job_ws->screenVars.curryeig;
 
-    MyError err = output_coordpair(scale_x, scale_x_den, psWS);
-    if (err) {
+    MyError err;
+    if ((err = output_coordpair(scale_x, scale_x_den, psWS)) != nullptr)
         return err;
-    }
-    err = output_coordpair(scale_y, scale_y_den, psWS);
-    if (err) {
+    if ((err = output_coordpair(scale_y, scale_y_den, psWS)) != nullptr)
         return err;
-    }
-    err = output_immstring("SS\n", psWS);
-    if (err) {
+    if ((err = output_immstring("SS\n", psWS)) != nullptr)
         return err;
-    }
-    err = output_numberspace(height, psWS);
-    if (err) {
+    if ((err = output_numberspace(height, psWS)) != nullptr)
         return err;
-    }
+
     return output_immstring("JM\n", psWS);
 }
 
-static MyError jpeg_output_to_buffersprite(uint32_t width,
-                                                   uint32_t height,
-                                                   uint32_t flags,
-                                                    PDriverWS& psWS)
+static MyError jpeg_output_to_buffersprite(const JPEG::Info& info, PDriverWS& psWS)
 {
-    (void)height;
-    (void)flags;
+    MyError err;
 
-    uint32_t bytes = (width << 3) + 64;
+    uint32_t bytes = (info.width() << 3) + 64;
     void* block;
-    MyError err = rma_claim(bytes, block);
-    if (err)
+    if ((err = rma_claim(bytes, block)) != nullptr)
         return err;
 
     Sprite::Area* spriteArea = (Sprite::Area*)block;
@@ -105,12 +91,11 @@ static MyError jpeg_output_to_buffersprite(uint32_t width,
     Sprite::Selector selector(spriteArea, "jp");
     static const Sprite::ModeWord jpeg_deep_sp32 = 0x301680B5;
 
-    if ((err = Sprite::xcreateSprite(selector, false, width, 2,
-                                         jpeg_deep_sp32)) != nullptr)
+    if ((err = Sprite::create(selector, false, info.width(), 2, jpeg_deep_sp32)) != nullptr)
         return err;
 
     Sprite::VDUContext& save(psWS.globaltempws.jpegPlotting.jpeg_buffersp_save);
-    if ((err = Sprite::xswitchOutputToSprite(selector, nullptr, save)) != nullptr)
+    if ((err = Sprite::switchOutputToSprite(selector, nullptr, save)) != nullptr)
         return err;
 
     return nullptr;
@@ -128,77 +113,62 @@ static void jpeg_release_buffersprite(PDriverWS& psWS)
     (void)rma_free(sprite_area);
 }
 
-static MyError jpeg_psimage_output_from_sprite(const uint8_t *jpeg,
-                                                       uint32_t length,
-                                                       uint32_t width,
-                                                       uint32_t height,
-                                                       uint32_t flags,
-                                                       PDriverWS& psWS)
+static MyError jpeg_psimage_output_from_sprite(const uint8_t *jpeg, uint32_t length,
+                                               const JPEG::Info& info, PS_JPEG_Flags psFlags,
+                                               PDriverWS& psWS)
 {
-    MyError err = XJPEG_PDriverIntercept(0);
-    if (err) {
+    MyError err;
+    
+    if ((err = XJPEG_PDriverIntercept(0)) != nullptr)
         return err;
-    }
 
     Sprite::AreaView spriteArea = psWS.globaltempws.jpegPlotting.jpeg_buffer_sprite;
     Sprite::HeaderView firstSprite = spriteArea.firstSprite();
 
     uint8_t* image_base = firstSprite.imagePtr();
-    image_base += width * 4; // -> 2nd row (ie bottom row) of sprite image
+    image_base += info.width() * 4; // -> 2nd row (ie bottom row) of sprite image
     uint32_t *row = (uint32_t *)image_base;
 
     int32_t y = 0; // JPEG y plot coord starts at 0
-    uint32_t rows_left = height;
+    uint32_t rows_left = info.height();
 
     while (rows_left > 0) {
-        err = XJPEG_PlotScaled(jpeg, 0, y, nullptr, length, 0);
-        if (err) {
+        if ((err = XJPEG_PlotScaled(jpeg, 0, y, nullptr, length, 0)) != nullptr)
             return err;
-        }
 
         uint32_t index = 0;
-        while (index < (width << 2)) {
+        while (index < (info.width() << 2)) {
             uint32_t pixel = row[index >> 2];
 
-            if (flags == 0) {
-                err = output_hexbyte((uint8_t)(pixel & 0xFF), psWS);
-                if (err) {
+            if (psFlags == PS_JPEG_Flags_None) {
+                if ((err = output_hexbyte((uint8_t)(pixel & 0xFF), psWS)) != nullptr)
                     return err;
-                }
-                err = output_hexbyte((uint8_t)((pixel >> 8) & 0xFF), psWS);
-                if (err) {
+                if ((err = output_hexbyte((uint8_t)((pixel >> 8) & 0xFF), psWS)) != nullptr)
                     return err;
-                }
-                err = output_hexbyte((uint8_t)((pixel >> 16) & 0xFF), psWS);
-                if (err) {
+                if ((err = output_hexbyte((uint8_t)((pixel >> 16) & 0xFF), psWS)) != nullptr)
                     return err;
-                }
-            } else if (flags == 2) {
+            } else if (!!(psFlags & PS_JPEG_Flags_Printer_Grey)) {
                 uint32_t red = pixel & 0xFF;
                 uint32_t green = (pixel >> 8) & 0xFF;
                 uint32_t blue = (pixel >> 16) & 0xFF;
                 uint32_t grey = red * 5 + green * 9 + blue * 2;
                 grey >>= 4;
-                err = output_hexbyte((uint8_t)grey, psWS);
-                if (err) {
+                if ((err = output_hexbyte((uint8_t)grey, psWS)) != nullptr)
                     return err;
-                }
             } else {
-                err = output_hexbyte((uint8_t)((pixel >> 8) & 0xFF), psWS);
-                if (err) {
+                if ((err = output_hexbyte((uint8_t)((pixel >> 8) & 0xFF), psWS)) != nullptr)
                     return err;
-                }
             }
 
             index += 4;
-            if ((index & (31u * 4u)) != 0 && index != (width << 2)) {
+            if ((index & (31u * 4u)) != 0 && index != (info.width() << 2)) {
                 continue;
             }
             err = output_immstring("\n", psWS);
             if (err) {
                 return err;
             }
-            if (index != (width << 2)) {
+            if (index != (info.width() << 2)) {
                 continue;
             }
         }
@@ -210,19 +180,16 @@ static MyError jpeg_psimage_output_from_sprite(const uint8_t *jpeg,
     return nullptr;
 }
 
-static MyError jpeg_do_outputL2(const uint8_t *jpeg,
-                                        uint32_t length,
-                                        uint32_t width,
-                                        uint32_t height,
-                                        uint32_t flags,
-                                        PDriverWS& psWS)
+static MyError jpeg_do_outputL2(const uint8_t *jpeg, uint32_t length,
+                                const JPEG::Info& info, PS_JPEG_Flags psFlags,
+                                JobWS& jobWS, PDriverWS& psWS)
 {
-    JobWS& jobWS(toJobWS(*psWS.currentws));
-    MyError err = output_coordpair((int32_t)width, (int32_t)height, psWS);
-    if (err)
+    MyError err;
+    
+    if ((err = output_coordpair(info.width(), info.height(), psWS)) != nullptr)
         return err;
 
-    if ((flags & 1u) != 0) {
+    if (!!(psFlags & PS_JPEG_Flags_Image_Grey)) {
         if ((err = output_immstring("J8\n", psWS)) != nullptr)
             return err;
 
@@ -237,7 +204,7 @@ static MyError jpeg_do_outputL2(const uint8_t *jpeg,
         return ascii85.end();
     }
 
-    if (flags == 0) {
+    if (psFlags == PS_JPEG_Flags_None) {
         if ((err = output_immstring("J32\n", psWS)) != nullptr)
             return err;
 
@@ -251,42 +218,29 @@ static MyError jpeg_do_outputL2(const uint8_t *jpeg,
         return ascii85.end();
     }
 
-    err = output_immstring("J8G\n", psWS);
-    if (err) {
+    if ((err = output_immstring("J8G\n", psWS)) != nullptr)
         return err;
-    }
-    err = jpeg_output_to_buffersprite(width, height, flags, psWS);
-    if (err) {
+    if ((err = jpeg_output_to_buffersprite(info, psWS)) != nullptr)
         return err;
-    }
-    return jpeg_psimage_output_from_sprite(jpeg, length, width, height, flags, psWS);
+
+    return jpeg_psimage_output_from_sprite(jpeg, length, info, psFlags, psWS);
 }
 
-static MyError jpeg_do_output(const uint8_t *jpeg,
-                                      uint32_t length,
-                                      uint32_t width,
-                                      uint32_t height,
-                                      uint32_t flags,
-                                      JobWS& jobWS,
-                                      PDriverWS& psWS)
+static MyError jpeg_do_output(const uint8_t *jpeg, uint32_t length,
+                              const JPEG::Info& info, PS_JPEG_Flags psFlags,
+                              JobWS& jobWS, PDriverWS& psWS)
 {
-    MyError err = nullptr;
+    MyError err;
 
     if (jobWS.document().level2()) {
-        err = jpeg_do_outputL2(jpeg, length, width, height, flags, psWS);
-        if (err) {
+        if ((err = jpeg_do_outputL2(jpeg, length, info, psFlags, jobWS, psWS)) != nullptr)
             return err;
-        }
     } else {
-        err = jpeg_output_to_buffersprite(width, height, flags, psWS);
-        if (err) {
+        if ((err = jpeg_output_to_buffersprite(info, psWS)) != nullptr)
             return err;
-        }
-        err = output_coordpair((int32_t)width, (int32_t)height, psWS);
-        if (err) {
+        if ((err = output_coordpair(info.width(), info.height(), psWS)) != nullptr)
             return err;
-        }
-        if (flags != 0) {
+        if (psFlags != PS_JPEG_Flags_None) {
             err = output_immstring("J8\n", psWS);
         } else {
             err = output_immstring("J32\n", psWS);
@@ -294,41 +248,29 @@ static MyError jpeg_do_output(const uint8_t *jpeg,
         if (err) {
             return err;
         }
-        err = jpeg_psimage_output_from_sprite(jpeg, length, width, height, flags, psWS);
-        if (err) {
+        if ((err = jpeg_psimage_output_from_sprite(jpeg, length, info, psFlags, psWS)) != nullptr)
             return err;
-        }
     }
 
-    err = output_grestore(jobWS, psWS);
-    if (err) {
+    if ((err = output_grestore(jobWS, psWS)) != nullptr)
         return err;
-    }
+
     return XJPEG_PDriverIntercept(1);
 }
 
-static MyError jpeg_trans_matrix_scaling(uint32_t height,
-                                                 PDriverWS& psWS)
+static MyError jpeg_trans_matrix_scaling(const JPEG::Info& info, PDriverWS& psWS)
 {
-    uint32_t xdpi = *jpeg_trans_xdpi_slot(psWS);
-    uint32_t ydpi = *jpeg_trans_ydpi_slot(psWS);
+    MyError err;
 
-    MyError err = output_coordpair(180, (int32_t)xdpi, psWS);
-    if (err) {
+    if ((err = output_coordpair(180, info.dpiX(), psWS)) != nullptr)
         return err;
-    }
-    err = output_coordpair(180, (int32_t)ydpi, psWS);
-    if (err) {
+    if ((err = output_coordpair(180, info.dpiY(), psWS)) != nullptr)
         return err;
-    }
-    err = output_immstring("SS\n", psWS);
-    if (err) {
+    if ((err = output_immstring("SS\n", psWS)) != nullptr)
         return err;
-    }
-    err = output_numberspace((int32_t)height, psWS);
-    if (err) {
+    if ((err = output_numberspace(info.height(), psWS)) != nullptr)
         return err;
-    }
+
     return output_immstring("JM\n", psWS);
 }
 
@@ -347,172 +289,159 @@ MyError jpeg_plotscaled(const uint8_t *jpeg,
                                 uint32_t flags,
                                 CoreWS& ws)
 {
-        CoreJobWS *core_job_ws = ws.currentws;
-    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    CoreJobWS *core_job_ws = ws.currentws;
+    JobWS& job = (JobWS&)*ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
-    (void)flags;
+    PS_JPEG_Flags psFlags = PS_JPEG_Flags_None;
     MyError err = nullptr;
-    uint32_t width = 0;
-    uint32_t height = 0;
-    uint32_t info_flags = 0;
-    uint32_t xdpi = 0;
-    uint32_t ydpi = 0;
-    uint32_t type_flags = 0;
 
-    if (ws.counting_pass != 0u) {
+    if (ws.counting_pass)
         return nullptr;
-    }
 
     *jpeg_buffer_sprite_slot(psWS) = 0;
 
 #if PSCoordSpeedUps
-    err = ensure_OScoords(*ps_job_ws, psWS);
-    if (err) {
-        goto cleanup;
-    }
+    if ((err = ensure_OScoords(job, psWS)) != nullptr)
+        return err;
 #endif
 
-    err = output_gsave(*ps_job_ws, psWS);
-    if (err) {
-        goto cleanup;
-    }
-    err = jpeg_translate_by(x, y, psWS);
-    if (err) {
-        goto cleanup;
-    }
+    if ((err = output_gsave(job, psWS)) != nullptr)
+        return err;
+    if ((err = jpeg_translate_by(x, y, psWS)) != nullptr)
+        return err;
 
-    err = XJPEG_Info(1, jpeg, length, &width, &height, &info_flags, &xdpi, &ydpi);
-    if (err) {
-        goto cleanup;
-    }
-    (void)xdpi;
-    (void)ydpi;
+    JPEG::Info info;
+    if ((err = info.parse(jpeg, length)) != nullptr)
+        return err;
 
-    err = jpeg_scaling(scale, (int32_t)height, core_job_ws, psWS);
-    if (err) {
-        goto cleanup;
-    }
+    if ((err = jpeg_scaling(scale, info.height(), &job, psWS)) != nullptr)
+        return err;
 
-    type_flags = info_flags & 1u;
-    if ((core_job_ws->info.features & PDriverInfo::Colour_Colour) != 0) {
-        type_flags |= 2u;
-    }
+    if (info.monochrome())
+        psFlags |= PS_JPEG_Flags_Image_Grey;
+    if (!!(core_job_ws->info.features & PDriverInfo::Colour_Colour))
+        psFlags |= PS_JPEG_Flags_Printer_Grey;
 
-    err = jpeg_do_output(jpeg, length, width, height, type_flags, *ps_job_ws, psWS);
+    err = jpeg_do_output(jpeg, length, info, psFlags, job, psWS);
 
-cleanup:
+    // Clean up after jpeg_do_output()
     jpeg_release_buffersprite(psWS);
+    
     return err;
 }
 
-MyError jpeg_plottransformed(const uint8_t *jpeg,
-                                     uint32_t flags,
-                                     const int32_t *matrix_or_coords,
-                                     uint32_t length,
-                                     CoreWS& ws)
+static MyError commonPrologue(const uint8_t* jpeg, uint32_t length,
+                              JPEG::Info& info, PS_JPEG_Flags& psFlags, PDriverWS& ws)
 {
-        CoreJobWS *core_job_ws = ws.currentws;
-    JobWS *ps_job_ws = (JobWS *)ws.currentws;
-    PDriverWS& psWS = *(PDriverWS *)&ws;
-    MyError err = nullptr;
-    uint32_t width = 0;
-    uint32_t height = 0;
-    uint32_t info_flags = 0;
-    uint32_t xdpi = 0;
-    uint32_t ydpi = 0;
-    uint32_t type_flags = 0;
+    MyError err;
+    JobWS& job = (JobWS&)*ws.currentws;
 
-    if (ws.counting_pass != 0u) {
-        return nullptr;
-    }
+    psFlags = PS_JPEG_Flags_None;
+    *jpeg_buffer_sprite_slot(ws) = 0;
 
-    *jpeg_buffer_sprite_slot(psWS) = 0;
+    if ((err = info.parse(jpeg, length)) != nullptr)
+        return err;
 
-    err = XJPEG_Info(1, jpeg, length, &width, &height, &info_flags, &xdpi, &ydpi);
-    if (err) {
-        goto cleanup;
-    }
+    if (info.monochrome())
+        psFlags |= PS_JPEG_Flags_Image_Grey;
+    if (!!(job.info.features & PDriverInfo::Colour_Colour))
+        psFlags |= PS_JPEG_Flags_Printer_Grey;
 
-    *jpeg_trans_xdpi_slot(psWS) = xdpi;
-    *jpeg_trans_ydpi_slot(psWS) = ydpi;
-
-    type_flags = info_flags & 1u;
-    if ((core_job_ws->info.features & PDriverInfo::Colour_Colour) != 0) {
-        type_flags |= 2u;
-    }
-
-    ps_job_ws->document().clearSourceClip();
+    job.document().clearSourceClip();
 
 #if PSCoordSpeedUps
-    err = ensure_OScoords(*ps_job_ws, psWS);
-    if (err) {
-        goto cleanup;
-    }
+    if ((err = ensure_OScoords(job, ws)) != nullptr)
+        return err;
 #endif
 
-    err = output_gsave(*ps_job_ws, psWS);
-    if (err) {
-        goto cleanup;
-    }
+    if ((err = output_gsave(job, ws)) != nullptr)
+        return err;
 
-    if ((flags & 1u) != 0) {
-        const int32_t *p = matrix_or_coords;
-        for (int i = 0; i < 8; ++i) {
-            err = output_numberspace(p[i], psWS);
-            if (err) {
-                goto cleanup;
-            }
-        }
+    return nullptr;
+}
 
-        int32_t neg_height = -(int32_t)height;
-        err = output_coordpair((int32_t)width, neg_height, psWS);
-        if (err) {
-            goto cleanup;
-        }
-        err = output_immstring("PAR\n", psWS);
-        if (err) {
-            goto cleanup;
-        }
+MyError jpeg_plottransformed(const uint8_t *jpeg, uint32_t length,
+                             const Draw::Matrix& matrix, CoreWS& ws)
+{
+    MyError err;
+    PDriverWS& psWS = (PDriverWS&)ws;
+    JobWS& job = (JobWS&)*ws.currentws;
 
-        err = output_immstring("1 1 1 1 SS\n", psWS);
-        if (err) {
-            goto cleanup;
-        }
-        err = output_numberspace((int32_t)height, psWS);
-        if (err) {
-            goto cleanup;
-        }
-        err = output_immstring("JM\n", psWS);
-        if (err) {
-            goto cleanup;
-        }
+    if (ws.counting_pass)
+        return nullptr;
 
-        err = jpeg_do_output(jpeg, length, width, height, type_flags,
-                             *ps_job_ws, psWS);
-        goto cleanup;
-    }
+    JPEG::Info info;
+    PS_JPEG_Flags psFlags;
+    if ((err = commonPrologue(jpeg, length, info, psFlags, psWS)) != nullptr)
+        return err;
 
-    {
-        const int32_t *p = matrix_or_coords;
-        for (int i = 0; i < 6; ++i) {
-            err = output_numberspace(p[i], psWS);
-            if (err) {
-                goto cleanup;
-            }
-        }
-        err = output_immstring("SDM\n", psWS);
-        if (err) {
-            goto cleanup;
-        }
-        err = jpeg_trans_matrix_scaling(height, psWS);
-        if (err) {
-            goto cleanup;
-        }
-        err = jpeg_do_output(jpeg, length, width, height, type_flags,
-                             *ps_job_ws, psWS);
-    }
+    if ((err = output_numberspace(matrix.a.raw(), psWS)) != nullptr)
+        return err;
+    if ((err = output_numberspace(matrix.b.raw(), psWS)) != nullptr)
+        return err;
+    if ((err = output_numberspace(matrix.c.raw(), psWS)) != nullptr)
+        return err;
+    if ((err = output_numberspace(matrix.d.raw(), psWS)) != nullptr)
+        return err;
+    if ((err = output_numberspace(matrix.e.raw(), psWS)) != nullptr)
+        return err;
+    if ((err = output_numberspace(matrix.f.raw(), psWS)) != nullptr)
+        return err;
 
-cleanup:
+    if ((err = output_immstring("SDM\n", psWS)) != nullptr)
+        return err;
+    if ((err = jpeg_trans_matrix_scaling(info, psWS)) != nullptr)
+        return err;
+
+    err = jpeg_do_output(jpeg, length, info, psFlags, job, psWS);
+
+    // Clean up after jpeg_do_output()
     jpeg_release_buffersprite(psWS);
+
+    return err;
+}
+
+MyError jpeg_plottransformed(const uint8_t *jpeg, uint32_t length,
+                             const Sprite::Coords& coords, CoreWS& ws)
+{
+    MyError err;
+    PDriverWS& psWS = *(PDriverWS *)&ws;
+    JobWS& job = (JobWS&)*ws.currentws;
+
+    if (ws.counting_pass)
+        return nullptr;
+
+    JPEG::Info info;
+    PS_JPEG_Flags psFlags;
+    if ((err = commonPrologue(jpeg, length, info, psFlags, psWS)) != nullptr)
+        return err;
+
+    for (int i = 0; i < 4; ++i) {
+        if ((err = output_numberspace(coords[i].x.raw(), psWS)) != nullptr)
+            return err;
+        if ((err = output_numberspace(coords[i].y.raw(), psWS)) != nullptr)
+            return err;
+    }
+
+    // Output the width and height in pixels - negate height (coordinate flip).
+    if ((err = output_coordpair(info.width(), -info.height(), psWS)) != nullptr)
+        return err;
+
+    // fit into parallogram command (PAR in prologue).
+    if ((err = output_immstring("PAR\n", psWS)) != nullptr)
+        return err;
+
+    if ((err = output_immstring("1 1 1 1 SS\n", psWS)) != nullptr)
+        return err;
+    if ((err = output_numberspace(info.height(), psWS)) != nullptr)
+        return err;
+    if ((err = output_immstring("JM\n", psWS)) != nullptr)
+        return err;
+
+    err = jpeg_do_output(jpeg, length, info, psFlags, job, psWS);
+
+    // Clean up after jpeg_do_output()
+    jpeg_release_buffersprite(psWS);
+
     return err;
 }

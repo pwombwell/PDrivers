@@ -17,17 +17,18 @@ struct BigUnit;
 class Mode;
 
 enum GCOLAction {
-    GCOLAction_src      = 0, // Dest = Source
+    GCOLAction_Src      = 0, // Dest = Source
     GCOLAction_OR       = 1, // Dest = Dest OR Source
     GCOLAction_AND      = 2, // Dest = Dest AND Source
     GCOLAction_EOR      = 3, // Dest = Dest EOR Source
-    GCOLAction_NOT_dst  = 4, // Dest = NOT Dest
-    GCOLAction_dst      = 5, // Dest = Dest
+    GCOLAction_NOT_Dst  = 4, // Dest = NOT Dest
+    GCOLAction_Dst      = 5, // Dest = Dest
     GCOLAction_AND_NOT  = 6, // Dest = Dest AND NOT Source
-    GCOLAction_OR_NOT   = 7  // Dest = Dest OR NOT Source
-};
+    GCOLAction_OR_NOT   = 7, // Dest = Dest OR NOT Source
 
-typedef unsigned char Action;
+    GCOLAction_Mask     = 7
+};
+DEFINE_ENUM_BITWISE_OPERATORS(GCOLAction);
 
 // OS::Units. 1/180th inch.
 struct Unit {
@@ -241,7 +242,7 @@ MyError xreadVduVariables(VDUVarList const* varList, int* valueList);
 // Calls SWI OS_CallAVector (0x34) with R9 = 0x23 (PaletteV), R4 = 1 (ReadEntry)
 
 MyError xpaletteVReadEntry(uint32_t entry, int colourType, Colour& on, Colour& off, bool& incomplete);
-MyError xreadPalette(uint32_t logical, uint32_t type, uint32_t& firstFlash, uint32_t& secondFlash);
+MyError readPalette(uint32_t logical, uint32_t type, uint32_t& firstFlash, uint32_t& secondFlash);
 
 // Reads information about a screen mode
 //

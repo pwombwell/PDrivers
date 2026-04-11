@@ -33,7 +33,7 @@ DEFINE_ENUM_BITWISE_OPERATORS(TableFlags);
 //
 // Calls SWI ColourTrans_GenerateTable (0x40763)
 
-static MyError generateTable(OS::Mode sourceMode, const OS::PaletteBase* sourcePalette, OS::Mode destMode, const OS::PaletteBase* destPalette, ColourTrans::Block* transTab, TableFlags flags);
+MyError generateTable(OS::Mode sourceMode, const OS::PaletteBase* sourcePalette, OS::Mode destMode, const OS::PaletteBase* destPalette, ColourTrans::Block* transTab, TableFlags flags);
 
 // Gets the translation table size
 //
@@ -49,14 +49,14 @@ static MyError generateTable(OS::Mode sourceMode, const OS::PaletteBase* sourceP
 //
 // Calls SWI ColourTrans_GenerateTable (0x40763) with r4 = 0.
 
-static MyError generateTableGetSize(OS::Mode sourceMode,
+MyError generateTableGetSize(OS::Mode sourceMode,
                                     const OS::PaletteBase* sourcePalette,
                                     OS::Mode destMode,
                                     const OS::PaletteBase* destPalette,
                                     TableFlags flags,
                                     uint32_t& size);
 
-static MyError returnGCOLForMode(uint32_t paletteEntry,
+MyError returnGCOLForMode(uint32_t paletteEntry,
                                  uint32_t mode,
                                  uint32_t* palette,
                                  uint32_t& gcol);

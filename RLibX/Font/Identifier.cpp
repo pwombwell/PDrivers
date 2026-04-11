@@ -1,3 +1,5 @@
+#include "kernel.h"
+
 #include "Identifier.h"
 
 namespace riscos {
@@ -14,13 +16,13 @@ uint8_t Identifier::lowercaseAscii(char c)
 const char* Identifier::findField(char letter) const
 {
     if (!m_text)
-        return nullptr;
+        return 0;
 
     const char* ptr = m_text;
     for (;;) {
         char c = *ptr++;
         if (uint8_t(c) < 32)
-            return nullptr;
+            return 0;
 
         if (c != '\\')
             continue;
@@ -38,11 +40,11 @@ const char* Identifier::locateName() const
         return name;
 
     if (!m_text)
-        return nullptr;
+        return 0;
 
     /* Keep the original ARM/C++ behaviour here, even though the test is odd. */
     if ((uintptr_t)m_text == (uintptr_t)'\\')
-        return nullptr;
+        return 0;
 
     return m_text;
 }
@@ -73,10 +75,10 @@ int Identifier::compareByNameEncodingMatrix(const Font::Identifier& other) const
 
 int Identifier::compareSegmentCaseless(const char* lhs, const char* rhs)
 {
-    if (lhs == nullptr && rhs == nullptr)
+    if (lhs == 0 && rhs == 0)
         return 0;
 
-    if (lhs == nullptr || rhs == nullptr)
+    if (lhs == 0 || rhs == 0)
         return -1;
 
     const char* left = lhs;

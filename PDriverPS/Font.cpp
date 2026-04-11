@@ -546,26 +546,22 @@ MyError font_paintchunk(const uint8_t *chunk,
 #endif
 
     if ((flags & FontPaintFlag_Matrix) != 0) {
-        err = output_immstring("GS ", psWS);
-        if (err) {
+        if ((err = output_immstring("GS ", psWS)) != nullptr)
             return err;
-        }
 
         const Draw::Matrix& m = fontPaint.m_matrix;
-        err = output_coordpair(m.a.raw(), m.b.raw(), psWS);
-        if (err) {
+        if ((err = output_coordpair(m.a.raw(), m.b.raw(), psWS)) != nullptr)
             return err;
-        }
-        err = output_coordpair(m.c.raw(), m.d.raw(), psWS);
-        if (err) {
+        if ((err = output_coordpair(m.c.raw(), m.d.raw(), psWS)) != nullptr)
             return err;
-        }
+
+        // since the SDM operator is organised for Draw-style transformations, it divides
+        // the translational part by 256 - this is *not* required for the font transformation,
+        // so is countered here (easier than defining font-specific version of SDM in prologue)
         int32_t tx = m.e.raw() << 8;
         int32_t ty = m.f.raw() << 8;
-        err = output_coordpair(tx, ty, psWS);
-        if (err) {
+        if ((err = output_coordpair(tx, ty, psWS)) != nullptr)
             return err;
-        }
 
         int32_t start_x = x;
         int32_t start_y = y;

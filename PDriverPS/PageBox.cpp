@@ -324,15 +324,12 @@ MyError pagebox_setup(int32_t copies,
     return output_immstring("PS\n", psWS);
 }
 
-MyError pagebox_nextbox(int32_t copies_in,
-                                int32_t *copies_out,
-                                uint32_t *rect_id_out,
-                                int32_t *left_out,
-                                int32_t *bottom_out,
-                                int32_t *right_out,
-                                int32_t *top_out,
-                                CoreWS& ws)
+MyError pagebox_nextbox(uint32_t& copies,
+                        uint32_t& rectId,
+                        Geometry::Rect<OS::Unit>& box,
+                        CoreWS& ws)
 {
+    MyError err;
     CoreJobWS *core_job_ws = ws.currentws;
     JobWS *ps_job_ws = (JobWS *)ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
@@ -349,85 +346,57 @@ MyError pagebox_nextbox(int32_t copies_in,
     UserRectangle *rectlist = core_job_ws->rectlist.head();
 
     if (rect != rectlist) {
-        MyError err = pagebox_setmaxbox(ws);
-        if (err) {
+        if ((err = pagebox_setmaxbox(ws)) != nullptr)
             return err;
-        }
-        err = output_restore(*ps_job_ws, psWS);
-        if (err) {
+        if ((err = output_restore(*ps_job_ws, psWS)) != nullptr)
             return err;
-        }
     }
 
     if (rect == nullptr) {
-        MyError err = output_restore(*ps_job_ws, psWS);
-        if (err) {
+        if ((err = output_restore(*ps_job_ws, psWS)) != nullptr)
             return err;
-        }
-        err = output_numberspace(copies_in, psWS);
-        if (err) {
+        if ((err = output_numberspace(copies, psWS)) != nullptr)
             return err;
-        }
-        err = output_immstring("Copies\n", psWS);
-        if (err) {
+        if ((err = output_immstring("Copies\n", psWS)) != nullptr)
             return err;
-        }
-        err = output_immstring("end\n", psWS);
-        if (err) {
+        if ((err = output_immstring("end\n", psWS)) != nullptr)
             return err;
-        }
-        if (copies_out) {
-            *copies_out = 0;
-        }
+
+        copies = 0;
+
         return nullptr;
     }
 
     vdu5_changed(ws, (uint32_t)-1);
 
-    MyError err = output_save(*ps_job_ws, psWS);
-    if (err) {
+    if ((err = output_save(*ps_job_ws, psWS)) != nullptr)
         return err;
-    }
 
     core_job_ws->usersbg = rect->rectanglebg;
 
     core_job_ws->usersbottomleft.x = rect->rectbottomleft.x;
     core_job_ws->usersbottomleft.y = rect->rectbottomleft.y;
 
-    err = output_numberspace(rect->rectbottomleft.x.raw(), psWS);
-    if (err) {
+    if ((err = output_numberspace(rect->rectbottomleft.x.raw(), psWS)) != nullptr)
         return err;
-    }
-    err = output_immstring("MP ", psWS);
-    if (err) {
+    if ((err = output_immstring("MP ", psWS)) != nullptr)
         return err;
-    }
-    err = output_numberspace(rect->rectbottomleft.y.raw(), psWS);
-    if (err) {
+    if ((err = output_numberspace(rect->rectbottomleft.y.raw(), psWS)) != nullptr)
         return err;
-    }
-    err = output_immstring("MP T\n", psWS);
-    if (err) {
+    if ((err = output_immstring("MP T\n", psWS)) != nullptr)
         return err;
-    }
 
     core_job_ws->userstransform[0] = rect->recttransform[0];
     core_job_ws->userstransform[1] = rect->recttransform[1];
     core_job_ws->userstransform[2] = rect->recttransform[2];
     core_job_ws->userstransform[3] = rect->recttransform[3];
 
-    err = output_coordpair(rect->recttransform[0].raw(), rect->recttransform[1].raw(), psWS);
-    if (err) {
+    if ((err = output_coordpair(rect->recttransform[0].raw(), rect->recttransform[1].raw(), psWS)) != nullptr)
         return err;
-    }
-    err = output_coordpair(rect->recttransform[2].raw(), rect->recttransform[3].raw(), psWS);
-    if (err) {
+    if ((err = output_coordpair(rect->recttransform[2].raw(), rect->recttransform[3].raw(), psWS)) != nullptr)
         return err;
-    }
-    err = output_immstring("UM\n", psWS);
-    if (err) {
+    if ((err = output_immstring("UM\n", psWS)) != nullptr)
         return err;
-    }
 
 #if PSCoordSpeedUps
     ps_job_ws->coordsystem = 0;
@@ -438,35 +407,16 @@ MyError pagebox_nextbox(int32_t copies_in,
     core_job_ws->usersbox.width = rect->rectbox.width;
     core_job_ws->usersbox.height = rect->rectbox.height;
 
-    err = output_coordpair(rect->rectbox.width.raw(), rect->rectbox.height.raw(), psWS);
-    if (err) {
+    if ((err = output_coordpair(rect->rectbox.width.raw(), rect->rectbox.height.raw(), psWS)) != nullptr)
         return err;
-    }
-    err = output_immstring("MC\n", psWS);
-    if (err) {
+    if ((err = output_immstring("MC\n", psWS)) != nullptr)
         return err;
-    }
 
     document.setClipped(false);
 
-    if (copies_out) {
-        *copies_out = copies_in;
-    }
-    if (rect_id_out) {
-        *rect_id_out = rect->rectangleid;
-    }
-    if (left_out) {
-        *left_out = 0;
-    }
-    if (bottom_out) {
-        *bottom_out = 0;
-    }
-    if (right_out) {
-        *right_out = rect->rectbox.width.raw();
-    }
-    if (top_out) {
-        *top_out = rect->rectbox.height.raw();
-    }
+    rectId = rect->rectangleid;
+
+    box.set(0, 0, rect->rectbox.width, rect->rectbox.height);
 
     return nullptr;
 }
@@ -526,11 +476,7 @@ MyError pagebox_cleartobg(CoreWS& ws)
     return output_immstring("CP fill\n", psWS);
 }
 
-MyError pagebox_setnewbox(int32_t left,
-                                  int32_t bottom,
-                                  int32_t right,
-                                  int32_t top,
-                                  CoreWS& ws)
+MyError pagebox_setnewbox(const Geometry::Rect<OS::Unit>& box, CoreWS& ws)
 {
     JobWS *ps_job_ws = (JobWS *)ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
@@ -542,24 +488,17 @@ MyError pagebox_setnewbox(int32_t left,
     }
 #endif
 
-    MyError err = pagebox_setmaxbox(ws);
-    if (err) {
+    MyError err;
+    if ((err = pagebox_setmaxbox(ws)) != nullptr)
         return err;
-    }
-    err = output_gsave(*ps_job_ws, psWS);
-    if (err) {
+    if ((err = output_gsave(*ps_job_ws, psWS)) != nullptr)
         return err;
-    }
     document.setClipped(true);
 
-    err = output_coordpair(left, bottom, psWS);
-    if (err) {
+    if ((err = output_coordpair(box.x0.raw(), box.y0.raw(), psWS)) != nullptr)
         return err;
-    }
-    err = output_coordpair(right, top, psWS);
-    if (err) {
+    if ((err = output_coordpair(box.x1.raw(), box.y1.raw(), psWS)) != nullptr)
         return err;
-    }
     return output_immstring("Cp\n", psWS);
 }
 
@@ -576,29 +515,21 @@ MyError pagebox_generateprologue(CoreWS& ws)
     }
 
     if (core_job_ws->illustrationjob == 0) {
-        err = pagebox_insertfile(psfeed_filename, ws);
-        if (err) {
+        if ((err = pagebox_insertfile(psfeed_filename, ws)) != nullptr)
             return err;
-        }
     }
 
     if (fonts.hasDeclaredFonts()) {
         /* New style. */
-        err = pagebox_generateprologue_newstyle(ws);
-        if (err) {
+        if ((err = pagebox_generateprologue_newstyle(ws)) != nullptr)
             return err;
-        }
     } else {
         /* Old style application. */
         if (document.verbose()) {
-            err = pagebox_insertfile(prologue_filename, ws);
-            if (err) {
+            if ((err = pagebox_insertfile(prologue_filename, ws)) != nullptr)
                 return err;
-            }
-            err = pagebox_insertfile(prologue2_filename, ws);
-            if (err) {
+            if ((err = pagebox_insertfile(prologue2_filename, ws)) != nullptr)
                 return err;
-            }
         } else {
 #if PSDebugPageBox
             err = output_immstring("XXXX Entered pagebox_generateprologue_oldstyle\n", psWS);
@@ -613,10 +544,8 @@ MyError pagebox_generateprologue(CoreWS& ws)
 
             for (;;) {
                 int32_t context = list_context;
-                err = XFont_ListFonts(buffer, &context, -1);
-                if (err) {
+                if ((err = XFont_ListFonts(buffer, &context, -1)) != nullptr)
                     return err;
-                }
                 if (context == -1) {
                     break;
                 }
@@ -648,49 +577,33 @@ MyError pagebox_generateprologue(CoreWS& ws)
                     block = block->next();
                 }
             }
-            err = pagebox_generateprologue_newstyle(ws);
-            if (err) {
+            if ((err = pagebox_generateprologue_newstyle(ws)) != nullptr)
                 return err;
-            }
         }
     }
 
-    err = output_immstring("%%EndProlog\n", psWS);
-    if (err) {
+    if ((err = output_immstring("%%EndProlog\n", psWS)) != nullptr)
         return err;
-    }
-    err = output_character('\n', psWS);
-    if (err) {
+    if ((err = output_character('\n', psWS)) != nullptr)
         return err;
-    }
 
     if (core_job_ws->illustrationjob != 0) {
         return nullptr;
     }
 
-    err = output_immstring("%%BeginSetup\n", psWS);
-    if (err) {
+    if ((err = output_immstring("%%BeginSetup\n", psWS)) != nullptr)
         return err;
-    }
 
-    err = pagebox_insertfile(pspaper_filename, ws);
-    if (err) {
+    if ((err = pagebox_insertfile(pspaper_filename, ws)) != nullptr)
         return err;
-    }
 
-    err = output_immgstring("<PDriver$PSextra>", psWS);
-    if (err) {
+    if ((err = output_immgstring("<PDriver$PSextra>", psWS)) != nullptr)
         return err;
-    }
-    err = output_character('\n', psWS);
-    if (err) {
+    if ((err = output_character('\n', psWS)) != nullptr)
         return err;
-    }
 
-    err = output_immstring("%%EndSetup\n", psWS);
-    if (err) {
+    if ((err = output_immstring("%%EndSetup\n", psWS)) != nullptr)
         return err;
-    }
     return output_character('\n', psWS);
 }
 
@@ -709,12 +622,12 @@ MyError pagebox_insertfile(const char *filename,
     int32_t len = (int32_t)sizeof(psWS.expansionbuffer);
     int truncated = 0;
     err = XOS_GSTrans(filename, (char *)psWS.expansionbuffer, &len, 0, &truncated);
-    if (err) {
+    if (err)
         return err;
-    }
-    if (len == 0) {
+
+    if (len == 0)
         return nullptr;
-    }
+
     if (len >= (int32_t)sizeof(psWS.expansionbuffer)) {
         len = (int32_t)sizeof(psWS.expansionbuffer) - 1;
     }

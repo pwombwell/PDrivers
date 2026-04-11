@@ -1,3 +1,5 @@
+#include "kernel.h"
+
 #include "Draw.h"
 
 #include "swis.h"

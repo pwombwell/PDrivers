@@ -13,33 +13,49 @@ class CoreJobWS;
 class InterceptSprite : public InterceptorBase
 {
 public:
-    static int intercept(_kernel_swi_regs* regs, CoreWS& ws);
-    static int monitor(_kernel_swi_regs* regs, CoreWS& ws);
+    static VectorReturn intercept(OS::Regs& regs, CoreWS& ws);
+    static VectorReturn monitor(OS::Regs& regs, CoreWS& ws,
+                                vectortrap_f trap, void *trappw);
 
 private:
     InterceptSprite(CoreWS& ws, CoreJobWS& job)
         : m_ws(ws), m_job(job)
     { }
 
-    int badOperation();
-    int begin();
-    int finish(MyError err);
+    MyError badOperation();
+    VectorReturn begin();
+    VectorReturn finish(MyError err);
 
-    int handleSelect(_kernel_swi_regs* regs);
-    int handlePut(_kernel_swi_regs* regs,
-                  int32_t x,
-                  int32_t y,
-                  const int32_t* scale);
-    int handleMask(_kernel_swi_regs* regs,
-                   int32_t x,
-                   int32_t y,
-                   const int32_t* scale);
-    int handleTransformed(_kernel_swi_regs* regs);
+    VectorReturn handleSelect(OS::Regs& regs);
+    VectorReturn handlePut(uint32_t reason,
+                           const Sprite::Selector& sprite,
+                           Point<OS::Unit> point,
+                           OS::GCOLAction gcolAction,
+                           const Sprite::ScaleFactor* scale,
+                           const ColourTrans::Block* colTrans);
+
+    VectorReturn handleMask(uint32_t reason,
+                            const Sprite::Selector& sprite,
+                            Point<OS::Unit> point,
+                            const Sprite::ScaleFactor* scale);
+
+    VectorReturn handleSpriteTransformed(uint32_t reason,
+                                         const Sprite::Selector& sprite,
+                                         uint32_t flags,
+                                         const Rect<OS::Unit>* sourceRect,
+                                         OS::GCOLAction gcolAction,
+                                         const uint32_t* matrixOrCoords,
+                                         const ColourTrans::Block* colTrans);
+
+    VectorReturn handleMaskTransformed(uint32_t reason,
+                                       const Sprite::Selector& sprite,
+                                       uint32_t flags,
+                                       const Rect<OS::Unit>* sourceRect,
+                                       OS::GCOLAction gcolAction,
+                                       const uint32_t* matrixOrCoords);
 
     static bool supportedReason(uint32_t reason);
     static bool badReason(uint32_t reason);
-    static const int32_t* matrixOrIdentity(uint32_t flags,
-                                           const int32_t* matrixOrCoords);
 
 private:
     CoreWS& m_ws;

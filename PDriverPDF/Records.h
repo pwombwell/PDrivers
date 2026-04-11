@@ -1,5 +1,7 @@
 #pragma once
 
+#include "RLibX/JPEG.h"
+
 #include <stdint.h>
 
 namespace PDF {
@@ -147,19 +149,20 @@ class ImageRecord : public ObjectRecord
 
 public:
     ImageRecord(ObjectId objectId,
-                uint32_t width,
-                uint32_t height,
-                ImageColourSpace colourSpace,
-                const uint8_t* jpeg,
-                uint32_t length);
+                const uint8_t* jpeg, uint32_t length,
+                const JPEG::Info& info);
     ~ImageRecord();
 
     bool init();
 
     ImageRecord* next() const { return m_next; }
 
-    uint32_t width() const { return m_width; }
-    uint32_t height() const { return m_height; }
+    uint32_t width() const { return m_info.width(); }
+    uint32_t height() const { return m_info.height(); }
+
+    uint32_t dpiX() const { return m_info.dpiX(); }
+    uint32_t dpiY() const { return m_info.dpiY(); }
+
     uint32_t length() const { return m_length; }
 
     ImageColourSpace colourSpace() const { return m_colourSpace; }
@@ -168,13 +171,15 @@ public:
     const uint8_t* data() const { return m_data; }
 
 private:
-    ImageRecord*     m_next;
-    uint32_t         m_width;
-    uint32_t         m_height;
-    uint32_t         m_length;
+    const JPEG::Info m_info;
     ImageColourSpace m_colourSpace;
+
     const uint8_t*   m_initialJpeg;
+
     uint8_t*         m_data;
+    uint32_t         m_length;
+
+    ImageRecord*     m_next;
 };
 
 class FontRecord : public ObjectRecord

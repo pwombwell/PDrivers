@@ -1,133 +1,139 @@
-#include "kernel.h"
+#include "cmhg.h"
+#include "swis.h"
 
 #include "PDriver.h"
-#include "cmhg.h"
 
 #include "Device.h"
 #include "Job.h"
+#include "JPEGSWI.h"
 #include "MsgCode.h"
 #include "Workspace.h"
 
 #include "RLib/Draw.h"
 #include "RLib/Geometry.h"
 
-#ifndef JPEG_Info
+#undef JPEG_Info
 #define JPEG_Info 0x00049980
-#endif
-#ifndef JPEG_PlotScaled
+#undef JPEG_PlotScaled
 #define JPEG_PlotScaled 0x00049982
-#endif
-#ifndef JPEG_PlotFileScaled
+#undef JPEG_PlotFileScaled
 #define JPEG_PlotFileScaled 0x00049983
-#endif
-#ifndef JPEG_PlotTransformed
+#undef JPEG_PlotTransformed
 #define JPEG_PlotTransformed 0x00049984
-#endif
-#ifndef JPEG_PlotFileTransformed
+#undef JPEG_PlotFileTransformed
 #define JPEG_PlotFileTransformed 0x00049985
-#endif
 
-// `puttrans_offsetR8R9`
-static void offset(Point<Draw::Unit>& p, CoreJobWS& job)
-{
-    p += job.origin;
-    p -= job.usersoffset;
-}
-
-static void offset(Draw::Unit& x, Draw::Unit& y, CoreJobWS& job)
-{
-    x += job.origin.dx;
-    y += job.origin.dy;
-    x -= job.usersoffset.dx;
-    y -= job.usersoffset.dy;
-}
-
-// cmhg entry point.
-extern "C" _kernel_oserror*
-PDriver_JPEGSWI_Handler(int,
-                        _kernel_swi_regs* regs,
-                        void* pw)
+MyError
+InterceptJPEG::plotScaled(const uint8_t* jpeg, uint32_t len,
+                          uint32_t flags,
+                          OS::Unit x, OS::Unit y,
+                          const Sprite::ScaleFactor* scale)
 {
     MyError err;
-    CoreWS& ws = coreWs(pw);
-    CoreJobWS* job = ws.currentws;
-    uint32_t reason = regs->r[8];
 
-    switch (reason) {
+    if ((err = m_job.checkPersistentError()) != nullptr)
+        return persistentReturn(err);
 
-    case JPEG_PlotTransformed:
-    {
-        if (job != nullptr && (err = job->checkPersistentError()) != nullptr)
-            return err.toKernelOSError();
-    
-        const uint8_t* jpeg = (const uint8_t*)(uintptr_t)regs->r[0];
-        uint32_t flags = regs->r[1];
-        const int32_t* matrixOrCoords = (const int32_t*)(uintptr_t)regs->r[2];
-        uint32_t length = regs->r[3];
+    if ((err = jpeg_plotscaled(jpeg, len, flags, x, y, scale, m_ws)) != nullptr)
+        return errorReturn(err);
 
-        if ((flags & 1u) != 0) {
-            Sprite::Coords coords;
+    return nullptr;
+}
 
-            for (int i = 0; i < 4; i++) {
-                Draw::Unit x = Draw::Unit::fromRaw(matrixOrCoords[i*2  ]);
-                Draw::Unit y = Draw::Unit::fromRaw(matrixOrCoords[i*2+1]);
-                coords.points[i] = Point<Draw::Unit>(x, y);
+MyError
+InterceptJPEG::plotTransformed(const uint8_t* jpeg, uint32_t len,
+                               uint32_t flags, const int32_t* matrixOrCoords)
+{
+    MyError err;
 
-                offset(coords.points[i], *job);
-            }
+    if ((err = m_job.checkPersistentError()) != nullptr)
+        return persistentReturn(err);
 
-            err = jpeg_plottransformed(jpeg, length,
-                                       nullptr, &coords,
-                                       ws);
-        } else {
-            Draw::Matrix matrix = Draw::Matrix::fromRaw6(matrixOrCoords);
+    // have to adjust positional parts of matrix or dest. coords
+    // according to origin and useroffset
+    if (!!(flags & 1u)) {
+        // `jpegswi_pt_coords`
+        const Sprite::Coords* srcCoords((const Sprite::Coords*)matrixOrCoords);
+        Sprite::Coords coords;
 
-            offset(matrix.e, matrix.f, *job);
-
-            err = jpeg_plottransformed(jpeg, length, 
-                                       &matrix, nullptr,
-                                       ws);
+        for (int i = 0; i < 4; i++) {
+            Point<Draw::Unit> point((*srcCoords)[i]);
+            point += Draw::fromOSUnit(m_job.origin); // norcroft moaned if one line
+            point -= Draw::fromOSUnit(m_job.usersoffset);
+            coords.points[i] = point;
         }
 
-        if (err)
-            return err.toKernelOSError();
+        err = jpeg_plottransformed(jpeg, len, coords, m_ws);
+    } else {
+        Draw::Matrix matrix(Draw::Matrix::fromRaw6(matrixOrCoords));
+        matrix.e += m_job.origin.dx - m_job.usersoffset.dx;
+        matrix.f += m_job.origin.dy - m_job.usersoffset.dy;
 
-        break;
+        err = jpeg_plottransformed(jpeg, len, matrix, m_ws);
     }
 
-    case JPEG_PlotScaled:
-    {
-        if (job != nullptr && (err = job->checkPersistentError()) != nullptr)
-            return err.toKernelOSError();
+    if (err)
+        return errorReturn(err);
 
-        err = jpeg_plotscaled((const uint8_t*)(uintptr_t)regs->r[0],
-                              (int32_t)regs->r[1],
-                              (int32_t)regs->r[2],
-                              (const int32_t*)(uintptr_t)regs->r[3],
-                              regs->r[4],
-                              regs->r[5],
-                              ws);
-        if (err)
-            return err.toKernelOSError();
+    return nullptr;
+}
 
-        break;
+MyError
+InterceptJPEG::unsupported()
+{
+    MyError err = m_ws.messages.lookupSingle(ErrorBlock_PrintJPEGNoSupp);
+
+    return m_job.makePersistentError(err, m_ws);
+}
+
+MyError InterceptJPEG::errorReturn(MyError err)
+{
+    m_ws.jpeg_ctransflag = false;
+    return err;
+}
+
+MyError InterceptJPEG::intercept(const OS::Regs& regs)
+{
+    const uint8_t* jpeg = (const uint8_t*)(uintptr_t)regs[0];
+    uint32_t reason = regs[8];
+
+    switch (reason) {
+    case JPEG_PlotScaled: {
+        const Sprite::ScaleFactor* scale = (const Sprite::ScaleFactor*)(uintptr_t)regs[3];
+        int32_t x = regs[1];
+        int32_t y = regs[2];
+        uint32_t flags = regs[5];
+        uint32_t len = regs[4];
+        return plotScaled(jpeg, len, flags, x, y, scale);
     }
+
+    case JPEG_PlotTransformed: {
+        const int32_t* matrixOrCoords = (const int32_t*)(uintptr_t)regs[2];
+        uint32_t flags = regs[1];
+        uint32_t len = regs[3];
+        return plotTransformed(jpeg, len, flags, matrixOrCoords);
+    }
+
+    case JPEG_PlotFileScaled:
+    case JPEG_PlotFileTransformed:
+        return unsupported().toKernelOSError();
 
     default:
         // Original ARM doesn't fault unknown plot SWIs and just returns.
         break;
-    case JPEG_PlotFileScaled:
-    case JPEG_PlotFileTransformed:
-    {
-        if ((err = ws.messages.lookupSingle(ErrorBlock_PrintJPEGNoSupp)) != nullptr) {
-            if (job != nullptr)
-                err = job->makePersistentError(err, ws);
-            return err.toKernelOSError();
-        }
-        break;
-    }
     }
 
-    ws.jpeg_ctransflag = false;
     return nullptr;
+}
+
+// cmhg entry point.
+extern "C" _kernel_oserror*
+PDriver_JPEGSWI_Handler(int, _kernel_swi_regs* regs, void* pw)
+{
+    CoreWS& ws = coreWs(pw);
+    CoreJobWS& job = *ws.currentws;
+
+    InterceptJPEG intercept(ws, job);
+
+    return intercept.intercept(regs).toKernelOSError();
 }

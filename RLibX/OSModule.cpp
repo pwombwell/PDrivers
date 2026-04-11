@@ -1,3 +1,5 @@
+#include "kernel.h"
+
 #include "OSModule.h"
 
 #include "swis.h"

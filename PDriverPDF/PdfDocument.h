@@ -140,13 +140,8 @@ public:
     ImageRecord* firstImage() const { return m_resources.firstImage(); }
     FontRecord* firstFont() const { return m_resources.firstFont(); }
 
-    MyError registerImage(const uint8_t* jpeg,
-                                   uint32_t length,
-                                   uint32_t width,
-                                   uint32_t height,
-                                   ImageColourSpace colourSpace,
-                                   PDriverWS& pdfWS,
-                                   ImageRecord*& imageRecord);
+    ImageRecord* registerImage(const uint8_t* jpeg, uint32_t length,
+                               const JPEG::Info& info);
     MyError registerFont(const char* fontName,
                                   FontEncoding encoding,
                                   PDriverWS& pdfWS,

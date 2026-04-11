@@ -179,6 +179,7 @@ VectorReturn InterceptColTrans::generateTable(OS::Regs& regs)
     return tableGenerate(regs);
 }
 
+// `intcolour_table_generate`
 VectorReturn InterceptColTrans::tableGenerate(OS::Regs& regs)
 {
     uint32_t callerR5 = regs[5]; // can probably bin m_ws.ctrans_selgentab_R5
@@ -193,8 +194,7 @@ VectorReturn InterceptColTrans::tableGenerate(OS::Regs& regs)
 
         // should only get here for jpeg request, deep pixels to
         // non-deep strip type
-        err = jpeg_ctrans_handle((void*)(uintptr_t)regs[4], m_ws);
-        return VectorReturn(err);
+        return jpeg_ctrans_handle((void*)(uintptr_t)regs[4], m_ws);
     }
 
 // .intcolour_not_jpeg
@@ -274,29 +274,32 @@ VectorReturn InterceptColTrans::tableGenerate(OS::Regs& regs)
     return VectorReturn(err);
 }
 
-/* Deal with calling the PaletteV and then read palette. */
-uint32_t intcolour_readpalette(uint32_t pixval, uint32_t entries) {
+// `intcolour_readpalette`
+// Deal with calling the PaletteV and then read palette.
+uint32_t InterceptColTrans::readPalette(uint32_t pixval, uint32_t type)
+{
     MyError err;
-    uint32_t firstFlash, secondFlash;
+    uint32_t first, second;
     bool complete;
 
-    if ((err = OS_CallPaletteV(pixval, entries, firstFlash, secondFlash, complete)) != nullptr)
+    // r0=logical colour, r1=type r4=read(1) r9=PaletteV(35)
+    if ((err = OS_CallPaletteV(pixval, type, first, second, complete)) != nullptr)
         return 0;
 
+    // On Medusa PaletteV is claimed and the value returned is expected to be correct.
     if (complete)
-        return firstFlash;
+        return first;
 
-    if ((err = XOS_ReadPalette(pixval, entries,
-                               firstFlash, secondFlash)) != nullptr)
-    {
+    // Attempt to read the palette if that fails.
+    if ((err = XOS_ReadPalette(pixval, type, first, second)) != nullptr)
         return 0;
-    }
 
+    // Return so that &B0G0R000 -> &BBGGRR00.
     uint32_t mask = 0xF0F0F000u;
-    firstFlash &= mask;
-    firstFlash |= (firstFlash >> 4);
+    first &= mask;
+    first |= (first >> 4);
 
-    return firstFlash;
+    return first;
 }
 
 // Given a palette entry (BBGGRRxx), return (and set) the closest GCOL

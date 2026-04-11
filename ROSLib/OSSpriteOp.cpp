@@ -1,12 +1,11 @@
+#include "swis.h"
 #include "OSSpriteOp.h"
 
-#include "../Constants/Sprite.h"
-
-#include "swis.h"
+#include "RLib/Constants/Sprite.h"
 
 namespace OSSpriteOp {
 
-MyError xcreateSprite(Sprite::AreaValue areaValue, Sprite::Area* area,
+MyError createSprite(Sprite::AreaValue areaValue, Sprite::Area* area,
                      const char* spriteName, bool createPalette,
                      int width, int height, OS::Mode mode)
 {
@@ -15,7 +14,7 @@ MyError xcreateSprite(Sprite::AreaValue areaValue, Sprite::Area* area,
                  spriteName, createPalette, width, height, mode.toNumber());
 }
 
-MyError xselectSprite(Sprite::AreaValue areaValue,
+MyError selectSprite(Sprite::AreaValue areaValue,
                      const Sprite::Area* area, Sprite::Id id,
                      Sprite::Header*& header)
 {
@@ -24,23 +23,23 @@ MyError xselectSprite(Sprite::AreaValue areaValue,
                  &header);
 }
 
-MyError xcreateMask(Sprite::AreaValue areaValue, Sprite::Area* area,
+MyError createMask(Sprite::AreaValue areaValue, Sprite::Area* area,
                    Sprite::Id id)
 {
     return _swix(OS_SpriteOp, _INR(0,2),
                  SpriteReason_CreateMask | areaValue, area, id.header());
 }
 
-MyError xputSpriteUserCoords(Sprite::AreaValue areaValue,
+MyError putSpriteUserCoords(Sprite::AreaValue areaValue,
                             const Sprite::Area* area, Sprite::Id id,
-                            int x, int y, OS::Action action)
+                            int x, int y, OS::GCOLAction action)
 {
     return _swix(OS_SpriteOp, _INR(0,5),
                  SpriteReason_PutSpriteUserCoords | areaValue, area, id.header(),
                  x, y, action);
 }
 
-MyError xreadPaletteSize(Sprite::AreaValue areaValue,
+MyError readPaletteSize(Sprite::AreaValue areaValue,
                         const Sprite::Area* area, Sprite::Id id,
                         int& size, OS::PaletteBase*& palette,
                         OS::Mode& mode)
@@ -51,7 +50,7 @@ MyError xreadPaletteSize(Sprite::AreaValue areaValue,
                  &size, &palette, &mode);
 }
 
-MyError xreadSpriteInfo(Sprite::AreaValue areaValue,
+MyError readSpriteInfo(Sprite::AreaValue areaValue,
                        const Sprite::Area* area, Sprite::Id id,
                        int& width, int& height, bool& mask,
                        OS::Mode& mode)
@@ -61,7 +60,7 @@ MyError xreadSpriteInfo(Sprite::AreaValue areaValue,
                  &width, &height, &mask, &mode);
 }
 
-MyError xreadSaveAreaSize(Sprite::AreaValue areaValue,
+MyError readSaveAreaSize(Sprite::AreaValue areaValue,
                          const Sprite::Area* area, Sprite::Id id,
                          int& saveAreaBytes)
 {
@@ -70,7 +69,7 @@ MyError xreadSaveAreaSize(Sprite::AreaValue areaValue,
                  &saveAreaBytes);
 }
 
-MyError xplotMaskScaled(Sprite::AreaValue areaValue,
+MyError plotMaskScaled(Sprite::AreaValue areaValue,
                        const Sprite::Area* area, Sprite::Id id,
                        int x, int y, const OS::Factors* factors)
 {
@@ -79,7 +78,7 @@ MyError xplotMaskScaled(Sprite::AreaValue areaValue,
                  x, y, factors);
 }
 
-MyError xswitchOutputToSprite(Sprite::AreaValue areaValue,
+MyError switchOutputToSprite(Sprite::AreaValue areaValue,
                              const Sprite::Area* area, Sprite::Id id,
                              Sprite::VDUSaveArea* saveArea, int& context0,
                              int& context1, int& context2,
@@ -91,7 +90,7 @@ MyError xswitchOutputToSprite(Sprite::AreaValue areaValue,
                  &context0, &context1, &context2, &context3);
 }
 
-MyError xswitchOutputToMask(Sprite::AreaValue areaValue,
+MyError switchOutputToMask(Sprite::AreaValue areaValue,
                            const Sprite::Area* area, Sprite::Id id,
                            Sprite::VDUSaveArea* saveArea, int& context0,
                            int& context1, int& context2,
@@ -103,7 +102,7 @@ MyError xswitchOutputToMask(Sprite::AreaValue areaValue,
                  &context0, &context1, &context2, &context3);
 }
 
-MyError xremoveLeftHandWastage(Sprite::AreaValue areaValue,
+MyError removeLeftHandWastage(Sprite::AreaValue areaValue,
                               const Sprite::Area* area,
                               Sprite::Id id)
 {

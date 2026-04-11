@@ -80,7 +80,7 @@ int32_t YScale(JobWS *job_ws, int32_t value) {
 
 /* ---- PDumper helpers ---- */
 
-static MyError call_pdumper_entry(PDumperRecord *pdumper,
+static MyError call_pdumper_entry(PDumper* pdumper,
                                           uint32_t reason,
                                           PDumperCall *call) {
     if (!pdumper || !pdumper->branch_table) {
@@ -99,7 +99,7 @@ MyError CallPDumper(CoreWS& ws,
         return err;
     }
 
-    PDumperRecord *pdumper = (PDumperRecord *)(uintptr_t)dp_ws->printer_pdumper_pointer;
+    PDumper *pdumper = dp_ws->printer_pdumper_pointer;
 
 #if Libra1
     if (call) {
@@ -157,7 +157,7 @@ MyError CallPDumperForJob(JobWS *job_ws,
         return err;
     }
 
-    PDumperRecord *pdumper = (PDumperRecord *)(uintptr_t)job_ws->config().pdumperPointer();
+    PDumper* pdumper = job_ws->config().pdumperPointer();
 
 #if Libra1
     if (call && pdumper) {
@@ -244,7 +244,7 @@ MyError redirect_output(JobWS *job_ws, CoreWS& ws)
         job_ws->jobspriteparams = Sprite::VDUContext(SpriteReason_SwitchOutputToSprite, resolved,
                                                      job_ws->output().vduSaveArea());
 
-        if ((err = Sprite::xswitchOutputToSprite(resolved,
+        if ((err = Sprite::switchOutputToSprite(resolved,
                                                 job_ws->output().vduSaveArea(),
                                                 job_ws->output().savedVduState())) != nullptr)
             return err;

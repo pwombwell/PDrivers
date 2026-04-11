@@ -22,8 +22,8 @@
 struct ColourTransBlock;
 
 static MyError transsprite_output_realspace(int32_t numerator,
-                                                    int32_t denominator,
-                                                PDriverWS& psWS)
+                                            int32_t denominator,
+                                            PDriverWS& psWS)
 {
     MyError err = output_real(numerator, denominator, psWS);
     if (err)
@@ -162,7 +162,7 @@ static MyError transsprite_plot(uint32_t reason,
     if (spriteWidth < 0)  { flippedX = true; spriteWidth = -spriteWidth; }
     if (spriteHeight < 0) { flippedY = true; spriteHeight = -spriteHeight; }
 
-    Geometry::Size clip(spriteWidth, spriteHeight); // potentially clipped size
+    Geometry::Size<uint32_t> clip(spriteWidth, spriteHeight); // potentially clipped size
 
 #if PSCoordSpeedUps
     err = ensure_OScoords(*ps_job_ws, psWS);
@@ -340,13 +340,13 @@ transsprite_cleanup:
 
 // Entry point from Device.h
 MyError sprite_plotmasktransformed(uint32_t reason,
-                                            const Sprite::Selector& sprite,
-                                            uint32_t flags,
-                                            const IntRect* sourceRect,
-                                            uint32_t gcolAction,
-                                            const int32_t *matrix_or_coords,
-                                            const ColourTrans::Block* table,
-                                            CoreWS& ws)
+                                   const Sprite::Selector& sprite,
+                                   uint32_t flags,
+                                   const IntRect* sourceRect,
+                                   uint32_t gcolAction,
+                                   const int32_t *matrix_or_coords,
+                                   const ColourTrans::Block* table,
+                                   CoreWS& ws)
 {
     return transsprite_plot(reason, sprite, flags,
                             sourceRect, Sprite::TransformAction(gcolAction),
@@ -355,13 +355,13 @@ MyError sprite_plotmasktransformed(uint32_t reason,
 }
 
 MyError sprite_plotmasktransformed(uint32_t reason,
-                                            const Sprite::Selector& sprite,
-                                            uint32_t flags,
-                                            const int32_t *sourceRect,
-                                            uint32_t gcolAction,
-                                            const int32_t *matrix_or_coords,
-                                            const ColourTrans::Block* table,
-                                            CoreWS& ws)
+                                   const Sprite::Selector& sprite,
+                                   uint32_t flags,
+                                   const int32_t *sourceRect,
+                                   uint32_t gcolAction,
+                                   const int32_t *matrix_or_coords,
+                                   const ColourTrans::Block* table,
+                                   CoreWS& ws)
 {
     return sprite_plotmasktransformed(reason, sprite, flags,
                                       (const IntRect*)sourceRect, gcolAction,
@@ -370,13 +370,13 @@ MyError sprite_plotmasktransformed(uint32_t reason,
 
 // Entry point from Device.h
 MyError sprite_plotspritetransformed(uint32_t reason,
-                                              const Sprite::Selector& sprite,
-                                              uint32_t flags,
-                                              const IntRect* sourceRect,
-                                              uint32_t gcolAction,
-                                              const int32_t *matrix_or_coords,
-                                              const ColourTrans::Block* table,
-                                              CoreWS& ws)
+                                     const Sprite::Selector& sprite,
+                                     uint32_t flags,
+                                     const IntRect* sourceRect,
+                                     uint32_t gcolAction,
+                                     const int32_t *matrix_or_coords,
+                                     const ColourTrans::Block* table,
+                                     CoreWS& ws)
 {
     return transsprite_plot(reason, sprite, flags,
                             sourceRect, Sprite::TransformAction(gcolAction),
@@ -385,13 +385,13 @@ MyError sprite_plotspritetransformed(uint32_t reason,
 }
 
 MyError sprite_plotspritetransformed(uint32_t reason,
-                                              const Sprite::Selector& sprite,
-                                              uint32_t flags,
-                                              const int32_t *sourceRect,
-                                              uint32_t gcolAction,
-                                              const int32_t *matrix_or_coords,
-                                              const ColourTrans::Block* table,
-                                              CoreWS& ws)
+                                     const Sprite::Selector& sprite,
+                                     uint32_t flags,
+                                     const int32_t *sourceRect,
+                                     uint32_t gcolAction,
+                                     const int32_t *matrix_or_coords,
+                                     const ColourTrans::Block* table,
+                                     CoreWS& ws)
 {
     return sprite_plotspritetransformed(reason, sprite, flags,
                                         (const IntRect*)sourceRect, gcolAction,

@@ -1,3 +1,5 @@
+#include "kernel.h"
+
 #include "OSArgs.h"
 
 #include "swis.h"

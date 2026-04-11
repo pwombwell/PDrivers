@@ -466,7 +466,7 @@ struct Coords {
 //
 // Calls SWI OS_SpriteOp (0x2E) with R0 = 9 (InitSpriteArea)
 
-MyError xinitSpriteArea(Sprite::AreaValue areaValue, Sprite::Area* area);
+MyError initArea(Sprite::AreaValue areaValue, Sprite::Area* area);
 
 // Creates sprite
 //
@@ -480,7 +480,7 @@ MyError xinitSpriteArea(Sprite::AreaValue areaValue, Sprite::Area* area);
 //
 // Calls SWI OS_SpriteOp (0x2E) with R0 = 0xF
 
-MyError xcreateSprite(const Sprite::Selector& selector, bool createPalette, int width, int height, OS::Mode mode);
+MyError create(const Sprite::Selector& selector, bool createPalette, int width, int height, OS::Mode mode);
 
 // Selects sprite
 //
@@ -494,7 +494,7 @@ MyError xcreateSprite(const Sprite::Selector& selector, bool createPalette, int 
 //
 // Calls SWI OS_SpriteOp (0x2E) with R0 = 0x18
 
-MyError xselectSprite(const Sprite::Selector& selector, Sprite::Header*& header);
+MyError select(const Sprite::Selector& selector, Sprite::Header*& header);
 
 // Deletes sprite
 //
@@ -504,7 +504,7 @@ MyError xselectSprite(const Sprite::Selector& selector, Sprite::Header*& header)
 //
 // Calls SWI OS_SpriteOp (0x2E) with R0 = 0x19 (DeleteSprite)
 
-MyError xdeleteSprite(const Sprite::Selector& selector);
+MyError deleteSprite(const Sprite::Selector& selector);
 
 // Creates mask
 //
@@ -514,7 +514,7 @@ MyError xdeleteSprite(const Sprite::Selector& selector);
 //
 // Calls SWI OS_SpriteOp (0x2E) with R0 = 0x1D
 
-MyError xcreateMask(const Sprite::Selector& selector);
+MyError createMask(const Sprite::Selector& selector);
 
 // Puts sprite at user coordinates
 //
@@ -527,7 +527,7 @@ MyError xcreateMask(const Sprite::Selector& selector);
 //
 // Calls SWI OS_SpriteOp (0x2E) with R0 = 0x22
 
-MyError xputSpriteUserCoords(const Sprite::Selector& selector, int x, int y, OS::Action action);
+MyError putAtUserCoords(const Sprite::Selector& selector, int x, int y, OS::GCOLAction action);
 
 // Returns any palette.
 //
@@ -543,7 +543,7 @@ MyError xputSpriteUserCoords(const Sprite::Selector& selector, int x, int y, OS:
 //
 // Calls SWI OS_SpriteOp (0x2E) with R3 = -1, R0 = 37 (0x25)
 
-MyError xreadPalette(const Sprite::Selector& selector, Sprite::Palette& palette, OS::Mode& mode);
+MyError readPalette(const Sprite::Selector& selector, Sprite::Palette& palette, OS::Mode& mode);
 
 // Reads sprite information
 //
@@ -558,8 +558,8 @@ MyError xreadPalette(const Sprite::Selector& selector, Sprite::Palette& palette,
 //
 // Calls SWI OS_SpriteOp (0x2E) with R0 = 0x28
 
-MyError xreadSpriteInfo(const Sprite::Selector& selector,
-                       int& width, int& height, bool& mask, OS::Mode& mode);
+MyError readInfo(const Sprite::Selector& selector,
+                 int& width, int& height, bool& mask, OS::Mode& mode);
 
 // Reads save area size
 //
@@ -571,7 +571,7 @@ MyError xreadSpriteInfo(const Sprite::Selector& selector,
 //
 // Calls SWI OS_SpriteOp (0x2E) with R0 = 0x3E
 
-MyError xreadSaveAreaSize(const Sprite::Selector& selector, int& saveAreaBytes);
+MyError readSaveAreaSize(const Sprite::Selector& selector, int& saveAreaBytes);
 
 // Plots mask scaled
 //
@@ -584,10 +584,10 @@ MyError xreadSaveAreaSize(const Sprite::Selector& selector, int& saveAreaBytes);
 //
 // Calls SWI OS_SpriteOp (0x2E) with R0 = 0x32
 
-MyError xplotMaskScaled(const Sprite::Selector& selector,
+MyError plotMaskScaled(const Sprite::Selector& selector,
                        int x, int y, OS::Factors const& factors);
 
-MyError xplotMaskScaled(const Sprite::Selector& selector, int x, int y);
+MyError plotMaskScaled(const Sprite::Selector& selector, int x, int y);
 
 // Puts sprite scaled
 //
@@ -602,7 +602,7 @@ MyError xplotMaskScaled(const Sprite::Selector& selector, int x, int y);
 //
 // Calls SWI OS_SpriteOp (0x2E) with R0 = 0x34
 
-MyError xputSpriteScaled(const Sprite::Selector& selector, int x, int y, OS::GCOLAction action, OS::Factors const* factors, const ColourTrans::Block* colTrans);
+MyError putScaled(const Sprite::Selector& selector, int x, int y, OS::GCOLAction action, OS::Factors const* factors, const ColourTrans::Block* colTrans);
 
 // Switches output to sprite
 //
@@ -618,7 +618,7 @@ MyError xputSpriteScaled(const Sprite::Selector& selector, int x, int y, OS::GCO
 //
 // Calls SWI OS_SpriteOp (0x2E) with R0 = 0x3C
 
-MyError xswitchOutputToSprite(const Sprite::Selector& selector,
+MyError switchOutputToSprite(const Sprite::Selector& selector,
                              VDUSaveArea* saveArea,
                              VDUContext& context);
 
@@ -636,7 +636,7 @@ MyError xswitchOutputToSprite(const Sprite::Selector& selector,
 //
 // Calls SWI OS_SpriteOp (0x2E) with R0 = 0x3D (SwitchOutputToMask)
 
-MyError xswitchOutputToMask(const Sprite::Selector& selector,
+MyError switchOutputToMask(const Sprite::Selector& selector,
                            VDUSaveArea* saveArea,
                            VDUContext& context);
 
@@ -648,7 +648,6 @@ MyError xswitchOutputToMask(const Sprite::Selector& selector,
 //
 // Calls SWI OS_SpriteOp (0x2E) with R0 = 0x36
 
-MyError xremoveLeftHandWastage(const Sprite::Selector& selector);
-
+MyError removeLeftHandWastage(const Sprite::Selector& selector);
 
 } } // namespace riscos::Sprite

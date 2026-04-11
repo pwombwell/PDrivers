@@ -1,3 +1,5 @@
+#include "kernel.h"
+
 #include "PDumper.h"
 
 #include "swis.h"

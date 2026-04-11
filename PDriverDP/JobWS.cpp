@@ -16,7 +16,7 @@ void DpJobConfig::copyFrom(const PDriverWS& ws)
     m_noPasses = ws.printer_no_passes;
     m_pass = ws.printer_pass;
 
-    m_pdumperWord = 0;
+    m_pdumperWord = nullptr;
 
     memcpy(m_strings, ws.printer_strings, sizeof(m_strings));
     m_configureWord = ws.printer_configureword;

@@ -56,7 +56,7 @@ static MyError losebuffersprite(JobWS& jobWS,
         return nullptr;
 
     Sprite::Selector selector(myspriteop(&jobWS, buffer));
-    MyError err = Sprite::xdeleteSprite(selector);
+    MyError err = Sprite::deleteSprite(selector);
     buffer.reset();
     return err;
 }

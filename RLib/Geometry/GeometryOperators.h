@@ -34,12 +34,6 @@ inline Point<T> operator+(const Point<T>& point, const Offset<T>& offset)
 }
 
 template<typename T>
-inline Point<T> operator+(const Offset<T>& offset, const Point<T>& point)
-{
-    return Point<T>(point.x + offset.dx, point.y + offset.dy);
-}
-
-template<typename T>
 inline Point<T> operator-(const Point<T>& point, const Offset<T>& offset)
 {
     return Point<T>(point.x - offset.dx, point.y - offset.dy);

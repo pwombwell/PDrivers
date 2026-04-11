@@ -8,9 +8,7 @@
 
 #include <stdio.h>
 
-extern uint32_t intcolour_readpalette(uint32_t pixval, uint32_t entries);
-
-/* Routine to work out the RGB value that corresponds to a particular GCOL/tint. */
+// Routine to work out the RGB value that corresponds to a particular GCOL/tint.
 uint32_t gcol_lookup(uint32_t gcol_tint, const CoreJobWS& jobWS)
 {
     uint32_t lgbpp = (uint32_t)jobWS.screenVars.lgbpp;
@@ -53,7 +51,7 @@ uint32_t gcol_lookup(uint32_t gcol_tint, const CoreJobWS& jobWS)
     return intcolour_readpalette(pixval, 16);
 }
 
-/* Lookup the RGB value for a pixel value in bits 0-7. */
+// Lookup the RGB value for a pixel value in bits 0-7.
 uint32_t pixval_lookup(uint32_t pixval, const CoreJobWS& jobWS)
 {
     return intcolour_readpalette(pixval, 16);

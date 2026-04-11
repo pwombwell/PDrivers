@@ -1,5 +1,4 @@
 #include "Core/PDriver.h"
-#include "PageBox.h"
 
 #include "Colour.h"
 #include "PDriverPDF.h"
@@ -7,6 +6,7 @@
 #include "Private.h"
 #include "VDU5.h"
 
+#include "Core/Device.h"
 #include "Core/Job.h"
 #include "Core/Workspace.h"
 

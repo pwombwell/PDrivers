@@ -555,15 +555,21 @@ static MyError PDriver_PageSize(OS::Regs& regs, void *pw) {
     return nullptr;
 }
 
-_kernel_oserror* PDriver_SelectIllustration_Handler(_kernel_swi_regs *regs, void *pw)
+_kernel_oserror* PDriver_SelectIllustration_Handler(int number,
+                                                    _kernel_swi_regs *regs,
+                                                    void *pw)
 {
+    (void)number;
     CoreWS& ws = coreWs(pw);
 
     return selectjob_common(OS::Regs(regs), ws, true).toKernelOSError();
 }
 
-_kernel_oserror* PDriver_CurrentJob_Handler(_kernel_swi_regs *regs, void *pw)
+_kernel_oserror* PDriver_CurrentJob_Handler(int number,
+                                            _kernel_swi_regs *regs,
+                                            void *pw)
 {
+    (void)number;
     CoreWS& ws = coreWs(pw);
 
     regs->r[0] = ws.currenthandle;
@@ -873,8 +879,11 @@ static MyError PDriver_EnumerateJobs(OS::Regs& regs, CoreWS& ws)
     return nullptr;
 }
 
-_kernel_oserror* PDriver_EnumerateJobs_Handler(_kernel_swi_regs *regs, void *pw)
+_kernel_oserror* PDriver_EnumerateJobs_Handler(int number,
+                                               _kernel_swi_regs *regs,
+                                               void *pw)
 {
+    (void)number;
     CoreWS& ws = coreWs(pw);
     return PDriver_EnumerateJobs(OS::Regs(regs), ws).toKernelOSError();
 }
@@ -979,10 +988,11 @@ _kernel_oserror* PDriver_SetPageSize_Handler(int number,
     return nullptr;
 }
 
-_kernel_oserror* PDriver_CreateJob_Handler(int number,
+_kernel_oserror* PDriver_SelectJob_Handler(int number,
                                            _kernel_swi_regs* regs,
                                            void* pw)
 {
+    (void)number;
     CoreWS& ws = coreWs(pw);
 
     return selectjob_common(OS::Regs(regs), ws, false).toKernelOSError();
@@ -1040,7 +1050,17 @@ _kernel_oserror* PDriver_CancelJob_Handler(int number,
                                            _kernel_swi_regs* regs,
                                            void* pw)
 {
+    (void)number;
     return PDriver_CancelJob(OS::Regs(regs), pw).toKernelOSError();
+}
+
+_kernel_oserror* PDriver_ScreenDump_Handler(int number,
+                                            _kernel_swi_regs* regs,
+                                            void* pw)
+{
+    (void)number;
+    (void)pw;
+    return screendump_dump((int32_t)regs->r[0]).toKernelOSError();
 }
 
 _kernel_oserror* PDriver_DeclareFont_Handler(int number,
@@ -1056,10 +1076,53 @@ static FontBlockList& miscop_fontList(CoreWS& ws)
     return (ws.currenthandle != 0) ? ws.currentws->jobfontlist : ws.fontlist;
 }
 
-_kernel_oserror* PDriver_CancelJobWithError_Handler(_kernel_swi_regs *regs, void *pw)
+_kernel_oserror* PDriver_SetPrinter_Handler(int number,
+                                            _kernel_swi_regs* regs,
+                                            void* pw)
 {
+    (void)number;
+    (void)regs;
+    return configure_setprinter(coreWs(pw)).toKernelOSError();
+}
+
+_kernel_oserror* PDriver_CancelJobWithError_Handler(int number,
+                                                    _kernel_swi_regs *regs,
+                                                    void *pw)
+{
+    (void)number;
     CoreWS& ws = coreWs(pw);
     return PDriver_CancelJobWithError(OS::Regs(regs), ws).toKernelOSError();
+}
+
+_kernel_oserror* PDriver_InsertIllustration_Handler(int number,
+                                                    _kernel_swi_regs* regs,
+                                                    void* pw)
+{
+    (void)number;
+    return picture_insert((int32_t)regs->r[0],
+                          (const uint8_t *)(uintptr_t)regs->r[1],
+                          (int32_t)regs->r[2],
+                          (int32_t)regs->r[3],
+                          (int32_t)regs->r[4],
+                          (int32_t)regs->r[5],
+                          (int32_t)regs->r[6],
+                          (int32_t)regs->r[7],
+                          coreWs(pw)).toKernelOSError();
+}
+
+_kernel_oserror* PDriver_SetDriver_Handler(int number,
+                                           _kernel_swi_regs* regs,
+                                           void* pw)
+{
+    (void)number;
+
+    CoreSetDriverArgs args;
+    args.r1 = regs->r[1];
+    args.r2 = regs->r[2];
+    args.r3 = regs->r[3];
+    args.r4 = regs->r[4];
+    args.r5 = regs->r[5];
+    return configure_setdriver(&args, coreWs(pw)).toKernelOSError();
 }
 
 // ----------------------------------------------------------------------------

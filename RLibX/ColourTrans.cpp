@@ -1,28 +1,43 @@
+#include "kernel.h"
+
 #include "ColourTrans.h"
 
 #include "swis.h"
 
+namespace riscos {
 namespace ColourTrans {
 
-MyError ColourTrans::xgenerateTableGetSize(OS::Mode sourceMode, 
-                                          const OS::PaletteBase* sourcePalette,
-                                          OS::Mode destMode,
-                                          const OS::PaletteBase* destPalette,
-                                          TableFlags flags,
-                                          uint32_t& size)
+MyError generateTable(OS::Mode sourceMode,
+                      const OS::PaletteBase* sourcePalette,
+                      OS::Mode destMode,
+                      const OS::PaletteBase* destPalette,
+                      ColourTrans::Block* transTab,
+                      TableFlags flags)
 {
-    return _swix(ColourTrans_GenerateTable, _INR(0,7) | _OUT(4),
-                 sourceMode, sourcePalette, destMode, destPalette, flags,
+    return _swix(ColourTrans_GenerateTable, _INR(0, 5),
+                 sourceMode, sourcePalette, destMode, destPalette, transTab,
+                 flags);
+}
+
+MyError generateTableGetSize(OS::Mode sourceMode,
+                             const OS::PaletteBase* sourcePalette,
+                             OS::Mode destMode,
+                             const OS::PaletteBase* destPalette,
+                             TableFlags flags,
+                             uint32_t& size)
+{
+    return _swix(ColourTrans_GenerateTable, _INR(0, 5) | _OUT(4),
+                 sourceMode, sourcePalette, destMode, destPalette, 0, flags,
                  &size);
 }
 
-MyError ColourTrans::xreturnGCOLForMode(uint32_t paletteEntry,
-                                       uint32_t mode,
-                                       uint32_t* palette,
-                                       uint32_t& gcol)
+MyError returnGCOLForMode(uint32_t paletteEntry,
+                          uint32_t mode,
+                          uint32_t* palette,
+                          uint32_t& gcol)
 {
-    return _swix(ColourTrans_ReturnGCOLForMode, _INR(0,3) | _OUT(0),
+    return _swix(ColourTrans_ReturnGCOLForMode, _INR(0, 3) | _OUT(0),
                  paletteEntry, mode, palette, &gcol);
 }
 
-} // namespace
+} } // namespace riscos::ColourTrans

@@ -15,13 +15,13 @@
     { return EnumType(~unsigned(a)); }                                    \
                                                                           \
     inline EnumType& operator|=(EnumType& a, EnumType b)                  \
-    { a = EnumType(unsigned(a) | unsigned(b)); return a; }                \
+    { a = a | b; return a; }                                              \
                                                                           \
     inline EnumType& operator&=(EnumType& a, EnumType b)                  \
-    { a = EnumType(unsigned(a) & unsigned(b)); return a; }                \
+    { a = a & b; return a; }                                              \
                                                                           \
     inline EnumType& operator^=(EnumType& a, EnumType b)                  \
-    { a = EnumType(unsigned(a) ^ unsigned(b)); return a; }                \
+    { a = a ^ b; return a; }                                              \
     typedef int EnumType##_enum_bitwise_operators_typedef
 
 #endif

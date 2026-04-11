@@ -42,7 +42,7 @@ static MyError miscop_addpdumper(CoreWS& ws,
         return err;
     }
 
-    PDumperRecord *iter = dp_ws->pdumper_list.head();
+    PDumper* iter = dp_ws->pdumper_list.head();
     while (iter) {
         if (iter->number == pdumper_number) {
             return ws.messages.lookupSingle(ErrorBlock_PDumperDuplicateModule);
@@ -50,13 +50,10 @@ static MyError miscop_addpdumper(CoreWS& ws,
         iter = iter->next();
     }
 
-    void *block;
-    err = rma_claim(sizeof(PDumperRecord), block);
-    if (err) {
-        return err;
-    }
+    PDumper* pdumper = new PDumper;
+    if (pdumper == nullptr)
+        return MyError::OOM();
 
-    PDumperRecord *pdumper = (PDumperRecord *)block;
     pdumper->number = pdumper_number;
     pdumper->version = required_version;
     pdumper->workspace = workspace;
@@ -103,7 +100,7 @@ static MyError miscop_removepdumper(CoreWS& ws,
         job = job->joblink;
     }
 
-    PDumperRecord *iter = dp_ws->pdumper_list.head();
+    PDumper* iter = dp_ws->pdumper_list.head();
     while (iter) {
         if (iter->number == pdumper_number) {
             break;
@@ -111,9 +108,8 @@ static MyError miscop_removepdumper(CoreWS& ws,
         iter = iter->next();
     }
 
-    if (!iter) {
+    if (!iter)
         return ws.messages.lookupSingle(ErrorBlock_PDumperUndeclared);
-    }
 
     MyError err = dp_ws->pdumper_list.remove(iter);
     if (err) {
@@ -134,7 +130,7 @@ static void miscop_getpdumperstriptypemask(CoreWS& ws,
     PDriverWS *dp_ws = (PDriverWS *)&ws;
     uint32_t pdumper_number = args->r[1];
 
-    PDumperRecord *iter = dp_ws->pdumper_list.head();
+    PDumper* iter = dp_ws->pdumper_list.head();
     while (iter) {
         if (iter->number == pdumper_number) {
             args->r[0] = iter->striptypemask;

@@ -75,13 +75,6 @@ public:
     /* Escape handling */
     EscapeState m_escapeState;
 
-    /* Transformed sprite/JPEG intercept workspace (max size). */
-    uint32_t spriteinterceptws[8];
-    /* Aliases in assembly:
-     * spritetransnewmatrix, spritetranscoords
-     * JPEGtransnewmatrix, JPEGtranscoords
-     */
-
     /* Printer-specific global workspace follows in memory. */
 
     FontPaintState& fontPaint() { return m_fontPaint; }

@@ -1,3 +1,5 @@
+#include "kernel.h"
+
 #include "MakePSFont.h"
 
 #include "swis.h"

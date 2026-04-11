@@ -510,8 +510,7 @@ static MyError sprite_createtempsprite(OS::Mode spriteMode,
     Sprite::Selector tmp(&psWS.sprarea.area, "tmp");
     Sprite::ResolvedSelector tmpAddress;
 
-    if ((err = Sprite::xcreateSprite(tmp, false, widthPixels, 64,
-                                     spriteMode)) != nullptr)
+    if ((err = Sprite::create(tmp, false, widthPixels, 64, spriteMode)) != nullptr)
         return err;
 
 #if Medusa
@@ -519,8 +518,7 @@ static MyError sprite_createtempsprite(OS::Mode spriteMode,
     Sprite::Selector msk(&psWS.sprarea.area, "msk");
     Sprite::ResolvedSelector mskAddress;
 
-    if ((err = Sprite::xcreateSprite(msk, false, widthPixels, 64,
-                                     spriteMode)) != nullptr)
+    if ((err = Sprite::create(msk, false, widthPixels, 64, spriteMode)) != nullptr)
         return err;
 
     if ((err = msk.resolve(mskAddress)) != nullptr)
@@ -1193,7 +1191,7 @@ static MyError sprite_putchunk(const Sprite::Selector& sprite,
     Sprite::Selector tmp(&psWS.sprarea.area, hdr);
 
     Sprite::VDUContext& context = psWS.globaltempws.spritePlotting.oldspritestate;
-    if ((err = Sprite::xswitchOutputToSprite(tmp, nullptr, context)) != nullptr)
+    if ((err = Sprite::switchOutputToSprite(tmp, nullptr, context)) != nullptr)
         return err;
 
     // Plot the given chunk's data.
@@ -1210,7 +1208,7 @@ static MyError sprite_putchunk(const Sprite::Selector& sprite,
 #ifdef Medusa
         Sprite::Selector msk(&psWS.sprarea.area, psWS.spritemskaddress);
 
-        if ((err = Sprite::xswitchOutputToSprite(msk, nullptr, tmpContext)) != nullptr)
+        if ((err = Sprite::switchOutputToSprite(msk, nullptr, tmpContext)) != nullptr)
             goto sprite_putchunk_restore;
 #else
         if ((err = OSSpriteOp::xswitchOutputToSprite(tmp, nullptr, tmpContext)) != nullptr)
@@ -1226,7 +1224,7 @@ static MyError sprite_putchunk(const Sprite::Selector& sprite,
         if ((err = XOS_WriteI(128u)) != nullptr)
             goto sprite_putchunk_restore;
 
-        if ((err = Sprite::xplotMaskScaled(tmp, x, y)) != nullptr)
+        if ((err = Sprite::plotMaskScaled(tmp, x, y)) != nullptr)
             goto sprite_putchunk_restore;
     }
 
@@ -1532,12 +1530,13 @@ static MyError sprite_maskchunk(const Sprite::Selector& sprite,
 #if Medusa
     Sprite::Header* spriteHeader = psWS.spritemskaddress;
     Sprite::Selector selector(spriteArea, spriteHeader);
-    if ((err = Sprite::xswitchOutputToSprite(selector, nullptr, saveContext)) != nullptr)
+    if ((err = Sprite::switchOutputToSprite(selector, nullptr, saveContext)) != nullptr)
         return err;
 #else
     Sprite::Header* spriteHeader = psWS.globaltempws.spritePlotting.spriteaddress;
     Sprite::Selector selector(spriteArea, spriteHeader);
-    if ((err = OSSpriteOp::xswitchOutputToMask(selector, nullptr, saveContext)) != nullptr)
+    if ((err = OSSpriteOp::x
+        switchOutputToMask(selector, nullptr, saveContext)) != nullptr)
         return err;
 #endif
 
@@ -1552,7 +1551,7 @@ static MyError sprite_maskchunk(const Sprite::Selector& sprite,
         goto sprite_maskchunk_restore;
 
     // Plot this sprite's mask, with no scaling.
-    if ((err = Sprite::xplotMaskScaled(sprite, plot_x, plot_y)) != nullptr)
+    if ((err = Sprite::plotMaskScaled(sprite, plot_x, plot_y)) != nullptr)
         goto sprite_maskchunk_restore;
 
 sprite_maskchunk_restore:

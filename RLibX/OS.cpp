@@ -1,3 +1,5 @@
+#include "kernel.h"
+
 #include "OS.h"
 
 #include "Draw.h"
@@ -100,7 +102,7 @@ MyError xpaletteVReadEntry(uint32_t entry, int colourType, Colour& on, Colour& o
     return nullptr;
 }
 
-MyError xreadPalette(uint32_t logical, uint32_t type, uint32_t& firstFlash, uint32_t& secondFlash)
+MyError readPalette(uint32_t logical, uint32_t type, uint32_t& firstFlash, uint32_t& secondFlash)
 {
     return _swix(OS_ReadPalette, _INR(0,1) | _OUTR(2,3),
                  logical, type, &firstFlash, &secondFlash);

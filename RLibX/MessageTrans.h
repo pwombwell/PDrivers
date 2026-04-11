@@ -19,8 +19,8 @@ struct BlockState : Block {
 //
 // Calls SWI MessageTrans_OpenFile (0x41501)
 
-static MyError xopenFile(const Block& block, const char* filename, char* buffer);
-static MyError xopenFile(const Block& block, const char* filename);
+MyError xopenFile(const Block& block, const char* filename, char* buffer);
+MyError xopenFile(const Block& block, const char* filename);
 
 // Translates a message token into a string
 //
@@ -37,14 +37,14 @@ static MyError xopenFile(const Block& block, const char* filename);
 //
 // Calls SWI MessageTrans_Lookup (0x41502)
 
-static MyError xlookup(const Block& block, char const* token, char* buffer, int size,
-                      int& used,
-                      const char* param0 = nullptr, const char* param1 = nullptr,
-                      const char* param2 = nullptr, const char* param3 = nullptr);
+MyError lookup(const Block& block, char const* token, char* buffer, int size,
+               int& used,
+               const char* param0 = nullptr, const char* param1 = nullptr,
+               const char* param2 = nullptr, const char* param3 = nullptr);
 
-static MyError xlookup(const Block& block, char const* token, char* buffer, int size,
-                      const char* param0 = nullptr, const char* param1 = nullptr,
-                      const char* param2 = nullptr, const char* param3 = nullptr);
+MyError lookup(const Block& block, char const* token, char* buffer, int size,
+               const char* param0 = nullptr, const char* param1 = nullptr,
+               const char* param2 = nullptr, const char* param3 = nullptr);
 
 // Translates a message token into a string (no substition)
 //
@@ -60,8 +60,8 @@ static MyError xlookup(const Block& block, char const* token, char* buffer, int 
 // Returns: r2 - result (non-X version only)
 //
 // Calls SWI MessageTrans_Lookup (0x41502)
-static MyError xlookup(const Block& block, char const* token,
-                      const char*& result, uint32_t& resultLen);
+MyError lookup(const Block& block, char const* token,
+               const char*& result, uint32_t& resultLen);
 
 // Closes a message file
 //
@@ -69,7 +69,7 @@ static MyError xlookup(const Block& block, char const* token,
 //
 // Calls SWI MessageTrans_CloseFile (0x41504)
 
-static MyError xcloseFile(const Block& block);
+MyError xcloseFile(const Block& block);
 
 // Translates a message token from an error-token view.
 //
@@ -84,9 +84,9 @@ static MyError xcloseFile(const Block& block);
 //
 // Calls SWI MessageTrans_ErrorLookup (0x41506)
 
-static MyError xerrorLookup(const OS::ErrorView& error, const Block& block, OS::MaxErrorBlock& buffer,
-                           const char* param0 = nullptr, const char* param1 = nullptr,
-                           const char* param2 = nullptr, const char* param3 = nullptr);
+MyError xerrorLookup(const OS::ErrorView& error, const Block& block, OS::MaxErrorBlock& buffer,
+                     const char* param0 = nullptr, const char* param1 = nullptr,
+                     const char* param2 = nullptr, const char* param3 = nullptr);
 
 } } // namespace riscos::MessageTrans
 

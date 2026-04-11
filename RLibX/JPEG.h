@@ -23,6 +23,32 @@ enum PrintFlags {
     PrintFlags_UsingTransTab = 1u << 1
 };
 
+// Minimal container for info from the header, parsed by JPEG_Info.
+class Info {
+public:
+    MyError parse(const void* jpeg, uint32_t len);
+
+    uint32_t  width() const  { return m_width; }
+    uint32_t  height() const { return m_height; }
+    InfoFlags flags() const  { return m_flags; }
+    uint32_t  dpiX() const   { return m_dpiX; }
+    uint32_t  dpiY() const   { return m_dpiY; }
+
+    // Amount of extra memory SpriteExtend would need to render this JPEG.
+    uint32_t  workspace() const { return m_workspace; }
+
+    bool monochrome() const { return !!(m_flags & InfoFlags_InfoMonochrome); }
+
+private:
+    uint32_t    m_width;
+    uint32_t    m_height;
+    InfoFlags   m_flags;
+    uint32_t    m_dpiX;
+    uint32_t    m_dpiY;
+
+    uint32_t    m_workspace;
+};
+
 static MyError xinfoDimensions(const void* image,
                                 int size,
                                 InfoFlags& infoFlags,

@@ -376,27 +376,21 @@ MyError draw_thinstroke(const uint8_t *path,
  * - scale points to x-mag,y-mag,x-div,y-div or nullptr for no scaling.
  * - table points to translation table or nullptr for none.
  *
- * Backend should preserve tiling behaviour of adjacent sprites as described
+ * Backend should preserspve tiling behaviour of adjacent sprites as described
  * in Core/Device.s.
  */
 MyError sprite_put(uint32_t reason,
-                            const Sprite::Selector& sprite,
-                           int32_t x,
-                           int32_t y,
-                           uint32_t gcol_action,
-                           const int32_t *scale,
-                           const ColourTrans::Block* table,
-                           int32_t handle,
-                           CoreWS& ws);
+                   const Sprite::Selector& sprite,
+                   const Point<OS::Unit>& point,
+                   OS::GCOLAction gcolAction,
+                   const Sprite::ScaleFactor* scale,
+                   const ColourTrans::Block* table,
+                   CoreWS& ws);
 MyError sprite_mask(uint32_t reason,
-                             const Sprite::Selector& sprite,
-                            int32_t x,
-                            int32_t y,
-                            uint32_t gcol_action,
-                            const int32_t *scale,
-                            const ColourTrans::Block* table,
-                            int32_t handle,
-                            CoreWS& ws);
+                   const Sprite::Selector& sprite,
+                   const Point<OS::Unit>& point,
+                   const Sprite::ScaleFactor* scale,
+                   CoreWS& ws);
 
 /* Transformed sprite handling routines. */
 
@@ -414,23 +408,37 @@ MyError sprite_mask(uint32_t reason,
  *   x1,y0 -> X2,Y2
  *   x0,y0 -> X3,Y3
  */
-MyError sprite_plotmasktransformed(uint32_t reason,
-                                            const Sprite::Selector& sprite,
-                                           uint32_t flags,
-                                           const int32_t *source_rect,
-                                           uint32_t gcol_action,
-                                           const int32_t *matrix_or_coords,
-                                           const ColourTrans::Block* table,
-                                           CoreWS& ws);
 MyError sprite_plotspritetransformed(uint32_t reason,
-                                              const Sprite::Selector& sprite,
-                                             uint32_t flags,
-                                             const int32_t *source_rect,
-                                             uint32_t gcol_action,
-                                             const int32_t *matrix_or_coords,
-                                             const ColourTrans::Block* table,
-                                             CoreWS& ws);
+                                     const Sprite::Selector& sprite,
+                                     uint32_t flags,
+                                     const Rect<OS::Unit>* sourceRect,
+                                     uint32_t gcolAction,
+                                     const Draw::Matrix& matrix,
+                                     const ColourTrans::Block* table,
+                                     CoreWS& ws);
+MyError sprite_plotspritetransformed(uint32_t reason,
+                                     const Sprite::Selector& sprite,
+                                     uint32_t flags,
+                                     const Rect<OS::Unit>* sourceRect,
+                                     uint32_t gcolAction,
+                                     const Sprite::Coords& coords,
+                                     const ColourTrans::Block* table,
+                                     CoreWS& ws);
 
+MyError sprite_plotmasktransformed(uint32_t reason,
+                                   const Sprite::Selector& sprite,
+                                   uint32_t flags,
+                                   const Rect<OS::Unit>* sourceRect,
+                                   uint32_t gcolAction,
+                                   const Draw::Matrix& matrix,
+                                   CoreWS& ws);
+MyError sprite_plotmasktransformed(uint32_t reason,
+                                   const Sprite::Selector& sprite,
+                                   uint32_t flags,
+                                   const Rect<OS::Unit>* sourceRect,
+                                   uint32_t gcolAction,
+                                   const Sprite::Coords& coords,
+                                   CoreWS& ws);
 
 /* VDU 5 character handling routines. */
 
@@ -558,13 +566,11 @@ MyError jpeg_ctrans_handle(void* outTableDescriptor,
  *   R5 = Flags (ignored by this routine)
  *         b0 set: dither output when plotting 24 bit JPEG at 8bpp or below
  */
-MyError jpeg_plotscaled(const uint8_t *jpeg,
-                                int32_t x,
-                                int32_t y,
-                                const int32_t *scale,
-                                uint32_t length,
-                                uint32_t flags,
-                                CoreWS& ws);
+MyError jpeg_plotscaled(const uint8_t* jpeg, uint32_t len,
+                        uint32_t flags,
+                        OS::Unit x, OS::Unit y,
+                        const Sprite::ScaleFactor* scale,
+                        CoreWS& ws);
 
 /*
  * Handle intercepted JPEG_PlotTransformed calls.
@@ -573,10 +579,10 @@ MyError jpeg_plotscaled(const uint8_t *jpeg,
  * otherwise it points to a transform matrix.
  */
 MyError jpeg_plottransformed(const uint8_t *jpeg, uint32_t length,
-                             Draw::Matrix* matrix,
-                             Sprite::Coords* coords,
-                             CoreWS& ws);
+                             const Draw::Matrix& matrix, CoreWS& ws);
 
+MyError jpeg_plottransformed(const uint8_t *jpeg, uint32_t length,
+                             const Sprite::Coords& coords, CoreWS& ws);
 
 /* Screen dump handling. */
 
@@ -589,15 +595,29 @@ MyError screendump_dump(int32_t handle);
 /*
  * Insert an illustration with destination corner coordinates.
  *
+ * handle is the file handle for the illustration source.
  * path points to optional Draw clipping path data (nullptr for none).
  * Destination points are bottom-left, bottom-right, top-left.
- * (Job/output handle is tracked in ws/current job state.)
  */
-MyError picture_insert(const uint8_t *path,
-                               int32_t bl_x, int32_t bl_y,
-                               int32_t br_x, int32_t br_y,
-                               int32_t tl_x, int32_t tl_y,
-                               CoreWS& ws);
+MyError picture_insert(int32_t handle,
+                       const uint8_t* path,
+                       int32_t bl_x, int32_t bl_y,
+                       int32_t br_x, int32_t br_y,
+                       int32_t tl_x, int32_t tl_y,
+                       CoreWS& ws);
+
+inline MyError picture_insert(const uint8_t* path,
+                              int32_t bl_x, int32_t bl_y,
+                              int32_t br_x, int32_t br_y,
+                              int32_t tl_x, int32_t tl_y,
+                              CoreWS& ws)
+{
+    return picture_insert(0, path,
+                          bl_x, bl_y,
+                          br_x, br_y,
+                          tl_x, tl_y,
+                          ws);
+}
 
 
 /* Device-specific MiscOp handler. */

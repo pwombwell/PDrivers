@@ -1,3 +1,5 @@
+#include "kernel.h"
+
 #include "OSFind.h"
 
 #include "swis.h"

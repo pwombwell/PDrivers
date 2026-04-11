@@ -28,7 +28,7 @@ public:
     uint8_t printer_strings[244];
 
     uint32_t printer_configureword;
-    uint32_t printer_pdumper_pointer;
+    PDumper* printer_pdumper_pointer;
     uint32_t printer_pdumper_number;
     uint32_t dummy_leftmargin;
 
@@ -38,7 +38,7 @@ public:
     uint8_t pending_pdumper_command[256];
     uint32_t pending_info_flag;
     uint8_t pending_info_data[256];
-    PDumperRecordList pdumper_list;
+    PDumperList pdumper_list;
 };
 
 #endif

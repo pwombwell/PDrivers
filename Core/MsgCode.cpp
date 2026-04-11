@@ -147,20 +147,19 @@ MyError MsgCode::lookupToken(const char* token,
     if (err)
         return err;
 
-    err = MessageTrans::xlookup(*m_shared, token, result, resultLen);
+    err = MessageTrans::lookup(*m_shared, token, result, resultLen);
 
     close();
 
     return err;
 }
 
-MyError MsgCode::lookup(const char* token,
-                        char* buffer, uint32_t bufferLen,
+MyError MsgCode::lookup(const char* token, char* buffer, uint32_t bufferLen,
                         const char* param0, const char* param1,
                         const char* param2, const char* param3)
 {
-    return MessageTrans::xlookup(*m_shared, token, buffer, bufferLen,
-                                 param0, param1, param2, param3);
+    return MessageTrans::lookup(*m_shared, token, buffer, bufferLen,
+                                param0, param1, param2, param3);
 }
 
 void MsgCode::serviceMessages(_kernel_swi_regs* r)

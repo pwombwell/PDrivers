@@ -1,3 +1,5 @@
+#include "kernel.h"
+
 #include "Font.h"
 
 #include "swis.h"
@@ -15,48 +17,23 @@ MyError xcurrentFont(FontHandle& font, uint32_t& bg, uint32_t& fg, uint32_t& off
     return _swix(Font_CurrentFont, _OUTR(0,3), &font, &bg, &fg, &offset);
 }
 
-MyError xreadDefn(FontHandle handle,
-                       char* buffer,
-                       uint32_t flags,
-                       int32_t* xOut,
-                       int32_t* yOut)
+MyError Font::convertToPoints(OS::Unit x, OS::Unit y,
+                        OS::Millipoint& xOut, OS::Millipoint& yOut)
 {
-    int32_t used;
-    int32_t x;
-    int32_t y;
-    MyError err = _swix(Font_ReadDefn,
-                       _IN(0) | _IN(1) | _IN(3) | _OUT(2) | _OUT(4) | _OUT(5),
-                       handle, buffer, flags, &used, &x, &y);
-    if (err != nullptr)
-        return err;
-
-    if (xOut != nullptr)
-        *xOut = x;
-    if (yOut != nullptr)
-        *yOut = y;
-    return nullptr;
+    return _swix(Font_Converttopoints, _INR(1,2) | _OUTR(1,2),
+                 x, y, &xOut, &yOut);
 }
 
-MyError xreadDefnSize(FontHandle handle, uint32_t flags, uint32_t& sizeOut)
+MyError Font::convertToPoints(Point<OS::Unit> p, Point<OS::Millipoint>& pOut)
 {
-    return _swix(Font_ReadDefn, _IN(0) | _IN(1) | _IN(3) | _OUT(2),
-                 handle, 0, flags, &sizeOut);
+    return _swix(Font_Converttopoints, _INR(1,2) | _OUTR(1,2),
+                 p.x, p.y, &pOut.x, &pOut.y);
 }
 
-MyError Font::xconverttopoints(int32_t* xInOut, int32_t* yInOut)
+MyError Font::convertToPoints(Offset<OS::Unit> p, Offset<OS::Millipoint>& pOut)
 {
-    int32_t x = (xInOut != nullptr) ? *xInOut : 0;
-    int32_t y = (yInOut != nullptr) ? *yInOut : 0;
-    MyError err = _swix(Font_Converttopoints, _INR(1,2) | _OUTR(1,2),
-                       x, y, &x, &y);
-    if (err != nullptr)
-        return err;
-
-    if (xInOut != nullptr)
-        *xInOut = x;
-    if (yInOut != nullptr)
-        *yInOut = y;
-    return nullptr;
+    return _swix(Font_Converttopoints, _INR(1,2) | _OUTR(1,2),
+                 p.dx, p.dy, &pOut.dx, &pOut.dy);
 }
 
 MyError xscanString(FontHandle handle,

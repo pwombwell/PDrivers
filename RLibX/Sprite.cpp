@@ -1,10 +1,13 @@
+#include "kernel.h"
+
 #include "Sprite.h"
 
-#include "Constants/Sprite.h"
-#include "OSLib/OSSpriteOp.h"
+#include "RLib/Constants/Sprite.h"
+#include "ROSLib/OSSpriteOp.h"
 
 #include "swis.h"
 
+namespace riscos {
 namespace Sprite {
 
 Type ModeWord::type() const
@@ -62,7 +65,7 @@ ModeWord5 ModeWord::to5() const
 MyError AreaView::initialise(uint32_t size, size_t extensions)
 {
     m_area->size = size;
-    MyError err = xinitSpriteArea(AreaValue_UserName, m_area);
+    MyError err = initArea(AreaValue_UserName, m_area);
     if (err != nullptr)
         return err;
 
@@ -109,11 +112,13 @@ MyError Selector::resolve(ResolvedSelector& out) const
     Area* area = m_area;
     AreaValue areaValue = m_areaValue;
 
+    // Already a pointer, so just return a container.
     if (areaValue == AreaValue_UserPtr) {
         out = ResolvedSelector(area, m_id.header());
         return nullptr;
     }
 
+    // System sprite area? Get address of it.
     if (isSystemSprite()) {
         void* sysArea;
         int size;
@@ -126,8 +131,9 @@ MyError Selector::resolve(ResolvedSelector& out) const
         areaValue = AreaValue_UserName;
     }
 
+    // Got a pointer to an area, convert id to pointer.
     Header* header;
-    MyError err = OSSpriteOp::xselectSprite(areaValue, area, m_id, header);
+    MyError err = OSSpriteOp::selectSprite(areaValue, area, m_id, header);
     if (err != nullptr)
         return err;
 
@@ -142,7 +148,7 @@ MyError Info::get(const Selector& sprite)
     int height;
     bool hasMask;
     OS::Mode mode;
-    MyError err = xreadSpriteInfo(sprite, width, height, hasMask, mode);
+    MyError err = readInfo(sprite, width, height, hasMask, mode);
     if (err != nullptr)
         return err;
 
@@ -172,7 +178,7 @@ MyError VDUContext::restore() const
 }
 
 // ----------------------------------------------------------------------------
-MyError xinitSpriteArea(AreaValue areaValue, Area* area)
+MyError initArea(AreaValue areaValue, Area* area)
 {
     return _swix(OS_SpriteOp,
                  _INR(0,1),
@@ -180,26 +186,25 @@ MyError xinitSpriteArea(AreaValue areaValue, Area* area)
                  area);
 }
 
-MyError xcreateSprite(const Selector& selector,
-                             bool createPalette, int width, int height,
-                             OS::Mode mode)
+MyError create(const Selector& selector, bool createPalette,
+               int width, int height, OS::Mode mode)
 {
-    return OSSpriteOp::xcreateSprite(selector.areaValue(),
-                         (Area*)selector.area(),
-                         selector.id().name(),
-                         createPalette,
-                         width,
-                         height,
-                         mode);
+    return OSSpriteOp::createSprite(selector.areaValue(),
+                                    (Area*)selector.area(),
+                                    selector.id().name(),
+                                    createPalette,
+                                    width,
+                                    height,
+                                    mode);
 }
 
-MyError xselectSprite(const Selector& selector, Header*& header)
+MyError selectSprite(const Selector& selector, Header*& header)
 {
-    return OSSpriteOp::xselectSprite(selector.areaValue(), selector.area(),
-                         selector.id(), header);
+    return OSSpriteOp::selectSprite(selector.areaValue(), selector.area(),
+                                    selector.id(), header);
 }
 
-MyError xdeleteSprite(const Selector& selector)
+MyError deleteSprite(const Selector& selector)
 {
     return _swix(OS_SpriteOp,
                  _INR(0,2),
@@ -208,26 +213,26 @@ MyError xdeleteSprite(const Selector& selector)
                  selector.id().name());
 }
 
-MyError xcreateMask(const Selector& selector)
+MyError createMask(const Selector& selector)
 {
-    return OSSpriteOp::xcreateMask(selector.areaValue(),
-                         (Area*)selector.area(),
-                         selector.id());
+    return OSSpriteOp::createMask(selector.areaValue(),
+                                  (Area*)selector.area(),
+                                  selector.id());
 }
 
-MyError xputSpriteUserCoords(const Selector& selector,
-                                    int x, int y, OS::Action action)
+MyError putAtUserCoords(const Selector& selector,
+                        int x, int y, OS::GCOLAction action)
 {
-    return OSSpriteOp::xputSpriteUserCoords(selector.areaValue(), selector.area(),
-                                selector.id(), x, y, action);
+    return OSSpriteOp::putSpriteUserCoords(selector.areaValue(), selector.area(),
+                                           selector.id(), x, y, action);
 }
 
-MyError xreadPalette(const Selector& selector,
+MyError readPalette(const Selector& selector,
                             Palette& palette, OS::Mode& mode)
 {
     int size;
     OS::PaletteBase* base;
-    MyError err = OSSpriteOp::xreadPaletteSize(selector.areaValue(), selector.area(),
+    MyError err = OSSpriteOp::readPaletteSize(selector.areaValue(), selector.area(),
                                               selector.id(), size, base, mode);
     if (err != nullptr)
         return err;
@@ -241,42 +246,42 @@ MyError xreadPalette(const Selector& selector,
     return nullptr;
 }
 
-MyError xreadSpriteInfo(const Selector& selector,
+MyError readInfo(const Selector& selector,
                                int& width, int& height, bool& mask,
                                OS::Mode& mode)
 {
-    return OSSpriteOp::xreadSpriteInfo(selector.areaValue(), selector.area(), selector.id(),
+    return OSSpriteOp::readSpriteInfo(selector.areaValue(), selector.area(), selector.id(),
                            width, height, mask, mode);
 }
 
-MyError xreadSaveAreaSize(const Selector& selector, int& saveAreaBytes)
+MyError readSaveAreaSize(const Selector& selector, int& saveAreaBytes)
 {
-    return OSSpriteOp::xreadSaveAreaSize(selector.areaValue(), selector.area(),
+    return OSSpriteOp::readSaveAreaSize(selector.areaValue(), selector.area(),
                                          selector.id(), saveAreaBytes);
 }
 
-MyError xplotMaskScaled(const Selector& selector,
+MyError plotMaskScaled(const Selector& selector,
                                int x, int y, OS::Factors const& factors)
 {
-    return OSSpriteOp::xplotMaskScaled(selector.areaValue(), selector.area(), selector.id(),
+    return OSSpriteOp::plotMaskScaled(selector.areaValue(), selector.area(), selector.id(),
                            x, y, &factors);
 }
 
-MyError xplotMaskScaled(const Selector& selector, int x, int y)
+MyError plotMaskScaled(const Selector& selector, int x, int y)
 {
-    return OSSpriteOp::xplotMaskScaled(selector.areaValue(), selector.area(), selector.id(),
+    return OSSpriteOp::plotMaskScaled(selector.areaValue(), selector.area(), selector.id(),
                            x, y, nullptr);
 }
 
-MyError xswitchOutputToSprite(const Selector& selector,
-                                     VDUSaveArea* saveArea,
-                                     VDUContext& context)
+MyError switchOutputToSprite(const Selector& selector,
+                             VDUSaveArea* saveArea,
+                             VDUContext& context)
 {
     int word0;
     int word1;
     int word2;
     int word3;
-    MyError err = OSSpriteOp::xswitchOutputToSprite(selector.areaValue(), selector.area(),
+    MyError err = OSSpriteOp::switchOutputToSprite(selector.areaValue(), selector.area(),
                                        selector.id(), saveArea,
                                        word0, word1, word2, word3);
     if (err != nullptr)
@@ -287,15 +292,15 @@ MyError xswitchOutputToSprite(const Selector& selector,
     return nullptr;
 }
 
-MyError xswitchOutputToMask(const Selector& selector,
-                                   VDUSaveArea* saveArea,
-                                   VDUContext& context)
+MyError switchOutputToMask(const Selector& selector,
+                           VDUSaveArea* saveArea,
+                           VDUContext& context)
 {
     int word0;
     int word1;
     int word2;
     int word3;
-    MyError err = OSSpriteOp::xswitchOutputToMask(selector.areaValue(), selector.area(),
+    MyError err = OSSpriteOp::switchOutputToMask(selector.areaValue(), selector.area(),
                                      selector.id(), saveArea,
                                      word0, word1, word2, word3);
     if (err != nullptr)
@@ -306,11 +311,11 @@ MyError xswitchOutputToMask(const Selector& selector,
     return nullptr;
 }
 
-MyError xremoveLeftHandWastage(const Selector& selector)
+MyError removeLeftHandWastage(const Selector& selector)
 {
-    return OSSpriteOp::xremoveLeftHandWastage(selector.areaValue(),
+    return OSSpriteOp::removeLeftHandWastage(selector.areaValue(),
                                               selector.area(),
                                               selector.id());
 }
 
-} // namespace Sprite
+} } // namespace riscos::Sprite

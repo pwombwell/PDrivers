@@ -15,6 +15,7 @@
 #include "Workspace.h"
 
 #include "RLib/OS/Error.h"
+#include "RLib/Geometry.h"
 
 #define ARRAY_SIZE(a) (sizeof(a) / sizeof((a)[0]))
 

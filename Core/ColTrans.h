@@ -11,6 +11,10 @@ class InterceptColTrans : public InterceptorBase {
 public:
     static VectorReturn intercept(OS::Regs& regs, CoreWS& ws);
 
+    // Deal with calling the PaletteV and then read palette.
+    // Errors not correctly handled in ARM code - this gracefully ignores them.
+    static uint32_t readPalette(uint32_t pixval, uint32_t type);
+
 private:
     InterceptColTrans(CoreWS& ws, JobWS& job, FileHandle handle)
         : m_ws(ws), m_job(job), m_handle(handle)
@@ -39,9 +43,5 @@ private:
 
     static const Handler s_table[];
 };
-
-/* Deal with calling the PaletteV and then read palette. */
-uint32_t intcolour_readpalette(uint32_t pixval, uint32_t entries);
-
 
 #endif

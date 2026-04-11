@@ -12,6 +12,16 @@
 
 #include <stddef.h>
 
+static int32_t plot_x(const Point<OS::Unit>& point)
+{
+    return point.x.raw();
+}
+
+static int32_t plot_y(const Point<OS::Unit>& point)
+{
+    return point.y.raw();
+}
+
 static inline int32_t pdf_units(int32_t value) {
     return value;
 }
@@ -1272,4 +1282,237 @@ MyError plot_fillclipbox(CoreWS& ws)
         return err;
     }
     return pdf_fill(psWS);
+}
+
+MyError plot_linebothends(const Point<OS::Unit>& p0,
+                          const Point<OS::Unit>& p1,
+                          const Point<OS::Unit>& p2,
+                          CoreWS& ws)
+{
+    return plot_linebothends(plot_x(p0), plot_y(p0),
+                             plot_x(p1), plot_y(p1),
+                             plot_x(p2), plot_y(p2),
+                             ws);
+}
+
+MyError plot_linestartonly(const Point<OS::Unit>& p0,
+                           const Point<OS::Unit>& p1,
+                           const Point<OS::Unit>& p2,
+                           CoreWS& ws)
+{
+    return plot_linestartonly(plot_x(p0), plot_y(p0),
+                              plot_x(p1), plot_y(p1),
+                              plot_x(p2), plot_y(p2),
+                              ws);
+}
+
+MyError plot_lineendonly(const Point<OS::Unit>& p0,
+                         const Point<OS::Unit>& p1,
+                         const Point<OS::Unit>& p2,
+                         CoreWS& ws)
+{
+    return plot_lineendonly(plot_x(p0), plot_y(p0),
+                            plot_x(p1), plot_y(p1),
+                            plot_x(p2), plot_y(p2),
+                            ws);
+}
+
+MyError plot_linenoends(const Point<OS::Unit>& p0,
+                        const Point<OS::Unit>& p1,
+                        const Point<OS::Unit>& p2,
+                        CoreWS& ws)
+{
+    return plot_linenoends(plot_x(p0), plot_y(p0),
+                           plot_x(p1), plot_y(p1),
+                           plot_x(p2), plot_y(p2),
+                           ws);
+}
+
+MyError plot_line(const Point<OS::Unit>& p0,
+                  const Point<OS::Unit>& p1,
+                  const Point<OS::Unit>& p2,
+                  CoreWS& ws)
+{
+    return plot_line(plot_x(p0), plot_y(p0),
+                     plot_x(p1), plot_y(p1),
+                     plot_x(p2), plot_y(p2),
+                     ws);
+}
+
+#if defined(RealDottedLines) && RealDottedLines
+MyError plot_dottedbothends(const Point<OS::Unit>& p0,
+                            const Point<OS::Unit>& p1,
+                            const Point<OS::Unit>& p2,
+                            CoreWS& ws)
+{
+    return plot_dottedbothends(plot_x(p0), plot_y(p0),
+                               plot_x(p1), plot_y(p1),
+                               plot_x(p2), plot_y(p2),
+                               ws);
+}
+
+MyError plot_dottedstartonly(const Point<OS::Unit>& p0,
+                             const Point<OS::Unit>& p1,
+                             const Point<OS::Unit>& p2,
+                             CoreWS& ws)
+{
+    return plot_dottedstartonly(plot_x(p0), plot_y(p0),
+                                plot_x(p1), plot_y(p1),
+                                plot_x(p2), plot_y(p2),
+                                ws);
+}
+
+MyError plot_dottedendonly(const Point<OS::Unit>& p0,
+                           const Point<OS::Unit>& p1,
+                           const Point<OS::Unit>& p2,
+                           CoreWS& ws)
+{
+    return plot_dottedendonly(plot_x(p0), plot_y(p0),
+                              plot_x(p1), plot_y(p1),
+                              plot_x(p2), plot_y(p2),
+                              ws);
+}
+
+MyError plot_dottednoends(const Point<OS::Unit>& p0,
+                          const Point<OS::Unit>& p1,
+                          const Point<OS::Unit>& p2,
+                          CoreWS& ws)
+{
+    return plot_dottednoends(plot_x(p0), plot_y(p0),
+                             plot_x(p1), plot_y(p1),
+                             plot_x(p2), plot_y(p2),
+                             ws);
+}
+
+MyError plot_dotted(const Point<OS::Unit>& p0,
+                    const Point<OS::Unit>& p1,
+                    const Point<OS::Unit>& p2,
+                    CoreWS& ws)
+{
+    return plot_dotted(plot_x(p0), plot_y(p0),
+                       plot_x(p1), plot_y(p1),
+                       plot_x(p2), plot_y(p2),
+                       ws);
+}
+#endif
+
+MyError plot_point(const Point<OS::Unit>& p0,
+                   const Point<OS::Unit>& p1,
+                   const Point<OS::Unit>& p2,
+                   CoreWS& ws)
+{
+    return plot_point(plot_x(p0), plot_y(p0),
+                      plot_x(p1), plot_y(p1),
+                      plot_x(p2), plot_y(p2),
+                      ws);
+}
+
+MyError plot_triangle(const Point<OS::Unit>& p0,
+                      const Point<OS::Unit>& p1,
+                      const Point<OS::Unit>& p2,
+                      CoreWS& ws)
+{
+    return plot_triangle(plot_x(p0), plot_y(p0),
+                         plot_x(p1), plot_y(p1),
+                         plot_x(p2), plot_y(p2),
+                         ws);
+}
+
+MyError plot_rectangle(const Point<OS::Unit>& p0,
+                       const Point<OS::Unit>& p1,
+                       const Point<OS::Unit>& p2,
+                       CoreWS& ws)
+{
+    return plot_rectangle(plot_x(p0), plot_y(p0),
+                          plot_x(p1), plot_y(p1),
+                          plot_x(p2), plot_y(p2),
+                          ws);
+}
+
+MyError plot_parallelogram(const Point<OS::Unit>& p0,
+                           const Point<OS::Unit>& p1,
+                           const Point<OS::Unit>& p2,
+                           CoreWS& ws)
+{
+    return plot_parallelogram(plot_x(p0), plot_y(p0),
+                              plot_x(p1), plot_y(p1),
+                              plot_x(p2), plot_y(p2),
+                              ws);
+}
+
+MyError plot_strokecircle(const Point<OS::Unit>& p0,
+                          const Point<OS::Unit>& p1,
+                          const Point<OS::Unit>& p2,
+                          CoreWS& ws)
+{
+    return plot_strokecircle(plot_x(p0), plot_y(p0),
+                             plot_x(p1), plot_y(p1),
+                             plot_x(p2), plot_y(p2),
+                             ws);
+}
+
+MyError plot_fillcircle(const Point<OS::Unit>& p0,
+                        const Point<OS::Unit>& p1,
+                        const Point<OS::Unit>& p2,
+                        CoreWS& ws)
+{
+    return plot_fillcircle(plot_x(p0), plot_y(p0),
+                           plot_x(p1), plot_y(p1),
+                           plot_x(p2), plot_y(p2),
+                           ws);
+}
+
+MyError plot_strokearc(const Point<OS::Unit>& p0,
+                       const Point<OS::Unit>& p1,
+                       const Point<OS::Unit>& p2,
+                       CoreWS& ws)
+{
+    return plot_strokearc(plot_x(p0), plot_y(p0),
+                          plot_x(p1), plot_y(p1),
+                          plot_x(p2), plot_y(p2),
+                          ws);
+}
+
+MyError plot_fillchord(const Point<OS::Unit>& p0,
+                       const Point<OS::Unit>& p1,
+                       const Point<OS::Unit>& p2,
+                       CoreWS& ws)
+{
+    return plot_fillchord(plot_x(p0), plot_y(p0),
+                          plot_x(p1), plot_y(p1),
+                          plot_x(p2), plot_y(p2),
+                          ws);
+}
+
+MyError plot_fillsector(const Point<OS::Unit>& p0,
+                        const Point<OS::Unit>& p1,
+                        const Point<OS::Unit>& p2,
+                        CoreWS& ws)
+{
+    return plot_fillsector(plot_x(p0), plot_y(p0),
+                           plot_x(p1), plot_y(p1),
+                           plot_x(p2), plot_y(p2),
+                           ws);
+}
+
+MyError plot_strokeellipse(const Point<OS::Unit>& p0,
+                           const Point<OS::Unit>& p1,
+                           const Point<OS::Unit>& p2,
+                           CoreWS& ws)
+{
+    return plot_strokeellipse(plot_x(p0), plot_y(p0),
+                              plot_x(p1), plot_y(p1),
+                              plot_x(p2), plot_y(p2),
+                              ws);
+}
+
+MyError plot_fillellipse(const Point<OS::Unit>& p0,
+                         const Point<OS::Unit>& p1,
+                         const Point<OS::Unit>& p2,
+                         CoreWS& ws)
+{
+    return plot_fillellipse(plot_x(p0), plot_y(p0),
+                            plot_x(p1), plot_y(p1),
+                            plot_x(p2), plot_y(p2),
+                            ws);
 }

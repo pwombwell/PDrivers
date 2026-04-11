@@ -232,7 +232,7 @@ MyError configure_setdriver(const CoreSetDriverArgs *args,
     }
 
     /* Look for the requested PDumper in the list. */
-    PDumperRecord *pdumper = dp_ws->pdumper_list.head();
+    PDumper* pdumper = dp_ws->pdumper_list.head();
     while (pdumper) {
         if (pdumper->number == pdumper_number) {
             break;

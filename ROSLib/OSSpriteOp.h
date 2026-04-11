@@ -1,13 +1,14 @@
 #pragma once
 
-#include "../OS.h"
-#include "../Types/Sprite.h"
+#include "RLib/RLib.h"
+#include "RLibX/OS.h"
+#include "RLib/OS/Sprite.h"
 
 namespace ColourTrans { struct Block; }
 
 namespace OSSpriteOp {
 
-typedef OS::Action Action;
+typedef OS::GCOLAction GCOLAction;
 
 // Creates sprite
 //
@@ -21,7 +22,7 @@ typedef OS::Action Action;
 //
 // Calls SWI OS_SpriteOp (0x2E) with R0 = 0xF
 
-MyError xcreateSprite(Sprite::AreaValue areaValue, Sprite::Area* area, char const* spriteName, bool createPalette, int width, int height, OS::Mode mode);
+MyError createSprite(Sprite::AreaValue areaValue, Sprite::Area* area, char const* spriteName, bool createPalette, int width, int height, OS::Mode mode);
 
 // Selects sprite
 //
@@ -35,7 +36,7 @@ MyError xcreateSprite(Sprite::AreaValue areaValue, Sprite::Area* area, char cons
 //
 // Calls SWI OS_SpriteOp (0x2E) with R0 = 0x18
 
-MyError xselectSprite(Sprite::AreaValue areaValue, Sprite::Area const* area, Sprite::Id id, Sprite::Header*& header);
+MyError selectSprite(Sprite::AreaValue areaValue, Sprite::Area const* area, Sprite::Id id, Sprite::Header*& header);
 
 // Creates mask
 //
@@ -45,7 +46,7 @@ MyError xselectSprite(Sprite::AreaValue areaValue, Sprite::Area const* area, Spr
 //
 // Calls SWI OS_SpriteOp (0x2E) with R0 = 0x1D
 
-MyError xcreateMask(Sprite::AreaValue areaValue, Sprite::Area* area, Sprite::Id id);
+MyError createMask(Sprite::AreaValue areaValue, Sprite::Area* area, Sprite::Id id);
 
 // Puts sprite at user coordinates
 //
@@ -58,7 +59,7 @@ MyError xcreateMask(Sprite::AreaValue areaValue, Sprite::Area* area, Sprite::Id 
 //
 // Calls SWI OS_SpriteOp (0x2E) with R0 = 0x22
 
-MyError xputSpriteUserCoords(Sprite::AreaValue areaValue, Sprite::Area const* area, Sprite::Id id, int x, int y, OS::Action action);
+MyError putSpriteUserCoords(Sprite::AreaValue areaValue, Sprite::Area const* area, Sprite::Id id, int x, int y, OS::GCOLAction action);
 
 // Reads palette size
 //
@@ -72,7 +73,7 @@ MyError xputSpriteUserCoords(Sprite::AreaValue areaValue, Sprite::Area const* ar
 //
 // Calls SWI OS_SpriteOp (0x2E) with R3 = -1, R0 = 0x25
 
-MyError xreadPaletteSize(Sprite::AreaValue areaValue, Sprite::Area const* area, Sprite::Id id, int& size, OS::PaletteBase*& palette, OS::Mode& mode);
+MyError readPaletteSize(Sprite::AreaValue areaValue, Sprite::Area const* area, Sprite::Id id, int& size, OS::PaletteBase*& palette, OS::Mode& mode);
 
 // Reads sprite information
 //
@@ -87,7 +88,7 @@ MyError xreadPaletteSize(Sprite::AreaValue areaValue, Sprite::Area const* area, 
 //
 // Calls SWI OS_SpriteOp (0x2E) with R0 = 0x28
 
-MyError xreadSpriteInfo(Sprite::AreaValue areaValue, Sprite::Area const* area, Sprite::Id id,
+MyError readSpriteInfo(Sprite::AreaValue areaValue, Sprite::Area const* area, Sprite::Id id,
                        int& width, int& height, bool& mask, OS::Mode& mode);
 
 // Reads VDU save area size
@@ -100,7 +101,7 @@ MyError xreadSpriteInfo(Sprite::AreaValue areaValue, Sprite::Area const* area, S
 //
 // Calls SWI OS_SpriteOp (0x2E) with R0 = 0x3E
 
-MyError xreadSaveAreaSize(Sprite::AreaValue areaValue, Sprite::Area const* area,
+MyError readSaveAreaSize(Sprite::AreaValue areaValue, Sprite::Area const* area,
                          Sprite::Id id, int& saveAreaBytes);
 
 // Plots mask scaled
@@ -114,7 +115,7 @@ MyError xreadSaveAreaSize(Sprite::AreaValue areaValue, Sprite::Area const* area,
 //
 // Calls SWI OS_SpriteOp (0x2E) with R0 = 0x32
 
-MyError xplotMaskScaled(Sprite::AreaValue areaValue, Sprite::Area const* area, Sprite::Id id, int x, int y, OS::Factors const* factors);
+MyError plotMaskScaled(Sprite::AreaValue areaValue, Sprite::Area const* area, Sprite::Id id, int x, int y, OS::Factors const* factors);
 
 // Puts sprite scaled
 //
@@ -129,7 +130,7 @@ MyError xplotMaskScaled(Sprite::AreaValue areaValue, Sprite::Area const* area, S
 //
 // Calls SWI OS_SpriteOp (0x2E) with R0 = 0x34
 
-MyError xputSpriteScaled(Sprite::AreaValue areaValue, Sprite::Area const* area, Sprite::Id id, int x, int y, OS::GCOLAction action, OS::Factors const* factors, const ColourTrans::Block* colTrans);
+MyError putSpriteScaled(Sprite::AreaValue areaValue, Sprite::Area const* area, Sprite::Id id, int x, int y, OS::GCOLAction action, OS::Factors const* factors, const ColourTrans::Block* colTrans);
 
 // Switches output to sprite
 //
@@ -145,7 +146,7 @@ MyError xputSpriteScaled(Sprite::AreaValue areaValue, Sprite::Area const* area, 
 //
 // Calls SWI OS_SpriteOp (0x2E) with R0 = 0x3C
 
-MyError xswitchOutputToSprite(Sprite::AreaValue areaValue, Sprite::Area const* area, Sprite::Id id, Sprite::VDUSaveArea* saveArea, int& context0, int& context1, int& context2, int& context3);
+MyError switchOutputToSprite(Sprite::AreaValue areaValue, Sprite::Area const* area, Sprite::Id id, Sprite::VDUSaveArea* saveArea, int& context0, int& context1, int& context2, int& context3);
 
 // Switches output to mask
 //
@@ -161,7 +162,7 @@ MyError xswitchOutputToSprite(Sprite::AreaValue areaValue, Sprite::Area const* a
 //
 // Calls SWI OS_SpriteOp (0x2E) with R0 = 0x3D
 
-MyError xswitchOutputToMask(Sprite::AreaValue areaValue, Sprite::Area const* area, Sprite::Id id, Sprite::VDUSaveArea* saveArea, int& context0, int& context1, int& context2, int& context3);
+MyError switchOutputToMask(Sprite::AreaValue areaValue, Sprite::Area const* area, Sprite::Id id, Sprite::VDUSaveArea* saveArea, int& context0, int& context1, int& context2, int& context3);
 
 // Removes left-hand wastage from sprite
 //
@@ -171,7 +172,7 @@ MyError xswitchOutputToMask(Sprite::AreaValue areaValue, Sprite::Area const* are
 //
 // Calls SWI OS_SpriteOp (0x2E) with R0 = 0x36
 
-MyError xremoveLeftHandWastage(Sprite::AreaValue areaValue,
+MyError removeLeftHandWastage(Sprite::AreaValue areaValue,
                               Sprite::Area const* area,
                               Sprite::Id id);
 

@@ -265,28 +265,19 @@ MyError Document::createNewPage()
     return nullptr;
 }
 
-MyError Document::registerImage(const uint8_t* jpeg,
-                                         uint32_t length,
-                                         uint32_t width,
-                                         uint32_t height,
-                                         ImageColourSpace colourSpace,
-                                         PDriverWS& pdfWS,
-                                         ImageRecord*& imageRecord)
+ImageRecord* Document::registerImage(const uint8_t* jpeg, uint32_t length,
+                                     const JPEG::Info& info)
 {
-    imageRecord = new ImageRecord(newObject(),
-                                  width,
-                                  height,
-                                  colourSpace,
-                                  jpeg,
-                                  length);
-    if (imageRecord == nullptr || !imageRecord->init()) {
+    ImageRecord* imageRecord;
+
+    imageRecord = new ImageRecord(newObject(), jpeg, length, info);
+    if (!imageRecord || !imageRecord->init()) {
         delete imageRecord;
-        imageRecord = nullptr;
-        return pdfHeapFail(pdfWS);
+        return nullptr;
     }
 
     m_resources.addImage(imageRecord);
-    return nullptr;
+    return imageRecord;
 }
 
 MyError Document::registerFont(const char* fontName,

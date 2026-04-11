@@ -1,3 +1,5 @@
+#include "kernel.h"
+
 #include "FileSwitch.h"
 
 #include "swis.h"

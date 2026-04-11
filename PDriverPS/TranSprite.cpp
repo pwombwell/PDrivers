@@ -391,13 +391,13 @@ transsprite_cleanup:
 }
 
 MyError sprite_plotmasktransformed(uint32_t reason,
-                                            const Sprite::Selector& sprite,
-                                           uint32_t flags,
-                                           const int32_t *source_rect,
-                                           uint32_t gcolAction,
-                                           const int32_t *matrix_or_coords,
-                                           const ColourTrans::Block* trans_table,
-                                           CoreWS& ws)
+                                   const Sprite::Selector& sprite,
+                                   uint32_t flags,
+                                   const int32_t *source_rect,
+                                   uint32_t gcolAction,
+                                   const int32_t *matrix_or_coords,
+                                   const ColourTrans::Block* trans_table,
+                                   CoreWS& ws)
 {
     return transsprite_plot(reason, sprite, flags,
                             (const IntRect *)source_rect, gcolAction, matrix_or_coords,
@@ -405,13 +405,13 @@ MyError sprite_plotmasktransformed(uint32_t reason,
 }
 
 MyError sprite_plotspritetransformed(uint32_t reason,
-                                              const Sprite::Selector& sprite,
-                                             uint32_t flags,
-                                             const int32_t *source_rect,
-                                             uint32_t gcolAction,
-                                             const int32_t *matrix_or_coords,
-                                             const ColourTrans::Block* trans_table,
-                                             CoreWS& ws)
+                                     const Sprite::Selector& sprite,
+                                     uint32_t flags,
+                                     const int32_t *source_rect,
+                                     uint32_t gcolAction,
+                                     const int32_t *matrix_or_coords,
+                                     const ColourTrans::Block* trans_table,
+                                     CoreWS& ws)
 {
     return transsprite_plot(reason, sprite, flags,
                             (const IntRect *)source_rect, gcolAction, matrix_or_coords,

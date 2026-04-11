@@ -11,19 +11,16 @@ ObjectRecord::ObjectRecord(ObjectId objectId) :
 }
 
 ImageRecord::ImageRecord(ObjectId objectId,
-                         uint32_t width,
-                         uint32_t height,
-                         ImageColourSpace colourSpace,
-                         const uint8_t* jpeg,
-                         uint32_t length) :
-    ObjectRecord(objectId),
-    m_next(nullptr),
-    m_width(width),
-    m_height(height),
-    m_length(length),
-    m_colourSpace(colourSpace),
-    m_initialJpeg(jpeg),
-    m_data(nullptr)
+                         const uint8_t* jpeg, uint32_t length,
+                         const JPEG::Info& info)
+    : ObjectRecord(objectId)
+    , m_info(info)
+    , m_colourSpace(info.monochrome() ? PDF::ImageColourSpace_Gray :
+                                        PDF::ImageColourSpace_Rgb)
+    , m_initialJpeg(jpeg)
+    , m_data(nullptr)
+    , m_length(length)
+    , m_next(nullptr)
 {
 }
 

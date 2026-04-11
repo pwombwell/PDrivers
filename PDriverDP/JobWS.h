@@ -83,7 +83,7 @@ public:
     uint8_t* configBytes() { return &m_dumpDepth; }
 
     uint32_t& pdumperWord() { return m_pdumperWord; }
-    uint32_t pdumperPointer() const { return m_pdumperPointer; }
+    PDumper* pdumperPointer() const { return m_pdumperPointer; }
     uint32_t pdumperNumber() const { return m_pdumperNumber; }
     uint32_t leftMargin() const { return m_leftMargin; }
     void setLeftMargin(uint32_t value) { m_leftMargin = value; }
@@ -103,7 +103,7 @@ private:
 
     uint8_t  m_strings[DpJobStringBytes];
     uint32_t m_configureWord;
-    uint32_t m_pdumperPointer;
+    PDumper* m_pdumperPointer;
     uint32_t m_pdumperNumber;
 
     uint32_t m_leftMargin;

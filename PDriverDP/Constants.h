@@ -13,21 +13,21 @@
 #define bufferpix_mask ((1u << bufferpix_l2size) - 1u)
 
 /* PDumper record layout (mirrors PDriverDP/Constants.s). */
-class PDumperRecord {
+class PDumper {
 public:
-    PDumperRecord* next() const { return m_next; }
+    PDumper* next() const { return m_next; }
 
-    uint32_t number;
-    uint32_t version;
-    void *workspace;
-    void *branch_table;
-    uint32_t branches;
-    uint32_t striptypemask;
+    uint32_t    number;
+    uint32_t    version;
+    void*       workspace;
+    void*       branch_table;
+    uint32_t    branches;
+    uint32_t    striptypemask;
 
 public: // FIXME: Norcroft bug - can't friend namespaces
-    PDumperRecord* m_next;
+    PDumper* m_next;
 };
 
-typedef riscos::Utils::List<PDumperRecord> PDumperRecordList;
+typedef riscos::Utils::List<PDumper> PDumperList;
 
 #endif

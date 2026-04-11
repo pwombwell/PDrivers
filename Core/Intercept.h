@@ -130,14 +130,14 @@ public:
     static VectorReturn claim() { VectorReturn v; v.m_ret = 0; return v; }
     static VectorReturn pass() { VectorReturn v; v.m_ret = 1; return v; }
 
-    bool isClaim() const { return m_ret == 0; }
     bool isError() const { return m_ret > 1; }
+    bool isClaim() const { return m_ret == 0; }
 
     int toCMHG() const { return (int)m_ret; }
     MyError toError() const { return MyError((const OS::ErrorBlock<1>&)m_ret); }
 
 private:
-    VectorReturn();
+    VectorReturn() {}
 
     uint32_t m_ret;
 };
