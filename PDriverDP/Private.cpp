@@ -99,7 +99,7 @@ MyError CallPDumper(CoreWS& ws,
         return err;
     }
 
-    PDumper *pdumper = dp_ws->printer_pdumper_pointer;
+    PDumper* pdumper = dp_ws->printer_pdumper_pointer;
 
 #if Libra1
     if (call) {
@@ -112,7 +112,7 @@ MyError CallPDumper(CoreWS& ws,
         }
         uint32_t mask = 1u << strip_type;
         if ((pdumper->striptypemask & mask) == 0u) {
-            return XPDumper_LookupError(MyError(ErrorBlock_PDumperBadStrip), "PDriverDP");
+            return PDumper::lookupError(ErrorBlock_PDumperBadStrip, "PDriverDP");
         }
     }
 #endif
@@ -170,7 +170,7 @@ MyError CallPDumperForJob(JobWS *job_ws,
         }
         uint32_t mask = 1u << strip_type;
         if ((pdumper->striptypemask & mask) == 0u) {
-            return XPDumper_LookupError(MyError(ErrorBlock_PDumperBadStrip), "PDriverDP");
+            return PDumper::lookupError(ErrorBlock_PDumperBadStrip, "PDriverDP");
         }
     }
 #endif

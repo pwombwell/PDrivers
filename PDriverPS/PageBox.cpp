@@ -7,7 +7,6 @@
 #include "JobWS.h"
 #include "PDriverPS.h"
 #include "Private.h"
-#include "VDU5.h"
 
 #include "Core/Job.h"
 #include "Core/OS.h"
@@ -407,7 +406,7 @@ MyError pagebox_nextbox(uint32_t& copies,
     core_job_ws->usersbox.width = rect->rectbox.width;
     core_job_ws->usersbox.height = rect->rectbox.height;
 
-    if ((err = output_coordpair(rect->rectbox.width.raw(), rect->rectbox.height.raw(), psWS)) != nullptr)
+    if ((err = output_coordpair(rect->rectbox, psWS)) != nullptr)
         return err;
     if ((err = output_immstring("MC\n", psWS)) != nullptr)
         return err;
@@ -495,9 +494,9 @@ MyError pagebox_setnewbox(const Geometry::Rect<OS::Unit>& box, CoreWS& ws)
         return err;
     document.setClipped(true);
 
-    if ((err = output_coordpair(box.x0.raw(), box.y0.raw(), psWS)) != nullptr)
+    if ((err = output_coordpair(box.bottomLeft(), psWS)) != nullptr)
         return err;
-    if ((err = output_coordpair(box.x1.raw(), box.y1.raw(), psWS)) != nullptr)
+    if ((err = output_coordpair(box.topRight(), psWS)) != nullptr)
         return err;
     return output_immstring("Cp\n", psWS);
 }

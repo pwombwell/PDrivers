@@ -9,7 +9,6 @@
 #include "RLibX/JPEG.h"
 #include "RLibX/MakePSFont.h"
 #include "RLib/OS.h"
-#include "RLibX/PDumper.h"
 #include "RLibX/PDriver.h"
 #include "RLibX/Sprite.h"
 
@@ -138,7 +137,5 @@ MyError XOS_Word(uint32_t reason, void *block);
 MyError XDraw_ProcessPath(const void *path, uint32_t flags,
                                   const Draw::Matrix *matrix, uint32_t flatness,
                                   uint32_t reason_or_buffer, uint32_t *size_out);
-MyError XPDumper_LookupError(const MyError err_block,
-                                     const char *param0);
 
 #endif

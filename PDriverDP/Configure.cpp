@@ -38,7 +38,7 @@ MyError configure_init(CoreWS& ws)
 {
     PDriverWS *dp_ws = (PDriverWS *)&ws;
 
-    dp_ws->printer_pdumper_pointer = 0;
+    dp_ws->printer_pdumper_pointer = nullptr;
     dp_ws->printer_stringblocksize = 0;
     dp_ws->pdumper_list.init();
     dp_ws->pending_info_flag = 0;
@@ -242,7 +242,7 @@ MyError configure_setdriver(const CoreSetDriverArgs *args,
 
     if (pdumper) {
         dp_ws->printer_pdumper_number = pdumper_number;
-        dp_ws->printer_pdumper_pointer = (uint32_t)(uintptr_t)pdumper;
+        dp_ws->printer_pdumper_pointer = pdumper;
 
         PDumperCall call = {0};
         call.r1 = pdumper_number;
@@ -257,7 +257,7 @@ MyError configure_setdriver(const CoreSetDriverArgs *args,
     }
 
     dp_ws->printer_pdumper_number = pdumper_number;
-    dp_ws->printer_pdumper_pointer = 0;
+    dp_ws->printer_pdumper_pointer = nullptr;
     dp_ws->pending_info_flag = (uint32_t)-1;
 
     if (command) {

@@ -1,6 +1,7 @@
 #include "PDriver.h"
 #include "Colour.h"
 
+#include "ColTrans.h"
 #include "Constants.h"
 #include "Job.h"
 #include "OS.h"
@@ -48,13 +49,13 @@ uint32_t gcol_lookup(uint32_t gcol_tint, const CoreJobWS& jobWS)
         pixval = r0;
     }
 
-    return intcolour_readpalette(pixval, 16);
+    return InterceptColTrans::readPalette(pixval, 16);
 }
 
 // Lookup the RGB value for a pixel value in bits 0-7.
 uint32_t pixval_lookup(uint32_t pixval, const CoreJobWS& jobWS)
 {
-    return intcolour_readpalette(pixval, 16);
+    return InterceptColTrans::readPalette(pixval, 16);
 }
 
 static int gcol_lookupcommon(int32_t mode,

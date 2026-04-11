@@ -32,6 +32,9 @@ struct Rect {
     T width() const { return x1 - x0; }
     T height() const { return y1 - y0; }
 
+    Point<T> bottomLeft() const { return Point<T>(x0, y0); }
+    Point<T> topRight() const { return Point<T>(x1, y1); }
+
     void setEmpty() {
         x0 = y0 = Base::numericMax((T*)0);
         x1 = y1 = Base::numericLowest((T*)0);

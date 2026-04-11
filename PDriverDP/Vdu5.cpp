@@ -10,10 +10,7 @@
 
 static const uint8_t set_text_width_string[] = {4, 23, 17, 7, 6};
 
-MyError vdu5_char(uint8_t ch,
-                           int32_t x,
-                           int32_t y,
-                           CoreWS& ws)
+MyError vdu5_char(uint8_t ch, Point<OS::Unit>p, CoreWS& ws)
 {
     CoreJobWS *core_job_ws = ws.currentws;
     if (core_job_ws->disabled & Disabled_NullClip) {
@@ -47,11 +44,11 @@ MyError vdu5_char(uint8_t ch,
         return err;
     }
 
-    int32_t x_scaled = XScale(job_ws, x << 8);
+    int32_t x_scaled = XScale(job_ws, Draw::fromOSUnit(p.x).raw());
     x_scaled -= (int32_t)job_ws->output().currentXOffset();
     int32_t x_pos = x_scaled >> 8;
 
-    int32_t y_scaled = YScale(job_ws, y << 8);
+    int32_t y_scaled = YScale(job_ws, Draw::fromOSUnit(p.y).raw());
     y_scaled -= (int32_t)job_ws->output().currentYOffset();
     int32_t y_pos = y_scaled >> 8;
     y_pos -= (1 << bufferpix_l2size);
@@ -73,18 +70,14 @@ MyError vdu5_char(uint8_t ch,
     return err;
 }
 
-MyError vdu5_delete(int32_t x,
-                             int32_t y,
-                             CoreWS& ws)
+MyError vdu5_delete(Point<OS::Unit> p, CoreWS& ws)
 {
-    MyError err = vdu5_char((uint8_t)' ', x, y, ws);
-    if (err) {
+    MyError err = vdu5_char((uint8_t)' ', p, ws);
+    if (err)
         return err;
-    }
 
     AutoPassthrough autoPT(ws.m_interceptor, Passthrough_Sprite);
-    err = vdu_char(ws, 127);
-    return err;
+    return vdu_char(ws, 127);
 }
 
 MyError vdu5_flush(CoreWS& ws)

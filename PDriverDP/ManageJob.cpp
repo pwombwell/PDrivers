@@ -150,7 +150,7 @@ MyError managejob_allocate(const CoreWS& ws,
 {
     PDriverWS *dpWS = (PDriverWS *)&ws;
 
-    if (dpWS->printer_pdumper_pointer == 0) {
+    if (dpWS->printer_pdumper_pointer == nullptr) {
         const char *cmd = (const char *)(uintptr_t)dpWS->pending_pdumper_command;
         if (cmd && cmd[0] != '\0') {
             MyError cliErr = XOS_CLI(cmd);
@@ -158,7 +158,7 @@ MyError managejob_allocate(const CoreWS& ws,
                 return cliErr;
             }
         }
-        if (dpWS->printer_pdumper_pointer == 0) {
+        if (dpWS->printer_pdumper_pointer == nullptr) {
             return const_cast<CoreWS&>(ws).messages.lookupSingle(ErrorBlock_PDumperUndeclared);
         }
     }

@@ -61,7 +61,7 @@ public:
 #endif
 
     /* Start position of current VDU 5 string. */
-    int32_t startofvdu5str[2];
+    Point<OS::Unit> startofvdu5str;
 
     /* VDU 5 chars defined table. */
     uint32_t vducharsdefined[7];

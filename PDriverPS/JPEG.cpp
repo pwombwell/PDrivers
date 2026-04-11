@@ -41,7 +41,7 @@ static MyError jpeg_translate_by(int32_t x,
     return output_immstring("T\n", psWS);
 }
 
-static MyError jpeg_scaling(const int32_t *scale,
+static MyError jpeg_scaling(const Sprite::ScaleFactor *scale,
                                     int32_t height,
                                     const CoreJobWS *core_job_ws,
                                     PDriverWS& psWS)
@@ -52,10 +52,10 @@ static MyError jpeg_scaling(const int32_t *scale,
     int32_t scale_y_den = 1;
 
     if (scale) {
-        scale_x = scale[0];
-        scale_y = scale[1];
-        scale_x_den = scale[2];
-        scale_y_den = scale[3];
+        scale_x = (int32_t)scale->multiplierX;
+        scale_y = (int32_t)scale->multiplierY;
+        scale_x_den = (int32_t)scale->divisorX;
+        scale_y_den = (int32_t)scale->divisorY;
     }
 
     scale_x <<= core_job_ws->screenVars.currxeig;
@@ -282,12 +282,12 @@ MyError jpeg_ctrans_handle(void* outTableDescriptor,
 }
 
 MyError jpeg_plotscaled(const uint8_t *jpeg,
-                                int32_t x,
-                                int32_t y,
-                                const int32_t *scale,
-                                uint32_t length,
-                                uint32_t flags,
-                                CoreWS& ws)
+                        uint32_t length,
+                        uint32_t flags,
+                        OS::Unit x,
+                        OS::Unit y,
+                        const Sprite::ScaleFactor *scale,
+                        CoreWS& ws)
 {
     CoreJobWS *core_job_ws = ws.currentws;
     JobWS& job = (JobWS&)*ws.currentws;
@@ -307,7 +307,7 @@ MyError jpeg_plotscaled(const uint8_t *jpeg,
 
     if ((err = output_gsave(job, psWS)) != nullptr)
         return err;
-    if ((err = jpeg_translate_by(x, y, psWS)) != nullptr)
+    if ((err = jpeg_translate_by(x.raw(), y.raw(), psWS)) != nullptr)
         return err;
 
     JPEG::Info info;

@@ -4,7 +4,6 @@
 #include "PDriverPDF.h"
 #include "Plot.h"
 #include "Private.h"
-#include "VDU5.h"
 
 #include "Core/Device.h"
 #include "Core/Job.h"
@@ -14,20 +13,16 @@
 
 /* Page control and box generation routines for the PDF printer driver. */
 
-static MyError pdf_rect(OS::Unit x,
-                        OS::Unit y,
-                        OS::Unit w,
-                        OS::Unit h,
-                        PDriverWS& psWS)
+static MyError pdf_rect(const Rect<OS::Unit>& rect, PDriverWS& psWS)
 {
     MyError err;
-    if ((err = output_numberspace(x.raw(), psWS)) != nullptr)
+    if ((err = output_numberspace(rect.x0, psWS)) != nullptr)
         return err;
-    if ((err = output_numberspace(y.raw(), psWS)) != nullptr)
+    if ((err = output_numberspace(rect.y0, psWS)) != nullptr)
         return err;
-    if ((err = output_numberspace(w.raw(), psWS)) != nullptr)
+    if ((err = output_numberspace(rect.width(), psWS)) != nullptr)
         return err;
-    if ((err = output_numberspace(h.raw(), psWS)) != nullptr)
+    if ((err = output_numberspace(rect.height(), psWS)) != nullptr)
         return err;
 
     return output_immstring("re\n", psWS);
@@ -166,12 +161,12 @@ MyError pagebox_setmaxbox(CoreWS& ws)
         return err;
     }
 
-    OS::Millipoint left = core_job_ws->pageSize.leftX;
-    OS::Millipoint bottom = core_job_ws->pageSize.bottomY;
-    OS::Millipoint width = core_job_ws->pageSize.rightX - core_job_ws->pageSize.leftX;
-    OS::Millipoint height = core_job_ws->pageSize.topY - core_job_ws->pageSize.bottomY;
+    Rect<OS::Millipoint> rect(core_job_ws->pageSize.leftX, core_job_ws->pageSize.bottomY,
+                              core_job_ws->pageSize.rightX, core_job_ws->pageSize.topY);
 
-    if ((err = pdf_rect(left.toOSUnit(), bottom.toOSUnit(), width.toOSUnit(), height.toOSUnit(), psWS)) != nullptr)
+    Rect<OS::Unit> rectOS(rect.x0.toOSUnit(), rect.y0.toOSUnit(),
+                          rect.x1.toOSUnit(), rect.y1.toOSUnit());
+    if ((err = pdf_rect(rectOS, psWS)) != nullptr)
         return err;
     if ((err = output_immstring("W\nn\n", psWS)) != nullptr)
         return err;
@@ -189,15 +184,19 @@ MyError pagebox_setmaxbox(CoreWS& ws)
         return err;
 
     Point<OS::Millipoint>& trans(core_job_ws->usersbottomleft);
-    if ((err = output_numberspace(trans.x.toOSUnit().raw(), psWS)) != nullptr)
+    if ((err = output_numberspace(trans.x.toOSUnit(), psWS)) != nullptr)
         return err;
-    if ((err = output_numberspace(trans.y.toOSUnit().raw(), psWS)) != nullptr)
+    if ((err = output_numberspace(trans.y.toOSUnit(), psWS)) != nullptr)
         return err;
     if ((err = output_immstring("cm\n", psWS)) != nullptr)
         return err;
 
-    Size<OS::Unit> boxSize = core_job_ws->usersbox;
-    if ((err = pdf_rect(0, 0, boxSize.width, boxSize.height, psWS)) != nullptr)
+    // Norcroft doesn't like the temporary in this one liner.
+    // Rect<OS::Unit> box(Point<OS::Unit>(0, 0), core_job_ws->usersbox);
+
+    Point<OS::Unit> zero(0, 0);
+    Rect<OS::Unit> box(zero, core_job_ws->usersbox);
+    if ((err = pdf_rect(box, psWS)) != nullptr)
         return err;
     if ((err = output_immstring("W\nn\n", psWS)) != nullptr)
         return err;
@@ -245,7 +244,7 @@ MyError pagebox_setnewbox(const Rect<OS::Unit>& box, CoreWS& ws)
         return err;
     ps_job_ws->jobclipped = true;
 
-    if ((err = pdf_rect(box.x0, box.y0, box.width(), box.height(), psWS)) != nullptr)
+    if ((err = pdf_rect(box, psWS)) != nullptr)
         return err;
     return output_immstring("W\nn\n", psWS);
 }

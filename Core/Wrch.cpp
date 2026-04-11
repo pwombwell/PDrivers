@@ -3,8 +3,6 @@
 
 #include <string.h>
 
-#include "Common/DeviceTyped.h"
-
 #include "Colour.h"
 #include "Constants.h"
 #include "Device.h"

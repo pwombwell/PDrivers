@@ -10,24 +10,6 @@ namespace riscos {
 namespace Geometry {
 
 template<typename T>
-template<typename U>
-inline Point<T>& Point<T>::operator+=(const Offset<U>& rhs)
-{
-    x += rhs.dx;
-    y += rhs.dy;
-    return *this;
-}
-
-template<typename T>
-template<typename U>
-inline Point<T>& Point<T>::operator-=(const Offset<U>& rhs)
-{
-    x -= rhs.dx;
-    y -= rhs.dy;
-    return *this;
-}
-
-template<typename T>
 inline Point<T> operator+(const Point<T>& point, const Offset<T>& offset)
 {
     return Point<T>(point.x + offset.dx, point.y + offset.dy);

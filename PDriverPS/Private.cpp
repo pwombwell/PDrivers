@@ -392,13 +392,45 @@ MyError output_numberspace(int32_t value, PDriverWS& ws)
     return output_expansionbuffer(ws, len);
 }
 
+MyError output_numberspace(OS::Unit value, PDriverWS& ws)
+{
+    output_numberspace(value.raw(), ws);
+}
+
 MyError output_coordpair(int32_t x, int32_t y, PDriverWS& ws)
 {
     MyError err = output_numberspace(x, ws);
-    if (err) {
+    if (err)
         return err;
-    }
+
     return output_numberspace(y, ws);
+}
+
+MyError output_coordpair(Point<OS::Unit> value, PDriverWS& ws)
+{
+    MyError err = output_numberspace(value.x, ws);
+    if (err)
+        return err;
+
+    return output_numberspace(value.y, ws);
+}
+
+MyError output_coordpair(Offset<OS::Unit> value, PDriverWS& ws)
+{
+    MyError err = output_numberspace(value.dx, ws);
+    if (err)
+        return err;
+
+    return output_numberspace(value.dy, ws);
+}
+
+MyError output_coordpair(Size<OS::Unit> value, PDriverWS& ws)
+{
+    MyError err = output_numberspace(value.width, ws);
+    if (err)
+        return err;
+
+    return output_numberspace(value.height, ws);
 }
 
 MyError output_rgbvalue(uint32_t bbGGRR00, PDriverWS& ws)

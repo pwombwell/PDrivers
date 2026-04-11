@@ -1056,19 +1056,18 @@ MyError plot_rectangle(int32_t x2, int32_t y2,
     (void)x0;
     (void)y0;
     PDriverWS& psWS = *(PDriverWS *)&ws;
-    MyError err = plot_setup2points(x2, y2, x1, y1, ws);
-    if (err) {
+    MyError err;
+    if ((err = plot_setup2points(x2, y2, x1, y1, ws)) != nullptr)
         return err;
-    }
+
     int32_t left = (x2 < x1) ? x2 : x1;
     int32_t bottom = (y2 < y1) ? y2 : y1;
     int32_t width = (x2 < x1) ? (x1 - x2) : (x2 - x1);
     int32_t height = (y2 < y1) ? (y1 - y2) : (y2 - y1);
 
-    err = pdf_rect(left, bottom, width, height, psWS);
-    if (err) {
+    if ((err = pdf_rect(left, bottom, width, height, psWS)) != nullptr)
         return err;
-    }
+
     return pdf_stroke(psWS);
 }
 
@@ -1078,36 +1077,27 @@ MyError plot_parallelogram(int32_t x2, int32_t y2,
                                    CoreWS& ws)
 {
     PDriverWS& psWS = *(PDriverWS *)&ws;
-    MyError err = plot_setup3points(x2, y2, x1, y1, x0, y0,
-                                            ws);
-    if (err) {
+    MyError err;
+    
+    if ((err = plot_setup3points(x2, y2, x1, y1, x0, y0, ws)) != nullptr)
         return err;
-    }
+
     int32_t dx = x2 - x0;
     int32_t dy = y2 - y0;
     int32_t x3 = x1 + dx;
     int32_t y3 = y1 + dy;
 
-    err = pdf_moveto(x0, y0, psWS);
-    if (err) {
+    if ((err = pdf_moveto(x0, y0, psWS)) != nullptr)
         return err;
-    }
-    err = pdf_lineto(x1, y1, psWS);
-    if (err) {
+    if ((err = pdf_lineto(x1, y1, psWS)) != nullptr)
         return err;
-    }
-    err = pdf_lineto(x3, y3, psWS);
-    if (err) {
+    if ((err = pdf_lineto(x3, y3, psWS)) != nullptr)
         return err;
-    }
-    err = pdf_lineto(x2, y2, psWS);
-    if (err) {
+    if ((err = pdf_lineto(x2, y2, psWS)) != nullptr)
         return err;
-    }
-    err = pdf_closepath(psWS);
-    if (err) {
+    if ((err = pdf_closepath(psWS)) != nullptr)
         return err;
-    }
+
     return pdf_stroke(psWS);
 }
 

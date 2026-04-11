@@ -5,6 +5,7 @@
 
 #include "RLib/OS.h"
 #include "RLib/OS/Mode.h"
+#include "RLibX/Utils/EnumBitmaskOps.h"
 
 namespace riscos {
 class MyError;
@@ -43,6 +44,7 @@ struct Unit {
     Unit operator+(const Unit& rhs) const { return Unit(value + rhs.value); }
     Unit operator-(const Unit& rhs) const { return Unit(value - rhs.value); }
     Unit operator*(uint32_t rhs) const { return Unit(value * rhs); }
+    Unit operator/(uint32_t rhs) const { return Unit(value / rhs); }
 
     Unit operator-() const { return Unit(-value); }
 

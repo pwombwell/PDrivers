@@ -5,6 +5,7 @@
 
 #include "Core/Workspace.h"
 #include "PDriverDP/Constants.h"
+#include "PDriverDP/PDumper.h"
 
 /* PDriverDP.GlobalWS -> C */
 

@@ -64,7 +64,7 @@ static MyError miscop_addpdumper(CoreWS& ws,
     dp_ws->pdumper_list.addHead(pdumper);
 
     if (dp_ws->printer_pdumper_number == pdumper_number) {
-        dp_ws->printer_pdumper_pointer = (uint32_t)(uintptr_t)pdumper;
+        dp_ws->printer_pdumper_pointer = pdumper;
 
         if (dp_ws->pending_info_flag != 0) {
             CoreSetDriverArgs sd = {
@@ -118,7 +118,7 @@ static MyError miscop_removepdumper(CoreWS& ws,
 
     if (dp_ws->printer_pdumper_number == pdumper_number) {
         dp_ws->printer_pdumper_number = (uint32_t)-1;
-        dp_ws->printer_pdumper_pointer = 0;
+        dp_ws->printer_pdumper_pointer = nullptr;
         dp_ws->pending_pdumper_command[0] = 0;
     }
 

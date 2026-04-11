@@ -370,13 +370,13 @@ MyError draw_thinstroke(const uint8_t *path,
 /*
  * sprite_put/sprite_mask contract:
  * - reason selects selector interpretation (system/user area, name/pointer).
- * - x,y are OS units relative to lower-left of current rectangle.
- * - gcol_action uses SpriteOp semantics; core passes only relevant bits:
+ * - point is in OS units relative to lower-left of current rectangle.
+ * - gcolAction uses SpriteOp semantics; core passes only relevant bits:
  *   bit 3 = use mask, bit 4 = prefer sprite palette over translation table.
  * - scale points to x-mag,y-mag,x-div,y-div or nullptr for no scaling.
  * - table points to translation table or nullptr for none.
  *
- * Backend should preserspve tiling behaviour of adjacent sprites as described
+ * Backend should preserve tiling behaviour of adjacent sprites as described
  * in Core/Device.s.
  */
 MyError sprite_put(uint32_t reason,
@@ -396,9 +396,8 @@ MyError sprite_mask(uint32_t reason,
 
 /*
  * Transformed sprite contract:
- * - flags bit 0 set: matrix_or_coords points to destination coordinates;
- *   clear: matrix_or_coords points to Draw-style matrix.
- * - flags bit 1 set: source_rect points to {lowx,lowy,highx,highy}
+ * - the overload selects Draw-style matrix or destination coordinates.
+ * - flags bit 1 set: sourceRect points to {lowx,lowy,highx,highy}
  *   (low inclusive, high exclusive).
  * - table points to translation table or nullptr for none.
  *
@@ -448,17 +447,12 @@ MyError sprite_plotmasktransformed(uint32_t reason,
  * x,y are the top-left character position in OS units, relative to lower-left
  * of user's box. (y is one screen-pixel row above the graphics cursor.)
  */
-MyError vdu5_char(uint8_t ch,
-                          int32_t x,
-                          int32_t y,
-                          CoreWS& ws);
+MyError vdu5_char(uint8_t ch, Point<OS::Unit> p, CoreWS& ws);
 
 /*
  * Handle VDU 5 DELETE (solid block in background colour at x,y).
  */
-MyError vdu5_delete(int32_t x,
-                            int32_t y,
-                            CoreWS& ws);
+MyError vdu5_delete(Point<OS::Unit> p, CoreWS& ws);
 
 /*
  * Flush buffered VDU 5 output.
@@ -575,8 +569,7 @@ MyError jpeg_plotscaled(const uint8_t* jpeg, uint32_t len,
 /*
  * Handle intercepted JPEG_PlotTransformed calls.
  *
- * flags bit 0 set => matrix_or_coords points to destination coords,
- * otherwise it points to a transform matrix.
+ * The overload selects Draw-style matrix or destination coordinates.
  */
 MyError jpeg_plottransformed(const uint8_t *jpeg, uint32_t length,
                              const Draw::Matrix& matrix, CoreWS& ws);

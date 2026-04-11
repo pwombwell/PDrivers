@@ -6,7 +6,6 @@
 class CoreJobWS;
 
 /* Colour handling routines. */
-extern uint32_t intcolour_readpalette(uint32_t pixval, uint32_t entries);
 
 /* Lookup the RGB value for a GCOL+tint combination. */
 uint32_t gcol_lookup(uint32_t gcol_tint, const CoreJobWS& jobWS);

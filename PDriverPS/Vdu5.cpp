@@ -1,5 +1,4 @@
 #include "Core/PDriver.h"
-#include "VDU5.h"
 
 #include "Colour.h"
 #include "GlobalWS.h"
@@ -66,33 +65,29 @@ static MyError vdu5_define(uint8_t ch,
     return nullptr;
 }
 
-static MyError vdu5_emptybuffer(uint32_t count,
-                                        CoreWS& ws)
+static MyError vdu5_emptybuffer(uint32_t count, CoreWS& ws)
 {
-    if (count == 0) {
+    if (count == 0)
         return nullptr;
-    }
+
+    MyError err;
 
     CoreJobWS *core_job_ws = ws.currentws;
     JobWS *ps_job_ws = (JobWS *)ws.currentws;
     PDriverWS& psWS = (PDriverWS&)ws;
-    int32_t size_x = core_job_ws->vdu5().charSize().width.raw();
-    int32_t size_y = core_job_ws->vdu5().charSize().height.raw();
-    MyError err = nullptr;
-    if (size_x == 0 || size_y == 0) {
+
+    const Size<OS::Unit>& size(core_job_ws->vdu5().charSize());
+
+    if (size.width == 0 || size.height == 0) {
         core_job_ws->wrch().setTextBufferPos(0);
         return nullptr;
     }
 
 #if PSCoordSpeedUps
-    err = ensure_OScoords(*ps_job_ws, psWS);
-    if (err) {
+    if ((err = ensure_OScoords(*ps_job_ws, psWS)) != nullptr)
         return err;
-    }
-    err = colour_ensure(ws);
-    if (err) {
+    if ((err = colour_ensure(ws)) != nullptr)
         return err;
-    }
 #endif
 
     uint8_t *buf = (uint8_t *)core_job_ws->textbuffer;
@@ -102,55 +97,36 @@ static MyError vdu5_emptybuffer(uint32_t count,
         uint8_t ch = buf[i];
         uint32_t index = ch >> 3;
         uint8_t mask = (uint8_t)(1u << (ch & 7u));
-        if ((base[index] & mask) != 0) {
+        if ((base[index] & mask) != 0)
             continue;
-        }
-        MyError define_err = vdu5_define(ch, *ps_job_ws, psWS);
-        if (define_err) {
-            return define_err;
-        }
+
+        if ((err = vdu5_define(ch, *ps_job_ws, psWS)) != nullptr)
+            return err;
     }
 
-    err = output_PSstring(buf, count, psWS);
-    if (err) {
+    if ((err = output_PSstring(buf, count, psWS)) != nullptr)
         return err;
-    }
 
-    err = output_coordpair(ps_job_ws->startofvdu5str[0],
-                           ps_job_ws->startofvdu5str[1], psWS);
-    if (err) {
+    if ((err = output_coordpair(ps_job_ws->startofvdu5str, psWS)) != nullptr)
         return err;
-    }
-    err = output_coordpair(size_x, size_y, psWS);
-    if (err) {
+    if ((err = output_coordpair(size, psWS)) != nullptr)
         return err;
-    }
-    err = output_coordpair(core_job_ws->vdu5().autoAdvance().dx.raw(),
-                           core_job_ws->vdu5().autoAdvance().dy.raw(), psWS);
-    if (err) {
+    if ((err = output_coordpair(core_job_ws->vdu5().autoAdvance(), psWS)) != nullptr)
         return err;
-    }
-    err = output_immstring("V\n", psWS);
-    if (err) {
+    if ((err = output_immstring("V\n", psWS)) != nullptr)
         return err;
-    }
 
     core_job_ws->wrch().setTextBufferPos(0);
     return nullptr;
 }
 
-MyError vdu5_char(uint8_t ch,
-                          int32_t x,
-                          int32_t y,
-                          CoreWS& ws)
+MyError vdu5_char(uint8_t ch, Point<OS::Unit> p, CoreWS& ws)
 {
     CoreJobWS *core_job_ws = ws.currentws;
     JobWS *ps_job_ws = (JobWS *)ws.currentws;
     uint32_t pos = core_job_ws->wrch().textBufferPos();
-    if (pos == 0) {
-        ps_job_ws->startofvdu5str[0] = x;
-        ps_job_ws->startofvdu5str[1] = y;
-    }
+    if (pos == 0)
+        ps_job_ws->startofvdu5str = p;
 
     uint8_t *buf = (uint8_t *)core_job_ws->textbuffer;
     buf[pos] = ch;
@@ -163,9 +139,7 @@ MyError vdu5_char(uint8_t ch,
     return nullptr;
 }
 
-MyError vdu5_delete(int32_t x,
-                            int32_t y,
-                            CoreWS& ws)
+MyError vdu5_delete(Point<OS::Unit> p, CoreWS& ws)
 {
     CoreJobWS *core_job_ws = ws.currentws;
     JobWS *ps_job_ws = (JobWS *)ws.currentws;
@@ -186,12 +160,11 @@ MyError vdu5_delete(int32_t x,
     if (err) {
         return err;
     }
-    err = output_coordpair(x, y, psWS);
+    err = output_coordpair(p, psWS);
     if (err) {
         return err;
     }
-    err = output_coordpair(core_job_ws->vdu5().charSize().width.raw(),
-                           core_job_ws->vdu5().charSize().height.raw(), psWS);
+    err = output_coordpair(core_job_ws->vdu5().charSize(), psWS);
     if (err) {
         return err;
     }

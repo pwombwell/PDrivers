@@ -16,6 +16,7 @@
 #endif
 
 class PDriverWS;
+class PDumper;
 
 class DpBufferSprite
 {
@@ -56,7 +57,6 @@ private:
 
 enum {
     DpJobStringBytes = 244,
-    DpJobPrintAreaWordCount = 4,
     DpJobFontCoordBlockBytes = (4 * 4) + (4 * 4),
     DpJobPathWords = (3 * 3 + 5 * 7 + 1 * 1),
     DpJobDashPatternWords = 64 + 2,
@@ -189,6 +189,9 @@ public:
     uint32_t sprBlockSize() const { return m_sprBlockSize; }
     bool bufferMarked() const { return m_bufferMarked; }
 
+    Rect<OS::Millipoint>& printArea() { return m_printArea; }
+    const Rect<OS::Millipoint>& printArea() const { return m_printArea; }
+
     void setRotationId(uint8_t value) { m_rotationId = value; }
     void setClipSize(uint32_t width, uint32_t height)
     {
@@ -211,8 +214,6 @@ public:
     void setSprHeadSize(uint32_t value) { m_sprHeadSize = value; }
     void setSprBlockSize(uint32_t value) { m_sprBlockSize = value; }
     void setBufferMarked(bool value) { m_bufferMarked = value; }
-    int32_t* printAreaWords() { return (int32_t *)(void *)m_printArea; }
-    const int32_t* printAreaWords() const { return (const int32_t *)(const void *)m_printArea; }
 
 private:
     uint8_t                 m_rotationId;
@@ -220,7 +221,7 @@ private:
     uint32_t                m_sprHeadSize;
     uint32_t                m_sprBlockSize;
 
-    uint32_t                m_printArea[DpJobPrintAreaWordCount];
+    Rect<OS::Millipoint>    m_printArea;
     uint32_t                m_lineLength;
 
     uint8_t                 m_halftoneX;

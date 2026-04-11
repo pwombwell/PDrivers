@@ -1,8 +1,6 @@
 #ifndef PDRIVERDP_CONSTANTS_H
 #define PDRIVERDP_CONSTANTS_H
 
-#include "RLibX/Utils/List.h"
-
 /* PDriverDP.Constants -> C */
 
 /* Offset from dump depth to the start of the string info block. */
@@ -11,23 +9,5 @@
 /* Pixels are represented at 2x OS units. */
 #define bufferpix_l2size 1u
 #define bufferpix_mask ((1u << bufferpix_l2size) - 1u)
-
-/* PDumper record layout (mirrors PDriverDP/Constants.s). */
-class PDumper {
-public:
-    PDumper* next() const { return m_next; }
-
-    uint32_t    number;
-    uint32_t    version;
-    void*       workspace;
-    void*       branch_table;
-    uint32_t    branches;
-    uint32_t    striptypemask;
-
-public: // FIXME: Norcroft bug - can't friend namespaces
-    PDumper* m_next;
-};
-
-typedef riscos::Utils::List<PDumper> PDumperList;
 
 #endif

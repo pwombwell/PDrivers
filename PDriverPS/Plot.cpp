@@ -20,7 +20,7 @@ static int32_t plot_y(const Point<OS::Unit>& point)
     return point.y.raw();
 }
 
-static MyError plot_setup2points(          int32_t x2, int32_t y2,
+static MyError plot_setup2points(int32_t x2, int32_t y2,
                                          int32_t x1, int32_t y1,
                                          CoreWS& ws)
 {
@@ -45,7 +45,7 @@ static MyError plot_setup2points(          int32_t x2, int32_t y2,
     return output_coordpair(x1, y1, psWS);
 }
 
-static MyError plot_setup3points(          int32_t x2, int32_t y2,
+static MyError plot_setup3points(int32_t x2, int32_t y2,
                                          int32_t x1, int32_t y1,
                                          int32_t x0, int32_t y0,
                                          CoreWS& ws)

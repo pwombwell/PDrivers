@@ -696,22 +696,9 @@ MyError XDraw_ProcessPath(const void *path, uint32_t flags,
                                  reason_or_buffer,
                                  r5,
                                  &r5);
-    if (!err && size_out != nullptr) {
-        *size_out = r5;
-    }
-    return err;
-}
 
-MyError XPDumper_LookupError(const MyError err_block,
-                                     const char *param0) {
-    uint32_t r0 = uint32_t(err_block);
-    MyError err = _swix(PDumper_LookupError,
-                                 _INR(0,1) | _OUT(0),
-                                 r0,
-                                 uint32_t(param0),
-                                 &r0);
-    if (err != nullptr) {
-        return err;
-    }
-    return (MyError )(uintptr_t)r0;
+    if (!err && size_out != nullptr)
+        *size_out = r5;
+
+    return err;
 }

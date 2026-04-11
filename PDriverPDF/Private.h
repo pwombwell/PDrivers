@@ -75,6 +75,9 @@ MyError output_number(int32_t value, PDriverWS& ws);
 /* Output an integer in decimal format, followed by a space. */
 MyError output_numberspace(int32_t value, PDriverWS& ws);
 
+/* Output an OS::Unit (int) in decimal format, followed by a space. */
+MyError output_numberspace(OS::Unit value, PDriverWS& ws);
+
 /* Output a fixed-point value as a decimal real (numerator/denominator). */
 MyError output_real(int32_t numerator,
                              int32_t denominator,
