@@ -84,8 +84,8 @@ MyError pagebox_setup(int32_t copies,
     ps_job_ws->jobclipped = false;
 
     return pdf_begin_page(0, 0,
-                          core_job_ws->pageSize.width.raw(),
-                          core_job_ws->pageSize.height.raw(),
+                          core_job_ws->pageSize.size.width.raw(),
+                          core_job_ws->pageSize.size.height.raw(),
                           *ps_job_ws, psWS);
 }
 
@@ -161,8 +161,7 @@ MyError pagebox_setmaxbox(CoreWS& ws)
         return err;
     }
 
-    Rect<OS::Millipoint> rect(core_job_ws->pageSize.leftX, core_job_ws->pageSize.bottomY,
-                              core_job_ws->pageSize.rightX, core_job_ws->pageSize.topY);
+    Rect<OS::Millipoint> rect(core_job_ws->pageSize.rect);
 
     Rect<OS::Unit> rectOS(rect.x0.toOSUnit(), rect.y0.toOSUnit(),
                           rect.x1.toOSUnit(), rect.y1.toOSUnit());

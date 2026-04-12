@@ -134,7 +134,8 @@ public:
     bool isClaim() const { return m_ret == 0; }
 
     int toCMHG() const { return (int)m_ret; }
-    MyError toError() const { return MyError((const OS::ErrorBlock<1>&)m_ret); }
+//    MyError toError() const { return MyError((const OS::ErrorBlock<1>&)m_ret); }
+    MyError toError() const { return MyError(*(const OS::ErrorBlock<1>*)m_ret); }
 
 private:
     VectorReturn() {}

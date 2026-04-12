@@ -66,12 +66,8 @@ struct PDriverInfo {
 
 // Represents the PDriver_PageSize registers.
 struct PDriverPageSize {
-    OS::Millipoint width;
-    OS::Millipoint height;
-    OS::Millipoint leftX;
-    OS::Millipoint bottomY;
-    OS::Millipoint rightX;
-    OS::Millipoint topY;
+    Size<OS::Millipoint> size;
+    Rect<OS::Millipoint> rect;
 };
 
 // Usually relative to the bottom left of the current rectangle.

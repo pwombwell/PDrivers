@@ -11,7 +11,7 @@
 #include "OS.h"
 #include "Workspace.h"
 
-#include "RLibX/Utils/ScopedAlloc.h"
+#include "RLibX/Utils/ScopedPtr.h"
 
 #include "swis.h"
 
@@ -202,7 +202,7 @@ VectorReturn InterceptColTrans::tableGenerate(OS::Regs& regs)
     AutoPassthrough autoPT(m_ws.m_interceptor, Passthrough_ColTrans);
 
     uint8_t* outTable = (uint8_t*)(uintptr_t)regs[4];  // Return buffer to be filled
-    ScopedAlloc<uint32_t> tempTable;        // No temporary store allocated yet
+    ScopedPtr<uint32_t> tempTable;        // No temporary store allocated yet
 
     // Return the size of the table of palette entries generated
     const ColourTrans::TableFlags flags =
@@ -218,7 +218,7 @@ VectorReturn InterceptColTrans::tableGenerate(OS::Regs& regs)
 
     // Attempt to claim a buffer big enough to put all the physical palette entries into
     if (!err)
-        err = tempTable.allocateBytes(size);
+        err = tempTable.allocate(size / sizeof(uint32_t));
 
     if (!err) {
         // Fill the buffer with the physical colours for converting to pixel values

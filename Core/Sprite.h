@@ -14,7 +14,7 @@ class InterceptSprite : public InterceptorBase
 {
 public:
     static VectorReturn intercept(OS::Regs& regs, CoreWS& ws);
-    static VectorReturn monitor(OS::Regs& regs, CoreWS& ws,
+    static VectorReturn monitor(OS::Regs regs, CoreWS& ws,
                                 vectortrap_f trap, void *trappw);
 
 private:

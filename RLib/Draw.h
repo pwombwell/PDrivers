@@ -15,10 +15,10 @@ enum DrawOp {
     DrawOp_ContinueAt       = 1, // [->pointer to continuation path]
     DrawOp_Move             = 2, // [x, y] Start path.
     DrawOp_MoveInternal     = 3, // [x, y] Move - don't start new path.
-    DrawOp_CloseSubPathMove = 4,
-    DrawOp_CloseSubPathLine = 5,
+    DrawOp_CloseWithGap     = 4,
+    DrawOp_CloseWithLine    = 5,
     DrawOp_Bezier           = 6, // [cx1, cy1, cx2, cy2, x, y]
-    DrawOp_MoveInternal2    = 7, // [x, y] Move - don't start new path.
+    DrawOp_Gap              = 7, // [x, y] Move - don't start new path.
     DrawOp_Line             = 8  // [x, y] Line.
 };
 
@@ -116,8 +116,16 @@ public:
     PathComponent() : m_v(0) { }
     PathComponent(DrawOp op) : m_v((uint32_t)op) { }
     PathComponent(Unit unit) : m_v((uint32_t)unit.raw()) { }
+    PathComponent(const PathComponent* path) : m_v(uintptr_t(path)) { }
 
-    PathComponent& operator=(const PathComponent &rhs) {
+    // This would be far better in a Path object.
+    // https://www.riscosopen.org/wiki/documentation/show/Draw%20Path%20Block
+    // See comment under "Code 0 - End of Path". Insert the size in the path.
+    static PathComponent endOfPathMarker(uint32_t remaining) {
+        PathComponent t; t.m_v = remaining; return t;
+    }
+
+    PathComponent& operator=(const PathComponent& rhs) {
         m_v = rhs.m_v;
         return *this;
     }
@@ -132,8 +140,12 @@ public:
         return *this;
     }
 
+    bool operator==(DrawOp op) const { return DrawOp(m_v) == op; }
+    bool operator>(DrawOp op) const { return DrawOp(m_v) > op; }
+
     DrawOp op() const { return (DrawOp)m_v; }
     Unit unit() const { return Unit::fromRaw((int32_t)m_v); }
+    PathComponent* continuation() const { return (PathComponent*)m_v; }
 
 private:
     uint32_t m_v;

@@ -36,12 +36,12 @@ MyError jpeg_ctrans_handle(void* outTableDescriptor,
 }
 
 MyError jpeg_plotscaled(const uint8_t *jpeg,
-                                int32_t x,
-                                int32_t y,
-                                const int32_t *scale,
-                                uint32_t length,
-                                uint32_t flags,
-                                CoreWS& ws)
+                        uint32_t length,
+                        uint32_t flags,
+                        OS::Unit x,
+                        OS::Unit y,
+                        const Sprite::ScaleFactor *scale,
+                        CoreWS& ws)
 {
     JobWS& job = (JobWS&)*ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
@@ -65,10 +65,10 @@ MyError jpeg_plotscaled(const uint8_t *jpeg,
     int32_t xdiv = 1;
     int32_t ydiv = 1;
     if (scale) {
-        xmag = scale[0];
-        ymag = scale[1];
-        xdiv = scale[2];
-        ydiv = scale[3];
+        xmag = (int32_t)scale->multiplierX;
+        ymag = (int32_t)scale->multiplierY;
+        xdiv = (int32_t)scale->divisorX;
+        ydiv = (int32_t)scale->divisorY;
     }
 
     int64_t scale_x = (int64_t)info.width() * xmag * (1 << job.screenVars.currxeig);
@@ -78,8 +78,8 @@ MyError jpeg_plotscaled(const uint8_t *jpeg,
 
     int32_t draw_w = (int32_t)scale_x;
     int32_t draw_h = (int32_t)scale_y;
-    int32_t draw_x = x;
-    int32_t draw_y = y;
+    int32_t draw_x = x.raw();
+    int32_t draw_y = y.raw();
 
     if ((err = output_immstring("q\n", psWS)) != nullptr)
         return err;

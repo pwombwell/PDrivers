@@ -236,9 +236,12 @@ VectorReturn InterceptSprite::handleMaskTransformed(uint32_t reason,
 // etc. Unlike the other interception routines, this is around all the time,
 // not just when a print job is active.
 // `monitoroutput` in Header.s
-VectorReturn InterceptSprite::monitor(OS::Regs& regs, CoreWS& ws,
+VectorReturn InterceptSprite::monitor(OS::Regs regs, CoreWS& ws,
                                       vectortrap_f trap, void *trappw)
 {
+    MyError ee = (*trap)(regs.toKernel(), trappw);
+        return MyError(nullptr);
+
     uint32_t reason = regs[0];
 
     // We are only interested in spriteops 60 and 61, regardless of bits 8, 9.
@@ -266,7 +269,9 @@ VectorReturn InterceptSprite::monitor(OS::Regs& regs, CoreWS& ws,
         regs[3] = jobSpriteParams.rawWord(3);
     }
 
-    (*trap)(regs.toKernel(), trappw);
+    MyError err = (*trap)(regs.toKernel(), trappw);
+    if (err)
+        return err;
 
     // `monitoroutput_cont` - return from vector.
 
@@ -370,7 +375,7 @@ VectorReturn InterceptSprite::intercept(OS::Regs& regs, CoreWS& ws)
 
 // cmhg entry point.
 _kernel_oserror* monitor_sprite_vector_handler(_kernel_swi_regs* regs, void* pw,
-                                           vectortrap_f trap, void *trappw)
+                                               vectortrap_f trap, void *trappw)
 {
     VectorReturn ret = InterceptSprite::monitor(OS::Regs(regs), coreWs(pw), trap, trappw);
 

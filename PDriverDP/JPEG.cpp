@@ -22,8 +22,6 @@
 #define JPEG_PlotTransformed 0x00049984
 #endif
 
-static const int32_t kUnitScale[4] = {1, 1, 1, 1};
-
 static int32_t jpegDivideOrIdentity(int32_t dividend,
                                     int32_t divisor)
 {
@@ -41,18 +39,33 @@ static void jpegScaleCoords(JobWS& jobWS,
     y = (YScale(&jobWS, y << 8) - (int32_t)jobWS.output().currentYOffset()) >> 8;
 }
 
-static void jpegOffsetCoords(Point<Draw::Unit> p, Point<int32_t>& out, JobWS& job)
+static Base::Fixed<16> jpegAxisScale(const JobWS& job, bool xAxis)
 {
-    out.x = XScale(&job, p.x.raw()) - (int32_t)job.output().currentXOffset();
-    out.y = YScale(&job, p.y.raw()) - (int32_t)job.output().currentYOffset();
+    Base::Fixed<16> scale = xAxis
+        ? job.output().currentXScaleNEW()
+        : job.output().currentYScaleNEW();
+
+    int64_t raw = (int64_t)scale.raw() * 2;
+    raw = raw >= 0 ? (raw + 90) / 180 : -((-raw + 90) / 180);
+    return Base::Fixed<16>::fromRaw((int32_t)raw);
 }
 
-static const int32_t* jpegResolveScaleBlock(const int32_t* scale)
+static Point<int32_t> jpegOffsetCoords(Point<Draw::Unit> p, JobWS& job)
 {
-    if (scale == nullptr || scale == (const int32_t *)(intptr_t)-1)
-        return kUnitScale;
+    return Point<int32_t>(XScale(&job, p.x.raw()) -
+                              (int32_t)job.output().currentXOffset(),
+                          YScale(&job, p.y.raw()) -
+                              (int32_t)job.output().currentYOffset());
+}
 
-    return scale;
+static Sprite::ScaleFactor jpegResolveScaleBlock(const Sprite::ScaleFactor* scale)
+{
+    if (scale == nullptr || scale == (const Sprite::ScaleFactor *)(intptr_t)-1) {
+        Sprite::ScaleFactor unit = { 1, 1, 1, 1 };
+        return unit;
+    }
+
+    return *scale;
 }
 
 static void jpegBuildScaledDestination(JobWS& jobWS,
@@ -60,26 +73,28 @@ static void jpegBuildScaledDestination(JobWS& jobWS,
                                        uint32_t heightPixels,
                                        int32_t x,
                                        int32_t y,
-                                       const int32_t* scale,
+                                       const Sprite::ScaleFactor& scale,
                                        int32_t* destCoordsOut)
 {
     uint32_t eigMask = (1u << jobWS.screenVars.currxeig) - 1u;
-    int32_t right = x + jpegDivideOrIdentity((int32_t)widthPixels * scale[0] *
-                                             ((scale[2] & (int32_t)eigMask) == 0 ?
+    int32_t right = x + jpegDivideOrIdentity((int32_t)widthPixels *
+                                             (int32_t)scale.multiplierX *
+                                             (((int32_t)scale.divisorX & (int32_t)eigMask) == 0 ?
                                                  1 :
                                                  (1 << jobWS.screenVars.currxeig)),
-                                             ((scale[2] & (int32_t)eigMask) == 0) ?
-                                                 (scale[2] >> jobWS.screenVars.currxeig) :
-                                                 scale[2]);
+                                             (((int32_t)scale.divisorX & (int32_t)eigMask) == 0) ?
+                                                 ((int32_t)scale.divisorX >> jobWS.screenVars.currxeig) :
+                                                 (int32_t)scale.divisorX);
 
     eigMask = (1u << jobWS.screenVars.curryeig) - 1u;
-    int32_t top = y + jpegDivideOrIdentity((int32_t)heightPixels * scale[1] *
-                                           ((scale[3] & (int32_t)eigMask) == 0 ?
+    int32_t top = y + jpegDivideOrIdentity((int32_t)heightPixels *
+                                           (int32_t)scale.multiplierY *
+                                           (((int32_t)scale.divisorY & (int32_t)eigMask) == 0 ?
                                                1 :
                                                (1 << jobWS.screenVars.curryeig)),
-                                           ((scale[3] & (int32_t)eigMask) == 0) ?
-                                               (scale[3] >> jobWS.screenVars.curryeig) :
-                                               scale[3]);
+                                           (((int32_t)scale.divisorY & (int32_t)eigMask) == 0) ?
+                                               ((int32_t)scale.divisorY >> jobWS.screenVars.curryeig) :
+                                               (int32_t)scale.divisorY);
 
     jpegScaleCoords(jobWS, right, top);
     right >>= bufferpix_l2size;
@@ -165,12 +180,12 @@ MyError jpeg_ctrans_handle(void* outTableDescriptor,
 }
 
 MyError jpeg_plotscaled(const uint8_t* jpeg,
-                                 int32_t x,
-                                 int32_t y,
-                                 const int32_t* scale,
-                                 uint32_t length,
-                                 uint32_t flags,
-                                 CoreWS& ws)
+                        uint32_t length,
+                        uint32_t flags,
+                        OS::Unit x,
+                        OS::Unit y,
+                        const Sprite::ScaleFactor* scale,
+                        CoreWS& ws)
 {
     MyError err;
     JobWS& jobWS(toJobWS(*ws.currentws));
@@ -196,8 +211,8 @@ MyError jpeg_plotscaled(const uint8_t* jpeg,
     int32_t adjustedCoords[8];
     jpegBuildScaledDestination(jobWS,
                                info.width(), info.height(),
-                               x,
-                               y,
+                               x.raw(),
+                               y.raw(),
                                jpegResolveScaleBlock(scale),
                                adjustedCoords);
 
@@ -262,8 +277,8 @@ MyError jpeg_plottransformed(const uint8_t* jpeg, uint32_t length,
 
     // OS to pixels. Multiply by bufferpix_l2size. We copy the ARM original
     // that does this after the scaling, so loses precision.
-    adjustedMatrix.scaleX(job.output().currentXScaleNEW() * 2 / 180);
-    adjustedMatrix.scaleY(job.output().currentYScaleNEW() * 2 / 180);
+    adjustedMatrix.scaleX(jpegAxisScale(job, true));
+    adjustedMatrix.scaleY(jpegAxisScale(job, false));
 
     adjustedMatrix.translate(-job.output().currentOffset());
 
@@ -299,11 +314,12 @@ MyError jpeg_plottransformed(const uint8_t* jpeg, uint32_t length,
     if ((err = commonPrologue(ws)) != nullptr)
         return err;
 
-    Point<int32_t> scaledCoords[4];
-
-    for (int i = 0; i < 4; i++) {
-        jpegOffsetCoords(coords[i], scaledCoords[i], job);
-    }
+    Point<int32_t> scaledCoords[4] = {
+        jpegOffsetCoords(coords[0], job),
+        jpegOffsetCoords(coords[1], job),
+        jpegOffsetCoords(coords[2], job),
+        jpegOffsetCoords(coords[3], job)
+    };
 
     err = _swix(JPEG_PlotTransformed,
                 _INR(0, 3),

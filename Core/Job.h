@@ -104,7 +104,7 @@ public:
     uint8_t m_cursorControl;
     uint8_t dottedlength;
 
-    uint32_t currentsprite[3];
+    Sprite::Selector currentsprite;
 
     uint32_t fontcoloffset;
 

@@ -442,10 +442,10 @@ static MyError sprite_setcolour(uint32_t *colourbounds_base,
 }
 
 static MyError sprite_scaling(OS::Mode spriteMode,
-                                      const int32_t *scale_factors,
-                                      CoreJobWS *core_job_ws,
-                                      PDriverWS& psWS,
-                                      uint32_t *log2bpc_out)
+                              const Sprite::ScaleFactor *scale_factors,
+                              CoreJobWS *core_job_ws,
+                              PDriverWS& psWS,
+                              uint32_t *log2bpc_out)
 {
     int32_t scale_x = 1;
     int32_t scale_y = 1;
@@ -453,11 +453,13 @@ static MyError sprite_scaling(OS::Mode spriteMode,
     int32_t scale_y_div = 1;
     MyError err;
 
-    if (scale_factors != nullptr && scale_factors != (const int32_t *)-1) {
-        scale_x = scale_factors[0];
-        scale_y = scale_factors[1];
-        scale_x_div = scale_factors[2];
-        scale_y_div = scale_factors[3];
+    if (scale_factors != nullptr &&
+        scale_factors != (const Sprite::ScaleFactor *)-1)
+    {
+        scale_x = (int32_t)scale_factors->multiplierX;
+        scale_y = (int32_t)scale_factors->multiplierY;
+        scale_x_div = (int32_t)scale_factors->divisorX;
+        scale_y_div = (int32_t)scale_factors->divisorY;
     }
 
     uint32_t log2bpc;
@@ -1201,7 +1203,7 @@ static MyError sprite_putchunk(const Sprite::Selector& sprite,
         goto sprite_putchunk_restore;
 #endif
 
-    if ((action & Sprite::PlotAction_Mask) != OS::GCOLAction_src) {
+    if ((action & Sprite::PlotAction_Mask) != OS::GCOLAction_Src) {
         // no need to restore to this as we restore to the previous one.
         Sprite::VDUContext tmpContext;
 
@@ -1889,12 +1891,11 @@ MyError sprite_mask_commonoutput(const Sprite::Selector& sprite,
 }
 
 MyError sprite_put(const Sprite::Selector& sprite,
-                           int32_t x,
-                           int32_t y,
-                           Sprite::PlotAction gcolAction,
-                           const int32_t *scale,
-                            const ColourTrans::Block* table,
-                           CoreWS& ws)
+                   const Point<OS::Unit>& point,
+                   Sprite::PlotAction gcolAction,
+                   const Sprite::ScaleFactor *scale,
+                   const ColourTrans::Block* table,
+                   CoreWS& ws)
 {
     CoreJobWS *core_job_ws = ws.currentws;
     JobWS& jobWS = *(JobWS *)ws.currentws;
@@ -1904,7 +1905,7 @@ MyError sprite_put(const Sprite::Selector& sprite,
     Sprite::PlotAction action =
         Sprite::PlotAction(gcolAction & Sprite::PlotAction_GCOLMask);
 
-    const int32_t* scale_factors = nullptr;
+    const Sprite::ScaleFactor* scale_factors = nullptr;
 
     Sprite::Palette palette;
     Sprite::Info spriteInfo;
@@ -1933,7 +1934,7 @@ MyError sprite_put(const Sprite::Selector& sprite,
         goto sprite_put_cleanup;
     }
 
-    err = sprite_translateby(x, y, psWS);
+    err = sprite_translateby(point.x.raw(), point.y.raw(), psWS);
     if (err) {
         goto sprite_put_cleanup;
     }
@@ -1954,7 +1955,7 @@ MyError sprite_put(const Sprite::Selector& sprite,
     if (!spriteInfo.hasMask())
         useMask = false;
 
-    if ((gcolAction & Sprite::PlotAction_GCOLMask) != OS::GCOLAction_src) {
+    if ((gcolAction & Sprite::PlotAction_GCOLMask) != OS::GCOLAction_Src) {
         err = output_grestore(jobWS, psWS);
         goto sprite_put_cleanup;
     }
@@ -2037,12 +2038,11 @@ sprite_put_cleanup:
 }
 
 MyError sprite_mask(const Sprite::Selector& sprite,
-                            int32_t x,
-                            int32_t y,
-                            uint32_t gcol_action,
-                            const int32_t *scale,
-                            const ColourTrans::Block* table,
-                            CoreWS& ws)
+                    const Point<OS::Unit>& point,
+                    uint32_t gcol_action,
+                    const Sprite::ScaleFactor *scale,
+                    const ColourTrans::Block* table,
+                    CoreWS& ws)
 {
     MyError err;
 
@@ -2074,7 +2074,7 @@ MyError sprite_mask(const Sprite::Selector& sprite,
         goto sprite_mask_cleanup;
     }
 
-    err = sprite_translateby(x, y, psWS);
+    err = sprite_translateby(point.x.raw(), point.y.raw(), psWS);
     if (err) {
         goto sprite_mask_cleanup;
     }
@@ -2104,32 +2104,25 @@ sprite_mask_cleanup:
 }
 
 MyError sprite_put(uint32_t reason,
-                            const Sprite::Selector& sprite,
-                            int32_t x,
-                            int32_t y,
-                            uint32_t gcolAction,
-                            const int32_t *scale,
-                            const ColourTrans::Block* table,
-                            int32_t handle,
-                            CoreWS& ws)
+                   const Sprite::Selector& sprite,
+                   const Point<OS::Unit>& point,
+                   OS::GCOLAction gcolAction,
+                   const Sprite::ScaleFactor *scale,
+                   const ColourTrans::Block* table,
+                   CoreWS& ws)
 {
     (void)reason;
-    (void)handle;
-    return sprite_put(sprite, x, y, Sprite::PlotAction(gcolAction),
+    return sprite_put(sprite, point, Sprite::PlotAction(gcolAction),
                       scale, table, ws);
 }
 
 MyError sprite_mask(uint32_t reason,
-                             const Sprite::Selector& sprite,
-                             int32_t x,
-                             int32_t y,
-                             uint32_t gcolAction,
-                             const int32_t *scale,
-                             const ColourTrans::Block* table,
-                             int32_t handle,
-                             CoreWS& ws)
+                    const Sprite::Selector& sprite,
+                    const Point<OS::Unit>& point,
+                    const Sprite::ScaleFactor *scale,
+                    CoreWS& ws)
 {
     (void)reason;
-    (void)handle;
-    return sprite_mask(sprite, x, y, gcolAction, scale, table, ws);
+    return sprite_mask(sprite, point, OS::GCOLAction_Src,
+                       scale, nullptr, ws);
 }

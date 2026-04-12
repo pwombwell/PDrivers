@@ -77,6 +77,12 @@ static Draw::Unit plot_timesK(Draw::Unit value)
     return Draw::Unit::fromRaw(accum);
 }
 
+static Draw::Unit plot_divide(const Base::BigFixed<16>& numerator,
+                              const Draw::Unit& denominator)
+{
+    return Draw::Unit::fromRaw((int32_t)(numerator.raw() / denominator.raw()));
+}
+
 static void get_radius_and_bezier_factor(uint32_t radiusSq,
                                          Draw::Unit& radiusOut,
                                          Draw::Unit& kOut)
@@ -402,8 +408,9 @@ static Draw::PathComponent* plot_generate_arc_path(JobWS& job,
     const Draw::Unit zero = Draw::Unit::zero();
 
     // Adjust so 0,0 is centre.
-    Point<OS::Unit> endRel = end - c;
-    Point<OS::Unit> startRel = start - c;
+    Offset<OS::Unit> centreOffset(c.toOffset());
+    Point<OS::Unit> endRel = end - centreOffset;
+    Point<OS::Unit> startRel = start - centreOffset;
 
     OS::BigUnit angleSq = endRel.x.mul64(endRel.x) + endRel.y.mul64(endRel.y);
     // Original keeps radiusSq in 32-bit value (though sqrt uses 64-bit temp).
@@ -421,8 +428,8 @@ static Draw::PathComponent* plot_generate_arc_path(JobWS& job,
         pointB = pointA;
     } else {
         // Re-scale angle vector so it lies on the edge of the circle.
-        pointB = Draw::Point(pointB.x.mul64(radius) / angleLen,
-                             pointB.y.mul64(radius) / angleLen);
+        pointB = Draw::Point(plot_divide(pointB.x.mul64(radius), angleLen),
+                             plot_divide(pointB.y.mul64(radius), angleLen));
 
         // set point so we hit it and terminate
         if (pointB.y == zero) pointB.x = radius;

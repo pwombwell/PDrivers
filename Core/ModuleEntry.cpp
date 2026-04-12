@@ -19,36 +19,25 @@ static void initModuleState(CoreWS& ws)
 {
     ws.modulePrivateWord = nullptr;
     ws.currenthandle = 0;
-    ws.currentws = 0;
-    ws.printjoblist = 0;
+    ws.currentws = nullptr;
+    ws.printjoblist = nullptr;
 
     initintercept(ws);
 
     ws.globalInfo.nameLength = 0;
     ws.globalInfo.printerName = 0;
-    ws.globalInfo.printer = 0;
+    ws.globalInfo.printer = nullptr;
 
     ws.fontlist.init();
 
     ws.ctrans_selgentab_R5 = 0;
     ws.jpeg_ctransflag = false;
     ws.jpeg_maxmemory = 0;
-    ws.counting_pass = 0;
-    ws.counting_nextrect = 0;
-    ws.temprmablock = 0;
+    ws.counting_pass = false;
+    ws.counting_nextrect = nullptr;
 
     ws.m_escapeState.bind(ws.m_interceptor, ws.messages);
     ws.m_escapeState.reset();
-}
-
-static void releaseTempRmaBlock(CoreWS& ws)
-{
-    if (ws.temprmablock == nullptr)
-        return;
-
-    void* block = ws.temprmablock;
-    ws.temprmablock = nullptr;
-    (void)rma_free(block);
 }
 
 static void notifyFontsLost(CoreWS& ws)
@@ -177,7 +166,6 @@ void Module_Service(int service, _kernel_swi_regs* r, void* pw)
         initintercept(*ws);
         (void)claimMonitorOutput(*ws);
         notifyFontsLost(*ws);
-        releaseTempRmaBlock(*ws);
         (void)PDriver_Reset_Handler(0, nullptr, pw);
         break;
 

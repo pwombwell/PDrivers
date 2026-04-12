@@ -20,11 +20,25 @@ static MyError xstroke(const void* path,
                       int32_t thickness,
                       const uint32_t* capJoin,
                       const uint32_t* dash);
-static MyError xprocessPath(const void* path,
+
+static MyError processPath(const Draw::PathComponent* path,
                            uint32_t flags,
                            const Matrix* matrix,
                            uint32_t flatness,
-                           uint32_t reasonOrBuffer,
-                           uint32_t& sizeOut);
+                           uint32_t thickness,
+                           const uint32_t* cap_join,
+                           const uint32_t* dash,
+                           Draw::PathComponent* buffer);
+
+// Golly, this needs to be improved.
+static MyError processPathSpecial(const Draw::PathComponent* path,
+                                  uint32_t flags,
+                                  const Matrix* matrix,
+                                  uint32_t flatness,
+                                  uint32_t thickness,
+                                  const uint32_t* cap_join,
+                                  const uint32_t* dash,
+                                  uint32_t special,
+                                  uint32_t& sizeOut);
 
 } } // namespace riscos::Draw

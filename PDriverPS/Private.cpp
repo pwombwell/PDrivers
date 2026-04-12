@@ -397,6 +397,11 @@ MyError output_numberspace(OS::Unit value, PDriverWS& ws)
     output_numberspace(value.raw(), ws);
 }
 
+MyError output_numberspace(OS::Millipoint value, PDriverWS& ws)
+{
+    output_numberspace(value.raw(), ws);
+}
+
 MyError output_coordpair(int32_t x, int32_t y, PDriverWS& ws)
 {
     MyError err = output_numberspace(x, ws);
@@ -431,6 +436,15 @@ MyError output_coordpair(Size<OS::Unit> value, PDriverWS& ws)
         return err;
 
     return output_numberspace(value.height, ws);
+}
+
+MyError output_coordpair(Point<Draw::Unit> value, PDriverWS& ws)
+{
+    MyError err = output_numberspace(value.x.raw(), ws);
+    if (err)
+        return err;
+
+    return output_numberspace(value.y.raw(), ws);
 }
 
 MyError output_rgbvalue(uint32_t bbGGRR00, PDriverWS& ws)

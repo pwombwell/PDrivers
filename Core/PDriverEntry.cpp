@@ -92,9 +92,9 @@ static MyError miscop_enumfonts(OS::Regs& regs, CoreWS& ws)
 }
 
 static MyError getrectangle_shared(CoreWS& ws,
-                                           CoreJobWS *core_job_ws,
-                                           OS::Regs& regs,
-                                           MyError err)
+                                   CoreJobWS *core_job_ws,
+                                   OS::Regs& regs,
+                                   MyError err)
 {
     uint32_t copies = regs[0];
     uint32_t rectId = 0;
@@ -150,7 +150,7 @@ static MyError getrectangle_shared(CoreWS& ws,
     err = wrch_defaultbox(ws);
     if (!err) {
         defaultdotpattern(core_job_ws);
-        core_job_ws->currentsprite[0] = -1;
+        core_job_ws->currentsprite = Sprite::Selector(Sprite::AreaValue(-1), nullptr, Sprite::Id());
         err = pagebox_cleartobg(ws);
     }
     if (!err) {
@@ -543,15 +543,24 @@ static MyError PDriver_CheckFeatures(OS::Regs& regs, void *pw) {
 static MyError PDriver_PageSize(OS::Regs& regs, void *pw) {
     CoreWS& ws = coreWs(pw);
 
-    const CoreJobWS *job_ws =
-        (ws.currenthandle != 0u) ? ws.currentws : nullptr;
+    if (ws.currenthandle == 0) {
+        regs[1] = ws.pageSize.size.width.raw();
+        regs[2] = ws.pageSize.size.height.raw();
+        regs[3] = ws.pageSize.rect.x0.raw();
+        regs[4] = ws.pageSize.rect.y0.raw();
+        regs[5] = ws.pageSize.rect.x1.raw();
+        regs[6] = ws.pageSize.rect.y1.raw();
+    } else {
+        const CoreJobWS& job = *ws.currentws;
 
-    regs[1] = job_ws ? job_ws->pageSize.width.raw() : ws.pageSize.width.raw();
-    regs[2] = job_ws ? job_ws->pageSize.height.raw() : ws.pageSize.height.raw();
-    regs[3] = job_ws ? job_ws->pageSize.leftX.raw() : ws.pageSize.leftX.raw();
-    regs[4] = job_ws ? job_ws->pageSize.bottomY.raw() : ws.pageSize.bottomY.raw();
-    regs[5] = job_ws ? job_ws->pageSize.rightX.raw() : ws.pageSize.rightX.raw();
-    regs[6] = job_ws ? job_ws->pageSize.topY.raw() : ws.pageSize.topY.raw();
+        regs[1] = job.pageSize.size.width.raw();
+        regs[2] = job.pageSize.size.height.raw();
+        regs[3] = job.pageSize.rect.x0.raw();
+        regs[4] = job.pageSize.rect.y0.raw();
+        regs[5] = job.pageSize.rect.x1.raw();
+        regs[6] = job.pageSize.rect.y1.raw();
+    }
+
     return nullptr;
 }
 
@@ -978,12 +987,12 @@ _kernel_oserror* PDriver_SetPageSize_Handler(int number,
 {
     CoreWS& ws = coreWs(pw);
 
-    ws.pageSize.width = regs->r[1];
-    ws.pageSize.height = regs->r[2];
-    ws.pageSize.leftX = regs->r[3];
-    ws.pageSize.bottomY = regs->r[4];
-    ws.pageSize.rightX = regs->r[5];
-    ws.pageSize.topY = regs->r[6];
+    ws.pageSize.size.width = regs->r[1];
+    ws.pageSize.size.height = regs->r[2];
+    ws.pageSize.rect.x0 = regs->r[3];
+    ws.pageSize.rect.y0 = regs->r[4];
+    ws.pageSize.rect.x1 = regs->r[5];
+    ws.pageSize.rect.y1 = regs->r[6];
 
     return nullptr;
 }

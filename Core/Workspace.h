@@ -69,13 +69,8 @@ public:
     /* mjs fudge */
     uint8_t pdriver_dp_max_mem_buff[32];
 
-    /* Temp RMA block to release on soft break */
-    void *temprmablock;
-
     /* Escape handling */
     EscapeState m_escapeState;
-
-    /* Printer-specific global workspace follows in memory. */
 
     FontPaintState& fontPaint() { return m_fontPaint; }
     const FontPaintState& fontPaint() const { return m_fontPaint; }

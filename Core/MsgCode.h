@@ -80,7 +80,11 @@ public:
                         const char* param0 = nullptr,
                         const char* param1 = nullptr,
                         const char* param2 = nullptr,
-                        const char* param3 = nullptr);
+                        const char* param3 = nullptr)
+    {
+        return lookupError((const OS::ErrorView&)error,
+                           param0, param1, param2, param3);
+    }
 
     // Lookup a token without substitution.
     MyError lookupSingle(const OS::ErrorView& token);
@@ -159,14 +163,5 @@ private:
     // Error buffer for our simple MessageTrans lookups.
     OS::MaxErrorBlock buffer;
 };
-
-template<size_t N>
-MyError MsgCode::lookupError(const OS::ErrorBlock<N>& error,
-                             const char* param0, const char* param1,
-                             const char* param2, const char* param3)
-{
-    // Simplify the template, but as a private method.
-    return lookupError((const OS::ErrorView&)error, param0, param1, param2, param3);
-}
 
 #endif

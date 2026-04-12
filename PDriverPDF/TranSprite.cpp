@@ -84,7 +84,7 @@ static MyError transsprite_plot(uint32_t reason,
                                          uint32_t flags,
                                          const IntRect* sourceRect,
                                          Sprite::TransformAction gcolAction,
-                                         const int32_t *matrix_or_coords,
+                                         const int32_t *transformWords,
                                          const ColourTrans::Block* table,
                                          CoreWS& ws)
 {
@@ -190,7 +190,7 @@ static MyError transsprite_plot(uint32_t reason,
         if (!spriteInfo.hasMask())
             useMask = false;
 
-        if ((gcolAction & Sprite::PlotAction_GCOLMask) != OS::GCOLAction_src) {
+        if ((gcolAction & Sprite::PlotAction_GCOLMask) != OS::GCOLAction_Src) {
             err = output_grestore(*ps_job_ws, psWS);
             gsave_active = false;
             goto transsprite_cleanup;
@@ -222,7 +222,7 @@ static MyError transsprite_plot(uint32_t reason,
 #endif
 
     if (is_parallelogram) {
-        const int32_t *p = matrix_or_coords;
+        const int32_t *p = transformWords;
         int32_t x0 = p[0];
         int32_t y0 = p[1];
         int32_t x1 = p[2];
@@ -270,7 +270,7 @@ static MyError transsprite_plot(uint32_t reason,
         if ((err = output_immstring("cm\n", psWS)) != nullptr)
             goto transsprite_cleanup;
     } else {
-        const int32_t *p = matrix_or_coords;
+        const int32_t *p = transformWords;
 
         if ((err = transsprite_output_fixed16_16_space(p[0], psWS)) != nullptr)
             goto transsprite_cleanup;
@@ -338,62 +338,113 @@ transsprite_cleanup:
     return err;
 }
 
-// Entry point from Device.h
-MyError sprite_plotmasktransformed(uint32_t reason,
-                                   const Sprite::Selector& sprite,
-                                   uint32_t flags,
-                                   const IntRect* sourceRect,
-                                   uint32_t gcolAction,
-                                   const int32_t *matrix_or_coords,
-                                   const ColourTrans::Block* table,
-                                   CoreWS& ws)
+static const IntRect* transsprite_source_rect(const Rect<OS::Unit>* sourceRect,
+                                              IntRect& rawRect)
 {
-    return transsprite_plot(reason, sprite, flags,
-                            sourceRect, Sprite::TransformAction(gcolAction),
-                            matrix_or_coords,
-                            table, ws);
+    if (sourceRect == nullptr)
+        return nullptr;
+
+    rawRect.set(sourceRect->x0.raw(), sourceRect->y0.raw(),
+                sourceRect->x1.raw(), sourceRect->y1.raw());
+    return &rawRect;
+}
+
+static void transsprite_matrix(const Draw::Matrix& matrix, int32_t* raw)
+{
+    raw[0] = matrix.a.raw();
+    raw[1] = matrix.b.raw();
+    raw[2] = matrix.c.raw();
+    raw[3] = matrix.d.raw();
+    raw[4] = matrix.e.raw();
+    raw[5] = matrix.f.raw();
+}
+
+static void transsprite_coords(const Sprite::Coords& coords, int32_t* raw)
+{
+    for (int i = 0; i < 4; ++i) {
+        raw[i * 2] = coords[i].x.raw();
+        raw[i * 2 + 1] = coords[i].y.raw();
+    }
 }
 
 MyError sprite_plotmasktransformed(uint32_t reason,
                                    const Sprite::Selector& sprite,
                                    uint32_t flags,
-                                   const int32_t *sourceRect,
+                                   const Rect<OS::Unit>* sourceRect,
                                    uint32_t gcolAction,
-                                   const int32_t *matrix_or_coords,
-                                   const ColourTrans::Block* table,
+                                   const Draw::Matrix& matrix,
                                    CoreWS& ws)
 {
-    return sprite_plotmasktransformed(reason, sprite, flags,
-                                      (const IntRect*)sourceRect, gcolAction,
-                                      matrix_or_coords, table, ws);
+    IntRect rawRect;
+    int32_t rawMatrix[6];
+    transsprite_matrix(matrix, rawMatrix);
+    if (sourceRect == nullptr)
+        flags &= ~(1u << 1);
+
+    return transsprite_plot(reason, sprite, flags & ~1u,
+                            transsprite_source_rect(sourceRect, rawRect),
+                            Sprite::TransformAction(gcolAction),
+                            rawMatrix, nullptr, ws);
 }
 
-// Entry point from Device.h
+MyError sprite_plotmasktransformed(uint32_t reason,
+                                   const Sprite::Selector& sprite,
+                                   uint32_t flags,
+                                   const Rect<OS::Unit>* sourceRect,
+                                   uint32_t gcolAction,
+                                   const Sprite::Coords& coords,
+                                   CoreWS& ws)
+{
+    IntRect rawRect;
+    int32_t rawCoords[8];
+    transsprite_coords(coords, rawCoords);
+    if (sourceRect == nullptr)
+        flags &= ~(1u << 1);
+
+    return transsprite_plot(reason, sprite, flags | 1u,
+                            transsprite_source_rect(sourceRect, rawRect),
+                            Sprite::TransformAction(gcolAction),
+                            rawCoords, nullptr, ws);
+}
+
 MyError sprite_plotspritetransformed(uint32_t reason,
                                      const Sprite::Selector& sprite,
                                      uint32_t flags,
-                                     const IntRect* sourceRect,
+                                     const Rect<OS::Unit>* sourceRect,
                                      uint32_t gcolAction,
-                                     const int32_t *matrix_or_coords,
+                                     const Draw::Matrix& matrix,
                                      const ColourTrans::Block* table,
                                      CoreWS& ws)
 {
-    return transsprite_plot(reason, sprite, flags,
-                            sourceRect, Sprite::TransformAction(gcolAction),
-                            matrix_or_coords,
-                            table, ws);
+    IntRect rawRect;
+    int32_t rawMatrix[6];
+    transsprite_matrix(matrix, rawMatrix);
+    if (sourceRect == nullptr)
+        flags &= ~(1u << 1);
+
+    return transsprite_plot(reason, sprite, flags & ~1u,
+                            transsprite_source_rect(sourceRect, rawRect),
+                            Sprite::TransformAction(gcolAction),
+                            rawMatrix, table, ws);
 }
 
 MyError sprite_plotspritetransformed(uint32_t reason,
                                      const Sprite::Selector& sprite,
                                      uint32_t flags,
-                                     const int32_t *sourceRect,
+                                     const Rect<OS::Unit>* sourceRect,
                                      uint32_t gcolAction,
-                                     const int32_t *matrix_or_coords,
+                                     const Sprite::Coords& coords,
                                      const ColourTrans::Block* table,
                                      CoreWS& ws)
 {
-    return sprite_plotspritetransformed(reason, sprite, flags,
-                                        (const IntRect*)sourceRect, gcolAction,
-                                        matrix_or_coords, table, ws);
+    IntRect rawRect;
+    int32_t rawCoords[8];
+    transsprite_coords(coords, rawCoords);
+    if (sourceRect == nullptr)
+        flags &= ~(1u << 1);
+
+    return transsprite_plot(reason, sprite, flags | 1u,
+                            transsprite_source_rect(sourceRect, rawRect),
+                            Sprite::TransformAction(gcolAction),
+                            rawCoords, table, ws);
 }

@@ -488,6 +488,19 @@ static uint32_t scaledMpToPixels(int32_t valueMp, uint32_t dpi)
     return (uint32_t)Divide(product, 72000);
 }
 
+static uint32_t scaledMpToPixels(OS::Millipoint valueMp, uint32_t dpi)
+{
+    return scaledMpToPixels(valueMp.raw(), dpi);
+}
+
+static Rect<OS::Millipoint> rectFromCorners(const Point<OS::Millipoint>& a,
+                                            const Point<OS::Millipoint>& b)
+{
+    Rect<OS::Millipoint> rect(a, a);
+    rect.unionWith(Rect<OS::Millipoint>(b, b));
+    return rect;
+}
+
 static bool rectTransformState(const UserRectangle& rect,
                                uint8_t& rotationId,
                                int32_t& xScale,
@@ -535,12 +548,11 @@ static MyError computePrintArea(const CoreJobWS& coreJobWS,
                                          JobWS& jobWS,
                                          CoreWS& ws)
 {
-    int32_t* area = jobWS.output().printAreaWords();
-
-    area[0] = 0x7FFFFFFF;
-    area[1] = 0x7FFFFFFF;
-    area[2] = (int32_t)0x80000000u;
-    area[3] = (int32_t)0x80000000u;
+    Rect<OS::Millipoint>& area = jobWS.output().printArea();
+    area = Rect<OS::Millipoint>(OS::Millipoint(0x7FFFFFFF),
+                                OS::Millipoint(0x7FFFFFFF),
+                                OS::Millipoint((int32_t)0x80000000u),
+                                OS::Millipoint((int32_t)0x80000000u));
     jobWS.output().setRotationId(0);
 
     for (UserRectangle* rect = coreJobWS.rectlist.head(); rect != nullptr; rect = rect->next()) {
@@ -553,8 +565,6 @@ static MyError computePrintArea(const CoreJobWS& coreJobWS,
         if ((rotationId & 1u) != 0u)
             jobWS.output().setRotationId(3);
 
-        update_limits(area, rect->rectbottomleft.x.raw(), rect->rectbottomleft.y.raw());
-
         int32_t transformedX = 0;
         int32_t transformedY = 0;
         transform_point((const int32_t *)(const void *)rect->recttransform,
@@ -562,27 +572,17 @@ static MyError computePrintArea(const CoreJobWS& coreJobWS,
                         rect->rectbox.height.raw(),
                         &transformedX,
                         &transformedY);
-        update_limits(area,
-                      rect->rectbottomleft.x.raw() + transformedX,
-                      rect->rectbottomleft.y.raw() + transformedY);
+        Point<OS::Millipoint> transformed(rect->rectbottomleft.x + OS::Millipoint(transformedX),
+                                          rect->rectbottomleft.y + OS::Millipoint(transformedY));
+        area.unionWith(rectFromCorners(rect->rectbottomleft, transformed));
     }
 
-    if (area[0] > area[2] || area[1] > area[3]) {
-        area[0] = coreJobWS.pageSize.leftX.raw();
-        area[1] = coreJobWS.pageSize.bottomY.raw();
-        area[2] = coreJobWS.pageSize.leftX.raw();
-        area[3] = coreJobWS.pageSize.bottomY.raw();
+    if (area.isEmpty()) {
+        area = Rect<OS::Millipoint>(coreJobWS.pageSize.rect);
         return nullptr;
     }
 
-    if (area[0] < coreJobWS.pageSize.leftX.raw())
-        area[0] = coreJobWS.pageSize.leftX.raw();
-    if (area[1] < coreJobWS.pageSize.bottomY.raw())
-        area[1] = coreJobWS.pageSize.bottomY.raw();
-    if (area[2] > coreJobWS.pageSize.rightX.raw())
-        area[2] = coreJobWS.pageSize.rightX.raw();
-    if (area[3] > coreJobWS.pageSize.topY.raw())
-        area[3] = coreJobWS.pageSize.topY.raw();
+    area.clipWith(coreJobWS.pageSize.rect);
 
     return nullptr;
 }
@@ -639,13 +639,13 @@ static MyError configurePrintAreaMetrics(CoreJobWS& coreJobWS,
     if (err != nullptr)
         return err;
 
-    const int32_t* printArea = jobWS.output().printAreaWords();
-    int32_t heightMp = printArea[3] - printArea[1];
-    int32_t topBlankMp = coreJobWS.pageSize.topY.raw() - printArea[3];
-    int32_t leftBlankMp = printArea[0] - coreJobWS.pageSize.leftX.raw();
-    int32_t widthMp = printArea[2] - printArea[0];
+    const Rect<OS::Millipoint>& printArea = jobWS.output().printArea();
+    OS::Millipoint heightMp = printArea.height();
+    OS::Millipoint topBlankMp = coreJobWS.pageSize.rect.y1 - printArea.y1;
+    OS::Millipoint leftBlankMp = printArea.x0 - coreJobWS.pageSize.rect.x0;
+    OS::Millipoint widthMp = printArea.width();
 
-    if (heightMp <= 0 || widthMp <= 0)
+    if (heightMp <= OS::Millipoint(0) || widthMp <= OS::Millipoint(0))
         return ws.messages.lookupSingle(ErrorBlock_PrintRectanglesMiss);
 
     jobWS.output().setTotalHeight(scaledMpToPixels(heightMp, coreJobWS.info.pixelResY));
@@ -1245,10 +1245,7 @@ static MyError prepareRectangle(const UserRectangle& rect,
                                          JobWS& jobWS,
                                          CoreJobWS& coreJobWS,
                                          bool& prepared,
-                                         int32_t& leftOut,
-                                         int32_t& bottomOut,
-                                         int32_t& rightOut,
-                                         int32_t& topOut,
+                                         Rect<OS::Unit>& boxOut,
                                          CoreWS& ws)
 {
     prepared = false;
@@ -1259,15 +1256,17 @@ static MyError prepareRectangle(const UserRectangle& rect,
     if (!rectTransformState(rect, rotationId, xScaleFactor, yScaleFactor))
         return nullptr;
 
-    const int32_t* printArea = jobWS.output().printAreaWords();
+    const Rect<OS::Millipoint>& printArea = jobWS.output().printArea();
     int32_t stripTopPixels = (int32_t)jobWS.output().totalHeight() -
                              (int32_t)jobWS.output().currentLine();
     int32_t stripBottomPixels = stripTopPixels - (int32_t)currentStripRows(jobWS);
 
-    int32_t top = Divide(stripTopPixels * 72000, (int32_t)coreJobWS.info.pixelResY) + printArea[1];
-    int32_t bottom = Divide(stripBottomPixels * 72000, (int32_t)coreJobWS.info.pixelResY) + printArea[1];
-    int32_t left = printArea[0] - rect.rectbottomleft.x.raw();
-    int32_t right = printArea[2] - rect.rectbottomleft.x.raw();
+    int32_t top = Divide(stripTopPixels * 72000,
+                         (int32_t)coreJobWS.info.pixelResY) + printArea.y0.raw();
+    int32_t bottom = Divide(stripBottomPixels * 72000,
+                            (int32_t)coreJobWS.info.pixelResY) + printArea.y0.raw();
+    int32_t left = printArea.x0.raw() - rect.rectbottomleft.x.raw();
+    int32_t right = printArea.x1.raw() - rect.rectbottomleft.x.raw();
     bottom -= rect.rectbottomleft.y.raw();
     top -= rect.rectbottomleft.y.raw();
 
@@ -1323,10 +1322,10 @@ static MyError prepareRectangle(const UserRectangle& rect,
     if (transformedLeft > rectWidthMp || transformedBottom > rectHeightMp)
         return nullptr;
 
-    leftOut = Divide(transformedLeft, 400) - 2;
-    bottomOut = Divide(transformedBottom, 400) - 2;
-    rightOut = Divide(transformedRight, 400) + 2;
-    topOut = Divide(transformedTop, 400) + 2;
+    boxOut = Rect<OS::Unit>(OS::Unit(Divide(transformedLeft, 400) - 2),
+                            OS::Unit(Divide(transformedBottom, 400) - 2),
+                            OS::Unit(Divide(transformedRight, 400) + 2),
+                            OS::Unit(Divide(transformedTop, 400) + 2));
 
     int32_t xDpi = (rotationId & 1u) ? (int32_t)coreJobWS.info.pixelResY
                                      : (int32_t)coreJobWS.info.pixelResX;
@@ -1411,10 +1410,7 @@ MyError pagebox_nextbox(uint32_t& copies,
         return err;
 
     UserRectangle* rect = jobWS.output().currentRect();
-    int32_t left = 0;
-    int32_t bottom = 0;
-    int32_t right = 0;
-    int32_t top = 0;
+    Rect<OS::Unit> preparedBox;
     for (;;) {
         while (rect != nullptr) {
             jobWS.output().currentRectRef() = rect->next();
@@ -1424,10 +1420,7 @@ MyError pagebox_nextbox(uint32_t& copies,
                                    jobWS,
                                    coreJobWS,
                                    prepared,
-                                   left,
-                                   bottom,
-                                   right,
-                                   top,
+                                   preparedBox,
                                    ws);
             if (err != nullptr)
                 return err;
@@ -1438,11 +1431,7 @@ MyError pagebox_nextbox(uint32_t& copies,
                     return err;
 
                 rectId = rect->rectangleid;
-
-                box.x0 = left;
-                box.y0 = bottom;
-                box.x1 = right;
-                box.y1 = top;
+                box = preparedBox;
 
                 jobWS.output().setBufferMarked(true);
 
@@ -1518,85 +1507,91 @@ MyError pagebox_setmaxbox(CoreWS& ws)
 {
     CoreJobWS& jobWS(*ws.currentws);
     Rect<OS::Unit> clipBox;
-    clipBox.x0 = OS::Unit(0);
-    clipBox.y0 = OS::Unit(0);
-    clipBox.x1 = jobWS.usersbox.width;
-    clipBox.y1 = jobWS.usersbox.height;
+    clipBox.set(OS::Unit(0),
+                OS::Unit(0),
+                jobWS.usersbox.width,
+                jobWS.usersbox.height);
     return pagebox_setnewbox(clipBox, ws);
 }
 
-static MyError pagebox_setnewbox_raw(int32_t left,
-                                     int32_t bottom,
-                                     int32_t right,
-                                     int32_t top,
-                                     CoreWS& ws)
+static OS::Unit scaleBoxX(JobWS& jobWS, OS::Unit x)
+{
+    return OS::Unit((XScale(&jobWS, x.raw() << 8) -
+                     (int32_t)jobWS.output().currentXOffset()) >> 8);
+}
+
+static OS::Unit scaleBoxY(JobWS& jobWS, OS::Unit y)
+{
+    return OS::Unit((YScale(&jobWS, y.raw() << 8) -
+                     (int32_t)jobWS.output().currentYOffset()) >> 8);
+}
+
+static OS::Unit alignBoxEdge(OS::Unit value)
+{
+    return OS::Unit(value.raw() & ~((int32_t)bufferpix_mask));
+}
+
+static void orderBox(Rect<OS::Unit>& box)
+{
+    if (box.x0 > box.x1) {
+        OS::Unit t = box.x0;
+        box.x0 = box.x1;
+        box.x1 = t;
+    }
+    if (box.y0 > box.y1) {
+        OS::Unit t = box.y0;
+        box.y0 = box.y1;
+        box.y1 = t;
+    }
+}
+
+MyError pagebox_setnewbox(const Rect<OS::Unit>& box, CoreWS& ws)
 {
     JobWS& jobWS(toJobWS(*ws.currentws));
 
-    left = (XScale(&jobWS, left << 8) - (int32_t)jobWS.output().currentXOffset()) >> 8;
-    right = (XScale(&jobWS, right << 8) - (int32_t)jobWS.output().currentXOffset()) >> 8;
-    bottom = (YScale(&jobWS, bottom << 8) - (int32_t)jobWS.output().currentYOffset()) >> 8;
-    top = (YScale(&jobWS, top << 8) - (int32_t)jobWS.output().currentYOffset()) >> 8;
+    Rect<OS::Unit> scaledBox;
+    scaledBox.set(scaleBoxX(jobWS, box.x0),
+                  scaleBoxY(jobWS, box.y0),
+                  scaleBoxX(jobWS, box.x1),
+                  scaleBoxY(jobWS, box.y1));
 
-    left &= ~((int32_t)bufferpix_mask);
-    bottom &= ~((int32_t)bufferpix_mask);
-    right &= ~((int32_t)bufferpix_mask);
-    top &= ~((int32_t)bufferpix_mask);
+    scaledBox.x0 = alignBoxEdge(scaledBox.x0);
+    scaledBox.y0 = alignBoxEdge(scaledBox.y0);
+    scaledBox.x1 = alignBoxEdge(scaledBox.x1);
+    scaledBox.y1 = alignBoxEdge(scaledBox.y1);
+    orderBox(scaledBox);
 
-    if (left > right) {
-        int32_t t = left;
-        left = right;
-        right = t;
-    }
-    if (bottom > top) {
-        int32_t t = bottom;
-        bottom = top;
-        top = t;
-    }
+    Rect<OS::Unit> bounds;
+    bounds.set(OS::Unit(0),
+               OS::Unit(0),
+               OS::Unit((int32_t)jobWS.output().clipWidth()),
+               OS::Unit((int32_t)jobWS.output().clipHeight()));
 
-    if (right < 0 || top < 0 ||
-        left > (int32_t)jobWS.output().clipWidth() ||
-        bottom > (int32_t)jobWS.output().clipHeight()) {
+    if (scaledBox.x1 < bounds.x0 || scaledBox.y1 < bounds.y0 ||
+        scaledBox.x0 > bounds.x1 || scaledBox.y0 > bounds.y1) {
         ws.currentws->disabled = Disabled(ws.currentws->disabled | Disabled_NullClip);
         return nullptr;
     }
 
     ws.currentws->disabled = Disabled(ws.currentws->disabled & ~Disabled_NullClip);
+    scaledBox.clipWith(bounds);
 
-    if (left < 0)
-        left = 0;
-    if (bottom < 0)
-        bottom = 0;
-    if (right > (int32_t)jobWS.output().clipWidth())
-        right = (int32_t)jobWS.output().clipWidth();
-    if (top > (int32_t)jobWS.output().clipHeight())
-        top = (int32_t)jobWS.output().clipHeight();
-
-    right -= 1;
-    top -= 1;
+    scaledBox.x1 -= OS::Unit(1);
+    scaledBox.y1 -= OS::Unit(1);
 
     MyError err = vdu_char(ws, 24);
     if (err != nullptr)
         return err;
-    err = vdu_pair(ws, (uint32_t)left);
+    err = vdu_pair(ws, (uint32_t)scaledBox.x0.raw());
     if (err != nullptr)
         return err;
-    err = vdu_pair(ws, (uint32_t)bottom);
+    err = vdu_pair(ws, (uint32_t)scaledBox.y0.raw());
     if (err != nullptr)
         return err;
-    err = vdu_pair(ws, (uint32_t)right);
+    err = vdu_pair(ws, (uint32_t)scaledBox.x1.raw());
     if (err != nullptr)
         return err;
-    return vdu_pair(ws, (uint32_t)top);
-}
-
-MyError pagebox_setnewbox(const Rect<OS::Unit>& box, CoreWS& ws)
-{
-    return pagebox_setnewbox_raw(box.x0.raw(),
-                                 box.y0.raw(),
-                                 box.x1.raw(),
-                                 box.y1.raw(),
-                                 ws);
+    return vdu_pair(ws, (uint32_t)scaledBox.y1.raw());
 }
 
 MyError pagebox_cleartobg(CoreWS& ws)

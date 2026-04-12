@@ -171,10 +171,9 @@ MyError pagebox_setup(int32_t copies,
                               const char *page_number,
                               CoreWS& ws)
 {
-    CoreJobWS *core_job_ws = ws.currentws;
-    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    JobWS& job = *(JobWS*)ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
-    PsDocument& document(ps_job_ws->document());
+    PsDocument& document(job.document());
     (void)copies;
     (void)page_sequence;
 
@@ -195,14 +194,14 @@ MyError pagebox_setup(int32_t copies,
         }
     }
 
-    document.setCurrentRect(core_job_ws->rectlist.head());
+    document.setCurrentRect(job.rectlist.head());
 
     int32_t left = 0x7FFFFFFF;
     int32_t bottom = 0x7FFFFFFF;
     int32_t right = (int32_t)0x80000000u;
     int32_t top = (int32_t)0x80000000u;
 
-    const UserRectangle *rect = core_job_ws->rectlist.head();
+    const UserRectangle *rect = job.rectlist.head();
     while (rect != nullptr) {
         pagebox_mergepointintopagebbox(0, 0, rect, &left, &bottom, &right, &top);
         pagebox_mergepointintopagebbox(rect->rectbox.width.raw(), 0, rect,
@@ -216,33 +215,23 @@ MyError pagebox_setup(int32_t copies,
 
     document.includeBoundingBox(left, bottom, right, top);
 
-    MyError err = output_immstring("%%Page: ", psWS);
-    if (err) {
+    MyError err;
+    
+    if ((err = output_immstring("%%Page: ", psWS)) != nullptr)
         return err;
-    }
     if (page_number != nullptr) {
-        err = output_string(page_number, 33, 126, psWS);
-        if (err) {
+        if ((err = output_string(page_number, 33, 126, psWS)) != nullptr)
             return err;
-        }
     } else {
-        err = output_character('?', psWS);
-        if (err) {
+        if ((err = output_character('?', psWS)) != nullptr)
             return err;
-        }
     }
-    err = output_character(' ', psWS);
-    if (err) {
+    if ((err = output_character(' ', psWS)) != nullptr)
         return err;
-    }
-    err = output_number((int32_t)core_job_ws->numberofpages, psWS);
-    if (err) {
+    if ((err = output_number((int32_t)job.numberofpages, psWS)) != nullptr)
         return err;
-    }
-    err = output_character('\n', psWS);
-    if (err) {
+    if ((err = output_character('\n', psWS)) != nullptr)
         return err;
-    }
 
     if (left > right) {
         left = 0;
@@ -251,74 +240,39 @@ MyError pagebox_setup(int32_t copies,
         top = 0;
     }
 
-    err = output_immstring("%%PageBoundingBox: ", psWS);
-    if (err) {
+    if ((err = output_immstring("%%PageBoundingBox: ", psWS)) != nullptr)
         return err;
-    }
-    err = output_coordpair(left, bottom, psWS);
-    if (err) {
+    if ((err = output_coordpair(left, bottom, psWS)) != nullptr)
         return err;
-    }
-    err = output_numberspace(right, psWS);
-    if (err) {
+    if ((err = output_numberspace(right, psWS)) != nullptr)
         return err;
-    }
-    err = output_number(top, psWS);
-    if (err) {
+    if ((err = output_number(top, psWS)) != nullptr)
         return err;
-    }
-    err = output_character('\n', psWS);
-    if (err) {
+    if ((err = output_character('\n', psWS)) != nullptr)
         return err;
-    }
 
-    err = output_immstring("PDdict begin\n", psWS);
-    if (err) {
+    if ((err = output_immstring("PDdict begin\n", psWS)) != nullptr)
         return err;
-    }
 
-    err = output_save(*ps_job_ws, psWS);
-    if (err) {
+    if ((err = output_save(job, psWS)) != nullptr)
         return err;
-    }
 
-    int32_t leftX = core_job_ws->pageSize.leftX.raw();
-    int32_t bottomY = core_job_ws->pageSize.bottomY.raw();
-    int32_t rightX = core_job_ws->pageSize.rightX.raw();
-    int32_t topY = core_job_ws->pageSize.topY.raw();
-
-    err = output_numberspace(leftX, psWS);
-    if (err) {
+    if ((err = output_numberspace(job.pageSize.rect.x0, psWS)) != nullptr)
         return err;
-    }
-    err = output_immstring("MP ", psWS);
-    if (err) {
+    if ((err = output_immstring("MP ", psWS)) != nullptr)
         return err;
-    }
-    err = output_numberspace(bottomY, psWS);
-    if (err) {
+    if ((err = output_numberspace(job.pageSize.rect.y0, psWS)) != nullptr)
         return err;
-    }
-    err = output_immstring("MP ", psWS);
-    if (err) {
+    if ((err = output_immstring("MP ", psWS)) != nullptr)
         return err;
-    }
-    err = output_numberspace(rightX, psWS);
-    if (err) {
+    if ((err = output_numberspace(job.pageSize.rect.x1, psWS)) != nullptr)
         return err;
-    }
-    err = output_immstring("MP ", psWS);
-    if (err) {
+    if ((err = output_immstring("MP ", psWS)) != nullptr)
         return err;
-    }
-    err = output_numberspace(topY, psWS);
-    if (err) {
+    if ((err = output_numberspace(job.pageSize.rect.x1, psWS)) != nullptr)
         return err;
-    }
-    err = output_immstring("MP \n", psWS);
-    if (err) {
+    if ((err = output_immstring("MP \n", psWS)) != nullptr)
         return err;
-    }
 
     return output_immstring("PS\n", psWS);
 }

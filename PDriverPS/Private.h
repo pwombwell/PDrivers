@@ -79,6 +79,9 @@ MyError output_numberspace(int32_t value, PDriverWS& ws);
 /* Output an OS::Unit (int) in decimal format, followed by a space. */
 MyError output_numberspace(OS::Unit value, PDriverWS& ws);
 
+/* Output an OS::Millipoint (int) in decimal format, followed by a space. */
+MyError output_numberspace(OS::Millipoint value, PDriverWS& ws);
+
 /* Output a coordinate pair (x, y) in decimal format. */
 MyError output_coordpair(int32_t x, int32_t y, PDriverWS& ws);
 
@@ -86,6 +89,8 @@ MyError output_coordpair(int32_t x, int32_t y, PDriverWS& ws);
 MyError output_coordpair(Point<OS::Unit> value, PDriverWS& ws);
 MyError output_coordpair(Offset<OS::Unit> value, PDriverWS& ws);
 MyError output_coordpair(Size<OS::Unit> value, PDriverWS& ws);
+
+MyError output_coordpair(Point<Draw::Unit> value, PDriverWS& ws);
 
 /* Output the RGB value in the top 24 bits of bbGGRR00 in decimal format. */
 MyError output_rgbvalue(uint32_t bbGGRR00, PDriverWS& ws);

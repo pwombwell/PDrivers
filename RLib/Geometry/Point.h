@@ -30,6 +30,8 @@ struct Point {
     Point operator-() const { return Point(-x, -y); }
 
     bool operator==(const Point& rhs) const { return x == rhs.x && y == rhs.y; }
+
+    Offset<T> toOffset() const { return Offset<T>(x, y); }
 };
 
 } } // namsepace riscos::Geometry

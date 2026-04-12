@@ -74,12 +74,12 @@ MyError configure_init(CoreWS& ws)
     ws.globalInfo.printer = nullptr;
 
     // Picked up from LaserWriter.
-    ws.pageSize.width = 594960;
-    ws.pageSize.height = 841920;
-    ws.pageSize.leftX = 17280;
-    ws.pageSize.bottomY = 22080;
-    ws.pageSize.rightX = 577680;
-    ws.pageSize.topY = 819840;
+    ws.pageSize.size.width = 594960;
+    ws.pageSize.size.height = 841920;
+    ws.pageSize.rect.x0 = 17280;
+    ws.pageSize.rect.y0 = 22080;
+    ws.pageSize.rect.x1 = 577680;
+    ws.pageSize.rect.y1 = 819840;
 
     /* Initialise to not adding CTRL-D's to the ends of jobs, to not doing
      * auto-accent generation, and to not Level2.

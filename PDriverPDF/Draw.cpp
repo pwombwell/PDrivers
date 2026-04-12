@@ -762,16 +762,6 @@ static MyError draw_outputpathforclosedstroke(const uint8_t *path,
     return draw_outputpathforstroke(path, -1, psWS);
 }
 
-static MyError release_temp_rma_block(CoreWS& ws)
-{
-    if (!ws.temprmablock) {
-        return nullptr;
-    }
-    void *block = ws.temprmablock;
-    ws.temprmablock = nullptr;
-    return rma_free(block);
-}
-
 MyError draw_boundaryonly(const uint8_t *path,
                                   const Draw::Matrix *matrix,
                                   int32_t flatness,
@@ -887,6 +877,33 @@ MyError draw_strokewithbdry(const uint8_t *path,
                        ws);
 }
 
+static MyError draw_stroke_easy(const uint8_t *path,
+                                const Draw::Matrix *matrix,
+                                int32_t flatness,
+                                int32_t thickness,
+                                const uint32_t *cap_join,
+                                const uint32_t *dash,
+                                PDriverWS& ws)
+{
+    MyError err;
+    JobWS& job(*(JobWS*)ws.getJob());
+
+   if ((err = draw_outputtransformandflatness(matrix, flatness, ws)) != nullptr)
+        return err;
+    if ((err = draw_outputpathforopenstroke(path, ws)) != nullptr)
+        return err;
+    if ((err = draw_outputdashpattern(dash, ws)) != nullptr)
+        return err;
+    if ((err = draw_outputcapandjoin(cap_join, ws)) != nullptr)
+        return err;
+    if ((err = pdf_setlinewidth(thickness, ws)) != nullptr)
+        return err;
+    if ((err = pdf_stroke(ws)) != nullptr)
+        return err;
+
+    return output_grestore(job, ws);
+}
+
 MyError draw_stroke(const uint8_t *path,
                             const Draw::Matrix *matrix,
                             int32_t flatness,
@@ -897,102 +914,76 @@ MyError draw_stroke(const uint8_t *path,
 {
     JobWS *ps_job_ws = (JobWS *)ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
-    if (!draw_stroke_is_easy(cap_join)) {
+    if (draw_stroke_is_easy(cap_join))  
+        return draw_stroke_easy(path, matrix, flatness, thickness, cap_join, dash, psWS);
+
 #if PSFreeFlatness
-        if (flatness == 0) {
-            flatness = 0x200;
-        }
-        flatness >>= 2;
-        if (flatness < 2) {
-            flatness = 2;
-        }
+    if (flatness == 0) {
+        flatness = 0x200;
+    }
+    flatness >>= 2;
+    if (flatness < 2) {
+        flatness = 2;
+    }
 #endif
 
-        uint32_t size = 0;
-        MyError err = XDraw_ProcessPath(path,
-                                                ProcessPath_Flatten + ProcessPath_Thicken,
-                                                nullptr,
-                                                (uint32_t)flatness,
-                                                DrawSpec_Count,
-                                                &size);
-        if (err) {
-            return err;
-        }
+    uint32_t size = 0;
+    MyError err = XDraw_ProcessPath(path,
+                                    ProcessPath_Flatten + ProcessPath_Thicken,
+                                    nullptr,
+                                    (uint32_t)flatness,
+                                    DrawSpec_Count,
+                                    &size);
+    if (err) {
+        return err;
+    }
 
-        void *block;
-        err = rma_claim(size, block);
-        if (err) {
-            return err;
-        }
-        ws.temprmablock = block;
+    void *block;
+    err = rma_claim(size, block);
+    if (err) {
+        return err;
+    }
+    ws.temprmablock = block;
 
-        uint32_t *header = (uint32_t *)block;
-        header[0] = 0;
-        header[1] = size - 8;
+    uint32_t *header = (uint32_t *)block;
+    header[0] = 0;
+    header[1] = size - 8;
 
-        err = XDraw_ProcessPath(path,
-                                ProcessPath_Flatten + ProcessPath_Thicken,
-                                nullptr,
-                                (uint32_t)flatness,
-                                (uint32_t)(uintptr_t)block,
-                                nullptr);
-        if (err) {
-            MyError release_err = release_temp_rma_block(ws);
-            return release_err ? release_err : err;
-        }
-
-        err = draw_outputtransformandflatness(matrix, flatness,
-                                              ws);
-        if (err) {
-            MyError release_err = release_temp_rma_block(ws);
-            return release_err ? release_err : err;
-        }
-
-        err = draw_outputbysubpaths((const uint8_t *)block, psWS);
-        if (err) {
-            MyError release_err = release_temp_rma_block(ws);
-            return release_err ? release_err : err;
-        }
-
-        err = output_grestore(*ps_job_ws, psWS);
-        if (err) {
-            MyError release_err = release_temp_rma_block(ws);
-            return release_err ? release_err : err;
-        }
-
+    err = XDraw_ProcessPath(path,
+                            ProcessPath_Flatten + ProcessPath_Thicken,
+                            nullptr,
+                            (uint32_t)flatness,
+                            (uint32_t)(uintptr_t)block,
+                            nullptr);
+    if (err) {
         MyError release_err = release_temp_rma_block(ws);
-        if (release_err)
-            return release_err;
-
-        return nullptr;
+        return release_err ? release_err : err;
     }
 
-    MyError err = draw_outputtransformandflatness(matrix, flatness,
-                                                          ws);
+    err = draw_outputtransformandflatness(matrix, flatness,
+                                            ws);
     if (err) {
-        return err;
+        MyError release_err = release_temp_rma_block(ws);
+        return release_err ? release_err : err;
     }
-    err = draw_outputpathforopenstroke(path, psWS);
+
+    err = draw_outputbysubpaths((const uint8_t *)block, psWS);
     if (err) {
-        return err;
+        MyError release_err = release_temp_rma_block(ws);
+        return release_err ? release_err : err;
     }
-    err = draw_outputdashpattern(dash, psWS);
+
+    err = output_grestore(*ps_job_ws, psWS);
     if (err) {
-        return err;
+        MyError release_err = release_temp_rma_block(ws);
+        return release_err ? release_err : err;
     }
-    err = draw_outputcapandjoin(cap_join, psWS);
-    if (err) {
-        return err;
-    }
-    err = pdf_setlinewidth(thickness, psWS);
-    if (err) {
-        return err;
-    }
-    err = pdf_stroke(psWS);
-    if (err) {
-        return err;
-    }
-    return output_grestore(*ps_job_ws, psWS);
+
+    MyError release_err = release_temp_rma_block(ws);
+    if (release_err)
+        return release_err;
+
+    return nullptr;
 }
 
 MyError draw_thinstroke(const uint8_t *path,

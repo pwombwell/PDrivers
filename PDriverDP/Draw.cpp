@@ -34,9 +34,10 @@ static Base::Fixed<16> draw_axis_scale(const JobWS& job_ws, bool x_axis)
     Base::Fixed<16> scale = x_axis
         ? job_ws.output().currentXScaleNEW()
         : job_ws.output().currentYScaleNEW();
-    scale *= 2;
-    scale /= 180;
-    return scale;
+
+    int64_t raw = (int64_t)scale.raw() * 2;
+    raw = raw >= 0 ? (raw + 90) / 180 : -((-raw + 90) / 180);
+    return Base::Fixed<16>::fromRaw((int32_t)raw);
 }
 
 static Draw::Matrix prepare_draw_matrix(const CoreJobWS& core_job_ws,

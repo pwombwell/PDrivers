@@ -61,12 +61,12 @@ MyError configure_init(CoreWS& ws)
     ws.globalInfo.htoneResY = 180;
     ws.globalInfo.printer = nullptr;
 
-    ws.pageSize.width = 594960;
-    ws.pageSize.height = 841920;
-    ws.pageSize.leftX = 17280;
-    ws.pageSize.bottomY = 72000 / 2;
-    ws.pageSize.rightX = 577680;
-    ws.pageSize.topY = 841920 - 36000;
+    ws.pageSize.size.width = 594960;
+    ws.pageSize.size.height = 841920;
+    ws.pageSize.rect.x0 = 17280;
+    ws.pageSize.rect.y0 = 72000 / 2;
+    ws.pageSize.rect.x1 = 577680;
+    ws.pageSize.rect.y1 = 841920 - 36000;
 
     dp_ws->printer_dump_depth = 24;
     dp_ws->printer_interlace = 0;

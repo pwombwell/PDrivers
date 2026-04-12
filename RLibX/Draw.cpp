@@ -40,4 +40,19 @@ MyError xprocessPath(const void* path,
                  &sizeOut);
 }
 
+MyError processPathSpecial(const Draw::PathComponent* path,
+                           uint32_t flags,
+                           const Matrix* matrix,
+                           uint32_t flatness,
+                           uint32_t thickness,
+                           const uint32_t* cap_join,
+                           const uint32_t* dash,
+                           uint32_t special,
+                           uint32_t& sizeOut)
+{
+    return _swix(Draw_ProcessPath, _INR(0-7) | _OUT(5),
+                 path, flags, matrix, flatness, thickness, cap_join, dash, special,
+                 &sizeOut);
+}
+
 } } // namespace riscos::Draw
