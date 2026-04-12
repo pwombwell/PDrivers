@@ -16,9 +16,14 @@ static const uint8_t plot_clgstring[] = {
     12, 25, 4, 0, 0, 0, 0, 25, (5 + 96), 255, 127, 255, 127
 };
 
-static inline Draw::PathComponent* plot_path_words(JobWS& job)
+static inline Draw::Path plot_path(JobWS& job)
 {
     return job.plot().path();
+}
+
+static inline Draw::PathComponent* plot_path_components(JobWS& job)
+{
+    return plot_path(job).components();
 }
 
 static Draw::Matrix plot_builddrawmatrix(JobWS& job)
@@ -28,7 +33,7 @@ static Draw::Matrix plot_builddrawmatrix(JobWS& job)
     return matrix;
 }
 
-static MyError plot_strokeit(const Draw::PathComponent* path,
+static MyError plot_strokeit(Draw::Path path,
                              JobWS& job,
                              CoreWS& ws)
 {
@@ -39,11 +44,13 @@ static MyError plot_strokeit(const Draw::PathComponent* path,
 #endif
 
     Draw::Matrix matrix = plot_builddrawmatrix(job);
-    const uint32_t* dash = job.plot().dashStyle();
-    return XDraw_Stroke(path, flags, &matrix, 0, 512, joinstyles, dash);
+    const Draw::DashPattern* dash =
+        (const Draw::DashPattern*)(const void*)job.plot().dashStyle();
+    const Draw::CapJoin* capJoin = (const Draw::CapJoin*)(const void*)joinstyles;
+    return XDraw_Stroke(path, flags, &matrix, 0, 512, capJoin, dash);
 }
 
-static MyError plot_fillit(const Draw::PathComponent* path,
+static MyError plot_fillit(Draw::Path path,
                            JobWS& job,
                            CoreWS& ws)
 {
@@ -91,11 +98,12 @@ static void get_radius_and_bezier_factor(uint32_t radiusSq,
     kOut = plot_timesK(radiusOut);
 }
 
-static const Draw::PathComponent* plot_generate_line_path(JobWS& job,
-                                                          const Point<OS::Unit>& p0,
-                                                          const Point<OS::Unit>& p1)
+static Draw::Path plot_generate_line_path(JobWS& job,
+                                          const Point<OS::Unit>& p0,
+                                          const Point<OS::Unit>& p1)
 {
-    Draw::PathComponent* path = plot_path_words(job);
+    Draw::Path pathObject = plot_path(job);
+    Draw::PathComponent* path = pathObject.components();
     Draw::Point s0(Draw::fromOSUnit(p0));
     Draw::Point s1(Draw::fromOSUnit(p1));
 
@@ -107,12 +115,12 @@ static const Draw::PathComponent* plot_generate_line_path(JobWS& job,
     path[5] = s0.y;
     path[6] = Draw::DrawOp_End;
 
-    return path;
+    return pathObject;
 }
 
-static const Draw::PathComponent* plot_generate_circle_path(JobWS& job,
-                                                            const Point<OS::Unit>& p0,
-                                                            const Point<OS::Unit>& p1)
+static Draw::Path plot_generate_circle_path(JobWS& job,
+                                            const Point<OS::Unit>& p0,
+                                            const Point<OS::Unit>& p1)
 {
     const int32_t dx = (p1.x - p0.x).raw();
     const int32_t dy = (p1.y - p0.y).raw();
@@ -128,7 +136,8 @@ static const Draw::PathComponent* plot_generate_circle_path(JobWS& job,
     Draw::Unit yTop = centre.y + radius;
     Draw::Unit yBottom = centre.y - radius;
 
-    Draw::PathComponent* path = plot_path_words(job);
+    Draw::Path pathObject = plot_path(job);
+    Draw::PathComponent* path = pathObject.components();
 
     path[0] = Draw::DrawOp_Move;
     path[1] = centre.x;
@@ -163,13 +172,13 @@ static const Draw::PathComponent* plot_generate_circle_path(JobWS& job,
     path[30] = yBottom;
     path[31] = Draw::DrawOp_End;
 
-    return path;
+    return pathObject;
 }
 
-static const Draw::PathComponent* plot_generate_ellipse_path(JobWS& job,
-                                                             const Point<OS::Unit>& p0,
-                                                             const Point<OS::Unit>& p1,
-                                                             const Point<OS::Unit>& p2)
+static Draw::Path plot_generate_ellipse_path(JobWS& job,
+                                             const Point<OS::Unit>& p0,
+                                             const Point<OS::Unit>& p1,
+                                             const Point<OS::Unit>& p2)
 {
     Draw::Point s0(Draw::fromOSUnit(p0));
     Draw::Point s1(Draw::fromOSUnit(p1));
@@ -182,7 +191,8 @@ static const Draw::PathComponent* plot_generate_ellipse_path(JobWS& job,
     Draw::Unit kx = plot_timesK(x);
     Draw::Unit kz = plot_timesK(z);
 
-    Draw::PathComponent* path = plot_path_words(job);
+    Draw::Path pathObject = plot_path(job);
+    Draw::PathComponent* path = pathObject.components();
 
     path[0] = Draw::DrawOp_Move;
     path[1] = c.x + x;
@@ -217,7 +227,7 @@ static const Draw::PathComponent* plot_generate_ellipse_path(JobWS& job,
     path[30] = c.y;
     path[31] = Draw::DrawOp_End;
 
-    return path;
+    return pathObject;
 }
 
 static void plot_noend(Point<OS::Unit>& p0, const Point<OS::Unit>& p1)
@@ -445,7 +455,7 @@ static Draw::PathComponent* plot_generate_arc_path(JobWS& job,
     //  step A to end point
     // } repeatwhile A != B
 
-    Draw::PathComponent* path = plot_path_words(job);
+    Draw::PathComponent* path = plot_path_components(job);
     *path++ = Draw::DrawOp_Move;
     *path++ = centre.x + pointA.x;
     *path++ = centre.y + pointA.y;
@@ -534,7 +544,7 @@ MyError plot_linebothends(const Point<OS::Unit>& p0,
         return nullptr;
 
     JobWS& job = *(JobWS*)ws.currentws;
-    const Draw::PathComponent* path = plot_generate_line_path(job, p0, p1);
+    Draw::Path path = plot_generate_line_path(job, p0, p1);
     return plot_strokeit(path, job, ws);
 }
 
@@ -593,7 +603,7 @@ MyError plot_dottedbothends(const Point<OS::Unit>& p0,
     if (err != nullptr)
         return err;
 
-    const Draw::PathComponent* path = plot_generate_line_path(job, p0, p1);
+    Draw::Path path = plot_generate_line_path(job, p0, p1);
     err = plot_strokeit(path, job, ws);
     job.plot().clearDashStyle();
     return err;
@@ -650,7 +660,7 @@ MyError plot_strokecircle(const Point<OS::Unit>& p0,
         return nullptr;
 
     JobWS& job = *(JobWS*)ws.currentws;
-    const Draw::PathComponent* path = plot_generate_circle_path(job, p0, p1);
+    Draw::Path path = plot_generate_circle_path(job, p0, p1);
     return plot_strokeit(path, job, ws);
 }
 
@@ -664,7 +674,7 @@ MyError plot_fillcircle(const Point<OS::Unit>& p0,
         return nullptr;
 
     JobWS& job = *(JobWS*)ws.currentws;
-    const Draw::PathComponent* path = plot_generate_circle_path(job, p0, p1);
+    Draw::Path path = plot_generate_circle_path(job, p0, p1);
     return plot_fillit(path, job, ws);
 }
 
@@ -679,7 +689,7 @@ MyError plot_strokearc(const Point<OS::Unit>& p0,
     JobWS& job = *(JobWS*)ws.currentws;
     Draw::PathComponent* end = plot_generate_arc_path(job, p0, p1, p2);
     *end = Draw::DrawOp_End;
-    return plot_strokeit(plot_path_words(job), job, ws);
+    return plot_strokeit(plot_path(job), job, ws);
 }
 
 MyError plot_fillchord(const Point<OS::Unit>& p0,
@@ -692,9 +702,9 @@ MyError plot_fillchord(const Point<OS::Unit>& p0,
 
     JobWS& job = *(JobWS*)ws.currentws;
     Draw::PathComponent* end = plot_generate_arc_path(job, p0, p1, p2);
-    *end++ = Draw::DrawOp_CloseSubPathLine;
+    *end++ = Draw::DrawOp_CloseWithLine;
     *end = Draw::DrawOp_End;
-    return plot_fillit(plot_path_words(job), job, ws);
+    return plot_fillit(plot_path(job), job, ws);
 }
 
 MyError plot_fillsector(const Point<OS::Unit>& p0,
@@ -711,9 +721,9 @@ MyError plot_fillsector(const Point<OS::Unit>& p0,
     *end++ = Draw::DrawOp_Line;
     *end++ = centre.x;
     *end++ = centre.y;
-    *end++ = Draw::DrawOp_CloseSubPathLine;
+    *end++ = Draw::DrawOp_CloseWithLine;
     *end = Draw::DrawOp_End;
-    return plot_fillit(plot_path_words(job), job, ws);
+    return plot_fillit(plot_path(job), job, ws);
 }
 
 MyError plot_strokeellipse(const Point<OS::Unit>& p0,
@@ -725,7 +735,7 @@ MyError plot_strokeellipse(const Point<OS::Unit>& p0,
         return nullptr;
 
     JobWS& job = *(JobWS*)ws.currentws;
-    const Draw::PathComponent* path = plot_generate_ellipse_path(job, p0, p1, p2);
+    Draw::Path path = plot_generate_ellipse_path(job, p0, p1, p2);
     return plot_strokeit(path, job, ws);
 }
 
@@ -738,7 +748,7 @@ MyError plot_fillellipse(const Point<OS::Unit>& p0,
         return nullptr;
 
     JobWS& job = *(JobWS*)ws.currentws;
-    const Draw::PathComponent* path = plot_generate_ellipse_path(job, p0, p1, p2);
+    Draw::Path path = plot_generate_ellipse_path(job, p0, p1, p2);
     return plot_fillit(path, job, ws);
 }
 
@@ -751,7 +761,7 @@ MyError plot_parallelogram(const Point<OS::Unit>& p0,
         return nullptr;
 
     JobWS& job = *(JobWS*)ws.currentws;
-    Draw::PathComponent* path = plot_path_words(job);
+    Draw::PathComponent* path = plot_path_components(job);
     Draw::Point s0(Draw::fromOSUnit(p0));
     Draw::Point s1(Draw::fromOSUnit(p1));
     Draw::Point s2(Draw::fromOSUnit(p2));
@@ -765,12 +775,13 @@ MyError plot_parallelogram(const Point<OS::Unit>& p0,
     path[6] = Draw::DrawOp_Line;
     path[7] = s0.x;
     path[8] = s0.y;
-    path[9] = Draw::DrawOp_CloseSubPathLine;
+    path[9] = Draw::DrawOp_Line;
     path[10] = s2.x + s0.x - s1.x;
     path[11] = s2.y + s0.y - s1.y;
-    path[12] = Draw::DrawOp_End;
+    path[12] = Draw::DrawOp_CloseWithLine;
+    path[13] = Draw::DrawOp_End;
 
-    return plot_fillit(path, job, ws);
+    return plot_fillit(plot_path(job), job, ws);
 }
 
 MyError plot_rectangle(const Point<OS::Unit>& p0,
@@ -783,7 +794,7 @@ MyError plot_rectangle(const Point<OS::Unit>& p0,
         return nullptr;
 
     JobWS& job = *(JobWS*)ws.currentws;
-    Draw::PathComponent* path = plot_path_words(job);
+    Draw::PathComponent* path = plot_path_components(job);
     Draw::Point s0(Draw::fromOSUnit(p0));
     Draw::Point s1(Draw::fromOSUnit(p1));
 
@@ -796,12 +807,13 @@ MyError plot_rectangle(const Point<OS::Unit>& p0,
     path[6] = Draw::DrawOp_Line;
     path[7] = s0.x;
     path[8] = s0.y;
-    path[9] = Draw::DrawOp_CloseSubPathLine;
+    path[9] = Draw::DrawOp_Line;
     path[10] = s1.x;
     path[11] = s0.y;
-    path[12] = Draw::DrawOp_End;
+    path[12] = Draw::DrawOp_CloseWithLine;
+    path[13] = Draw::DrawOp_End;
 
-    return plot_fillit(path, job, ws);
+    return plot_fillit(plot_path(job), job, ws);
 }
 
 MyError plot_triangle(const Point<OS::Unit>& p0,
@@ -813,7 +825,7 @@ MyError plot_triangle(const Point<OS::Unit>& p0,
         return nullptr;
 
     JobWS& job = *(JobWS*)ws.currentws;
-    Draw::PathComponent* path = plot_path_words(job);
+    Draw::PathComponent* path = plot_path_components(job);
     Draw::Point s0(Draw::fromOSUnit(p0));
     Draw::Point s1(Draw::fromOSUnit(p1));
     Draw::Point s2(Draw::fromOSUnit(p2));
@@ -824,12 +836,13 @@ MyError plot_triangle(const Point<OS::Unit>& p0,
     path[3] = Draw::DrawOp_Line;
     path[4] = s1.x;
     path[5] = s1.y;
-    path[6] = Draw::DrawOp_CloseSubPathLine;
+    path[6] = Draw::DrawOp_Line;
     path[7] = s0.x;
     path[8] = s0.y;
-    path[9] = Draw::DrawOp_End;
+    path[9] = Draw::DrawOp_CloseWithLine;
+    path[10] = Draw::DrawOp_End;
 
-    return plot_fillit(path, job, ws);
+    return plot_fillit(plot_path(job), job, ws);
 }
 
 MyError plot_point(const Point<OS::Unit>& p0,

@@ -319,18 +319,18 @@ static bool dispatch(const std::vector<std::string>& tokens,
     } else if (op == "draw_boundaryonly") {
         err = ensureJob(replay);
         if (err == nullptr)
-            err = draw_boundaryonly(nullptr, nullptr, argSigned(tokens, 1, 0), replay.m_ws);
+            err = draw_boundaryonly(Draw::Path(), nullptr, argSigned(tokens, 1, 0), replay.m_ws);
     } else if (op == "draw_interiornobdry" || op == "draw_interior" || op == "draw_interiorwithbdry") {
         err = ensureJob(replay);
         if (err == nullptr) {
             uint32_t flags = argUnsigned(tokens, 1, 0);
             int32_t flatness = argSigned(tokens, 2, 0);
             if (op == "draw_interiornobdry")
-                err = draw_interiornobdry(nullptr, flags, nullptr, flatness, replay.m_ws);
+                err = draw_interiornobdry(Draw::Path(), flags, nullptr, flatness, replay.m_ws);
             else if (op == "draw_interior")
-                err = draw_interior(nullptr, flags, nullptr, flatness, replay.m_ws);
+                err = draw_interior(Draw::Path(), flags, nullptr, flatness, replay.m_ws);
             else
-                err = draw_interiorwithbdry(nullptr, flags, nullptr, flatness, replay.m_ws);
+                err = draw_interiorwithbdry(Draw::Path(), flags, nullptr, flatness, replay.m_ws);
         }
     } else if (op == "draw_strokenobdry" || op == "draw_stroke" ||
                op == "draw_strokewithbdry") {
@@ -339,16 +339,16 @@ static bool dispatch(const std::vector<std::string>& tokens,
             int32_t flatness = argSigned(tokens, 1, 0);
             int32_t thickness = argSigned(tokens, 2, 0);
             if (op == "draw_strokenobdry")
-                err = draw_strokenobdry(nullptr, nullptr, flatness, thickness, nullptr, nullptr, replay.m_ws);
+                err = draw_strokenobdry(Draw::Path(), nullptr, flatness, thickness, nullptr, nullptr, replay.m_ws);
             else if (op == "draw_stroke")
-                err = draw_stroke(nullptr, nullptr, flatness, thickness, nullptr, nullptr, replay.m_ws);
+                err = draw_stroke(Draw::Path(), nullptr, flatness, thickness, nullptr, nullptr, replay.m_ws);
             else
-                err = draw_strokewithbdry(nullptr, nullptr, flatness, thickness, nullptr, nullptr, replay.m_ws);
+                err = draw_strokewithbdry(Draw::Path(), nullptr, flatness, thickness, nullptr, nullptr, replay.m_ws);
         }
     } else if (op == "draw_thinstroke") {
         err = ensureJob(replay);
         if (err == nullptr)
-            err = draw_thinstroke(nullptr, nullptr, argSigned(tokens, 1, 0), nullptr, replay.m_ws);
+            err = draw_thinstroke(Draw::Path(), nullptr, argSigned(tokens, 1, 0), nullptr, replay.m_ws);
     } else if (op == "sprite_put" || op == "sprite_mask") {
         err = ensureJob(replay);
         if (err == nullptr) {

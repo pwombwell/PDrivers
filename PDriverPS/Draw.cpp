@@ -205,7 +205,7 @@ static MyError draw_outputcapandjoin(const Draw::CapJoin* capJoin,
 /* Output the Draw transformation (matrix then origin-usersoffset) and flatness.
  * A "gsave" is emitted first.
  */
-static MyError draw_outputtransformandflatness(const Draw::Matrix *matrix,
+static MyError draw_outputtransformandflatness(const Draw::Matrix* matrix,
                                                        int32_t flatness,
                                                        CoreWS& ws)
 {
@@ -271,10 +271,10 @@ static MyError draw_outputtransformandflatness(const Draw::Matrix *matrix,
 }
 
 /* Ignore special segments, close open subpaths, and treat gaps as lines. */
-static MyError draw_outputpathforfill(const Draw::PathComponent* path,
+static MyError draw_outputpathforfill(Draw::Path path,
                                               PDriverWS& psWS)
 {
-    const Draw::PathComponent* p = path;
+    const Draw::PathComponent* p = path.components();
     Draw::DrawOp open = Draw::DrawOp_End;
 
     for (;;) {
@@ -363,9 +363,9 @@ static MyError draw_outputpathforfill(const Draw::PathComponent* path,
 }
 
 /* As draw_outputpathforfill, but fill each subpath as it completes. */
-static MyError draw_outputbysubpaths(const Draw::PathComponent* path, PDriverWS& psWS)
+static MyError draw_outputbysubpaths(Draw::Path path, PDriverWS& psWS)
 {
-    const Draw::PathComponent* p = path;
+    const Draw::PathComponent* p = path.components();
     Draw::DrawOp open = Draw::DrawOp_End;
 
     for (;;) {
@@ -457,11 +457,11 @@ static MyError draw_outputbysubpaths(const Draw::PathComponent* path, PDriverWS&
  * Gaps are treated as moves, which can require splitting a component
  * into multiple PostScript path components.
  */
-static MyError draw_outputpathforstroke(const Draw::PathComponent* path,
+static MyError draw_outputpathforstroke(Draw::Path path,
                                         bool closeOpen,
                                         PDriverWS& psWS)
 {
-    const Draw::PathComponent* componentEnd = path;
+    const Draw::PathComponent* componentEnd = path.components();
 
     for (;;) {
         const Draw::PathComponent* componentStart = nullptr;
@@ -616,19 +616,19 @@ componentFound: {
     }
 }
 
-static MyError draw_outputpathforopenstroke(const Draw::PathComponent* path,
+static MyError draw_outputpathforopenstroke(Draw::Path path,
                                                     PDriverWS& psWS)
 {
     return draw_outputpathforstroke(path, false, psWS);
 }
 
-static MyError draw_outputpathforclosedstroke(const Draw::PathComponent* path,
+static MyError draw_outputpathforclosedstroke(Draw::Path path,
                                                       PDriverWS& psWS)
 {
     return draw_outputpathforstroke(path, true, psWS);
 }
 
-MyError draw_boundaryonly(const Draw::PathComponent* path,
+MyError draw_boundaryonly(Draw::Path path,
                                   const Draw::Matrix* matrix,
                                   int32_t flatness,
                                   CoreWS& ws)
@@ -646,7 +646,7 @@ MyError draw_boundaryonly(const Draw::PathComponent* path,
     return output_grestore(job, psWS);
 }
 
-MyError draw_interiornobdry(const Draw::PathComponent* path,
+MyError draw_interiornobdry(Draw::Path path,
                                     uint32_t flags,
                                     const Draw::Matrix* matrix,
                                     int32_t flatness,
@@ -655,7 +655,7 @@ MyError draw_interiornobdry(const Draw::PathComponent* path,
     return draw_interior(path, flags, matrix, flatness, ws);
 }
 
-MyError draw_interior(const Draw::PathComponent* path,
+MyError draw_interior(Draw::Path path,
                               uint32_t flags,
                               const Draw::Matrix* matrix,
                               int32_t flatness,
@@ -685,7 +685,7 @@ MyError draw_interior(const Draw::PathComponent* path,
     return output_grestore(*ps_job_ws, psWS);
 }
 
-MyError draw_interiorwithbdry(const Draw::PathComponent* path,
+MyError draw_interiorwithbdry(Draw::Path path,
                                       uint32_t flags,
                                       const Draw::Matrix* matrix,
                                       int32_t flatness,
@@ -708,7 +708,7 @@ static bool draw_stroke_is_easy(const Draw::CapJoin* capJoin)
  * PostScript stroke directly. Otherwise, use Draw_ProcessPath to create
  * the outline and fill it.
  */
-MyError draw_strokenobdry(const Draw::PathComponent* path,
+MyError draw_strokenobdry(Draw::Path path,
                                   const Draw::Matrix* matrix,
                                   int32_t flatness,
                                   int32_t thickness,
@@ -720,7 +720,7 @@ MyError draw_strokenobdry(const Draw::PathComponent* path,
                        ws);
 }
 
-MyError draw_strokewithbdry(const Draw::PathComponent* path,
+MyError draw_strokewithbdry(Draw::Path path,
                                     const Draw::Matrix* matrix,
                                     int32_t flatness,
                                     int32_t thickness,
@@ -735,8 +735,8 @@ MyError draw_strokewithbdry(const Draw::PathComponent* path,
 // `draw_stroke_easy`
 // This is a (comparatively) easy case - we simply need to output the path
 // correctly and tell PostScript to stroke it.
-static MyError draw_stroke_easy(const Draw::PathComponent* path,
-                                const Draw::Matrix *matrix,
+static MyError draw_stroke_easy(Draw::Path path,
+                                const Draw::Matrix* matrix,
                                 int32_t flatness,
                                 int32_t thickness,
                                 const Draw::CapJoin* capJoin,
@@ -762,7 +762,7 @@ static MyError draw_stroke_easy(const Draw::PathComponent* path,
     return output_grestore(job, psWS);
 }
 
-MyError draw_stroke(const Draw::PathComponent* path,
+MyError draw_stroke(Draw::Path path,
                             const Draw::Matrix* matrix,
                             int32_t flatness,
                             int32_t thickness,
@@ -811,10 +811,8 @@ MyError draw_stroke(const Draw::PathComponent* path,
         return MyError::OOM();
 
     // Put header into RMA block to make it a Draw output buffer.
-    Draw::PathComponent* flattenedPath = (Draw::PathComponent*)(void*)flattened.get();
-    Draw::PathComponent* header = flattenedPath;
-    header[0] = Draw::DrawOp_End;
-    header[1] = Draw::PathComponent::endOfPathMarker(size - 8);
+    Draw::Path flattenedPath((Draw::PathComponent*)(void*)flattened.get());
+    flattenedPath.initialiseOutputBuffer(size);
 
     if ((err = Draw::processPath(path,
                                  ProcessPath_Flatten + ProcessPath_Thicken,
@@ -837,7 +835,7 @@ MyError draw_stroke(const Draw::PathComponent* path,
     return output_grestore(*ps_job_ws, psWS);
 }
 
-MyError draw_thinstroke(const Draw::PathComponent* path,
+MyError draw_thinstroke(Draw::Path path,
                                 const Draw::Matrix* matrix,
                                 int32_t flatness,
                                 const Draw::DashPattern* dash,

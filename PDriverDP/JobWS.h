@@ -265,7 +265,7 @@ class DpPlotWorkspace
 public:
     DpPlotWorkspace() : m_dashStyle(0) { }
 
-    Draw::PathComponent* path() { return m_path; }
+    Draw::Path path() { return Draw::Path(m_path); }
     uint8_t* fontChunkBuffer() { return (uint8_t*)m_path; }
     uint32_t fontChunkBufferBytes() const
     {

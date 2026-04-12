@@ -118,13 +118,6 @@ public:
     PathComponent(Unit unit) : m_v((uint32_t)unit.raw()) { }
     PathComponent(const PathComponent* path) : m_v(uintptr_t(path)) { }
 
-    // This would be far better in a Path object.
-    // https://www.riscosopen.org/wiki/documentation/show/Draw%20Path%20Block
-    // See comment under "Code 0 - End of Path". Insert the size in the path.
-    static PathComponent endOfPathMarker(uint32_t remaining) {
-        PathComponent t; t.m_v = remaining; return t;
-    }
-
     PathComponent& operator=(const PathComponent& rhs) {
         m_v = rhs.m_v;
         return *this;
@@ -148,7 +141,36 @@ public:
     PathComponent* continuation() const { return (PathComponent*)m_v; }
 
 private:
+    friend class Path;
+
+    static PathComponent raw(uint32_t value) {
+        PathComponent t;
+        t.m_v = value;
+        return t;
+    }
+
+private:
     uint32_t m_v;
+};
+
+class Path {
+public:
+    enum { OutputHeaderBytes = 2 * sizeof(PathComponent) };
+
+    Path() : m_components(nullptr) { }
+    Path(PathComponent* components) : m_components(components) { }
+    Path(const PathComponent* components) : m_components((PathComponent*)components) { }
+
+    PathComponent* components() { return m_components; }
+    const PathComponent* components() const { return m_components; }
+
+    void initialiseOutputBuffer(uint32_t byteSize) {
+        m_components[0] = DrawOp_End;
+        m_components[1] = PathComponent::raw(byteSize - OutputHeaderBytes);
+    }
+
+private:
+    PathComponent* m_components;
 };
 
 // Some explicit conversions.

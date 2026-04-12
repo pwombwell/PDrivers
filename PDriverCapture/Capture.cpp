@@ -369,7 +369,7 @@ MyError plot_fillclipbox(CoreWS& ws)
     return captureLog(ws, "plot_fillclipbox");
 }
 
-MyError draw_boundaryonly(const uint8_t* path,
+MyError draw_boundaryonly(Draw::Path path,
                                   const Draw::Matrix* matrix,
                                   int32_t flatness,
                                   CoreWS& ws)
@@ -379,7 +379,7 @@ MyError draw_boundaryonly(const uint8_t* path,
     return captureLogf(ws, "draw_boundaryonly %ld", (long)flatness);
 }
 
-MyError draw_interiornobdry(const uint8_t* path,
+MyError draw_interiornobdry(Draw::Path path,
                                     uint32_t flags,
                                     const Draw::Matrix* matrix,
                                     int32_t flatness,
@@ -392,7 +392,7 @@ MyError draw_interiornobdry(const uint8_t* path,
                        (long)flatness);
 }
 
-MyError draw_interior(const uint8_t* path,
+MyError draw_interior(Draw::Path path,
                               uint32_t flags,
                               const Draw::Matrix* matrix,
                               int32_t flatness,
@@ -405,7 +405,7 @@ MyError draw_interior(const uint8_t* path,
                        (long)flatness);
 }
 
-MyError draw_interiorwithbdry(const uint8_t* path,
+MyError draw_interiorwithbdry(Draw::Path path,
                                       uint32_t flags,
                                       const Draw::Matrix* matrix,
                                       int32_t flatness,
@@ -418,61 +418,61 @@ MyError draw_interiorwithbdry(const uint8_t* path,
                        (long)flatness);
 }
 
-MyError draw_strokenobdry(const uint8_t* path,
+MyError draw_strokenobdry(Draw::Path path,
                                   const Draw::Matrix* matrix,
                                   int32_t flatness,
                                   int32_t thickness,
-                                  const uint32_t* cap_join,
-                                  const uint32_t* dash,
+                                  const Draw::CapJoin* capJoin,
+                                  const Draw::DashPattern* dash,
                                   CoreWS& ws)
 {
     UNUSED(path);
     UNUSED(matrix);
-    UNUSED(cap_join);
+    UNUSED(capJoin);
     UNUSED(dash);
     return captureLogf(ws, "draw_strokenobdry %ld %ld",
                        (long)flatness,
                        (long)thickness);
 }
 
-MyError draw_stroke(const uint8_t* path,
+MyError draw_stroke(Draw::Path path,
                             const Draw::Matrix* matrix,
                             int32_t flatness,
                             int32_t thickness,
-                            const uint32_t* cap_join,
-                            const uint32_t* dash,
+                            const Draw::CapJoin* capJoin,
+                            const Draw::DashPattern* dash,
                             CoreWS& ws)
 {
     UNUSED(path);
     UNUSED(matrix);
-    UNUSED(cap_join);
+    UNUSED(capJoin);
     UNUSED(dash);
     return captureLogf(ws, "draw_stroke %ld %ld",
                        (long)flatness,
                        (long)thickness);
 }
 
-MyError draw_strokewithbdry(const uint8_t* path,
+MyError draw_strokewithbdry(Draw::Path path,
                                     const Draw::Matrix* matrix,
                                     int32_t flatness,
                                     int32_t thickness,
-                                    const uint32_t* cap_join,
-                                    const uint32_t* dash,
+                                    const Draw::CapJoin* capJoin,
+                                    const Draw::DashPattern* dash,
                                     CoreWS& ws)
 {
     UNUSED(path);
     UNUSED(matrix);
-    UNUSED(cap_join);
+    UNUSED(capJoin);
     UNUSED(dash);
     return captureLogf(ws, "draw_strokewithbdry %ld %ld",
                        (long)flatness,
                        (long)thickness);
 }
 
-MyError draw_thinstroke(const uint8_t* path,
+MyError draw_thinstroke(Draw::Path path,
                                 const Draw::Matrix* matrix,
                                 int32_t flatness,
-                                const uint32_t* dash,
+                                const Draw::DashPattern* dash,
                                 CoreWS& ws)
 {
     UNUSED(path);

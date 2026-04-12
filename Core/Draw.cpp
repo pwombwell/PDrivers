@@ -81,7 +81,7 @@ VectorReturn InterceptDraw::fill(OS::Regs& regs)
     else
         selector &= 0x3Cu;
 
-    const Draw::PathComponent* path = (const Draw::PathComponent*)(uintptr_t)regs[0];
+    Draw::Path path((Draw::PathComponent*)(uintptr_t)regs[0]);
     const Draw::Matrix* matrix = (const Draw::Matrix*)(uintptr_t)regs[2];
     int32_t flatness = (int32_t)regs[3];
 
@@ -151,7 +151,7 @@ VectorReturn InterceptDraw::stroke(OS::Regs& regs)
             return drawReturn(err);
     }
 
-    const Draw::PathComponent* path = (const Draw::PathComponent*)(uintptr_t)regs[0];
+    Draw::Path path((Draw::PathComponent*)(uintptr_t)regs[0]);
     const Draw::Matrix* matrix = (const Draw::Matrix*)(uintptr_t)regs[2];
     int32_t flatness = (int32_t)regs[3];
     int32_t thickness = (int32_t)regs[4];

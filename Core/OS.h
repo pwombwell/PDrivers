@@ -120,12 +120,12 @@ MyError XOS_SpriteInitArea(Sprite::Area* area); // SpriteOp 9 + 256
 MyError XOS_SpriteReadPalette(uint32_t *r0, uint32_t *r1, uint32_t *r2, uint32_t *r3,
                              uint32_t *r4, uint32_t *r5, uint32_t *r6, uint32_t *r7);
 
-MyError XDraw_Fill(const void *path, uint32_t flags,
-                           const Draw::Matrix *matrix, int32_t flatness);
-MyError XDraw_Stroke(const void *path, uint32_t flags,
-                             const Draw::Matrix *matrix, int32_t flatness,
-                             int32_t thickness, const uint32_t *cap_join,
-                             const uint32_t *dash);
+MyError XDraw_Fill(Draw::Path path, uint32_t flags,
+                   const Draw::Matrix* matrix, int32_t flatness);
+MyError XDraw_Stroke(Draw::Path path, uint32_t flags,
+                     const Draw::Matrix* matrix, int32_t flatness,
+                     int32_t thickness, const Draw::CapJoin* capJoin,
+                     const Draw::DashPattern* dashPattern);
 MyError XJPEG_Info(uint32_t reason, const void *jpeg, uint32_t length,
                            uint32_t *width_out, uint32_t *height_out,
                            uint32_t *flags_out, uint32_t *xdpi_out, uint32_t *ydpi_out);

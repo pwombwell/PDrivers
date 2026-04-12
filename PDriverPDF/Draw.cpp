@@ -11,6 +11,7 @@
 #include "Core/Workspace.h"
 
 #include "RLib/OS/Error.h"
+#include "RLibX/Utils/ScopedPtr.h"
 
 #include <stddef.h>
 #include <stdint.h>
@@ -128,6 +129,11 @@ enum {
     DrawPath_Line = 8
 };
 
+static const uint8_t* draw_path_bytes(Draw::Path path)
+{
+    return (const uint8_t*)(const void*)path.components();
+}
+
 #if PSDebugEscapes
 static MyError readescapestate(int *escaped) {
     MyError err = XOS_ReadEscapeState(escaped);
@@ -230,8 +236,8 @@ static MyError draw_closeandfillpath(PDriverWS& psWS)
 }
 
 /* Output the dash pattern pointed to by dash. */
-static MyError draw_outputdashpattern(const uint32_t *dash,
-                                               PDriverWS& psWS) 
+static MyError draw_outputdashpattern(const Draw::DashPattern* dash,
+                                      PDriverWS& psWS)
 {
     if (dash == nullptr) {
         return nullptr;
@@ -242,10 +248,9 @@ static MyError draw_outputdashpattern(const uint32_t *dash,
         return err;
     }
 
-    uint32_t count = dash[1];
-    const uint32_t *p = dash + 2;
+    uint32_t count = dash->elementCount();
     for (uint32_t i = 0; i < count; ++i) {
-        err = draw_output_fixed24_8_space_no_offset((int64_t)p[i], psWS);
+        err = draw_output_fixed24_8_space_no_offset((int64_t)dash->element(i).raw(), psWS);
         if (err) {
             return err;
         }
@@ -256,7 +261,7 @@ static MyError draw_outputdashpattern(const uint32_t *dash,
         return err;
     }
 
-    err = draw_output_fixed24_8_space_no_offset((int64_t)dash[0], psWS);
+    err = draw_output_fixed24_8_space_no_offset((int64_t)dash->startOffset().raw(), psWS);
     if (err) {
         return err;
     }
@@ -265,15 +270,10 @@ static MyError draw_outputdashpattern(const uint32_t *dash,
 }
 
 /* Output the cap and join specification. */
-static MyError draw_outputcapandjoin(const uint32_t *cap_join,
+static MyError draw_outputcapandjoin(const Draw::CapJoin* capJoin,
                                               PDriverWS& psWS)
 {
-    uint32_t cap_join_word = cap_join[0];
-    uint32_t miter = cap_join[1];
-    int32_t cap = (int32_t)(cap_join_word & 0xFF);
-    int32_t join = (int32_t)((cap_join_word >> 8) & 0xFF);
-
-    MyError err = output_numberspace(cap, psWS);
+    MyError err = output_numberspace((int32_t)capJoin->startCapStyle(), psWS);
     if (err) {
         return err;
     }
@@ -281,7 +281,7 @@ static MyError draw_outputcapandjoin(const uint32_t *cap_join,
     if (err) {
         return err;
     }
-    err = output_numberspace(join, psWS);
+    err = output_numberspace((int32_t)capJoin->joinStyle(), psWS);
     if (err) {
         return err;
     }
@@ -289,7 +289,7 @@ static MyError draw_outputcapandjoin(const uint32_t *cap_join,
     if (err) {
         return err;
     }
-    err = output_numberspace((int32_t)miter, psWS);
+    err = output_numberspace(capJoin->miterLimit().raw(), psWS);
     if (err) {
         return err;
     }
@@ -299,7 +299,7 @@ static MyError draw_outputcapandjoin(const uint32_t *cap_join,
 /* Output the Draw transformation (matrix then origin-usersoffset) and flatness.
  * A "gsave" is emitted first.
  */
-static MyError draw_outputtransformandflatness(const Draw::Matrix *matrix,
+static MyError draw_outputtransformandflatness(const Draw::Matrix* matrix,
                                                        int32_t flatness,
                                                        CoreWS& ws)
 {
@@ -328,10 +328,10 @@ static MyError draw_outputtransformandflatness(const Draw::Matrix *matrix,
 }
 
 /* Ignore special segments, close open subpaths, and treat gaps as lines. */
-static MyError draw_outputpathforfill(const uint8_t *path,
+static MyError draw_outputpathforfill(Draw::Path path,
                                               PDriverWS& psWS)
 {
-    const uint8_t *p = path;
+    const uint8_t *p = draw_path_bytes(path);
     uint32_t open = 0;
 
     for (;;) {
@@ -442,10 +442,10 @@ static MyError draw_outputpathforfill(const uint8_t *path,
 }
 
 /* As draw_outputpathforfill, but fill each subpath as it completes. */
-static MyError draw_outputbysubpaths(const uint8_t *path,
+static MyError draw_outputbysubpaths(Draw::Path path,
                                               PDriverWS& psWS)
 {
-    const uint8_t *p = path;
+    const uint8_t *p = draw_path_bytes(path);
     uint32_t open = 0;
 
     for (;;) {
@@ -560,11 +560,11 @@ static MyError draw_outputbysubpaths(const uint8_t *path,
  * Gaps are treated as moves, which can require splitting a component
  * into multiple PostScript path components.
  */
-static MyError draw_outputpathforstroke(const uint8_t *path,
+static MyError draw_outputpathforstroke(Draw::Path path,
                                                 int close_open,
                                                 PDriverWS& psWS)
 {
-    const uint8_t *r1 = path;
+    const uint8_t *r1 = draw_path_bytes(path);
     const uint8_t *gap_none = (const uint8_t *)(uintptr_t)0x80000000u;
 
     for (;;) {
@@ -750,20 +750,20 @@ component_found: {
     }
 }
 
-static MyError draw_outputpathforopenstroke(const uint8_t *path,
+static MyError draw_outputpathforopenstroke(Draw::Path path,
                                                     PDriverWS& psWS)
 {
     return draw_outputpathforstroke(path, 0, psWS);
 }
 
-static MyError draw_outputpathforclosedstroke(const uint8_t *path,
+static MyError draw_outputpathforclosedstroke(Draw::Path path,
                                                       PDriverWS& psWS)
 {
     return draw_outputpathforstroke(path, -1, psWS);
 }
 
-MyError draw_boundaryonly(const uint8_t *path,
-                                  const Draw::Matrix *matrix,
+MyError draw_boundaryonly(Draw::Path path,
+                                  const Draw::Matrix* matrix,
                                   int32_t flatness,
                                   CoreWS& ws)
 {
@@ -789,18 +789,18 @@ MyError draw_boundaryonly(const uint8_t *path,
     return output_grestore(*ps_job_ws, psWS);
 }
 
-MyError draw_interiornobdry(const uint8_t *path,
+MyError draw_interiornobdry(Draw::Path path,
                                     uint32_t flags,
-                                    const Draw::Matrix *matrix,
+                                    const Draw::Matrix* matrix,
                                     int32_t flatness,
                                     CoreWS& ws)
 {
     return draw_interior(path, flags, matrix, flatness, ws);
 }
 
-MyError draw_interior(const uint8_t *path,
+MyError draw_interior(Draw::Path path,
                               uint32_t flags,
-                              const Draw::Matrix *matrix,
+                              const Draw::Matrix* matrix,
                               int32_t flatness,
                               CoreWS& ws)
 {
@@ -829,9 +829,9 @@ MyError draw_interior(const uint8_t *path,
     return output_grestore(*ps_job_ws, psWS);
 }
 
-MyError draw_interiorwithbdry(const uint8_t *path,
+MyError draw_interiorwithbdry(Draw::Path path,
                                       uint32_t flags,
-                                      const Draw::Matrix *matrix,
+                                      const Draw::Matrix* matrix,
                                       int32_t flatness,
                                       CoreWS& ws)
 {
@@ -842,47 +842,46 @@ MyError draw_interiorwithbdry(const uint8_t *path,
     return draw_boundaryonly(path, matrix, flatness, ws);
 }
 
-static int draw_stroke_is_easy(const uint32_t *cap_join) {
-    const uint8_t *bytes = (const uint8_t *)cap_join;
-    uint8_t cap1 = bytes[1];
-    uint8_t cap2 = bytes[2];
-    return (cap1 <= 2u) && (cap1 == cap2);
+static bool draw_stroke_is_easy(const Draw::CapJoin* capJoin)
+{
+    return capJoin->startCapStyle() <= 2 &&
+           capJoin->startCapStyle() == capJoin->endCapStyle();
 }
 
 /* If both caps are the same and neither is triangular, we can output a
  * PostScript stroke directly. Otherwise, use Draw_ProcessPath to create
  * the outline and fill it.
  */
-MyError draw_strokenobdry(const uint8_t *path,
-                                  const Draw::Matrix *matrix,
+MyError draw_strokenobdry(Draw::Path path,
+                                  const Draw::Matrix* matrix,
                                   int32_t flatness,
                                   int32_t thickness,
-                                  const uint32_t *cap_join,
-                                  const uint32_t *dash,
+                                  const Draw::CapJoin* capJoin,
+                                  const Draw::DashPattern* dash,
                                   CoreWS& ws)
 {
-    return draw_stroke(path, matrix, flatness, thickness, cap_join, dash,
+    return draw_stroke(path, matrix, flatness, thickness, capJoin, dash,
                        ws);
 }
 
-MyError draw_strokewithbdry(const uint8_t *path,
-                                    const Draw::Matrix *matrix,
+MyError draw_strokewithbdry(Draw::Path path,
+                                    const Draw::Matrix* matrix,
                                     int32_t flatness,
                                     int32_t thickness,
-                                    const uint32_t *cap_join,
-                                    const uint32_t *dash,
+                                    const Draw::CapJoin* capJoin,
+                                    const Draw::DashPattern* dash,
                                     CoreWS& ws)
 {
-    return draw_stroke(path, matrix, flatness, thickness, cap_join, dash,
+    return draw_stroke(path, matrix, flatness, thickness, capJoin, dash,
                        ws);
 }
 
-static MyError draw_stroke_easy(const uint8_t *path,
-                                const Draw::Matrix *matrix,
+static MyError draw_stroke_easy(Draw::Path path,
+                                const Draw::Matrix* matrix,
                                 int32_t flatness,
                                 int32_t thickness,
-                                const uint32_t *cap_join,
-                                const uint32_t *dash,
+                                const Draw::CapJoin* capJoin,
+                                const Draw::DashPattern* dash,
                                 PDriverWS& ws)
 {
     MyError err;
@@ -894,7 +893,7 @@ static MyError draw_stroke_easy(const uint8_t *path,
         return err;
     if ((err = draw_outputdashpattern(dash, ws)) != nullptr)
         return err;
-    if ((err = draw_outputcapandjoin(cap_join, ws)) != nullptr)
+    if ((err = draw_outputcapandjoin(capJoin, ws)) != nullptr)
         return err;
     if ((err = pdf_setlinewidth(thickness, ws)) != nullptr)
         return err;
@@ -904,18 +903,18 @@ static MyError draw_stroke_easy(const uint8_t *path,
     return output_grestore(job, ws);
 }
 
-MyError draw_stroke(const uint8_t *path,
-                            const Draw::Matrix *matrix,
+MyError draw_stroke(Draw::Path path,
+                            const Draw::Matrix* matrix,
                             int32_t flatness,
                             int32_t thickness,
-                            const uint32_t *cap_join,
-                            const uint32_t *dash,
+                            const Draw::CapJoin* capJoin,
+                            const Draw::DashPattern* dash,
                             CoreWS& ws)
 {
     JobWS *ps_job_ws = (JobWS *)ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
-    if (draw_stroke_is_easy(cap_join))  
-        return draw_stroke_easy(path, matrix, flatness, thickness, cap_join, dash, psWS);
+    if (draw_stroke_is_easy(capJoin))
+        return draw_stroke_easy(path, matrix, flatness, thickness, capJoin, dash, psWS);
 
 #if PSFreeFlatness
     if (flatness == 0) {
@@ -928,7 +927,7 @@ MyError draw_stroke(const uint8_t *path,
 #endif
 
     uint32_t size = 0;
-    MyError err = XDraw_ProcessPath(path,
+    MyError err = XDraw_ProcessPath(path.components(),
                                     ProcessPath_Flatten + ProcessPath_Thicken,
                                     nullptr,
                                     (uint32_t)flatness,
@@ -938,58 +937,42 @@ MyError draw_stroke(const uint8_t *path,
         return err;
     }
 
-    void *block;
-    err = rma_claim(size, block);
-    if (err) {
-        return err;
-    }
-    ws.temprmablock = block;
+    ScopedPtr<char> flattened;
+    if (!flattened.allocate(size))
+        return MyError::OOM();
 
-    uint32_t *header = (uint32_t *)block;
-    header[0] = 0;
-    header[1] = size - 8;
+    Draw::Path flattenedPath((Draw::PathComponent*)(void*)flattened.get());
+    flattenedPath.initialiseOutputBuffer(size);
 
-    err = XDraw_ProcessPath(path,
+    err = XDraw_ProcessPath(path.components(),
                             ProcessPath_Flatten + ProcessPath_Thicken,
                             nullptr,
                             (uint32_t)flatness,
-                            (uint32_t)(uintptr_t)block,
+                            (uint32_t)(uintptr_t)flattened.get(),
                             nullptr);
-    if (err) {
-        MyError release_err = release_temp_rma_block(ws);
-        return release_err ? release_err : err;
-    }
+    if (err)
+        return err;
 
     err = draw_outputtransformandflatness(matrix, flatness,
                                             ws);
-    if (err) {
-        MyError release_err = release_temp_rma_block(ws);
-        return release_err ? release_err : err;
-    }
+    if (err)
+        return err;
 
-    err = draw_outputbysubpaths((const uint8_t *)block, psWS);
-    if (err) {
-        MyError release_err = release_temp_rma_block(ws);
-        return release_err ? release_err : err;
-    }
+    err = draw_outputbysubpaths(flattenedPath, psWS);
+    if (err)
+        return err;
 
     err = output_grestore(*ps_job_ws, psWS);
-    if (err) {
-        MyError release_err = release_temp_rma_block(ws);
-        return release_err ? release_err : err;
-    }
-
-    MyError release_err = release_temp_rma_block(ws);
-    if (release_err)
-        return release_err;
+    if (err)
+        return err;
 
     return nullptr;
 }
 
-MyError draw_thinstroke(const uint8_t *path,
-                                const Draw::Matrix *matrix,
+MyError draw_thinstroke(Draw::Path path,
+                                const Draw::Matrix* matrix,
                                 int32_t flatness,
-                                const uint32_t *dash,
+                                const Draw::DashPattern* dash,
                                 CoreWS& ws)
 {
     JobWS *ps_job_ws = (JobWS *)ws.currentws;

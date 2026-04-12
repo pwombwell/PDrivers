@@ -568,29 +568,31 @@ MyError XOS_SpriteInitArea(Sprite::Area* area)
 }
 
 
-MyError XDraw_Fill(const void *path, uint32_t flags,
-                           const Draw::Matrix *matrix, int32_t flatness) {
+MyError XDraw_Fill(Draw::Path path, uint32_t flags,
+                   const Draw::Matrix* matrix, int32_t flatness)
+{
     return _swix(Draw_Fill,
                  _INR(0,3),
-                 uint32_t(path),
+                 uint32_t(path.components()),
                  flags,
                  uint32_t(matrix),
                  (uint32_t)flatness);
 }
 
-MyError XDraw_Stroke(const void *path, uint32_t flags,
-                             const Draw::Matrix *matrix, int32_t flatness,
-                             int32_t thickness, const uint32_t *cap_join,
-                             const uint32_t *dash) {
+MyError XDraw_Stroke(Draw::Path path, uint32_t flags,
+                     const Draw::Matrix* matrix, int32_t flatness,
+                     int32_t thickness, const Draw::CapJoin* capJoin,
+                     const Draw::DashPattern* dashPattern)
+{
     return _swix(Draw_Stroke,
                  _INR(0,6),
-                 uint32_t(path),
+                 uint32_t(path.components()),
                  flags,
                  uint32_t(matrix),
                  (uint32_t)flatness,
                  (uint32_t)thickness,
-                 uint32_t(cap_join),
-                 uint32_t(dash));
+                 uint32_t(capJoin),
+                 uint32_t(dashPattern));
 }
 
 MyError XMessageTrans_OpenFile(MessageTrans::Block *block,
