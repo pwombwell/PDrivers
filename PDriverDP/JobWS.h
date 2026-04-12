@@ -237,8 +237,9 @@ private:
     uint32_t                m_dumpPassImageCount;
 
     uint32_t                m_clipWidth;
-    Sprite::VDUContext      m_savedVduState;
     uint32_t                m_clipHeight;
+
+    Sprite::VDUContext      m_savedVduState;
     Sprite::VDUSaveArea*    m_vduSaveArea;
     UserRectangle*          m_currentRect;
     uint32_t                m_totalHeight;
