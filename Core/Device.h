@@ -318,50 +318,50 @@ MyError plot_fillclipbox(CoreWS& ws);
  *
  * Backends must handle origin/usersoffset adjustment for path coordinates.
  */
-MyError draw_boundaryonly(const uint8_t *path,
-                                  const Draw::Matrix *matrix,
+MyError draw_boundaryonly(const Draw::PathComponent* path,
+                                  const Draw::Matrix* matrix,
                                   int32_t flatness,
                                   CoreWS& ws);
-MyError draw_interiornobdry(const uint8_t *path,
+MyError draw_interiornobdry(const Draw::PathComponent* path,
                                     uint32_t flags,
-                                    const Draw::Matrix *matrix,
+                                    const Draw::Matrix* matrix,
                                     int32_t flatness,
                                     CoreWS& ws);
-MyError draw_interior(const uint8_t *path,
+MyError draw_interior(const Draw::PathComponent* path,
                               uint32_t flags,
-                              const Draw::Matrix *matrix,
+                              const Draw::Matrix* matrix,
                               int32_t flatness,
                               CoreWS& ws);
-MyError draw_interiorwithbdry(const uint8_t *path,
+MyError draw_interiorwithbdry(const Draw::PathComponent* path,
                                       uint32_t flags,
-                                      const Draw::Matrix *matrix,
+                                      const Draw::Matrix* matrix,
                                       int32_t flatness,
                                       CoreWS& ws);
-MyError draw_strokenobdry(const uint8_t *path,
-                                  const Draw::Matrix *matrix,
+MyError draw_strokenobdry(const Draw::PathComponent* path,
+                                  const Draw::Matrix* matrix,
                                   int32_t flatness,
                                   int32_t thickness,
-                                  const uint32_t *cap_join,
-                                  const uint32_t *dash,
+                                    const Draw::CapJoin* capJoin,
+                                const Draw::DashPattern* dashPattern,
                                   CoreWS& ws);
-MyError draw_stroke(const uint8_t *path,
-                            const Draw::Matrix *matrix,
+MyError draw_stroke(const Draw::PathComponent* path,
+                            const Draw::Matrix* matrix,
                             int32_t flatness,
                             int32_t thickness,
-                            const uint32_t *cap_join,
-                            const uint32_t *dash,
+                                    const Draw::CapJoin* capJoin,
+                                const Draw::DashPattern* dashPattern,
                             CoreWS& ws);
-MyError draw_strokewithbdry(const uint8_t *path,
-                                    const Draw::Matrix *matrix,
+MyError draw_strokewithbdry(const Draw::PathComponent* path,
+                                    const Draw::Matrix* matrix,
                                     int32_t flatness,
                                     int32_t thickness,
-                                    const uint32_t *cap_join,
-                                    const uint32_t *dash,
+                                    const Draw::CapJoin* capJoin,
+                                const Draw::DashPattern* dashPattern,
                                     CoreWS& ws);
-MyError draw_thinstroke(const uint8_t *path,
-                                const Draw::Matrix *matrix,
+MyError draw_thinstroke(const Draw::PathComponent* path,
+                                const Draw::Matrix* matrix,
                                 int32_t flatness,
-                                const uint32_t *dash,
+                                const Draw::DashPattern* dashPattern,
                                 CoreWS& ws);
 
 

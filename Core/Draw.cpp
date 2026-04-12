@@ -81,7 +81,7 @@ VectorReturn InterceptDraw::fill(OS::Regs& regs)
     else
         selector &= 0x3Cu;
 
-    const uint8_t* path = (const uint8_t*)(uintptr_t)regs[0];
+    const Draw::PathComponent* path = (const Draw::PathComponent*)(uintptr_t)regs[0];
     const Draw::Matrix* matrix = (const Draw::Matrix*)(uintptr_t)regs[2];
     int32_t flatness = (int32_t)regs[3];
 
@@ -151,12 +151,12 @@ VectorReturn InterceptDraw::stroke(OS::Regs& regs)
             return drawReturn(err);
     }
 
-    const uint8_t* path = (const uint8_t*)(uintptr_t)regs[0];
+    const Draw::PathComponent* path = (const Draw::PathComponent*)(uintptr_t)regs[0];
     const Draw::Matrix* matrix = (const Draw::Matrix*)(uintptr_t)regs[2];
     int32_t flatness = (int32_t)regs[3];
     int32_t thickness = (int32_t)regs[4];
-    const uint32_t* capJoin = (const uint32_t*)(uintptr_t)regs[5];
-    const uint32_t* dash = (const uint32_t*)(uintptr_t)regs[6];
+    const Draw::CapJoin* capJoin = (const Draw::CapJoin*)(uintptr_t)regs[5];
+    const Draw::DashPattern* dashPattern = (const Draw::DashPattern*)(uintptr_t)regs[6];
 
     if (thickness != 0) {
         uint32_t selector = fillStyle;
@@ -167,19 +167,19 @@ VectorReturn InterceptDraw::stroke(OS::Regs& regs)
 
         switch (selector) {
         case 0x00u: /* 2_000000 */
-            err = draw_stroke(path, matrix, flatness, thickness, capJoin, dash, m_ws);
+            err = draw_stroke(path, matrix, flatness, thickness, capJoin, dashPattern, m_ws);
             break;
 
         case 0x20u: /* 2_100000 */
-            err = draw_strokenobdry(path, matrix, flatness, thickness, capJoin, dash, m_ws);
+            err = draw_strokenobdry(path, matrix, flatness, thickness, capJoin, dashPattern, m_ws);
             break;
 
         case 0x30u: /* 2_110000 */
-            err = draw_stroke(path, matrix, flatness, thickness, capJoin, dash, m_ws);
+            err = draw_stroke(path, matrix, flatness, thickness, capJoin, dashPattern, m_ws);
             break;
 
         case 0x38u: /* 2_111000 */
-            err = draw_strokewithbdry(path, matrix, flatness, thickness, capJoin, dash, m_ws);
+            err = draw_strokewithbdry(path, matrix, flatness, thickness, capJoin, dashPattern, m_ws);
             break;
 
         case 0x3Cu: /* 2_111100 */
@@ -209,7 +209,7 @@ VectorReturn InterceptDraw::stroke(OS::Regs& regs)
             break;
 
         case 0x08u: /* 2_XX10XX */
-            err = draw_thinstroke(path, matrix, flatness, dash, m_ws);
+            err = draw_thinstroke(path, matrix, flatness, dashPattern, m_ws);
             break;
 
         case 0x0Cu: /* 2_XX11XX */

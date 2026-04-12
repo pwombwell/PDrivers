@@ -164,6 +164,48 @@ inline Geometry::Offset<Unit> fromOSUnit(const Geometry::Offset<OS::Unit>& p) {
     return Geometry::Offset<Unit>(fromOSUnit(p.dx), fromOSUnit(p.dy));
 }
 
+// Note that the data is appended after this block.
+// TODO: Probably template it like OS::ErrorBlock.
+struct DashPattern {
+    Draw::Unit m_startOffset;
+    uint32_t   m_elementCount;
+
+    Draw::Unit startOffset() const { return m_startOffset; }
+    uint32_t elementCount() const { return m_elementCount; }
+
+    Draw::Unit element(uint32_t index) const
+    {
+        const Draw::Unit* elements = (const Draw::Unit*)(const void*)(this + 1);
+        return elements[index];
+    }
+};
+
+// Todo: Unionise?
+struct CapJoin {
+    uint32_t   m_capJoinWord;
+    Draw::Unit m_miterLimit;
+
+    uint8_t joinStyle() const {
+        return (uint8_t)(m_capJoinWord & 0xff);
+    }
+
+    uint8_t startCapStyle() const {
+        return (uint8_t)((m_capJoinWord >> 8) & 0xff);
+    }
+
+    uint8_t endCapStyle() const {
+        return (uint8_t)((m_capJoinWord >> 16) & 0xff);
+    }
+
+    Draw::Unit miterLimit() const {
+        return m_miterLimit;
+    }
+
+    bool isSimpleCapStyle() const {
+        return startCapStyle() <= 2 && startCapStyle() == endCapStyle();
+    }
+};
+
 } // namespace Draw
 
 // Some implicit conversions - only OS::Unit to Draw::Unit since the other
