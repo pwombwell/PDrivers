@@ -6,6 +6,7 @@
 #include "PDriverPDF.h"
 
 #include "Common/Ascii85.h"
+#include "Common/ColTrans.h"
 #include "Common/FontColours.h"
 #include "Common/Font.h"
 #include "Common/PrinterFontName.h"
@@ -89,8 +90,11 @@ public:
     int32_t sourceclip_x;
     int32_t sourceclip_y;
 
-    /* ---- PDF output state ---- */
     PDF::Document m_pdfDocument;
+
+#if Medusa
+    ColourTransBlock32K m_colourTrans;
+#endif
 
 private:
     PrinterFontMapping   m_fontMapping;

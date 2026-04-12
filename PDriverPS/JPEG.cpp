@@ -274,10 +274,8 @@ static MyError jpeg_trans_matrix_scaling(const JPEG::Info& info, PDriverWS& psWS
     return output_immstring("JM\n", psWS);
 }
 
-MyError jpeg_ctrans_handle(void* outTableDescriptor,
-                                   CoreWS& ws) {
-    (void)outTableDescriptor;
-    (void)ws;
+MyError jpeg_ctrans_handle(ColourTrans::Block& outTableDescriptor, CoreWS& ws)
+{
     return nullptr;
 }
 

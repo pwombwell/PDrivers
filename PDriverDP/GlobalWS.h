@@ -11,6 +11,8 @@
 
 #define dp_data_dlm 12u
 
+
+
 class PDriverWS : public CoreWS
 {
 public:
@@ -27,6 +29,7 @@ public:
 
     /* PDumper string information. */
     uint8_t printer_strings[244];
+/* FIXME: 256 bytes before this are passed in via configure_setdriver(). need separate struct */
 
     uint32_t printer_configureword;
     PDumper* printer_pdumper_pointer;
@@ -38,7 +41,9 @@ public:
 
     uint8_t pending_pdumper_command[256];
     uint32_t pending_info_flag;
-    uint8_t pending_info_data[256];
+
+    uint8_t pending_info_data[256]; // FIXME: Similarly, this is set by configure_setdriver().
+
     PDumperList pdumper_list;
 };
 

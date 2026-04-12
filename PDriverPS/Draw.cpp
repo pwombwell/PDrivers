@@ -23,23 +23,6 @@ static inline CoreWS& ws_from_ps(PDriverWS& psWS)
     return *(CoreWS *)&psWS;
 }
 
-static Draw::Point draw_readpoint(const Draw::PathComponent*& path)
-{
-    Draw::Point point(path[0].unit(), path[1].unit());
-    path += 2;
-    return point;
-}
-
-static void draw_skippoint(const Draw::PathComponent*& path)
-{
-    path += 2;
-}
-
-static void draw_skipbezier(const Draw::PathComponent*& path)
-{
-    path += 6;
-}
-
 static bool draw_has_subpath(Draw::DrawOp open)
 {
     return open >= Draw::DrawOp_Move;
@@ -120,17 +103,17 @@ static MyError draw_curveto(Draw::Point p, PDriverWS& psWS)
     return draw_check_escape();
 }
 
-static MyError draw_bezierto(const Draw::PathComponent*& path, PDriverWS& psWS)
+static MyError draw_bezierto(Draw::Path& path, PDriverWS& psWS)
 {
-    MyError err = draw_outputcoords(draw_readpoint(path), psWS);
+    MyError err = draw_outputcoords(path.readPoint(), psWS);
     if (err)
         return err;
 
-    err = draw_outputcoords(draw_readpoint(path), psWS);
+    err = draw_outputcoords(path.readPoint(), psWS);
     if (err)
         return err;
 
-    return draw_curveto(draw_readpoint(path), psWS);
+    return draw_curveto(path.readPoint(), psWS);
 }
 
 static MyError draw_closepath(PDriverWS& psWS)
@@ -274,12 +257,11 @@ static MyError draw_outputtransformandflatness(const Draw::Matrix* matrix,
 static MyError draw_outputpathforfill(Draw::Path path,
                                               PDriverWS& psWS)
 {
-    const Draw::PathComponent* p = path.components();
+    Draw::Path p = path;
     Draw::DrawOp open = Draw::DrawOp_End;
 
     for (;;) {
-        Draw::DrawOp op = p->op();
-        p++;
+        Draw::DrawOp op = p.readOp();
 
         if (op > Draw::DrawOp_Line)
             return psWS.messages.lookupSingle(ErrorBlock_BadPathElement);
@@ -294,7 +276,7 @@ static MyError draw_outputpathforfill(Draw::Path path,
             }
             return nullptr;
         case Draw::DrawOp_ContinueAt:
-            p = p->continuation();
+            p.continueAt();
             break;
         case Draw::DrawOp_Move:
         case Draw::DrawOp_MoveInternal: {
@@ -305,7 +287,7 @@ static MyError draw_outputpathforfill(Draw::Path path,
                 }
             }
 
-            Draw::Point point = draw_readpoint(p);
+            Draw::Point point = p.readPoint();
 
             open = op;
             if (draw_should_output_subpath(open)) {
@@ -332,7 +314,7 @@ static MyError draw_outputpathforfill(Draw::Path path,
                 return psWS.messages.lookupSingle(ErrorBlock_BadPathSequence);
             }
             if (open > Draw::DrawOp_Move) {
-                draw_skipbezier(p);
+                p.skipBezier();
                 break;
             }
 
@@ -347,7 +329,7 @@ static MyError draw_outputpathforfill(Draw::Path path,
             if (!draw_has_subpath(open)) {
                 return psWS.messages.lookupSingle(ErrorBlock_BadPathSequence);
             }
-            Draw::Point point = draw_readpoint(p);
+            Draw::Point point = p.readPoint();
             if (draw_should_output_subpath(open)) {
                 MyError err = draw_lineto(point, psWS);
                 if (err) {
@@ -365,12 +347,11 @@ static MyError draw_outputpathforfill(Draw::Path path,
 /* As draw_outputpathforfill, but fill each subpath as it completes. */
 static MyError draw_outputbysubpaths(Draw::Path path, PDriverWS& psWS)
 {
-    const Draw::PathComponent* p = path.components();
+    Draw::Path p = path;
     Draw::DrawOp open = Draw::DrawOp_End;
 
     for (;;) {
-        Draw::DrawOp op = p->op();
-        p++;
+        Draw::DrawOp op = p.readOp();
 
         if (op > Draw::DrawOp_Line) {
             return psWS.messages.lookupSingle(ErrorBlock_BadPathElement);
@@ -386,7 +367,7 @@ static MyError draw_outputbysubpaths(Draw::Path path, PDriverWS& psWS)
             }
             return nullptr;
         case Draw::DrawOp_ContinueAt:
-            p = p->continuation();
+            p.continueAt();
             break;
         case Draw::DrawOp_Move:
         case Draw::DrawOp_MoveInternal: {
@@ -396,7 +377,7 @@ static MyError draw_outputbysubpaths(Draw::Path path, PDriverWS& psWS)
                     return err;
                 }
             }
-            Draw::Point point = draw_readpoint(p);
+            Draw::Point point = p.readPoint();
             open = op;
             if (draw_should_output_subpath(open)) {
                 MyError err = draw_moveto(point, psWS);
@@ -422,7 +403,7 @@ static MyError draw_outputbysubpaths(Draw::Path path, PDriverWS& psWS)
                 return psWS.messages.lookupSingle(ErrorBlock_BadPathSequence);
             }
             if (open > Draw::DrawOp_Move) {
-                draw_skipbezier(p);
+                p.skipBezier();
                 break;
             }
 
@@ -437,7 +418,7 @@ static MyError draw_outputbysubpaths(Draw::Path path, PDriverWS& psWS)
             if (!draw_has_subpath(open)) {
                 return psWS.messages.lookupSingle(ErrorBlock_BadPathSequence);
             }
-            Draw::Point point = draw_readpoint(p);
+            Draw::Point point = p.readPoint();
             if (draw_should_output_subpath(open)) {
                 MyError err = draw_lineto(point, psWS);
                 if (err) {
@@ -461,75 +442,74 @@ static MyError draw_outputpathforstroke(Draw::Path path,
                                         bool closeOpen,
                                         PDriverWS& psWS)
 {
-    const Draw::PathComponent* componentEnd = path.components();
+    Draw::Path componentEnd = path;
 
     for (;;) {
-        const Draw::PathComponent* componentStart = nullptr;
-        const Draw::PathComponent* gap = nullptr;
+        Draw::Path componentStart;
+        Draw::Path gap;
         bool closeComponent = false;
 
         for (;;) {
-            const Draw::PathComponent* element = componentEnd;
-            Draw::DrawOp op = componentEnd->op();
-            componentEnd++;
+            Draw::Path element = componentEnd;
+            Draw::DrawOp op = componentEnd.readOp();
 
             if (op > Draw::DrawOp_Line)
                 return psWS.messages.lookupSingle(ErrorBlock_BadPathElement);
 
             switch (op) {
             case Draw::DrawOp_End:
-                if (componentStart == nullptr)
+                if (componentStart.isNull())
                     return nullptr;
                 componentEnd = element;
                 closeComponent = closeOpen;
                 goto componentFound;
 
             case Draw::DrawOp_ContinueAt:
-                componentEnd = componentEnd->continuation();
+                componentEnd.continueAt();
                 break;
 
             case Draw::DrawOp_Move:
             case Draw::DrawOp_MoveInternal:
-                if (componentStart != nullptr) {
+                if (!componentStart.isNull()) {
                     componentEnd = element;
                     closeComponent = closeOpen;
                     goto componentFound;
                 }
                 componentStart = element;
-                componentEnd += 2;
-                gap = nullptr;
+                componentEnd.skipPoint();
+                gap = Draw::Path();
                 break;
 
             case Draw::DrawOp_CloseWithGap:
-                if (componentStart == nullptr)
+                if (componentStart.isNull())
                     return psWS.messages.lookupSingle(ErrorBlock_BadPathSequence);
                 gap = element;
                 closeComponent = false;
                 goto componentFound;
 
             case Draw::DrawOp_CloseWithLine:
-                if (componentStart == nullptr)
+                if (componentStart.isNull())
                     return psWS.messages.lookupSingle(ErrorBlock_BadPathSequence);
                 closeComponent = true;
                 goto componentFound;
 
             case Draw::DrawOp_Bezier:
-                if (componentStart == nullptr)
+                if (componentStart.isNull())
                     return psWS.messages.lookupSingle(ErrorBlock_BadPathSequence);
-                draw_skipbezier(componentEnd);
+                componentEnd.skipBezier();
                 break;
 
             case Draw::DrawOp_Gap:
-                if (componentStart == nullptr)
+                if (componentStart.isNull())
                     return psWS.messages.lookupSingle(ErrorBlock_BadPathSequence);
                 gap = element;
-                draw_skippoint(componentEnd);
+                componentEnd.skipPoint();
                 break;
 
             case Draw::DrawOp_Line:
-                if (componentStart == nullptr)
+                if (componentStart.isNull())
                     return psWS.messages.lookupSingle(ErrorBlock_BadPathSequence);
-                draw_skippoint(componentEnd);
+                componentEnd.skipPoint();
                 break;
 
             default:
@@ -538,24 +518,23 @@ static MyError draw_outputpathforstroke(Draw::Path path,
         }
 
 componentFound: {
-            const Draw::PathComponent* p = gap ? gap : componentStart;
+            Draw::Path p = gap.isNull() ? componentStart : gap;
 
             for (;;) {
-                Draw::DrawOp op = p->op();
-                p++;
+                Draw::DrawOp op = p.readOp();
 
                 if (op > Draw::DrawOp_Line)
                     return psWS.messages.lookupSingle(ErrorBlock_BadPathElement);
 
                 switch (op) {
                 case Draw::DrawOp_ContinueAt:
-                    p = p->continuation();
+                    p.continueAt();
                     break;
 
                 case Draw::DrawOp_Move:
                 case Draw::DrawOp_MoveInternal: {
-                    Draw::Point point = draw_readpoint(p);
-                    MyError err = (closeComponent && gap)
+                    Draw::Point point = p.readPoint();
+                    MyError err = (closeComponent && !gap.isNull())
                         ? draw_lineto(point, psWS)
                         : draw_moveto(point, psWS);
                     if (err)
@@ -575,14 +554,14 @@ componentFound: {
                 }
 
                 case Draw::DrawOp_Gap: {
-                    MyError err = draw_moveto(draw_readpoint(p), psWS);
+                    MyError err = draw_moveto(p.readPoint(), psWS);
                     if (err)
                         return err;
                     break;
                 }
 
                 case Draw::DrawOp_Line: {
-                    MyError err = draw_lineto(draw_readpoint(p), psWS);
+                    MyError err = draw_lineto(p.readPoint(), psWS);
                     if (err)
                         return err;
                     break;
@@ -597,7 +576,7 @@ componentFound: {
                 }
 
                 if (p == componentEnd) {
-                    if (gap) {
+                    if (!gap.isNull()) {
                         p = componentStart;
                     } else {
                         if (closeComponent) {

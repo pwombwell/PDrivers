@@ -401,7 +401,7 @@ static MyError sprite_setcolour(uint32_t *colourbounds_base,
 {
     // FIXME: Share with (at least PDF)
     (void)colourbounds_base;
-    JobWS& jobWS((JobWS&)ws.currentws);
+    JobWS& job((JobWS&)ws.currentws);
     PDriverWS& psWS = (PDriverWS&)ws;
 
     uint32_t pixval = (uint32_t)((uintptr_t)colourbounds_entry -
@@ -412,7 +412,7 @@ static MyError sprite_setcolour(uint32_t *colourbounds_base,
         rgb = palette[pixval].on;
 #if Medusa
     // Is it our truecolour translation table?
-    } else if (table == psWS.m_colourTransAnchor) {
+    } else if (table == &job.m_colourTrans) {
         // If so, the translation has already been done when we
         // plotted the chunk into the temporary sprite, so just
         // expand this grey level to RGB
@@ -421,13 +421,13 @@ static MyError sprite_setcolour(uint32_t *colourbounds_base,
 #endif
     } else if (table != nullptr) {
         uint8_t value = ((const uint8_t *)table)[pixval >> 2];
-        if ((jobWS.info.features & PDriverInfo::Colour_Colour) != 0) {
-            rgb = jobWS.getPixelValuesTable()[value];
+        if ((job.info.features & PDriverInfo::Colour_Colour) != 0) {
+            rgb = job.getPixelValuesTable()[value];
         } else {
             rgb = value | (value << 8) | (value << 16);
         }
     } else {
-        rgb = pixval_lookup(pixval >> 2, jobWS);
+        rgb = pixval_lookup(pixval >> 2, job);
     }
 
     MyError err = colour_setrealrgb(rgb, ws);
@@ -830,7 +830,7 @@ static MyError sprite_putchunk_allatonce(const uint8_t *data_base,
                                                  uint32_t pixel_mask,
                                                  int32_t height,
                                                 CoreJobWS *core_job_ws,
-                                                 JobWS& jobWS,
+                                                 JobWS& job,
                                                  PDriverWS& psWS)
 {
     uint32_t log2bpp = psWS.globaltempws.spritePlotting.spritelog2bpp;
@@ -845,10 +845,10 @@ static MyError sprite_putchunk_allatonce(const uint8_t *data_base,
         return err;
     }
 
-    Ascii85 ascii85(jobWS);
+    Ascii85 ascii85(job);
 
 #if PSSprRLEncode
-    if (jobWS.document().level2()) {
+    if (job.document().level2()) {
         // Flush bput before any ascii85.
         if ((err = ascii85.begin()) != nullptr)
             return err;
@@ -876,7 +876,7 @@ static MyError sprite_putchunk_allatonce(const uint8_t *data_base,
             if (palette.size() > 0) {
                 grey = palette[pixval].on;
 #if Medusa
-            } else if (table == psWS.m_colourTransAnchor) {
+            } else if (table == &job.m_colourTrans) {
                 grey = pixval;
 #endif
             } else if (table != nullptr) {
@@ -889,7 +889,7 @@ static MyError sprite_putchunk_allatonce(const uint8_t *data_base,
             }
 
 #if PSSprRLEncode
-            err = sprite_outputbyte(grey, ascii85, jobWS, psWS);
+            err = sprite_outputbyte(grey, ascii85, job, psWS);
             if (err) {
                 return err;
             }
@@ -930,10 +930,8 @@ static MyError sprite_putchunk_allatonce(const uint8_t *data_base,
     }
 
 #if PSSprRLEncode
-    err = sprite_endoutput(ascii85, jobWS, psWS);
-    if (err) {
+    if ((err = sprite_endoutput(ascii85, job, psWS)) != nullptr)
         return err;
-    }
 #endif
     return nullptr;
 }
@@ -1916,7 +1914,7 @@ MyError sprite_put(const Sprite::Selector& sprite,
         table = nullptr;
 
 #if Medusa
-    ColourTransBlock32K colourTrans32K(psWS.m_colourTransAnchor);
+    ColourTransBlock32K colourTrans32K;
 #endif
 
     jobWS.document().clearSourceClip();

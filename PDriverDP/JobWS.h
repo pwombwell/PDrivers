@@ -8,6 +8,8 @@
 #include "Common/ColTrans.h"
 #include "Core/Job.h"
 
+#include "PDumper.h"
+
 /* PDriverDP.JobWS -> C */
 
 #ifndef max_passes
@@ -21,13 +23,11 @@ class PDumper;
 class DpBufferSprite
 {
 public:
-    DpBufferSprite()
-    {
+    DpBufferSprite() {
         reset();
     }
 
-    void reset()
-    {
+    void reset() {
         m_name[0] = '\0';
         for (uint32_t i = 1; i < sizeof(m_name); ++i)
             m_name[i] = '\0';
@@ -38,13 +38,11 @@ public:
     const char* name() const { return m_name; }
     char* nameBuffer() { return m_name; }
 
-    void copyFrom(const DpBufferSprite& other)
-    {
+    void copyFrom(const DpBufferSprite& other) {
         memcpy(m_name, other.m_name, sizeof(m_name));
     }
 
-    Sprite::Selector selector(Sprite::Area* area) const
-    {
+    Sprite::Selector selector(Sprite::Area* area) const {
         if (area == nullptr)
             return Sprite::Selector(m_name);
 
@@ -59,7 +57,7 @@ enum {
     DpJobStringBytes = 244,
     DpJobFontCoordBlockBytes = (4 * 4) + (4 * 4),
     DpJobPathWords = (3 * 3 + 5 * 7 + 1 * 1),
-    DpJobDashPatternWords = 64 + 2,
+    DashEntries = 64 + 2,
     DpJobSpriteScaleWords = 8,
     DpJobSlavedFontBytes = 256,
     DpJobPrevFontScaleBytes = 8,
@@ -73,7 +71,7 @@ public:
 
     void copyFrom(const PDriverWS& ws);
 
-    uint8_t stripType() const { return m_stripType; }
+    StripType stripType() const { return StripType(m_stripType); }
     uint8_t outputBpp() const { return m_outputBpp; }
     uint8_t noPasses() const { return m_noPasses; }
     uint8_t dumpDepth() const { return m_dumpDepth; }
@@ -94,7 +92,7 @@ private:
     uint8_t  m_interlace;
     uint8_t  m_xInterlace;
     uint8_t  m_passesPerLine;
-    uint8_t  m_stripType;
+    uint8_t  m_stripType;  // StripType enum, but 8 bits.
     uint8_t  m_outputBpp;
     uint8_t  m_noPasses;
     uint8_t  m_pass;
@@ -263,37 +261,37 @@ private:
 class DpPlotWorkspace
 {
 public:
-    DpPlotWorkspace() : m_dashStyle(0) { }
+    DpPlotWorkspace() { u.d.m_dashStyle = nullptr; }
 
-    Draw::Path path() { return Draw::Path(m_path); }
-    uint8_t* fontChunkBuffer() { return (uint8_t*)m_path; }
-    uint32_t fontChunkBufferBytes() const
-    {
-        return sizeof(m_path) + sizeof(m_dashPattern);
-    }
+    Draw::Path path() { return Draw::Path(u.d.m_path); }
+    uint8_t* fontChunkBuffer() { return u.fontChunkData; }
+    uint32_t fontChunkBufferBytes() const { return sizeof(u); }
 
-    uint8_t* dashPatternBytes() { return m_dashPattern; }
-    uint32_t* dashPatternWords() { return (uint32_t *)(void *)m_dashPattern; }
+    ColourTrans::Block& colourTransBlock() { return u.colourTrans; }
+
     uint32_t* spriteScaleWords() { return (uint32_t *)(void *)m_spriteScale; }
 
-    const uint32_t* dashStyle() const
-    {
-        return (m_dashStyle != 0)
-            ? (const uint32_t *)(uintptr_t)m_dashStyle
-            : nullptr;
+    const Draw::DashPattern& dashPattern() { return u.d.m_dashPattern; }
+    Draw::Unit* dashPatternElements() { return &u.d.m_dashPattern.m_element[0]; }
+    const Draw::DashPattern* dashStyle() const { return u.d.m_dashStyle; }
+
+    void setDashStyle(const Draw::DashPattern* dashStyle) {
+       u.d.m_dashStyle = dashStyle;
     }
 
-    void setDashStyle(const uint32_t* dashStyle)
-    {
-        m_dashStyle = (uint32_t)(uintptr_t)dashStyle;
-    }
-
-    void clearDashStyle() { m_dashStyle = 0; }
+    void clearDashStyle() { u.d.m_dashStyle = nullptr; }
 
 private:
-    Draw::PathComponent m_path[DpJobPathWords];
-    uint8_t  m_dashPattern[4 * DpJobDashPatternWords];
-    uint32_t m_dashStyle;
+    // FIXME: Union of Draw:: stuff, and Font and Sprite.
+    union {
+        struct {
+            Draw::PathComponent m_path[DpJobPathWords];
+            Draw::SizedDashPattern<DashEntries> m_dashPattern;
+            const Draw::DashPattern* m_dashStyle;
+        } d;
+        uint8_t fontChunkData[DpJobPathWords*4];
+        ColourTrans::Block colourTrans;
+    } u;
     uint8_t  m_spriteScale[4 * DpJobSpriteScaleWords];
 };
 
@@ -319,7 +317,7 @@ struct JobWS : public CoreJobWS
 
     /* ColourTrans 32K table (4 words). */
     ColourTransBlock32K colourTrans32K; // ours are three... What's the extra for?
-    uint32_t            colourTrans32K_4;
+    StripType           colourTrans32K_4;
 
     DpJobConfig& config() { return m_config; }
     DpOutputState& output() { return m_output; }

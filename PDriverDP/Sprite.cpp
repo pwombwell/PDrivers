@@ -18,9 +18,6 @@
 
 #include <swis.h>
 
-extern MyError jpeg_ctrans_handle(void* outTableDescriptor,
-                                           CoreWS& ws);
-
 static const Sprite::ScaleFactor kUnitScale = {1, 1, 1, 1};
 
 enum SpriteTransformType {
@@ -148,7 +145,7 @@ static MyError spritePrepareTranslationTable(const Sprite::Info& spriteInfo,
                                                       uint32_t gcolAction,
                                                       const ColourTrans::Block* requestedTable,
                                                       const ColourTrans::Block*& tableOut,
-                                                      uint32_t* temporaryDescriptor,
+                                                      ColourTrans::Block& temporaryDescriptor,
                                                       JobWS& jobWS,
                                                       CoreWS& ws)
 {
@@ -167,14 +164,14 @@ static MyError spritePrepareTranslationTable(const Sprite::Info& spriteInfo,
         err = jpeg_ctrans_handle(temporaryDescriptor, ws);
         if (err != nullptr)
             return err;
-        tableOut = (const ColourTrans::Block*)(const void*)temporaryDescriptor;
+        tableOut = &temporaryDescriptor;
     }
 #endif
 
     if (spriteHasTranslationTable(tableOut))
         return nullptr;
 
-    void* temporaryTable = jobWS.plot().dashPatternBytes();
+    ColourTrans::Block* temporaryTable = &jobWS.plot().colourTransBlock();
     err = _swix(ColourTrans_SelectTable,
                 _INR(0, 5),
                 -1,
@@ -186,7 +183,7 @@ static MyError spritePrepareTranslationTable(const Sprite::Info& spriteInfo,
     if (err != nullptr)
         return err;
 
-    tableOut = (const ColourTrans::Block*)temporaryTable;
+    tableOut = temporaryTable;
     return nullptr;
 }
 
@@ -280,7 +277,7 @@ static MyError spritePutCommon(uint32_t reason,
     if (err != nullptr)
         return err;
 
-    uint32_t temporaryDescriptor[3];
+    ColourTrans::Block temporaryDescriptor;
     const ColourTrans::Block* effectiveTable = table;
     err = spritePrepareTranslationTable(spriteInfo,
                                         gcolAction,
@@ -331,7 +328,7 @@ static MyError spriteTransformCommon(uint32_t reason,
     if (err != nullptr)
         return err;
 
-    uint32_t temporaryDescriptor[3];
+    ColourTrans::Block temporaryDescriptor;
     const ColourTrans::Block* effectiveTable = table;
     err = spritePrepareTranslationTable(spriteInfo,
                                         gcolAction,
@@ -376,13 +373,13 @@ static MyError spriteTransformCommon(uint32_t reason,
 void sprite_clear32Ktable(JobWS& jobWS)
 {
     jobWS.colourTrans32K.init();
-    jobWS.colourTrans32K_4 = 0;
+    jobWS.colourTrans32K_4 = StripType_Monochrome;
 }
 
 void sprite_free32Ktable(JobWS& jobWS)
 {
     (void)jobWS.colourTrans32K.free();
-    jobWS.colourTrans32K_4 = 0;
+    jobWS.colourTrans32K_4 = StripType_Monochrome;
 }
 
 MyError sprite_put(uint32_t reason,

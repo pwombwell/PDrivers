@@ -151,8 +151,7 @@ MyError configure_setprinter(CoreWS& ws)
     return ws.messages.lookupSingle(ErrorBlock_PrintBadSetPrinter);
 }
 
-MyError configure_setdriver(const CoreSetDriverArgs *args,
-                                    CoreWS& ws)
+MyError configure_setdriver(const CoreSetDriverArgs *args, CoreWS& ws)
 {
     if (!args) {
         return nullptr;

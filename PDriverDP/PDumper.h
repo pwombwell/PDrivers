@@ -1,7 +1,28 @@
+#ifndef PDUMPER_H
+#define PDUMPER_H
+
 #pragma once
 
 #include "RLib/RLib.h"
 #include "RLibX/Utils/List.h"
+
+enum StripType /* : uint8_t */ {
+    StripType_Monochrome    = 0, // monochrome
+    StripType_Greyscale     = 1, // grey scale
+    StripType_256           = 2, // 256 colour
+    StripType_24bppMultiple = 3, // Multiple pass 24 bit colour (RISC OS 3 only)
+    StripType_16bppSingle   = 4, // Single pass 16 bit colour (RISC OS 3.5 or later)
+    StripType_24bppSingle   = 5  // Single pass 24 bit colour (RISC OS 3.5 or later)
+};
+
+enum StripTypeMask {
+    StripTypeMask_Monochrome    = (1u << StripType_Monochrome),    // Monochrome         
+    StripTypeMask_Greyscale     = (1u << StripType_Greyscale),     // grey scale
+    StripTypeMask_256           = (1u << StripType_256),           // 256 colour
+    StripTypeMask_24bppMultiple = (1u << StripType_24bppMultiple), // Multiple pass 24 bit colour (RISC OS 3 only)
+    StripTypeMask_16bppSingle   = (1u << StripType_16bppSingle),   // Single pass 16 bit colour (RISC OS 3.5 or later)
+    StripTypeMask_24bppSingle   = (1u << StripType_24bppSingle)    // Single pass 24 bit colour (RISC OS 3.5 or later)
+};
 
 /* PDumper record layout (mirrors PDriverDP/Constants.s). */
 class PDumper {
@@ -30,7 +51,7 @@ public:
     void*       workspace;
     void*       branch_table;
     uint32_t    branches;
-    uint32_t    striptypemask;
+    StripTypeMask striptypemask;
 
 public: // FIXME: Norcroft - can't friend List due to namespaces?
     PDumper* m_next;
@@ -38,3 +59,4 @@ public: // FIXME: Norcroft - can't friend List due to namespaces?
 
 typedef riscos::Utils::List<PDumper> PDumperList;
 
+#endif

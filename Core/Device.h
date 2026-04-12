@@ -546,7 +546,7 @@ MyError font_declare(const char *name, uint32_t flags,
 /* JPEG routines. */
 
 /* Called when JPEG ctrans handle is requested. */
-MyError jpeg_ctrans_handle(void* outTableDescriptor,
+MyError jpeg_ctrans_handle(ColourTrans::Block& outTableDescriptor,
                                    CoreWS& ws);
 
 /*

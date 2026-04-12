@@ -7,17 +7,77 @@
 #include "RLib/OS.h"
 #include "RLib/OS/Sprite.h"
 
+enum { ThirtyTwo = 0x2E4B3233, ThirtyTwoPlus = 0x2B4B3233 };
+
+// A ColourTrans 32K Plus header, potentially pointed to by m_header.
+struct Header32kPlus {
+    Header32kPlus(uint32_t nColour, uint32_t modeFlags, uint32_t log2bpp)
+        : srcNColour(nColour), srcModeFlags(modeFlags), srcLog2BPP(log2bpp)
+        , destCount(256), tableFormat(0), headerSize(sizeof(*this))
+    { }
+
+    uint32_t srcNColour;    // number of colours - 1
+    uint32_t srcModeFlags;
+    uint32_t srcLog2BPP;
+    uint32_t destCount;     // Number of entries in destination palette
+    uint16_t tableFormat;   // Zero for this format
+    uint16_t headerSize;    // sizeof(Header32kPlus) == CTrans32Kplus_ExpectedSize
+
+    uint8_t* tableData() const { return (uint8_t*)this + sizeof(*this); }
+};
+
+ColourTransBlock32K::~ColourTransBlock32K()
+{
+    free();
+}
+
+void ColourTransBlock32K::free() {
+    delete m_ptr;
+    m_ptr = nullptr;
+    m_entries = nullptr;
+}
+
+bool ColourTransBlock32K::init32KPlus(uint32_t numColours,
+                                      uint32_t modeFlags,
+                                      uint32_t log2bpp)
+{
+    // Allocate a table that's the Header32kPlus, plus a byte per colour.
+    uint32_t totalBytes = numColours + sizeof(Header32kPlus);
+    m_ptr = new uint8_t[totalBytes];
+    if (m_ptr == nullptr)
+        return false;
+
+    // Placement new to construct the header.
+    Header32kPlus* header = new (m_ptr) Header32kPlus(numColours-1, modeFlags, log2bpp);
+    m_guard1 = ThirtyTwoPlus;
+    m_guard2 = ThirtyTwoPlus;
+
+    m_entries = header->tableData();
+
+    return true;
+}
+
+bool ColourTransBlock32K::init32K(uint32_t numColours) {
+    // Allocate a table that's a byte per colour.
+    m_ptr = new uint8_t[numColours];
+    if (m_ptr == nullptr)
+        return false;
+
+    m_guard1 = ThirtyTwo;
+    m_guard2 = ThirtyTwo;
+    m_entries = m_ptr;
+
+    return true;
+}
+
 MyError ColourTransBlock32K::makeColourTable(OS::Mode mode)
 {
     Sprite::ModeWord modeWord(mode);
     Sprite::Type spriteType = modeWord.type();
 
-    uint32_t headerSize = 0;
-    if (spriteType != Sprite::Type_Bpp16 &&
-        spriteType != Sprite::Type_Bpp32)
-    {
-        headerSize = ColourTransBlock32K::sizeOf32KPlusHeader();
-    }
+    bool use32kPlus = false;
+    if (spriteType != Sprite::Type_Bpp16 && spriteType != Sprite::Type_Bpp32)
+        use32kPlus = true;
 
     MyError err;
     uint32_t nColour;
@@ -39,10 +99,10 @@ MyError ColourTransBlock32K::makeColourTable(OS::Mode mode)
         return err;
 
     nColour++; // NColour is 1 less. Note 32bpp modes return -1 (Why?!)
-    if (nColour == 0u) {
+    if (nColour == 0) {
         // 32bpp, so 16M colours.
         nColour = 32*1024;  // 16M can use a more reasonable 32k
-        headerSize = 0;    //     and headerless '32K.'
+        use32kPlus = false; //     and headerless '32K.'
         modeFlags &= ~ModeFlag_DataFormatSub_RGB; //and always BGR
     }
 
@@ -59,16 +119,11 @@ MyError ColourTransBlock32K::makeColourTable(OS::Mode mode)
 
     bool rgbFlag = (modeFlags & ModeFlag_DataFormatSub_RGB) != 0;
 
-    // Allocate a block that includes any header, followed by a byte per colour.
-    uint32_t totalBytes = headerSize + nColour;
-    void* table;
-    if ((err = rma_claim(totalBytes, table)) != nullptr)
-        return err;
-
-    if (headerSize == 0)
-        init32K((uint8_t*)table);
-    else
-        init32KPlus(table, nColour - 1, modeFlags, log2bpp);
+    if (use32kPlus) {
+        if (!init32KPlus(nColour, modeFlags, log2bpp))
+            return MyError::OOM();
+    } else if (!init32K(nColour))
+        return MyError::OOM();
 
     uint8_t* tableEntry = entries();
     for (int32_t col = nColour - 1; col >= 0; --col) {

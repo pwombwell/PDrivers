@@ -28,10 +28,9 @@ MyError jpeg_output_fixed_space(const Base::Fixed<T>& v, PDriverWS& psWS)
     return jpeg_output_realspace(psWS, v.raw(), 1u<<T);
 }
 
-MyError jpeg_ctrans_handle(void* outTableDescriptor,
-                                   CoreWS& ws) {
-    (void)outTableDescriptor;
-    (void)ws;
+MyError jpeg_ctrans_handle(ColourTrans::Block& outTableDescriptor,
+                                   CoreWS& ws)
+{
     return nullptr;
 }
 

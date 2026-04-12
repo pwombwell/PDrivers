@@ -407,7 +407,7 @@ static MyError sprite_output16bpp_inline(const Sprite::ResolvedSelector& sprite,
     return sprite_inline_end(psWS);
 }
 
-static uint32_t sprite_lookup_rgb(const JobWS *job_ws,
+static uint32_t sprite_lookup_rgb(const JobWS& job,
                                   PDriverWS& psWS,
                                   uint32_t pixval,
                                   const ColourTrans::Block* table,
@@ -415,7 +415,7 @@ static uint32_t sprite_lookup_rgb(const JobWS *job_ws,
 {
     // FIXME: Share with (at least PS)
     if (table == nullptr)
-        return pixval_lookup(pixval, *job_ws);
+        return pixval_lookup(pixval, job);
 
     // palette only has a size if a palette was requested on entry to the
     // PDriver, and passes validity checks. Use it in preference.
@@ -424,7 +424,7 @@ static uint32_t sprite_lookup_rgb(const JobWS *job_ws,
 
 #if Medusa
     // Is it our truecolour translation table?
-    if (table == psWS.m_colourTransAnchor) {
+    if (table == &job.m_colourTrans) {
         // If so, the translation has already been done when we
         // plotted the chunk into the temporary sprite, so just
         // expand this grey level to RGB
@@ -435,8 +435,8 @@ static uint32_t sprite_lookup_rgb(const JobWS *job_ws,
 
     // FIXME: PS casts to uint32_t? Which is correct?
     uint32_t value = ((const uint8_t *)table)[pixval >> 2];
-    if ((job_ws->info.features & PDriverInfo::Colour_Colour) != 0)
-        return job_ws->getPixelValuesTable()[value];
+    if ((job.info.features & PDriverInfo::Colour_Colour) != 0)
+        return job.getPixelValuesTable()[value];
 
     return value | (value << 8) | (value << 16);
 }
@@ -449,7 +449,7 @@ static MyError sprite_output_paletted_inline(const Sprite::ResolvedSelector& spr
                                                       CoreWS& ws)
 {
     CoreJobWS *core_job_ws = ws.currentws;
-    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    JobWS& job = *(JobWS *)ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
 
     MyError err;
@@ -478,7 +478,7 @@ static MyError sprite_output_paletted_inline(const Sprite::ResolvedSelector& spr
     if (mask)
         mask_row_bytes = ((spriteInfo.width() + 31u) >> 5) * 4u;
 
-    uint32_t row_index = hdr.height() - 1 - (uint32_t)ps_job_ws->sourceclip_y;
+    uint32_t row_index = hdr.height() - 1 - (uint32_t)job.sourceclip_y;
     image += row_index * image_row_bytes;
     if (mask) {
         mask += row_index * mask_row_bytes;
@@ -495,7 +495,7 @@ static MyError sprite_output_paletted_inline(const Sprite::ResolvedSelector& spr
             return err;
         }
 
-        uint32_t pixel_index = (uint32_t)ps_job_ws->sourceclip_x;
+        uint32_t pixel_index = (uint32_t)job.sourceclip_x;
         uint32_t bit_index = pixel_index * bits_per_pixel;
         const uint8_t *row_ptr = image;
         const uint32_t *data_word_ptr = (const uint32_t *)(row_ptr + ((bit_index >> 5) << 2));
@@ -527,7 +527,7 @@ static MyError sprite_output_paletted_inline(const Sprite::ResolvedSelector& spr
                 if ((mask_word & 1u) == 0u) {
                     pixel = sprite_fake_mask_colour;
                 } else {
-                    pixel = sprite_lookup_rgb(ps_job_ws, psWS,
+                    pixel = sprite_lookup_rgb(job, psWS,
                                               pixval, table, palette);
                 }
                 mask_word >>= 1;
@@ -536,7 +536,7 @@ static MyError sprite_output_paletted_inline(const Sprite::ResolvedSelector& spr
                     mask_ptr += 4;
                 }
             } else {
-                pixel = sprite_lookup_rgb(ps_job_ws, psWS,
+                pixel = sprite_lookup_rgb(job, psWS,
                                           pixval, table, palette);
             }
 
@@ -736,7 +736,7 @@ MyError sprite_put(const Sprite::Selector& sprite,
         table = nullptr;
 
 #if Medusa
-    ColourTransBlock32K colourTrans32K(psWS.m_colourTransAnchor);
+    ColourTransBlock32K colourTrans32K;
 #endif
 
     ps_job_ws->sourceclip_x = 0;

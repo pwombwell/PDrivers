@@ -77,7 +77,6 @@ public:
     SharedOutputBuffer m_sharedOutput;
 
 #if Medusa
-    ColourTransBlock32K* m_colourTransAnchor; // To determine if it's our lookup table.
     Sprite::Header* spritemskaddress;
 #endif
 

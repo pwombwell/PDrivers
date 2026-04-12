@@ -78,10 +78,6 @@ public:
     /* bput and ASCII85 line buffers are shared between jobs. */
     SharedOutputBuffer m_sharedOutput;
 
-#if Medusa
-    ColourTransBlock32K* m_colourTransAnchor; // To determine if it's our lookup table.
-#endif
-
     /* Temporary sprite area. */
     struct {
         Sprite::Area area;

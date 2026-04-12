@@ -5,6 +5,7 @@
 
 #include "PDriverPS.h"
 #include "Common/Ascii85.h"
+#include "Common/ColTrans.h"
 #include "Common/FontColours.h"
 #include "Core/Job.h"
 #include "Common/Font.h"
@@ -63,6 +64,10 @@ public:
     uint32_t coordsystem;
     int32_t coordscaleX;
     int32_t coordscaleY;
+#endif
+
+#if Medusa
+    ColourTransBlock32K m_colourTrans;
 #endif
 
 private:

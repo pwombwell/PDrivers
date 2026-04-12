@@ -1,12 +1,12 @@
 #include "kernel.h"
 
 #include "Core/PDriver.h"
-#include "MiscOp.h"
 
 #include "GlobalWS.h"
 #include "Private.h"
 
 #include "Core/Constants.h"
+#include "Core/Device.h"
 #include "Core/Job.h"
 #include "Core/MsgCode.h"
 #include "Core/OS.h"
@@ -31,7 +31,7 @@ static MyError miscop_addpdumper(CoreWS& ws,
     void *workspace = (void *)(uintptr_t)args->r[3];
     void *branch_table = (void *)(uintptr_t)args->r[4];
     uint32_t branch_mask = args->r[5];
-    uint32_t strip_mask = args->r[6];
+    StripTypeMask strip_mask = StripTypeMask(args->r[6]);
 
     if (required_version > Module_Version) {
         return ws.messages.lookupSingle(ErrorBlock_PDumperTooOld);

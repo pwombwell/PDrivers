@@ -44,8 +44,7 @@ static MyError plot_strokeit(Draw::Path path,
 #endif
 
     Draw::Matrix matrix = plot_builddrawmatrix(job);
-    const Draw::DashPattern* dash =
-        (const Draw::DashPattern*)(const void*)job.plot().dashStyle();
+    const Draw::DashPattern* dash = job.plot().dashStyle();
     const Draw::CapJoin* capJoin = (const Draw::CapJoin*)(const void*)joinstyles;
     return XDraw_Stroke(path, flags, &matrix, 0, 512, capJoin, dash);
 }
@@ -259,7 +258,7 @@ static void plot_nostart(Point<OS::Unit>& p1, const Point<OS::Unit>& p0)
 #if defined(RealDottedLines) && RealDottedLines
 static MyError plot_generate_dot_dash(JobWS& job, CoreWS& ws)
 {
-    (void)ws;
+    // read dot-dash length
     uint32_t r0 = 163;
     uint32_t r1 = 242;
     uint32_t r2 = 65;
@@ -267,53 +266,51 @@ static MyError plot_generate_dot_dash(JobWS& job, CoreWS& ws)
     if (err != nullptr)
         return err;
 
-    uint32_t length = r2 & 0x3Fu;
-    if (length == 0u)
+    uint32_t length = r2 & 0x3f;  // 6 bit length only
+    if (length == 0)
         length = 64u;
 
-    uint32_t* patternWords = job.plot().dashPatternWords();
-    uint8_t* patternBytes = job.plot().dashPatternBytes();
-    job.plot().setDashStyle(patternWords);
+    Draw::DashPattern* pattern = job.plot().dashPattern();
+    Draw::Unit* element[DashEntries] = job.plot().dashPatternElements();
+    job.plot().setDashStyle(pattern);
 
-    patternBytes[0] = 6;
-    r0 = 10;
-    err = XOS_Word(r0, patternBytes);
-    if (err != nullptr)
+    // read character defn 6 (dot dash patttern)
+    // Rather than use a 9-byte buffer, use a 3-word buffer and ignore the
+    // first three bytes. This aligns the reads, and avoids over-reading,
+    // which the original ARM code does (harmlessly, as it reuses a buffer).
+    union {
+        uint32_t w[3];
+        uint8_t  b[3*4];
+    } buffer;
+    buffer.b[3] = 6;
+    if ((err = XOS_Word(10, &buffer.b[3])) != nullptr)
         return err;
 
-    const uint32_t w0 = patternWords[0];
-    const uint32_t w1 = patternWords[1];
-    const uint32_t w2 = patternWords[2];
-
-    uint32_t low = (w0 >> 8) | (w1 << 24);
-    uint32_t high = (w1 >> 8) | (w2 << 24);
-    uint64_t bits = ((uint64_t)high << 32) | low;
+    uint64_t bits = ((uint64_t)buffer.w[2] << 32) | buffer.w[1];
 
     uint32_t count = 0;
-    uint32_t accum = 0;
-    int state = 1;
+    Draw::Unit accum = Draw::Unit(0);
+    int state = 1; // dot
 
     for (uint32_t i = 0; i < length; ++i) {
         const int bit = (bits >> 63) & 1;
         bits <<= 1;
         if (bit == state) {
-            accum += 0x200u;
+            accum += Draw::Unit(2);
         } else {
-            ++count;
-            patternWords[count] = accum;
-            accum = 0x200u;
+            element[count++] = accum;
+            accum = Draw::Unit(2);
             state ^= 1;
         }
     }
 
-    ++count;
-    patternWords[count] = accum;
-    patternWords[0] = 0;
-    if ((count & 1u) != 0u) {
-        ++count;
-        patternWords[count] = 0;
-    }
-    patternWords[1] = count;
+    element[count++] = accum;
+
+    pattern->m_startOffset = Draw::Unit(0); // always start at the beginning(!)
+    if ((count & 1) != 0)       // even pattern length?
+        pattern[count++] = Draw::Unit(0);   // force realignment
+
+    pattern->m_elementCount = count;
 
     return nullptr;
 }

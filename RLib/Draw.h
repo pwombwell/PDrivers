@@ -164,6 +164,28 @@ public:
     PathComponent* components() { return m_components; }
     const PathComponent* components() const { return m_components; }
 
+    bool isNull() const { return m_components == nullptr; }
+    bool operator==(const Path& rhs) const { return m_components == rhs.m_components; }
+    bool operator!=(const Path& rhs) const { return m_components != rhs.m_components; }
+
+    DrawOp op() const { return m_components->op(); }
+
+    DrawOp readOp() {
+        DrawOp op = m_components->op();
+        ++m_components;
+        return op;
+    }
+
+    Point readPoint() {
+        Point point(m_components[0].unit(), m_components[1].unit());
+        skipPoint();
+        return point;
+    }
+
+    void skipPoint() { m_components += 2; }
+    void skipBezier() { m_components += 6; }
+    void continueAt() { m_components = m_components->continuation(); }
+
     void initialiseOutputBuffer(uint32_t byteSize) {
         m_components[0] = DrawOp_End;
         m_components[1] = PathComponent::raw(byteSize - OutputHeaderBytes);
@@ -195,11 +217,15 @@ struct DashPattern {
     Draw::Unit startOffset() const { return m_startOffset; }
     uint32_t elementCount() const { return m_elementCount; }
 
-    Draw::Unit element(uint32_t index) const
-    {
+    Draw::Unit element(uint32_t index) const {
         const Draw::Unit* elements = (const Draw::Unit*)(const void*)(this + 1);
         return elements[index];
     }
+};
+
+template<size_t N>
+struct SizedDashPattern : DashPattern {
+    Draw::Unit m_element[N];
 };
 
 // Todo: Unionise?

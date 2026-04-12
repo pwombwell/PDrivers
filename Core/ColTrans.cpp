@@ -194,7 +194,7 @@ VectorReturn InterceptColTrans::tableGenerate(OS::Regs& regs)
 
         // should only get here for jpeg request, deep pixels to
         // non-deep strip type
-        return jpeg_ctrans_handle((void*)(uintptr_t)regs[4], m_ws);
+        return jpeg_ctrans_handle(*(ColourTrans::Block*)(uintptr_t)regs[4], m_ws);
     }
 
 // .intcolour_not_jpeg

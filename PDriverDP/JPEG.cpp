@@ -121,30 +121,24 @@ static void jpegBuildScaledDestination(JobWS& jobWS,
 
 static bool jpegNeedsColourTrans(const JobWS& jobWS)
 {
-    return jobWS.config().stripType() <= 2;
+    return jobWS.config().stripType() <= StripType_256;
 }
 
-MyError jpeg_ctrans_handle(void* outTableDescriptor,
-                                    CoreWS& ws)
+MyError jpeg_ctrans_handle(ColourTrans::Block& outTableDescriptor, CoreWS& ws)
 {
     JobWS& jobWS(toJobWS(*ws.currentws));
-    uint32_t type = 0;
+    StripType type = StripType_Monochrome;
 
-    if (jobWS.config().stripType() <= 1)
-        type = 1;
-    else if (jobWS.config().stripType() == 2)
-        type = 2;
+    if (jobWS.config().stripType() <= StripType_Greyscale)
+        type = StripType_Greyscale;
+    else if (jobWS.config().stripType() == StripType_256)
+        type = StripType_256;
     else
         return nullptr;
 
     if (jobWS.colourTrans32K.entries() == nullptr) {
-        void* table = nullptr;
-        MyError err = rma_claim(32u * 1024u, table);
-        if (err != nullptr)
-            return err;
-
-        jobWS.colourTrans32K.init32K((uint8_t*)table);
-        jobWS.colourTrans32K_4 = 0;
+        jobWS.colourTrans32K.init32K(32*1024);
+        jobWS.colourTrans32K_4 = StripType_Monochrome;
     }
 
     if (jobWS.colourTrans32K_4 != type) {
@@ -159,7 +153,7 @@ MyError jpeg_ctrans_handle(void* outTableDescriptor,
             b = (b << 3) | (b >> 2);
 
             uint32_t bbGGRR00 = (b << 24) | (g << 16) | (r << 8);
-            if (type == 1) {
+            if (type == StripType_Greyscale) {
                 uint32_t grey = (r * 5u) + (g * 9u) + (b * 2u);
                 grey >>= 4;
                 bbGGRR00 = (grey << 24) | (grey << 16) | (grey << 8);
@@ -171,11 +165,8 @@ MyError jpeg_ctrans_handle(void* outTableDescriptor,
         jobWS.colourTrans32K_4 = type;
     }
 
-    uint32_t* outWords = (uint32_t*)outTableDescriptor;
-    const uint32_t* inWords = (const uint32_t*)(const void*)&jobWS.colourTrans32K;
-    outWords[0] = inWords[0];
-    outWords[1] = inWords[1];
-    outWords[2] = inWords[2];
+    outTableDescriptor = jobWS.colourTrans32K; // Copy 12 bytes.
+
     return nullptr;
 }
 
