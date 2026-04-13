@@ -3,6 +3,7 @@
 #include "Colour.h"
 #include "GlobalWS.h"
 #include "JobWS.h"
+#include "Output.h"
 #include "PDriverPDF.h"
 #include "Private.h"
 
@@ -32,11 +33,13 @@ static MyError font_output_realspace(int32_t numerator,
                                              int32_t denominator,
                                             PDriverWS& psWS)
 {
+    Output output(psWS);
+
     MyError err = output_real(numerator, denominator, psWS);
     if (err) {
         return err;
     }
-    return output_character(' ', psWS);
+    return output.write(' ');
 }
 
 static MyError font_output_text_matrix(const Draw::Matrix& matrix,
@@ -44,31 +47,23 @@ static MyError font_output_text_matrix(const Draw::Matrix& matrix,
                                                int32_t ty,
                                             PDriverWS& psWS)
 {
-    MyError err = font_output_realspace(matrix.a.raw(), 65536, psWS);
-    if (err) {
+    MyError err;
+
+    Output output(psWS);
+    
+    if ((err = font_output_realspace(matrix.a.raw(), 65536, psWS)) != nullptr)
         return err;
-    }
-    err = font_output_realspace(matrix.b.raw(), 65536, psWS);
-    if (err) {
+    if ((err = font_output_realspace(matrix.b.raw(), 65536, psWS)) != nullptr)
         return err;
-    }
-    err = font_output_realspace(matrix.c.raw(), 65536, psWS);
-    if (err) {
+    if ((err = font_output_realspace(matrix.c.raw(), 65536, psWS)) != nullptr)
         return err;
-    }
-    err = font_output_realspace(matrix.d.raw(), 65536, psWS);
-    if (err) {
+    if ((err = font_output_realspace(matrix.d.raw(), 65536, psWS)) != nullptr)
         return err;
-    }
-    err = output_numberspace(tx, psWS);
-    if (err) {
+    if ((err = output.writeSpace(tx)) != nullptr)
         return err;
-    }
-    err = output_numberspace(ty, psWS);
-    if (err) {
+    if ((err = output.writeSpace(ty)) != nullptr)
         return err;
-    }
-    return output_immstring("Tm\n", psWS);
+    return output.write("Tm\n");
 }
 
 
@@ -104,60 +99,46 @@ static MyError font_output_identity_text_matrix(int32_t tx,
                                                         int32_t ty,
                                                     PDriverWS& psWS)
 {
-    MyError err = output_immstring("1 0 0 1 ", psWS);
-    if (err) {
+    Output output(psWS);
+
+    MyError err;
+    if ((err = output.write("1 0 0 1 ")) != nullptr)
         return err;
-    }
-    err = output_numberspace(tx, psWS);
-    if (err) {
+    if ((err = output.writeSpace(tx)) != nullptr)
         return err;
-    }
-    err = output_numberspace(ty, psWS);
-    if (err) {
+    if ((err = output.writeSpace(ty)) != nullptr)
         return err;
-    }
-    return output_immstring("Tm\n", psWS);
+    return output.write("Tm\n");
 }
 
-static MyError font_output_pdf_charliteral(uint8_t ch,
+static MyError font_output_pdf_charliteral(uint8_t c,
                                                    PDriverWS& psWS)
 {
-    MyError err = output_character('(', psWS);
-    if (err) {
+    Output output(psWS);
+
+    MyError err;
+    if ((err = output.write('(')) != nullptr)
         return err;
-    }
 
-    if (ch < ' ' || ch >= 126) {
-        err = output_character('\\', psWS);
-        if (err) {
+    if (c < ' ' || c >= 126) {
+        if ((err = output.write('\\')) != nullptr)
             return err;
-        }
-        err = output_character((uint8_t)('0' + (ch >> 6)), psWS);
-        if (err) {
+        if ((err = output.write('0' + (c >> 6))) != nullptr)
             return err;
-        }
-        err = output_character((uint8_t)('0' + ((ch >> 3) & 0x7)), psWS);
-        if (err) {
+        if ((err = output.write('0' + ((c >> 3) & 0x7))) != nullptr)
             return err;
-        }
-        err = output_character((uint8_t)('0' + (ch & 0x7)), psWS);
-        if (err) {
+        if ((err = output.write('0' + (c & 0x7))) != nullptr)
             return err;
-        }
     } else {
-        if (ch == '\\' || ch == '(' || ch == ')') {
-            err = output_character('\\', psWS);
-            if (err) {
+        if (c == '\\' || c == '(' || c == ')') {
+            if ((err = output.write('\\')) != nullptr)
                 return err;
-            }
         }
-        err = output_character(ch, psWS);
-        if (err) {
+        if ((err = output.write(c)) != nullptr)
             return err;
-        }
     }
 
-    return output_character(')', psWS);
+    return output.write(')');
 }
 
 static PrinterFontResolution font_resolve_printer_name(FontHandle fontHandle,
@@ -195,19 +176,21 @@ static MyError font_output_glyph_tj(const uint8_t *glyph,
                                             uint32_t glyph_len,
                                         PDriverWS& psWS)
 {
+    Output output(psWS);
+
     if (glyph_len == 1u) {
         MyError err = font_output_pdf_charliteral(glyph[0], psWS);
         if (err) {
             return err;
         }
-        return output_immstring(" Tj\n", psWS);
+        return output.write(" Tj\n");
     }
 
     MyError err = output_PSstring(glyph, glyph_len, psWS);
     if (err) {
         return err;
     }
-    return output_immstring("Tj\n", psWS);
+    return output.write("Tj\n");
 }
 
 static MyError font_make_reversed_units(const uint8_t *chunk,
@@ -325,40 +308,26 @@ static MyError font_draw_underline(uint32_t flags,
         return err;
     }
 
-    err = output_numberspace(line_width, psWS);
-    if (err) {
-        return err;
-    }
-    err = output_immstring("w\n", psWS);
-    if (err) {
-        return err;
-    }
+    Output output(psWS);
 
-    err = output_numberspace(sx, psWS);
-    if (err) {
+    if ((err = output.writeSpace(line_width)) != nullptr)
         return err;
-    }
-    err = output_numberspace(sy, psWS);
-    if (err) {
+    if ((err = output.write("w\n")) != nullptr)
         return err;
-    }
-    err = output_immstring("m\n", psWS);
-    if (err) {
-        return err;
-    }
 
-    err = output_numberspace(ex, psWS);
-    if (err) {
+    if ((err = output.writeSpace(sx)) != nullptr)
         return err;
-    }
-    err = output_numberspace(ey, psWS);
-    if (err) {
+    if ((err = output.writeSpace(sy)) != nullptr)
         return err;
-    }
-    err = output_immstring("l\nS\n", psWS);
-    if (err) {
+    if ((err = output.write("m\n")) != nullptr)
         return err;
-    }
+
+    if ((err = output.writeSpace(ex)) != nullptr)
+        return err;
+    if ((err = output.writeSpace(ey)) != nullptr)
+        return err;
+    if ((err = output.write("l\nS\n")) != nullptr)
+        return err;
 
     return output_restore(jobWS, psWS);
 }
@@ -438,27 +407,28 @@ static MyError font_dorubout(uint32_t bbGGRR00,
 
     int32_t width = right - left;
     int32_t height = box_top - box_bottom;
-    if (width <= 0 || height <= 0) {
+    if (width <= 0 || height <= 0)
         return nullptr;
-    }
 
-    err = output_numberspace(left, psWS);
+    Output output(psWS);
+
+    err = output.writeSpace(left);
     if (err) {
         return err;
     }
-    err = output_numberspace(box_bottom, psWS);
+    err = output.writeSpace(box_bottom);
     if (err) {
         return err;
     }
-    err = output_numberspace(width, psWS);
+    err = output.writeSpace(width);
     if (err) {
         return err;
     }
-    err = output_numberspace(height, psWS);
+    err = output.writeSpace(height);
     if (err) {
         return err;
     }
-    return output_immstring("re\nf\n", psWS);
+    return output.write("re\nf\n");
 }
 
 static void invalidate_fontstack(FontHandle font,
@@ -538,7 +508,7 @@ MyError font_declare(const char *name,
             jobWS.declaredfonts.init();
         }
 #if PSDebugFont
-        MyError err = output_immstring("% End of declared fonts\n", psWS);
+        MyError err = output.write("% End of declared fonts\n", psWS);
         if (err) {
             return err;
         }
@@ -560,7 +530,7 @@ MyError font_declare(const char *name,
     }
 
 #if PSDebugFont
-    err = output_immstring("% Declare font '", psWS);
+    err = output.write("% Declare font '", psWS);
     if (err) {
         return err;
     }
@@ -579,7 +549,7 @@ MyError font_declare(const char *name,
         }
         bytes[8 + idx] = (uint8_t)ch;
 #if PSDebugFont
-        err = output_character((uint8_t)ch, psWS);
+        err = output.write((uint8_t)ch, psWS);
         if (err) {
             return err;
         }
@@ -588,7 +558,7 @@ MyError font_declare(const char *name,
     }
 
 #if PSDebugFont
-    err = output_immstring("'\n", psWS);
+    err = output.write("'\n", psWS);
     if (err) {
         return err;
     }
@@ -674,7 +644,7 @@ MyError font_stringstart(uint32_t *max_chars_minus1,
     PDriverWS& psWS = *(PDriverWS *)&ws;
     MyError err = nullptr;
 #if PSDebugFont
-    err = output_immstring("% font_stringstart\n", psWS);
+    err = output.write("% font_stringstart\n", psWS);
     if (err) {
         return err;
     }
@@ -716,7 +686,7 @@ MyError font_stringstart(uint32_t *max_chars_minus1,
     if (err) {
         return err;
     }
-    return output_immstring("TS\n", psWS);
+    return output.write("TS\n", psWS);
 #endif
 #endif
 }
@@ -733,7 +703,7 @@ MyError font_stringend(CoreWS& ws)
     PDriverWS& psWS = *(PDriverWS *)&ws;
 #if PSCoordSpeedUps
 #if PSDebugFont
-    MyError err = output_immstring("% font_stringend\n", psWS);
+    MyError err = output.write("% font_stringend\n", psWS);
     if (err) {
         return err;
     }
@@ -742,7 +712,7 @@ MyError font_stringend(CoreWS& ws)
     return nullptr;
 #else
 #if PSDebugFont
-    MyError err = output_immstring("% font_stringend\n", psWS);
+    MyError err = output.write("% font_stringend\n", psWS);
     if (err) {
         return err;
     }
@@ -789,7 +759,7 @@ MyError font_passstart(uint32_t pass,
     PDriverWS& psWS = *(PDriverWS *)&ws;
     MyError err = nullptr;
 #if PSDebugFont
-    err = output_immstring("% font_passstart\n", psWS);
+    err = output.write("% font_passstart\n", psWS);
     if (err) {
         return err;
     }
@@ -845,7 +815,7 @@ MyError font_passend(uint32_t pass,
     }
 
 #if PSDebugFont
-    MyError err = output_immstring("% font_passend\n", psWS);
+    MyError err = output.write("% font_passend\n", psWS);
     if (err) {
         return err;
     }
@@ -988,10 +958,8 @@ MyError font_paintchunk(const uint8_t *chunk,
     if ((flags & FontPaintFlag_Reversed) != 0u &&
         codeunit_count > 1u &&
         (needs_positioning || codeunit_bytes > 1u)) {
-        err = font_make_reversed_units(chunk, length, codeunit_bytes, &render_alloc);
-        if (err) {
+        if ((err = font_make_reversed_units(chunk, length, codeunit_bytes, &render_alloc)) != nullptr)
             return err;
-        }
         render_chunk = render_alloc;
     }
 
@@ -1003,26 +971,18 @@ MyError font_paintchunk(const uint8_t *chunk,
         font_size_16 = 160;
     }
 
-    err = output_immstring("BT\n/F", psWS);
-    if (err) {
+    Output output(psWS);
+
+    if ((err = output.write("BT\n/F")) != nullptr)
         goto font_stub_cleanup;
-    }
-    err = output_number((int32_t)fontRecord->resourceId(), psWS);
-    if (err) {
+    if ((err = output.write((int32_t)fontRecord->resourceId())) != nullptr)
         goto font_stub_cleanup;
-    }
-    err = output_character(' ', psWS);
-    if (err) {
+    if ((err = output.write(' ')) != nullptr)
         goto font_stub_cleanup;
-    }
-    err = output_real(font_size_16, 16, psWS);
-    if (err) {
+    if ((err = output_real(font_size_16, 16, psWS)) != nullptr)
         goto font_stub_cleanup;
-    }
-    err = output_immstring(" Tf\n", psWS);
-    if (err) {
+    if ((err = output.write(" Tf\n")) != nullptr)
         goto font_stub_cleanup;
-    }
 
     if (!needs_positioning) {
         if ((flags & FontPaintFlag_Matrix) != 0u) {
@@ -1050,10 +1010,8 @@ MyError font_paintchunk(const uint8_t *chunk,
             goto font_stub_cleanup;
         }
 
-        err = output_immstring("Tj\n", psWS);
-        if (err) {
+        if ((err = output.write("Tj\n")) != nullptr)
             goto font_stub_cleanup;
-        }
     } else {
         for (uint32_t i = 0; i < codeunit_count; ++i) {
             int32_t offset_x = 0;
@@ -1087,14 +1045,12 @@ MyError font_paintchunk(const uint8_t *chunk,
             }
 
             const uint8_t *glyph = render_chunk + (i * codeunit_bytes);
-            err = font_output_glyph_tj(glyph, codeunit_bytes, psWS);
-            if (err) {
+            if ((err = font_output_glyph_tj(glyph, codeunit_bytes, psWS)) != nullptr)
                 goto font_stub_cleanup;
-            }
         }
     }
 
-    err = output_immstring("ET\n", psWS);
+    err = output.write("ET\n");
     if (err) {
         goto font_stub_cleanup;
     }
@@ -1121,10 +1077,8 @@ font_stub_cleanup:
     PDriverWS& psWS = *(PDriverWS *)&ws;
     MyError err = nullptr;
 #if PSDebugFont
-    err = output_immstring("% font_paintchunk\n", psWS);
-    if (err) {
+    if ((err = output.write("% font_paintchunk\n", psWS)) != nullptr)
         return err;
-    }
 #endif
 
     if (pass == 2) {
@@ -1178,48 +1132,38 @@ font_stub_cleanup:
         const char *ps_font_name = resolution.name();
 #if PSDebugFont
         if (resolution.fromCache()) {
-            (void)output_immstring("% Font handle ", psWS);
-            (void)output_numberspace((int32_t)font_handle, psWS);
-            (void)output_immstring(" maps to ", psWS);
-            (void)output_immstring(ps_font_name, psWS);
-            (void)output_character('\n', psWS);
+            (void)output.write("% Font handle ");
+            (void)output.writeSpace((int32_t)font_handle);
+            (void)output.write(" maps to ");
+            (void)output.write(ps_font_name);
+            (void)output.write('\n');
         }
         if (resolution.wasDeclared()) {
-            (void)output_immstring("% Mapping font handle ", psWS);
-            (void)output_numberspace((int32_t)font_handle, psWS);
-            (void)output_immstring(" to ", psWS);
-            (void)output_immstring(ps_font_name, psWS);
-            (void)output_character('\n', psWS);
+            (void)output.write("% Mapping font handle ");
+            (void)output.writeSpace((int32_t)font_handle);
+            (void)output.write(" to ");
+            (void)output.write(ps_font_name);
+            (void)output.write('\n');
         }
 #endif
 
-        err = output_character('/', psWS);
-        if (err) {
+        if ((err = output.write('/')) != nullptr)
             return err;
-        }
         const char *p = ps_font_name;
         while ((unsigned char)*p >= 32) {
             unsigned char ch = (unsigned char)*p++;
             if (ch == '*') {
                 continue;
             }
-            err = output_character(ch, psWS);
-            if (err) {
+            if ((err = output.write(ch)) != nullptr)
                 return err;
-            }
         }
-        err = output_character(' ', psWS);
-        if (err) {
+        if ((err = output.write(' ')) != nullptr)
             return err;
-        }
-        err = output_coordpair(size_x, size_y, psWS);
-        if (err) {
+        if ((err = output_coordpair(size_x, size_y, psWS)) != nullptr)
             return err;
-        }
-        err = output_immstring("Fn\n", psWS);
-        if (err) {
+        if ((err = output.write("Fn\n")) != nullptr)
             return err;
-        }
     }
 
     uint32_t flags = fontPaint.m_flags;
@@ -1234,53 +1178,35 @@ font_stub_cleanup:
     }
 
     uint32_t rgb = font_getfgrgb(core_job_ws, jobWS);
-    err = colour_setrealrgb(rgb, ws);
-    if (err) {
+    if ((err = colour_setrealrgb(rgb, ws)) != nullptr)
         return err;
-    }
 #if PSCoordSpeedUps
-    err = colour_ensure(ws);
-    if (err) {
+    if ((err = colour_ensure(ws)) != nullptr)
         return err;
-    }
 #endif
 
 #if PSDebugFont
-    err = output_immstring("\n% fontpaint_flags = ", psWS);
-    if (err) {
+    if ((err = output.write("\n% fontpaint_flags = ")) != nullptr)
         return err;
-    }
-    err = output_numberspace((int32_t)flags, psWS);
-    if (err) {
+    if ((err = output.writeSpace((int32_t)flags)) != nullptr)
         return err;
-    }
-    err = output_character('\n', psWS);
-    if (err) {
+    if ((err = output.write('\n')) != nullptr)
         return err;
-    }
 #endif
 
     if ((flags & FontPaintFlag_Matrix) != 0) {
-        err = output_immstring("GS ", psWS);
-        if (err) {
+        if ((err = output.write("GS ")) != nullptr)
             return err;
-        }
 
         const Draw::Matrix& m = fontPaint.m_matrix;
-        err = output_coordpair(m.a.raw(), m.b.raw(), psWS);
-        if (err) {
+        if ((err = output_coordpair(m.a.raw(), m.b.raw(), psWS)) != nullptr)
             return err;
-        }
-        err = output_coordpair(m.c.raw(), m.d.raw(), psWS);
-        if (err) {
+        if ((err = output_coordpair(m.c.raw(), m.d.raw(), psWS)) != nullptr)
             return err;
-        }
         int32_t tx = m.e.raw() << 8;
         int32_t ty = m.f.raw() << 8;
-        err = output_coordpair(tx, ty, psWS);
-        if (err) {
+        if ((err = output_coordpair(tx, ty, psWS)) != nullptr)
             return err;
-        }
 
         int32_t start_x = x;
         int32_t start_y = y;
@@ -1288,15 +1214,11 @@ font_stub_cleanup:
             start_x = fontPaint.m_paintEndPosition.x.raw();
             start_y = fontPaint.m_paintEndPosition.y.raw();
         }
-        err = output_coordpair(start_x, start_y, psWS);
-        if (err) {
+        if ((err = output_coordpair(start_x, start_y, psWS)) != nullptr)
             return err;
-        }
 
-        err = output_immstring("T SDM\n", psWS);
-        if (err) {
+        if ((err = output.write("T SDM\n", psWS)) != nullptr)
             return err;
-        }
     }
 
     int32_t spaceaddX = fontPaint.m_adjustments.m_spaceAddX.raw();
@@ -1305,34 +1227,24 @@ font_stub_cleanup:
     int32_t charaddY = fontPaint.m_adjustments.m_charAddY.raw();
 
     if ((spaceaddX | spaceaddY | charaddX | charaddY) != 0) {
-        err = output_coordpair(spaceaddX, spaceaddY, psWS);
-        if (err) {
+        if ((err = output_coordpair(spaceaddX, spaceaddY, psWS)) != nullptr)
             return err;
-        }
 #if PSAxisAlignedJustification
         if ((flags & FontPaintFlag_Matrix) != 0) {
-            err = output_immstring("IT ", psWS);
-            if (err) {
+            if ((err = output.write("IT ", psWS)) != nullptr)
                 return err;
-            }
         }
 #endif
 
-        err = output_immstring("32 ", psWS);
-        if (err) {
+        if ((err = output.write("32 ")) != nullptr)
             return err;
-        }
 
-        err = output_coordpair(charaddX, charaddY, psWS);
-        if (err) {
+        if ((err = output_coordpair(charaddX, charaddY, psWS)) != nullptr)
             return err;
-        }
 #if PSAxisAlignedJustification
         if ((flags & FontPaintFlag_Matrix) != 0) {
-            err = output_immstring("IT ", psWS);
-            if (err) {
+            if ((err = output.write("IT ")) != nullptr)
                 return err;
-            }
         }
 #endif
 
@@ -1343,10 +1255,8 @@ font_stub_cleanup:
         if (err) {
             return err;
         }
-        err = output_coordpair(scan_x, scan_y, psWS);
-        if (err) {
+        if ((err = output_coordpair(scan_x, scan_y, psWS)) != nullptr)
             return err;
-        }
 
         int32_t ulpos = fontPaint.m_underlinePosition.raw();
         int32_t ulthick = fontPaint.m_underlineThickness.raw();
@@ -1365,23 +1275,17 @@ font_stub_cleanup:
             }
 
             int32_t ulpos_signed = (int32_t)((int8_t)ulpos);
-            err = output_coordpair(end_x, end_y, psWS);
-            if (err) {
+            if ((err = output_coordpair(end_x, end_y, psWS)) != nullptr)
                 return err;
-            }
 #if PSAxisAlignedJustification
             if ((flags & FontPaintFlag_Matrix) != 0) {
-                err = output_immstring("IT ", psWS);
-                if (err) {
+                if ((err = output.write("IT ")) != nullptr)
                     return err;
-                }
             }
 #endif
 
-            err = output_coordpair(ulpos_signed, ulthick, psWS);
-            if (err) {
+            if ((err = output_coordpair(ulpos_signed, ulthick, psWS)) != nullptr)
                 return err;
-            }
         }
 
         int32_t start_x = 0;
@@ -1395,22 +1299,16 @@ font_stub_cleanup:
                 start_y = fontPaint.m_paintEndPosition.y.raw();
             }
         }
-        err = output_coordpair(start_x, start_y, psWS);
-        if (err) {
+        if ((err = output_coordpair(start_x, start_y, psWS)) != nullptr)
             return err;
-        }
 
         if (ulthick != 0) {
-            err = output_immstring("U", psWS);
-            if (err) {
+            if ((err = output.write("U")) != nullptr)
                 return err;
-            }
         }
 
-        err = output_immstring("J", psWS);
-        if (err) {
+        if ((err = output.write("J")) != nullptr)
             return err;
-        }
     } else {
         int32_t scan_x = BigNum;
         int32_t scan_y = BigNum;
@@ -1419,10 +1317,8 @@ font_stub_cleanup:
         if (err) {
             return err;
         }
-        err = output_coordpair(scan_x, scan_y, psWS);
-        if (err) {
+        if ((err = output_coordpair(scan_x, scan_y, psWS)) != nullptr)
             return err;
-        }
 
         int32_t start_x = 0;
         int32_t start_y = 0;
@@ -1435,19 +1331,15 @@ font_stub_cleanup:
                 start_y = fontPaint.m_paintEndPosition.y.raw();
             }
         }
-        err = output_coordpair(start_x, start_y, psWS);
-        if (err) {
+        if ((err = output_coordpair(start_x, start_y, psWS)) != nullptr)
             return err;
-        }
 
         int32_t ulpos = fontPaint.m_underlinePosition.raw();
         int32_t ulthick = fontPaint.m_underlineThickness.raw();
         if (ulthick != 0) {
             int32_t ulpos_signed = (int32_t)((int8_t)ulpos);
-            err = output_coordpair(ulpos_signed, ulthick, psWS);
-            if (err) {
+            if ((err = output_coordpair(ulpos_signed, ulthick, psWS)) != nullptr)
                 return err;
-            }
 
             if ((flags & FontPaintFlag_Kern) != 0) {
                 int32_t kern_x = BigNum;
@@ -1457,36 +1349,26 @@ font_stub_cleanup:
                 if (err) {
                     return err;
                 }
-                err = output_coordpair(kern_x, kern_y, psWS);
-                if (err) {
+                if ((err = output_coordpair(kern_x, kern_y, psWS)) != nullptr)
                     return err;
-                }
             }
 
-            err = output_immstring("U", psWS);
-            if (err) {
+            if ((err = output.write("U")) != nullptr)
                 return err;
-            }
         }
     }
 
     if ((flags & FontPaintFlag_Kern) != 0) {
-        err = output_immstring("K", psWS);
-        if (err) {
+        if ((err = output.write("K")) != nullptr)
             return err;
-        }
     }
 
-    err = output_immstring("Tx\n", psWS);
-    if (err) {
+    if ((err = output.write("Tx\n")) != nullptr)
         return err;
-    }
 
     if ((flags & FontPaintFlag_Matrix) != 0) {
-        err = output_immstring("GR\n", psWS);
-        if (err) {
+        if ((err = output.write("GR\n")) != nullptr)
             return err;
-        }
     }
 
     return nullptr;
@@ -1507,7 +1389,7 @@ MyError font_bg(uint32_t gcol,
     JobWS& jobWS = (JobWS&)*ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
 #if PSDebugFont
-    MyError err = output_immstring("% font_bg\n", psWS);
+    MyError err = output.write("% font_bg\n", psWS);
     if (err) {
         return err;
     }
@@ -1533,7 +1415,7 @@ MyError font_fg(uint32_t gcol,
     JobWS& jobWS = (JobWS&)*ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
 #if PSDebugFont
-    MyError err = output_immstring("%! font_fg\n", psWS);
+    MyError err = output.write("%! font_fg\n", psWS);
     if (err) {
         return err;
     }
@@ -1559,7 +1441,7 @@ MyError font_absbg(uint32_t bbGGRR00,
     JobWS& jobWS = (JobWS&)*ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
 #if PSDebugFont
-    MyError err = output_immstring("% font_absbg\n", psWS);
+    MyError err = output.write("% font_absbg\n", psWS);
     if (err) {
         return err;
     }
@@ -1585,7 +1467,7 @@ MyError font_absfg(uint32_t bbGGRR00,
     JobWS& jobWS = (JobWS&)*ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
 #if PSDebugFont
-    MyError err = output_immstring("% font_absfg\n", psWS);
+    MyError err = output.write("% font_absfg\n", psWS);
     if (err) {
         return err;
     }
@@ -1611,7 +1493,7 @@ MyError font_coloffset(int32_t offset,
     JobWS& jobWS = (JobWS&)*ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
 #if PSDebugFont
-    MyError err = output_immstring("% font_coloffset\n", psWS);
+    MyError err = output.write("% font_coloffset\n", psWS);
     if (err) {
         return err;
     }
@@ -1636,7 +1518,7 @@ MyError font_savecolours(CoreWS& ws)
     JobWS& jobWS = (JobWS&)*ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
 #if PSDebugFont
-    MyError err = output_immstring("% font_savecolours\n", psWS);
+    MyError err = output.write("% font_savecolours\n", psWS);
     if (err) {
         return err;
     }

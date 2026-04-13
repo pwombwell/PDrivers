@@ -69,5 +69,7 @@ MyError deletejob(CoreWS& ws,
 
     *link_ptr = job_ws->joblink;
 
-    return managejob_destroy(job_ws);
+    managejob_destroy(job_ws);
+
+    return nullptr;
 }

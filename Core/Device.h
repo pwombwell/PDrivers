@@ -80,14 +80,14 @@ MyError configure_setdriver(const CoreSetDriverArgs *args,
  *
  * jobWS receives the job workspace pointer (CoreJobWS base).
  */
-MyError managejob_allocate(const CoreWS& ws, CoreJobWS*& jobWS);
+CoreJobWS* managejob_allocate(const CoreWS& ws);
 
 /*
  * Destroy printer-specific per-job workspace.
  *
  * This must release jobWS using the matching backend allocation scheme.
  */
-MyError managejob_destroy(CoreJobWS* jobWS);
+void managejob_destroy(CoreJobWS* jobWS);
 
 /*
  * Initialise a job.
@@ -95,9 +95,7 @@ MyError managejob_destroy(CoreJobWS* jobWS);
  * title may be nullptr or a control/top-bit terminated title string.
  * If output is redirected to a sprite, allocate sprite/save-area here.
  */
-MyError managejob_init(const char* title,
-                               CoreJobWS& jobWS,
-                               CoreWS& ws);
+MyError managejob_init(const char* title, CoreJobWS& jobWS);
 
 /*
  * Suspend a job.
@@ -320,47 +318,47 @@ MyError plot_fillclipbox(CoreWS& ws);
  */
 MyError draw_boundaryonly(Draw::Path path,
                           const Draw::Matrix* matrix,
-                          int32_t flatness,
+                          Draw::Unit flatness,
                           CoreWS& ws);
 MyError draw_interiornobdry(Draw::Path path,
                             uint32_t flags,
                             const Draw::Matrix* matrix,
-                            int32_t flatness,
+                            Draw::Unit flatness,
                             CoreWS& ws);
 MyError draw_interior(Draw::Path path,
                       uint32_t flags,
                       const Draw::Matrix* matrix,
-                      int32_t flatness,
+                      Draw::Unit flatness,
                       CoreWS& ws);
 MyError draw_interiorwithbdry(Draw::Path path,
                               uint32_t flags,
                               const Draw::Matrix* matrix,
-                              int32_t flatness,
+                              Draw::Unit flatness,
                               CoreWS& ws);
 MyError draw_strokenobdry(Draw::Path path,
                           const Draw::Matrix* matrix,
-                          int32_t flatness,
-                          int32_t thickness,
+                          Draw::Unit flatness,
+                          Draw::Unit thickness,
                           const Draw::CapJoin* capJoin,
                           const Draw::DashPattern* dashPattern,
                           CoreWS& ws);
 MyError draw_stroke(Draw::Path path,
                     const Draw::Matrix* matrix,
-                    int32_t flatness,
-                    int32_t thickness,
+                    Draw::Unit flatness,
+                    Draw::Unit thickness,
                     const Draw::CapJoin* capJoin,
                     const Draw::DashPattern* dashPattern,
                     CoreWS& ws);
 MyError draw_strokewithbdry(Draw::Path path,
                             const Draw::Matrix* matrix,
-                            int32_t flatness,
-                            int32_t thickness,
+                            Draw::Unit flatness,
+                            Draw::Unit thickness,
                             const Draw::CapJoin* capJoin,
                             const Draw::DashPattern* dashPattern,
                             CoreWS& ws);
 MyError draw_thinstroke(Draw::Path path,
                         const Draw::Matrix* matrix,
-                        int32_t flatness,
+                        Draw::Unit flatness,
                         const Draw::DashPattern* dashPattern,
                         CoreWS& ws);
 

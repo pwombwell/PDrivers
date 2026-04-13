@@ -60,7 +60,6 @@ MyError XOS_GSTrans(const char *in, char *out, int32_t *len,
 MyError XOS_Find(uint32_t reason, const void *name_or_handle, int32_t *handle_out);
 MyError XOS_BGet(int32_t handle, uint8_t *byte_out, int *eof_out);
 MyError XOS_ReadEscapeState(int *escaped);
-MyError XOS_BinaryToDecimal(int32_t value, char *buffer, int32_t *len);
 MyError XOS_CallAVector(uint32_t vector,
                                 uint32_t *r0, uint32_t *r1, uint32_t *r2, uint32_t *r3,
                                 uint32_t *r4, uint32_t *r5, uint32_t *r6, uint32_t *r7);
@@ -121,10 +120,10 @@ MyError XOS_SpriteReadPalette(uint32_t *r0, uint32_t *r1, uint32_t *r2, uint32_t
                              uint32_t *r4, uint32_t *r5, uint32_t *r6, uint32_t *r7);
 
 MyError XDraw_Fill(Draw::Path path, uint32_t flags,
-                   const Draw::Matrix* matrix, int32_t flatness);
+                   const Draw::Matrix* matrix, Draw::Unit flatness);
 MyError XDraw_Stroke(Draw::Path path, uint32_t flags,
-                     const Draw::Matrix* matrix, int32_t flatness,
-                     int32_t thickness, const Draw::CapJoin* capJoin,
+                     const Draw::Matrix* matrix, Draw::Unit flatness,
+                     Draw::Unit thickness, const Draw::CapJoin* capJoin,
                      const Draw::DashPattern* dashPattern);
 MyError XJPEG_Info(uint32_t reason, const void *jpeg, uint32_t length,
                            uint32_t *width_out, uint32_t *height_out,
@@ -135,7 +134,7 @@ MyError XJPEG_PlotScaled(const void *jpeg, int32_t x, int32_t y,
 MyError XJPEG_PDriverIntercept(uint32_t on);
 MyError XOS_Word(uint32_t reason, void *block);
 MyError XDraw_ProcessPath(const void *path, uint32_t flags,
-                                  const Draw::Matrix *matrix, uint32_t flatness,
+                                  const Draw::Matrix *matrix, Draw::Unit flatness,
                                   uint32_t reason_or_buffer, uint32_t *size_out);
 
 #endif

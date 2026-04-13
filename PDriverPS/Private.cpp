@@ -278,23 +278,6 @@ MyError output_immstring(const char *s, PDriverWS& ws)
     return nullptr;
 }
 
-MyError output_string(const char *s, uint8_t min, uint8_t max,
-                              PDriverWS& ws)
-{
-    const uint8_t range = (uint8_t)(max - min);
-    while (*s) {
-        uint8_t ch = (uint8_t)*s++;
-        if ((uint8_t)(ch - min) > range) {
-            return nullptr;
-        }
-        MyError err = bput(ch, ws);
-        if (err) {
-            return err;
-        }
-    }
-    return nullptr;
-}
-
 // Send the string pointed to by `s` and containing `len` characters to the file
 // handle, but only outputting characters between `min` and `max`
 // (inclusive).
@@ -450,13 +433,13 @@ MyError output_variable(const char *name, PDriverWS& ws)
 // buffered byte output
 MyError bput(char c, PDriverWS& ws)
 {
-    OutputBuffer output(ws.currenthandle);
+    OutputBuffer output(ws);
     return output.write(c);
 }
 
 MyError bput_flush(PDriverWS& ws)
 {
-    OutputBuffer output(ws.currenthandle);
+    OutputBuffer output(ws);
     return output.flush();
 }
 

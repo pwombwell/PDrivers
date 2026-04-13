@@ -140,8 +140,8 @@ void FontBlockList::enumerate(FontBlockEnumeration& enumeration) const
     }
 
     while (block != nullptr && size >= sizeof(FontBlockEnumerationRecord)) {
-        buffer->riscosName = (uint32_t)(uintptr_t)block->riscos();
-        buffer->alienName = (uint32_t)(uintptr_t)block->alien();
+        buffer->riscosName = block->riscos();
+        buffer->alienName = block->alien();
         buffer->flags = block->rawFlags();
 
         buffer += 1;

@@ -24,11 +24,6 @@ public:
     {
     }
 
-    bool hasPixelValuesTable() const
-    {
-        return (info.features & PDriverInfo::Colour_Colour) != 0;
-    }
-
     uint32_t* getPixelValuesTable() const;
 
 public:

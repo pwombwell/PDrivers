@@ -83,7 +83,7 @@ VectorReturn InterceptDraw::fill(OS::Regs& regs)
 
     Draw::Path path((Draw::PathComponent*)(uintptr_t)regs[0]);
     const Draw::Matrix* matrix = (const Draw::Matrix*)(uintptr_t)regs[2];
-    int32_t flatness = (int32_t)regs[3];
+    Draw::Unit flatness = Draw::Unit::fromRaw((int32_t)regs[3]);
 
     switch (selector) {
     case 0x00u: /* 2_0000X0 */
@@ -153,12 +153,12 @@ VectorReturn InterceptDraw::stroke(OS::Regs& regs)
 
     Draw::Path path((Draw::PathComponent*)(uintptr_t)regs[0]);
     const Draw::Matrix* matrix = (const Draw::Matrix*)(uintptr_t)regs[2];
-    int32_t flatness = (int32_t)regs[3];
-    int32_t thickness = (int32_t)regs[4];
+    Draw::Unit flatness = Draw::Unit::fromRaw((int32_t)regs[3]);
+    Draw::Unit thickness = Draw::Unit::fromRaw((int32_t)regs[4]);
     const Draw::CapJoin* capJoin = (const Draw::CapJoin*)(uintptr_t)regs[5];
     const Draw::DashPattern* dashPattern = (const Draw::DashPattern*)(uintptr_t)regs[6];
 
-    if (thickness != 0) {
+    if (thickness > Draw::Unit::zero()) {
         uint32_t selector = fillStyle;
         if ((selector & ~0x8000003Cu) != 0u)
             selector = 0x40u; /* 2_1000000: fake table entry */

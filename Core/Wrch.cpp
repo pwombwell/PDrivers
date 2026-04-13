@@ -787,7 +787,7 @@ VectorReturn InterceptWrch::intercept(OS::Regs& regs, CoreWS& ws)
     // Pick up current job's workspace, check for persistent errors, enable
     // ESCAPEs and pass through recursive OS_WriteC's
 
-    InterceptWrch self(ws, *ws.currentws, ws.currenthandle, regs);
+    InterceptWrch self(ws, *ws.currentws, regs);
 
     return self.intercept();
 }

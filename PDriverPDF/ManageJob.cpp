@@ -2,6 +2,7 @@
 #include "ManageJob.h"
 
 #include "JobWS.h"
+#include "Output.h"
 #include "PDriverPDF.h"
 #include "Private.h"
 
@@ -15,11 +16,6 @@
 
 static const char for_name[] = "PDriver$For";
 static const char address_name[] = "PDriver$Address";
-
-static MyError managejob_heapFail(const CoreWS& ws)
-{
-    return const_cast<CoreWS&>(ws).messages.lookupSingle(ErrorBlock_HeapFail_Alloc);
-}
 
 /* Subroutine to initialise the 'pixelvalues' table if necessary.
  * V will be clear on entry to this routine - guaranteed by managejob_allocate.
@@ -50,18 +46,20 @@ static void managejob_allocate_inittable(uint32_t *pixelvalues) {
     }
 }
 
-static MyError managejob_outputfontcomment(uint32_t supplied,
+static MyError managejob_outputfontcomment(bool supplied,
                                                    PDriverWS& psWS)
 {
     MyError err;
 
-    if ((err = output_immstring("%%Document", psWS)) != nullptr)
+    Output output(psWS);
+
+    if ((err = output.write("%%Document")) != nullptr)
         return err;
-    if (supplied != 0) {
-        if ((err = output_immstring("Supplied", psWS)) != nullptr)
+    if (supplied) {
+        if ((err = output.write("Supplied")) != nullptr)
             return err;
     }
-    if ((err = output_immstring("Fonts: ", psWS)) != nullptr)
+    if ((err = output.write("Fonts: ")) != nullptr)
         return err;
 
     FontBlockEnumerationRecord* enumRecord =
@@ -81,31 +79,29 @@ static MyError managejob_outputfontcomment(uint32_t supplied,
 
 
         uint32_t entry_flags = enumRecord->flags;
-        const char* name = (const char *)(uintptr_t)enumRecord->riscosName;
+        const char* name = enumRecord->riscosName;
 
-        if (supplied == 0) {
-            if (entry_flags != PDriverMiscOp_PS_DF) {
+        if (!supplied) {
+            if (entry_flags != PDriverMiscOp_PS_DF)
                 continue;
-            }
         } else {
-            if (entry_flags != PDriverMiscOp_PS_DSF) {
+            if (entry_flags != PDriverMiscOp_PS_DSF)
                 continue;
-            }
         }
 
         if (line != 0) {
-            err = output_immstring("%%+ ", psWS);
+            err = output.write("%%+ ");
             if (err) {
                 break;
             }
         }
         line++;
 
-        err = output_string(name, 32, 126, psWS);
+        err = output.writeString(name, 32, 126);
         if (err) {
             break;
         }
-        err = output_character('\n', psWS);
+        err = output.write('\n');
         if (err) {
             break;
         }
@@ -115,85 +111,77 @@ static MyError managejob_outputfontcomment(uint32_t supplied,
         return err;
     }
 
-    return output_character('\n', psWS);
+    return output.write('\n');
 }
 
-MyError managejob_allocate(const CoreWS& ws,
-                                    CoreJobWS*& jobWS)
+CoreJobWS* managejob_allocate(const CoreWS& ws)
 {
     bool colour = !!(ws.globalInfo.features & PDriverInfo::Colour_Colour);
 
-    JobWS* pdfJobWS = colour ? (JobWS*)new ColourJobWS() : new JobWS();
-    if (pdfJobWS == nullptr)
-        return managejob_heapFail(ws);
-
-    jobWS = pdfJobWS;
-
-    if (colour)
-        managejob_allocate_inittable(pdfJobWS->getPixelValuesTable());
-
-    return nullptr;
-}
-
-MyError managejob_destroy(CoreJobWS* coreJobWS)
-{
-    if (coreJobWS == nullptr)
+    JobWS* job = colour ? (JobWS*)new ColourJobWS() : new JobWS();
+    if (job == nullptr)
         return nullptr;
 
-    JobWS& jobWS(toJobWS(*coreJobWS));
-    if (jobWS.hasPixelValuesTable())
-        delete (ColourJobWS*)&jobWS;
-    else
-        delete &jobWS;
+    if (colour)
+        managejob_allocate_inittable(job->getPixelValuesTable());
 
-    return nullptr;
+    return job;
 }
 
-MyError managejob_init(const char* title,
-                               CoreJobWS& coreJobWS,
-                               CoreWS& ws)
+void managejob_destroy(CoreJobWS* coreJob)
 {
-    JobWS& jobWS(toJobWS(coreJobWS));
-    PDriverWS& psWS = (PDriverWS&)ws;
+    if (coreJob == nullptr)
+        return;
+
+    JobWS& job(*(JobWS*)coreJob);
+    if (!!(job.info.features & PDriverInfo::Colour_Colour))
+        delete (ColourJobWS*)coreJob;
+    else
+        delete (JobWS*)coreJob;
+
+    return;
+}
+
+MyError managejob_init(const char* title, CoreJobWS& coreJob)
+{
+    JobWS& job(toJobWS(coreJob));
     MyError err;
 
 #if PSDebugManageJ
-    err = output_immstring("% managejob_init\n", psWS);
-    if (err) {
+    Output output(job);
+
+    if ((err = output.write("% managejob_init\n")) != nullptr)
         return err;
-    }
 #endif
 
     /* PDF output never uses CTRL-D/prologues. */
-    jobWS.jobusectrld = 0;
-    jobWS.jobverbose = 0;
-    jobWS.jobaccents = 0;
-    jobWS.joblevel2 = 0;
+    job.jobusectrld = 0;
+    job.jobverbose = 0;
+    job.jobaccents = 0;
+    job.joblevel2 = 0;
 
-    jobWS.m_context.reset();
-    jobWS.jobclipped = false;
-    jobWS.jobbaseclip = 0;
+    job.m_context.reset();
+    job.jobclipped = false;
+    job.jobbaseclip = 0;
 
     /* Initialise the list of declared fonts to "no list". */
-    jobWS.declaredfonts.init();
+    job.declaredfonts.init();
 
     /* No PostScript prologue in PDF output. */
-    jobWS.sendprologue = 0;
+    job.sendprologue = 0;
 
     /* Zero the font mapping table. */
-    jobWS.clearMappedFonts();
+    job.clearMappedFonts();
 
     /* VDU5 character cache starts empty. */
-    memset(jobWS.vducharsdefined, 0, sizeof(jobWS.vducharsdefined));
-    memset(jobWS.vduchardata, 0, sizeof(jobWS.vduchardata));
+    memset(job.vducharsdefined, 0, sizeof(job.vducharsdefined));
+    memset(job.vduchardata, 0, sizeof(job.vduchardata));
 
     /* Initialise bput workspace. */
     OutputBuffer::reset();
 
-    err = pdf_begin_document(jobWS, psWS, title);
-    if (err) {
+    if ((err = pdf_begin_document(job, title)) != nullptr)
         return err;
-    }
 
     return nullptr;
 }
@@ -209,7 +197,7 @@ MyError managejob_finalise(CoreJobWS *coreJobWS,
     MyError err;
 
 #if PSDebugManageJ
-    err = output_immstring("% managejob_finalise\n", psWS);
+    err = output.write("% managejob_finalise\n",);
     if (err) {
         return err;
     }

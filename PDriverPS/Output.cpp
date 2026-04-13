@@ -5,7 +5,7 @@
 #include "Output.h"
 
 Output::Output(CoreWS& ws)
-    : OutputBuffer(ws.currenthandle)
+    : OutputBuffer(ws.currentws->jobhandle)
 { }
 
 Output::Output(JobWS& job)

@@ -275,7 +275,7 @@ static MyError draw_outputpathforfill(Draw::Path path,
                 }
             }
             return nullptr;
-        case Draw::DrawOp_ContinueAt:
+        case Draw::DrawOp_Continue:
             p.continueAt();
             break;
         case Draw::DrawOp_Move:
@@ -366,7 +366,7 @@ static MyError draw_outputbysubpaths(Draw::Path path, PDriverWS& psWS)
                 }
             }
             return nullptr;
-        case Draw::DrawOp_ContinueAt:
+        case Draw::DrawOp_Continue:
             p.continueAt();
             break;
         case Draw::DrawOp_Move:
@@ -464,7 +464,7 @@ static MyError draw_outputpathforstroke(Draw::Path path,
                 closeComponent = closeOpen;
                 goto componentFound;
 
-            case Draw::DrawOp_ContinueAt:
+            case Draw::DrawOp_Continue:
                 componentEnd.continueAt();
                 break;
 
@@ -527,7 +527,7 @@ componentFound: {
                     return psWS.messages.lookupSingle(ErrorBlock_BadPathElement);
 
                 switch (op) {
-                case Draw::DrawOp_ContinueAt:
+                case Draw::DrawOp_Continue:
                     p.continueAt();
                     break;
 

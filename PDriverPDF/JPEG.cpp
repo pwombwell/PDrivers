@@ -1,6 +1,7 @@
 #include "Core/PDriver.h"
 
 #include "JobWS.h"
+#include "Output.h"
 #include "PDriverPDF.h"
 #include "Private.h"
 
@@ -14,12 +15,15 @@
 
 static MyError jpeg_output_realspace(PDriverWS& psWS,
                                              int32_t numerator,
-                                             int32_t denominator) {
+                                             int32_t denominator)
+{
+    Output output(psWS);
+
     MyError err = output_real(numerator, denominator, psWS);
     if (err)
         return err;
 
-    return output_character(' ', psWS);
+    return output.write(' ');
 }
 
 template<uint8_t T>
@@ -80,28 +84,30 @@ MyError jpeg_plotscaled(const uint8_t *jpeg,
     int32_t draw_x = x.raw();
     int32_t draw_y = y.raw();
 
-    if ((err = output_immstring("q\n", psWS)) != nullptr)
+    Output output(psWS);
+
+    if ((err = output.write("q\n")) != nullptr)
         return err;
-    if ((err = output_numberspace(draw_w, psWS)) != nullptr)
+    if ((err = output.writeSpace(draw_w)) != nullptr)
         return err;
-    if ((err = output_numberspace(0, psWS)) != nullptr)
+    if ((err = output.writeSpace(0)) != nullptr)
         return err;
-    if ((err = output_numberspace(0, psWS)) != nullptr)
+    if ((err = output.writeSpace(0)) != nullptr)
         return err;
-    if ((err = output_numberspace(draw_h, psWS)) != nullptr)
+    if ((err = output.writeSpace(draw_h)) != nullptr)
         return err;
-    if ((err = output_numberspace(draw_x, psWS)) != nullptr)
+    if ((err = output.writeSpace(draw_x)) != nullptr)
         return err;
-    if ((err = output_numberspace(draw_y, psWS)) != nullptr)
+    if ((err = output.writeSpace(draw_y)) != nullptr)
         return err;
-    if ((err = output_immstring("cm\n", psWS)) != nullptr)
+    if ((err = output.write("cm\n")) != nullptr)
         return err;
 
-    if ((err = output_immstring("/Im", psWS)) != nullptr)
+    if ((err = output.write("/Im")) != nullptr)
         return err;
-    if ((err = output_number((int32_t)imageRecord->objectId().value(), psWS)) != nullptr)
+    if ((err = output.write((int32_t)imageRecord->objectId().value())) != nullptr)
         return err;
-    if ((err = output_immstring(" Do\nQ\n", psWS)) != nullptr)
+    if ((err = output.write(" Do\nQ\n")) != nullptr)
         return err;
 
     return nullptr;
@@ -120,7 +126,9 @@ static MyError commonPrologue(const uint8_t* jpeg, uint32_t length, PDF::ImageRe
     if (!imageRecord)
         return MyError::OOM();
 
-    if ((err = output_immstring("q\n", ws)) != nullptr)
+    Output output(ws);
+
+    if ((err = output.write("q\n")) != nullptr)
         return err;
 
     return nullptr;
@@ -130,13 +138,15 @@ static MyError commonEpilogue(PDF::ImageRecord& record, PDriverWS& ws)
 {
     MyError err;
 
-    if ((err = output_immstring("cm\n", ws)) != nullptr)
+    Output output(ws);
+
+    if ((err = output.write("cm\n")) != nullptr)
         return err;
-    if ((err = output_immstring("/Im", ws)) != nullptr)
+    if ((err = output.write("/Im")) != nullptr)
         return err;
-    if ((err = output_number(record.objectId().value(), ws)) != nullptr)
+    if ((err = output.write(record.objectId().value())) != nullptr)
         return err;
-    if ((err = output_immstring(" Do\nQ\n", ws)) != nullptr)
+    if ((err = output.write(" Do\nQ\n")) != nullptr)
         return err;
 
     return nullptr;
@@ -153,6 +163,8 @@ MyError jpeg_plottransformed(const uint8_t* jpeg, uint32_t length,
     if (ws.counting_pass)
         return nullptr;
 
+    Output output(psWS);
+
     if ((err = commonPrologue(jpeg, length, imageRecord, psWS)) != nullptr)
         return err;
 
@@ -168,7 +180,7 @@ MyError jpeg_plottransformed(const uint8_t* jpeg, uint32_t length,
         return err;
     if ((err = jpeg_output_fixed_space(matrix.f, psWS)) != nullptr)
         return err;
-    if ((err = output_immstring("cm\n", psWS)) != nullptr)
+    if ((err = output.write("cm\n")) != nullptr)
         return err;
 
     uint32_t dpiX = imageRecord->dpiX();
@@ -180,30 +192,30 @@ MyError jpeg_plottransformed(const uint8_t* jpeg, uint32_t length,
 
     if ((err = jpeg_output_realspace(psWS, 180, dpiX)) != nullptr)
         return err;
-    if ((err = output_numberspace(0, psWS)) != nullptr)
+    if ((err = output.writeSpace(0)) != nullptr)
         return err;
-    if ((err = output_numberspace(0, psWS)) != nullptr)
+    if ((err = output.writeSpace(0)) != nullptr)
         return err;
     if ((err = jpeg_output_realspace(psWS, 180, dpiY)) != nullptr)
         return err;
-    if ((err = output_numberspace(0, psWS)) != nullptr)
+    if ((err = output.writeSpace(0)) != nullptr)
         return err;
-    if ((err = output_numberspace(0, psWS)) != nullptr)
+    if ((err = output.writeSpace(0)) != nullptr)
         return err;
-    if ((err = output_immstring("cm\n", psWS)) != nullptr)
+    if ((err = output.write("cm\n")) != nullptr)
         return err;
 
-    if ((err = output_numberspace(imageRecord->width(), psWS)) != nullptr)
+    if ((err = output.writeSpace(imageRecord->width())) != nullptr)
         return err;
-    if ((err = output_numberspace(0, psWS)) != nullptr)
+    if ((err = output.writeSpace(0)) != nullptr)
         return err;
-    if ((err = output_numberspace(0, psWS)) != nullptr)
+    if ((err = output.writeSpace(0)) != nullptr)
         return err;
-    if ((err = output_numberspace(imageRecord->height(), psWS)) != nullptr)
+    if ((err = output.writeSpace(imageRecord->height())) != nullptr)
         return err;
-    if ((err = output_numberspace(0, psWS)) != nullptr)
+    if ((err = output.writeSpace(0)) != nullptr)
         return err;
-    if ((err = output_numberspace(0, psWS)) != nullptr)
+    if ((err = output.writeSpace(0)) != nullptr)
         return err;
 
     return commonEpilogue(*imageRecord, psWS);

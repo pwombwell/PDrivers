@@ -161,9 +161,8 @@ MyError miscop_decode(uint32_t reason,
         }
 
         MyError err = nullptr;
-        if (ws.currenthandle != 0u && ws.currentws)
-{
-            JobWS *job_ws = (JobWS *)ws.currentws;
+        if (ws.currentws != nullptr)
+{            JobWS *job_ws = (JobWS *)ws.currentws;
             err = CallPDumperForJob(job_ws, ws, PDumperReason_MiscOp, &call);
         } else {
             err = CallPDumper(ws, PDumperReason_MiscOp, &call);

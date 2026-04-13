@@ -39,7 +39,7 @@ public:
     // In the original ARM implementation, r11 actually points here, so
     // 'errorbuffer' is a -ve offset. Increases reach, I suppose.
 
-    uint32_t jobhandle;
+    FileHandle jobhandle;
     struct CoreJobWS *joblink;
 
     // The number of copies of the current page that remain to be done. When this

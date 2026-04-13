@@ -363,23 +363,19 @@ MyError InterceptFontSWI::setPaletteSWI(int32_t bg_index,
 MyError InterceptFontSWI::loseFont(FontHandle font, CoreWS& ws)
 {
     CoreJobWS *saved_ws = ws.currentws;
-    uint32_t saved_handle = ws.currenthandle;
 
     CoreJobWS *job = ws.printjoblist;
     while (job) {
         ws.currentws = job;
-        ws.currenthandle = job->jobhandle;
         MyError err = font_losefont(font, ws);
         if (err) {
             ws.currentws = saved_ws;
-            ws.currenthandle = saved_handle;
             return err;
         }
         job = job->joblink;
     }
 
     ws.currentws = saved_ws;
-    ws.currenthandle = saved_handle;
     return nullptr;
 }
 

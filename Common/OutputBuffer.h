@@ -2,6 +2,8 @@
 #define COMMON_OUTPUTBUFFER_H
 
 #include "RLib/RLib.h"
+#include "RLib/Draw.h"
+#include "RLibX/OS.h"
 
 // Shared buffer for ASCII85 output and BPUT.
 class OutputBuffer
@@ -9,8 +11,20 @@ class OutputBuffer
 public:
     OutputBuffer(FileHandle file) : m_file(file) { }
 
-    MyError write(const char *s);   // `output_immstring`
+    MyError write(const char* s);   // `output_immstring`
+    MyError write(const char* s, size_t len);
     MyError write(char c);          // `output_character`
+    MyError write(uint8_t c) { return write(char(c)); }
+    MyError write(int32_t v);       // `output_number`
+    MyError write(uint32_t v);
+    MyError write(Draw::Unit v);
+
+    MyError writeSpace(int32_t v);  // `output_numberspace`
+    MyError writeSpace(OS::Unit v);
+    MyError writeSpace(Draw::Unit v);
+
+    // Output 's', terminated by a character not between min/max (inclusive).
+    MyError writeString(const char *s, uint8_t min, uint8_t max); // `output_string`
 
     MyError flush();
     static void reset() { s_col = 0; }

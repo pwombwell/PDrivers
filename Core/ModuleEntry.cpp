@@ -18,7 +18,6 @@ extern "C" void pdriver_entry(void);
 static void initModuleState(CoreWS& ws)
 {
     ws.modulePrivateWord = nullptr;
-    ws.currenthandle = 0;
     ws.currentws = nullptr;
     ws.printjoblist = nullptr;
 
@@ -42,16 +41,13 @@ static void initModuleState(CoreWS& ws)
 
 static void notifyFontsLost(CoreWS& ws)
 {
-    FileHandle savedHandle = ws.currenthandle;
     CoreJobWS* savedWs = ws.currentws;
 
     for (CoreJobWS* jobWS = ws.printjoblist; jobWS != nullptr; jobWS = jobWS->joblink) {
-        ws.currenthandle = jobWS->jobhandle;
         ws.currentws = jobWS;
         font_fontslost(ws);
     }
 
-    ws.currenthandle = savedHandle;
     ws.currentws = savedWs;
 }
 
@@ -181,7 +177,7 @@ void Module_Service(int service, _kernel_swi_regs* r, void* pw)
     case Service_WimpReportError:
         ws->m_interceptor.setWimpReportError(bool(r->r[0]));
 
-        if (ws->currenthandle != 0) {
+        if (ws->currentws != nullptr) {
             if (r->r[0] != 0)
                 err = managejob_suspend(ws->currentws, *ws);
             else

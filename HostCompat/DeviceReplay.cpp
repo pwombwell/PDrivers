@@ -120,7 +120,6 @@ static MyError ensureJob(ReplayState& replay)
 
     replay.m_ws.currentws = job;
     replay.m_ws.printjoblist = job;
-    replay.m_ws.currenthandle = 0;
     return managejob_init(nullptr, *job, replay.m_ws);
 }
 

@@ -12,7 +12,7 @@ namespace Draw {
 
 enum DrawOp {
     DrawOp_End              = 0,
-    DrawOp_ContinueAt       = 1, // [->pointer to continuation path]
+    DrawOp_Continue         = 1, // [->pointer to continuation path]
     DrawOp_Move             = 2, // [x, y] Start path.
     DrawOp_MoveInternal     = 3, // [x, y] Move - don't start new path.
     DrawOp_CloseWithGap     = 4,
@@ -153,6 +153,7 @@ private:
     uint32_t m_v;
 };
 
+// FIXME: Should become a PathIterator.
 class Path {
 public:
     enum { OutputHeaderBytes = 2 * sizeof(PathComponent) };

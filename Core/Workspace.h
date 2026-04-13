@@ -28,7 +28,6 @@ public:
 
     /* current print job handle/workspace and list head */
     void* modulePrivateWord;
-    FileHandle currenthandle;
     CoreJobWS* currentws; /* nullptr if there is no current job. */
     CoreJobWS* printjoblist;
 

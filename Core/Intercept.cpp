@@ -30,7 +30,7 @@ extern VectorReturn interceptcolour(CoreWS* ws, int* r);
 
 static bool outputToCurrentJob(const CoreWS& ws)
 {
-    if (ws.currenthandle == 0u || ws.currentws == nullptr)
+    if (ws.currentws == nullptr)
         return false;
 
     if (ws.spriteparams.rawWord(2) == 0u)
@@ -155,18 +155,15 @@ int byte_vector_handler(_kernel_swi_regs* regs, void* pw)
 
 void broadcast_vdu5_changed(CoreWS& ws, uint32_t code)
 {
-    uint32_t savedHandle = ws.currenthandle;
     CoreJobWS* savedWs = ws.currentws;
     CoreJobWS* jobWS = ws.printjoblist;
 
     while (jobWS != nullptr) {
         ws.currentws = jobWS;
-        ws.currenthandle = jobWS->jobhandle;
         vdu5_changed(ws, code);
         jobWS = jobWS->joblink;
     }
 
-    ws.currenthandle = savedHandle;
     ws.currentws = savedWs;
 }
 

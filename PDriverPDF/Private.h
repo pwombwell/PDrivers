@@ -42,18 +42,6 @@ MyError output_restore(JobWS& jobWS,
 MyError output_grestore(JobWS& jobWS,
                                  PDriverWS& ws);
 
-/* Send the single character to the file handle. */
-MyError output_character(uint8_t ch, PDriverWS& ws);
-
-/* Send an immediate string (terminated by ASCII 0). */
-MyError output_immstring(const char *s, PDriverWS& ws);
-
-/* Send the string pointed to by s and terminated by any character not
- * between min and max (inclusive).
- */
-MyError output_string(const char *s, uint8_t min, uint8_t max,
-                               PDriverWS& ws);
-
 /* Send the string pointed to by s and containing len characters, but only
  * outputting characters between min and max (inclusive).
  */
@@ -68,15 +56,6 @@ MyError output_gstring(const char *s, PDriverWS& ws);
 
 /* Output a byte as a two digit hexadecimal number. */
 MyError output_hexbyte(uint8_t value, PDriverWS& ws);
-
-/* Output an integer in decimal format. */
-MyError output_number(int32_t value, PDriverWS& ws);
-
-/* Output an integer in decimal format, followed by a space. */
-MyError output_numberspace(int32_t value, PDriverWS& ws);
-
-/* Output an OS::Unit (int) in decimal format, followed by a space. */
-MyError output_numberspace(OS::Unit value, PDriverWS& ws);
 
 /* Output a fixed-point value as a decimal real (numerator/denominator). */
 MyError output_real(int32_t numerator,
@@ -102,9 +81,7 @@ MyError bput(char c, PDriverWS& ws);
 MyError bput_flush(PDriverWS& ws);
 
 /* ---- PDF writer helpers ---- */
-MyError pdf_begin_document(JobWS& jobWS,
-                                    PDriverWS& pdf_ws,
-                                    const char *title);
+MyError pdf_begin_document(JobWS& jobWS, const char *title);
 MyError pdf_end_document(JobWS& jobWS,
                                   PDriverWS& pdf_ws);
 MyError pdf_begin_page(int32_t left,

@@ -175,19 +175,6 @@ MyError XOS_ReadEscapeState(int *escaped) {
     return err;
 }
 
-MyError XOS_BinaryToDecimal(int32_t value, char *buffer, int32_t *len) {
-    uint32_t r2 = (len != nullptr) ? (uint32_t)(*len) : 0u;
-    MyError err = _swix(OS_BinaryToDecimal,
-                                 _INR(0,2) | _OUT(2),
-                                 (uint32_t)value,
-                                 uint32_t(buffer),
-                                 r2,
-                                 &r2);
-    if (!err && len != nullptr) {
-        *len = (int32_t)r2;
-    }
-    return err;
-}
 
 MyError XOS_CallAVector(uint32_t vector,
                                 uint32_t *r0, uint32_t *r1, uint32_t *r2, uint32_t *r3,
@@ -686,7 +673,7 @@ MyError XOS_Word(uint32_t reason, void *block) {
 }
 
 MyError XDraw_ProcessPath(const void *path, uint32_t flags,
-                                  const Draw::Matrix *matrix, uint32_t flatness,
+                                  const Draw::Matrix *matrix, Draw::Unit flatness,
                                   uint32_t reason_or_buffer, uint32_t *size_out) {
     uint32_t r5 = (size_out != nullptr) ? *size_out : 0u;
     MyError err = _swix(Draw_ProcessPath,

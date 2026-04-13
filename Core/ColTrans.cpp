@@ -511,7 +511,7 @@ VectorReturn InterceptColTrans::intercept(OS::Regs& regs, CoreWS& ws)
     if (job == nullptr)
         return VectorReturn::pass();
 
-    InterceptColTrans colTrans(ws, (JobWS&)*job, ws.currenthandle);
+    InterceptColTrans colTrans(ws, (JobWS&)*job);
 
     MyError err = job->checkPersistentError();
     if (err)

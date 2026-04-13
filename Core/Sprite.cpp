@@ -261,7 +261,7 @@ VectorReturn InterceptSprite::monitor(OS::Regs regs, CoreWS& ws,
     bool isSwitchingToScreen = regs[2] == 0;
 
     // If job exists & switching output to screen, really switch it to the job's sprite.
-    if (ws.currenthandle != 0 && isSwitchingToScreen) {
+    if (ws.currentws != nullptr && isSwitchingToScreen) {
         const Sprite::VDUContext& jobSpriteParams = ws.currentws->jobspriteparams;
         regs[0] = jobSpriteParams.rawWord(0);
         regs[1] = jobSpriteParams.rawWord(1);

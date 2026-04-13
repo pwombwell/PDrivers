@@ -1,6 +1,7 @@
 #include "Core/PDriver.h"
 
 #include "Colour.h"
+#include "Output.h"
 #include "PDriverPDF.h"
 #include "Private.h"
 
@@ -18,120 +19,28 @@
 
 /* Draw call handling routines for the PDF printer driver. */
 
-static MyError draw_output_fixed24_8_space(int64_t value_24_8,
-                                                    int32_t offset_os,
-                                                    PDriverWS& psWS)
+static MyError pdf_setlinewidth(Output& output, Draw::Unit width)
 {
-    // Draw internal units are 24.8 fixed in OS units (1/256th OS unit).
-    const int64_t denom = 256;
-    int64_t total = value_24_8 + ((int64_t)offset_os * denom);
-
-    int sign = 0;
-    if (total < 0) {
-        sign = 1;
-        total = -total;
-    }
-
-    int64_t integer = total / denom;
-    int64_t rem = total % denom;
-
-    int64_t frac = 0;
-    if (rem != 0) {
-        frac = (rem * 10000 + (denom / 2)) / denom;
-        if (frac == 10000) {
-            frac = 0;
-            integer += 1;
-        }
-    }
-
-    MyError err = nullptr;
-    if (sign) {
-        err = output_character('-', psWS);
-        if (err) {
-            return err;
-        }
-    }
-
-    err = output_number((int32_t)integer, psWS);
-    if (err) {
+    MyError err = output.write(width);
+    if (err)
         return err;
-    }
 
-    if (frac != 0) {
-        char buf[6];
-        buf[0] = '.';
-        buf[1] = (char)('0' + (frac / 1000) % 10);
-        buf[2] = (char)('0' + (frac / 100) % 10);
-        buf[3] = (char)('0' + (frac / 10) % 10);
-        buf[4] = (char)('0' + (frac % 10));
-        buf[5] = '\0';
-
-        int end = 4;
-        while (end > 1 && buf[end] == '0') {
-            buf[end] = '\0';
-            --end;
-        }
-
-        err = output_immstring(buf, psWS);
-        if (err) {
-            return err;
-        }
-    }
-
-    return output_character(' ', psWS);
+    return output.write("w\n");
 }
 
-static MyError draw_output_fixed24_8_space_no_offset(int64_t value_24_8,
-                                                             PDriverWS& psWS)
+static MyError pdf_stroke(Output& output)
 {
-    return draw_output_fixed24_8_space(value_24_8, 0, psWS);
+    return output.write("S\n");
 }
 
-static MyError pdf_setlinewidth(int32_t width,
-                                         PDriverWS& psWS)
+static MyError pdf_fill(Output& output)
 {
-    MyError err = draw_output_fixed24_8_space_no_offset(width, psWS);
-    if (err) {
-        return err;
-    }
-    return output_immstring("w\n", psWS);
+    return output.write("f\n");
 }
 
-static MyError pdf_stroke(PDriverWS& psWS)
+static MyError pdf_fill_eo(Output& output)
 {
-    return output_immstring("S\n", psWS);
-}
-
-static MyError pdf_fill(PDriverWS& psWS)
-{
-    return output_immstring("f\n", psWS);
-}
-
-static MyError pdf_fill_eo(PDriverWS& psWS)
-{
-    return output_immstring("f*\n", psWS);
-}
-
-static inline CoreWS& ws_from_ps(PDriverWS& psWS)
-{
-    return *(CoreWS *)&psWS;
-}
-
-enum {
-    DrawPath_End = 0,
-    DrawPath_Continue = 1,
-    DrawPath_Move = 2,
-    DrawPath_SpecialMove = 3,
-    DrawPath_CloseWithGap = 4,
-    DrawPath_CloseWithLine = 5,
-    DrawPath_Bezier = 6,
-    DrawPath_Gap = 7,
-    DrawPath_Line = 8
-};
-
-static const uint8_t* draw_path_bytes(Draw::Path path)
-{
-    return (const uint8_t*)(const void*)path.components();
+    return output.write("f*\n");
 }
 
 #if PSDebugEscapes
@@ -161,146 +70,119 @@ static MyError draw_check_escape(void) {
     return nullptr;
 }
 
-static MyError draw_outputcoords(int32_t x, int32_t y,
-                                          PDriverWS& psWS)
+static MyError draw_outputcoords(Output& output, Point<Draw::Unit> p)
 {
-
-
-    MyError err = draw_output_fixed24_8_space(x, 0, psWS);
-    if (err) {
+    MyError err = output.writeSpace(p.x);
+    if (err)
         return err;
-    }
-    return draw_output_fixed24_8_space(y, 0, psWS);
+
+    return output.writeSpace(p.y);
 }
 
-static MyError draw_moveto(int32_t x,
-                                    int32_t y,
-                                    PDriverWS& psWS)
+static MyError draw_moveto(Output& output, Point<Draw::Unit> p)
 {
-    MyError err = draw_outputcoords(x, y, psWS);
-    if (err) {
+    MyError err = draw_outputcoords(output, p);
+    if (err)
         return err;
-    }
-    err = output_immstring("m\n", psWS);
-    if (err) {
+
+    if ((err = output.write("m\n")) != nullptr)
         return err;
-    }
+
     return draw_check_escape();
 }
 
-static MyError draw_lineto(int32_t x,
-                                    int32_t y,
-                                    PDriverWS& psWS)
+static MyError draw_lineto(Output& output, Point<Draw::Unit> p)
 {
-    MyError err = draw_outputcoords(x, y, psWS);
-    if (err) {
+    MyError err = draw_outputcoords(output, p);
+    if (err)
         return err;
-    }
-    err = output_immstring("l\n", psWS);
-    if (err) {
+
+    if ((err = output.write("l\n")) != nullptr)
         return err;
-    }
+
     return draw_check_escape();
 }
 
-static MyError draw_curveto(int32_t x, int32_t y,
-                                     PDriverWS& psWS)
+static MyError draw_curveto(Output& output, Point<Draw::Unit> p)
 {
-    MyError err = draw_outputcoords(x, y, psWS);
-    if (err) {
+    MyError err;
+    
+    if ((err = draw_outputcoords(output, p)) != nullptr)
         return err;
-    }
-    err = output_immstring("c\n", psWS);
-    if (err) {
+
+    if ((err = output.write("c\n")) != nullptr)
         return err;
-    }
+
     return draw_check_escape();
 }
 
-static MyError draw_closepath(PDriverWS& psWS)
+static MyError draw_closepath(Output& output)
 {
-    MyError err = output_immstring("h\n", psWS);
-    if (err) {
+    MyError err = output.write("h\n");
+    if (err)
         return err;
-    }
+
     return draw_check_escape();
 }
 
-static MyError draw_closeandfillpath(PDriverWS& psWS)
+static MyError draw_closeandfillpath(Output& output)
 {
-    MyError err = output_immstring("h\nf\n", psWS);
-    if (err) {
+    MyError err = output.write("h\nf\n");
+    if (err)
         return err;
-    }
+
     return draw_check_escape();
 }
 
 /* Output the dash pattern pointed to by dash. */
-static MyError draw_outputdashpattern(const Draw::DashPattern* dash,
-                                      PDriverWS& psWS)
+static MyError draw_outputdashpattern(Output& output, const Draw::DashPattern* dash)
 {
-    if (dash == nullptr) {
+    if (dash == nullptr)
         return nullptr;
-    }
 
-    MyError err = output_immstring("[ ", psWS);
-    if (err) {
+    MyError err;
+    if ((err = output.write("[ ")) != nullptr)
         return err;
-    }
 
     uint32_t count = dash->elementCount();
     for (uint32_t i = 0; i < count; ++i) {
-        err = draw_output_fixed24_8_space_no_offset((int64_t)dash->element(i).raw(), psWS);
-        if (err) {
+        if ((err = output.write(dash->element(i))) != nullptr)
             return err;
-        }
     }
 
-    err = output_immstring("] ", psWS);
-    if (err) {
+    if ((err = output.write("] ")) != nullptr)
         return err;
-    }
 
-    err = draw_output_fixed24_8_space_no_offset((int64_t)dash->startOffset().raw(), psWS);
-    if (err) {
+    if ((err = output.write(dash->startOffset())) != nullptr)
         return err;
-    }
 
-    return output_immstring("d\n", psWS);
+    return output.write("d\n");
 }
 
 /* Output the cap and join specification. */
-static MyError draw_outputcapandjoin(const Draw::CapJoin* capJoin,
-                                              PDriverWS& psWS)
+static MyError draw_outputcapandjoin(Output& output, const Draw::CapJoin* capJoin)
 {
-    MyError err = output_numberspace((int32_t)capJoin->startCapStyle(), psWS);
-    if (err) {
+    MyError err;
+    
+    if ((err = output.writeSpace((int32_t)capJoin->startCapStyle())) != nullptr)
         return err;
-    }
-    err = output_immstring("J\n", psWS);
-    if (err) {
+    if ((err = output.write("J\n")) != nullptr)
         return err;
-    }
-    err = output_numberspace((int32_t)capJoin->joinStyle(), psWS);
-    if (err) {
+    if ((err = output.writeSpace((int32_t)capJoin->joinStyle())) != nullptr)
         return err;
-    }
-    err = output_immstring("j\n", psWS);
-    if (err) {
+    if ((err = output.write("j\n")) != nullptr)
         return err;
-    }
-    err = output_numberspace(capJoin->miterLimit().raw(), psWS);
-    if (err) {
+    if ((err = output.writeSpace(capJoin->miterLimit().raw())) != nullptr)
         return err;
-    }
-    return output_immstring("M\n", psWS);
+
+    return output.write("M\n");
 }
 
 /* Output the Draw transformation (matrix then origin-usersoffset) and flatness.
  * A "gsave" is emitted first.
  */
 static MyError draw_outputtransformandflatness(const Draw::Matrix* matrix,
-                                                       int32_t flatness,
+                                                       Draw::Unit flatness,
                                                        CoreWS& ws)
 {
     MyError err;
@@ -324,117 +206,86 @@ static MyError draw_outputtransformandflatness(const Draw::Matrix* matrix,
 
     Offset<OS::Unit> offset = core_job_ws->origin - core_job_ws->usersoffset;
 
+    // FIXME: This can't be right, but what is? Modify matrix then push?
+
     return nullptr;
 }
 
 /* Ignore special segments, close open subpaths, and treat gaps as lines. */
-static MyError draw_outputpathforfill(Draw::Path path,
+static MyError draw_outputpathforfill(Output& output, Draw::Path path,
                                               PDriverWS& psWS)
 {
-    const uint8_t *p = draw_path_bytes(path);
-    uint32_t open = 0;
+    MyError err;
+    Draw::DrawOp open = Draw::DrawOp_End;
+    Draw::Point point;
 
     for (;;) {
-        uint8_t type = p[0];
-        p += 4;
+        Draw::DrawOp op = path.readOp();
 
-        if (type > DrawPath_Line) {
+        if (op > Draw::DrawOp_Line) {
             return psWS.messages.lookupSingle(ErrorBlock_BadPathElement);
         }
 
-        switch (type) {
-        case DrawPath_End:
-            if (open == 2) {
-                MyError err = draw_closepath(psWS);
-                if (err) {
-                    return err;
-                }
-            }
-            return nullptr;
-        case DrawPath_Continue:
-            p = *(const uint8_t * const *)p;
+        switch (op) {
+        case Draw::DrawOp_End:
+            if (open != Draw::DrawOp_Move)
+                return nullptr;
+
+            return draw_closepath(output);
+        case Draw::DrawOp_Continue:
+            path.continueAt();
             break;
-        case DrawPath_Move:
-        case DrawPath_SpecialMove: {
-            if (open == 2) {
-                MyError err = draw_closepath(psWS);
-                if (err) {
-                    return err;
-                }
-            }
-            int32_t x = *(const int32_t *)p;
-            int32_t y = *(const int32_t *)(p + 4);
-            p += 8;
-            open = type;
-            if (open <= 2) {
-                MyError err = draw_moveto(x, y, psWS);
-                if (err) {
-                    return err;
-                }
-            }
+        case Draw::DrawOp_Move:
+        case Draw::DrawOp_MoveInternal: {
+            if (open == Draw::DrawOp_Move && (err = draw_closepath(output)) != nullptr)
+                return err;
+
+            point = path.readPoint();
+            open = op;
+            if (open <= Draw::DrawOp_Move && (err = draw_moveto(output, point)) != nullptr)
+                return err;
+
             break;
         }
-        case DrawPath_CloseWithGap:
-        case DrawPath_CloseWithLine: {
-            if (open == 2) {
-                MyError err = draw_closepath(psWS);
-                if (err) {
-                    return err;
-                }
-            }
-            open = 0;
+        case Draw::DrawOp_CloseWithGap:
+        case Draw::DrawOp_CloseWithLine:
+            if (open == Draw::DrawOp_Move && (err = draw_closepath(output)) != nullptr)
+                return err;
+
+            open = Draw::DrawOp_End;
             break;
-        }
-        case DrawPath_Bezier: {
-            if (open < 2) {
+        case Draw::DrawOp_Bezier:
+            if (open < Draw::DrawOp_Move)
                 return psWS.messages.lookupSingle(ErrorBlock_BadPathSequence);
-            }
-            if (open > 2) {
-                p += 24;
+
+            if (open > Draw::DrawOp_Move) {
+                path.skipBezier();
                 break;
             }
 
-            int32_t x1 = *(const int32_t *)p;
-            int32_t y1 = *(const int32_t *)(p + 4);
-            p += 8;
-            MyError err = draw_outputcoords(x1, y1, psWS);
-            if (err) {
+            point = path.readPoint();
+            if ((err = draw_outputcoords(output, point)) != nullptr)
                 return err;
-            }
 
-            int32_t x2 = *(const int32_t *)p;
-            int32_t y2 = *(const int32_t *)(p + 4);
-            p += 8;
-            err = draw_outputcoords(x2, y2, psWS);
-            if (err) {
+            point = path.readPoint();
+            if ((err = draw_outputcoords(output, point)) != nullptr)
                 return err;
-            }
 
-            int32_t x3 = *(const int32_t *)p;
-            int32_t y3 = *(const int32_t *)(p + 4);
-            p += 8;
-            err = draw_curveto(x3, y3, psWS);
-            if (err) {
+            point = path.readPoint();
+            if ((err = draw_curveto(output, point)) != nullptr)
                 return err;
-            }
             break;
-        }
-        case DrawPath_Gap:
-        case DrawPath_Line: {
-            if (open < 2) {
+        case Draw::DrawOp_Gap:
+        case Draw::DrawOp_Line:
+            if (open < Draw::DrawOp_Move)
                 return psWS.messages.lookupSingle(ErrorBlock_BadPathSequence);
-            }
-            int32_t x = *(const int32_t *)p;
-            int32_t y = *(const int32_t *)(p + 4);
-            p += 8;
-            if (open == 2) {
-                MyError err = draw_lineto(x, y, psWS);
-                if (err) {
-                    return err;
-                }
-            }
+
+            point = path.readPoint();
+            if (open == Draw::DrawOp_Move && (err = draw_lineto(output, point)) != nullptr)
+                return err;
+
             break;
-        }
+
         default:
             return psWS.messages.lookupSingle(ErrorBlock_BadPathElement);
         }
@@ -442,113 +293,79 @@ static MyError draw_outputpathforfill(Draw::Path path,
 }
 
 /* As draw_outputpathforfill, but fill each subpath as it completes. */
-static MyError draw_outputbysubpaths(Draw::Path path,
+static MyError draw_outputbysubpaths(Output& output, Draw::Path path,
                                               PDriverWS& psWS)
 {
-    const uint8_t *p = draw_path_bytes(path);
-    uint32_t open = 0;
+    MyError err;
+    Draw::DrawOp open = Draw::DrawOp_End;
+    Draw::Point point;
 
     for (;;) {
-        uint8_t type = p[0];
-        p += 4;
+        Draw::DrawOp op = path.readOp();
 
-        if (type > DrawPath_Line) {
+        if (op > Draw::DrawOp_Line) {
             return psWS.messages.lookupSingle(ErrorBlock_BadPathElement);
         }
 
-        switch (type) {
-        case DrawPath_End:
-            if (open == 2) {
-                MyError err = draw_closeandfillpath(psWS);
-                if (err) {
-                    return err;
-                }
-            }
+        switch (op) {
+        case Draw::DrawOp_End:
+            if (open == Draw::DrawOp_Move && (err = draw_closeandfillpath(output)) != nullptr)
+                return err;
+
             return nullptr;
-        case DrawPath_Continue:
-            p = *(const uint8_t * const *)p;
+        case Draw::DrawOp_Continue:
+            path.continueAt();
             break;
-        case DrawPath_Move:
-        case DrawPath_SpecialMove: {
-            if (open == 2) {
-                MyError err = draw_closeandfillpath(psWS);
-                if (err) {
-                    return err;
-                }
-            }
-            int32_t x = *(const int32_t *)p;
-            int32_t y = *(const int32_t *)(p + 4);
-            p += 8;
-            open = type;
-            if (open <= 2) {
-                MyError err = draw_moveto(x, y, psWS);
-                if (err) {
-                    return err;
-                }
-            }
+        case Draw::DrawOp_Move:
+        case Draw::DrawOp_MoveInternal: {
+            if (open == Draw::DrawOp_Move && (err = draw_closeandfillpath(output)) != nullptr)
+                return err;
+
+            point = path.readPoint();
+            open = op;
+            if (open <= Draw::DrawOp_Move && (err = draw_moveto(output, point)) != nullptr)
+                return err;
+
             break;
         }
-        case DrawPath_CloseWithGap:
-        case DrawPath_CloseWithLine: {
-            if (open == 2) {
-                MyError err = draw_closeandfillpath(psWS);
-                if (err) {
-                    return err;
-                }
-            }
-            open = 0;
+        case Draw::DrawOp_CloseWithGap:
+        case Draw::DrawOp_CloseWithLine:
+            if (open == Draw::DrawOp_Move && (err = draw_closeandfillpath(output)) != nullptr)
+                return err;
+
+            open = Draw::DrawOp_End;
             break;
-        }
-        case DrawPath_Bezier: {
-            if (open < 2) {
+        case Draw::DrawOp_Bezier:
+            if (open < Draw::DrawOp_Move)
                 return psWS.messages.lookupSingle(ErrorBlock_BadPathSequence);
-            }
-            if (open > 2) {
-                p += 24;
+
+            if (open > Draw::DrawOp_Move) {
+                path.skipBezier();
                 break;
             }
 
-            int32_t x1 = *(const int32_t *)p;
-            int32_t y1 = *(const int32_t *)(p + 4);
-            p += 8;
-            MyError err = draw_outputcoords(x1, y1, psWS);
-            if (err) {
+            point = path.readPoint();
+            if ((err = draw_outputcoords(output, point)) != nullptr)
                 return err;
-            }
 
-            int32_t x2 = *(const int32_t *)p;
-            int32_t y2 = *(const int32_t *)(p + 4);
-            p += 8;
-            err = draw_outputcoords(x2, y2, psWS);
-            if (err) {
+            point = path.readPoint();
+            if ((err = draw_outputcoords(output, point)) != nullptr)
                 return err;
-            }
 
-            int32_t x3 = *(const int32_t *)p;
-            int32_t y3 = *(const int32_t *)(p + 4);
-            p += 8;
-            err = draw_curveto(x3, y3, psWS);
-            if (err) {
+            point = path.readPoint();
+            if ((err = draw_curveto(output, point)) != nullptr)
                 return err;
-            }
             break;
-        }
-        case DrawPath_Gap:
-        case DrawPath_Line: {
-            if (open < 2) {
+        case Draw::DrawOp_Gap:
+        case Draw::DrawOp_Line:
+            if (open < Draw::DrawOp_Move)
                 return psWS.messages.lookupSingle(ErrorBlock_BadPathSequence);
-            }
-            int32_t x = *(const int32_t *)p;
-            int32_t y = *(const int32_t *)(p + 4);
-            p += 8;
-            if (open == 2) {
-                MyError err = draw_lineto(x, y, psWS);
-                if (err) {
-                    return err;
-                }
-            }
+
+            point = path.readPoint();
+            if (open == Draw::DrawOp_Move && (err = draw_lineto(output, point)) != nullptr)
+                return err;
+
             break;
-        }
         default:
             return psWS.messages.lookupSingle(ErrorBlock_BadPathElement);
         }
@@ -560,239 +377,208 @@ static MyError draw_outputbysubpaths(Draw::Path path,
  * Gaps are treated as moves, which can require splitting a component
  * into multiple PostScript path components.
  */
-static MyError draw_outputpathforstroke(Draw::Path path,
-                                                int close_open,
-                                                PDriverWS& psWS)
+static MyError draw_outputpathforstroke(Output& output,
+                                        Draw::Path path,
+                                        bool closeOpen,
+                                        PDriverWS& psWS)
 {
-    const uint8_t *r1 = draw_path_bytes(path);
-    const uint8_t *gap_none = (const uint8_t *)(uintptr_t)0x80000000u;
+    MyError err;
+    Draw::Path componentEnd = path;
+    Draw::Point point;
 
     for (;;) {
-        const uint8_t *r2 = nullptr;
-        const uint8_t *r3 = gap_none;
-        int r5 = 0;
+        Draw::Path componentStart;
+        Draw::Path gap;
+        bool closeComponent = false;
 
         for (;;) {
-            uint8_t type = r1[0];
-            r1 += 4;
+            Draw::Path element = componentEnd;
+            Draw::DrawOp op = componentEnd.readOp();
 
-            if (type > DrawPath_Line) {
+            if (op > Draw::DrawOp_Line)
                 return psWS.messages.lookupSingle(ErrorBlock_BadPathElement);
-            }
 
-            switch (type) {
-            case DrawPath_End:
-                if (r2 == nullptr) {
+            switch (op) {
+            case Draw::DrawOp_End:
+                if (componentStart.isNull())
                     return nullptr;
-                }
-                r1 -= 4;
-                r5 = close_open;
-                goto component_found;
-            case DrawPath_Continue:
-                r1 = *(const uint8_t * const *)r1;
+                componentEnd = element;
+                closeComponent = closeOpen;
+                goto componentFound;
+
+            case Draw::DrawOp_Continue:
+                componentEnd.continueAt();
                 break;
-            case DrawPath_Move:
-            case DrawPath_SpecialMove:
-                if (r2 != nullptr) {
-                    r1 -= 4;
-                    r5 = close_open;
-                    goto component_found;
+
+            case Draw::DrawOp_Move:
+            case Draw::DrawOp_MoveInternal:
+                if (!componentStart.isNull()) {
+                    componentEnd = element;
+                    closeComponent = closeOpen;
+                    goto componentFound;
                 }
-                r2 = r1 - 4;
-                r1 += 8;
-                r3 = gap_none;
+                componentStart = element;
+                componentEnd.skipPoint();
+                gap = Draw::Path();
                 break;
-            case DrawPath_CloseWithGap:
-                if (r2 != nullptr) {
-                    r3 = r1 - 4;
-                    r5 = 0;
-                    goto component_found;
-                }
-                return psWS.messages.lookupSingle(ErrorBlock_BadPathSequence);
-            case DrawPath_CloseWithLine:
-                if (r2 == nullptr) {
+
+            case Draw::DrawOp_CloseWithGap:
+                if (componentStart.isNull())
                     return psWS.messages.lookupSingle(ErrorBlock_BadPathSequence);
-                }
-                r5 = -1;
-                goto component_found;
-            case DrawPath_Bezier:
-                if (r2 != nullptr) {
-                    r1 += 24;
-                    break;
-                }
-                return psWS.messages.lookupSingle(ErrorBlock_BadPathSequence);
-            case DrawPath_Gap:
-                if (r2 != nullptr) {
-                    r3 = r1 - 4;
-                    r1 += 8;
-                    break;
-                }
-                return psWS.messages.lookupSingle(ErrorBlock_BadPathSequence);
-            case DrawPath_Line:
-                if (r2 != nullptr) {
-                    r1 += 8;
-                    break;
-                }
-                return psWS.messages.lookupSingle(ErrorBlock_BadPathSequence);
+                gap = element;
+                closeComponent = false;
+                goto componentFound;
+
+            case Draw::DrawOp_CloseWithLine:
+                if (componentStart.isNull())
+                    return psWS.messages.lookupSingle(ErrorBlock_BadPathSequence);
+                closeComponent = true;
+                goto componentFound;
+
+            case Draw::DrawOp_Bezier:
+                if (componentStart.isNull())
+                    return psWS.messages.lookupSingle(ErrorBlock_BadPathSequence);
+                componentEnd.skipBezier();
+                break;
+
+            case Draw::DrawOp_Gap:
+                if (componentStart.isNull())
+                    return psWS.messages.lookupSingle(ErrorBlock_BadPathSequence);
+                gap = element;
+                componentEnd.skipPoint();
+                break;
+
+            case Draw::DrawOp_Line:
+                if (componentStart.isNull())
+                    return psWS.messages.lookupSingle(ErrorBlock_BadPathSequence);
+                componentEnd.skipPoint();
+                break;
+
             default:
                 return psWS.messages.lookupSingle(ErrorBlock_BadPathElement);
             }
         }
 
-component_found: {
-            const uint8_t *r6 = (r3 != gap_none) ? r3 : r2;
+componentFound: {
+            Draw::Path p = gap.isNull() ? componentStart : gap;
 
             for (;;) {
-                uint8_t type = r6[0];
-                r6 += 4;
+                Draw::DrawOp op = p.readOp();
 
-                if (type > DrawPath_Line) {
+                if (op > Draw::DrawOp_Line)
                     return psWS.messages.lookupSingle(ErrorBlock_BadPathElement);
+
+                switch (op) {
+                case Draw::DrawOp_Continue:
+                    p.continueAt();
+                    break;
+
+                case Draw::DrawOp_Move:
+                case Draw::DrawOp_MoveInternal:
+                    point = p.readPoint();
+                    err = (closeComponent && !gap.isNull())
+                        ? draw_lineto(output, point)
+                        : draw_moveto(output, point);
+                    if (err)
+                        return err;
+                    break;
+
+                case Draw::DrawOp_CloseWithGap:
+                case Draw::DrawOp_CloseWithLine:
+                    break;
+
+                case Draw::DrawOp_Bezier: {
+                    point = path.readPoint();
+                    if ((err = draw_outputcoords(output, point)) != nullptr)
+                        return err;
+
+                    point = path.readPoint();
+                    if ((err = draw_outputcoords(output, point)) != nullptr)
+                        return err;
+
+                    point = path.readPoint();
+                    if ((err = draw_curveto(output, point)) != nullptr)
+                        return err;
+                    break;
                 }
 
-                switch (type) {
-                case DrawPath_Continue:
-                    r6 = *(const uint8_t * const *)r6;
-                    break;
-                case DrawPath_Move:
-                case DrawPath_SpecialMove: {
-                    int32_t x = *(const int32_t *)r6;
-                    int32_t y = *(const int32_t *)(r6 + 4);
-                    r6 += 8;
-                    if ((r5 != 0) && (r3 != gap_none)) {
-                        MyError err = draw_lineto(x, y, psWS);
-                        if (err) {
-                            return err;
-                        }
-                    } else {
-                        MyError err = draw_moveto(x, y, psWS);
-                        if (err) {
-                            return err;
-                        }
-                    }
-                    break;
-                }
-                case DrawPath_CloseWithGap:
-                case DrawPath_CloseWithLine:
-                    break;
-                case DrawPath_Bezier: {
-                    int32_t x1 = *(const int32_t *)r6;
-                    int32_t y1 = *(const int32_t *)(r6 + 4);
-                    r6 += 8;
-                    MyError err = draw_outputcoords(x1, y1, psWS);
-                    if (err) {
+                case Draw::DrawOp_Gap:
+                    point = path.readPoint();
+                    if ((err = draw_moveto(output, point)) != nullptr)
                         return err;
-                    }
+                    break;
 
-                    int32_t x2 = *(const int32_t *)r6;
-                    int32_t y2 = *(const int32_t *)(r6 + 4);
-                    r6 += 8;
-                    err = draw_outputcoords(x2, y2, psWS);
-                    if (err) {
+                case Draw::DrawOp_Line:
+                    point = path.readPoint();
+                    if ((err = draw_lineto(output, point)) != nullptr)
                         return err;
-                    }
+                    break;
 
-                    int32_t x3 = *(const int32_t *)r6;
-                    int32_t y3 = *(const int32_t *)(r6 + 4);
-                    r6 += 8;
-                    err = draw_curveto(x3, y3, psWS);
-                    if (err) {
-                        return err;
-                    }
+                case Draw::DrawOp_End:
+                    p = componentEnd;
                     break;
-                }
-                case DrawPath_Gap: {
-                    int32_t x = *(const int32_t *)r6;
-                    int32_t y = *(const int32_t *)(r6 + 4);
-                    r6 += 8;
-                    MyError err = draw_moveto(x, y, psWS);
-                    if (err) {
-                        return err;
-                    }
-                    break;
-                }
-                case DrawPath_Line: {
-                    int32_t x = *(const int32_t *)r6;
-                    int32_t y = *(const int32_t *)(r6 + 4);
-                    r6 += 8;
-                    MyError err = draw_lineto(x, y, psWS);
-                    if (err) {
-                        return err;
-                    }
-                    break;
-                }
-                case DrawPath_End:
-                    r6 = r1;
-                    break;
+
                 default:
                     return psWS.messages.lookupSingle(ErrorBlock_BadPathElement);
                 }
 
-                if (r6 == r1) {
-                    if (r3 != gap_none) {
-                        r6 = r2;
+                if (p == componentEnd) {
+                    if (!gap.isNull()) {
+                        p = componentStart;
                     } else {
-                        if (r5 != 0) {
-                            MyError err = draw_closepath(psWS);
-                            if (err) {
+                        if (closeComponent) {
+                            MyError err = draw_closepath(output);
+                            if (err)
                                 return err;
-                            }
                         }
                         break;
                     }
                 }
 
-                if (r6 == r3) {
+                if (p == gap)
                     break;
-                }
             }
         }
     }
 }
 
-static MyError draw_outputpathforopenstroke(Draw::Path path,
+static MyError draw_outputpathforopenstroke(Output& output, Draw::Path path,
                                                     PDriverWS& psWS)
 {
-    return draw_outputpathforstroke(path, 0, psWS);
+    return draw_outputpathforstroke(output, path, false, psWS);
 }
 
-static MyError draw_outputpathforclosedstroke(Draw::Path path,
+static MyError draw_outputpathforclosedstroke(Output& output, Draw::Path path,
                                                       PDriverWS& psWS)
 {
-    return draw_outputpathforstroke(path, -1, psWS);
+    return draw_outputpathforstroke(output, path, true, psWS);
 }
 
 MyError draw_boundaryonly(Draw::Path path,
                                   const Draw::Matrix* matrix,
-                                  int32_t flatness,
+                                  Draw::Unit flatness,
                                   CoreWS& ws)
 {
     JobWS *ps_job_ws = (JobWS *)ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
-    MyError err = draw_outputtransformandflatness(matrix, flatness,
-                                                          ws);
-    if (err) {
+    MyError err;
+    Output output(*ps_job_ws);
+
+    if ((err = draw_outputtransformandflatness(matrix, flatness, ws)) != nullptr)
         return err;
-    }
-    err = draw_outputpathforclosedstroke(path, psWS);
-    if (err) {
+    if ((err = draw_outputpathforclosedstroke(output, path, psWS)) != nullptr)
         return err;
-    }
-    err = pdf_setlinewidth(0, psWS);
-    if (err) {
+    if ((err = pdf_setlinewidth(output, Draw::Unit::zero())) != nullptr)
         return err;
-    }
-    err = pdf_stroke(psWS);
-    if (err) {
+    if ((err = pdf_stroke(output)) != nullptr)
         return err;
-    }
     return output_grestore(*ps_job_ws, psWS);
 }
 
 MyError draw_interiornobdry(Draw::Path path,
                                     uint32_t flags,
                                     const Draw::Matrix* matrix,
-                                    int32_t flatness,
+                                    Draw::Unit flatness,
                                     CoreWS& ws)
 {
     return draw_interior(path, flags, matrix, flatness, ws);
@@ -801,30 +587,24 @@ MyError draw_interiornobdry(Draw::Path path,
 MyError draw_interior(Draw::Path path,
                               uint32_t flags,
                               const Draw::Matrix* matrix,
-                              int32_t flatness,
+                              Draw::Unit flatness,
                               CoreWS& ws)
 {
     JobWS *ps_job_ws = (JobWS *)ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
-    MyError err = draw_outputtransformandflatness(matrix, flatness,
-                                                          ws);
-    if (err) {
+    MyError err;
+    
+    if ((err = draw_outputtransformandflatness(matrix, flatness, ws)) != nullptr)
         return err;
-    }
-    err = draw_outputpathforfill(path, psWS);
-    if (err) {
+    if ((err = draw_outputpathforfill(output, path, psWS)) != nullptr)
         return err;
-    }
+
     if ((flags & 2u) != 0) {
-        err = pdf_fill_eo(psWS);
-        if (err) {
+        if ((err = pdf_fill_eo(output)) != nullptr)
             return err;
-        }
     } else {
-        err = pdf_fill(psWS);
-        if (err) {
+        if ((err = pdf_fill(output)) != nullptr)
             return err;
-        }
     }
     return output_grestore(*ps_job_ws, psWS);
 }
@@ -832,7 +612,7 @@ MyError draw_interior(Draw::Path path,
 MyError draw_interiorwithbdry(Draw::Path path,
                                       uint32_t flags,
                                       const Draw::Matrix* matrix,
-                                      int32_t flatness,
+                                      Draw::Unit flatness,
                                       CoreWS& ws)
 {
     MyError err = draw_interior(path, flags, matrix, flatness, ws);
@@ -854,8 +634,8 @@ static bool draw_stroke_is_easy(const Draw::CapJoin* capJoin)
  */
 MyError draw_strokenobdry(Draw::Path path,
                                   const Draw::Matrix* matrix,
-                                  int32_t flatness,
-                                  int32_t thickness,
+                                  Draw::Unit flatness,
+                                  Draw::Unit thickness,
                                   const Draw::CapJoin* capJoin,
                                   const Draw::DashPattern* dash,
                                   CoreWS& ws)
@@ -866,8 +646,8 @@ MyError draw_strokenobdry(Draw::Path path,
 
 MyError draw_strokewithbdry(Draw::Path path,
                                     const Draw::Matrix* matrix,
-                                    int32_t flatness,
-                                    int32_t thickness,
+                                    Draw::Unit flatness,
+                                    Draw::Unit thickness,
                                     const Draw::CapJoin* capJoin,
                                     const Draw::DashPattern* dash,
                                     CoreWS& ws)
@@ -878,8 +658,8 @@ MyError draw_strokewithbdry(Draw::Path path,
 
 static MyError draw_stroke_easy(Draw::Path path,
                                 const Draw::Matrix* matrix,
-                                int32_t flatness,
-                                int32_t thickness,
+                                Draw::Unit flatness,
+                                Draw::Unit thickness,
                                 const Draw::CapJoin* capJoin,
                                 const Draw::DashPattern* dash,
                                 PDriverWS& ws)
@@ -887,17 +667,19 @@ static MyError draw_stroke_easy(Draw::Path path,
     MyError err;
     JobWS& job(*(JobWS*)ws.getJob());
 
+    Output output(job);
+
    if ((err = draw_outputtransformandflatness(matrix, flatness, ws)) != nullptr)
         return err;
     if ((err = draw_outputpathforopenstroke(path, ws)) != nullptr)
         return err;
-    if ((err = draw_outputdashpattern(dash, ws)) != nullptr)
+    if ((err = draw_outputdashpattern(output, dash)) != nullptr)
         return err;
-    if ((err = draw_outputcapandjoin(capJoin, ws)) != nullptr)
+    if ((err = draw_outputcapandjoin(output, capJoin)) != nullptr)
         return err;
-    if ((err = pdf_setlinewidth(thickness, ws)) != nullptr)
+    if ((err = pdf_setlinewidth(output, thickness)) != nullptr)
         return err;
-    if ((err = pdf_stroke(ws)) != nullptr)
+    if ((err = pdf_stroke(output)) != nullptr)
         return err;
 
     return output_grestore(job, ws);
@@ -905,20 +687,20 @@ static MyError draw_stroke_easy(Draw::Path path,
 
 MyError draw_stroke(Draw::Path path,
                             const Draw::Matrix* matrix,
-                            int32_t flatness,
-                            int32_t thickness,
+                            Draw::Unit flatness,
+                            Draw::Unit thickness,
                             const Draw::CapJoin* capJoin,
                             const Draw::DashPattern* dash,
                             CoreWS& ws)
 {
-    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    JobWS& job = *(JobWS *)ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
     if (draw_stroke_is_easy(capJoin))
         return draw_stroke_easy(path, matrix, flatness, thickness, capJoin, dash, psWS);
 
 #if PSFreeFlatness
-    if (flatness == 0) {
-        flatness = 0x200;
+    if (flatness == Draw::Unit::zero()) {
+        flatness = Draw::Unit::fromInt(2);
     }
     flatness >>= 2;
     if (flatness < 2) {
@@ -930,7 +712,7 @@ MyError draw_stroke(Draw::Path path,
     MyError err = XDraw_ProcessPath(path.components(),
                                     ProcessPath_Flatten + ProcessPath_Thicken,
                                     nullptr,
-                                    (uint32_t)flatness,
+                                    flatness,
                                     DrawSpec_Count,
                                     &size);
     if (err) {
@@ -940,30 +722,28 @@ MyError draw_stroke(Draw::Path path,
     ScopedPtr<char> flattened;
     if (!flattened.allocate(size))
         return MyError::OOM();
-
     Draw::Path flattenedPath((Draw::PathComponent*)(void*)flattened.get());
+
     flattenedPath.initialiseOutputBuffer(size);
 
     err = XDraw_ProcessPath(path.components(),
                             ProcessPath_Flatten + ProcessPath_Thicken,
                             nullptr,
-                            (uint32_t)flatness,
-                            (uint32_t)(uintptr_t)flattened.get(),
+                            flatness,
+                            (uint32_t)flattenedPath.components(),
                             nullptr);
     if (err)
         return err;
 
-    err = draw_outputtransformandflatness(matrix, flatness,
-                                            ws);
-    if (err)
+    Output output(job);
+
+    if ((err = draw_outputtransformandflatness(matrix, flatness, ws)) != nullptr)
         return err;
 
-    err = draw_outputbysubpaths(flattenedPath, psWS);
-    if (err)
+    if ((err = draw_outputbysubpaths(output, flattenedPath, psWS)) != nullptr)
         return err;
 
-    err = output_grestore(*ps_job_ws, psWS);
-    if (err)
+    if ((err = output_grestore(job, psWS)) != nullptr)
         return err;
 
     return nullptr;
@@ -971,32 +751,26 @@ MyError draw_stroke(Draw::Path path,
 
 MyError draw_thinstroke(Draw::Path path,
                                 const Draw::Matrix* matrix,
-                                int32_t flatness,
+                                Draw::Unit flatness,
                                 const Draw::DashPattern* dash,
                                 CoreWS& ws)
 {
-    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    JobWS& job = *(JobWS *)ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
-    MyError err = draw_outputtransformandflatness(matrix, flatness,
-                                                          ws);
-    if (err) {
+    MyError err;
+
+    Output output(job);
+    
+    if ((err = draw_outputtransformandflatness(matrix, flatness, ws)) != nullptr)
         return err;
-    }
-    err = draw_outputpathforopenstroke(path, psWS);
-    if (err) {
+    if ((err = draw_outputpathforopenstroke(output, path, psWS)) != nullptr)
         return err;
-    }
-    err = draw_outputdashpattern(dash, psWS);
-    if (err) {
+    if ((err = draw_outputdashpattern(output, dash)) != nullptr)
         return err;
-    }
-    err = pdf_setlinewidth(0, psWS);
-    if (err) {
+    if ((err = pdf_setlinewidth(output, Draw::Unit::zero())) != nullptr)
         return err;
-    }
-    err = pdf_stroke(psWS);
-    if (err) {
+    if ((err = pdf_stroke(output)) != nullptr)
         return err;
-    }
-    return output_grestore(*ps_job_ws, psWS);
+
+    return output_grestore(job, psWS);
 }

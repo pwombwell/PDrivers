@@ -3,102 +3,13 @@
 
 #include "GlobalWS.h"
 #include "JobWS.h"
+#include "Output.h"
 #include "Private.h"
 
 #include "Core/ColourUtils.h"
 
 #include <stddef.h>
 
-static MyError pdf_output_rgb_component(PDriverWS& psWS,
-                                                uint8_t value) {
-    if (value == 255) {
-        return output_immstring("1", psWS);
-    }
-
-    uint32_t scaled = (uint32_t)value * 1000u + 127u;
-    scaled /= 255u;
-
-    char buf[6];
-    buf[0] = '0';
-    buf[1] = '.';
-    buf[2] = (char)('0' + (scaled / 100u) % 10u);
-    buf[3] = (char)('0' + (scaled / 10u) % 10u);
-    buf[4] = (char)('0' + (scaled % 10u));
-    buf[5] = '\0';
-    return output_immstring(buf, psWS);
-}
-
-static MyError emit_grey(uint8_t grey,
-                                 PDriverWS& psWS)
-{
-    MyError err = pdf_output_rgb_component(psWS, grey);
-    if (err) {
-        return err;
-    }
-    err = output_immstring(" G\n", psWS);
-    if (err) {
-        return err;
-    }
-    err = pdf_output_rgb_component(psWS, grey);
-    if (err) {
-        return err;
-    }
-    return output_immstring(" g\n", psWS);
-}
-
-static MyError emit_rgb(uint32_t bbGGRR00, PDriverWS& psWS)
-{
-    uint8_t red = (uint8_t)((bbGGRR00 >> 8) & 0xFF);
-    uint8_t green = (uint8_t)((bbGGRR00 >> 16) & 0xFF);
-    uint8_t blue = (uint8_t)((bbGGRR00 >> 24) & 0xFF);
-
-    MyError err = pdf_output_rgb_component(psWS, red);
-    if (err) {
-        return err;
-    }
-    err = output_character(' ', psWS);
-    if (err) {
-        return err;
-    }
-    err = pdf_output_rgb_component(psWS, green);
-    if (err) {
-        return err;
-    }
-    err = output_character(' ', psWS);
-    if (err) {
-        return err;
-    }
-    err = pdf_output_rgb_component(psWS, blue);
-    if (err) {
-        return err;
-    }
-    err = output_immstring(" RG\n", psWS);
-    if (err) {
-        return err;
-    }
-
-    err = pdf_output_rgb_component(psWS, red);
-    if (err) {
-        return err;
-    }
-    err = output_character(' ', psWS);
-    if (err) {
-        return err;
-    }
-    err = pdf_output_rgb_component(psWS, green);
-    if (err) {
-        return err;
-    }
-    err = output_character(' ', psWS);
-    if (err) {
-        return err;
-    }
-    err = pdf_output_rgb_component(psWS, blue);
-    if (err) {
-        return err;
-    }
-    return output_immstring(" rg\n", psWS);
-}
 
 MyError colour_setrealrgb(uint32_t bbGGRR00, CoreWS& ws)
 {
@@ -110,6 +21,7 @@ MyError colour_setrealrgb(uint32_t bbGGRR00, CoreWS& ws)
     jobWS.realcolour = bbGGRR00;
     return nullptr;
 #else
+    Output output(ws);
     GraphicsContext& ctx = jobWS.m_context.current();
 
     if ((core_job_ws->info.features & PDriverInfo::Colour_Colour) == 0u) {
@@ -118,7 +30,7 @@ MyError colour_setrealrgb(uint32_t bbGGRR00, CoreWS& ws)
             return nullptr;
         }
         ctx.m_colour = (uint32_t)grey;
-        return emit_grey(grey, psWS);
+        return output.writeGrey(grey);
     }
 
     bbGGRR00 &= ~0xFFu;
@@ -126,7 +38,7 @@ MyError colour_setrealrgb(uint32_t bbGGRR00, CoreWS& ws)
         return nullptr;
     }
     ctx.m_colour = bbGGRR00;
-    return emit_rgb(bbGGRR00, psWS);
+    return output.writeRGB(bbGGRR00);
 #endif
 }
 
@@ -135,6 +47,8 @@ MyError colour_ensure(CoreWS& ws)
     CoreJobWS *core_job_ws = ws.currentws;
     JobWS& jobWS = (JobWS&)*core_job_ws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
+
+    Output output(jobWS);
 
 #if PSCoordSpeedUps
     uint32_t rgb = jobWS.realcolour;
@@ -146,7 +60,7 @@ MyError colour_ensure(CoreWS& ws)
             return nullptr;
         }
         ctx.m_colour = (uint32_t)grey;
-        return emit_grey(grey, psWS);
+        return output.writeGrey(grey);
     }
 
     rgb &= ~0xFFu;
@@ -154,10 +68,8 @@ MyError colour_ensure(CoreWS& ws)
         return nullptr;
     }
     ctx.m_colour = rgb;
-    return emit_rgb(rgb, psWS);
+    return output.writeRGB(rgb);
 #else
-    (void)jobWS;
-    (void)psWS;
     return nullptr;
 #endif
 }

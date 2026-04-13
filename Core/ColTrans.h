@@ -16,8 +16,8 @@ public:
     static uint32_t readPalette(uint32_t pixval, uint32_t type);
 
 private:
-    InterceptColTrans(CoreWS& ws, JobWS& job, FileHandle handle)
-        : m_ws(ws), m_job(job), m_handle(handle)
+    InterceptColTrans(CoreWS& ws, JobWS& job)
+        : m_ws(ws), m_job(job)
     { }
 
     VectorReturn selectTable(OS::Regs& regs);
@@ -37,7 +37,6 @@ private:
 private:
     CoreWS&     m_ws;
     JobWS&      m_job;
-    FileHandle  m_handle;
 
     typedef VectorReturn (InterceptColTrans::*Handler)(OS::Regs&);
 

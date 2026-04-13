@@ -73,8 +73,8 @@ private:
 };
 
 struct FontBlockEnumerationRecord {
-    uint32_t riscosName;
-    uint32_t alienName;
+    const char* riscosName;
+    const char* alienName;
     uint32_t flags;
 };
 

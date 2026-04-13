@@ -103,7 +103,7 @@ static void pagebox_mergepointintopagebbox(int32_t x,
 
 static MyError pagebox_generateprologue_newstyle(CoreWS& ws)
 {
-    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    JobWS& job = *(JobWS*)ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
     PsDocument& document(ps_job_ws->document());
     PsFontCatalog& fonts(document.fonts());
@@ -151,7 +151,7 @@ static MyError pagebox_generateprologue_newstyle(CoreWS& ws)
             flags |= 8u;
         }
 
-        (void)XMakePSFont_MakeFont(psWS.currenthandle, name, nullptr, nullptr, flags);
+        (void)XMakePSFont_MakeFont(job.jobhandle, name, nullptr, nullptr, flags);
 
         node = node->m_next;
     }

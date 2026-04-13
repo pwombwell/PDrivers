@@ -178,31 +178,27 @@ MyError ensure_textcoords(JobWS& jobWS,
         return err;
     }
 
+    Output output(ws);
+
     if (jobWS.coordsystem == 1 &&
         jobWS.coordscaleX == scale_x &&
         jobWS.coordscaleY == scale_y) {
         return nullptr;
     }
 
-    err = ensure_OScoords(jobWS, ws);
-    if (err) {
+    if ((err = ensure_OScoords(jobWS, ws)) != nullptr)
         return err;
-    }
 
     jobWS.coordsystem = 1;
     jobWS.coordscaleX = scale_x;
     jobWS.coordscaleY = scale_y;
 
-    err = output_gsave(jobWS, ws);
-    if (err) {
+    if ((err = output_gsave(jobWS, ws)) != nullptr)
         return err;
-    }
 
-    err = output_coordpair(scale_x, scale_y, ws);
-    if (err) {
+    if ((err = output_coordpair(scale_x, scale_y, ws)) != nullptr)
         return err;
-    }
-    return output_immstring("TS\n", ws);
+    return output.write("TS\n");
 }
 
 static MyError output_savecommon(JobWS& jobWS)
@@ -219,7 +215,8 @@ static MyError output_savecommon(JobWS& jobWS)
 MyError output_save(JobWS& jobWS,
                             PDriverWS& ws)
 {
-    MyError err = output_immstring("q\n", ws);
+    Output output(ws);
+    MyError err = output.write("q\n");
     if (err) {
         return err;
     }
@@ -229,7 +226,8 @@ MyError output_save(JobWS& jobWS,
 MyError output_gsave(JobWS& jobWS,
                              PDriverWS& ws)
 {
-    MyError err = output_immstring("q\n", ws);
+    Output output(ws);
+    MyError err = output.write("q\n");
     if (err) {
         return err;
     }
@@ -250,7 +248,8 @@ static MyError output_restorecommon(JobWS& jobWS)
 MyError output_restore(JobWS& jobWS,
                                PDriverWS& ws)
 {
-    MyError err = output_immstring("Q\n", ws);
+    Output output(ws);
+    MyError err = output.write("Q\n");
     if (err) {
         return err;
     }
@@ -260,48 +259,12 @@ MyError output_restore(JobWS& jobWS,
 MyError output_grestore(JobWS& jobWS,
                                 PDriverWS& ws)
 {
-    MyError err = output_immstring("Q\n", ws);
+    Output output(ws);
+    MyError err = output.write("Q\n");
     if (err) {
         return err;
     }
     return output_restorecommon(jobWS);
-}
-
-MyError output_character(uint8_t ch, PDriverWS& ws)
-{
-    return bput(ch, ws);
-}
-
-MyError output_immstring(const char *s, PDriverWS& ws)
-{
-    MyError err = nullptr;
-    while (*s) {
-        err = bput((uint8_t)*s++, ws);
-        if (err) {
-            while (*s) {
-                ++s;
-            }
-            return err;
-        }
-    }
-    return nullptr;
-}
-
-MyError output_string(const char *s, uint8_t min, uint8_t max,
-                              PDriverWS& ws)
-{
-    const uint8_t range = (uint8_t)(max - min);
-    while (*s) {
-        uint8_t ch = (uint8_t)*s++;
-        if ((uint8_t)(ch - min) > range) {
-            return nullptr;
-        }
-        MyError err = bput(ch, ws);
-        if (err) {
-            return err;
-        }
-    }
-    return nullptr;
 }
 
 MyError output_stringN(const char *s, int32_t len, uint8_t min, uint8_t max,
@@ -349,36 +312,13 @@ MyError output_hexbyte(uint8_t value, PDriverWS& ws)
     return bput((uint8_t)hexdigits[value & 0xF], ws);
 }
 
-MyError output_number(int32_t value, PDriverWS& ws)
-{
-    int32_t len = (int32_t)sizeof(ws.expansionbuffer);
-    MyError err = XOS_BinaryToDecimal(value, (char *)ws.expansionbuffer, &len);
-    if (err) {
-        return err;
-    }
-    return output_expansionbuffer(ws, len);
-}
-
-MyError output_numberspace(int32_t value, PDriverWS& ws)
-{
-    int32_t len = (int32_t)sizeof(ws.expansionbuffer);
-    MyError err = XOS_BinaryToDecimal(value, (char *)ws.expansionbuffer, &len);
-    if (err) {
-        return err;
-    }
-    ws.expansionbuffer[len++] = ' ';
-    return output_expansionbuffer(ws, len);
-}
-
-MyError output_numberspace(OS::Unit value, PDriverWS& ws)
-{
-    output_numberspace(value.raw(), ws);
-}
 
 MyError output_real(int32_t numerator, int32_t denominator, PDriverWS& ws)
 {
+    Output output(ws);
+
     if (denominator == 0)
-        return output_number(numerator, ws);
+        return output.write(numerator);
 
     int32_t sign = 0;
     int32_t n = numerator;
@@ -397,13 +337,13 @@ MyError output_real(int32_t numerator, int32_t denominator, PDriverWS& ws)
 
     MyError err = nullptr;
     if (sign) {
-        err = output_character('-', ws);
+        err = output.write('-');
         if (err) {
             return err;
         }
     }
 
-    err = output_number(integer, ws);
+    err = output.write(integer);
     if (err) {
         return err;
     }
@@ -433,7 +373,7 @@ MyError output_real(int32_t numerator, int32_t denominator, PDriverWS& ws)
         --end;
     }
 
-    return output_immstring(buf, ws);
+    return output.write(buf);
 }
 
 MyError output_bytes(const uint8_t *data,
@@ -526,39 +466,46 @@ static MyError pdf_begin_obj(JobWS& jobWS,
     }
     objectTable.setObjectOffset(objectId, fileOffset);
 
-    err = output_number((int32_t)objectId.value(), pdfWS);
+    Output output(pdfWS);
+
+    err = output.write((int32_t)objectId.value());
     if (err != nullptr)
         return err;
 
-    return output_immstring(" 0 obj\n", pdfWS);
+    return output.write(" 0 obj\n");
 }
 
-static MyError pdf_end_obj(PDriverWS& pdf_ws)
+static MyError pdf_end_obj(PDriverWS& ws)
 {
-    return output_immstring("endobj\n", pdf_ws);
+    Output output(ws);
+
+    return output.write("endobj\n");
 }
 
 static MyError pdf_output_offset10(uint32_t value, PDriverWS& pdf_ws)
 {
+    Output output(pdf_ws);
+
     char buf[11];
     for (int i = 9; i >= 0; --i) {
         buf[i] = (char)('0' + (value % 10u));
         value /= 10u;
     }
     buf[10] = '\0';
-    return output_immstring(buf, pdf_ws);
+    return output.write(buf);
 }
 
 static MyError pdf_output_mp(uint32_t mp_value, PDriverWS& pdf_ws)
 {
     uint32_t points = mp_value / 1000u;
     uint32_t rem = mp_value % 1000u;
+    Output output(pdf_ws);
 
-    MyError err = output_number((int32_t)points, pdf_ws);
+    MyError err = output.write((int32_t)points);
     if (err) {
         return err;
     }
-    err = output_character('.', pdf_ws);
+    err = output.write('.');
     if (err) {
         return err;
     }
@@ -568,25 +515,24 @@ static MyError pdf_output_mp(uint32_t mp_value, PDriverWS& pdf_ws)
     buf[1] = (char)('0' + ((rem / 10u) % 10u));
     buf[2] = (char)('0' + (rem % 10u));
     buf[3] = '\0';
-    return output_immstring(buf, pdf_ws);
+    return output.write(buf);
 }
 
-MyError pdf_begin_document(JobWS& jobWS,
-                                   PDriverWS& pdf_ws,
-                                   const char *title)
+MyError pdf_begin_document(JobWS& job, const char *title)
 {
-    PDF::Document& pdf(jobWS.m_pdfDocument);
+    PDF::Document& pdf(job.m_pdfDocument);
+    Output output(job);
 
     (void)title;
     pdf.init();
 
     uint32_t fileOffset = 0;
-    MyError err = pdf_file_position(jobWS, fileOffset);
+    MyError err = pdf_file_position(job, fileOffset);
     if (err) {
         return err;
     }
 
-    return output_immstring("%PDF-1.4\n", pdf_ws);
+    return output.write("%PDF-1.4\n");
 }
 
 MyError pdf_begin_page(int32_t left,
@@ -601,94 +547,57 @@ MyError pdf_begin_page(int32_t left,
     (void)left;
     (void)bottom;
 
-    MyError err = pdf.createNewPage();
-    if (err) {
-        return err;
-    }
+    Output output(pdf_ws);
 
-    err = pdf_begin_obj(jobWS, pdf_ws, page.pageObject().objectId());
-    if (err) {
+    MyError err;
+    if ((err = pdf.createNewPage()) != nullptr)
         return err;
-    }
-    err = output_immstring("<< /Type /Page /Parent ", pdf_ws);
-    if (err) {
-        return err;
-    }
-    err = output_number((int32_t)pdf.pagesRootObject().value(), pdf_ws);
-    if (err) {
-        return err;
-    }
-    err = output_immstring(" 0 R /MediaBox [0 0 ", pdf_ws);
-    if (err) {
-        return err;
-    }
-    err = pdf_output_mp((uint32_t)right, pdf_ws);
-    if (err) {
-        return err;
-    }
-    err = output_character(' ', pdf_ws);
-    if (err) {
-        return err;
-    }
-    err = pdf_output_mp((uint32_t)top, pdf_ws);
-    if (err) {
-        return err;
-    }
-    err = output_immstring("] /Contents ", pdf_ws);
-    if (err) {
-        return err;
-    }
-    err = output_number((int32_t)page.contentsObject().value(), pdf_ws);
-    if (err) {
-        return err;
-    }
-    err = output_immstring(" 0 R /Resources ", pdf_ws);
-    if (err) {
-        return err;
-    }
-    err = output_number((int32_t)pdf.resourcesObject().value(), pdf_ws);
-    if (err) {
-        return err;
-    }
-    err = output_immstring(" 0 R >>\n", pdf_ws);
-    if (err) {
-        return err;
-    }
-    err = pdf_end_obj(pdf_ws);
-    if (err) {
-        return err;
-    }
 
-    err = pdf_begin_obj(jobWS, pdf_ws, page.contentsObject().objectId());
-    if (err) {
+    if ((err = pdf_begin_obj(jobWS, pdf_ws, page.pageObject().objectId())) != nullptr)
         return err;
-    }
-    err = output_immstring("<< /Length ", pdf_ws);
-    if (err) {
+    if ((err = output.write("<< /Type /Page /Parent ")) != nullptr)
         return err;
-    }
-    err = output_number((int32_t)page.lengthObject().value(), pdf_ws);
-    if (err) {
+    if ((err = output.write(pdf.pagesRootObject().value())) != nullptr)
         return err;
-    }
-    err = output_immstring(" 0 R >>\nstream\n", pdf_ws);
-    if (err) {
+    if ((err = output.write(" 0 R /MediaBox [0 0 ")) != nullptr)
         return err;
-    }
+    if ((err = pdf_output_mp((uint32_t)right, pdf_ws)) != nullptr)
+        return err;
+    if ((err = output.write(' ')) != nullptr)
+        return err;
+    if ((err = pdf_output_mp((uint32_t)top, pdf_ws)) != nullptr)
+        return err;
+    if ((err = output.write("] /Contents ")) != nullptr)
+        return err;
+    if ((err = output.write((int32_t)page.contentsObject().value())) != nullptr)
+        return err;
+    if ((err = output.write(" 0 R /Resources ")) != nullptr)
+        return err;
+    if ((err = output.write((int32_t)pdf.resourcesObject().value())) != nullptr)
+        return err;
+    if ((err = output.write(" 0 R >>\n")) != nullptr)
+        return err;
+    if ((err = pdf_end_obj(pdf_ws)) != nullptr)
+        return err;
+
+    if ((err = pdf_begin_obj(jobWS, pdf_ws, page.contentsObject().objectId())) != nullptr)
+        return err;
+    if ((err = output.write("<< /Length ")) != nullptr)
+        return err;
+    if ((err = output.write((int32_t)page.lengthObject().value())) != nullptr)
+        return err;
+    if ((err = output.write(" 0 R >>\nstream\n")) != nullptr)
+        return err;
 
     uint32_t streamStart = 0;
-    err = pdf_file_position(jobWS, streamStart);
-    if (err) {
+    if ((err = pdf_file_position(jobWS, streamStart)) != nullptr)
         return err;
-    }
 
     page.beginStream(streamStart);
 
     /* Scale OS units to points: 1/180 inch -> 0.4 pt. */
-    err = output_immstring("q\n0.4 0 0 0.4 0 0 cm\n", pdf_ws);
-    if (err) {
+    if ((err = output.write("q\n0.4 0 0 0.4 0 0 cm\n")) != nullptr)
         return err;
-    }
     return nullptr;
 }
 
@@ -698,42 +607,31 @@ MyError pdf_end_page(JobWS& jobWS,
     PDF::Document& pdf(jobWS.m_pdfDocument);
     PDF::Page& page(pdf.currentPage());
 
+    Output output(pdf_ws);
+
     if (!page.inPage())
         return nullptr;
 
-    MyError err = output_immstring("Q\n", pdf_ws);
-    if (err) {
+    MyError err;
+    if ((err = output.write("Q\n")) != nullptr)
         return err;
-    }
 
     uint32_t streamEnd = 0;
-    err = pdf_file_position(jobWS, streamEnd);
-    if (err) {
+    if ((err = pdf_file_position(jobWS, streamEnd)) != nullptr)
         return err;
-    }
 
     page.closeStream(streamEnd);
-    err = output_immstring("endstream\nendobj\n", pdf_ws);
-    if (err) {
+    if ((err = output.write("endstream\nendobj\n")) != nullptr)
         return err;
-    }
 
-    err = pdf_begin_obj(jobWS, pdf_ws, page.lengthObject().objectId());
-    if (err) {
+    if ((err = pdf_begin_obj(jobWS, pdf_ws, page.lengthObject().objectId())) != nullptr)
         return err;
-    }
-    err = output_number((int32_t)page.streamLength(), pdf_ws);
-    if (err) {
+    if ((err = output.write((int32_t)page.streamLength())) != nullptr)
         return err;
-    }
-    err = output_immstring("\n", pdf_ws);
-    if (err) {
+    if ((err = output.write("\n")) != nullptr)
         return err;
-    }
-    err = pdf_end_obj(pdf_ws);
-    if (err) {
+    if ((err = pdf_end_obj(pdf_ws)) != nullptr)
         return err;
-    }
 
     page.endStream();
     return nullptr;
@@ -744,63 +642,42 @@ static MyError pdf_output_images(JobWS& jobWS,
 {
     PDF::Document& pdf(jobWS.m_pdfDocument);
     PDF::ImageRecord* rec = pdf.firstImage();
+    Output output(pdf_ws);
+
     while (rec) {
-        MyError err = pdf_begin_obj(jobWS, pdf_ws, rec->objectId());
-        if (err) {
+        MyError err;
+        if ((err = pdf_begin_obj(jobWS, pdf_ws, rec->objectId())) != nullptr)
             return err;
-        }
-        err = output_immstring("<< /Type /XObject /Subtype /Image /Width ", pdf_ws);
-        if (err) {
+        if ((err = output.write("<< /Type /XObject /Subtype /Image /Width ")) != nullptr)
             return err;
-        }
-        err = output_number((int32_t)rec->width(), pdf_ws);
-        if (err) {
+        if ((err = output.write((int32_t)rec->width())) != nullptr)
             return err;
-        }
-        err = output_immstring(" /Height ", pdf_ws);
-        if (err) {
+        if ((err = output.write(" /Height ")) != nullptr)
             return err;
-        }
-        err = output_number((int32_t)rec->height(), pdf_ws);
-        if (err) {
+        if ((err = output.write((int32_t)rec->height())) != nullptr)
             return err;
-        }
-        err = output_immstring(" /ColorSpace ", pdf_ws);
-        if (err) {
+        if ((err = output.write(" /ColorSpace ")) != nullptr)
             return err;
-        }
         if (rec->colourSpace() == PDF::ImageColourSpace_Gray) {
-            err = output_immstring("/DeviceGray", pdf_ws);
+            err = output.write("/DeviceGray");
         } else {
-            err = output_immstring("/DeviceRGB", pdf_ws);
+            err = output.write("/DeviceRGB");
         }
         if (err) {
             return err;
         }
-        err = output_immstring(" /BitsPerComponent 8 /Filter /DCTDecode /Length ", pdf_ws);
-        if (err) {
+        if ((err = output.write(" /BitsPerComponent 8 /Filter /DCTDecode /Length ")) != nullptr)
             return err;
-        }
-        err = output_number((int32_t)rec->length(), pdf_ws);
-        if (err) {
+        if ((err = output.write((int32_t)rec->length())) != nullptr)
             return err;
-        }
-        err = output_immstring(" >>\nstream\n", pdf_ws);
-        if (err) {
+        if ((err = output.write(" >>\nstream\n")) != nullptr)
             return err;
-        }
-        err = output_bytes(rec->data(), rec->length(), pdf_ws);
-        if (err) {
+        if ((err = output_bytes(rec->data(), rec->length(), pdf_ws)) != nullptr)
             return err;
-        }
-        err = output_immstring("\nendstream\n", pdf_ws);
-        if (err) {
+        if ((err = output.write("\nendstream\n")) != nullptr)
             return err;
-        }
-        err = pdf_end_obj(pdf_ws);
-        if (err) {
+        if ((err = pdf_end_obj(pdf_ws)) != nullptr)
             return err;
-        }
         rec = rec->next();
     }
     return nullptr;
@@ -811,26 +688,28 @@ static MyError pdf_output_fonts(JobWS& jobWS,
 {
     PDF::Document& pdf(jobWS.m_pdfDocument);
     PDF::FontRecord* rec = pdf.firstFont();
+    Output output(pdf_ws);
+
     while (rec) {
         MyError err = pdf_begin_obj(jobWS, pdf_ws, rec->objectId());
         if (err) {
             return err;
         }
-        err = output_immstring("<< /Type /Font /Subtype /Type1 /BaseFont /", pdf_ws);
+        err = output.write("<< /Type /Font /Subtype /Type1 /BaseFont /");
         if (err) {
             return err;
         }
-        err = output_immstring(rec->name(), pdf_ws);
+        err = output.write(rec->name());
         if (err) {
             return err;
         }
         if (rec->usesWinAnsiEncoding()) {
-            err = output_immstring(" /Encoding /WinAnsiEncoding", pdf_ws);
+            err = output.write(" /Encoding /WinAnsiEncoding");
             if (err) {
                 return err;
             }
         }
-        err = output_immstring(" >>\n", pdf_ws);
+        err = output.write(" >>\n");
         if (err) {
             return err;
         }
@@ -847,91 +726,59 @@ static MyError pdf_output_resources(JobWS& jobWS,
                                             PDriverWS& pdf_ws)
 {
     PDF::Document& pdf(jobWS.m_pdfDocument);
-    MyError err = pdf_begin_obj(jobWS, pdf_ws,
-                                         pdf.resourcesObject().objectId());
-    if (err) {
-        return err;
-    }
+    Output output(pdf_ws);
 
-    err = output_immstring("<< /ProcSet [/PDF /Text /ImageB /ImageC /ImageI]", pdf_ws);
-    if (err) {
+    MyError err;
+    if ((err = pdf_begin_obj(jobWS, pdf_ws, pdf.resourcesObject().objectId())) != nullptr)
         return err;
-    }
+
+    if ((err = output.write("<< /ProcSet [/PDF /Text /ImageB /ImageC /ImageI]")) != nullptr)
+        return err;
 
     PDF::FontRecord* font = pdf.firstFont();
     if (font) {
-        err = output_immstring(" /Font <<", pdf_ws);
-        if (err) {
+        if ((err = output.write(" /Font <<")) != nullptr)
             return err;
-        }
         while (font) {
-            err = output_immstring(" /F", pdf_ws);
-            if (err) {
+            if ((err = output.write(" /F")) != nullptr)
                 return err;
-            }
-            err = output_number((int32_t)font->resourceId(), pdf_ws);
-            if (err) {
+            if ((err = output.write((int32_t)font->resourceId())) != nullptr)
                 return err;
-            }
-            err = output_immstring(" ", pdf_ws);
-            if (err) {
+            if ((err = output.write(" ")) != nullptr)
                 return err;
-            }
-            err = output_number((int32_t)font->objectId().value(), pdf_ws);
-            if (err) {
+            if ((err = output.write((int32_t)font->objectId().value())) != nullptr)
                 return err;
-            }
-            err = output_immstring(" 0 R", pdf_ws);
-            if (err) {
+            if ((err = output.write(" 0 R")) != nullptr)
                 return err;
-            }
             font = font->next();
         }
-        err = output_immstring(" >>", pdf_ws);
-        if (err) {
+        if ((err = output.write(" >>")) != nullptr)
             return err;
-        }
     }
 
     PDF::ImageRecord* rec = pdf.firstImage();
     if (rec) {
-        err = output_immstring(" /XObject <<", pdf_ws);
-        if (err) {
+        if ((err = output.write(" /XObject <<")) != nullptr)
             return err;
-        }
         while (rec) {
-            err = output_immstring(" /Im", pdf_ws);
-            if (err) {
+            if ((err = output.write(" /Im")) != nullptr)
                 return err;
-            }
-            err = output_number((int32_t)rec->objectId().value(), pdf_ws);
-            if (err) {
+            if ((err = output.write(rec->objectId().value())) != nullptr)
                 return err;
-            }
-            err = output_immstring(" ", pdf_ws);
-            if (err) {
+            if ((err = output.write(" ")) != nullptr)
                 return err;
-            }
-            err = output_number((int32_t)rec->objectId().value(), pdf_ws);
-            if (err) {
+            if ((err = output.write(rec->objectId().value())) != nullptr)
                 return err;
-            }
-            err = output_immstring(" 0 R", pdf_ws);
-            if (err) {
+            if ((err = output.write(" 0 R")) != nullptr)
                 return err;
-            }
             rec = rec->next();
         }
-        err = output_immstring(" >>", pdf_ws);
-        if (err) {
+        if ((err = output.write(" >>")) != nullptr)
             return err;
-        }
     }
 
-    err = output_immstring(" >>\n", pdf_ws);
-    if (err) {
+    if ((err = output.write(" >>\n")) != nullptr)
         return err;
-    }
     return pdf_end_obj(pdf_ws);
 }
 
@@ -948,6 +795,8 @@ MyError pdf_end_document(JobWS& jobWS,
             return err;
         }
     }
+
+    Output output(jobWS);
 
     MyError err = pdf_output_images(jobWS, pdf_ws);
     if (err) {
@@ -968,32 +817,26 @@ MyError pdf_end_document(JobWS& jobWS,
     if (err) {
         return err;
     }
-    err = output_immstring("<< /Type /Pages /Kids [", pdf_ws);
+    err = output.write("<< /Type /Pages /Kids [");
     if (err) {
         return err;
     }
     for (uint32_t i = 0; i < pdf.pageCount(); ++i) {
-        err = output_number((int32_t)pdf.pageAt(i).objectId().value(), pdf_ws);
+        err = output.write((int32_t)pdf.pageAt(i).objectId().value());
         if (err) {
             return err;
         }
-        err = output_immstring(" 0 R ", pdf_ws);
-        if (err) {
+        if ((err = output.write(" 0 R ")) != nullptr)
             return err;
-        }
     }
-    err = output_immstring("] /Count ", pdf_ws);
+    if ((err = output.write("] /Count ")) != nullptr)
+        return err;
+    err = output.write((int32_t)pdf.pageCount());
     if (err) {
         return err;
     }
-    err = output_number((int32_t)pdf.pageCount(), pdf_ws);
-    if (err) {
+    if ((err = output.write(" >>\n")) != nullptr)
         return err;
-    }
-    err = output_immstring(" >>\n", pdf_ws);
-    if (err) {
-        return err;
-    }
     err = pdf_end_obj(pdf_ws);
     if (err) {
         return err;
@@ -1003,80 +846,46 @@ MyError pdf_end_document(JobWS& jobWS,
     if (err) {
         return err;
     }
-    err = output_immstring("<< /Type /Catalog /Pages ", pdf_ws);
-    if (err) {
+    if ((err = output.write("<< /Type /Catalog /Pages ")) != nullptr)
         return err;
-    }
-    err = output_number((int32_t)pdf.pagesRootObject().value(), pdf_ws);
-    if (err) {
+    if ((err = output.write((int32_t)pdf.pagesRootObject().value())) != nullptr)
         return err;
-    }
-    err = output_immstring(" 0 R >>\n", pdf_ws);
-    if (err) {
+    if ((err = output.write(" 0 R >>\n")) != nullptr)
         return err;
-    }
-    err = pdf_end_obj(pdf_ws);
-    if (err) {
+    if ((err = pdf_end_obj(pdf_ws)) != nullptr)
         return err;
-    }
 
     uint32_t xrefStart = 0;
-    err = pdf_file_position(jobWS, xrefStart);
-    if (err) {
+    if ((err = pdf_file_position(jobWS, xrefStart)) != nullptr)
         return err;
-    }
-    err = output_immstring("xref\n0 ", pdf_ws);
-    if (err) {
+    if ((err = output.write("xref\n0 ")) != nullptr)
         return err;
-    }
     uint32_t objCount = objectTable.objectCount();
-    err = output_number((int32_t)(objCount + 1), pdf_ws);
-    if (err) {
+    if ((err = output.write((int32_t)(objCount + 1))) != nullptr)
         return err;
-    }
-    err = output_immstring("\n0000000000 65535 f \n", pdf_ws);
-    if (err) {
+    if ((err = output.write("\n0000000000 65535 f \n")) != nullptr)
         return err;
-    }
     for (uint32_t i = 1; i <= objCount; ++i) {
-        err = pdf_output_offset10(objectTable.objectOffset(i), pdf_ws);
-        if (err) {
+        if ((err = pdf_output_offset10(objectTable.objectOffset(i), pdf_ws)) != nullptr)
             return err;
-        }
-        err = output_immstring(" 00000 n \n", pdf_ws);
-        if (err) {
+        if ((err = output.write(" 00000 n \n")) != nullptr)
             return err;
-        }
     }
 
-    err = output_immstring("trailer\n<< /Size ", pdf_ws);
-    if (err) {
+    if ((err = output.write("trailer\n<< /Size ")) != nullptr)
         return err;
-    }
-    err = output_number((int32_t)(objCount + 1), pdf_ws);
-    if (err) {
+    if ((err = output.write((int32_t)(objCount + 1))) != nullptr)
         return err;
-    }
-    err = output_immstring(" /Root ", pdf_ws);
-    if (err) {
+    if ((err = output.write(" /Root ")) != nullptr)
         return err;
-    }
-    err = output_number((int32_t)pdf.catalogObject().value(), pdf_ws);
-    if (err) {
+    if ((err = output.write((int32_t)pdf.catalogObject().value())) != nullptr)
         return err;
-    }
-    err = output_immstring(" 0 R >>\nstartxref\n", pdf_ws);
-    if (err) {
+    if ((err = output.write(" 0 R >>\nstartxref\n")) != nullptr)
         return err;
-    }
-    err = output_number((int32_t)xrefStart, pdf_ws);
-    if (err) {
+    if ((err = output.write((int32_t)xrefStart)) != nullptr)
         return err;
-    }
-    err = output_immstring("\n%%EOF\n", pdf_ws);
-    if (err) {
+    if ((err = output.write("\n%%EOF\n")) != nullptr)
         return err;
-    }
 
     return bput_flush(pdf_ws);
 }

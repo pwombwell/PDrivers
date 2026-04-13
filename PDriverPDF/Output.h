@@ -13,6 +13,12 @@ public:
     Output(JobWS& job);
 
     MyError filePosition(uint32_t& position);
+
+    MyError writeRGBcomponent(uint8_t v);
+    MyError writeGrey(uint8_t grey);
+    MyError writeRGB(uint32_t bbggrr00);
+
+    MyError writeRect(const Rect<OS::Unit>& rect);
 };
 
 #endif

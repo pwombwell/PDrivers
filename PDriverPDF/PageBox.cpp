@@ -13,21 +13,6 @@
 
 /* Page control and box generation routines for the PDF printer driver. */
 
-static MyError pdf_rect(const Rect<OS::Unit>& rect, PDriverWS& psWS)
-{
-    MyError err;
-    if ((err = output_numberspace(rect.x0, psWS)) != nullptr)
-        return err;
-    if ((err = output_numberspace(rect.y0, psWS)) != nullptr)
-        return err;
-    if ((err = output_numberspace(rect.width(), psWS)) != nullptr)
-        return err;
-    if ((err = output_numberspace(rect.height(), psWS)) != nullptr)
-        return err;
-
-    return output_immstring("re\n", psWS);
-}
-
 static MyError output_realspace(Base::Fixed<16> v, PDriverWS& psWS)
 {
     MyError err = output_real(v.raw(), 65536, psWS);

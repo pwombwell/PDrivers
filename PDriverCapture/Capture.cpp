@@ -19,11 +19,11 @@ static const char kCapturePrinterName[] = "PDriverCapture";
 
 static MyError captureWrite(const CoreWS& ws, const char* text)
 {
-    if (text == nullptr || ws.currenthandle == 0u)
+    if (text == nullptr || ws.currentws == nullptr)
         return nullptr;
 
     uint32_t unwritten = 0;
-    return OSGBPB::xwrite(ws.currenthandle, text, (int)strlen(text), unwritten);
+    return OSGBPB::xwrite(ws.currentws->jobhandle, text, (int)strlen(text), unwritten);
 }
 
 static MyError captureLogv(const CoreWS& ws, const char* format, va_list args)

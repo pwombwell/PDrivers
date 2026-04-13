@@ -13,8 +13,8 @@ public:
     static VectorReturn intercept(OS::Regs& regs, CoreWS& ws);
 
 private:
-    InterceptWrch(CoreWS& ws, CoreJobWS& job, FileHandle handle, OS::Regs& regs)
-        : m_ws(ws), m_job(job), m_handle(handle), m_regs(regs)
+    InterceptWrch(CoreWS& ws, CoreJobWS& job, OS::Regs& regs)
+        : m_ws(ws), m_job(job), m_regs(regs)
     { }
 
     // Continuation of `interceptwrch`, but as a class member.
@@ -44,7 +44,6 @@ private:
 private:
     CoreWS&     m_ws;
     CoreJobWS&  m_job;
-    FileHandle  m_handle;
 
     OS::Regs&   m_regs;
 };
