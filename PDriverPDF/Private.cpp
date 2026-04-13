@@ -207,30 +207,12 @@ MyError ensure_textcoords(JobWS& jobWS,
 
 static MyError output_savecommon(JobWS& jobWS)
 {
-#if PSTextSpeedUps
-    {
-        FontHandle *ptr = (uint32_t *)(uintptr_t)jobWS.currentfontptr;
-        FontHandle value = *ptr;
-        ptr++;
-        *ptr = value;
-        jobWS.currentfontptr = ptr;
-    }
-#endif
-
-    {
-        uint32_t *ptr = jobWS.currentcolptr;
-        uint32_t value = *ptr;
-        ptr++;
-        *ptr = value;
-        jobWS.currentcolptr = ptr;
-
 #if DevelopmentChecks
-        if (ptr >= (jobWS.currentcols + 7)) {
-            return &saveoverflowdisaster;
-        }
+    if (!jobWS.m_context.push())
+        return &saveoverflowdisaster;
+#else
+    jobWS.m_context.push();
 #endif
-    }
-
     return nullptr;
 }
 
@@ -256,26 +238,12 @@ MyError output_gsave(JobWS& jobWS,
 
 static MyError output_restorecommon(JobWS& jobWS)
 {
-#if PSTextSpeedUps
-    {
-        FontHandle *ptr = jobWS.currentfontptr;
-        ptr--;
-        jobWS.currentfontptr = ptr;
-    }
-#endif
-
-    {
-        uint32_t *ptr = jobWS.currentcolptr;
-        ptr--;
-        jobWS.currentcolptr = ptr;
-
 #if DevelopmentChecks
-        if (ptr < jobWS.currentcols) {
-            return &restoreunderflowdisaster;
-        }
+    if (!jobWS.m_context.pop())
+        return &restoreunderflowdisaster;
+#else
+    jobWS.m_context.pop();
 #endif
-    }
-
     return nullptr;
 }
 
@@ -523,10 +491,11 @@ MyError output_variable(const char *name, PDriverWS& ws)
 }
 
 /* buffered byte output */
-MyError bput(char c, PDriverWS& ws)
+MyError bput(char ch, PDriverWS& ws)
 {
+    JobWS& jobWS(toJobWS(*ws.currentws));
     PDF::Document& pdf(jobWS.m_pdfDocument);
-    OutputBuffer& buffer(ws);
+    OutputBuffer buffer(ws);
 
     pdf.noteOutputByte();
 
@@ -542,12 +511,12 @@ MyError bput(char c, PDriverWS& ws)
     }
 #endif
 
-    return buffer.flush(jobWS.jobhandle);
+    return buffer.flush();
 }
 
 MyError bput_flush(PDriverWS& ws)
 {
-    OutputBuffer& output(ws.currenthandle);
+    OutputBuffer output(ws.currenthandle);
     return output.flush();
 }
 

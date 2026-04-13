@@ -121,12 +121,9 @@ static MyError managejob_outputfontcomment(uint32_t supplied,
 MyError managejob_allocate(const CoreWS& ws,
                                     CoreJobWS*& jobWS)
 {
-    PDriverWS& pdfWS = (PDriverWS&)ws;
     bool colour = !!(ws.globalInfo.features & PDriverInfo::Colour_Colour);
 
-    JobWS *pdfJobWS = colour
-        ? (JobWS*)new ColourJobWS(pdfWS.m_sharedOutput)
-        : new JobWS(pdfWS.m_sharedOutput);
+    JobWS* pdfJobWS = colour ? (JobWS*)new ColourJobWS() : new JobWS();
     if (pdfJobWS == nullptr)
         return managejob_heapFail(ws);
 
@@ -173,9 +170,7 @@ MyError managejob_init(const char* title,
     jobWS.jobaccents = 0;
     jobWS.joblevel2 = 0;
 
-    /* Current colour is unknown. */
-    jobWS.currentcolptr = &jobWS.currentcols[0];
-    jobWS.currentcols[0] = 0xFFFFFFFFu;
+    jobWS.m_context.reset();
     jobWS.jobclipped = false;
     jobWS.jobbaseclip = 0;
 
@@ -185,12 +180,6 @@ MyError managejob_init(const char* title,
     /* No PostScript prologue in PDF output. */
     jobWS.sendprologue = 0;
 
-#if PSTextSpeedUps
-    /* Current font is unknown. */
-    jobWS.currentfontptr = &jobWS.currentfonts[0];
-    jobWS.currentfonts[0] = 0xFFFFFFFFu;
-#endif
-
     /* Zero the font mapping table. */
     jobWS.clearMappedFonts();
 
@@ -199,7 +188,7 @@ MyError managejob_init(const char* title,
     memset(jobWS.vduchardata, 0, sizeof(jobWS.vduchardata));
 
     /* Initialise bput workspace. */
-    jobWS.sharedOutput().reset();
+    OutputBuffer::reset();
 
     err = pdf_begin_document(jobWS, psWS, title);
     if (err) {
@@ -237,9 +226,12 @@ MyError managejob_finalise(CoreJobWS *coreJobWS,
     return nullptr;
 }
 
-MyError managejob_suspend(CoreJobWS *jobWS, CoreWS&)
+MyError managejob_suspend(CoreJobWS *jobWS, CoreWS& ws)
 {
-    return bput_flush(toJobWS(*jobWS));
+    (void)jobWS;
+
+    PDriverWS& psWS = (PDriverWS&)ws;
+    return bput_flush(psWS);
 }
 
 MyError managejob_resume(CoreJobWS*, CoreWS&)

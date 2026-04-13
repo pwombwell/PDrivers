@@ -6,70 +6,15 @@
 #include "PDriverPS.h"
 #include "Common/Ascii85.h"
 #include "Common/ColTrans.h"
+#include "Common/GraphicsContext.h"
+#include "Common/Font.h"
 #include "Common/FontColours.h"
 #include "Core/Job.h"
-#include "Common/Font.h"
 #include "PDriverPS/PsDocument.h"
 
 /* PDriverPS.JobWS -> C */
 
 struct ColourJobWS;
-
-struct Context {
-    uint32_t colour;
-
-#if PSTextSpeedUps
-    FontHandle font;
-#endif
-};
-
-struct ContextStack {
-    ContextStack() : m_current(&m_contexts[0]) {
-        // Current colour & font are unknown.
-        m_contexts[0].colour = 0xFFFFFFFFu;
-#if PSTextSpeedUps
-        m_contexts[0].font = 0xFFFFFFFFu;
-#endif
-    }
-
-    FontHandle currentFont() { return m_current->font; }
-    uint32_t currentColour() { return m_current->colour; }
-
-    Context& current() { return *m_current; }
-
-    void push() {
-        // Duplicate last entry - modified later if necessary.
-        Context* current = m_current;
-        m_current++;
-        *m_current = *current;
-
-#if DevelopmentChecks
-        if (current - &m_contexts[0] >= sizeof(m_contexts) / sizeof (Context))
-            return &saveoverflowdisaster;
-#endif
-    }
-
-    void pop() {
-        m_current--;
-
-#if DevelopmentChecks
-        if (m_current < &m_contexts[0]) return &restoreunderflowdisaster;
-#endif
-    }
-
-    void invalidate(FontHandle font) {
-#if PSTextSpeedUps
-        for (Context* ctx = &m_contexts[0]; ctx <= m_current; ctx++) {
-            if (ctx->font == font)
-                ctx->font = 0xffffffffu;
-        }
-#endif
-    }
-
-private:
-    Context* m_current;
-    Context  m_contexts[7];
-};
 
 struct JobWS : public CoreJobWS
 {
@@ -97,7 +42,7 @@ public:
     uint32_t realcolour;
 #endif
 
-    ContextStack m_context;
+    GraphicsContextStack m_context;
 
     /* Start position of current VDU 5 string. */
     Point<OS::Unit> startofvdu5str;

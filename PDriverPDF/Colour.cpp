@@ -110,24 +110,22 @@ MyError colour_setrealrgb(uint32_t bbGGRR00, CoreWS& ws)
     jobWS.realcolour = bbGGRR00;
     return nullptr;
 #else
-    uint32_t *colptr = (uint32_t *)(uintptr_t)jobWS.currentcolptr;
-    if (colptr == nullptr)
-        return nullptr;
+    GraphicsContext& ctx = jobWS.m_context.current();
 
-    if ((core_job_ws->info.features & 1u) == 0u) {
+    if ((core_job_ws->info.features & PDriverInfo::Colour_Colour) == 0u) {
         uint8_t grey = ColourUtils_rgbtogrey(bbGGRR00);
-        if (*colptr == (uint32_t)grey) {
+        if (ctx.m_colour == (uint32_t)grey) {
             return nullptr;
         }
-        *colptr = (uint32_t)grey;
+        ctx.m_colour = (uint32_t)grey;
         return emit_grey(grey, psWS);
     }
 
     bbGGRR00 &= ~0xFFu;
-    if (*colptr == bbGGRR00) {
+    if (ctx.m_colour == bbGGRR00) {
         return nullptr;
     }
-    *colptr = bbGGRR00;
+    ctx.m_colour = bbGGRR00;
     return emit_rgb(bbGGRR00, psWS);
 #endif
 }
@@ -140,25 +138,22 @@ MyError colour_ensure(CoreWS& ws)
 
 #if PSCoordSpeedUps
     uint32_t rgb = jobWS.realcolour;
-    uint32_t *colptr = (uint32_t *)(uintptr_t)jobWS.currentcolptr;
-    if (colptr == nullptr) {
-        return nullptr;
-    }
+    GraphicsContext& ctx = jobWS.m_context.current();
 
-    if ((core_job_ws->info.features & 1u) == 0u) {
+    if ((core_job_ws->info.features & PDriverInfo::Colour_Colour) == 0u) {
         uint8_t grey = ColourUtils_rgbtogrey(rgb);
-        if (*colptr == (uint32_t)grey) {
+        if (ctx.m_colour == (uint32_t)grey) {
             return nullptr;
         }
-        *colptr = (uint32_t)grey;
+        ctx.m_colour = (uint32_t)grey;
         return emit_grey(grey, psWS);
     }
 
     rgb &= ~0xFFu;
-    if (*colptr == rgb) {
+    if (ctx.m_colour == rgb) {
         return nullptr;
     }
-    *colptr = rgb;
+    ctx.m_colour = rgb;
     return emit_rgb(rgb, psWS);
 #else
     (void)jobWS;
@@ -171,7 +166,7 @@ uint8_t colour_rgbtopixval(uint32_t bbGGRR00, CoreWS& ws)
 {
     CoreJobWS *core_job_ws = ws.currentws;
     JobWS& jobWS = (JobWS&)*ws.currentws;
-    if ((core_job_ws->info.features & 1u) == 0u) {
+    if ((core_job_ws->info.features & PDriverInfo::Colour_Colour) == 0u) {
         return ColourUtils_rgbtogrey(bbGGRR00);
     }
 

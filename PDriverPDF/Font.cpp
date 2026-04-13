@@ -1,5 +1,4 @@
 #include "Core/PDriver.h"
-#include "Font.h"
 
 #include "Colour.h"
 #include "GlobalWS.h"
@@ -467,21 +466,11 @@ static void invalidate_fontstack(FontHandle font,
                                  PDriverWS& psWS)
 {
 #if PSTextSpeedUps
-    FontHandle *base = jobWS.currentfonts;
-    FontHandle *end = jobWS.currentfontptr;
-    if (end < base) {
-        return;
-    }
-
-    for (uint32_t *ptr = base; ptr <= end; ++ptr) {
-        if (*ptr == font) {
-            *ptr = 0xFFFFFFFFu;
-        }
-    }
+    jobWS.m_context.invalidate(font);
 #else
-    FontHandle *current = (FontHandle *)&psWS->globaltempws.fontPlotting.currentPSfont;
+    FontHandle* current = (FontHandle*)&psWS.globaltempws.fontPlotting.currentPSfont;
     if (*current == font) {
-        *current = 0xFFFFFFFFu;
+        *current = 0xffffffffu;
     }
 #endif
 }
@@ -676,10 +665,7 @@ MyError font_stringstart(uint32_t *max_chars_minus1,
     }
 
 #if PSTextSpeedUps
-    FontHandle *fontptr = jobWS.currentfontptr;
-    if (fontptr != nullptr) {
-        *fontptr = 0xFFFFFFFFu;
-    }
+    jobWS.m_context.current().m_font = 0xffffffffu;
 #endif
     return ensure_OScoords(jobWS, psWS);
 #else
@@ -1164,9 +1150,9 @@ font_stub_cleanup:
     int font_changed = 0;
 
 #if PSTextSpeedUps
-    uint32_t *fontptr = (uint32_t *)(uintptr_t)jobWS.currentfontptr;
-    if (fontptr != nullptr && *fontptr != font_handle) {
-        *fontptr = font_handle;
+    GraphicsContext& ctx(jobWS.m_context.current());
+    if (ctx.m_font != font_handle) {
+        ctx.m_font = font_handle;
         font_changed = 1;
     }
 #else

@@ -279,17 +279,17 @@ MyError managejob_finalise(CoreJobWS *job_ws,
     Output output(job);
 
     /* Start the trailer section. */
-    if ((err = output.immstring("%%Trailer")) != nullptr)
+    if ((err = output.write("%%Trailer")) != nullptr)
         return err;
-    if ((err = output.character('\n')) != nullptr)
+    if ((err = output.write('\n')) != nullptr)
         return err;
 
     /* Give the number of pages produced. */
-    if ((err = output.immstring("%%Pages: ")) != nullptr)
+    if ((err = output.write("%%Pages: ")) != nullptr)
         return err;
     if ((err = (output_number)((int32_t)job_ws->numberofpages, psWS)) != nullptr)
         return err;
-    if ((err = output.character('\n')) != nullptr)
+    if ((err = output.write('\n')) != nullptr)
         return err;
 
     /* Give the resulting bounding box (or null if nothing printed). */
@@ -299,7 +299,7 @@ MyError managejob_finalise(CoreJobWS *job_ws,
     int32_t top;
     document.boundingBoxOrEmpty(left, bottom, right, top);
 
-    if ((err = output.immstring("%%BoundingBox: ")) != nullptr)
+    if ((err = output.write("%%BoundingBox: ")) != nullptr)
         return err;
     if ((err = output_coordpair(left, bottom, psWS)) != nullptr)
         return err;
@@ -307,7 +307,7 @@ MyError managejob_finalise(CoreJobWS *job_ws,
         return err;
     if ((err = output_number(top, psWS)) != nullptr)
         return err;
-    if ((err = output.character('\n')) != nullptr)
+    if ((err = output.write('\n')) != nullptr)
         return err;
 
     /* Output the DocumentFonts stuff (if not verbose). */
@@ -325,7 +325,7 @@ MyError managejob_finalise(CoreJobWS *job_ws,
 
     /* And terminate with a CTRL-D if required. */
     if (document.useCtrlD()) {
-        err = output.character(4);
+        err = output.write(4);
         if (err) {
             return err;
         }

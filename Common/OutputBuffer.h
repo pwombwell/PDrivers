@@ -12,14 +12,19 @@ public:
     OutputBuffer(CoreWS& ws);
     OutputBuffer(FileHandle file) : m_file(file) { }
 
+    MyError write(const char *s);   // `output_immstring`
+    MyError write(char c);          // `output_character`
+
     MyError flush();
-
-    static uint8_t col() { return s_col; }
     static void reset() { s_col = 0; }
+    static uint8_t col() { return s_col; }
+    static void append(char c) { s_bytes[s_col++] = c; }
 
+protected:
     static char* bytes() { return s_bytes; }
 
-    static void append(char c) { s_bytes[s_col++] = c; }
+private:
+    MyError bput(char c);   //`bput`
 
 private:
     static char         s_bytes[93];

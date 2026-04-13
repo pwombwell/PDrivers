@@ -23,3 +23,35 @@ MyError OutputBuffer::flush()
     uint32_t unwritten;
     return OSGBPB::xwrite(m_file, s_bytes, count, unwritten);
 }
+
+// `output_immstring`
+MyError OutputBuffer::write(const char *s)
+{
+    MyError err = nullptr;
+
+    while (*s && !err)
+        err = bput(*s++);
+
+    return err;
+}
+
+// `output_character`
+MyError OutputBuffer::write(char c)
+{
+    return bput(c);
+}
+
+MyError OutputBuffer::bput(char c)
+{
+    append(c);
+
+#if PSFlushAtEOL
+    if (c != '\n' && col() < 90) {
+#else
+    if (col() < 90) {
+#endif
+        return nullptr;
+    }
+
+    return flush();
+}

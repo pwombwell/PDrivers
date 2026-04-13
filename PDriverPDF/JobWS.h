@@ -7,11 +7,12 @@
 
 #include "Common/Ascii85.h"
 #include "Common/ColTrans.h"
-#include "Common/FontColours.h"
+#include "Common/GraphicsContext.h"
 #include "Common/Font.h"
+#include "Common/FontColours.h"
 #include "Common/PrinterFontName.h"
 #include "Core/Job.h"
-#include "PDriverPDF/PdfDocument.h"
+#include "PDriverPDF/Document.h"
 
 /* PDriverPDF.JobWS -> C */
 
@@ -43,14 +44,7 @@ public:
     uint32_t realcolour;
 #endif
 
-    /* Current colour stack. */
-    uint32_t *currentcolptr;
-    uint32_t currentcols[7];
-
-#if PSTextSpeedUps
-    FontHandle* currentfontptr;
-    FontHandle currentfonts[7];
-#endif
+    GraphicsContextStack m_context;
 
     /* Start position of current VDU 5 string. */
     Point<OS::Unit> startofvdu5str;

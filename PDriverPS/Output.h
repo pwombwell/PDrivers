@@ -12,12 +12,9 @@ public:
     Output(CoreWS& ws);
     Output(JobWS& job); // this seems the more sensible constructor.
 
-    // Many of these can go in OutputBuffer to share.
-    MyError immstring(const char *s);
-    MyError character(char c);
+    // PS-specific output handlers go in here.
 
 private:
-    MyError bput(char c);
 };
 
 #endif

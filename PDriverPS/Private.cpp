@@ -41,6 +41,30 @@ static _kernel_oserror restoreunderflowdisaster = {
 };
 #endif
 
+static MyError context_push(JobWS& jobWS)
+{
+#if DevelopmentChecks
+    if (!jobWS.m_context.push())
+        return &saveoverflowdisaster;
+#else
+    jobWS.m_context.push();
+#endif
+
+    return nullptr;
+}
+
+static MyError context_pop(JobWS& jobWS)
+{
+#if DevelopmentChecks
+    if (!jobWS.m_context.pop())
+        return &restoreunderflowdisaster;
+#else
+    jobWS.m_context.pop();
+#endif
+
+    return nullptr;
+}
+
 static MyError output_expansionbuffer(PDriverWS& ws,
                                               int32_t len) {
     return output_stringN((const char *)ws.expansionbuffer, len, 1, 126, ws);
@@ -203,7 +227,7 @@ MyError output_save(JobWS& jobWS,
     if (err)
         return err;
 
-    jobWS.m_context.push();
+    return context_push(jobWS);
 }
 
 MyError output_gsave(JobWS& jobWS,
@@ -213,8 +237,7 @@ MyError output_gsave(JobWS& jobWS,
     if (err)
         return err;
 
-    jobWS.m_context.push();
-    return nullptr;
+    return context_push(jobWS);
 }
 
 MyError output_restore(JobWS& jobWS,
@@ -224,8 +247,7 @@ MyError output_restore(JobWS& jobWS,
     if (err) {
         return err;
     }
-    jobWS.m_context.pop();
-    return nullptr;
+    return context_pop(jobWS);
 }
 
 MyError output_grestore(JobWS& jobWS,
@@ -235,8 +257,7 @@ MyError output_grestore(JobWS& jobWS,
     if (err) {
         return err;
     }
-    jobWS.m_context.pop();
-    return nullptr;
+    return context_pop(jobWS);
 }
 
 MyError output_character(char c, PDriverWS& ws)

@@ -1,5 +1,5 @@
 #include "Core/PDriver.h"
-#include "PdfDocument.h"
+#include "Document.h"
 
 #include "GlobalWS.h"
 

@@ -425,9 +425,9 @@ MyError font_paintchunk(const uint8_t *chunk,
     bool font_changed = false;
 
 #if PSTextSpeedUps
-    Context& ctx(jobWS.m_context.current());
-    if (ctx.font != font_handle) {
-        ctx.font = font_handle;
+    GraphicsContext& ctx(jobWS.m_context.current());
+    if (ctx.m_font != font_handle) {
+        ctx.m_font = font_handle;
         font_changed = true;
     }
 #else
