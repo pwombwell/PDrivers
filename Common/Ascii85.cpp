@@ -4,8 +4,6 @@
 #include "OutputBuffer.h"
 #include "JobWS.h"
 
-#include "RLibX/OSGBPB.h"
-
 // ASCII85 ------------------------
 
 static const uint32_t Ascii85Pow4 = 85u * 85u * 85u * 85u;

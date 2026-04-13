@@ -1,16 +1,9 @@
-#include "Core/PDriver.h"
-
 #include "OutputBuffer.h"
-#include "Core/Workspace.h"
 
 #include "RLibX/OSGBPB.h"
 
 char    OutputBuffer::s_bytes[93];
 uint8_t OutputBuffer::s_col;
-
-OutputBuffer::OutputBuffer(CoreWS& ws)
-    : m_file(ws.currenthandle)
-{ }
 
 MyError OutputBuffer::flush()
 {
@@ -45,11 +38,7 @@ MyError OutputBuffer::bput(char c)
 {
     append(c);
 
-#if PSFlushAtEOL
     if (c != '\n' && col() < 90) {
-#else
-    if (col() < 90) {
-#endif
         return nullptr;
     }
 

@@ -2,6 +2,7 @@
 #include "Private.h"
 
 #include "JobWS.h"
+#include "Output.h"
 #include "PDriverPDF.h"
 
 #include "Core/Job.h"
@@ -9,7 +10,6 @@
 #include "Core/Workspace.h"
 
 #include "RLib/OS.h"
-#include "RLibX/OSGBPB.h"
 
 #include <stddef.h>
 #include <string.h>
@@ -493,31 +493,20 @@ MyError output_variable(const char *name, PDriverWS& ws)
 /* buffered byte output */
 MyError bput(char ch, PDriverWS& ws)
 {
-    JobWS& jobWS(toJobWS(*ws.currentws));
-    PDF::Document& pdf(jobWS.m_pdfDocument);
-    OutputBuffer buffer(ws);
-
-    pdf.noteOutputByte();
-
-    buffer.append(ch);
-
-#if PSFlushAtEOL
-    if (ch != '\n' && buffer.col() < 89u) {
-        return nullptr;
-    }
-#else
-    if (buffer.col() < 89u) {
-        return nullptr;
-    }
-#endif
-
-    return buffer.flush();
+    Output output(ws);
+    return output.write(ch);
 }
 
 MyError bput_flush(PDriverWS& ws)
 {
-    OutputBuffer output(ws.currenthandle);
+    Output output(ws);
     return output.flush();
+}
+
+static MyError pdf_file_position(JobWS& jobWS, uint32_t& position)
+{
+    Output output(jobWS);
+    return output.filePosition(position);
 }
 
 static MyError pdf_begin_obj(JobWS& jobWS,
@@ -530,7 +519,12 @@ static MyError pdf_begin_obj(JobWS& jobWS,
     if (err != nullptr)
         return err;
 
-    objectTable.setObjectOffset(objectId, objectTable.fileOffset());
+    uint32_t fileOffset = 0;
+    err = pdf_file_position(jobWS, fileOffset);
+    if (err) {
+        return err;
+    }
+    objectTable.setObjectOffset(objectId, fileOffset);
 
     err = output_number((int32_t)objectId.value(), pdfWS);
     if (err != nullptr)
@@ -585,6 +579,12 @@ MyError pdf_begin_document(JobWS& jobWS,
 
     (void)title;
     pdf.init();
+
+    uint32_t fileOffset = 0;
+    MyError err = pdf_file_position(jobWS, fileOffset);
+    if (err) {
+        return err;
+    }
 
     return output_immstring("%PDF-1.4\n", pdf_ws);
 }
@@ -676,7 +676,13 @@ MyError pdf_begin_page(int32_t left,
         return err;
     }
 
-    page.beginStream();
+    uint32_t streamStart = 0;
+    err = pdf_file_position(jobWS, streamStart);
+    if (err) {
+        return err;
+    }
+
+    page.beginStream(streamStart);
 
     /* Scale OS units to points: 1/180 inch -> 0.4 pt. */
     err = output_immstring("q\n0.4 0 0 0.4 0 0 cm\n", pdf_ws);
@@ -700,7 +706,13 @@ MyError pdf_end_page(JobWS& jobWS,
         return err;
     }
 
-    page.closeStream();
+    uint32_t streamEnd = 0;
+    err = pdf_file_position(jobWS, streamEnd);
+    if (err) {
+        return err;
+    }
+
+    page.closeStream(streamEnd);
     err = output_immstring("endstream\nendobj\n", pdf_ws);
     if (err) {
         return err;
@@ -1008,7 +1020,11 @@ MyError pdf_end_document(JobWS& jobWS,
         return err;
     }
 
-    uint32_t xrefStart = objectTable.fileOffset();
+    uint32_t xrefStart = 0;
+    err = pdf_file_position(jobWS, xrefStart);
+    if (err) {
+        return err;
+    }
     err = output_immstring("xref\n0 ", pdf_ws);
     if (err) {
         return err;

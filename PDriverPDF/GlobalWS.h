@@ -4,7 +4,6 @@
 #include <stdint.h>
 
 #include "PDriverPDF.h"
-#include "Common/Ascii85.h"
 #include "Core/Workspace.h"
 
 #include "Core/ColTrans.h"
@@ -74,9 +73,6 @@ public:
     uint8_t globalverbose;
     uint8_t globalaccents;
     uint8_t globallevel2;
-
-    /* bput and ASCII85 line buffers are shared between jobs. */
-    OutputBuffer m_sharedOutput;
 
     /* Temporary sprite area. */
     struct {

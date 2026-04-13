@@ -47,15 +47,11 @@ public:
 
     MyError ensureOffsetCapacity(ObjectId objectId);
 
-    uint32_t fileOffset() const { return m_fileOffset; }
-    void noteOutputByte() { m_fileOffset += 1; }
-
     void setObjectOffset(ObjectId objectId, uint32_t offset);
     uint32_t objectOffset(ObjectId objectId) const { return m_offsets[objectId.value()]; }
     uint32_t objectCount() const { return m_nextObject - 1; }
 
 private:
-    uint32_t  m_fileOffset;
     uint32_t  m_nextObject;
     uint32_t  m_offsetsCap;
     uint32_t  m_offsetsCount;
@@ -73,10 +69,9 @@ public:
     LengthObjectId lengthObject() const { return m_lengthObject; }
     uint32_t streamLength() const { return m_streamLength; }
 
-    void beginStream();
-    void closeStream() { m_streamOpen = false; }
+    void beginStream(uint32_t fileOffset);
+    void closeStream(uint32_t fileOffset);
     void endStream();
-    void noteOutputByte();
 
     bool inPage() const { return m_inPage; }
 
@@ -84,8 +79,8 @@ private:
     PageObjectId     m_pageObject;
     ContentsObjectId m_contentsObject;
     LengthObjectId   m_lengthObject;
+    uint32_t         m_streamStartOffset;
     uint32_t         m_streamLength;
-    bool             m_streamOpen;
     bool             m_inPage;
 };
 
@@ -120,7 +115,6 @@ public:
     void init();
     void freeDynamicStorage();
     void freeResourceStorage();
-    void noteOutputByte();
     MyError createNewPage();
 
     ObjectTable& objectTable() { return m_objectTable; }

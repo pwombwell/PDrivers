@@ -3,13 +3,10 @@
 
 #include "RLib/RLib.h"
 
-class CoreWS;
-
 // Shared buffer for ASCII85 output and BPUT.
 class OutputBuffer
 {
 public:
-    OutputBuffer(CoreWS& ws);
     OutputBuffer(FileHandle file) : m_file(file) { }
 
     MyError write(const char *s);   // `output_immstring`
@@ -21,6 +18,7 @@ public:
     static void append(char c) { s_bytes[s_col++] = c; }
 
 protected:
+    FileHandle file() const { return m_file; }
     static char* bytes() { return s_bytes; }
 
 private:

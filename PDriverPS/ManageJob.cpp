@@ -177,10 +177,8 @@ MyError managejob_init(const char *title,
                                        psWS.globallevel2 != 0);
 
     // Initialise bput and ASCII85 workspaces. ARM just reset its column
-    // counter to zero, but we'll flush as it's global not per-job (which
-    // seems wrong).
-    OutputBuffer output(ws);
-    output.reset();
+    // counter to zero.
+    OutputBuffer::reset();
 
     /* Output print job header comments. */
     if ((err = output_immstring("%!PS-Adobe-2.0", psWS)) != nullptr)

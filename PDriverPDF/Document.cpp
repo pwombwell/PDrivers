@@ -90,7 +90,6 @@ uint32_t FontRegistry::newResourceId()
 
 void ObjectTable::init()
 {
-    m_fileOffset = 0;
     m_nextObject = 1;
     m_offsetsCap = 0;
     m_offsetsCount = 0;
@@ -151,8 +150,8 @@ void Page::init()
     m_pageObject = PageObjectId();
     m_contentsObject = ContentsObjectId();
     m_lengthObject = LengthObjectId();
+    m_streamStartOffset = 0;
     m_streamLength = 0;
-    m_streamOpen = false;
     m_inPage = false;
 }
 
@@ -164,23 +163,21 @@ void Page::beginNewPage(ObjectTable& objectTable)
     m_lengthObject = LengthObjectId(objectTable.newObject());
 }
 
-void Page::beginStream()
+void Page::beginStream(uint32_t fileOffset)
 {
+    m_streamStartOffset = fileOffset;
     m_streamLength = 0;
-    m_streamOpen = true;
     m_inPage = true;
+}
+
+void Page::closeStream(uint32_t fileOffset)
+{
+    m_streamLength = fileOffset - m_streamStartOffset;
 }
 
 void Page::endStream()
 {
-    m_streamOpen = false;
     m_inPage = false;
-}
-
-void Page::noteOutputByte()
-{
-    if (m_streamOpen)
-        m_streamLength += 1;
 }
 
 void Resources::init(ObjectTable& objectTable)
@@ -223,12 +220,6 @@ void Document::freeDynamicStorage()
 void Document::freeResourceStorage()
 {
     m_resources.freeDynamicStorage();
-}
-
-void Document::noteOutputByte()
-{
-    m_objectTable.noteOutputByte();
-    m_page.noteOutputByte();
 }
 
 MyError Document::ensurePageRefCapacity()

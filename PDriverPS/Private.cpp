@@ -9,8 +9,6 @@
 #include "Core/OS.h"
 #include "Core/Workspace.h"
 
-#include "RLibX/OSGBPB.h"
-
 #include <stddef.h>
 
 #if Medusa
@@ -452,24 +450,14 @@ MyError output_variable(const char *name, PDriverWS& ws)
 // buffered byte output
 MyError bput(char c, PDriverWS& ws)
 {
-    OutputBuffer buffer(ws);
-
-    buffer.append(c);
-
-#if PSFlushAtEOL
-    if (c != '\n' && buffer.col() < 90)
-        return nullptr;
-#else
-    if (buffer.col() < 90)
-        return nullptr;
-#endif
-
-    return buffer.flush();
+    OutputBuffer output(ws.currenthandle);
+    return output.write(c);
 }
 
 MyError bput_flush(PDriverWS& ws)
 {
-    return bput_flush(ws);
+    OutputBuffer output(ws.currenthandle);
+    return output.flush();
 }
 
 /* Subroutine to multiply two single precision signed numbers together and
