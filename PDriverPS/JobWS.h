@@ -14,14 +14,23 @@
 
 /* PDriverPS.JobWS -> C */
 
+class PDriverWS;
 struct ColourJobWS;
 
 struct JobWS : public CoreJobWS
 {
 public:
     JobWS()
-        : m_document(false, false, false, false)
+        : m_ws(nullptr)
+        , m_document(false, false, false, false)
     {
+    }
+
+    void setWorkspace(PDriverWS& ws) { m_ws = &ws; }
+    PDriverWS& workspace() const { return *m_ws; }
+
+    bool hasPixelValuesTable() const {
+        return !!(info.features & PDriverInfo::Colour_Colour);
     }
 
     uint32_t* getPixelValuesTable() const;
@@ -60,6 +69,7 @@ public:
 #endif
 
 private:
+    PDriverWS*          m_ws;
     PsDocument          m_document;
     FontColourContext   m_fontColours;
 };

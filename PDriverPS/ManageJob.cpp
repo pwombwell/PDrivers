@@ -28,11 +28,6 @@ static bool varExists(const char *name) {
     return len != 0;
 }
 
-static MyError managejob_heapFail(const CoreWS& ws)
-{
-    return const_cast<CoreWS&>(ws).messages.lookupSingle(ErrorBlock_HeapFail_Alloc);
-}
-
 /* Subroutine to initialise the 'pixelvalues' table if necessary.
  * V will be clear on entry to this routine - guaranteed by managejob_allocate.
  */
@@ -125,43 +120,40 @@ static MyError managejob_outputfontcomment(FontSupplied supplied,
     return output_character('\n', psWS);
 }
 
-MyError managejob_allocate(const CoreWS& ws, CoreJobWS*& jobWS)
+CoreJobWS* managejob_allocate(const CoreWS& ws)
 {
     PDriverWS& psWS = (PDriverWS&)ws;
     bool colour = !!(ws.globalInfo.features & PDriverInfo::Colour_Colour);
 
     JobWS* job = colour ? (JobWS*)new ColourJobWS() : new JobWS();
     if (!job)
-        return managejob_heapFail(ws);
+        return nullptr;
 
-    jobWS = job;
+    job->setWorkspace(psWS);
 
     if (colour)
         managejob_allocate_inittable(job->getPixelValuesTable());
 
-    return nullptr;
+    return job;
 }
 
-MyError managejob_destroy(CoreJobWS* coreJobWS)
+void managejob_destroy(CoreJobWS* coreJobWS)
 {
     if (coreJobWS == nullptr)
-        return nullptr;
+        return;
 
     JobWS& jobWS(toJobWS(*coreJobWS));
     if (jobWS.hasPixelValuesTable())
         delete (ColourJobWS*)&jobWS;
     else
         delete &jobWS;
-
-    return nullptr;
 }
 
 MyError managejob_init(const char *title,
-                               CoreJobWS& coreJobWS,
-                               CoreWS& ws)
+                               CoreJobWS& coreJobWS)
 {
     JobWS *ps_job_ws = &toJobWS(coreJobWS);
-    PDriverWS& psWS = *(PDriverWS *)&ws;
+    PDriverWS& psWS = ps_job_ws->workspace();
     MyError err;
 
 #if PSDebugManageJ

@@ -105,7 +105,7 @@ static MyError pagebox_generateprologue_newstyle(CoreWS& ws)
 {
     JobWS& job = *(JobWS*)ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
-    PsDocument& document(ps_job_ws->document());
+    PsDocument& document(job.document());
     PsFontCatalog& fonts(document.fonts());
 
 #if PSDebugPageBox

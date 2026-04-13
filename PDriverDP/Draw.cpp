@@ -9,24 +9,22 @@
 #include "Core/OS.h"
 #include "Core/Workspace.h"
 
-static int32_t compute_flatness(JobWS* job_ws,
-                                int32_t flatness)
+static Draw::Unit compute_flatness(JobWS& jobWS,
+                                   Draw::Unit flatness)
 {
-    if (flatness != 0) {
+    if (flatness != Draw::Unit::zero())
         return flatness;
-    }
 
-    int32_t flat = 512;
-    int32_t scale = (int32_t)job_ws->output().currentXScale();
-    if ((int32_t)job_ws->output().currentYScale() > scale) {
-        scale = (int32_t)job_ws->output().currentYScale();
-    }
+    Draw::Unit flat = Draw::Unit::fromRaw(512);
+    int32_t scale = (int32_t)jobWS.output().currentXScale();
+    if ((int32_t)jobWS.output().currentYScale() > scale)
+        scale = (int32_t)jobWS.output().currentYScale();
 
-    int32_t scaled = divide_and_scale(flat * 180, scale);
-    flat = scaled >> bufferpix_l2size;
-    if (flat == 0) {
-        flat = 1;
-    }
+    int32_t scaled = divide_and_scale(flat.raw() * 180, scale);
+    flat = Draw::Unit::fromRaw(scaled >> bufferpix_l2size);
+    if (flat == Draw::Unit::zero())
+        flat = Draw::Unit::fromRaw(1);
+
     return flat;
 }
 
@@ -58,50 +56,50 @@ static Draw::Matrix prepare_draw_matrix(const CoreJobWS& core_job_ws,
 static MyError draw_fill(Draw::Path path,
                          uint32_t flags,
                          const Draw::Matrix* matrix,
-                         int32_t flatness,
+                         Draw::Unit flatness,
                          CoreWS& ws)
 {
-    CoreJobWS* core_job_ws = ws.currentws;
-    if (core_job_ws->disabled & Disabled_NullClip) {
+    CoreJobWS* coreJobWS = ws.currentws;
+    if (coreJobWS->disabled & Disabled_NullClip) {
         return nullptr;
     }
 
-    JobWS* job_ws = (JobWS*)ws.currentws;
-    int32_t flat = compute_flatness(job_ws, flatness);
-    Draw::Matrix draw_matrix = prepare_draw_matrix(*core_job_ws, *job_ws, matrix);
+    JobWS* jobWS = (JobWS*)ws.currentws;
+    flatness = compute_flatness(*jobWS, flatness);
+    Draw::Matrix drawMatrix = prepare_draw_matrix(*coreJobWS, *jobWS, matrix);
 
     AutoPassthrough autoPT(ws.m_interceptor, Passthrough_Draw);
-    MyError err = XDraw_Fill(path, flags, &draw_matrix, flat);
+    MyError err = XDraw_Fill(path, flags, &drawMatrix, flatness);
     return err;
 }
 
 static MyError draw_stroke_internal(Draw::Path path,
                                     uint32_t flags,
                                     const Draw::Matrix* matrix,
-                                    int32_t flatness,
-                                    int32_t thickness,
+                                    Draw::Unit flatness,
+                                    Draw::Unit thickness,
                                     const Draw::CapJoin* capJoin,
                                     const Draw::DashPattern* dash,
                                     CoreWS& ws)
 {
-    CoreJobWS* core_job_ws = ws.currentws;
-    if (core_job_ws->disabled & Disabled_NullClip) {
+    CoreJobWS* coreJobWS = ws.currentws;
+    if (coreJobWS->disabled & Disabled_NullClip) {
         return nullptr;
     }
 
-    JobWS* job_ws = (JobWS*)ws.currentws;
-    int32_t flat = compute_flatness(job_ws, flatness);
-    Draw::Matrix draw_matrix = prepare_draw_matrix(*core_job_ws, *job_ws, matrix);
+    JobWS* jobWS = (JobWS*)ws.currentws;
+    flatness = compute_flatness(*jobWS, flatness);
+    Draw::Matrix drawMatrix = prepare_draw_matrix(*coreJobWS, *jobWS, matrix);
 
     AutoPassthrough autoPT(ws.m_interceptor, Passthrough_Draw);
-    MyError err = XDraw_Stroke(path, flags, &draw_matrix, flat,
+    MyError err = XDraw_Stroke(path, flags, &drawMatrix, flatness,
                                thickness, capJoin, dash);
     return err;
 }
 
 MyError draw_boundaryonly(Draw::Path path,
                           const Draw::Matrix* matrix,
-                          int32_t flatness,
+                          Draw::Unit flatness,
                           CoreWS& ws)
 {
     return draw_fill(path, 0x18u, matrix, flatness, ws);
@@ -110,7 +108,7 @@ MyError draw_boundaryonly(Draw::Path path,
 MyError draw_interiornobdry(Draw::Path path,
                             uint32_t flags,
                             const Draw::Matrix* matrix,
-                            int32_t flatness,
+                            Draw::Unit flatness,
                             CoreWS& ws)
 {
     uint32_t fill_flags = flags | 0x20u;
@@ -120,7 +118,7 @@ MyError draw_interiornobdry(Draw::Path path,
 MyError draw_interior(Draw::Path path,
                       uint32_t flags,
                       const Draw::Matrix* matrix,
-                      int32_t flatness,
+                      Draw::Unit flatness,
                       CoreWS& ws)
 {
     uint32_t fill_flags = flags | 0x30u;
@@ -130,7 +128,7 @@ MyError draw_interior(Draw::Path path,
 MyError draw_interiorwithbdry(Draw::Path path,
                               uint32_t flags,
                               const Draw::Matrix* matrix,
-                              int32_t flatness,
+                              Draw::Unit flatness,
                               CoreWS& ws)
 {
     uint32_t fill_flags = flags | 0x38u;
@@ -139,8 +137,8 @@ MyError draw_interiorwithbdry(Draw::Path path,
 
 MyError draw_strokenobdry(Draw::Path path,
                           const Draw::Matrix* matrix,
-                          int32_t flatness,
-                          int32_t thickness,
+                          Draw::Unit flatness,
+                          Draw::Unit thickness,
                           const Draw::CapJoin* capJoin,
                           const Draw::DashPattern* dash,
                           CoreWS& ws)
@@ -151,8 +149,8 @@ MyError draw_strokenobdry(Draw::Path path,
 
 MyError draw_stroke(Draw::Path path,
                     const Draw::Matrix* matrix,
-                    int32_t flatness,
-                    int32_t thickness,
+                    Draw::Unit flatness,
+                    Draw::Unit thickness,
                     const Draw::CapJoin* capJoin,
                     const Draw::DashPattern* dash,
                     CoreWS& ws)
@@ -163,8 +161,8 @@ MyError draw_stroke(Draw::Path path,
 
 MyError draw_strokewithbdry(Draw::Path path,
                             const Draw::Matrix* matrix,
-                            int32_t flatness,
-                            int32_t thickness,
+                            Draw::Unit flatness,
+                            Draw::Unit thickness,
                             const Draw::CapJoin* capJoin,
                             const Draw::DashPattern* dash,
                             CoreWS& ws)
@@ -175,10 +173,10 @@ MyError draw_strokewithbdry(Draw::Path path,
 
 MyError draw_thinstroke(Draw::Path path,
                         const Draw::Matrix* matrix,
-                        int32_t flatness,
+                        Draw::Unit flatness,
                         const Draw::DashPattern* dash,
                         CoreWS& ws)
 {
-    return draw_stroke_internal(path, 0u, matrix, flatness, 0,
+    return draw_stroke_internal(path, 0u, matrix, flatness, Draw::Unit::zero(),
                                 nullptr, dash, ws);
 }

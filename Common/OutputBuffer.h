@@ -18,6 +18,7 @@ public:
     MyError write(int32_t v);       // `output_number`
     MyError write(uint32_t v);
     MyError write(Draw::Unit v);
+    MyError writeHexByte(uint8_t value);
 
     MyError writeSpace(int32_t v);  // `output_numberspace`
     MyError writeSpace(OS::Unit v);

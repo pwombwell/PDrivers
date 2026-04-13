@@ -304,76 +304,8 @@ MyError output_gstring(const char *s, PDriverWS& ws)
 
 MyError output_hexbyte(uint8_t value, PDriverWS& ws)
 {
-    static const char hexdigits[] = "0123456789ABCDEF";
-    MyError err = bput((uint8_t)hexdigits[(value >> 4) & 0xF], ws);
-    if (err) {
-        return err;
-    }
-    return bput((uint8_t)hexdigits[value & 0xF], ws);
-}
-
-
-MyError output_real(int32_t numerator, int32_t denominator, PDriverWS& ws)
-{
     Output output(ws);
-
-    if (denominator == 0)
-        return output.write(numerator);
-
-    int32_t sign = 0;
-    int32_t n = numerator;
-    int32_t d = denominator;
-    if (n < 0) {
-        n = -n;
-        sign ^= 1;
-    }
-    if (d < 0) {
-        d = -d;
-        sign ^= 1;
-    }
-
-    int32_t integer = n / d;
-    int32_t rem = n - integer * d;
-
-    MyError err = nullptr;
-    if (sign) {
-        err = output.write('-');
-        if (err) {
-            return err;
-        }
-    }
-
-    err = output.write(integer);
-    if (err) {
-        return err;
-    }
-
-    if (rem == 0) {
-        return nullptr;
-    }
-
-    /* 4 decimal places, rounded. */
-    int32_t frac = (int32_t)((((int64_t)rem * 10000) + (d / 2)) / d);
-    if (frac == 0) {
-        return nullptr;
-    }
-
-    char buf[6];
-    buf[0] = '.';
-    buf[1] = (char)('0' + (frac / 1000) % 10);
-    buf[2] = (char)('0' + (frac / 100) % 10);
-    buf[3] = (char)('0' + (frac / 10) % 10);
-    buf[4] = (char)('0' + (frac % 10));
-    buf[5] = '\0';
-
-    /* Trim trailing zeros. */
-    int end = 4;
-    while (end > 1 && buf[end] == '0') {
-        buf[end] = '\0';
-        --end;
-    }
-
-    return output.write(buf);
+    return output.writeHexByte(value);
 }
 
 MyError output_bytes(const uint8_t *data,
@@ -391,24 +323,26 @@ MyError output_bytes(const uint8_t *data,
 
 MyError output_coordpair(int32_t x, int32_t y, PDriverWS& ws)
 {
-    MyError err = output_numberspace(x, ws);
+    Output output(ws);
+    MyError err = output.writeSpace(x);
     if (err) {
         return err;
     }
-    return output_numberspace(y, ws);
+    return output.writeSpace(y);
 }
 
 MyError output_rgbvalue(uint32_t bbGGRR00, PDriverWS& ws)
 {
-    MyError err = output_numberspace((int32_t)((bbGGRR00 >> 8) & 0xFF), ws);
+    Output output(ws);
+    MyError err = output.writeSpace((int32_t)((bbGGRR00 >> 8) & 0xFF));
     if (err) {
         return err;
     }
-    err = output_numberspace((int32_t)((bbGGRR00 >> 16) & 0xFF), ws);
+    err = output.writeSpace((int32_t)((bbGGRR00 >> 16) & 0xFF));
     if (err) {
         return err;
     }
-    return output_numberspace((int32_t)((bbGGRR00 >> 24) & 0xFF), ws);
+    return output.writeSpace((int32_t)((bbGGRR00 >> 24) & 0xFF));
 }
 
 /* Read the value of a system variable and print it to the output stream.

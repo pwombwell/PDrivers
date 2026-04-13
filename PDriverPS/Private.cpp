@@ -3,6 +3,9 @@
 #define PDRIVERPS_PRIVATE_NO_COMPAT_MACROS
 #include "Private.h"
 
+#include "GlobalWS.h"
+#include "JobWS.h"
+#include "Output.h"
 #include "PDriverPS.h"
 
 #include "Core/Job.h"
@@ -260,22 +263,20 @@ MyError output_grestore(JobWS& jobWS,
 
 MyError output_character(char c, PDriverWS& ws)
 {
-    return bput(c, ws);
+    Output output(ws);
+    return output.write(c);
 }
 
 MyError output_immstring(const char *s, PDriverWS& ws)
 {
-    MyError err = nullptr;
-    while (*s) {
-        err = bput((uint8_t)*s++, ws);
-        if (err) {
-            while (*s) {
-                ++s;
-            }
-            return err;
-        }
-    }
-    return nullptr;
+    Output output(ws);
+    return output.write(s);
+}
+
+MyError output_string(const char *s, uint8_t min, uint8_t max, PDriverWS& ws)
+{
+    Output output(ws);
+    return output.writeString(s, min, max);
 }
 
 // Send the string pointed to by `s` and containing `len` characters to the file
@@ -284,11 +285,12 @@ MyError output_immstring(const char *s, PDriverWS& ws)
 MyError output_stringN(const char *s, int32_t len, uint8_t min, uint8_t max,
                                PDriverWS& ws)
 {
+    Output output(ws);
     const uint8_t range = (uint8_t)(max - min);
     for (int32_t i = 0; i < len; ++i) {
         uint8_t ch = (uint8_t)s[i];
         if ((uint8_t)(ch - min) <= range) {
-            MyError err = bput(ch, ws);
+            MyError err = output.write(ch);
             if (err) {
                 return err;
             }
@@ -318,33 +320,20 @@ MyError output_gstring(const char *s, PDriverWS& ws)
 
 MyError output_hexbyte(uint8_t value, PDriverWS& ws)
 {
-    static const char hexdigits[] = "0123456789ABCDEF";
-    MyError err = bput((uint8_t)hexdigits[(value >> 4) & 0xF], ws);
-    if (err) {
-        return err;
-    }
-    return bput((uint8_t)hexdigits[value & 0xF], ws);
+    Output output(ws);
+    return output.writeHexByte(value);
 }
 
 MyError output_number(int32_t value, PDriverWS& ws)
 {
-    int32_t len = (int32_t)sizeof(ws.expansionbuffer);
-    MyError err = XOS_BinaryToDecimal(value, (char *)ws.expansionbuffer, &len);
-    if (err) {
-        return err;
-    }
-    return output_expansionbuffer(ws, len);
+    Output output(ws);
+    return output.write(value);
 }
 
 MyError output_numberspace(int32_t value, PDriverWS& ws)
 {
-    int32_t len = (int32_t)sizeof(ws.expansionbuffer);
-    MyError err = XOS_BinaryToDecimal(value, (char *)ws.expansionbuffer, &len);
-    if (err) {
-        return err;
-    }
-    ws.expansionbuffer[len++] = ' ';
-    return output_expansionbuffer(ws, len);
+    Output output(ws);
+    return output.writeSpace(value);
 }
 
 MyError output_numberspace(OS::Unit value, PDriverWS& ws)
@@ -359,60 +348,66 @@ MyError output_numberspace(OS::Millipoint value, PDriverWS& ws)
 
 MyError output_coordpair(int32_t x, int32_t y, PDriverWS& ws)
 {
-    MyError err = output_numberspace(x, ws);
+    Output output(ws);
+    MyError err = output.writeSpace(x);
     if (err)
         return err;
 
-    return output_numberspace(y, ws);
+    return output.writeSpace(y);
 }
 
 MyError output_coordpair(Point<OS::Unit> value, PDriverWS& ws)
 {
-    MyError err = output_numberspace(value.x, ws);
+    Output output(ws);
+    MyError err = output.writeSpace(value.x);
     if (err)
         return err;
 
-    return output_numberspace(value.y, ws);
+    return output.writeSpace(value.y);
 }
 
 MyError output_coordpair(Offset<OS::Unit> value, PDriverWS& ws)
 {
-    MyError err = output_numberspace(value.dx, ws);
+    Output output(ws);
+    MyError err = output.writeSpace(value.dx);
     if (err)
         return err;
 
-    return output_numberspace(value.dy, ws);
+    return output.writeSpace(value.dy);
 }
 
 MyError output_coordpair(Size<OS::Unit> value, PDriverWS& ws)
 {
-    MyError err = output_numberspace(value.width, ws);
+    Output output(ws);
+    MyError err = output.writeSpace(value.width);
     if (err)
         return err;
 
-    return output_numberspace(value.height, ws);
+    return output.writeSpace(value.height);
 }
 
 MyError output_coordpair(Point<Draw::Unit> value, PDriverWS& ws)
 {
-    MyError err = output_numberspace(value.x.raw(), ws);
+    Output output(ws);
+    MyError err = output.writeSpace(value.x.raw());
     if (err)
         return err;
 
-    return output_numberspace(value.y.raw(), ws);
+    return output.writeSpace(value.y.raw());
 }
 
 MyError output_rgbvalue(uint32_t bbGGRR00, PDriverWS& ws)
 {
-    MyError err = output_numberspace((int32_t)((bbGGRR00 >> 8) & 0xFF), ws);
+    Output output(ws);
+    MyError err = output.writeSpace((int32_t)((bbGGRR00 >> 8) & 0xFF));
     if (err) {
         return err;
     }
-    err = output_numberspace((int32_t)((bbGGRR00 >> 16) & 0xFF), ws);
+    err = output.writeSpace((int32_t)((bbGGRR00 >> 16) & 0xFF));
     if (err) {
         return err;
     }
-    return output_numberspace((int32_t)((bbGGRR00 >> 24) & 0xFF), ws);
+    return output.writeSpace((int32_t)((bbGGRR00 >> 24) & 0xFF));
 }
 
 /* Read the value of a system variable and print it to the output stream.
@@ -433,13 +428,13 @@ MyError output_variable(const char *name, PDriverWS& ws)
 // buffered byte output
 MyError bput(char c, PDriverWS& ws)
 {
-    OutputBuffer output(ws);
+    Output output(ws);
     return output.write(c);
 }
 
 MyError bput_flush(PDriverWS& ws)
 {
-    OutputBuffer output(ws);
+    Output output(ws);
     return output.flush();
 }
 

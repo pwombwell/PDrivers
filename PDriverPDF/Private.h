@@ -57,11 +57,6 @@ MyError output_gstring(const char *s, PDriverWS& ws);
 /* Output a byte as a two digit hexadecimal number. */
 MyError output_hexbyte(uint8_t value, PDriverWS& ws);
 
-/* Output a fixed-point value as a decimal real (numerator/denominator). */
-MyError output_real(int32_t numerator,
-                             int32_t denominator,
-                             PDriverWS& ws);
-
 /* Output a byte buffer verbatim (binary-safe). */
 MyError output_bytes(const uint8_t *data,
                               uint32_t length,

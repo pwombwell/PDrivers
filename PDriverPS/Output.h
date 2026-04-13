@@ -1,5 +1,5 @@
-#ifndef PDRIVERPS_OUTPUTBUFFER_H
-#define PDRIVERPS_OUTPUTBUFFER_H
+#ifndef PDRIVERPS_OUTPUT_H
+#define PDRIVERPS_OUTPUT_H
 
 #include "Common/OutputBuffer.h"
 

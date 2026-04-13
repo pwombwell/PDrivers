@@ -197,7 +197,8 @@ MyError managejob_finalise(CoreJobWS *coreJobWS,
     MyError err;
 
 #if PSDebugManageJ
-    err = output.write("% managejob_finalise\n",);
+    Output output(jobWS);
+    err = output.write("% managejob_finalise\n");
     if (err) {
         return err;
     }

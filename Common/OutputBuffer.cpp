@@ -124,7 +124,17 @@ MyError OutputBuffer::write(Draw::Unit value)
             return err;
     }
 
-    return write(' ');
+    return nullptr;
+}
+
+MyError OutputBuffer::writeHexByte(uint8_t value)
+{
+    static const char hexdigits[] = "0123456789ABCDEF";
+    MyError err = write(hexdigits[(value >> 4) & 0xF]);
+    if (err) {
+        return err;
+    }
+    return write(hexdigits[value & 0xF]);
 }
 
 // `output_numberspace`

@@ -189,8 +189,8 @@ static MyError draw_outputcapandjoin(const Draw::CapJoin* capJoin,
  * A "gsave" is emitted first.
  */
 static MyError draw_outputtransformandflatness(const Draw::Matrix* matrix,
-                                                       int32_t flatness,
-                                                       CoreWS& ws)
+                                               Draw::Unit flatness,
+                                               CoreWS& ws)
 {
     MyError err;
 
@@ -235,10 +235,10 @@ static MyError draw_outputtransformandflatness(const Draw::Matrix* matrix,
     }
 
 #if !PSFreeFlatness
-    if (flatness == 0) {
-        flatness = 0x200;
+    if (flatness == Draw::Unit::zero()) {
+        flatness = Draw::Unit::fromRaw(0x200);
     }
-    err = output_numberspace(flatness, psWS);
+    err = output_numberspace(flatness.raw(), psWS);
     if (err) {
         return err;
     }
@@ -609,7 +609,7 @@ static MyError draw_outputpathforclosedstroke(Draw::Path path,
 
 MyError draw_boundaryonly(Draw::Path path,
                                   const Draw::Matrix* matrix,
-                                  int32_t flatness,
+                                  Draw::Unit flatness,
                                   CoreWS& ws)
 {
     JobWS& job(*(JobWS*)ws.getJob());
@@ -628,7 +628,7 @@ MyError draw_boundaryonly(Draw::Path path,
 MyError draw_interiornobdry(Draw::Path path,
                                     uint32_t flags,
                                     const Draw::Matrix* matrix,
-                                    int32_t flatness,
+                                    Draw::Unit flatness,
                                     CoreWS& ws)
 {
     return draw_interior(path, flags, matrix, flatness, ws);
@@ -637,7 +637,7 @@ MyError draw_interiornobdry(Draw::Path path,
 MyError draw_interior(Draw::Path path,
                               uint32_t flags,
                               const Draw::Matrix* matrix,
-                              int32_t flatness,
+                              Draw::Unit flatness,
                               CoreWS& ws)
 {
     JobWS *ps_job_ws = (JobWS *)ws.currentws;
@@ -667,7 +667,7 @@ MyError draw_interior(Draw::Path path,
 MyError draw_interiorwithbdry(Draw::Path path,
                                       uint32_t flags,
                                       const Draw::Matrix* matrix,
-                                      int32_t flatness,
+                                      Draw::Unit flatness,
                                       CoreWS& ws)
 {
     MyError err = draw_interior(path, flags, matrix, flatness, ws);
@@ -689,8 +689,8 @@ static bool draw_stroke_is_easy(const Draw::CapJoin* capJoin)
  */
 MyError draw_strokenobdry(Draw::Path path,
                                   const Draw::Matrix* matrix,
-                                  int32_t flatness,
-                                  int32_t thickness,
+                                  Draw::Unit flatness,
+                                  Draw::Unit thickness,
                                   const Draw::CapJoin* capJoin,
                                   const Draw::DashPattern* dash,
                                   CoreWS& ws)
@@ -701,8 +701,8 @@ MyError draw_strokenobdry(Draw::Path path,
 
 MyError draw_strokewithbdry(Draw::Path path,
                                     const Draw::Matrix* matrix,
-                                    int32_t flatness,
-                                    int32_t thickness,
+                                    Draw::Unit flatness,
+                                    Draw::Unit thickness,
                                     const Draw::CapJoin* capJoin,
                                     const Draw::DashPattern* dash,
                                     CoreWS& ws)
@@ -716,8 +716,8 @@ MyError draw_strokewithbdry(Draw::Path path,
 // correctly and tell PostScript to stroke it.
 static MyError draw_stroke_easy(Draw::Path path,
                                 const Draw::Matrix* matrix,
-                                int32_t flatness,
-                                int32_t thickness,
+                                Draw::Unit flatness,
+                                Draw::Unit thickness,
                                 const Draw::CapJoin* capJoin,
                                 const Draw::DashPattern* dash,
                                 PDriverWS& psWS)
@@ -733,7 +733,7 @@ static MyError draw_stroke_easy(Draw::Path path,
         return err;
     if ((err = draw_outputcapandjoin(capJoin, psWS)) != nullptr)
         return err;
-    if ((err = output_numberspace(thickness, psWS)) != nullptr)
+    if ((err = output_numberspace(thickness.raw(), psWS)) != nullptr)
         return err;
     if ((err = output_immstring("LW St ", psWS)) != nullptr)
         return err;
@@ -743,8 +743,8 @@ static MyError draw_stroke_easy(Draw::Path path,
 
 MyError draw_stroke(Draw::Path path,
                             const Draw::Matrix* matrix,
-                            int32_t flatness,
-                            int32_t thickness,
+                            Draw::Unit flatness,
+                            Draw::Unit thickness,
                             const Draw::CapJoin* capJoin,
                             const Draw::DashPattern* dashPattern,
                             CoreWS& ws)
@@ -757,12 +757,12 @@ MyError draw_stroke(Draw::Path path,
                                 capJoin, dashPattern, psWS);
 
 #if PSFreeFlatness
-    if (flatness == 0) {
-        flatness = 0x200;
+    if (flatness == Draw::Unit::zero()) {
+        flatness = Draw::Unit::fromRaw(0x200);
     }
-    flatness >>= 2;
-    if (flatness < 2) {
-        flatness = 2;
+    flatness /= 4;
+    if (flatness < Draw::Unit::fromRaw(2)) {
+        flatness = Draw::Unit::fromRaw(2);
     }
 #endif
 
@@ -770,8 +770,8 @@ MyError draw_stroke(Draw::Path path,
     MyError err = Draw::processPathSpecial(path,
                                     ProcessPath_Flatten + ProcessPath_Thicken,
                                     0, // Don't transform path
-                                    flatness,
-                                    thickness,
+                                    flatness.raw(),
+                                    thickness.raw(),
                                     capJoin,
                                     dashPattern,
                                     DrawSpec_Count,
@@ -796,8 +796,8 @@ MyError draw_stroke(Draw::Path path,
     if ((err = Draw::processPath(path,
                                  ProcessPath_Flatten + ProcessPath_Thicken,
                                  nullptr,
-                                 flatness,
-                                 thickness,
+                                 flatness.raw(),
+                                 thickness.raw(),
                                  capJoin,
                                  dashPattern,
                                  flattenedPath)) != nullptr)
@@ -816,7 +816,7 @@ MyError draw_stroke(Draw::Path path,
 
 MyError draw_thinstroke(Draw::Path path,
                                 const Draw::Matrix* matrix,
-                                int32_t flatness,
+                                Draw::Unit flatness,
                                 const Draw::DashPattern* dash,
                                 CoreWS& ws)
 {

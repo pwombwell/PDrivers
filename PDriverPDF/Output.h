@@ -14,6 +14,7 @@ public:
 
     MyError filePosition(uint32_t& position);
 
+    MyError writeReal(int32_t numerator, int32_t denominator);
     MyError writeRGBcomponent(uint8_t v);
     MyError writeGrey(uint8_t grey);
     MyError writeRGB(uint32_t bbggrr00);

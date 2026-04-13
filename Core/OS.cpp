@@ -556,19 +556,19 @@ MyError XOS_SpriteInitArea(Sprite::Area* area)
 
 
 MyError XDraw_Fill(Draw::Path path, uint32_t flags,
-                   const Draw::Matrix* matrix, int32_t flatness)
+                   const Draw::Matrix* matrix, Draw::Unit flatness)
 {
     return _swix(Draw_Fill,
                  _INR(0,3),
                  uint32_t(path.components()),
                  flags,
                  uint32_t(matrix),
-                 (uint32_t)flatness);
+                 (uint32_t)flatness.raw());
 }
 
 MyError XDraw_Stroke(Draw::Path path, uint32_t flags,
-                     const Draw::Matrix* matrix, int32_t flatness,
-                     int32_t thickness, const Draw::CapJoin* capJoin,
+                     const Draw::Matrix* matrix, Draw::Unit flatness,
+                     Draw::Unit thickness, const Draw::CapJoin* capJoin,
                      const Draw::DashPattern* dashPattern)
 {
     return _swix(Draw_Stroke,
@@ -576,8 +576,8 @@ MyError XDraw_Stroke(Draw::Path path, uint32_t flags,
                  uint32_t(path.components()),
                  flags,
                  uint32_t(matrix),
-                 (uint32_t)flatness,
-                 (uint32_t)thickness,
+                 (uint32_t)flatness.raw(),
+                 (uint32_t)thickness.raw(),
                  uint32_t(capJoin),
                  uint32_t(dashPattern));
 }
@@ -673,18 +673,19 @@ MyError XOS_Word(uint32_t reason, void *block) {
 }
 
 MyError XDraw_ProcessPath(const void *path, uint32_t flags,
-                                  const Draw::Matrix *matrix, Draw::Unit flatness,
-                                  uint32_t reason_or_buffer, uint32_t *size_out) {
+                          const Draw::Matrix *matrix, Draw::Unit flatness,
+                          uint32_t reason_or_buffer, uint32_t *size_out)
+{
     uint32_t r5 = (size_out != nullptr) ? *size_out : 0u;
     MyError err = _swix(Draw_ProcessPath,
-                                 _INR(0,5) | _OUT(5),
-                                 uint32_t(path),
-                                 flags,
-                                 uint32_t(matrix),
-                                 flatness,
-                                 reason_or_buffer,
-                                 r5,
-                                 &r5);
+                        _INR(0,5) | _OUT(5),
+                        uint32_t(path),
+                        flags,
+                        uint32_t(matrix),
+                        flatness.raw(),
+                        reason_or_buffer,
+                        r5,
+                        &r5);
 
     if (!err && size_out != nullptr)
         *size_out = r5;

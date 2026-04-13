@@ -294,6 +294,16 @@ private:
 
 struct JobWS : public CoreJobWS
 {
+    JobWS()
+        : m_ws(nullptr)
+    {
+    }
+
+    void setWorkspace(PDriverWS& ws) { m_ws = &ws; }
+    PDriverWS& workspace() const { return *m_ws; }
+
+    PDriverWS*       m_ws;
+
     DpJobConfig      m_config;
     DpOutputState    m_output;
 

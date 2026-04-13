@@ -3,6 +3,7 @@
 #include "Colour.h"
 #include "GlobalWS.h"
 #include "JobWS.h"
+#include "Output.h"
 #include "PDriverPDF.h"
 #include "Private.h"
 
@@ -42,22 +43,22 @@ static void vdu5_mark_glyph_cached(uint8_t ch, JobWS *ps_job_ws)
     base[ch >> 3] |= (uint8_t)(1u << (ch & 7u));
 }
 
-static MyError vdu5_fill_rect(Rect<OS::Unit> rect, PDriverWS& psWS)
+static MyError vdu5_fill_rect(Rect<OS::Unit> rect, Output& output)
 {
     if (rect.width() <= 0 || rect.height() <= 0)
         return nullptr;
 
     MyError err;
-    if ((err = output_numberspace(rect.x0, psWS)) != nullptr)
+    if ((err = output.writeSpace(rect.x0)) != nullptr)
         return err;
-    if ((err = output_numberspace(rect.y0, psWS)) != nullptr)
+    if ((err = output.writeSpace(rect.y0)) != nullptr)
         return err;
-    if ((err = output_numberspace(rect.width(), psWS)) != nullptr)
+    if ((err = output.writeSpace(rect.width())) != nullptr)
         return err;
-    if ((err = output_numberspace(rect.height(), psWS)) != nullptr)
+    if ((err = output.writeSpace(rect.height())) != nullptr)
         return err;
 
-    return output_immstring("re\nf\n", psWS);
+    return output.write("re\nf\n");
 }
 
 static MyError vdu5_plotchar(uint8_t ch, Point<OS::Unit> p, CoreWS& ws)
@@ -65,6 +66,7 @@ static MyError vdu5_plotchar(uint8_t ch, Point<OS::Unit> p, CoreWS& ws)
     CoreJobWS *core_job_ws = ws.currentws;
     JobWS *ps_job_ws = (JobWS *)ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
+    Output output(*ps_job_ws);
 
     const Size<OS::Unit>& size(core_job_ws->vdu5().charSize());
     if (size.width == 0 || size.height == 0)
@@ -127,7 +129,7 @@ static MyError vdu5_plotchar(uint8_t ch, Point<OS::Unit> p, CoreWS& ws)
                 rect.x1 = t;
             }
 
-            err = vdu5_fill_rect(rect, psWS);
+            err = vdu5_fill_rect(rect, output);
             if (err)
                 return err;
         }

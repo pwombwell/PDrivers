@@ -12,6 +12,7 @@
 #include "Core/Workspace.h"
 
 #include "RLib/OS/Error.h"
+#include "RLibX/Draw.h"
 #include "RLibX/Utils/ScopedPtr.h"
 
 #include <stddef.h>
@@ -21,7 +22,7 @@
 
 static MyError pdf_setlinewidth(Output& output, Draw::Unit width)
 {
-    MyError err = output.write(width);
+    MyError err = output.writeSpace(width);
     if (err)
         return err;
 
@@ -146,14 +147,14 @@ static MyError draw_outputdashpattern(Output& output, const Draw::DashPattern* d
 
     uint32_t count = dash->elementCount();
     for (uint32_t i = 0; i < count; ++i) {
-        if ((err = output.write(dash->element(i))) != nullptr)
+        if ((err = output.writeSpace(dash->element(i))) != nullptr)
             return err;
     }
 
     if ((err = output.write("] ")) != nullptr)
         return err;
 
-    if ((err = output.write(dash->startOffset())) != nullptr)
+    if ((err = output.writeSpace(dash->startOffset())) != nullptr)
         return err;
 
     return output.write("d\n");
@@ -172,7 +173,7 @@ static MyError draw_outputcapandjoin(Output& output, const Draw::CapJoin* capJoi
         return err;
     if ((err = output.write("j\n")) != nullptr)
         return err;
-    if ((err = output.writeSpace(capJoin->miterLimit().raw())) != nullptr)
+    if ((err = output.writeSpace(capJoin->miterLimit())) != nullptr)
         return err;
 
     return output.write("M\n");
@@ -183,28 +184,27 @@ static MyError draw_outputcapandjoin(Output& output, const Draw::CapJoin* capJoi
  */
 static MyError draw_outputtransformandflatness(const Draw::Matrix* matrix,
                                                        Draw::Unit flatness,
-                                                       CoreWS& ws)
+                                                       JobWS& job,
+                                                       PDriverWS& ws)
 {
     MyError err;
-    CoreJobWS *core_job_ws = ws.currentws;
-    JobWS *ps_job_ws = (JobWS *)ws.currentws;
-    PDriverWS& psWS = *(PDriverWS *)&ws;
 
 #if PSCoordSpeedUps
-    if ((err = ensure_OScoords(*ps_job_ws, psWS)) != nullptr)
+    if ((err = ensure_OScoords(job, ws)) != nullptr)
         return err;
     if ((err = colour_ensure(ws)) != nullptr)
         return err;
-    if ((err = output_gsave(*ps_job_ws, psWS)) != nullptr)
+    if ((err = output_gsave(job, ws)) != nullptr)
         return err;
 #else
-    if ((err = output_gsave(*ps_job_ws, psWS)) != nullptr)
+    if ((err = output_gsave(job, ws)) != nullptr)
         return err;
 #endif
 
     // draw_matrix = matrix ? *matrix : Draw::Matrix::identity();
 
-    Offset<OS::Unit> offset = core_job_ws->origin - core_job_ws->usersoffset;
+    (void)matrix;
+    (void)flatness;
 
     // FIXME: This can't be right, but what is? Modify matrix then push?
 
@@ -488,28 +488,28 @@ componentFound: {
                     break;
 
                 case Draw::DrawOp_Bezier: {
-                    point = path.readPoint();
+                    point = p.readPoint();
                     if ((err = draw_outputcoords(output, point)) != nullptr)
                         return err;
 
-                    point = path.readPoint();
+                    point = p.readPoint();
                     if ((err = draw_outputcoords(output, point)) != nullptr)
                         return err;
 
-                    point = path.readPoint();
+                    point = p.readPoint();
                     if ((err = draw_curveto(output, point)) != nullptr)
                         return err;
                     break;
                 }
 
                 case Draw::DrawOp_Gap:
-                    point = path.readPoint();
+                    point = p.readPoint();
                     if ((err = draw_moveto(output, point)) != nullptr)
                         return err;
                     break;
 
                 case Draw::DrawOp_Line:
-                    point = path.readPoint();
+                    point = p.readPoint();
                     if ((err = draw_lineto(output, point)) != nullptr)
                         return err;
                     break;
@@ -564,7 +564,7 @@ MyError draw_boundaryonly(Draw::Path path,
     MyError err;
     Output output(*ps_job_ws);
 
-    if ((err = draw_outputtransformandflatness(matrix, flatness, ws)) != nullptr)
+    if ((err = draw_outputtransformandflatness(matrix, flatness, *ps_job_ws, psWS)) != nullptr)
         return err;
     if ((err = draw_outputpathforclosedstroke(output, path, psWS)) != nullptr)
         return err;
@@ -593,8 +593,9 @@ MyError draw_interior(Draw::Path path,
     JobWS *ps_job_ws = (JobWS *)ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
     MyError err;
+    Output output(*ps_job_ws);
     
-    if ((err = draw_outputtransformandflatness(matrix, flatness, ws)) != nullptr)
+    if ((err = draw_outputtransformandflatness(matrix, flatness, *ps_job_ws, psWS)) != nullptr)
         return err;
     if ((err = draw_outputpathforfill(output, path, psWS)) != nullptr)
         return err;
@@ -669,9 +670,9 @@ static MyError draw_stroke_easy(Draw::Path path,
 
     Output output(job);
 
-   if ((err = draw_outputtransformandflatness(matrix, flatness, ws)) != nullptr)
+    if ((err = draw_outputtransformandflatness(matrix, flatness, job, ws)) != nullptr)
         return err;
-    if ((err = draw_outputpathforopenstroke(path, ws)) != nullptr)
+    if ((err = draw_outputpathforopenstroke(output, path, ws)) != nullptr)
         return err;
     if ((err = draw_outputdashpattern(output, dash)) != nullptr)
         return err;
@@ -702,19 +703,22 @@ MyError draw_stroke(Draw::Path path,
     if (flatness == Draw::Unit::zero()) {
         flatness = Draw::Unit::fromInt(2);
     }
-    flatness >>= 2;
-    if (flatness < 2) {
-        flatness = 2;
+    flatness /= 4;
+    if (flatness < Draw::Unit::fromRaw(2)) {
+        flatness = Draw::Unit::fromRaw(2);
     }
 #endif
 
     uint32_t size = 0;
-    MyError err = XDraw_ProcessPath(path.components(),
-                                    ProcessPath_Flatten + ProcessPath_Thicken,
-                                    nullptr,
-                                    flatness,
-                                    DrawSpec_Count,
-                                    &size);
+    MyError err = Draw::processPathSpecial(path,
+                                           ProcessPath_Flatten + ProcessPath_Thicken,
+                                           nullptr,
+                                           (uint32_t)flatness.raw(),
+                                           (uint32_t)thickness.raw(),
+                                           capJoin,
+                                           dash,
+                                           DrawSpec_Count,
+                                           size);
     if (err) {
         return err;
     }
@@ -726,18 +730,20 @@ MyError draw_stroke(Draw::Path path,
 
     flattenedPath.initialiseOutputBuffer(size);
 
-    err = XDraw_ProcessPath(path.components(),
+    err = Draw::processPath(path,
                             ProcessPath_Flatten + ProcessPath_Thicken,
                             nullptr,
-                            flatness,
-                            (uint32_t)flattenedPath.components(),
-                            nullptr);
+                            (uint32_t)flatness.raw(),
+                            (uint32_t)thickness.raw(),
+                            capJoin,
+                            dash,
+                            flattenedPath);
     if (err)
         return err;
 
     Output output(job);
 
-    if ((err = draw_outputtransformandflatness(matrix, flatness, ws)) != nullptr)
+    if ((err = draw_outputtransformandflatness(matrix, flatness, job, psWS)) != nullptr)
         return err;
 
     if ((err = draw_outputbysubpaths(output, flattenedPath, psWS)) != nullptr)
@@ -761,7 +767,7 @@ MyError draw_thinstroke(Draw::Path path,
 
     Output output(job);
     
-    if ((err = draw_outputtransformandflatness(matrix, flatness, ws)) != nullptr)
+    if ((err = draw_outputtransformandflatness(matrix, flatness, job, psWS)) != nullptr)
         return err;
     if ((err = draw_outputpathforopenstroke(output, path, psWS)) != nullptr)
         return err;

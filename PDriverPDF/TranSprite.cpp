@@ -2,6 +2,7 @@
 
 #include "GlobalWS.h"
 #include "JobWS.h"
+#include "Output.h"
 #include "PDriverPDF.h"
 #include "Private.h"
 #include "Sprite.h"
@@ -23,25 +24,25 @@ struct ColourTransBlock;
 
 static MyError transsprite_output_realspace(int32_t numerator,
                                             int32_t denominator,
-                                            PDriverWS& psWS)
+                                            Output& output)
 {
-    MyError err = output_real(numerator, denominator, psWS);
+    MyError err = output.writeReal(numerator, denominator);
     if (err)
         return err;
 
-    return output_character(' ', psWS);
+    return output.write(' ');
 }
 
 static MyError transsprite_output_fixed16_16_space(int32_t value,
-                                                           PDriverWS& psWS)
+                                                   Output& output)
 {
-    return transsprite_output_realspace(value, 65536, psWS);
+    return transsprite_output_realspace(value, 65536, output);
 }
 
 static MyError transsprite_output_fixed24_8_space(int32_t value,
-                                                        PDriverWS& psWS)
+                                                  Output& output)
 {
-    return transsprite_output_realspace(value, 256, psWS);
+    return transsprite_output_realspace(value, 256, output);
 }
 
 static MyError transsprite_output_integer_cm(int32_t a,
@@ -50,33 +51,33 @@ static MyError transsprite_output_integer_cm(int32_t a,
                                                      int32_t d,
                                                      int32_t e,
                                                      int32_t f,
-                                                    PDriverWS& psWS)
+                                             Output& output)
 {
-    MyError err = output_numberspace(a, psWS);
+    MyError err = output.writeSpace(a);
     if (err) {
         return err;
     }
-    err = output_numberspace(b, psWS);
+    err = output.writeSpace(b);
     if (err) {
         return err;
     }
-    err = output_numberspace(c, psWS);
+    err = output.writeSpace(c);
     if (err) {
         return err;
     }
-    err = output_numberspace(d, psWS);
+    err = output.writeSpace(d);
     if (err) {
         return err;
     }
-    err = output_numberspace(e, psWS);
+    err = output.writeSpace(e);
     if (err) {
         return err;
     }
-    err = output_numberspace(f, psWS);
+    err = output.writeSpace(f);
     if (err) {
         return err;
     }
-    return output_immstring("cm\n", psWS);
+    return output.write("cm\n");
 }
 
 static MyError transsprite_plot(uint32_t reason,
@@ -91,6 +92,7 @@ static MyError transsprite_plot(uint32_t reason,
     CoreJobWS *core_job_ws = ws.currentws;
     JobWS *ps_job_ws = (JobWS *)ws.currentws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
+    Output output(*ps_job_ws);
     MyError err;
     int gsave_active = 0;
     Sprite::Palette palette;
@@ -255,36 +257,36 @@ static MyError transsprite_plot(uint32_t reason,
         int32_t e = x0;
         int32_t f = y0;
 
-        if ((err = transsprite_output_fixed24_8_space(a, psWS)) != nullptr)
+        if ((err = transsprite_output_fixed24_8_space(a, output)) != nullptr)
             goto transsprite_cleanup;
-        if ((err = transsprite_output_fixed24_8_space(b, psWS)) != nullptr)
+        if ((err = transsprite_output_fixed24_8_space(b, output)) != nullptr)
             goto transsprite_cleanup;
-        if ((err = transsprite_output_fixed24_8_space(c, psWS)) != nullptr)
+        if ((err = transsprite_output_fixed24_8_space(c, output)) != nullptr)
             goto transsprite_cleanup;
-        if ((err = transsprite_output_fixed24_8_space(d, psWS)) != nullptr)
+        if ((err = transsprite_output_fixed24_8_space(d, output)) != nullptr)
             goto transsprite_cleanup;
-        if ((err = transsprite_output_fixed24_8_space(e, psWS)) != nullptr)
+        if ((err = transsprite_output_fixed24_8_space(e, output)) != nullptr)
             goto transsprite_cleanup;
-        if ((err = transsprite_output_fixed24_8_space(f, psWS)) != nullptr)
+        if ((err = transsprite_output_fixed24_8_space(f, output)) != nullptr)
             goto transsprite_cleanup;
-        if ((err = output_immstring("cm\n", psWS)) != nullptr)
+        if ((err = output.write("cm\n")) != nullptr)
             goto transsprite_cleanup;
     } else {
         const int32_t *p = transformWords;
 
-        if ((err = transsprite_output_fixed16_16_space(p[0], psWS)) != nullptr)
+        if ((err = transsprite_output_fixed16_16_space(p[0], output)) != nullptr)
             goto transsprite_cleanup;
-        if ((err = transsprite_output_fixed16_16_space(p[1], psWS)) != nullptr)
+        if ((err = transsprite_output_fixed16_16_space(p[1], output)) != nullptr)
             goto transsprite_cleanup;
-        if ((err = transsprite_output_fixed16_16_space(p[2], psWS)) != nullptr)
+        if ((err = transsprite_output_fixed16_16_space(p[2], output)) != nullptr)
             goto transsprite_cleanup;
-        if ((err = transsprite_output_fixed16_16_space(p[3], psWS)) != nullptr)
+        if ((err = transsprite_output_fixed16_16_space(p[3], output)) != nullptr)
             goto transsprite_cleanup;
-        if ((err = transsprite_output_fixed24_8_space(p[4], psWS)) != nullptr)
+        if ((err = transsprite_output_fixed24_8_space(p[4], output)) != nullptr)
             goto transsprite_cleanup;
-        if ((err = transsprite_output_fixed24_8_space(p[5], psWS)) != nullptr)
+        if ((err = transsprite_output_fixed24_8_space(p[5], output)) != nullptr)
             goto transsprite_cleanup;
-        if ((err = output_immstring("cm\n", psWS)) != nullptr)
+        if ((err = output.write("cm\n")) != nullptr)
             goto transsprite_cleanup;
 
         uint32_t eigX, eigY;
@@ -296,17 +298,17 @@ static MyError transsprite_plot(uint32_t reason,
         int32_t eigScaleX = (int32_t)(1u << eigX);
         int32_t eigScaleY = (int32_t)(1u << eigY);
 
-        if ((err = transsprite_output_integer_cm(eigScaleX, 0, 0, eigScaleY, 0, 0, psWS)) != nullptr)
+        if ((err = transsprite_output_integer_cm(eigScaleX, 0, 0, eigScaleY, 0, 0, output)) != nullptr)
             goto transsprite_cleanup;
 
         if (ps_job_ws->sourceclip_x != 0 || ps_job_ws->sourceclip_y != 0) {
             if ((err = transsprite_output_integer_cm(1, 0, 0, 1,
                                                      ps_job_ws->sourceclip_x,
-                                                     ps_job_ws->sourceclip_y, psWS)) != nullptr)
+                                                     ps_job_ws->sourceclip_y, output)) != nullptr)
                 goto transsprite_cleanup;
         }
 
-        if ((err = transsprite_output_integer_cm(spriteWidth, 0, 0, spriteHeight, 0, 0, psWS)) != nullptr)
+        if ((err = transsprite_output_integer_cm(spriteWidth, 0, 0, spriteHeight, 0, 0, output)) != nullptr)
             goto transsprite_cleanup;
     }
 

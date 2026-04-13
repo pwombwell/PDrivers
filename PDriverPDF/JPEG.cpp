@@ -13,13 +13,11 @@
 
 #include <stddef.h>
 
-static MyError jpeg_output_realspace(PDriverWS& psWS,
-                                             int32_t numerator,
-                                             int32_t denominator)
+static MyError jpeg_output_realspace(Output& output,
+                                     int32_t numerator,
+                                     int32_t denominator)
 {
-    Output output(psWS);
-
-    MyError err = output_real(numerator, denominator, psWS);
+    MyError err = output.writeReal(numerator, denominator);
     if (err)
         return err;
 
@@ -27,9 +25,9 @@ static MyError jpeg_output_realspace(PDriverWS& psWS,
 }
 
 template<uint8_t T>
-MyError jpeg_output_fixed_space(const Base::Fixed<T>& v, PDriverWS& psWS)
+MyError jpeg_output_fixed_space(const Base::Fixed<T>& v, Output& output)
 {
-    return jpeg_output_realspace(psWS, v.raw(), 1u<<T);
+    return jpeg_output_realspace(output, v.raw(), 1u<<T);
 }
 
 MyError jpeg_ctrans_handle(ColourTrans::Block& outTableDescriptor,
@@ -168,17 +166,17 @@ MyError jpeg_plottransformed(const uint8_t* jpeg, uint32_t length,
     if ((err = commonPrologue(jpeg, length, imageRecord, psWS)) != nullptr)
         return err;
 
-    if ((err = jpeg_output_fixed_space(matrix.a, psWS)) != nullptr)
+    if ((err = jpeg_output_fixed_space(matrix.a, output)) != nullptr)
         return err;
-    if ((err = jpeg_output_fixed_space(matrix.b, psWS)) != nullptr)
+    if ((err = jpeg_output_fixed_space(matrix.b, output)) != nullptr)
         return err;
-    if ((err = jpeg_output_fixed_space(matrix.c, psWS)) != nullptr)
+    if ((err = jpeg_output_fixed_space(matrix.c, output)) != nullptr)
         return err;
-    if ((err = jpeg_output_fixed_space(matrix.d, psWS)) != nullptr)
+    if ((err = jpeg_output_fixed_space(matrix.d, output)) != nullptr)
         return err;
-    if ((err = jpeg_output_fixed_space(matrix.e, psWS)) != nullptr)
+    if ((err = jpeg_output_fixed_space(matrix.e, output)) != nullptr)
         return err;
-    if ((err = jpeg_output_fixed_space(matrix.f, psWS)) != nullptr)
+    if ((err = jpeg_output_fixed_space(matrix.f, output)) != nullptr)
         return err;
     if ((err = output.write("cm\n")) != nullptr)
         return err;
@@ -190,13 +188,13 @@ MyError jpeg_plottransformed(const uint8_t* jpeg, uint32_t length,
     if (dpiY == 0u)
         dpiY = 180u;
 
-    if ((err = jpeg_output_realspace(psWS, 180, dpiX)) != nullptr)
+    if ((err = jpeg_output_realspace(output, 180, dpiX)) != nullptr)
         return err;
     if ((err = output.writeSpace(0)) != nullptr)
         return err;
     if ((err = output.writeSpace(0)) != nullptr)
         return err;
-    if ((err = jpeg_output_realspace(psWS, 180, dpiY)) != nullptr)
+    if ((err = jpeg_output_realspace(output, 180, dpiY)) != nullptr)
         return err;
     if ((err = output.writeSpace(0)) != nullptr)
         return err;
@@ -235,6 +233,8 @@ MyError jpeg_plottransformed(const uint8_t* jpeg, uint32_t length,
     if ((err = commonPrologue(jpeg, length, imageRecord, psWS)) != nullptr)
         return err;
 
+    Output output(psWS);
+
     Draw::Unit a = coords[1].x - coords[0].x; // x1 - x0;
     Draw::Unit b = coords[1].y - coords[0].y; // y1 - y0;
     Draw::Unit c = coords[3].x - coords[0].x; // x3 - x0;
@@ -242,17 +242,17 @@ MyError jpeg_plottransformed(const uint8_t* jpeg, uint32_t length,
     Draw::Unit e = coords[0].x;               // x0;
     Draw::Unit f = coords[0].y;               // y0;
 
-    if ((err = jpeg_output_fixed_space(a, psWS)) != nullptr)
+    if ((err = jpeg_output_fixed_space(a, output)) != nullptr)
         return err;
-    if ((err = jpeg_output_fixed_space(b, psWS)) != nullptr)
+    if ((err = jpeg_output_fixed_space(b, output)) != nullptr)
         return err;
-    if ((err = jpeg_output_fixed_space(c, psWS)) != nullptr)
+    if ((err = jpeg_output_fixed_space(c, output)) != nullptr)
         return err;
-    if ((err = jpeg_output_fixed_space(d, psWS)) != nullptr)
+    if ((err = jpeg_output_fixed_space(d, output)) != nullptr)
         return err;
-    if ((err = jpeg_output_fixed_space(e, psWS)) != nullptr)
+    if ((err = jpeg_output_fixed_space(e, output)) != nullptr)
         return err;
-    if ((err = jpeg_output_fixed_space(f, psWS)) != nullptr)
+    if ((err = jpeg_output_fixed_space(f, output)) != nullptr)
         return err;
 
     return commonEpilogue(*imageRecord, psWS);

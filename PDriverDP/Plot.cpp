@@ -46,7 +46,9 @@ static MyError plot_strokeit(Draw::Path path,
     Draw::Matrix matrix = plot_builddrawmatrix(job);
     const Draw::DashPattern* dash = job.plot().dashStyle();
     const Draw::CapJoin* capJoin = (const Draw::CapJoin*)(const void*)joinstyles;
-    return XDraw_Stroke(path, flags, &matrix, 0, 512, capJoin, dash);
+    return XDraw_Stroke(path, flags, &matrix,
+                        Draw::Unit::zero(), Draw::Unit::fromRaw(512),
+                        capJoin, dash);
 }
 
 static MyError plot_fillit(Draw::Path path,
@@ -59,7 +61,7 @@ static MyError plot_fillit(Draw::Path path,
 #endif
 
     const Draw::Matrix matrix = plot_builddrawmatrix(job);
-    MyError err = XDraw_Fill(path, flags, &matrix, 0);
+    MyError err = XDraw_Fill(path, flags, &matrix, Draw::Unit::zero());
     if (err != nullptr)
         return err;
 

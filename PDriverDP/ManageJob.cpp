@@ -21,11 +21,6 @@ void sprite_clear32Ktable(JobWS& jobWS);
 void sprite_free32Ktable(JobWS& jobWS);
 #endif
 
-static MyError managejob_heapFail(const CoreWS& ws)
-{
-    return const_cast<CoreWS&>(ws).messages.lookupSingle(ErrorBlock_HeapFail_Alloc);
-}
-
 static MyError set_printer_ignore(JobWS& jobWS)
 {
     uint32_t r0 = 182;
@@ -145,53 +140,50 @@ static MyError managejob_abortalt(JobWS& jobWS,
     return firstErr;
 }
 
-MyError managejob_allocate(const CoreWS& ws,
-                                   CoreJobWS*& jobWS)
+CoreJobWS* managejob_allocate(const CoreWS& ws)
 {
-    PDriverWS *dpWS = (PDriverWS *)&ws;
+    PDriverWS& dpWS = (PDriverWS&)ws;
 
-    if (dpWS->printer_pdumper_pointer == nullptr) {
-        const char *cmd = (const char *)(uintptr_t)dpWS->pending_pdumper_command;
+    if (dpWS.printer_pdumper_pointer == nullptr) {
+        const char *cmd = (const char *)(uintptr_t)dpWS.pending_pdumper_command;
         if (cmd && cmd[0] != '\0') {
             MyError cliErr = XOS_CLI(cmd);
             if (cliErr) {
-                return cliErr;
+                return nullptr;
             }
         }
-        if (dpWS->printer_pdumper_pointer == nullptr) {
-            return const_cast<CoreWS&>(ws).messages.lookupSingle(ErrorBlock_PDumperUndeclared);
-        }
+        if (dpWS.printer_pdumper_pointer == nullptr)
+            return nullptr;
     }
 
     JobWS *dpJobWS = new JobWS;
     if (dpJobWS == nullptr)
-        return managejob_heapFail(ws);
+        return nullptr;
 
-    dpJobWS->config().copyFrom(*dpWS);
-    jobWS = dpJobWS;
+    dpJobWS->setWorkspace(dpWS);
+    dpJobWS->config().copyFrom(dpWS);
 
 #if Medusa
     sprite_clear32Ktable(*dpJobWS);
 #endif
 
-    return nullptr;
+    return dpJobWS;
 }
 
-MyError managejob_destroy(CoreJobWS* coreJobWS)
+void managejob_destroy(CoreJobWS* coreJobWS)
 {
     if (coreJobWS == nullptr)
-        return nullptr;
+        return;
 
     delete &toJobWS(*coreJobWS);
-    return nullptr;
 }
 
 MyError managejob_init(const char *title,
-                               CoreJobWS& coreJobWS,
-                               CoreWS& ws)
+                               CoreJobWS& coreJobWS)
 {
     (void)title;
     JobWS& jobWS(toJobWS(coreJobWS));
+    CoreWS& ws = jobWS.workspace();
 
     jobWS.output().vduSaveArea() = nullptr;
     jobWS.output().savedVduState().unset(); // no redirection yet
