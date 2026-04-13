@@ -56,7 +56,12 @@ public:
         m_v = (int32_t)(((int64_t)m_v * v.raw()) >> S); return *this;
     }
     Fixed& operator*=(int32_t i) { m_v *= i; return *this; }
-    Fixed& operator/=(int32_t i); // wrong rounding: { m_v /= i; return *this; }
+    //Fixed& operator/=(int32_t i); // wrong rounding: { m_v /= i; return *this; }
+    Fixed& operator/=(int32_t i) {
+        m_v = (m_v >= 0) ? ((m_v + i / 2) / i)
+                         : -(((-m_v) + i / 2) / i);
+        return *this;
+    }
 
     Fixed operator+(const Fixed& o) const { Fixed r(*this); r += o; return r; }
     Fixed operator-(const Fixed& o) const { Fixed r(*this); r -= o; return r; }
@@ -79,18 +84,11 @@ public:
     //template<uint8_t S> BigFixed<Shift+S> mul64(const Fixed<S>& rhs) const;
     // Norcroft can't cope with the templated variant.
     BigFixed<16> mul64(const Fixed<8>& rhs) const;
+    BigFixed<16> mul64(const Fixed<16>& rhs) const;
 
-private:
+protected:
     int32_t m_v;
 };
-
-template<uint8_t Shift>
-Fixed<Shift>& Fixed<Shift>::operator/=(int32_t i)
-{
-    m_v = (m_v >= 0) ? ((m_v + i / 2) / i)
-                     : -(((-m_v) + i / 2) / i);
-    return *this;
-}
 
 // 64-bit fixed-point container. Intended for temporary results with Fixed<>.
 template<uint8_t Shift>
@@ -116,6 +114,10 @@ public:
     }
 
     int64_t raw() const { return m_v; }
+
+    // template<uint8_t S>
+    // Fixed<S> toFixed() const { return Fixed<S>::fromRaw(m_v >> (Shift - S)); }
+    Fixed<8> toFixed() const { return Fixed<8>::fromRaw(m_v >> (Shift - 8)); }
 
     BigFixed operator-() const { return BigFixed::fromRaw(-m_v); }
 
@@ -168,9 +170,12 @@ Fixed<Shift1 - Shift2> operator/(const BigFixed<Shift1>& a, const Fixed<Shift2>&
 }
 #endif
 
-template<> inline BigFixed<16> Fixed<8>::mul64(const Fixed<8>& rhs) const
-{
+template<> inline BigFixed<16> Fixed<8>::mul64(const Fixed<8>& rhs) const {
     return BigFixed<16>::fromRaw((int64_t)m_v * rhs.raw());
+}
+
+template<> inline BigFixed<16> Fixed<8>::mul64(const Fixed<16>& rhs) const {
+    return BigFixed<16>::fromRaw((int64_t)m_v * rhs.raw() >> 8);
 }
 
 inline Fixed<8> operator/(const BigFixed<16>& a, const Fixed<8>& b) {

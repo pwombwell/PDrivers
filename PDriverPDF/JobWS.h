@@ -20,20 +20,11 @@ struct ColourJobWS;
 struct JobWS : public CoreJobWS
 {
 public:
-    JobWS(SharedOutputBuffer& sharedOutput)
-        : m_sharedOutput(sharedOutput)
-    {
-    }
-
-    bool hasPixelValuesTable() const
-    {
-        return (info.features & PDriverInfo::Colour_Colour) != 0;
+    bool hasPixelValuesTable() const {
+        return !!(info.features & PDriverInfo::Colour_Colour);
     }
 
     uint32_t* getPixelValuesTable() const;
-
-    SharedOutputBuffer& sharedOutput() { return m_sharedOutput; }
-    const SharedOutputBuffer& sharedOutput() const { return m_sharedOutput; }
 
     FontColourContext& fontColours() { return m_fontColours; }
     const FontColourContext& fontColours() const { return m_fontColours; }
@@ -99,7 +90,6 @@ public:
 private:
     PrinterFontMapping   m_fontMapping;
     FontColourContext   m_fontColours;
-    SharedOutputBuffer& m_sharedOutput;
 };
 
 inline JobWS& toJobWS(CoreJobWS& coreJobWS)
@@ -114,11 +104,6 @@ inline const JobWS& toJobWS(const CoreJobWS& coreJobWS)
 
 struct ColourJobWS : public JobWS
 {
-    ColourJobWS(SharedOutputBuffer& sharedOutput)
-        : JobWS(sharedOutput)
-    {
-    }
-
     uint32_t m_pixelValues[256];
 };
 

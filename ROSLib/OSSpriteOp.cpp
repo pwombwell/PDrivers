@@ -71,7 +71,8 @@ MyError readSaveAreaSize(Sprite::AreaValue areaValue,
 
 MyError plotMaskScaled(Sprite::AreaValue areaValue,
                        const Sprite::Area* area, Sprite::Id id,
-                       int x, int y, const OS::Factors* factors)
+                       int x, int y,
+                       const Sprite::ScaleFactor* factors)
 {
     return _swix(OS_SpriteOp, _INR(0,4) | _IN(6),
                  SpriteReason_PlotMaskScaled | areaValue, area, id.header(),

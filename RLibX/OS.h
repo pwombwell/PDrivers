@@ -11,7 +11,6 @@ namespace riscos {
 class MyError;
 
 namespace Base { template<uint8_t Shift> class Fixed; }
-namespace Draw { typedef Base::Fixed<8> Unit; }
 
 namespace OS {
 struct BigUnit;
@@ -132,14 +131,6 @@ inline BigUnit Unit::mul64(const Unit& rhs) const {
 }
 
 inline BigUnit operator-(Unit a, BigUnit b) { return BigUnit(int64_t(a.raw())) - b; }
-
-// Scaling factors for plotting
-struct Factors {
-    int xmul;
-    int ymul;
-    int xdiv;
-    int ydiv;
-};
 
 enum HandlerType {
   HandlerType_MemoryLimit           =    0,

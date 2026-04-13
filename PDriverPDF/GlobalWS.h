@@ -76,7 +76,7 @@ public:
     uint8_t globallevel2;
 
     /* bput and ASCII85 line buffers are shared between jobs. */
-    SharedOutputBuffer m_sharedOutput;
+    OutputBuffer m_sharedOutput;
 
     /* Temporary sprite area. */
     struct {

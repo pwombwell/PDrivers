@@ -195,35 +195,7 @@ MyError ensure_textcoords(JobWS& jobWS,
     return output_immstring("TS\n", ws);
 }
 
-static MyError output_savecommon(JobWS& jobWS)
-{
-#if PSTextSpeedUps
-    {
-        uint32_t *ptr = (uint32_t *)(uintptr_t)jobWS.currentfontptr;
-        uint32_t value = *ptr;
-        ptr++;
-        *ptr = value;
-        jobWS.currentfontptr = (FontHandle *)ptr;
-    }
-#endif
-
-    {
-        uint32_t *ptr = (uint32_t *)(uintptr_t)jobWS.currentcolptr;
-        uint32_t value = *ptr;
-        ptr++;
-        *ptr = value;
-        jobWS.currentcolptr = (uint32_t)(uintptr_t)ptr;
-
-#if DevelopmentChecks
-        if (ptr >= (jobWS.currentcols + 7)) {
-            return &saveoverflowdisaster;
-        }
-#endif
-    }
-
-    return nullptr;
-}
-
+// Output a "save" and update the (font and) colour control information accordingly.
 MyError output_save(JobWS& jobWS,
                              PDriverWS& ws)
 {
@@ -231,7 +203,7 @@ MyError output_save(JobWS& jobWS,
     if (err)
         return err;
 
-    return output_savecommon(jobWS);
+    jobWS.m_context.push();
 }
 
 MyError output_gsave(JobWS& jobWS,
@@ -241,31 +213,7 @@ MyError output_gsave(JobWS& jobWS,
     if (err)
         return err;
 
-    return output_savecommon(jobWS);
-}
-
-static MyError output_restorecommon(JobWS& jobWS)
-{
-#if PSTextSpeedUps
-    {
-        uint32_t *ptr = (uint32_t *)(uintptr_t)jobWS.currentfontptr;
-        ptr--;
-        jobWS.currentfontptr = (FontHandle *)ptr;
-    }
-#endif
-
-    {
-        uint32_t *ptr = (uint32_t *)(uintptr_t)jobWS.currentcolptr;
-        ptr--;
-        jobWS.currentcolptr = (uint32_t)(uintptr_t)ptr;
-
-#if DevelopmentChecks
-        if (ptr < jobWS.currentcols) {
-            return &restoreunderflowdisaster;
-        }
-#endif
-    }
-
+    jobWS.m_context.push();
     return nullptr;
 }
 
@@ -276,7 +224,8 @@ MyError output_restore(JobWS& jobWS,
     if (err) {
         return err;
     }
-    return output_restorecommon(jobWS);
+    jobWS.m_context.pop();
+    return nullptr;
 }
 
 MyError output_grestore(JobWS& jobWS,
@@ -286,7 +235,8 @@ MyError output_grestore(JobWS& jobWS,
     if (err) {
         return err;
     }
-    return output_restorecommon(jobWS);
+    jobWS.m_context.pop();
+    return nullptr;
 }
 
 MyError output_character(char c, PDriverWS& ws)
@@ -326,6 +276,9 @@ MyError output_string(const char *s, uint8_t min, uint8_t max,
     return nullptr;
 }
 
+// Send the string pointed to by `s` and containing `len` characters to the file
+// handle, but only outputting characters between `min` and `max`
+// (inclusive).
 MyError output_stringN(const char *s, int32_t len, uint8_t min, uint8_t max,
                                PDriverWS& ws)
 {
@@ -394,12 +347,12 @@ MyError output_numberspace(int32_t value, PDriverWS& ws)
 
 MyError output_numberspace(OS::Unit value, PDriverWS& ws)
 {
-    output_numberspace(value.raw(), ws);
+    return output_numberspace(value.raw(), ws);
 }
 
 MyError output_numberspace(OS::Millipoint value, PDriverWS& ws)
 {
-    output_numberspace(value.raw(), ws);
+    return output_numberspace(value.raw(), ws);
 }
 
 MyError output_coordpair(int32_t x, int32_t y, PDriverWS& ws)
@@ -476,38 +429,26 @@ MyError output_variable(const char *name, PDriverWS& ws)
 }
 
 // buffered byte output
-MyError bput(char c, JobWS& jobWS)
+MyError bput(char c, PDriverWS& ws)
 {
-    SharedOutputBuffer& sharedOutput(jobWS.sharedOutput());
-    SharedOutputBuffer& buffer(jobWS.sharedOutput());
+    OutputBuffer buffer(ws);
 
     buffer.append(c);
 
 #if PSFlushAtEOL
-    if (c != '\n' && buffer.col() < 90) {
-#else
-    if (buffer.col() < 90) {
-#endif
+    if (c != '\n' && buffer.col() < 90)
         return nullptr;
-    }
+#else
+    if (buffer.col() < 90)
+        return nullptr;
+#endif
 
-    buffer.flush(jobWS.jobhandle);
-}
-
-MyError bput(char c, PDriverWS& ws)
-{
-    return bput(c, toJobWS(*ws.currentws));
-}
-
-MyError bput_flush(JobWS& jobWS)
-{
-    SharedOutputBuffer& sharedOutput(jobWS.sharedOutput());
-    return sharedOutput.flush(jobWS.jobhandle);
+    return buffer.flush();
 }
 
 MyError bput_flush(PDriverWS& ws)
 {
-    return bput_flush(toJobWS(*ws.currentws));
+    return bput_flush(ws);
 }
 
 /* Subroutine to multiply two single precision signed numbers together and

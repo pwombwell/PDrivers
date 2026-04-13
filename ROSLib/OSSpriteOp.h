@@ -2,6 +2,7 @@
 
 #include "RLib/RLib.h"
 #include "RLibX/OS.h"
+#include "RLibX/Sprite.h"
 #include "RLib/OS/Sprite.h"
 
 namespace ColourTrans { struct Block; }
@@ -115,7 +116,11 @@ MyError readSaveAreaSize(Sprite::AreaValue areaValue, Sprite::Area const* area,
 //
 // Calls SWI OS_SpriteOp (0x2E) with R0 = 0x32
 
-MyError plotMaskScaled(Sprite::AreaValue areaValue, Sprite::Area const* area, Sprite::Id id, int x, int y, OS::Factors const* factors);
+MyError plotMaskScaled(Sprite::AreaValue areaValue,
+                       Sprite::Area const* area,
+                       Sprite::Id id,
+                       int x, int y,
+                       Sprite::ScaleFactor const* factors);
 
 // Puts sprite scaled
 //
@@ -130,7 +135,13 @@ MyError plotMaskScaled(Sprite::AreaValue areaValue, Sprite::Area const* area, Sp
 //
 // Calls SWI OS_SpriteOp (0x2E) with R0 = 0x34
 
-MyError putSpriteScaled(Sprite::AreaValue areaValue, Sprite::Area const* area, Sprite::Id id, int x, int y, OS::GCOLAction action, OS::Factors const* factors, const ColourTrans::Block* colTrans);
+MyError putSpriteScaled(Sprite::AreaValue areaValue,
+                        Sprite::Area const* area,
+                        Sprite::Id id,
+                        int x, int y,
+                        OS::GCOLAction action,
+                        Sprite::ScaleFactor const* factors,
+                        const ColourTrans::Block* colTrans);
 
 // Switches output to sprite
 //

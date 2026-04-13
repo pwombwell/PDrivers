@@ -17,9 +17,11 @@
 #include <string.h>
 #include <swis.h>
 
-MyError vdu_char(CoreWS& ws, uint8_t ch) {
+// Subroutine to pass the character in R0 through to the real VDU drivers
+MyError vdu_char(CoreWS& ws, uint8_t ch)
+{
     AutoPassthrough autoPT(ws.m_interceptor, Passthrough_Wrch);
-    MyError err = XOS_WriteC((uint32_t)ch);
+    MyError err = XOS_WriteC(ch);
     return err;
 }
 
@@ -76,6 +78,20 @@ int32_t XScale(JobWS *job_ws, int32_t value) {
 int32_t YScale(JobWS *job_ws, int32_t value) {
     int32_t scaled = scale_value(value, (int32_t)job_ws->output().currentYScale());
     return Divide(scaled, 180);
+}
+
+static Draw::Unit scale(Draw::Unit v, Base::Fixed<16> scale) {
+    Draw::Unit t(v.mul64(scale).toFixed());
+    t /= 180;
+    return t;
+}
+
+Draw::Unit XScale(Draw::Unit v, JobWS& job) {
+    Draw::Unit scaled = scale(v, job.output().currentXScaleNEW());
+}
+
+Draw::Unit YScale(Draw::Unit v, JobWS& job) {
+    Draw::Unit scaled = scale(v, job.output().currentYScaleNEW());
 }
 
 /* ---- PDumper helpers ---- */

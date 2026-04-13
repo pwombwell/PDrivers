@@ -363,7 +363,7 @@ static OS::Mode outputBufferMode(const JobWS& jobWS)
 
 static uint32_t currentStripRows(const JobWS& jobWS)
 {
-    return jobWS.output().clipHeight() >> bufferpix_l2size;
+    return jobWS.output().clipSize().height.raw() >> bufferpix_l2size;
 }
 
 static void setBufferName(DpBufferSprite& buffer, uint32_t index)
@@ -856,12 +856,13 @@ static MyError createConfiguredBuffers(uint32_t stripGroups,
                                                 CoreWS& ws)
 {
     uint32_t stripRows = stripGroups * dumpDepthRows(jobWS);
-    uint32_t lineLength = jobWS.output().lineLength();
+    uint32_t lineLength = jobWS.output().lineLength(); // pixels
     uint32_t nameIndex = 1;
 
     jobWS.output().lineBuffer(0).reset();
     for (uint32_t i = 1; i < max_passes + 2; ++i)
         jobWS.output().lineBuffer(i).reset();
+
     jobWS.output().rotationBuffer().reset();
     jobWS.output().setDumpPassImageCount(0);
 
@@ -881,8 +882,8 @@ static MyError createConfiguredBuffers(uint32_t stripGroups,
 
     if (hasExtra32bppBuffer(jobWS)) {
         MyError err = createBufferSprite(jobWS,
-                                                  jobWS.output().lineBuffer(configuredPassCount(jobWS) + 1u),
-                                                  nameIndex++, lineLength << 2, stripRows, ws);
+                                         jobWS.output().lineBuffer(configuredPassCount(jobWS) + 1u),
+                                         nameIndex++, lineLength << 2, stripRows, ws);
         if (err != nullptr)
             return err;
     }
@@ -890,8 +891,8 @@ static MyError createConfiguredBuffers(uint32_t stripGroups,
     jobWS.config().setPass(1);
     jobWS.output().lineBuffer(0).copyFrom(jobWS.output().lineBuffer(1));
     jobWS.output().currentBuffer() = &jobWS.output().lineBuffer(0);
-    jobWS.output().setClipSize(lineLength << bufferpix_l2size,
-                               stripRows << bufferpix_l2size);
+    jobWS.output().setClipSize(Size<OS::Unit>(OS::Unit(lineLength << bufferpix_l2size),
+                                              OS::Unit(stripRows << bufferpix_l2size)));
     return nullptr;
 }
 
@@ -1162,9 +1163,8 @@ static int32_t scaledOriginOffset(int32_t coordMp, int32_t scaledFactor)
 
 static void swapClipDimensions(JobWS& jobWS)
 {
-    uint32_t clipWidth = jobWS.output().clipWidth();
-    uint32_t clipHeight = jobWS.output().clipHeight();
-    jobWS.output().setClipSize(clipHeight, clipWidth);
+    const Size<OS::Unit>& clipSize(jobWS.output().clipSize());
+    jobWS.output().setClipSize(Size<OS::Unit>(clipSize.height, clipSize.width));
 }
 
 static MyError finalisePreparedBuffer(JobWS& jobWS,
@@ -1506,18 +1506,26 @@ MyError pagebox_nextbox(uint32_t& copies,
 MyError pagebox_setmaxbox(CoreWS& ws)
 {
     CoreJobWS& jobWS(*ws.currentws);
-    Rect<OS::Unit> clipBox;
-    clipBox.set(OS::Unit(0),
-                OS::Unit(0),
-                jobWS.usersbox.width,
-                jobWS.usersbox.height);
+    Point<OS::Unit> zero(0, 0);
+    Rect<OS::Unit> clipBox(zero, jobWS.usersbox);
+
     return pagebox_setnewbox(clipBox, ws);
 }
 
-static OS::Unit scaleBoxX(JobWS& jobWS, OS::Unit x)
+static OS::Unit toOSUnit(Draw::Unit v) {
+    return OS::Unit(v.raw() >> 8);
+}
+
+static Rect<OS::Unit> scaleBox(const Rect<OS::Unit>& box, JobWS& job)
 {
-    return OS::Unit((XScale(&jobWS, x.raw() << 8) -
-                     (int32_t)jobWS.output().currentXOffset()) >> 8);
+    const Offset<Draw::Unit>& currentOffset(job.output().currentOffset());
+
+    Rect<Draw::Unit> t(XScale(Draw::fromOSUnit(box.x0), job) - currentOffset.dx,
+                       YScale(Draw::fromOSUnit(box.y0), job) - currentOffset.dy,
+                       XScale(Draw::fromOSUnit(box.x1), job) - currentOffset.dx,
+                       YScale(Draw::fromOSUnit(box.y1), job) - currentOffset.dy);
+    
+    Rect<OS::Unit> out(toOSUnit(t.x0), toOSUnit(t.y0), toOSUnit(t.x1), toOSUnit(t.y1));
 }
 
 static OS::Unit scaleBoxY(JobWS& jobWS, OS::Unit y)
@@ -1526,9 +1534,12 @@ static OS::Unit scaleBoxY(JobWS& jobWS, OS::Unit y)
                      (int32_t)jobWS.output().currentYOffset()) >> 8);
 }
 
-static OS::Unit alignBoxEdge(OS::Unit value)
+static void alignBoxEdges(Rect<OS::Unit>& rect)
 {
-    return OS::Unit(value.raw() & ~((int32_t)bufferpix_mask));
+    rect.x0 = OS::Unit(rect.x0.raw() & ~((int32_t)bufferpix_mask));
+    rect.y0 = OS::Unit(rect.y0.raw() & ~((int32_t)bufferpix_mask));
+    rect.x1 = OS::Unit(rect.x1.raw() & ~((int32_t)bufferpix_mask));
+    rect.y1 = OS::Unit(rect.y1.raw() & ~((int32_t)bufferpix_mask));
 }
 
 static void orderBox(Rect<OS::Unit>& box)
@@ -1549,54 +1560,41 @@ MyError pagebox_setnewbox(const Rect<OS::Unit>& box, CoreWS& ws)
 {
     JobWS& jobWS(toJobWS(*ws.currentws));
 
-    Rect<OS::Unit> scaledBox;
-    scaledBox.set(scaleBoxX(jobWS, box.x0),
-                  scaleBoxY(jobWS, box.y0),
-                  scaleBoxX(jobWS, box.x1),
-                  scaleBoxY(jobWS, box.y1));
+    Rect<OS::Unit> scaledBox(scaleBox(box, jobWS));
 
-    scaledBox.x0 = alignBoxEdge(scaledBox.x0);
-    scaledBox.y0 = alignBoxEdge(scaledBox.y0);
-    scaledBox.x1 = alignBoxEdge(scaledBox.x1);
-    scaledBox.y1 = alignBoxEdge(scaledBox.y1);
+    alignBoxEdges(scaledBox);
     orderBox(scaledBox);
 
-    Rect<OS::Unit> bounds;
-    bounds.set(OS::Unit(0),
-               OS::Unit(0),
-               OS::Unit((int32_t)jobWS.output().clipWidth()),
-               OS::Unit((int32_t)jobWS.output().clipHeight()));
+    Point<OS::Unit> zero(0,0);
+    Rect<OS::Unit> bounds(zero, jobWS.output().clipSize());
 
     if (scaledBox.x1 < bounds.x0 || scaledBox.y1 < bounds.y0 ||
         scaledBox.x0 > bounds.x1 || scaledBox.y0 > bounds.y1) {
-        ws.currentws->disabled = Disabled(ws.currentws->disabled | Disabled_NullClip);
+        ws.currentws->disabled |= Disabled_NullClip;
         return nullptr;
     }
 
-    ws.currentws->disabled = Disabled(ws.currentws->disabled & ~Disabled_NullClip);
+    ws.currentws->disabled &= ~Disabled_NullClip;
     scaledBox.clipWith(bounds);
 
     scaledBox.x1 -= OS::Unit(1);
     scaledBox.y1 -= OS::Unit(1);
 
-    MyError err = vdu_char(ws, 24);
-    if (err != nullptr)
+    MyError err;
+    if ((err = vdu_char(ws, 24)) != nullptr)
         return err;
-    err = vdu_pair(ws, (uint32_t)scaledBox.x0.raw());
-    if (err != nullptr)
+    if ((err = vdu_pair(ws, (uint32_t)scaledBox.x0.raw())) != nullptr)
         return err;
-    err = vdu_pair(ws, (uint32_t)scaledBox.y0.raw());
-    if (err != nullptr)
+    if ((err = vdu_pair(ws, (uint32_t)scaledBox.y0.raw())) != nullptr)
         return err;
-    err = vdu_pair(ws, (uint32_t)scaledBox.x1.raw());
-    if (err != nullptr)
+    if ((err = vdu_pair(ws, (uint32_t)scaledBox.x1.raw())) != nullptr)
         return err;
     return vdu_pair(ws, (uint32_t)scaledBox.y1.raw());
 }
 
 MyError pagebox_cleartobg(CoreWS& ws)
 {
-    if ((ws.currentws->disabled & Disabled_NullClip) != 0u)
+    if ((ws.currentws->disabled & Disabled_NullClip) != 0)
         return nullptr;
 
     MyError err = setBackgroundColour((uint32_t)ws.currentws->usersbg, ws);

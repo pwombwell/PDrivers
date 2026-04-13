@@ -98,9 +98,7 @@ MyError output_rgbvalue(uint32_t bbGGRR00, PDriverWS& ws);
 MyError output_variable(const char *name, PDriverWS& ws);
 
 /* Buffered byte output. */
-MyError bput(char ch, JobWS& jobWS);
-MyError bput_flush(JobWS& jobWS);
-MyError bput(char ch, PDriverWS& ws);
+MyError bput(char c, PDriverWS& ws);
 MyError bput_flush(PDriverWS& ws);
 
 /* ---- PDF writer helpers ---- */

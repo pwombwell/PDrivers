@@ -73,9 +73,6 @@ public:
     uint8_t globalaccents;
     uint8_t globallevel2;
 
-    /* bput and ASCII85 line buffers are shared between jobs. */
-    SharedOutputBuffer m_sharedOutput;
-
 #if Medusa
     Sprite::Header* spritemskaddress;
 #endif

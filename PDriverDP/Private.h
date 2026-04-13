@@ -39,6 +39,10 @@ int32_t XScale(JobWS *job_ws, int32_t value);
 int32_t YScale(JobWS *job_ws, int32_t value);
 int32_t Divide(int32_t value, int32_t divisor);
 
+Draw::Unit XScale(Draw::Unit v, JobWS& job);
+Draw::Unit YScale(Draw::Unit v, JobWS& job);
+
+
 /* Colour / sprite helpers shared across DP files. */
 MyError setBackgroundColour(uint32_t bbGGRR00, CoreWS& ws);
 

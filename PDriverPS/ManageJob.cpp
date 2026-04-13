@@ -3,6 +3,7 @@
 
 #include "GlobalWS.h"
 #include "JobWS.h"
+#include "Output.h"
 #include "PDriverPS.h"
 #include "PageBox.h"
 #include "Private.h"
@@ -124,22 +125,19 @@ static MyError managejob_outputfontcomment(FontSupplied supplied,
     return output_character('\n', psWS);
 }
 
-MyError managejob_allocate(const CoreWS& ws,
-                                    CoreJobWS*& jobWS)
+MyError managejob_allocate(const CoreWS& ws, CoreJobWS*& jobWS)
 {
     PDriverWS& psWS = (PDriverWS&)ws;
     bool colour = !!(ws.globalInfo.features & PDriverInfo::Colour_Colour);
 
-    JobWS* ps_job_ws = colour
-        ? (JobWS*)new ColourJobWS(psWS.m_sharedOutput)
-        : new JobWS(psWS.m_sharedOutput);
-    if (ps_job_ws == nullptr)
+    JobWS* job = colour ? (JobWS*)new ColourJobWS() : new JobWS();
+    if (!job)
         return managejob_heapFail(ws);
 
-    jobWS = ps_job_ws;
+    jobWS = job;
 
     if (colour)
-        managejob_allocate_inittable(ps_job_ws->getPixelValuesTable());
+        managejob_allocate_inittable(job->getPixelValuesTable());
 
     return nullptr;
 }
@@ -178,21 +176,14 @@ MyError managejob_init(const char *title,
                                        psWS.globalaccents != 0,
                                        psWS.globallevel2 != 0);
 
-    /* Current colour is unknown. */
-    ps_job_ws->currentcolptr = (uint32_t)(uintptr_t)&ps_job_ws->currentcols[0];
-    ps_job_ws->currentcols[0] = 0xFFFFFFFFu;
-
-#if PSTextSpeedUps
-    /* Current font is unknown. */
-    ps_job_ws->currentfontptr = &ps_job_ws->currentfonts[0];
-    ps_job_ws->currentfonts[0] = 0xFFFFFFFFu;
-#endif
-
-    /* Initialise bput and ASCII85 workspaces. */
-    ps_job_ws->sharedOutput().reset();
+    // Initialise bput and ASCII85 workspaces. ARM just reset its column
+    // counter to zero, but we'll flush as it's global not per-job (which
+    // seems wrong).
+    OutputBuffer output(ws);
+    output.reset();
 
     /* Output print job header comments. */
-    if ((err = (output_immstring)("%!PS-Adobe-2.0", psWS)) != nullptr)
+    if ((err = output_immstring("%!PS-Adobe-2.0", psWS)) != nullptr)
         return err;
     if (coreJobWS.illustrationjob != 0) {
         if ((err = output_immstring(" EPSF-1.2", psWS)) != nullptr)
@@ -273,9 +264,9 @@ MyError managejob_finalise(CoreJobWS *job_ws,
     if (job_ws == nullptr) {
         return nullptr;
     }
-    JobWS *ps_job_ws = (JobWS *)job_ws;
+    JobWS& job = *(JobWS*)job_ws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
-    PsDocument& document(ps_job_ws->document());
+    PsDocument& document(job.document());
     MyError err;
 
 #if PSDebugManageJ
@@ -285,18 +276,20 @@ MyError managejob_finalise(CoreJobWS *job_ws,
     }
 #endif
 
+    Output output(job);
+
     /* Start the trailer section. */
-    if ((err = (output_immstring)("%%Trailer", psWS)) != nullptr)
+    if ((err = output.immstring("%%Trailer")) != nullptr)
         return err;
-    if ((err = (output_character)('\n', psWS)) != nullptr)
+    if ((err = output.character('\n')) != nullptr)
         return err;
 
     /* Give the number of pages produced. */
-    if ((err = (output_immstring)("%%Pages: ", psWS)) != nullptr)
+    if ((err = output.immstring("%%Pages: ")) != nullptr)
         return err;
     if ((err = (output_number)((int32_t)job_ws->numberofpages, psWS)) != nullptr)
         return err;
-    if ((err = (output_character)('\n', psWS)) != nullptr)
+    if ((err = output.character('\n')) != nullptr)
         return err;
 
     /* Give the resulting bounding box (or null if nothing printed). */
@@ -306,7 +299,7 @@ MyError managejob_finalise(CoreJobWS *job_ws,
     int32_t top;
     document.boundingBoxOrEmpty(left, bottom, right, top);
 
-    if ((err = output_immstring("%%BoundingBox: ", psWS)) != nullptr)
+    if ((err = output.immstring("%%BoundingBox: ")) != nullptr)
         return err;
     if ((err = output_coordpair(left, bottom, psWS)) != nullptr)
         return err;
@@ -314,7 +307,7 @@ MyError managejob_finalise(CoreJobWS *job_ws,
         return err;
     if ((err = output_number(top, psWS)) != nullptr)
         return err;
-    if ((err = output_character('\n', psWS)) != nullptr)
+    if ((err = output.character('\n')) != nullptr)
         return err;
 
     /* Output the DocumentFonts stuff (if not verbose). */
@@ -332,7 +325,7 @@ MyError managejob_finalise(CoreJobWS *job_ws,
 
     /* And terminate with a CTRL-D if required. */
     if (document.useCtrlD()) {
-        err = (output_character)(4, psWS);
+        err = output.character(4);
         if (err) {
             return err;
         }
@@ -344,22 +337,19 @@ MyError managejob_finalise(CoreJobWS *job_ws,
         return err;
 
     /* Make sure output is flushed. */
-    err = bput_flush(*ps_job_ws);
-    return err;
+    return output.flush();
 }
 
-MyError managejob_suspend(CoreJobWS *job_ws,
-                                  CoreWS& ws)
+MyError managejob_suspend(CoreJobWS *job_ws, CoreWS& ws)
 {
-    (void)ws;
-    return bput_flush(toJobWS(*job_ws));
+    // Must not produce printer output, yet this clearly can...
+    // If only the output buffer were per-job.
+    PDriverWS& psWS = *(PDriverWS *)&ws;
+    return bput_flush(psWS);
 }
 
-MyError managejob_resume(CoreJobWS *job_ws,
-                         CoreWS& ws)
+MyError managejob_resume(CoreJobWS *job_ws, CoreWS& ws)
 {
-    (void)job_ws;
-    (void)ws;
     return nullptr;
 }
 

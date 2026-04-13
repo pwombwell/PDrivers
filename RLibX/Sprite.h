@@ -1,3 +1,6 @@
+#ifndef RLIBX_SPRITE_H
+#define RLIBX_SPRITE_H
+
 #pragma once
 
 #include "RLib/RLib.h"
@@ -585,7 +588,7 @@ MyError readSaveAreaSize(const Sprite::Selector& selector, int& saveAreaBytes);
 // Calls SWI OS_SpriteOp (0x2E) with R0 = 0x32
 
 MyError plotMaskScaled(const Sprite::Selector& selector,
-                       int x, int y, OS::Factors const& factors);
+                       int x, int y, Sprite::ScaleFactor const& factors);
 
 MyError plotMaskScaled(const Sprite::Selector& selector, int x, int y);
 
@@ -602,7 +605,10 @@ MyError plotMaskScaled(const Sprite::Selector& selector, int x, int y);
 //
 // Calls SWI OS_SpriteOp (0x2E) with R0 = 0x34
 
-MyError putScaled(const Sprite::Selector& selector, int x, int y, OS::GCOLAction action, OS::Factors const* factors, const ColourTrans::Block* colTrans);
+MyError putScaled(const Sprite::Selector& selector, int x, int y,
+                  OS::GCOLAction action,
+                  Sprite::ScaleFactor const* factors,
+                  const ColourTrans::Block* colTrans);
 
 // Switches output to sprite
 //
@@ -651,3 +657,5 @@ MyError switchOutputToMask(const Sprite::Selector& selector,
 MyError removeLeftHandWastage(const Sprite::Selector& selector);
 
 } } // namespace riscos::Sprite
+
+#endif

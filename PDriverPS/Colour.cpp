@@ -73,29 +73,24 @@ MyError colour_ensure(CoreWS& ws)
 
 #if PSCoordSpeedUps
     uint32_t rgb = jobWS.realcolour;
-    uint32_t *colptr = (uint32_t *)(uintptr_t)jobWS.currentcolptr;
-    if (colptr == nullptr) {
-        return nullptr;
-    }
+    Context& ctx = jobWS.m_context.current();
 
     if ((core_job_ws->info.features & PDriverInfo::Colour_Colour) == 0u) {
         uint8_t grey = ColourUtils_rgbtogrey(rgb);
-        if (*colptr == (uint32_t)grey) {
+        if (ctx.colour == (uint32_t)grey) {
             return nullptr;
         }
-        *colptr = (uint32_t)grey;
+        ctx.colour = (uint32_t)grey;
         return emit_grey(grey, psWS);
     }
 
     rgb &= ~0xFFu;
-    if (*colptr == rgb) {
+    if (ctx.colour == rgb) {
         return nullptr;
     }
-    *colptr = rgb;
+    ctx.colour = rgb;
     return emit_rgb(rgb, psWS);
 #else
-    (void)jobWS;
-    (void)psWS;
     return nullptr;
 #endif
 }

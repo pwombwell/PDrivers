@@ -103,17 +103,7 @@ static void invalidate_fontstack(FontHandle font,
                                  PDriverWS& psWS)
 {
 #if PSTextSpeedUps
-    uint32_t *base = jobWS.currentfonts;
-    uint32_t *end = jobWS.currentfontptr;
-    if (end < base) {
-        return;
-    }
-
-    for (uint32_t *ptr = base; ptr <= end; ++ptr) {
-        if (*ptr == font) {
-            *ptr = 0xFFFFFFFFu;
-        }
-    }
+    jobWS.m_context.invalidate(font);
 #else
     FontHandle *current = (FontHandle *)&psWS.globaltempws.fontPlotting.currentPSfont;
     if (*current == font) {
@@ -432,19 +422,19 @@ MyError font_paintchunk(const uint8_t *chunk,
     }
 
     FontHandle font_handle = fontPaint.m_font;
-    int font_changed = 0;
+    bool font_changed = false;
 
 #if PSTextSpeedUps
-    FontHandle *fontptr = jobWS.currentfontptr;
-    if (fontptr != nullptr && *fontptr != font_handle) {
-        *fontptr = font_handle;
-        font_changed = 1;
+    Context& ctx(jobWS.m_context.current());
+    if (ctx.font != font_handle) {
+        ctx.font = font_handle;
+        font_changed = true;
     }
 #else
     uint32_t *current = &psWS.globaltempws.fontPlotting.currentPSfont;
     if (*current != font_handle) {
         *current = font_handle;
-        font_changed = 1;
+        font_changed = true;
     }
 #endif
 

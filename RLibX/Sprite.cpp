@@ -260,8 +260,8 @@ MyError readSaveAreaSize(const Selector& selector, int& saveAreaBytes)
                                          selector.id(), saveAreaBytes);
 }
 
-MyError plotMaskScaled(const Selector& selector,
-                               int x, int y, OS::Factors const& factors)
+MyError plotMaskScaled(const Selector& selector, int x, int y,
+                       Sprite::ScaleFactor const& factors)
 {
     return OSSpriteOp::plotMaskScaled(selector.areaValue(), selector.area(), selector.id(),
                            x, y, &factors);

@@ -523,10 +523,10 @@ MyError output_variable(const char *name, PDriverWS& ws)
 }
 
 /* buffered byte output */
-MyError bput(char ch, JobWS& jobWS)
+MyError bput(char c, PDriverWS& ws)
 {
     PDF::Document& pdf(jobWS.m_pdfDocument);
-    SharedOutputBuffer& buffer(jobWS.sharedOutput());
+    OutputBuffer& buffer(ws);
 
     pdf.noteOutputByte();
 
@@ -545,20 +545,10 @@ MyError bput(char ch, JobWS& jobWS)
     return buffer.flush(jobWS.jobhandle);
 }
 
-MyError bput(char ch, PDriverWS& ws)
-{
-    return bput(ch, toJobWS(*ws.currentws));
-}
-
-MyError bput_flush(JobWS& jobWS)
-{
-    SharedOutputBuffer& sharedOutput(jobWS.sharedOutput());
-    return sharedOutput.flush(jobWS.jobhandle);
-}
-
 MyError bput_flush(PDriverWS& ws)
 {
-    return bput_flush(toJobWS(*ws.currentws));
+    OutputBuffer& output(ws.currenthandle);
+    return output.flush();
 }
 
 static MyError pdf_begin_obj(JobWS& jobWS,

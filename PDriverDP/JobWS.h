@@ -175,8 +175,7 @@ public:
 
     Offset<Draw::Unit> currentOffset() const { return m_currentOffset; }
 
-    uint32_t clipWidth() const { return m_clipWidth; }
-    uint32_t clipHeight() const { return m_clipHeight; }
+    Size<OS::Unit> clipSize() const { return m_clipSize; }
 
     uint8_t rotationId() const { return m_rotationId; }
     uint32_t totalHeight() const { return m_totalHeight; }
@@ -191,10 +190,8 @@ public:
     const Rect<OS::Millipoint>& printArea() const { return m_printArea; }
 
     void setRotationId(uint8_t value) { m_rotationId = value; }
-    void setClipSize(uint32_t width, uint32_t height)
-    {
-        m_clipWidth = width;
-        m_clipHeight = height;
+    void setClipSize(Size<OS::Unit> size) {
+        m_clipSize = size;
     }
     void setCurrentScale(int32_t xScale, int32_t yScale)
     {
@@ -220,7 +217,7 @@ private:
     uint32_t                m_sprBlockSize;
 
     Rect<OS::Millipoint>    m_printArea;
-    uint32_t                m_lineLength;
+    uint32_t                m_lineLength; // pixels
 
     uint8_t                 m_halftoneX;
     uint8_t                 m_halftoneY;
@@ -236,8 +233,7 @@ private:
     uint8_t*                m_dumpPassImages[max_passes + 1];
     uint32_t                m_dumpPassImageCount;
 
-    uint32_t                m_clipWidth;
-    uint32_t                m_clipHeight;
+    Size<OS::Unit>          m_clipSize;
 
     Sprite::VDUContext      m_savedVduState;
     Sprite::VDUSaveArea*    m_vduSaveArea;
