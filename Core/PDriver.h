@@ -12,12 +12,16 @@
 #include "RLib/RLib.h"
 #include "RLib/Geometry/Point.h"
 #include "RLibX/OS.h"
+#include "RLibX/Utils/EnumBitmaskOps.h"
 
-// Norcroft bug: Can't do "using riscos::Geometry::Point;"
+// Norcroft can't do "using riscos::Geometry::Point;" yet.
 using namespace riscos::Geometry;
 
 // Represents the PDriver_SetInfo registers.
 struct PDriverInfo {
+    PDriverInfo() : printerName(nullptr), printer(nullptr) {}
+    PDriverInfo(const PDriverInfo& rhs);
+    
     enum Features {
         Colour_Greys             = 0, // arbitrary grey levels
         Colour_Colour            = 1, // arbitrary colours
@@ -53,7 +57,7 @@ struct PDriverInfo {
     Features    features;
 
     // Printer name.
-    const char* printerName;
+    char*       printerName;
 
     // Halfone resolution (repeats/inch). If no halftoning is to be done,
     // these should equal pixelRes above.
@@ -61,24 +65,14 @@ struct PDriverInfo {
     uint32_t    htoneResY;
 
     // Pointer to printer block.
-    void*       printer;
+    char*       printer;
 };
+DEFINE_ENUM_BITWISE_OPERATORS(PDriverInfo::Features);
 
 // Represents the PDriver_PageSize registers.
 struct PDriverPageSize {
     Size<OS::Millipoint> size;
     Rect<OS::Millipoint> rect;
-};
-
-// Usually relative to the bottom left of the current rectangle.
-// 180dpi. 
-struct OSUnitCoords {
-    uint32_t x, y;
-};
-
-struct Scaling {
-    int32_t magX, magY;
-    int32_t divX, divY;
 };
 
 #endif

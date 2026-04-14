@@ -22,6 +22,8 @@ class ColourTransBlock32K;
 class PDriverWS : public CoreWS
 {
 public:
+    static PDriverWS& instance() { return s_instance; }
+
     char expansionbuffer[256];
 
     /* Temporary workspace (overlaid for sprites, JPEGs, fonts, VDU 5). */
@@ -99,6 +101,9 @@ public:
     // the word containing the left, bottom, right and top bounds in most to
     // least significant order.
     uint32_t colourbounds[0x101];
+
+private:
+    static PDriverWS s_instance;
 };
 
 #endif

@@ -3,8 +3,9 @@
 
 class CoreWS;
 class CoreJobWS;
-class DpBufferSprite;
 class JobWS;
+
+namespace DP { class BufferSprite; }
 
 /* Private helper routines for the bitmap (DP) printer driver. */
 
@@ -63,7 +64,7 @@ MyError restore_output_state(JobWS *job_ws,
 
 // Combine Sprite::Id with Sprite::Header.
 // Retained .s name for clarity, despite different purpose.
-Sprite::Selector myspriteop(JobWS* job_ws, DpBufferSprite& buffer);
+Sprite::Selector myspriteop(JobWS* job_ws, DP::BufferSprite& buffer);
 
 /* Geometry helpers used by sprite transformation. */
 void transform_point(const int32_t *matrix, int32_t x, int32_t y,
@@ -90,16 +91,16 @@ uint32_t BigSquareRoot(uint32_t hi, uint32_t lo);
 MyError flip_buffer(JobWS* jobWS,
                              CoreWS& ws);
 MyError copysprite_withrotate(JobWS* jobWS,
-                                       const DpBufferSprite& source,
-                                       const DpBufferSprite& destination,
+                                       const DP::BufferSprite& source,
+                                       const DP::BufferSprite& destination,
                                        CoreWS& ws);
 MyError do_copysprite_withrotate(JobWS* jobWS,
-                                          const DpBufferSprite& source,
-                                          const DpBufferSprite& destination,
+                                          const DP::BufferSprite& source,
+                                          const DP::BufferSprite& destination,
                                           CoreWS& ws);
 bool copysprite_withrotate_uses_fast_path(JobWS* jobWS,
-                                          const DpBufferSprite& source,
-                                          const DpBufferSprite& destination,
+                                          const DP::BufferSprite& source,
+                                          const DP::BufferSprite& destination,
                                           CoreWS& ws);
 
 /* External constants (from system headers / assembler). */

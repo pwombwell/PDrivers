@@ -103,7 +103,7 @@ static void pagebox_mergepointintopagebbox(int32_t x,
 
 static MyError pagebox_generateprologue_newstyle(CoreWS& ws)
 {
-    JobWS& job = *(JobWS*)ws.currentws;
+    JobWS& job = *(JobWS*)ws.currentJob();
     PDriverWS& psWS = *(PDriverWS *)&ws;
     PsDocument& document(job.document());
     PsFontCatalog& fonts(document.fonts());
@@ -171,13 +171,13 @@ MyError pagebox_setup(int32_t copies,
                               const char *page_number,
                               CoreWS& ws)
 {
-    JobWS& job = *(JobWS*)ws.currentws;
+    JobWS& job = *(JobWS*)ws.currentJob();
     PDriverWS& psWS = *(PDriverWS *)&ws;
     PsDocument& document(job.document());
     (void)copies;
     (void)page_sequence;
 
-    ws.counting_pass = 0u;
+    ws.m_countingPass = false;
 
 #if PSDebugPageBox
     MyError err = output_immstring("% pagebox_setup\n", psWS);
@@ -283,8 +283,8 @@ MyError pagebox_nextbox(uint32_t& copies,
                         CoreWS& ws)
 {
     MyError err;
-    CoreJobWS *core_job_ws = ws.currentws;
-    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    CoreJobWS *core_job_ws = ws.currentJob();
+    JobWS *ps_job_ws = (JobWS *)ws.currentJob();
     PDriverWS& psWS = *(PDriverWS *)&ws;
     PsDocument& document(ps_job_ws->document());
 #if PSDebugPageBox
@@ -376,7 +376,7 @@ MyError pagebox_nextbox(uint32_t& copies,
 
 MyError pagebox_setmaxbox(CoreWS& ws)
 {
-    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    JobWS *ps_job_ws = (JobWS *)ws.currentJob();
     PDriverWS& psWS = *(PDriverWS *)&ws;
     PsDocument& document(ps_job_ws->document());
 #if PSDebugPageBox
@@ -406,7 +406,7 @@ MyError pagebox_setmaxbox(CoreWS& ws)
 
 MyError pagebox_cleartobg(CoreWS& ws)
 {
-    CoreJobWS *core_job_ws = ws.currentws;
+    CoreJobWS *core_job_ws = ws.currentJob();
     PDriverWS& psWS = *(PDriverWS *)&ws;
 #if PSDebugPageBox
     MyError err = output_immstring("% pagebox_cleartobg\n", psWS);
@@ -431,7 +431,7 @@ MyError pagebox_cleartobg(CoreWS& ws)
 
 MyError pagebox_setnewbox(const Geometry::Rect<OS::Unit>& box, CoreWS& ws)
 {
-    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    JobWS *ps_job_ws = (JobWS *)ws.currentJob();
     PDriverWS& psWS = *(PDriverWS *)&ws;
     PsDocument& document(ps_job_ws->document());
 #if PSDebugPageBox
@@ -457,8 +457,8 @@ MyError pagebox_setnewbox(const Geometry::Rect<OS::Unit>& box, CoreWS& ws)
 
 MyError pagebox_generateprologue(CoreWS& ws)
 {
-    CoreJobWS *core_job_ws = ws.currentws;
-    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    CoreJobWS *core_job_ws = ws.currentJob();
+    JobWS *ps_job_ws = (JobWS *)ws.currentJob();
     PDriverWS& psWS = *(PDriverWS *)&ws;
     PsDocument& document(ps_job_ws->document());
     PsFontCatalog& fonts(document.fonts());

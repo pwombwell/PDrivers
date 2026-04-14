@@ -126,7 +126,7 @@ static bool jpegNeedsColourTrans(const JobWS& jobWS)
 
 MyError jpeg_ctrans_handle(ColourTrans::Block& outTableDescriptor, CoreWS& ws)
 {
-    JobWS& jobWS(toJobWS(*ws.currentws));
+    JobWS& jobWS(toJobWS(*ws.currentJob()));
     StripType type = StripType_Monochrome;
 
     if (jobWS.config().stripType() <= StripType_Greyscale)
@@ -179,19 +179,19 @@ MyError jpeg_plotscaled(const uint8_t* jpeg,
                         CoreWS& ws)
 {
     MyError err;
-    JobWS& jobWS(toJobWS(*ws.currentws));
+    JobWS& jobWS(toJobWS(*ws.currentJob()));
 
     JPEG::Info info;
     if ((err = info.parse(jpeg, length)) != nullptr)
         return err;
 
-    if (ws.counting_pass != 0u) {
+    if (ws.m_countingPass) {
         if (info.workspace() > ws.jpeg_maxmemory)
             ws.jpeg_maxmemory = info.workspace();
         return nullptr;
     }
 
-    if ((ws.currentws->disabled & Disabled_NullClip) != 0u)
+    if ((ws.currentJob()->disabled & Disabled_NullClip) != 0u)
         return nullptr;
 
     ws.jpeg_ctransflag = jpegNeedsColourTrans(jobWS);
@@ -223,13 +223,13 @@ MyError jpeg_plotscaled(const uint8_t* jpeg,
 
 static bool skip(const JPEG::Info& info, CoreWS& ws)
 {
-    if (ws.counting_pass) {
+    if (ws.m_countingPass) {
         if (info.workspace() > ws.jpeg_maxmemory)
             ws.jpeg_maxmemory = info.workspace();
         return true;
     }
 
-    if (!!(ws.currentws->disabled & Disabled_NullClip))
+    if (!!(ws.currentJob()->disabled & Disabled_NullClip))
         return true;
 
     return false;
@@ -238,7 +238,7 @@ static bool skip(const JPEG::Info& info, CoreWS& ws)
 static MyError commonPrologue(CoreWS& ws)
 {
     MyError err;
-    JobWS& job = (JobWS&)*ws.currentws;
+    JobWS& job = (JobWS&)*ws.currentJob();
 
     ws.jpeg_ctransflag = jpegNeedsColourTrans(job);
     if ((err = XJPEG_PDriverIntercept(ws.jpeg_ctransflag ? 2u : 0u)) != nullptr)
@@ -252,7 +252,7 @@ MyError jpeg_plottransformed(const uint8_t* jpeg, uint32_t length,
                              const Draw::Matrix& matrix, CoreWS& ws)
 {
     MyError err;
-    JobWS& job(toJobWS(*ws.currentws));
+    JobWS& job(toJobWS(*ws.currentJob()));
 
     JPEG::Info info;
     if ((err = info.parse(jpeg, length)) != nullptr)
@@ -293,7 +293,7 @@ MyError jpeg_plottransformed(const uint8_t* jpeg, uint32_t length,
                              CoreWS& ws)
 {
     MyError err;
-    JobWS& job(toJobWS(*ws.currentws));
+    JobWS& job(toJobWS(*ws.currentJob()));
 
     JPEG::Info info;
     if ((err = info.parse(jpeg, length)) != nullptr)

@@ -72,8 +72,8 @@ static MyError vdu5_emptybuffer(uint32_t count, CoreWS& ws)
 
     MyError err;
 
-    CoreJobWS *core_job_ws = ws.currentws;
-    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    CoreJobWS *core_job_ws = ws.currentJob();
+    JobWS *ps_job_ws = (JobWS *)ws.currentJob();
     PDriverWS& psWS = (PDriverWS&)ws;
 
     const Size<OS::Unit>& size(core_job_ws->vdu5().charSize());
@@ -122,8 +122,8 @@ static MyError vdu5_emptybuffer(uint32_t count, CoreWS& ws)
 
 MyError vdu5_char(uint8_t ch, Point<OS::Unit> p, CoreWS& ws)
 {
-    CoreJobWS *core_job_ws = ws.currentws;
-    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    CoreJobWS *core_job_ws = ws.currentJob();
+    JobWS *ps_job_ws = (JobWS *)ws.currentJob();
     uint32_t pos = core_job_ws->wrch().textBufferPos();
     if (pos == 0)
         ps_job_ws->startofvdu5str = p;
@@ -141,8 +141,8 @@ MyError vdu5_char(uint8_t ch, Point<OS::Unit> p, CoreWS& ws)
 
 MyError vdu5_delete(Point<OS::Unit> p, CoreWS& ws)
 {
-    CoreJobWS *core_job_ws = ws.currentws;
-    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    CoreJobWS *core_job_ws = ws.currentJob();
+    JobWS *ps_job_ws = (JobWS *)ws.currentJob();
     PDriverWS& psWS = (PDriverWS&)ws;
     MyError err = nullptr;
 #if PSCoordSpeedUps
@@ -173,7 +173,7 @@ MyError vdu5_delete(Point<OS::Unit> p, CoreWS& ws)
 
 MyError vdu5_flush(CoreWS& ws)
 {
-    CoreJobWS *core_job_ws = ws.currentws;
+    CoreJobWS *core_job_ws = ws.currentJob();
     uint8_t count = core_job_ws->wrch().textBufferPos();
     if (count == 0) {
         return nullptr;
@@ -182,7 +182,7 @@ MyError vdu5_flush(CoreWS& ws)
 }
 
 void vdu5_changed(CoreWS& ws, uint32_t code) {
-    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    JobWS *ps_job_ws = (JobWS *)ws.currentJob();
     if ((code & ~0xFFu) != 0) {
         memset(ps_job_ws->vducharsdefined, 0, sizeof(ps_job_ws->vducharsdefined));
         return;

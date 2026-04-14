@@ -20,10 +20,12 @@
 class PDriverWS;
 class PDumper;
 
-class DpBufferSprite
+namespace DP {
+
+class BufferSprite
 {
 public:
-    DpBufferSprite() {
+    BufferSprite() {
         reset();
     }
 
@@ -38,7 +40,7 @@ public:
     const char* name() const { return m_name; }
     char* nameBuffer() { return m_name; }
 
-    void copyFrom(const DpBufferSprite& other) {
+    void copyFrom(const DP::BufferSprite& other) {
         memcpy(m_name, other.m_name, sizeof(m_name));
     }
 
@@ -54,20 +56,20 @@ private:
 };
 
 enum {
-    DpJobStringBytes = 244,
-    DpJobFontCoordBlockBytes = (4 * 4) + (4 * 4),
-    DpJobPathWords = (3 * 3 + 5 * 7 + 1 * 1),
+    JobStringBytes = 244,
+    JobFontCoordBlockBytes = (4 * 4) + (4 * 4),
+    JobPathWords = (3 * 3 + 5 * 7 + 1 * 1),
     DashEntries = 64 + 2,
-    DpJobSpriteScaleWords = 8,
-    DpJobSlavedFontBytes = 256,
-    DpJobPrevFontScaleBytes = 8,
-    DpJobFontTranslationBytes = 8
+    JobSpriteScaleWords = 8,
+    JobSlavedFontBytes = 256,
+    JobPrevFontScaleBytes = 8,
+    JobFontTranslationBytes = 8
 };
 
-class DpJobConfig
+class JobConfig
 {
 public:
-    DpJobConfig() : m_pdumperWord(0) { }
+    JobConfig() : m_pdumperWord(0) { }
 
     void copyFrom(const PDriverWS& ws);
 
@@ -99,7 +101,7 @@ private:
 
     uint32_t m_pdumperWord;
 
-    uint8_t  m_strings[DpJobStringBytes];
+    uint8_t  m_strings[DP::JobStringBytes];
     uint32_t m_configureWord;
     PDumper* m_pdumperPointer;
     uint32_t m_pdumperNumber;
@@ -107,10 +109,10 @@ private:
     uint32_t m_leftMargin;
 };
 
-class DpOutputState
+class OutputState
 {
 public:
-    DpOutputState()
+    OutputState()
         : m_sAreaChange(0)
         , m_spriteArea((Sprite::Area*)-1)
         , m_currentBuffer(nullptr)
@@ -150,11 +152,11 @@ public:
     bool hasSpriteAreaSelection() const { return (intptr_t)m_spriteArea != -1; }
     bool ownsSpriteAreaAllocation() const { return (intptr_t)m_spriteArea > 0; }
 
-    DpBufferSprite& lineBuffer(uint32_t index) { return m_lineBuffer[index]; }
-    const DpBufferSprite& lineBuffer(uint32_t index) const { return m_lineBuffer[index]; }
-    DpBufferSprite*& currentBuffer() { return m_currentBuffer; }
-    DpBufferSprite& rotationBuffer() { return m_rotationBuffer; }
-    const DpBufferSprite& rotationBuffer() const { return m_rotationBuffer; }
+    DP::BufferSprite& lineBuffer(uint32_t index) { return m_lineBuffer[index]; }
+    const DP::BufferSprite& lineBuffer(uint32_t index) const { return m_lineBuffer[index]; }
+    DP::BufferSprite*& currentBuffer() { return m_currentBuffer; }
+    DP::BufferSprite& rotationBuffer() { return m_rotationBuffer; }
+    const DP::BufferSprite& rotationBuffer() const { return m_rotationBuffer; }
     uint8_t** dumpPassImages() { return m_dumpPassImages; }
     uint32_t dumpPassImageCount() const { return m_dumpPassImageCount; }
     void setDumpPassImageCount(uint32_t value) { m_dumpPassImageCount = value; }
@@ -227,9 +229,9 @@ private:
     uint32_t                m_sAreaChange;
     Sprite::Area*           m_spriteArea;
 
-    DpBufferSprite          m_lineBuffer[max_passes + 2];
-    DpBufferSprite*         m_currentBuffer;
-    DpBufferSprite          m_rotationBuffer;
+    DP::BufferSprite        m_lineBuffer[max_passes + 2];
+    DP::BufferSprite*       m_currentBuffer;
+    DP::BufferSprite        m_rotationBuffer;
     uint8_t*                m_dumpPassImages[max_passes + 1];
     uint32_t                m_dumpPassImageCount;
 
@@ -255,10 +257,10 @@ private:
     bool                    m_bufferMarked;
 };
 
-class DpPlotWorkspace
+class PlotWorkspace
 {
 public:
-    DpPlotWorkspace() { u.d.m_dashStyle = nullptr; }
+    PlotWorkspace() { u.d.m_dashStyle = nullptr; }
 
     Draw::Path path() { return Draw::Path(u.d.m_path); }
     uint8_t* fontChunkBuffer() { return u.fontChunkData; }
@@ -279,42 +281,41 @@ public:
     void clearDashStyle() { u.d.m_dashStyle = nullptr; }
 
 private:
-    // FIXME: Union of Draw:: stuff, and Font and Sprite.
+    // FIXME: Should Sprite be in this union?
     union {
         struct {
-            Draw::PathComponent m_path[DpJobPathWords];
+            Draw::PathComponent m_path[DP::JobPathWords];
             Draw::SizedDashPattern<DashEntries> m_dashPattern;
             const Draw::DashPattern* m_dashStyle;
         } d;
-        uint8_t fontChunkData[DpJobPathWords*4];
+        uint8_t fontChunkData[DP::JobPathWords*4];
         ColourTrans::Block colourTrans;
     } u;
-    uint8_t  m_spriteScale[4 * DpJobSpriteScaleWords];
+    uint8_t  m_spriteScale[4 * DP::JobSpriteScaleWords];
 };
+
+} // namespace DP
 
 struct JobWS : public CoreJobWS
 {
-    JobWS()
-        : m_ws(nullptr)
-    {
-    }
+    JobWS() : m_ws(nullptr) { }
 
     void setWorkspace(PDriverWS& ws) { m_ws = &ws; }
     PDriverWS& workspace() const { return *m_ws; }
 
-    PDriverWS*       m_ws;
+    PDriverWS*         m_ws;
 
-    DpJobConfig      m_config;
-    DpOutputState    m_output;
+    DP::JobConfig      m_config;
+    DP::OutputState    m_output;
 
     /* Font coordinate block used at paint time. */
-    uint8_t          m_fontCoordBlock[DpJobFontCoordBlockBytes];
-    DpPlotWorkspace  m_plot;
+    uint8_t            m_fontCoordBlock[DP::JobFontCoordBlockBytes];
+    DP::PlotWorkspace  m_plot;
 
     /* Font handling workspace. */
-    uint8_t          m_slavedFonts[DpJobSlavedFontBytes];
-    uint8_t          m_prevFontScale[DpJobPrevFontScaleBytes];
-    uint8_t          m_fontTranslation[DpJobFontTranslationBytes];
+    uint8_t          m_slavedFonts[DP::JobSlavedFontBytes];
+    uint8_t          m_prevFontScale[DP::JobPrevFontScaleBytes];
+    uint8_t          m_fontTranslation[DP::JobFontTranslationBytes];
 
     uint32_t         m_fontFG;
     uint32_t         m_fontBG;
@@ -326,12 +327,12 @@ struct JobWS : public CoreJobWS
     ColourTransBlock32K colourTrans32K; // ours are three... What's the extra for?
     StripType           colourTrans32K_4;
 
-    DpJobConfig& config() { return m_config; }
-    DpOutputState& output() { return m_output; }
-    DpPlotWorkspace& plot() { return m_plot; }
-    const DpJobConfig& config() const { return m_config; }
-    const DpOutputState& output() const { return m_output; }
-    const DpPlotWorkspace& plot() const { return m_plot; }
+    DP::JobConfig& config() { return m_config; }
+    DP::OutputState& output() { return m_output; }
+    DP::PlotWorkspace& plot() { return m_plot; }
+    const DP::JobConfig& config() const { return m_config; }
+    const DP::OutputState& output() const { return m_output; }
+    const DP::PlotWorkspace& plot() const { return m_plot; }
     int32_t* fontCoordBlockWords() { return (int32_t *)(void *)m_fontCoordBlock; }
     uint8_t* slavedFonts() { return m_slavedFonts; }
     int32_t* prevFontScaleWords() { return (int32_t *)(void *)m_prevFontScale; }

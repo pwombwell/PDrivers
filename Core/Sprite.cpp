@@ -146,7 +146,7 @@ VectorReturn InterceptSprite::handleMask(uint32_t reason,
         return result;
 
     uint32_t rgb = 0;
-    if (!gcol_lookupbg(Disabled_VDU, &rgb, *m_ws.currentws))
+    if (!gcol_lookupbg(Disabled_VDU, &rgb, *m_ws.currentJob()))
         return finish(nullptr);
 
     MyError err = colour_setrealrgb(rgb, m_ws);
@@ -201,7 +201,7 @@ VectorReturn InterceptSprite::handleMaskTransformed(uint32_t reason,
     MyError err;
 
     uint32_t rgb = 0;
-    if (!gcol_lookupbg(Disabled_VDU, &rgb, *m_ws.currentws))
+    if (!gcol_lookupbg(Disabled_VDU, &rgb, *m_ws.currentJob()))
         return finish(nullptr);
 
     if ((err = colour_setrealrgb(rgb, m_ws)) != nullptr)
@@ -252,7 +252,7 @@ VectorReturn InterceptSprite::monitor(OS::Regs regs, CoreWS& ws,
     }
 
     // Also, don't interfere if there's an error box open
-    if (ws.m_interceptor.hasWimpReportError())
+    if (ws.m_interceptMgr.hasWimpReportError())
         return VectorReturn::pass();
 
     // Stored on stack for restoration in `monitoroutput_cont`
@@ -261,8 +261,8 @@ VectorReturn InterceptSprite::monitor(OS::Regs regs, CoreWS& ws,
     bool isSwitchingToScreen = regs[2] == 0;
 
     // If job exists & switching output to screen, really switch it to the job's sprite.
-    if (ws.currentws != nullptr && isSwitchingToScreen) {
-        const Sprite::VDUContext& jobSpriteParams = ws.currentws->jobspriteparams;
+    if (ws.currentJob() != nullptr && isSwitchingToScreen) {
+        const Sprite::VDUContext& jobSpriteParams = ws.currentJob()->jobspriteparams;
         regs[0] = jobSpriteParams.rawWord(0);
         regs[1] = jobSpriteParams.rawWord(1);
         regs[2] = jobSpriteParams.rawWord(2);
@@ -278,19 +278,19 @@ VectorReturn InterceptSprite::monitor(OS::Regs regs, CoreWS& ws,
     // Store original values in global 'spriteparams'.
     ws.spriteparams = original;
 
-    return ws.m_interceptor.adjust(nullptr);
+    return ws.m_interceptMgr.adjust(nullptr);
 }
 
 // `interceptsprite`
 VectorReturn InterceptSprite::intercept(OS::Regs& regs, CoreWS& ws)
 {
-    if (ws.m_interceptor.hasPassthrough(Passthrough_Sprite))
+    if (ws.m_interceptMgr.hasPassthrough(Passthrough_Sprite))
         return VectorReturn::pass();
 
-    if (ws.currentws == nullptr)
+    if (ws.currentJob() == nullptr)
         return VectorReturn::pass();
 
-    CoreJobWS& job(*ws.currentws);
+    CoreJobWS& job(*ws.currentJob());
 
     uint32_t highReason = regs[0] >> 8;
     if (highReason >= 3u)
@@ -314,10 +314,10 @@ VectorReturn InterceptSprite::intercept(OS::Regs& regs, CoreWS& ws)
     if (!supportedReason(reason))
         return VectorReturn::pass();
 
-    if (!ws.counting_pass)
+    if (!ws.m_countingPass)
         return VectorReturn::claim();
 
-    InterceptSprite intercept(ws, *ws.currentws);
+    InterceptSprite intercept(ws, *ws.currentJob());
 
     Sprite::Selector sprite(regs[0],
                             (const void*)(uintptr_t)regs[1],
@@ -329,7 +329,7 @@ VectorReturn InterceptSprite::intercept(OS::Regs& regs, CoreWS& ws)
 
     case SpriteReason_PutSprite:
         // Deal with PutSprite by converting it to PutSpriteScaled.
-        return intercept.handlePut(regs[0], sprite, ws.currentws->oldpoint,
+        return intercept.handlePut(regs[0], sprite, ws.currentJob()->oldpoint,
                                    OS::GCOLAction(regs[5]), nullptr, nullptr);
 
     case SpriteReason_PutSpriteUserCoords:
@@ -344,7 +344,7 @@ VectorReturn InterceptSprite::intercept(OS::Regs& regs, CoreWS& ws)
                                    (const ColourTrans::Block*)(int32_t(regs[7]) <= 0 ? 0 : regs[7]));
 
     case SpriteReason_PlotMask:
-        return intercept.handleMask(regs[0], sprite, ws.currentws->oldpoint, 
+        return intercept.handleMask(regs[0], sprite, ws.currentJob()->oldpoint, 
                                     nullptr);
 
     case SpriteReason_PlotMaskUserCoords:
@@ -377,7 +377,7 @@ VectorReturn InterceptSprite::intercept(OS::Regs& regs, CoreWS& ws)
 _kernel_oserror* monitor_sprite_vector_handler(_kernel_swi_regs* regs, void* pw,
                                                vectortrap_f trap, void *trappw)
 {
-    VectorReturn ret = InterceptSprite::monitor(OS::Regs(regs), coreWs(pw), trap, trappw);
+    VectorReturn ret = InterceptSprite::monitor(OS::Regs(regs), CoreWS::instance(), trap, trappw);
 
     return ret.toError().toKernelOSError();
 }
@@ -385,5 +385,5 @@ _kernel_oserror* monitor_sprite_vector_handler(_kernel_swi_regs* regs, void* pw,
 // cmhg entry point.
 int sprite_vector_handler(_kernel_swi_regs* regs, void* pw)
 {
-    return InterceptSprite::intercept(OS::Regs(regs), coreWs(pw)).toCMHG();
+    return InterceptSprite::intercept(OS::Regs(regs), CoreWS::instance()).toCMHG();
 }

@@ -15,68 +15,25 @@
 
 extern "C" void pdriver_entry(void);
 
-static void initModuleState(CoreWS& ws)
-{
-    ws.modulePrivateWord = nullptr;
-    ws.currentws = nullptr;
-    ws.printjoblist = nullptr;
-
-    initintercept(ws);
-
-    ws.globalInfo.nameLength = 0;
-    ws.globalInfo.printerName = 0;
-    ws.globalInfo.printer = nullptr;
-
-    ws.fontlist.init();
-
-    ws.ctrans_selgentab_R5 = 0;
-    ws.jpeg_ctransflag = false;
-    ws.jpeg_maxmemory = 0;
-    ws.counting_pass = false;
-    ws.counting_nextrect = nullptr;
-
-    ws.m_escapeState.bind(ws.m_interceptor, ws.messages);
-    ws.m_escapeState.reset();
-}
-
 static void notifyFontsLost(CoreWS& ws)
 {
-    CoreJobWS* savedWs = ws.currentws;
+    JobManager& jobMgr(ws.jobMgr());
 
-    for (CoreJobWS* jobWS = ws.printjoblist; jobWS != nullptr; jobWS = jobWS->joblink) {
-        ws.currentws = jobWS;
+    CoreJobWS* initialJob = jobMgr.current();
+
+    for (CoreJobWS* jobWS = ws.jobMgr().list(); jobWS != nullptr; jobWS = jobWS->joblink) {
+        jobMgr.temporarilySetJob(jobWS);
+
         font_fontslost(ws);
     }
 
-    ws.currentws = savedWs;
-}
-
-static MyError allocateModuleWorkspace(void* pw)
-{
-    CoreWS* ws = nullptr;
-    MyError err = allocatePDriverWS(ws);
-    if (err != nullptr)
-        return err;
-
-    coreWsSlot(pw) = ws;
-    initModuleState(*ws);
-    ws->modulePrivateWord = pw;
-    return nullptr;
-}
-
-static void freeModuleWorkspace(void* pw)
-{
-    freePDriverWS(coreWsSlot(pw));
-    coreWsSlot(pw) = nullptr;
+    jobMgr.temporarilySetJob(initialJob);
 }
 
 static MyError declareDriver(void* pw)
 {
-    return _swix(PDriver_DeclareDriver,
-                 _INR(0,2),
-                 (void*)&pdriver_entry,
-                 pw,
-                 PrinterNumber);
+    return _swix(PDriver_DeclareDriver, _INR(0,2),
+                 (void*)&pdriver_entry, pw, PrinterNumber);
 }
 
 _kernel_oserror* Module_Initialisation(const char* tail,
@@ -85,34 +42,34 @@ _kernel_oserror* Module_Initialisation(const char* tail,
 {
     MyError err;
 
-    (void)tail;
-    (void)podule_base;
+    // Currently it's a static global. There's no particular difference
+    // between allocating statically or at runtime - both are RMA-allocated
+    // blocks.
+    // However, it sort of feels cleaner to have a single Module class that
+    // owns objects rather than have global objects scattered amongst source
+    // files, as you'd tend to do with a module written in C.
+    CoreWS& ws(CoreWS::instance());
 
-    err = allocateModuleWorkspace(pw);
+    ws.modulePrivateWord = pw;
+
+    // Device.h call.
+    err = configure_init(CoreWS::instance());
     if (err != nullptr)
         return err.toKernelOSError();
 
-    err = configure_init(coreWs(pw));
-    if (err != nullptr) {
-        freeModuleWorkspace(pw);
-        return err.toKernelOSError();
-    }
-
     err = declareDriver(pw);
     if (err != nullptr) {
-        configure_finalise(coreWs(pw));
-        freeModuleWorkspace(pw);
+        configure_finalise(CoreWS::instance());
         return err.toKernelOSError();
     }
 
     // Intercept SpriteV so that we can maintain information about where output
     // is redirected. Note that this is completely independent of the interception
     // done during a print job.
-    err = claimMonitorOutput(coreWs(pw));
+    err = claimMonitorOutput(CoreWS::instance());
     if (err != nullptr) {
         (void)_swix(XPDriver_RemoveDriver, _IN(0), PrinterNumber);
-        configure_finalise(coreWs(pw));
-        freeModuleWorkspace(pw);
+        configure_finalise(CoreWS::instance());
         return err.toKernelOSError();
     }
 
@@ -121,47 +78,34 @@ _kernel_oserror* Module_Initialisation(const char* tail,
 
 _kernel_oserror* Module_Finalisation(int fatal, int podule_base, void* pw)
 {
-    CoreWS* ws = coreWsSlot(pw);
+    CoreWS& ws(CoreWS::instance());
 
-    (void)fatal;
-    (void)podule_base;
-
-    if (ws == nullptr)
-        return nullptr;
-
-    if (ws->printjoblist != nullptr)
-        return ws->messages.lookupSingle(ErrorBlock_PrintInUse).toKernelOSError();
+    if (ws.jobMgr().list() != nullptr)
+        return ws.messages.lookupSingle(ErrorBlock_PrintInUse).toKernelOSError();
 
     (void)_swix(XPDriver_RemoveDriver, _IN(0), PrinterNumber);
-    configure_finalise(*ws);
-    ws->messages.close();
+    configure_finalise(ws);
+    ws.messages.close();
 
-    if (ws->globalInfo.printerName != 0) {
-        (void)rma_free(ws->globalInfo.printerName);
-        ws->globalInfo.printerName = 0;
-        ws->globalInfo.nameLength = 0;
-    }
+    if (ws.globalInfo.printerName != nullptr)
+        delete ws.globalInfo.printerName;
 
-    (void)ws->fontlist.empty();
-    (void)releaseMonitorOutput(*ws);
-    freeModuleWorkspace(pw);
+    (void)ws.fontlist.empty();
+    (void)releaseMonitorOutput(ws);
 
     return nullptr;
 }
 
 void Module_Service(int service, _kernel_swi_regs* r, void* pw)
 {
-    CoreWS* ws = coreWsSlot(pw);
-    if (ws == nullptr)
-        return;
-
     MyError err;
+    CoreWS& ws = CoreWS::instance();
 
     switch ((uint32_t)service) {
     case Service_Reset:
-        initintercept(*ws);
-        (void)claimMonitorOutput(*ws);
-        notifyFontsLost(*ws);
+        ws.m_interceptMgr.init();
+        (void)claimMonitorOutput(ws);
+        notifyFontsLost(ws);
         (void)PDriver_Reset_Handler(0, nullptr, pw);
         break;
 
@@ -170,26 +114,25 @@ void Module_Service(int service, _kernel_swi_regs* r, void* pw)
         break;
 
     case Service_ModeChange:
-        ws->spriteparams.setToScreen();
-        (void)adjustintercept(*ws);
+        ws.spriteparams.setToScreen();
+        (void)adjustintercept(ws);
         break;
 
     case Service_WimpReportError:
-        ws->m_interceptor.setWimpReportError(bool(r->r[0]));
+        ws.m_interceptMgr.setWimpReportError(bool(r->r[0]));
 
-        if (ws->currentws != nullptr) {
+        if (ws.currentJob() != nullptr) {
             if (r->r[0] != 0)
-                err = managejob_suspend(ws->currentws, *ws);
+                err = managejob_suspend(ws.currentJob(), ws);
             else
-                err = managejob_resume(ws->currentws, *ws);
+                err = managejob_resume(ws.currentJob(), ws);
         }
 
-        ws->m_interceptor.bind(*ws);
-        (void)ws->m_interceptor.adjust(err);
+        (void)ws.m_interceptMgr.adjust(err);
         break;
 
     case Service_PDriverGetMessages:
-        ws->messages.serviceMessages(r);
+        ws.messages.serviceMessages(r);
         break;
     }
 }

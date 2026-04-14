@@ -194,8 +194,8 @@ static MyError draw_outputtransformandflatness(const Draw::Matrix* matrix,
 {
     MyError err;
 
-    CoreJobWS *core_job_ws = ws.currentws;
-    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    CoreJobWS *core_job_ws = ws.currentJob();
+    JobWS *ps_job_ws = (JobWS *)ws.currentJob();
     PDriverWS& psWS = *(PDriverWS *)&ws;
 
 #if PSCoordSpeedUps
@@ -640,7 +640,7 @@ MyError draw_interior(Draw::Path path,
                               Draw::Unit flatness,
                               CoreWS& ws)
 {
-    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    JobWS *ps_job_ws = (JobWS *)ws.currentJob();
     PDriverWS& psWS = *(PDriverWS *)&ws;
     MyError err = draw_outputtransformandflatness(matrix, flatness,
                                                           ws);
@@ -749,7 +749,7 @@ MyError draw_stroke(Draw::Path path,
                             const Draw::DashPattern* dashPattern,
                             CoreWS& ws)
 {
-    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    JobWS *ps_job_ws = (JobWS *)ws.currentJob();
     PDriverWS& psWS = *(PDriverWS *)&ws;
 
     if (draw_stroke_is_easy(capJoin))
@@ -820,7 +820,7 @@ MyError draw_thinstroke(Draw::Path path,
                                 const Draw::DashPattern* dash,
                                 CoreWS& ws)
 {
-    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    JobWS *ps_job_ws = (JobWS *)ws.currentJob();
     PDriverWS& psWS = *(PDriverWS *)&ws;
     MyError err;
 

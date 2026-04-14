@@ -24,7 +24,7 @@ static MyError plot_setup2points(int32_t x2, int32_t y2,
                                          int32_t x1, int32_t y1,
                                          CoreWS& ws)
 {
-    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    JobWS *ps_job_ws = (JobWS *)ws.currentJob();
     PDriverWS& psWS = *(PDriverWS *)&ws;
     MyError err = nullptr;
 #if PSCoordSpeedUps
@@ -50,7 +50,7 @@ static MyError plot_setup3points(int32_t x2, int32_t y2,
                                          int32_t x0, int32_t y0,
                                          CoreWS& ws)
 {
-    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    JobWS *ps_job_ws = (JobWS *)ws.currentJob();
     PDriverWS& psWS = *(PDriverWS *)&ws;
     MyError err = nullptr;
 #if PSCoordSpeedUps
@@ -79,7 +79,7 @@ static MyError plot_setupcircle(         int32_t x2, int32_t y2,
                                         int32_t x1, int32_t y1,
                                         CoreWS& ws)
 {
-    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    JobWS *ps_job_ws = (JobWS *)ws.currentJob();
     PDriverWS& psWS = *(PDriverWS *)&ws;
     MyError err = nullptr;
 #if PSCoordSpeedUps
@@ -105,7 +105,7 @@ static MyError plot_setuparc(      int32_t x2, int32_t y2,
                                      int32_t x0, int32_t y0,
                                      CoreWS& ws)
 {
-    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    JobWS *ps_job_ws = (JobWS *)ws.currentJob();
     PDriverWS& psWS = *(PDriverWS *)&ws;
     MyError err = nullptr;
 #if PSCoordSpeedUps
@@ -135,7 +135,7 @@ static MyError plot_setupellipse(          int32_t x2, int32_t y2,
                                          int32_t x0, int32_t y0,
                                          CoreWS& ws)
 {
-    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    JobWS *ps_job_ws = (JobWS *)ws.currentJob();
     PDriverWS& psWS = *(PDriverWS *)&ws;
     MyError err = nullptr;
 #if PSCoordSpeedUps
@@ -289,7 +289,7 @@ MyError plot_point(int32_t x2, int32_t y2,
     (void)x0;
     (void)y0;
 
-    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    JobWS *ps_job_ws = (JobWS *)ws.currentJob();
     PDriverWS& psWS = *(PDriverWS *)&ws;
     MyError err = nullptr;
 #if PSCoordSpeedUps

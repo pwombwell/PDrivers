@@ -395,7 +395,7 @@ static MyError font_dorubout(uint32_t bbGGRR00,
     }
 #endif
 
-    JobWS& jobWS = (JobWS&)*ws.currentws;
+    JobWS& jobWS = (JobWS&)*ws.currentJob();
     PDriverWS& psWS = *(PDriverWS *)&ws;
 
     err = ensure_OScoords(jobWS, psWS);
@@ -449,8 +449,8 @@ MyError font_declare(const char *name,
                              CoreWS& ws)
 {
 #if PDF_FONT_STUB
-    CoreJobWS *core_job_ws = ws.currentws;
-    JobWS& jobWS = (JobWS&)*ws.currentws;
+    CoreJobWS *core_job_ws = ws.currentJob();
+    JobWS& jobWS = (JobWS&)*ws.currentJob();
 
     if (name == nullptr) {
         return nullptr;
@@ -488,8 +488,8 @@ MyError font_declare(const char *name,
     jobWS.declaredfonts.addHead(node);
     return nullptr;
 #else
-    CoreJobWS *core_job_ws = ws.currentws;
-    JobWS& jobWS = (JobWS&)*ws.currentws;
+    CoreJobWS *core_job_ws = ws.currentJob();
+    JobWS& jobWS = (JobWS&)*ws.currentJob();
     PDriverWS& psWS = *(PDriverWS *)&ws;
     (void)psWS;
 
@@ -575,8 +575,8 @@ MyError font_losefont(FontHandle font,
     PDriverWS& psWS = (PDriverWS&)ws;
 
 #if PDF_FONT_STUB
-    CoreJobWS *core_job_ws = ws.currentws;
-    JobWS& jobWS = (JobWS&)*ws.currentws;
+    CoreJobWS *core_job_ws = ws.currentJob();
+    JobWS& jobWS = (JobWS&)*ws.currentJob();
     if (font == 0) {
         font_fontslost(ws);
         return nullptr;
@@ -586,8 +586,8 @@ MyError font_losefont(FontHandle font,
     jobWS.clearMappedFont(font);
     return nullptr;
 #else
-    CoreJobWS *core_job_ws = ws.currentws;
-    JobWS& jobWS = (JobWS&)*ws.currentws;
+    CoreJobWS *core_job_ws = ws.currentJob();
+    JobWS& jobWS = (JobWS&)*ws.currentJob();
     if (font == 0) {
         font_fontslost(ws);
         return nullptr;
@@ -601,8 +601,8 @@ MyError font_losefont(FontHandle font,
 
 void font_fontslost(CoreWS& ws)
 {
-    CoreJobWS *core_job_ws = ws.currentws;
-    JobWS& jobWS = (JobWS&)*ws.currentws;
+    CoreJobWS *core_job_ws = ws.currentJob();
+    JobWS& jobWS = (JobWS&)*ws.currentJob();
     PDriverWS& psWS = (PDriverWS&)ws;
 
     for (int32_t idx = 255; idx >= 0; --idx) {
@@ -618,8 +618,8 @@ MyError font_stringstart(uint32_t *max_chars_minus1,
 {
     const FontPaintState& fontPaint = ws.fontPaint();
 #if PDF_FONT_STUB
-    CoreJobWS *core_job_ws = ws.currentws;
-    JobWS& jobWS = (JobWS&)*ws.currentws;
+    CoreJobWS *core_job_ws = ws.currentJob();
+    JobWS& jobWS = (JobWS&)*ws.currentJob();
     PDriverWS& psWS = (PDriverWS&)ws;
     if (max_chars_minus1) {
         *max_chars_minus1 = 0xFF00u;
@@ -637,8 +637,8 @@ MyError font_stringstart(uint32_t *max_chars_minus1,
 #endif
     return ensure_OScoords(jobWS, psWS);
 #else
-    CoreJobWS *core_job_ws = ws.currentws;
-    JobWS& jobWS = (JobWS&)*ws.currentws;
+    CoreJobWS *core_job_ws = ws.currentJob();
+    JobWS& jobWS = (JobWS&)*ws.currentJob();
     PDriverWS& psWS = *(PDriverWS *)&ws;
     MyError err = nullptr;
 #if PSDebugFont
@@ -696,8 +696,8 @@ MyError font_stringend(CoreWS& ws)
     (void)ws;
     return nullptr;
 #else
-    CoreJobWS *core_job_ws = ws.currentws;
-    JobWS& jobWS = (JobWS&)*ws.currentws;
+    CoreJobWS *core_job_ws = ws.currentJob();
+    JobWS& jobWS = (JobWS&)*ws.currentJob();
     PDriverWS& psWS = *(PDriverWS *)&ws;
 #if PSCoordSpeedUps
 #if PSDebugFont
@@ -727,8 +727,8 @@ MyError font_passstart(uint32_t pass,
     const FontPaintState& fontPaint = ws.fontPaint();
     FontHandle handle = fontPaint.m_font;
 #if PDF_FONT_STUB
-    CoreJobWS *core_job_ws = ws.currentws;
-    JobWS& jobWS = (JobWS&)*ws.currentws;
+    CoreJobWS *core_job_ws = ws.currentJob();
+    JobWS& jobWS = (JobWS&)*ws.currentJob();
     PDriverWS& psWS = *(PDriverWS *)&ws;
 
 #if !PSTextSpeedUps
@@ -752,8 +752,8 @@ MyError font_passstart(uint32_t pass,
     pending[1] = (uint32_t)fontPaint.m_ruboutBox.x0.raw();
     return nullptr;
 #else
-    CoreJobWS *core_job_ws = ws.currentws;
-    JobWS& jobWS = (JobWS&)*ws.currentws;
+    CoreJobWS *core_job_ws = ws.currentJob();
+    JobWS& jobWS = (JobWS&)*ws.currentJob();
     PDriverWS& psWS = *(PDriverWS *)&ws;
     MyError err = nullptr;
 #if PSDebugFont
@@ -805,8 +805,8 @@ MyError font_passend(uint32_t pass,
 
     return font_dorubout(rgb, left, right, ws);
 #else
-    CoreJobWS *core_job_ws = ws.currentws;
-    JobWS& jobWS = (JobWS&)*ws.currentws;
+    CoreJobWS *core_job_ws = ws.currentJob();
+    JobWS& jobWS = (JobWS&)*ws.currentJob();
     PDriverWS& psWS = *(PDriverWS *)&ws;
     if (pass != 2) {
         return nullptr;
@@ -839,8 +839,8 @@ MyError font_paintchunk(const uint8_t *chunk,
     int32_t x = position.x.raw();
     int32_t y = position.y.raw();
 #if PDF_FONT_STUB
-    CoreJobWS *core_job_ws = ws.currentws;
-    JobWS& jobWS = (JobWS&)*ws.currentws;
+    CoreJobWS *core_job_ws = ws.currentJob();
+    JobWS& jobWS = (JobWS&)*ws.currentJob();
     PDriverWS& psWS = *(PDriverWS *)&ws;
     MyError err = nullptr;
 
@@ -1070,8 +1070,8 @@ font_stub_cleanup:
     }
     return err;
 #else
-    CoreJobWS *core_job_ws = ws.currentws;
-    JobWS& jobWS = (JobWS&)*ws.currentws;
+    CoreJobWS *core_job_ws = ws.currentJob();
+    JobWS& jobWS = (JobWS&)*ws.currentJob();
     PDriverWS& psWS = *(PDriverWS *)&ws;
     MyError err = nullptr;
 #if PSDebugFont
@@ -1378,13 +1378,13 @@ MyError font_bg(uint32_t gcol,
                         CoreWS& ws)
 {
 #if PDF_FONT_STUB
-    CoreJobWS *core_job_ws = ws.currentws;
-    JobWS& jobWS = (JobWS&)*ws.currentws;
+    CoreJobWS *core_job_ws = ws.currentJob();
+    JobWS& jobWS = (JobWS&)*ws.currentJob();
     jobWS.fontColours().current().setBackgroundGcol(gcol);
     return nullptr;
 #else
-    CoreJobWS *core_job_ws = ws.currentws;
-    JobWS& jobWS = (JobWS&)*ws.currentws;
+    CoreJobWS *core_job_ws = ws.currentJob();
+    JobWS& jobWS = (JobWS&)*ws.currentJob();
     PDriverWS& psWS = *(PDriverWS *)&ws;
 #if PSDebugFont
     MyError err = output.write("% font_bg\n");
@@ -1404,13 +1404,13 @@ MyError font_fg(uint32_t gcol,
                         CoreWS& ws)
 {
 #if PDF_FONT_STUB
-    CoreJobWS *core_job_ws = ws.currentws;
-    JobWS& jobWS = (JobWS&)*ws.currentws;
+    CoreJobWS *core_job_ws = ws.currentJob();
+    JobWS& jobWS = (JobWS&)*ws.currentJob();
     jobWS.fontColours().current().setForegroundGcol(gcol);
     return nullptr;
 #else
-    CoreJobWS *core_job_ws = ws.currentws;
-    JobWS& jobWS = (JobWS&)*ws.currentws;
+    CoreJobWS *core_job_ws = ws.currentJob();
+    JobWS& jobWS = (JobWS&)*ws.currentJob();
     PDriverWS& psWS = *(PDriverWS *)&ws;
 #if PSDebugFont
     MyError err = output.write("%! font_fg\n");
@@ -1430,13 +1430,13 @@ MyError font_absbg(uint32_t bbGGRR00,
                            CoreWS& ws)
 {
 #if PDF_FONT_STUB
-    CoreJobWS *core_job_ws = ws.currentws;
-    JobWS& jobWS = (JobWS&)*ws.currentws;
+    CoreJobWS *core_job_ws = ws.currentJob();
+    JobWS& jobWS = (JobWS&)*ws.currentJob();
     jobWS.fontColours().current().setBackgroundRgb(bbGGRR00);
     return nullptr;
 #else
-    CoreJobWS *core_job_ws = ws.currentws;
-    JobWS& jobWS = (JobWS&)*ws.currentws;
+    CoreJobWS *core_job_ws = ws.currentJob();
+    JobWS& jobWS = (JobWS&)*ws.currentJob();
     PDriverWS& psWS = *(PDriverWS *)&ws;
 #if PSDebugFont
     MyError err = output.write("% font_absbg\n");
@@ -1456,13 +1456,13 @@ MyError font_absfg(uint32_t bbGGRR00,
                            CoreWS& ws)
 {
 #if PDF_FONT_STUB
-    CoreJobWS *core_job_ws = ws.currentws;
-    JobWS& jobWS = (JobWS&)*ws.currentws;
+    CoreJobWS *core_job_ws = ws.currentJob();
+    JobWS& jobWS = (JobWS&)*ws.currentJob();
     jobWS.fontColours().current().setForegroundRgb(bbGGRR00);
     return nullptr;
 #else
-    CoreJobWS *core_job_ws = ws.currentws;
-    JobWS& jobWS = (JobWS&)*ws.currentws;
+    CoreJobWS *core_job_ws = ws.currentJob();
+    JobWS& jobWS = (JobWS&)*ws.currentJob();
     PDriverWS& psWS = *(PDriverWS *)&ws;
 #if PSDebugFont
     MyError err = output.write("% font_absfg\n");
@@ -1482,13 +1482,13 @@ MyError font_coloffset(int32_t offset,
                                CoreWS& ws)
 {
 #if PDF_FONT_STUB
-    CoreJobWS *core_job_ws = ws.currentws;
-    JobWS& jobWS = (JobWS&)*ws.currentws;
+    CoreJobWS *core_job_ws = ws.currentJob();
+    JobWS& jobWS = (JobWS&)*ws.currentJob();
     jobWS.fontColours().current().setForegroundOffset(offset);
     return nullptr;
 #else
-    CoreJobWS *core_job_ws = ws.currentws;
-    JobWS& jobWS = (JobWS&)*ws.currentws;
+    CoreJobWS *core_job_ws = ws.currentJob();
+    JobWS& jobWS = (JobWS&)*ws.currentJob();
     PDriverWS& psWS = *(PDriverWS *)&ws;
 #if PSDebugFont
     MyError err = output.write("% font_coloffset\n");
@@ -1507,13 +1507,13 @@ MyError font_coloffset(int32_t offset,
 MyError font_savecolours(CoreWS& ws)
 {
 #if PDF_FONT_STUB
-    CoreJobWS *core_job_ws = ws.currentws;
-    JobWS& jobWS = (JobWS&)*ws.currentws;
+    CoreJobWS *core_job_ws = ws.currentJob();
+    JobWS& jobWS = (JobWS&)*ws.currentJob();
     jobWS.fontColours().save();
     return nullptr;
 #else
-    CoreJobWS *core_job_ws = ws.currentws;
-    JobWS& jobWS = (JobWS&)*ws.currentws;
+    CoreJobWS *core_job_ws = ws.currentJob();
+    JobWS& jobWS = (JobWS&)*ws.currentJob();
     PDriverWS& psWS = *(PDriverWS *)&ws;
 #if PSDebugFont
     MyError err = output.write("% font_savecolours\n");
@@ -1533,14 +1533,14 @@ MyError font_restorecolours(int32_t handle,
                                     CoreWS& ws)
 {
 #if PDF_FONT_STUB
-    CoreJobWS *core_job_ws = ws.currentws;
-    JobWS& jobWS = (JobWS&)*ws.currentws;
+    CoreJobWS *core_job_ws = ws.currentJob();
+    JobWS& jobWS = (JobWS&)*ws.currentJob();
     (void)handle;
     jobWS.fontColours().restore();
     return nullptr;
 #else
-    CoreJobWS *core_job_ws = ws.currentws;
-    JobWS& jobWS = (JobWS&)*ws.currentws;
+    CoreJobWS *core_job_ws = ws.currentJob();
+    JobWS& jobWS = (JobWS&)*ws.currentJob();
     PDriverWS& psWS = *(PDriverWS *)&ws;
     (void)handle;
     (void)psWS;

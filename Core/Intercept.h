@@ -35,10 +35,9 @@ class InterceptorBase {
 public:
 };
 
-// Maybe rename InterceptManager?
-class Interceptor {
+class InterceptManager {
 public:
-    void bind(CoreWS& ws) { m_ws = &ws; }
+    InterceptManager(CoreWS& ws) : m_ws(ws) { init(); }
 
     // Routine to initialise the interception data to its standard state just
     // after the printer driver is initialised or after a soft reset. Assumptions
@@ -90,9 +89,8 @@ private:
     MyError change(MyError errIn, Intercept wanted, bool recursed);
 
 private:
-    CoreWS& ws() const { return *m_ws; }
+    CoreWS&     m_ws;
 
-private:
     // Which vectors (and font calls) we are currently intercepting.
     Intercept   m_intercepting;
 
@@ -104,22 +102,20 @@ private:
 
     // Whether this print job is suspended because of the Wimp reporting an error.
     bool        m_wimpReportFlag;
-
-    CoreWS*     m_ws;
 };
 
 class AutoPassthrough {
 public:
-    AutoPassthrough(Interceptor& interceptor, Passthrough type) : m_interceptor(interceptor)
+    AutoPassthrough(InterceptManager& manager, Passthrough type) : m_manager(manager)
 {
-        m_start = interceptor.getPassthrough();
-        interceptor.addPassthrough(type);
+        m_start = manager.getPassthrough();
+        manager.addPassthrough(type);
     }
-    ~AutoPassthrough() { m_interceptor.setPassthrough(m_start); }
+    ~AutoPassthrough() { m_manager.setPassthrough(m_start); }
 
 private:
-    Interceptor&    m_interceptor;
-    Passthrough     m_start;
+    InterceptManager&   m_manager;
+    Passthrough         m_start;
 };
 
 // Based on cmhg's return values - error pointer or bool.

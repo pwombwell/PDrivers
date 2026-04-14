@@ -228,14 +228,14 @@ VectorReturn InterceptDraw::stroke(OS::Regs& regs)
 VectorReturn InterceptDraw::intercept(OS::Regs& regs, CoreWS& ws)
 {
     /* Is this Draw output we're not interested in? */
-    if (ws.m_interceptor.hasPassthrough(Passthrough_Draw))
+    if (ws.m_interceptMgr.hasPassthrough(Passthrough_Draw))
         return VectorReturn::pass();
 
     /* Intercept but do precisely nothing if it is a counting pass. */
-    if (ws.counting_pass)
+    if (ws.m_countingPass)
         return VectorReturn::claim();
 
-    CoreJobWS* job = ws.currentws;
+    CoreJobWS* job = ws.currentJob();
     if (job == nullptr)
         return VectorReturn::pass();
 

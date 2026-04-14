@@ -559,7 +559,7 @@ MyError draw_boundaryonly(Draw::Path path,
                                   Draw::Unit flatness,
                                   CoreWS& ws)
 {
-    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    JobWS *ps_job_ws = (JobWS *)ws.currentJob();
     PDriverWS& psWS = *(PDriverWS *)&ws;
     MyError err;
     Output output(*ps_job_ws);
@@ -590,7 +590,7 @@ MyError draw_interior(Draw::Path path,
                               Draw::Unit flatness,
                               CoreWS& ws)
 {
-    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    JobWS *ps_job_ws = (JobWS *)ws.currentJob();
     PDriverWS& psWS = *(PDriverWS *)&ws;
     MyError err;
     Output output(*ps_job_ws);
@@ -694,7 +694,7 @@ MyError draw_stroke(Draw::Path path,
                             const Draw::DashPattern* dash,
                             CoreWS& ws)
 {
-    JobWS& job = *(JobWS *)ws.currentws;
+    JobWS& job = *(JobWS *)ws.currentJob();
     PDriverWS& psWS = *(PDriverWS *)&ws;
     if (draw_stroke_is_easy(capJoin))
         return draw_stroke_easy(path, matrix, flatness, thickness, capJoin, dash, psWS);
@@ -761,7 +761,7 @@ MyError draw_thinstroke(Draw::Path path,
                                 const Draw::DashPattern* dash,
                                 CoreWS& ws)
 {
-    JobWS& job = *(JobWS *)ws.currentws;
+    JobWS& job = *(JobWS *)ws.currentJob();
     PDriverWS& psWS = *(PDriverWS *)&ws;
     MyError err;
 

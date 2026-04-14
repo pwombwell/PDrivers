@@ -7,7 +7,6 @@
 #include "RLib/Geometry/Rect.h"
 #include "RLib/OS/Sprite.h"
 
-#include <new.h>
 
 class PDriverVWorkspace;
 

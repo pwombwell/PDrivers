@@ -539,10 +539,10 @@ MyError plot_linebothends(const Point<OS::Unit>& p0,
                           CoreWS& ws)
 {
     (void)p2;
-    if (!ws.currentws)
+    if (!ws.currentJob())
         return nullptr;
 
-    JobWS& job = *(JobWS*)ws.currentws;
+    JobWS& job = *(JobWS*)ws.currentJob();
     Draw::Path path = plot_generate_line_path(job, p0, p1);
     return plot_strokeit(path, job, ws);
 }
@@ -594,10 +594,10 @@ MyError plot_dottedbothends(const Point<OS::Unit>& p0,
                             CoreWS& ws)
 {
     (void)p2;
-    if (!ws.currentws)
+    if (!ws.currentJob())
         return nullptr;
 
-    JobWS& job = *(JobWS*)ws.currentws;
+    JobWS& job = *(JobWS*)ws.currentJob();
     MyError err = plot_generate_dot_dash(job, ws);
     if (err != nullptr)
         return err;
@@ -655,10 +655,10 @@ MyError plot_strokecircle(const Point<OS::Unit>& p0,
                           CoreWS& ws)
 {
     (void)p2;
-    if (!ws.currentws)
+    if (!ws.currentJob())
         return nullptr;
 
-    JobWS& job = *(JobWS*)ws.currentws;
+    JobWS& job = *(JobWS*)ws.currentJob();
     Draw::Path path = plot_generate_circle_path(job, p0, p1);
     return plot_strokeit(path, job, ws);
 }
@@ -669,10 +669,10 @@ MyError plot_fillcircle(const Point<OS::Unit>& p0,
                         CoreWS& ws)
 {
     (void)p2;
-    if (!ws.currentws)
+    if (!ws.currentJob())
         return nullptr;
 
-    JobWS& job = *(JobWS*)ws.currentws;
+    JobWS& job = *(JobWS*)ws.currentJob();
     Draw::Path path = plot_generate_circle_path(job, p0, p1);
     return plot_fillit(path, job, ws);
 }
@@ -682,10 +682,10 @@ MyError plot_strokearc(const Point<OS::Unit>& p0,
                        const Point<OS::Unit>& p2,
                        CoreWS& ws)
 {
-    if (!ws.currentws)
+    if (!ws.currentJob())
         return nullptr;
 
-    JobWS& job = *(JobWS*)ws.currentws;
+    JobWS& job = *(JobWS*)ws.currentJob();
     Draw::PathComponent* end = plot_generate_arc_path(job, p0, p1, p2);
     *end = Draw::DrawOp_End;
     return plot_strokeit(plot_path(job), job, ws);
@@ -696,10 +696,10 @@ MyError plot_fillchord(const Point<OS::Unit>& p0,
                        const Point<OS::Unit>& p2,
                        CoreWS& ws)
 {
-    if (!ws.currentws)
+    if (!ws.currentJob())
         return nullptr;
 
-    JobWS& job = *(JobWS*)ws.currentws;
+    JobWS& job = *(JobWS*)ws.currentJob();
     Draw::PathComponent* end = plot_generate_arc_path(job, p0, p1, p2);
     *end++ = Draw::DrawOp_CloseWithLine;
     *end = Draw::DrawOp_End;
@@ -711,10 +711,10 @@ MyError plot_fillsector(const Point<OS::Unit>& p0,
                         const Point<OS::Unit>& p2,
                         CoreWS& ws)
 {
-    if (!ws.currentws)
+    if (!ws.currentJob())
         return nullptr;
 
-    JobWS& job = *(JobWS*)ws.currentws;
+    JobWS& job = *(JobWS*)ws.currentJob();
     Draw::Point centre(Draw::fromOSUnit(p2));
     Draw::PathComponent* end = plot_generate_arc_path(job, p0, p1, p2);
     *end++ = Draw::DrawOp_Line;
@@ -730,10 +730,10 @@ MyError plot_strokeellipse(const Point<OS::Unit>& p0,
                            const Point<OS::Unit>& p2,
                            CoreWS& ws)
 {
-    if (!ws.currentws)
+    if (!ws.currentJob())
         return nullptr;
 
-    JobWS& job = *(JobWS*)ws.currentws;
+    JobWS& job = *(JobWS*)ws.currentJob();
     Draw::Path path = plot_generate_ellipse_path(job, p0, p1, p2);
     return plot_strokeit(path, job, ws);
 }
@@ -743,10 +743,10 @@ MyError plot_fillellipse(const Point<OS::Unit>& p0,
                          const Point<OS::Unit>& p2,
                          CoreWS& ws)
 {
-    if (!ws.currentws)
+    if (!ws.currentJob())
         return nullptr;
 
-    JobWS& job = *(JobWS*)ws.currentws;
+    JobWS& job = *(JobWS*)ws.currentJob();
     Draw::Path path = plot_generate_ellipse_path(job, p0, p1, p2);
     return plot_fillit(path, job, ws);
 }
@@ -756,10 +756,10 @@ MyError plot_parallelogram(const Point<OS::Unit>& p0,
                            const Point<OS::Unit>& p2,
                            CoreWS& ws)
 {
-    if (!ws.currentws)
+    if (!ws.currentJob())
         return nullptr;
 
-    JobWS& job = *(JobWS*)ws.currentws;
+    JobWS& job = *(JobWS*)ws.currentJob();
     Draw::PathComponent* path = plot_path_components(job);
     Draw::Point s0(Draw::fromOSUnit(p0));
     Draw::Point s1(Draw::fromOSUnit(p1));
@@ -789,10 +789,10 @@ MyError plot_rectangle(const Point<OS::Unit>& p0,
                        CoreWS& ws)
 {
     (void)p2;
-    if (!ws.currentws)
+    if (!ws.currentJob())
         return nullptr;
 
-    JobWS& job = *(JobWS*)ws.currentws;
+    JobWS& job = *(JobWS*)ws.currentJob();
     Draw::PathComponent* path = plot_path_components(job);
     Draw::Point s0(Draw::fromOSUnit(p0));
     Draw::Point s1(Draw::fromOSUnit(p1));
@@ -820,10 +820,10 @@ MyError plot_triangle(const Point<OS::Unit>& p0,
                       const Point<OS::Unit>& p2,
                       CoreWS& ws)
 {
-    if (!ws.currentws)
+    if (!ws.currentJob())
         return nullptr;
 
-    JobWS& job = *(JobWS*)ws.currentws;
+    JobWS& job = *(JobWS*)ws.currentJob();
     Draw::PathComponent* path = plot_path_components(job);
     Draw::Point s0(Draw::fromOSUnit(p0));
     Draw::Point s1(Draw::fromOSUnit(p1));
@@ -861,7 +861,7 @@ MyError plot_point(const Point<OS::Unit>& p0,
 
 MyError plot_fillclipbox(CoreWS& ws)
 {
-    CoreJobWS* coreJobWS = ws.currentws;
+    CoreJobWS* coreJobWS = ws.currentJob();
     if (coreJobWS == nullptr)
         return nullptr;
     if ((coreJobWS->disabled & Disabled_NullClip) != 0u)

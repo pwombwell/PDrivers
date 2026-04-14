@@ -20,6 +20,7 @@ DEFINE_ENUM_BITWISE_OPERATORS(Disabled);
 
 /* Flags used by Font_Paint. */
 enum FontPaintFlag /* : uint32_t */ {
+    FontPaintFlag_None          =      0,
     FontPaintFlag_Justify       =  1u<<0,
     FontPaintFlag_Rubout        =  1u<<1,
     FontPaintFlag_Mpoint        =  1u<<4,
@@ -34,6 +35,7 @@ enum FontPaintFlag /* : uint32_t */ {
     FontPaintFlag_32bit         = 1u<<13,
     FontPaintFlag_Blendsupr     = 1u<<14
 };
+DEFINE_ENUM_BITWISE_OPERATORS(FontPaintFlag);
 
 /* Flags used by Font_ScanString. */
 #define fontscanflag_findcaret (1u << 17)

@@ -12,13 +12,13 @@ static const uint8_t set_text_width_string[] = {4, 23, 17, 7, 6};
 
 MyError vdu5_char(uint8_t ch, Point<OS::Unit>p, CoreWS& ws)
 {
-    CoreJobWS *core_job_ws = ws.currentws;
+    CoreJobWS *core_job_ws = ws.currentJob();
     if (core_job_ws->disabled & Disabled_NullClip) {
         return nullptr;
     }
 
-    JobWS *job_ws = (JobWS *)ws.currentws;
-    AutoPassthrough autoPT(ws.m_interceptor, Passthrough_Sprite);
+    JobWS *job_ws = (JobWS *)ws.currentJob();
+    AutoPassthrough autoPT(ws.m_interceptMgr, Passthrough_Sprite);
 
     MyError err;
     
@@ -65,7 +65,7 @@ MyError vdu5_delete(Point<OS::Unit> p, CoreWS& ws)
     if (err)
         return err;
 
-    AutoPassthrough autoPT(ws.m_interceptor, Passthrough_Sprite);
+    AutoPassthrough autoPT(ws.m_interceptMgr, Passthrough_Sprite);
     return vdu_char(ws, 127);
 }
 

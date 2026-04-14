@@ -6,6 +6,7 @@
 #include "EscapeState.h"
 #include "FontPaintState.h"
 #include "Intercept.h"
+#include "JobManager.h"
 #include "MsgCode.h"
 #include "OS.h"
 #include "FontBlock.h"
@@ -20,18 +21,33 @@ class PDriverWS;
 
 class CoreWS {
 public:
-    // Return any current job.
-    CoreJobWS* getJob() { return currentws; }
+    static CoreWS& instance();
+
+    CoreWS()
+        : modulePrivateWord(nullptr)
+        , ctrans_selgentab_R5(0)
+        , jpeg_ctransflag(false)
+        , jpeg_maxmemory(0)
+        , m_countingPass(false)
+        , counting_nextrect(nullptr)
+        , m_interceptMgr(*this)
+        , m_escapeState(m_interceptMgr, messages)
+    {}
+
+    JobManager& jobMgr() { return m_jobManager; }
+    const JobManager& jobMgr() const { return m_jobManager; }
+    CoreJobWS* currentJob() const { return m_jobManager.current(); }
+
+    InterceptManager& interceptMgr() { return m_interceptMgr; }
 
     PDriverWS& toPDriverWS();
     const PDriverWS& toPDriverWS() const;
 
-    /* current print job handle/workspace and list head */
     void* modulePrivateWord;
-    CoreJobWS* currentws; /* nullptr if there is no current job. */
-    CoreJobWS* printjoblist;
 
-    Interceptor m_interceptor;
+    /* current print job handle/workspace and list head */
+
+    InterceptManager m_interceptMgr;
 
     MsgCode messages;
 
@@ -40,6 +56,7 @@ public:
 
     /* Global PDriver_Info. */
     struct GlobalPDriverInfo : PDriverInfo {
+        GlobalPDriverInfo() : nameLength(0) {}
         // size of name string (if != nullptr), including terminator.
         uint32_t    nameLength;
     } globalInfo;
@@ -61,9 +78,9 @@ public:
     uint32_t jpeg_maxmemory; // max memory SpriteExtend requires for any JPEGs.
 
     // Counting pass. True if asking for rectangles only to count such things
-    // as JPEG memory requirements
-    bool counting_pass;
-    UserRectangle *counting_nextrect;
+    // as JPEG memory requirements. I can't find this documented anywhere.
+    bool m_countingPass;
+    UserRectangle* counting_nextrect;
 
     /* mjs fudge */
     uint8_t pdriver_dp_max_mem_buff[32];
@@ -73,25 +90,11 @@ public:
 
     FontPaintState& fontPaint() { return m_fontPaint; }
     const FontPaintState& fontPaint() const { return m_fontPaint; }
+
+private:
+
+    JobManager m_jobManager;
 };
-
-MyError allocatePDriverWS(CoreWS*& wsOut);
-void freePDriverWS(CoreWS* ws);
-
-inline CoreWS*& coreWsSlot(void* pw)
-{
-    return *(CoreWS**)pw;
-}
-
-inline CoreWS& coreWs(void* pw)
-{
-    return *coreWsSlot(pw);
-}
-
-inline const CoreWS& coreWs(const void* pw)
-{
-    return *(*(CoreWS* const*)pw);
-}
 
 // Include from the implementation's directory.
 #include "GlobalWS.h"

@@ -7,7 +7,7 @@
 #include "Core/Workspace.h"
 
 Output::Output(CoreWS& ws)
-    : OutputBuffer(ws.currentws->jobhandle)
+    : OutputBuffer(ws.currentJob()->jobhandle)
 {
 }
 

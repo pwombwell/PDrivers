@@ -20,7 +20,7 @@
 // Subroutine to pass the character in R0 through to the real VDU drivers
 MyError vdu_char(CoreWS& ws, uint8_t ch)
 {
-    AutoPassthrough autoPT(ws.m_interceptor, Passthrough_Wrch);
+    AutoPassthrough autoPT(ws.m_interceptMgr, Passthrough_Wrch);
     MyError err = XOS_WriteC(ch);
     return err;
 }
@@ -28,7 +28,7 @@ MyError vdu_char(CoreWS& ws, uint8_t ch)
 MyError vdu_stringN(CoreWS& ws,
                             const uint8_t *data,
                             uint32_t len) {
-    AutoPassthrough autoPT(ws.m_interceptor, Passthrough_Wrch);
+    AutoPassthrough autoPT(ws.m_interceptMgr, Passthrough_Wrch);
     MyError err = XOS_WriteN(data, len);
     return err;
 }
@@ -222,7 +222,7 @@ MyError CallPDumperForJob(JobWS *job_ws,
 /* ---- Sprite helpers ---- */
 
 // The original falls into pass_spriteop, which sets Passthrough_Sprite.
-Sprite::Selector myspriteop(JobWS* job_ws, DpBufferSprite& buffer)
+Sprite::Selector myspriteop(JobWS* job_ws, DP::BufferSprite& buffer)
 {
     return buffer.selector(job_ws->output().spriteArea());
 }
@@ -234,7 +234,7 @@ MyError redirect_output(JobWS *job_ws, CoreWS& ws)
     Sprite::Area* spriteArea = job_ws->output().spriteArea();
 
     // need to get redirection params in sprite pointer form for recognition by main code
-    DpBufferSprite* spriteId = job_ws->output().currentBuffer();
+    DP::BufferSprite* spriteId = job_ws->output().currentBuffer();
 
     if (spriteArea == nullptr) {
         // Get info about the system sprite area
@@ -250,7 +250,7 @@ MyError redirect_output(JobWS *job_ws, CoreWS& ws)
     Sprite::Selector selector(spriteArea, spriteId->name());
 
     {
-        AutoPassthrough autoPT(ws.m_interceptor, Passthrough_Sprite);
+        AutoPassthrough autoPT(ws.m_interceptMgr, Passthrough_Sprite);
         if ((err = selector.resolve(resolved)) != nullptr)
             return err;
 
@@ -287,7 +287,7 @@ MyError restore_output_state(JobWS *job_ws, CoreWS& ws)
         return nullptr;
 
     {
-        AutoPassthrough autoPT(ws.m_interceptor, Passthrough_Sprite);
+        AutoPassthrough autoPT(ws.m_interceptMgr, Passthrough_Sprite);
         job_ws->output().savedVduState().restore();
     }
 
@@ -462,12 +462,12 @@ uint32_t BigSquareRoot(uint32_t hi, uint32_t lo) {
 /* ---- Rotation helpers ---- */
 
 static MyError resolveBufferHeader(JobWS* jobWS,
-                                            const DpBufferSprite& buffer,
+                                            const DP::BufferSprite& buffer,
                                             Sprite::ResolvedSelector& resolved,
                                             Sprite::Header*& header,
                                             CoreWS& ws)
 {
-    AutoPassthrough autoPT(ws.m_interceptor, Passthrough_Sprite);
+    AutoPassthrough autoPT(ws.m_interceptMgr, Passthrough_Sprite);
     MyError err = buffer.selector(jobWS->output().spriteArea()).resolve(resolved);
     if (err != nullptr)
         return err;
@@ -485,7 +485,7 @@ static MyError flipCurrentBuffer(JobWS* jobWS,
 
     Sprite::Selector selector = myspriteop(jobWS, *jobWS->output().currentBuffer());
 
-    AutoPassthrough autoPT(ws.m_interceptor, Passthrough_Sprite);
+    AutoPassthrough autoPT(ws.m_interceptMgr, Passthrough_Sprite);
     return _swix(OS_SpriteOp,
                  _INR(0, 2),
                  selector.areaValue() | reason,
@@ -737,8 +737,8 @@ MyError flip_buffer(JobWS* jobWS,
 }
 
 static MyError copySpriteWithRotateGeneric(JobWS* jobWS,
-                                                    const DpBufferSprite& source,
-                                                    const DpBufferSprite& destination,
+                                                    const DP::BufferSprite& source,
+                                                    const DP::BufferSprite& destination,
                                                     CoreWS& ws)
 {
     Sprite::ResolvedSelector sourceResolved;
@@ -769,8 +769,8 @@ static MyError copySpriteWithRotateGeneric(JobWS* jobWS,
 }
 
 static MyError copySpriteWithRotateFast(JobWS* jobWS,
-                                                 const DpBufferSprite& source,
-                                                 const DpBufferSprite& destination,
+                                                 const DP::BufferSprite& source,
+                                                 const DP::BufferSprite& destination,
                                                  FastRotateKind fastRotateKind,
                                                  CoreWS& ws)
 {
@@ -809,8 +809,8 @@ static MyError copySpriteWithRotateFast(JobWS* jobWS,
 }
 
 static FastRotateKind fastRotateKind(JobWS* jobWS,
-                                     const DpBufferSprite& source,
-                                     const DpBufferSprite& destination,
+                                     const DP::BufferSprite& source,
+                                     const DP::BufferSprite& destination,
                                      CoreWS& ws)
 {
     Sprite::ResolvedSelector sourceResolved;
@@ -832,16 +832,16 @@ static FastRotateKind fastRotateKind(JobWS* jobWS,
 }
 
 MyError copysprite_withrotate(JobWS* jobWS,
-                                       const DpBufferSprite& source,
-                                       const DpBufferSprite& destination,
+                                       const DP::BufferSprite& source,
+                                       const DP::BufferSprite& destination,
                                        CoreWS& ws)
 {
     return copySpriteWithRotateGeneric(jobWS, source, destination, ws);
 }
 
 MyError do_copysprite_withrotate(JobWS* jobWS,
-                                          const DpBufferSprite& source,
-                                          const DpBufferSprite& destination,
+                                          const DP::BufferSprite& source,
+                                          const DP::BufferSprite& destination,
                                           CoreWS& ws)
 {
     FastRotateKind kind = fastRotateKind(jobWS, source, destination, ws);
@@ -852,8 +852,8 @@ MyError do_copysprite_withrotate(JobWS* jobWS,
 }
 
 bool copysprite_withrotate_uses_fast_path(JobWS* jobWS,
-                                          const DpBufferSprite& source,
-                                          const DpBufferSprite& destination,
+                                          const DP::BufferSprite& source,
+                                          const DP::BufferSprite& destination,
                                           CoreWS& ws)
 {
     return fastRotateKind(jobWS, source, destination, ws) != FastRotate_None;

@@ -448,7 +448,7 @@ static MyError sprite_output_paletted_inline(const Sprite::ResolvedSelector& spr
                                                       const Sprite::Palette& palette,
                                                       CoreWS& ws)
 {
-    JobWS& job = *(JobWS *)ws.currentws;
+    JobWS& job = *(JobWS *)ws.currentJob();
 
     MyError err;
     Output output(job);
@@ -577,7 +577,7 @@ MyError sprite_mask_commonoutput(const Sprite::Selector& spriteIn,
                                           const Geometry::Size<uint32_t>& clip,
                                           CoreWS& ws)
 {
-    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    JobWS *ps_job_ws = (JobWS *)ws.currentJob();
     Output output(*ps_job_ws);
 
     if (!spriteInfo.hasMask())
@@ -687,7 +687,7 @@ MyError sprite_commonoutput(const Sprite::Selector& spriteIn,
 {
     (void)log2bpc;
 
-    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    JobWS *ps_job_ws = (JobWS *)ws.currentJob();
 
     MyError err;
     uint32_t log2bpp;
@@ -718,8 +718,8 @@ MyError sprite_put(const Sprite::Selector& sprite,
                    const ColourTrans::Block* table,
                    CoreWS& ws)
 {
-    CoreJobWS *core_job_ws = ws.currentws;
-    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    CoreJobWS *core_job_ws = ws.currentJob();
+    JobWS *ps_job_ws = (JobWS *)ws.currentJob();
     PDriverWS& psWS = *(PDriverWS *)&ws;
     Output output(*ps_job_ws);
     MyError err;
@@ -738,9 +738,9 @@ MyError sprite_put(const Sprite::Selector& sprite,
     ps_job_ws->sourceclip_x = 0;
     ps_job_ws->sourceclip_y = 0;
 
-    Passthrough old_passthrough = ws.m_interceptor.getPassthrough();
+    Passthrough old_passthrough = ws.m_interceptMgr.getPassthrough();
     psWS.globaltempws.spritePlotting.sprpassthrough = (uint8_t)old_passthrough;
-    ws.m_interceptor.addPassthrough(Passthrough_Sprite);
+    ws.m_interceptMgr.addPassthrough(Passthrough_Sprite);
 
 #if PSCoordSpeedUps
     if ((err = ensure_OScoords(*ps_job_ws, psWS)) != nullptr)
@@ -855,7 +855,7 @@ sprite_put_cleanup:
 #if Medusa
     // colourTrans32K should be auto-destroyed.
 #endif
-    ws.m_interceptor.setPassthrough(old_passthrough);
+    ws.m_interceptMgr.setPassthrough(old_passthrough);
 
     return err;
 }
@@ -867,10 +867,10 @@ MyError sprite_mask(const Sprite::Selector& sprite,
                     const void *trans_table,
                     CoreWS& ws)
 {
-    CoreJobWS *core_job_ws = ws.currentws;
+    CoreJobWS *core_job_ws = ws.currentJob();
     (void)gcolAction;
     (void)trans_table;
-    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    JobWS *ps_job_ws = (JobWS *)ws.currentJob();
     PDriverWS& psWS = *(PDriverWS *)&ws;
     Output output(*ps_job_ws);
     MyError err = nullptr;
@@ -880,9 +880,9 @@ MyError sprite_mask(const Sprite::Selector& sprite,
     ps_job_ws->sourceclip_x = 0;
     ps_job_ws->sourceclip_y = 0;
 
-    Passthrough old_passthrough = ws.m_interceptor.getPassthrough();
+    Passthrough old_passthrough = ws.m_interceptMgr.getPassthrough();
     psWS.globaltempws.spritePlotting.sprpassthrough = (uint8_t)old_passthrough;
-    ws.m_interceptor.addPassthrough(Passthrough_Sprite);
+    ws.m_interceptMgr.addPassthrough(Passthrough_Sprite);
 
 #if PSCoordSpeedUps
     err = ensure_OScoords(*ps_job_ws, psWS);
@@ -959,7 +959,7 @@ MyError sprite_mask(const Sprite::Selector& sprite,
     err = output_grestore(*ps_job_ws, psWS);
 
 sprite_mask_cleanup:
-    ws.m_interceptor.setPassthrough(old_passthrough);
+    ws.m_interceptMgr.setPassthrough(old_passthrough);
     return err;
 }
 

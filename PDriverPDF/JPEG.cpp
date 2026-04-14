@@ -44,12 +44,12 @@ MyError jpeg_plotscaled(const uint8_t *jpeg,
                         const Sprite::ScaleFactor *scale,
                         CoreWS& ws)
 {
-    JobWS& job = (JobWS&)*ws.currentws;
+    JobWS& job = (JobWS&)*ws.currentJob();
     PDriverWS& psWS = *(PDriverWS *)&ws;
     (void)flags;
     MyError err = nullptr;
 
-    if (ws.counting_pass != 0u)
+    if (ws.m_countingPass)
         return nullptr;
 
     JPEG::Info info;
@@ -114,7 +114,7 @@ MyError jpeg_plotscaled(const uint8_t *jpeg,
 static MyError commonPrologue(const uint8_t* jpeg, uint32_t length, PDF::ImageRecord*& imageRecord, PDriverWS& ws)
 {
     MyError err;
-    JobWS& job = (JobWS&)*ws.currentws;
+    JobWS& job = (JobWS&)*ws.currentJob();
 
     JPEG::Info info;
     if ((err = info.parse(jpeg, length)) != nullptr)
@@ -158,7 +158,7 @@ MyError jpeg_plottransformed(const uint8_t* jpeg, uint32_t length,
     PDriverWS& psWS = *(PDriverWS *)&ws;
     PDF::ImageRecord* imageRecord;
 
-    if (ws.counting_pass)
+    if (ws.m_countingPass)
         return nullptr;
 
     Output output(psWS);
@@ -227,7 +227,7 @@ MyError jpeg_plottransformed(const uint8_t* jpeg, uint32_t length,
     PDriverWS& psWS = *(PDriverWS *)&ws;
     PDF::ImageRecord* imageRecord;
 
-    if (ws.counting_pass)
+    if (ws.m_countingPass)
         return nullptr;
 
     if ((err = commonPrologue(jpeg, length, imageRecord, psWS)) != nullptr)

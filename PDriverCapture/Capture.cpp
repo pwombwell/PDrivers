@@ -15,15 +15,14 @@
 #include <string.h>
 
 static CoreWS* g_captureWs = nullptr;
-static const char kCapturePrinterName[] = "PDriverCapture";
 
 static MyError captureWrite(const CoreWS& ws, const char* text)
 {
-    if (text == nullptr || ws.currentws == nullptr)
+    if (text == nullptr || ws.currentJob() == nullptr)
         return nullptr;
 
     uint32_t unwritten = 0;
-    return OSGBPB::xwrite(ws.currentws->jobhandle, text, (int)strlen(text), unwritten);
+    return OSGBPB::xwrite(ws.currentJob()->jobhandle, text, (int)strlen(text), unwritten);
 }
 
 static MyError captureLogv(const CoreWS& ws, const char* format, va_list args)
@@ -99,7 +98,7 @@ MyError configure_init(CoreWS& ws)
          PDriverInfo::Features_MiscOp |
          PDriverInfo::Features_SetDevice |
          PDriverInfo::Features_DeclareFont);
-    ws.globalInfo.printerName = kCapturePrinterName;
+    ws.globalInfo.printerName = "PDriverCapture";
     ws.globalInfo.nameLength = (uint32_t)sizeof(kCapturePrinterName);
     ws.globalInfo.htoneResX = ws.globalInfo.pixelResX;
     ws.globalInfo.htoneResY = ws.globalInfo.pixelResY;
@@ -234,9 +233,9 @@ MyError pagebox_setup(int32_t copies,
 {
     UNUSED(page_number);
 
-    JobWS* jobWs = (JobWS*)ws.currentws;
+    JobWS* jobWs = (JobWS*)ws.currentJob();
     if (jobWs != nullptr)
-        jobWs->m_currentRect = ws.currentws->rectlist.head();
+        jobWs->m_currentRect = ws.currentJob()->rectlist.head();
 
     return captureLogf(ws, "pagebox_setup %ld %u",
                        (long)copies,
@@ -256,7 +255,7 @@ MyError pagebox_nextbox(int32_t copies_in,
     if (err != nullptr)
         return err;
 
-    JobWS* jobWs = (JobWS*)ws.currentws;
+    JobWS* jobWs = (JobWS*)ws.currentJob();
     UserRectangle* rect = (jobWs != nullptr) ? jobWs->m_currentRect : nullptr;
     if (rect == nullptr) {
         if (copies_out != nullptr)

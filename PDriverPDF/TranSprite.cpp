@@ -89,8 +89,8 @@ static MyError transsprite_plot(uint32_t reason,
                                          const ColourTrans::Block* table,
                                          CoreWS& ws)
 {
-    CoreJobWS *core_job_ws = ws.currentws;
-    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    CoreJobWS *core_job_ws = ws.currentJob();
+    JobWS *ps_job_ws = (JobWS *)ws.currentJob();
     PDriverWS& psWS = *(PDriverWS *)&ws;
     Output output(*ps_job_ws);
     MyError err;
@@ -116,9 +116,9 @@ static MyError transsprite_plot(uint32_t reason,
     ColourTransBlock32K colourTrans32K;
 #endif
 
-    Passthrough old_passthrough = ws.m_interceptor.getPassthrough();
+    Passthrough old_passthrough = ws.m_interceptMgr.getPassthrough();
     psWS.globaltempws.spritePlotting.sprpassthrough = (uint8_t)old_passthrough;
-    ws.m_interceptor.addPassthrough(Passthrough_Sprite);
+    ws.m_interceptMgr.addPassthrough(Passthrough_Sprite);
 
     int32_t spriteWidth = spriteInfo.width();
     int32_t spriteHeight = spriteInfo.height();
@@ -336,7 +336,7 @@ transsprite_cleanup:
 #if Medusa
     // colourTrans32K will free up in its destructor.
 #endif
-    ws.m_interceptor.setPassthrough(old_passthrough);
+    ws.m_interceptMgr.setPassthrough(old_passthrough);
     return err;
 }
 

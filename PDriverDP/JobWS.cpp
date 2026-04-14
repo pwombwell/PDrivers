@@ -5,7 +5,7 @@
 
 #include <string.h>
 
-void DpJobConfig::copyFrom(const PDriverWS& ws)
+void DP::JobConfig::copyFrom(const PDriverWS& ws)
 {
     m_dumpDepth = ws.printer_dump_depth;
     m_interlace = ws.printer_interlace;

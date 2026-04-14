@@ -133,7 +133,7 @@ MyError font_declare(const char *name,
                              uint32_t flags,
                              CoreWS& ws)
 {
-    JobWS& jobWS = (JobWS&)ws.currentws;
+    JobWS& jobWS = (JobWS&)ws.currentJob();
     const FontPaintState& fontPaint = ws.fontPaint();
     PDriverWS& psWS = (PDriverWS&)ws;
     PsFontCatalog& fonts(jobWS.document().fonts());
@@ -216,7 +216,7 @@ MyError font_declare(const char *name,
 MyError font_losefont(FontHandle handle,
                               CoreWS& ws)
 {
-    JobWS& jobWS = (JobWS&)ws.currentws;
+    JobWS& jobWS = (JobWS&)ws.currentJob();
     const FontPaintState& fontPaint = ws.fontPaint();
     PDriverWS& psWS = (PDriverWS&)ws;
     if (handle == 0) {
@@ -231,7 +231,7 @@ MyError font_losefont(FontHandle handle,
 
 void font_fontslost(CoreWS& ws)
 {
-    JobWS& jobWS = (JobWS&)ws.currentws;
+    JobWS& jobWS = (JobWS&)ws.currentJob();
     PDriverWS& psWS = (PDriverWS&)ws;
     for (int32_t idx = 255; idx >= 0; --idx) {
         invalidate_fontstack((uint32_t)idx, jobWS, psWS);
@@ -244,7 +244,7 @@ MyError font_stringstart(uint32_t *max_chars_minus1,
                                  uint32_t *passes,
                                  CoreWS& ws)
 {
-    JobWS& jobWS = (JobWS&)ws.currentws;
+    JobWS& jobWS = (JobWS&)ws.currentJob();
     const FontPaintState& fontPaint = ws.fontPaint();
     PDriverWS& psWS = (PDriverWS&)ws;
     MyError err = nullptr;
@@ -298,7 +298,7 @@ MyError font_stringstart(uint32_t *max_chars_minus1,
 /* The string finalisation routine. */
 MyError font_stringend(CoreWS& ws)
 {
-    JobWS& jobWS = (JobWS&)ws.currentws;
+    JobWS& jobWS = (JobWS&)ws.currentJob();
     PDriverWS& psWS = (PDriverWS&)ws;
 #if PSCoordSpeedUps
 #if PSDebugFont
@@ -323,7 +323,7 @@ MyError font_stringend(CoreWS& ws)
 /* The pass initialisation routine. */
 MyError font_passstart(uint32_t pass, CoreWS& ws)
 {
-    JobWS& jobWS = (JobWS&)ws.currentws;
+    JobWS& jobWS = (JobWS&)ws.currentJob();
     const FontPaintState& fontPaint = ws.fontPaint();
     PDriverWS& psWS = (PDriverWS&)ws;
     MyError err = nullptr;
@@ -360,7 +360,7 @@ MyError font_passstart(uint32_t pass, CoreWS& ws)
 MyError font_passend(uint32_t pass,
                              CoreWS& ws)
 {
-    JobWS& jobWS = (JobWS&)ws.currentws;
+    JobWS& jobWS = (JobWS&)ws.currentJob();
     const FontPaintState& fontPaint = ws.fontPaint();
     PDriverWS& psWS = (PDriverWS&)ws;
     if (pass != 2) {
@@ -391,7 +391,7 @@ MyError font_paintchunk(const uint8_t *chunk,
 {
     int32_t x = position.x.raw();
     int32_t y = position.y.raw();
-    JobWS& jobWS = (JobWS&)ws.currentws;
+    JobWS& jobWS = (JobWS&)ws.currentJob();
     const FontPaintState& fontPaint = ws.fontPaint();
     PDriverWS& psWS = (PDriverWS&)ws;
     MyError err = nullptr;
@@ -767,7 +767,7 @@ MyError font_paintchunk(const uint8_t *chunk,
 MyError font_bg(uint32_t gcol,
                         CoreWS& ws)
 {
-    JobWS& jobWS = (JobWS&)ws.currentws;
+    JobWS& jobWS = (JobWS&)ws.currentJob();
     PDriverWS& psWS = (PDriverWS&)ws;
 #if PSDebugFont
     MyError err = output_immstring("% font_bg\n", psWS);
@@ -785,7 +785,7 @@ MyError font_bg(uint32_t gcol,
 MyError font_fg(uint32_t gcol,
                         CoreWS& ws)
 {
-    JobWS& jobWS = (JobWS&)ws.currentws;
+    JobWS& jobWS = (JobWS&)ws.currentJob();
     PDriverWS& psWS = (PDriverWS&)ws;
 #if PSDebugFont
     MyError err = output_immstring("%! font_fg\n", psWS);
@@ -803,7 +803,7 @@ MyError font_fg(uint32_t gcol,
 MyError font_absbg(uint32_t bbGGRR00,
                             CoreWS& ws)
 {
-    JobWS& jobWS = (JobWS&)ws.currentws;
+    JobWS& jobWS = (JobWS&)ws.currentJob();
     PDriverWS& psWS = (PDriverWS&)ws;
 #if PSDebugFont
     MyError err = output_immstring("% font_absbg\n", psWS);
@@ -821,7 +821,7 @@ MyError font_absbg(uint32_t bbGGRR00,
 MyError font_absfg(uint32_t bbGGRR00,
                             CoreWS& ws)
 {
-    JobWS& jobWS = (JobWS&)ws.currentws;
+    JobWS& jobWS = (JobWS&)ws.currentJob();
     PDriverWS& psWS = (PDriverWS&)ws;
 #if PSDebugFont
     MyError err = output_immstring("% font_absfg\n", psWS);
@@ -839,7 +839,7 @@ MyError font_absfg(uint32_t bbGGRR00,
 MyError font_coloffset(int32_t offset,
                                 CoreWS& ws)
 {
-    JobWS& jobWS = (JobWS&)ws.currentws;
+    JobWS& jobWS = (JobWS&)ws.currentJob();
     PDriverWS& psWS = (PDriverWS&)ws;
 #if PSDebugFont
     MyError err = output_immstring("% font_coloffset\n", psWS);
@@ -856,7 +856,7 @@ MyError font_coloffset(int32_t offset,
 
 MyError font_savecolours(CoreWS& ws)
 {
-    JobWS& jobWS = (JobWS&)ws.currentws;
+    JobWS& jobWS = (JobWS&)ws.currentJob();
     PDriverWS& psWS = (PDriverWS&)ws;
 #if PSDebugFont
     MyError err = output_immstring("% font_savecolours\n", psWS);
@@ -873,7 +873,7 @@ MyError font_savecolours(CoreWS& ws)
 
 static MyError font_restorecolours(CoreWS& ws)
 {
-    JobWS& jobWS = (JobWS&)ws.currentws;
+    JobWS& jobWS = (JobWS&)ws.currentJob();
     PDriverWS& psWS = (PDriverWS&)ws;
     (void)psWS;
 

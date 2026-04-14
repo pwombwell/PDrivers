@@ -50,14 +50,14 @@ MyError pagebox_setup(int32_t copies,
                               const char *page_number,
                               CoreWS& ws)
 {
-    CoreJobWS *core_job_ws = ws.currentws;
-    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    CoreJobWS *core_job_ws = ws.currentJob();
+    JobWS *ps_job_ws = (JobWS *)ws.currentJob();
     PDriverWS& psWS = *(PDriverWS *)&ws;
     (void)copies;
     (void)page_sequence;
     (void)page_number;
 
-    ws.counting_pass = 0u;
+    ws.m_countingPass = false;
 
 #if PSDebugPageBox
     Output output(*ps_job_ws);
@@ -83,7 +83,7 @@ MyError pagebox_nextbox(uint32_t& copies,
                         CoreWS& ws)
 {
     MyError err;
-    JobWS& job = (JobWS&)*ws.currentws;
+    JobWS& job = (JobWS&)*ws.currentJob();
     PDriverWS& psWS = *(PDriverWS *)&ws;
 #if PSDebugPageBox
     Output output(job);
@@ -130,8 +130,8 @@ MyError pagebox_nextbox(uint32_t& copies,
 
 MyError pagebox_setmaxbox(CoreWS& ws)
 {
-    CoreJobWS *core_job_ws = ws.currentws;
-    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    CoreJobWS *core_job_ws = ws.currentJob();
+    JobWS *ps_job_ws = (JobWS *)ws.currentJob();
     Output output(*ps_job_ws);
 #if PSDebugPageBox
     MyError err = output.write("% pagebox_setmaxbox\n");
@@ -195,9 +195,9 @@ MyError pagebox_setmaxbox(CoreWS& ws)
 
 MyError pagebox_cleartobg(CoreWS& ws)
 {
-    CoreJobWS *core_job_ws = ws.currentws;
+    CoreJobWS *core_job_ws = ws.currentJob();
 #if PSDebugPageBox
-    JobWS& job = *(JobWS *)ws.currentws;
+    JobWS& job = *(JobWS *)ws.currentJob();
     Output output(job);
     MyError err = output.write("% pagebox_cleartobg\n");
     if (err) {
@@ -214,7 +214,7 @@ MyError pagebox_cleartobg(CoreWS& ws)
 
 MyError pagebox_setnewbox(const Rect<OS::Unit>& box, CoreWS& ws)
 {
-    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    JobWS *ps_job_ws = (JobWS *)ws.currentJob();
     Output output(*ps_job_ws);
 #if PSDebugPageBox
     MyError err = output.write("% pagebox_setnewbox\n");

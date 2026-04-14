@@ -130,8 +130,8 @@ MyError InterceptJPEG::intercept(const OS::Regs& regs)
 extern "C" _kernel_oserror*
 PDriver_JPEGSWI_Handler(int, _kernel_swi_regs* regs, void* pw)
 {
-    CoreWS& ws = coreWs(pw);
-    CoreJobWS& job = *ws.currentws;
+    CoreWS& ws = CoreWS::instance();
+    CoreJobWS& job = *ws.currentJob();
 
     InterceptJPEG intercept(ws, job);
 

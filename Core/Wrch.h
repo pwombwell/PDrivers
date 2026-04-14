@@ -10,7 +10,7 @@ class CoreWS;
 
 class InterceptWrch : public InterceptorBase {
 public:
-    static VectorReturn intercept(OS::Regs& regs, CoreWS& ws);
+    static VectorReturn handler(OS::Regs& regs, CoreWS& ws);
 
 private:
     InterceptWrch(CoreWS& ws, CoreJobWS& job, OS::Regs& regs)
@@ -18,7 +18,7 @@ private:
     { }
 
     // Continuation of `interceptwrch`, but as a class member.
-    VectorReturn intercept();
+    VectorReturn handler();
 
     VectorReturn finish(VectorReturn ret);
     VectorReturn passDownChar(uint8_t ch);

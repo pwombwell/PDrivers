@@ -27,12 +27,12 @@ struct DpFontPaintBlock {
 
 static JobWS& currentJobWS(CoreWS& ws)
 {
-    return toJobWS(*ws.currentws);
+    return toJobWS(*ws.currentJob());
 }
 
 static const JobWS& currentJobWS(const CoreWS& ws)
 {
-    return toJobWS(*ws.currentws);
+    return toJobWS(*ws.currentJob());
 }
 
 static uint32_t stripType(const CoreWS& ws)
@@ -78,13 +78,13 @@ static MyError fontSetColours(CoreWS& ws)
     if (jobWS.config().use1bpp() != 0u)
 #endif
     {
-        AutoPassthrough autoPassthrough(ws.m_interceptor, Passthrough_ColTrans);
+        AutoPassthrough autoPassthrough(ws.m_interceptMgr, Passthrough_ColTrans);
         return _swix(Font_SetFontColours, _INR(0,3),
                      0u, jobWS.m_fontBG, jobWS.m_fontFG, 0u);
     }
 #endif
 
-    AutoPassthrough autoPassthrough(ws.m_interceptor, Passthrough_ColTrans);
+    AutoPassthrough autoPassthrough(ws.m_interceptMgr, Passthrough_ColTrans);
     return _swix(Font_SetPalette, _INR(1,6),
                  0u, 0u, 0u, jobWS.m_fontBG, jobWS.m_fontFG, 0u);
 }
@@ -199,7 +199,7 @@ MyError font_absfg(uint32_t bbGGRR00, CoreWS& ws)
 
 MyError font_bg(uint32_t gcol, CoreWS& ws)
 {
-    uint32_t rgb = pixval_lookup(gcol, *ws.currentws);
+    uint32_t rgb = pixval_lookup(gcol, *ws.currentJob());
     return font_absbg(rgb, ws);
 }
 
@@ -228,9 +228,9 @@ MyError font_stringstart(uint32_t* maxCharsMinus1,
                                   CoreWS& ws)
 {
     JobWS& jobWS = currentJobWS(ws);
-    Passthrough savedPassthrough = ws.m_interceptor.getPassthrough();
+    Passthrough savedPassthrough = ws.m_interceptMgr.getPassthrough();
     jobWS.m_stashedPassthrough = (uint8_t)savedPassthrough;
-    ws.m_interceptor.setPassthrough(Passthrough(savedPassthrough | Passthrough_Wrch | Passthrough_Draw));
+    ws.m_interceptMgr.setPassthrough(Passthrough(savedPassthrough | Passthrough_Wrch | Passthrough_Draw));
 
     uint32_t widthFlags = ws.fontPaint().m_initialFlags &
                           (FontPaintFlag_16bit | FontPaintFlag_32bit);
@@ -265,7 +265,7 @@ MyError font_paintchunk(const uint8_t* chunk,
 {
     (void)pass;
 
-    if ((ws.currentws->disabled & Disabled_NullClip) != 0u)
+    if ((ws.currentJob()->disabled & Disabled_NullClip) != 0u)
         return nullptr;
 
     int32_t x = position.x.raw();
@@ -398,7 +398,7 @@ MyError font_passend(uint32_t pass, CoreWS& ws)
 MyError font_stringend(CoreWS& ws)
 {
     JobWS& jobWS = currentJobWS(ws);
-    ws.m_interceptor.setPassthrough((Passthrough)jobWS.m_stashedPassthrough);
+    ws.m_interceptMgr.setPassthrough((Passthrough)jobWS.m_stashedPassthrough);
     return nullptr;
 }
 

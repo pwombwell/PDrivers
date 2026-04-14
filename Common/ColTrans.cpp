@@ -6,6 +6,7 @@
 
 #include "RLib/OS.h"
 #include "RLib/OS/Sprite.h"
+#include "Norcroft/new.h"
 
 enum { ThirtyTwo = 0x2E4B3233, ThirtyTwoPlus = 0x2B4B3233 };
 

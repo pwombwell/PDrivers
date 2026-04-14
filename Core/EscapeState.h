@@ -5,30 +5,20 @@
 
 #include "RLib/RLib.h"
 
-class Interceptor;
+class InterceptManager;
 class MsgCode;
 
 // The old ESCAPE state (for transfer between 'enableescapes' and
 // 'disableandcheckescapes').
 class EscapeState {
 public:
-    EscapeState()
-        : m_intercept(nullptr), m_msgCode(nullptr),
-          m_depth(0), m_oldState(0), m_oldEffect(0) { }
-
-    void bind(Interceptor& intercept, MsgCode& msgCode)
-    {
-        m_intercept = &intercept;
-        m_msgCode = &msgCode;
-    }
-
-    void reset()
-    {
-        m_depth = 0;
-        m_oldState = 0;
-        m_oldEffect = 0;
-        m_previous = EnvironmentHandler();
-    }
+    EscapeState(InterceptManager& interceptMgr, MsgCode& msgCode)
+        : m_interceptMgr(interceptMgr)
+        , m_msgCode(msgCode)
+        , m_depth(0)
+        , m_oldState(0)
+        , m_oldEffect(0)
+    { }
 
     // Subroutine to set up to pass OS_WriteC's through and then enable ESCAPEs.
     //   These effects only happen if there have been equal numbers of calls to
@@ -46,12 +36,12 @@ public:
     MyError disableAndCheck();
 
 private:
-    Interceptor*        m_intercept;
-    MsgCode*            m_msgCode;
+    InterceptManager&   m_interceptMgr;
+    MsgCode&        m_msgCode;
 
-    uint8_t             m_depth; // Used to avoid multiple changes.
-    uint8_t             m_oldState;
-    uint8_t             m_oldEffect;
+    uint8_t         m_depth; // Used to avoid multiple changes.
+    uint8_t         m_oldState;
+    uint8_t         m_oldEffect;
 
     struct EnvironmentHandler {
         EnvironmentHandler() : address(nullptr), r12(nullptr), buffer(nullptr) { }

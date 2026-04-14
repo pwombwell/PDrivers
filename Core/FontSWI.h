@@ -8,12 +8,12 @@ class CoreJobWS;
 class CoreWS;
 class FontPaintStream;
 
-class InterceptFontSWI : public InterceptorBase {
+class InterceptFont : public InterceptorBase {
 public:
     static MyError intercept(OS::Regs& regs, CoreWS& ws);
 
 private:
-    InterceptFontSWI(OS::Regs& regs, CoreWS& ws, CoreJobWS& job)
+    InterceptFont(OS::Regs& regs, CoreWS& ws, CoreJobWS& job)
         : m_regs(regs), m_ws(ws), m_job(job)
     { }
 
@@ -36,11 +36,11 @@ private:
 
     static MyError loseFont(FontHandle font, CoreWS& ws);
 
-    MyError setColours(int32_t bg,
-                       int32_t fg,
-                       int32_t offset);
-    MyError setPalette(int32_t bgIndex,
-                       int32_t fgIndex,
+    MyError setColours(uint32_t bg,
+                       uint32_t fg,
+                       uint32_t offset);
+    MyError setPalette(uint32_t bgIndex,
+                       uint32_t fgIndex,
                        int32_t offset,
                        uint32_t bgRgb,
                        uint32_t fgRgb);

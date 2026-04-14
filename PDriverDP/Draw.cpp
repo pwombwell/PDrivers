@@ -59,16 +59,16 @@ static MyError draw_fill(Draw::Path path,
                          Draw::Unit flatness,
                          CoreWS& ws)
 {
-    CoreJobWS* coreJobWS = ws.currentws;
+    CoreJobWS* coreJobWS = ws.currentJob();
     if (coreJobWS->disabled & Disabled_NullClip) {
         return nullptr;
     }
 
-    JobWS* jobWS = (JobWS*)ws.currentws;
+    JobWS* jobWS = (JobWS*)ws.currentJob();
     flatness = compute_flatness(*jobWS, flatness);
     Draw::Matrix drawMatrix = prepare_draw_matrix(*coreJobWS, *jobWS, matrix);
 
-    AutoPassthrough autoPT(ws.m_interceptor, Passthrough_Draw);
+    AutoPassthrough autoPT(ws.m_interceptMgr, Passthrough_Draw);
     MyError err = XDraw_Fill(path, flags, &drawMatrix, flatness);
     return err;
 }
@@ -82,16 +82,16 @@ static MyError draw_stroke_internal(Draw::Path path,
                                     const Draw::DashPattern* dash,
                                     CoreWS& ws)
 {
-    CoreJobWS* coreJobWS = ws.currentws;
+    CoreJobWS* coreJobWS = ws.currentJob();
     if (coreJobWS->disabled & Disabled_NullClip) {
         return nullptr;
     }
 
-    JobWS* jobWS = (JobWS*)ws.currentws;
+    JobWS* jobWS = (JobWS*)ws.currentJob();
     flatness = compute_flatness(*jobWS, flatness);
     Draw::Matrix drawMatrix = prepare_draw_matrix(*coreJobWS, *jobWS, matrix);
 
-    AutoPassthrough autoPT(ws.m_interceptor, Passthrough_Draw);
+    AutoPassthrough autoPT(ws.m_interceptMgr, Passthrough_Draw);
     MyError err = XDraw_Stroke(path, flags, &drawMatrix, flatness,
                                thickness, capJoin, dash);
     return err;

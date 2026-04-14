@@ -114,27 +114,3 @@ extern "C" int _ll_ucmpge(unsigned long long a, unsigned long long b)
     ub.uv = b;
     return u64UnsignedCompare(ua.u.hi, ua.u.lo, ub.u.hi, ub.u.lo) >= 0;
 }
-
-void* operator new(size_t size)
-{
-    void* block = nullptr;
-
-    if (size == 0u) {
-        size = 1u;
-    }
-
-    if (rma_claim(size, block) != nullptr) {
-        return nullptr;
-    }
-
-    return block;
-}
-
-void operator delete(void* block)
-{
-    if (block == nullptr) {
-        return;
-    }
-
-    (void)rma_free(block);
-}

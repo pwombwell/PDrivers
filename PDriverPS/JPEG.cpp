@@ -287,13 +287,13 @@ MyError jpeg_plotscaled(const uint8_t *jpeg,
                         const Sprite::ScaleFactor *scale,
                         CoreWS& ws)
 {
-    CoreJobWS *core_job_ws = ws.currentws;
-    JobWS& job = (JobWS&)*ws.currentws;
+    CoreJobWS *core_job_ws = ws.currentJob();
+    JobWS& job = (JobWS&)*ws.currentJob();
     PDriverWS& psWS = *(PDriverWS *)&ws;
     PS_JPEG_Flags psFlags = PS_JPEG_Flags_None;
     MyError err = nullptr;
 
-    if (ws.counting_pass)
+    if (ws.m_countingPass)
         return nullptr;
 
     *jpeg_buffer_sprite_slot(psWS) = 0;
@@ -332,7 +332,7 @@ static MyError commonPrologue(const uint8_t* jpeg, uint32_t length,
                               JPEG::Info& info, PS_JPEG_Flags& psFlags, PDriverWS& ws)
 {
     MyError err;
-    JobWS& job = (JobWS&)*ws.currentws;
+    JobWS& job = (JobWS&)*ws.currentJob();
 
     psFlags = PS_JPEG_Flags_None;
     *jpeg_buffer_sprite_slot(ws) = 0;
@@ -363,9 +363,9 @@ MyError jpeg_plottransformed(const uint8_t *jpeg, uint32_t length,
 {
     MyError err;
     PDriverWS& psWS = (PDriverWS&)ws;
-    JobWS& job = (JobWS&)*ws.currentws;
+    JobWS& job = (JobWS&)*ws.currentJob();
 
-    if (ws.counting_pass)
+    if (ws.m_countingPass)
         return nullptr;
 
     JPEG::Info info;
@@ -404,9 +404,9 @@ MyError jpeg_plottransformed(const uint8_t *jpeg, uint32_t length,
 {
     MyError err;
     PDriverWS& psWS = *(PDriverWS *)&ws;
-    JobWS& job = (JobWS&)*ws.currentws;
+    JobWS& job = (JobWS&)*ws.currentJob();
 
-    if (ws.counting_pass)
+    if (ws.m_countingPass)
         return nullptr;
 
     JPEG::Info info;

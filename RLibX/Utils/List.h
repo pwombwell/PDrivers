@@ -27,6 +27,8 @@ namespace Utils {
 template <typename T>
 class List {
 public:
+    List() : m_head(nullptr) {}
+
 #if 0
     class iterator {
     public:
@@ -60,7 +62,6 @@ public:
     };
 #endif
 
-    void init() { m_head = nullptr; }
     T* head() const { return m_head; }
     bool isEmpty() const { return m_head == nullptr; }
 #if 0

@@ -25,12 +25,6 @@ enum {
     FontReason_SetPalette = 0x13u
 };
 
-static const uint32_t kBitClear = FontPaintFlag_CoordsBlk |
-                                  FontPaintFlag_Matrix |
-                                  FontPaintFlag_Length |
-                                  FontPaintFlag_UseHandle |
-                                  FontPaintFlag_Mpoint;
-
 // Called every char(!). Determines if the font handle's changed,
 // if not returns the previous is-utf8 flag.
 class FontUtf8Cache
@@ -93,11 +87,10 @@ static MyError fontswi_paint_scanstring(FontPaintFlag flags,
     return err;
 }
 
-MyError InterceptFontSWI::setColours(int32_t bg,
-                                     int32_t fg,
-                                     int32_t offset)
+MyError InterceptFont::setColours(uint32_t bg,
+                                  uint32_t fg,
+                                  uint32_t offset)
 {
-    CoreJobWS *core_job_ws = &m_job;
     MyError err = nullptr;
 
 #if !FontColourFixes
@@ -109,8 +102,8 @@ MyError InterceptFontSWI::setColours(int32_t bg,
     }
 #endif
 
-    int32_t lgbpp = core_job_ws->screenVars.lgbpp;
-    int32_t *palette = core_job_ws->fontpalette;
+    int32_t lgbpp = m_job.screenVars.lgbpp;
+    int32_t *palette = m_job.fontpalette;
 
     int is_256 = (lgbpp == 3);
 #if Medusa
@@ -133,16 +126,16 @@ MyError InterceptFontSWI::setColours(int32_t bg,
         int32_t entry = palette[fg];
         if (entry == -1) {
 #if FontColourFixes
-            if (bg != (int32_t)TopBit) {
-                err = font_bg((uint32_t)bg, m_ws);
+            if (bg != TopBit) {
+                err = font_bg(bg, m_ws);
             }
 #else
             if (bg != -1) {
-                err = font_bg((uint32_t)bg, m_ws);
+                err = font_bg(bg, m_ws);
             }
 #endif
             if (!err) {
-                err = font_fg((uint32_t)fg, m_ws);
+                err = font_fg(fg, m_ws);
             }
             goto setcolours_offset;
         }
@@ -162,57 +155,56 @@ MyError InterceptFontSWI::setColours(int32_t bg,
 
     /* Non-256 colour mode handling. */
 #if FontColourFixes
-    if (bg != (int32_t)TopBit) {
+    if (bg != TopBit) {
 #else
     if (bg != -1) {
 #endif
         int32_t entry = palette[bg];
         if (entry != -1) {
-            err = font_absbg((uint32_t)entry, m_ws);
+            err = font_absbg(entry, m_ws);
         } else {
-            err = font_bg((uint32_t)bg, m_ws);
+            err = font_bg(bg, m_ws);
         }
     }
 
     if (!err) {
 #if FontColourFixes
-        if (fg != (int32_t)TopBit) {
+        if (fg != TopBit) {
 #else
         if (fg != -1) {
 #endif
             int32_t use_offset = offset;
 #if FontColourFixes
-            if (use_offset == (int32_t)TopBit) {
-                use_offset = core_job_ws->fontcoloffset;
+            if (use_offset == TopBit) {
+                use_offset = m_job.fontcoloffset;
             }
 #else
             if (use_offset == -1) {
-                use_offset = core_job_ws->fontcoloffset;
+                use_offset = m_job.fontcoloffset;
             }
 #endif
-            int32_t index = (fg + use_offset) & 0xF;
+            int32_t index = (fg + use_offset) & 0xf;
             int32_t entry = palette[index];
             if (entry != -1) {
-                err = font_absfg((uint32_t)entry, m_ws);
+                err = font_absfg(entry, m_ws);
             } else {
-                err = font_fg((uint32_t)fg, m_ws);
+                err = font_fg(fg, m_ws);
             }
         }
     }
 
 setcolours_offset:
-    if (err) {
+    if (err)
         return err;
-    }
 
 #if FontColourFixes
-    if (offset != (int32_t)TopBit) {
-        core_job_ws->fontcoloffset = (uint32_t)offset;
+    if (offset != TopBit) {
+        m_job.fontcoloffset = offset;
         err = font_coloffset(offset, m_ws);
     }
 #else
     if (offset != -1) {
-        core_job_ws->fontcoloffset = (uint32_t)offset;
+        m_job.fontcoloffset = (uint32_t)offset;
         err = font_coloffset(offset, m_ws);
     }
 #endif
@@ -231,13 +223,12 @@ static uint32_t fontswi_setpalette_interpolate(uint32_t divisor,
     return accum / divisor;
 }
 
-MyError InterceptFontSWI::setPalette(int32_t bg_index,
-                                     int32_t fg_index,
-                                     int32_t offset,
-                                     uint32_t bg_rgb,
-                                     uint32_t fg_rgb)
+MyError InterceptFont::setPalette(uint32_t bg_index,
+                                  uint32_t fg_index,
+                                  int32_t offset,
+                                  uint32_t bg_rgb,
+                                  uint32_t fg_rgb)
 {
-    CoreJobWS *core_job_ws = &m_job;
     MyError err = nullptr;
 
     bg_index &= 0xF;
@@ -245,14 +236,14 @@ MyError InterceptFontSWI::setPalette(int32_t bg_index,
     bg_rgb &= ~0xFFu;
     fg_rgb &= ~0xFFu;
 
-    int32_t lgbpp = core_job_ws->screenVars.lgbpp;
-    int32_t *palette = core_job_ws->fontpalette;
+    int32_t lgbpp = m_job.screenVars.lgbpp;
+    int32_t *palette = m_job.fontpalette;
 
     if (lgbpp >= 3) {
         palette[fg_index] = (int32_t)fg_rgb;
         palette[16] = (int32_t)bg_rgb;
 #if FontColourFixes
-        core_job_ws->fontcoloffset = (uint32_t)offset;
+        m_job.fontcoloffset = (uint32_t)offset;
         err = font_coloffset(offset, m_ws);
 #else
         palette[32] = offset;
@@ -263,9 +254,9 @@ MyError InterceptFontSWI::setPalette(int32_t bg_index,
     palette[bg_index] = (int32_t)bg_rgb;
 
     int32_t steps = offset;
-    if (steps < 0) {
+    if (steps < 0)
         steps = -steps;
-    }
+
     uint32_t divisor = (uint32_t)steps + 1u;
     uint32_t bg_mult = (uint32_t)steps;
     uint32_t fg_mult = 1u;
@@ -284,22 +275,22 @@ MyError InterceptFontSWI::setPalette(int32_t bg_index,
 
         palette[index & 0xF] = (int32_t)((blue << 24) | (green << 16) | (red << 8));
 
-        if (offset >= 0) {
+        if (offset >= 0)
             index += 1;
-        } else {
+        else
             index -= 1;
-        }
+
         fg_mult += 1u;
-        if (bg_mult == 0) {
+        if (bg_mult == 0)
             break;
-        }
+
         bg_mult -= 1u;
     }
 
     return nullptr;
 }
 
-MyError InterceptFontSWI::finish(MyError err)
+MyError InterceptFont::finish(MyError err)
 {
     MyError escape_err = m_ws.m_escapeState.disableAndCheck();
     if (!err && escape_err)
@@ -311,19 +302,16 @@ MyError InterceptFontSWI::finish(MyError err)
     return err;
 }
 
-MyError InterceptFontSWI::setFontColours(int32_t bg,
+MyError InterceptFont::setFontColours(int32_t bg,
                                          int32_t fg,
                                          int32_t offset)
 {
-    MyError err = m_job.checkPersistentError();
-    if (err) {
+    MyError err;
+    if ((err = m_job.checkPersistentError()) != nullptr)
         return err;
-    }
 
-    err = m_ws.m_escapeState.enable();
-    if (!err) {
+    if ((err = m_ws.m_escapeState.enable()) == nullptr)
         err = vdu5_flush(m_ws);
-    }
 
 #if FontColourFixes
     if (!err) {
@@ -338,61 +326,60 @@ MyError InterceptFontSWI::setFontColours(int32_t bg,
     return finish(err);
 }
 
-MyError InterceptFontSWI::setPaletteSWI(int32_t bg_index,
-                                        int32_t fg_index,
-                                        int32_t offset,
-                                        uint32_t bg_rgb,
-                                        uint32_t fg_rgb)
+MyError InterceptFont::setPaletteSWI(int32_t bg_index,
+                                     int32_t fg_index,
+                                     int32_t offset,
+                                     uint32_t bg_rgb,
+                                     uint32_t fg_rgb)
 {
-    MyError err = m_job.checkPersistentError();
-    if (err) {
+    MyError err;
+    if ((err = m_job.checkPersistentError()) != nullptr)
         return err;
-    }
-
-    err = m_ws.m_escapeState.enable();
-    if (!err) {
+        
+    if ((err = m_ws.m_escapeState.enable()) == nullptr)
         err = vdu5_flush(m_ws);
-    }
-    if (!err) {
+
+    if (!err)
         err = setPalette(bg_index, fg_index, offset, bg_rgb, fg_rgb);
-    }
 
     return finish(err);
 }
 
-MyError InterceptFontSWI::loseFont(FontHandle font, CoreWS& ws)
+MyError InterceptFont::loseFont(FontHandle font, CoreWS& ws)
 {
-    CoreJobWS *saved_ws = ws.currentws;
+    MyError err;
+    JobManager& jobMgr(ws.jobMgr());
 
-    CoreJobWS *job = ws.printjoblist;
+    CoreJobWS* initialJob = jobMgr.current();
+    CoreJobWS* job = jobMgr.list();
+
     while (job) {
-        ws.currentws = job;
-        MyError err = font_losefont(font, ws);
-        if (err) {
-            ws.currentws = saved_ws;
-            return err;
-        }
+        jobMgr.temporarilySetJob(job);
+        if ((err = font_losefont(font, ws)) != nullptr)
+            break;
+
         job = job->joblink;
     }
 
-    ws.currentws = saved_ws;
-    return nullptr;
+    jobMgr.temporarilySetJob(initialJob); // reset to initial.
+
+    return err;
 }
 
-MyError InterceptFontSWI::paintNextPosition(const uint8_t *chunk,
+MyError InterceptFont::paintNextPosition(const uint8_t *chunk,
                                             uint32_t length)
 {
     FontPaintState& fontPaint = m_ws.fontPaint();
     uint32_t handle = fontPaint.m_font;
 
-    uint32_t flags = fontPaint.m_flags;
+    FontPaintFlag flags = fontPaint.m_flags;
 #if UCSText
-    flags &= (FontPaintFlag_Reversed | FontPaintFlag_Kern |
-              FontPaintFlag_Matrix | FontPaintFlag_16bit | FontPaintFlag_32bit);
+    flags &= FontPaintFlag_Reversed | FontPaintFlag_Kern |
+             FontPaintFlag_Matrix | FontPaintFlag_16bit | FontPaintFlag_32bit;
 #else
-    flags &= (FontPaintFlag_Reversed | FontPaintFlag_Kern | FontPaintFlag_Matrix);
+    flags &= FontPaintFlag_Reversed | FontPaintFlag_Kern | FontPaintFlag_Matrix;
 #endif
-    flags |= (FontPaintFlag_CoordsBlk | FontPaintFlag_UseHandle | FontPaintFlag_Length);
+    flags |= FontPaintFlag_CoordsBlk | FontPaintFlag_UseHandle | FontPaintFlag_Length;
 
     int32_t coordBlock[5];
     fontPaint.m_adjustments.copyTo(coordBlock);
@@ -411,9 +398,9 @@ MyError InterceptFontSWI::paintNextPosition(const uint8_t *chunk,
     return nullptr;
 }
 
-MyError InterceptFontSWI::paintPrintable(FontPaintStream& stream,
-                                         bool isUtf8,
-                                         uint32_t pass)
+MyError InterceptFont::paintPrintable(FontPaintStream& stream,
+                                      bool isUtf8,
+                                      uint32_t pass)
 {
     FontPaintState& fontPaint = m_ws.fontPaint();
     const uint8_t* start = stream.current();
@@ -423,20 +410,15 @@ MyError InterceptFontSWI::paintPrintable(FontPaintStream& stream,
     uint32_t length = stream.printableLength(isUtf8);
     MyError err = nullptr;
 
-    err = paintNextPosition(start, length);
-    if (err) {
+    if ((err = paintNextPosition(start, length)) != nullptr)
         return err;
-    }
 
-    uint32_t initflags = fontPaint.m_initialFlags;
+    FontPaintFlag initflags = fontPaint.m_initialFlags;
     fontPaint.clipRuboutEndToPaintEnd(initflags);
 
-    err = font_paintchunk(start, fontPaint.m_paintPosition,
-                          length, pass,
-                          m_ws);
-    if (err) {
+    if ((err = font_paintchunk(start, fontPaint.m_paintPosition,
+                               length, pass, m_ws)) != nullptr)
         return err;
-    }
 
     fontPaint.finishPrintableChunk(initflags);
 
@@ -444,7 +426,7 @@ MyError InterceptFontSWI::paintPrintable(FontPaintStream& stream,
     return nullptr;
 }
 
-MyError InterceptFontSWI::paintNoCoordsBlock(FontPaintFlag flags,
+MyError InterceptFont::paintNoCoordsBlock(FontPaintFlag flags,
                                              OS::Millipoint x)
 {
     // Now we need to handle the case of there being no coordinate block.  This is
@@ -498,16 +480,16 @@ MyError InterceptFontSWI::paintNoCoordsBlock(FontPaintFlag flags,
     return nullptr;
 }
 
-MyError InterceptFontSWI::finishPaint(MyError err)
+MyError InterceptFont::finishPaint(MyError err)
 {
-    MyError adj_err = m_ws.m_interceptor.change(nullptr, Intercept_All);
+    MyError adj_err = m_ws.m_interceptMgr.change(nullptr, Intercept_All);
     if (!err && adj_err)
         err = adj_err;
 
     return finish(err);
 }
 
-MyError InterceptFontSWI::paint()
+MyError InterceptFont::paint()
 {
     // R0   Font handle (if applicable)
     // R1   Pointer to string (may include control characters)
@@ -546,13 +528,13 @@ MyError InterceptFontSWI::paint()
     return paint(font, string, flags, position, coordBlock, matrix, length);
 }
 
-MyError InterceptFontSWI::paint(FontHandle font,
-                                const uint8_t* string,
-                                FontPaintFlag flags,
-                                FontPoint position,
-                                const FontPaintCoords* coordBlock,
-                                const int32_t* matrix,
-                                uint32_t length)
+MyError InterceptFont::paint(FontHandle font,
+                             const uint8_t* string,
+                             FontPaintFlag flags,
+                             FontPoint position,
+                             const FontPaintCoords* coordBlock,
+                             const int32_t* matrix,
+                             uint32_t length)
 {
     MyError err;
     FontPaintState& fontPaint = m_ws.fontPaint();
@@ -563,13 +545,13 @@ MyError InterceptFontSWI::paint(FontHandle font,
     const uint8_t* string_end = nullptr;
     FontOffset user_offset(0, 0);
     FontHandle font_handle = 0;
-    uint32_t initflags = 0;
+    FontPaintFlag initflags = FontPaintFlag_None;
 
     err = m_ws.m_escapeState.enable();
     if (!err)
         err = vdu5_flush(m_ws);
     if (!err)
-        err = m_ws.m_interceptor.change(nullptr,
+        err = m_ws.m_interceptMgr.change(nullptr,
                                         (Intercept)(Intercept_All & ~Intercept_Font));
     if (err)
         return finishPaint(err);
@@ -604,12 +586,10 @@ MyError InterceptFontSWI::paint(FontHandle font,
         string_end = string + length;
     }
 
-    err = Font::convertToPoints(m_job.usersoffset, user_offset);
-    if (err) {
+    if ((err = Font::convertToPoints(m_job.usersoffset, user_offset)) != nullptr)
         return finishPaint(err);
-    }
 
-    font_handle = (flags & FontPaintFlag_UseHandle) != 0u ? font : 0u;
+    font_handle = !!(flags & FontPaintFlag_UseHandle) ? font : 0;
     if (font_handle == 0) {
         uint32_t r0 = 0;
         uint32_t r1 = 0;
@@ -622,7 +602,11 @@ MyError InterceptFontSWI::paint(FontHandle font,
         font_handle = r0;
     }
 
-    initflags = flags & ~kBitClear;
+    initflags = flags & ~(FontPaintFlag_CoordsBlk |
+                          FontPaintFlag_Matrix |
+                          FontPaintFlag_Length |
+                          FontPaintFlag_UseHandle |
+                          FontPaintFlag_Mpoint);
     position -= user_offset;
 
     fontPaint.setInitialState(font_handle, string, initflags, position);
@@ -679,29 +663,28 @@ MyError InterceptFontSWI::paint(FontHandle font,
                     case FontPaintControl_VerticalMove: {
                         OS::Millipoint delta = stream.readDelta();
 
-                        if (c == FontPaintControl_VerticalMove) {
+                        if (c == FontPaintControl_VerticalMove)
                             fontPaint.m_paintPosition += FontOffset(0, delta);
-                        } else {
+                        else
                             fontPaint.m_paintPosition += FontOffset(delta, 0);
-                        }
                         break;
                     }
 
                     case FontPaintControl_OneColour: {
                         uint32_t colour = stream.readUnsigned();
 #if FontColourFixes
-                        int32_t bg = (int32_t)TopBit;
-                        int32_t fg = (int32_t)TopBit;
-                        int32_t offset = (int32_t)TopBit;
+                        uint32_t bg = TopBit;
+                        uint32_t fg = TopBit;
+                        uint32_t offset = TopBit;
 #else
-                        int32_t bg = -1;
-                        int32_t fg = -1;
-                        int32_t offset = -1;
+                        uint32_t bg = 0xffffffffu;
+                        uint32_t fg = 0xffffffffu;
+                        uint32_t offset = 0xffffffffu;
 #endif
                         if (colour < 128)
-                            fg = (int32_t)(colour & 0xFu);
+                            fg = colour & 0xf;
                         else
-                            bg = (int32_t)(colour & 0xFu);
+                            bg = colour & 0xf;
                         
                         if ((err = setColours(bg, fg, offset)) != nullptr)
                             break;
@@ -808,9 +791,9 @@ fontswi_paint_passdone:
     return finishPaint(err);
 }
 
-MyError InterceptFontSWI::intercept(OS::Regs& regs, CoreWS& ws)
+MyError InterceptFont::intercept(OS::Regs& regs, CoreWS& ws)
 {
-    if (ws.counting_pass != 0u)
+    if (ws.m_countingPass)
         return nullptr;
 
     MyError err = nullptr;
@@ -818,9 +801,9 @@ MyError InterceptFontSWI::intercept(OS::Regs& regs, CoreWS& ws)
 
     switch (reason) {
     case FontReason_Paint: {
-        CoreJobWS* job = ws.currentws;
+        CoreJobWS* job = ws.currentJob();
         if (job != nullptr) {
-            InterceptFontSWI self(regs, ws, *job);
+            InterceptFont self(regs, ws, *job);
             err = self.paint();
         }
         break;
@@ -829,9 +812,9 @@ MyError InterceptFontSWI::intercept(OS::Regs& regs, CoreWS& ws)
         err = loseFont(regs[0], ws);
         break;
     case FontReason_SetPalette: {
-        CoreJobWS* job = ws.currentws;
+        CoreJobWS* job = ws.currentJob();
         if (job != nullptr) {
-            InterceptFontSWI self(regs, ws, *job);
+            InterceptFont self(regs, ws, *job);
             err = self.setPaletteSWI((int32_t)regs[1],
                                      (int32_t)regs[2],
                                      (int32_t)regs[3],
@@ -841,9 +824,9 @@ MyError InterceptFontSWI::intercept(OS::Regs& regs, CoreWS& ws)
         break;
     }
     case FontReason_SetFontColours: {
-        CoreJobWS* job = ws.currentws;
+        CoreJobWS* job = ws.currentJob();
         if (job != nullptr) {
-            InterceptFontSWI self(regs, ws, *job);
+            InterceptFont self(regs, ws, *job);
             err = self.setFontColours((int32_t)regs[1],
                                       (int32_t)regs[2],
                                       (int32_t)regs[3]);
@@ -861,12 +844,10 @@ MyError InterceptFontSWI::intercept(OS::Regs& regs, CoreWS& ws)
     return err;
 }
 
-_kernel_oserror* PDriver_FontSWI_Handler(int number,
-                                         _kernel_swi_regs* regs,
-                                         void* pw)
+// cmhg entry point.
+_kernel_oserror* PDriver_FontSWI_Handler(int, _kernel_swi_regs* regs, void* pw)
 {
-    (void)number;
-    CoreWS& ws = coreWs(pw);
+    CoreWS* ws = nullptr;
     OS::Regs r(regs);
-    return InterceptFontSWI::intercept(r, ws).toKernelOSError();
+    return InterceptFont::intercept(r, *ws).toKernelOSError();
 }

@@ -401,7 +401,7 @@ static MyError sprite_setcolour(uint32_t *colourbounds_base,
 {
     // FIXME: Share with (at least PDF)
     (void)colourbounds_base;
-    JobWS& job((JobWS&)ws.currentws);
+    JobWS& job((JobWS&)ws.currentJob());
     PDriverWS& psWS = (PDriverWS&)ws;
 
     uint32_t pixval = (uint32_t)((uintptr_t)colourbounds_entry -
@@ -942,8 +942,8 @@ static MyError sprite_fillboundingbox(uint32_t *colourbounds_base,
                                         const Sprite::Palette& palette,
                                             CoreWS& ws)
 {
-    CoreJobWS *core_job_ws = ws.currentws;
-    JobWS& jobWS = *(JobWS *)ws.currentws;
+    CoreJobWS *core_job_ws = ws.currentJob();
+    JobWS& jobWS = *(JobWS *)ws.currentJob();
     PDriverWS& psWS = *(PDriverWS *)&ws;
 
     MyError err = sprite_setcolour(colourbounds_base, colourbounds_entry,
@@ -994,8 +994,8 @@ static MyError sprite_putplane(const uint8_t *data_base,
                                        const Sprite::Palette& palette,
                                        CoreWS& ws)
 {
-    CoreJobWS *core_job_ws = ws.currentws;
-    JobWS& jobWS = *(JobWS *)ws.currentws;
+    CoreJobWS *core_job_ws = ws.currentJob();
+    JobWS& jobWS = *(JobWS *)ws.currentJob();
     PDriverWS& psWS = *(PDriverWS *)&ws;
 
     MyError err = sprite_setcolour(colourbounds_base, colourbounds_entry,
@@ -1152,8 +1152,8 @@ static MyError sprite_putchunk(const Sprite::Selector& sprite,
                                        int32_t height_pixels, // of chunk
                                        CoreWS& ws)
 {
-    CoreJobWS *core_job_ws = ws.currentws;
-    JobWS& jobWS = *(JobWS *)ws.currentws;
+    CoreJobWS *core_job_ws = ws.currentJob();
+    JobWS& jobWS = *(JobWS *)ws.currentJob();
     PDriverWS& psWS = *(PDriverWS *)&ws;
     int colour_count = 0;
 
@@ -1472,8 +1472,8 @@ static MyError sprite_maskchunk(const Sprite::Selector& sprite,
                                         CoreWS& ws)
 {
     // FIXME: Check with comments in Sprite.s (and copy them here!)
-    CoreJobWS *core_job_ws = ws.currentws;
-    JobWS& jobWS = *(JobWS *)ws.currentws;
+    CoreJobWS *core_job_ws = ws.currentJob();
+    JobWS& jobWS = *(JobWS *)ws.currentJob();
     PDriverWS& psWS = *(PDriverWS *)&ws;
     MyError err;
 
@@ -1895,8 +1895,8 @@ MyError sprite_put(const Sprite::Selector& sprite,
                    const ColourTrans::Block* table,
                    CoreWS& ws)
 {
-    CoreJobWS *core_job_ws = ws.currentws;
-    JobWS& jobWS = *(JobWS *)ws.currentws;
+    CoreJobWS *core_job_ws = ws.currentJob();
+    JobWS& jobWS = *(JobWS *)ws.currentJob();
     PDriverWS& psWS = *(PDriverWS *)&ws;
     MyError err;
     bool useMask = !!(gcolAction & Sprite::PlotAction_UseMask);
@@ -1919,7 +1919,7 @@ MyError sprite_put(const Sprite::Selector& sprite,
 
     jobWS.document().clearSourceClip();
 
-    AutoPassthrough autoPT(ws.m_interceptor, Passthrough_Sprite);
+    AutoPassthrough autoPT(ws.m_interceptMgr, Passthrough_Sprite);
 
 #if PSCoordSpeedUps
     err = ensure_OScoords(jobWS, psWS);
@@ -2044,10 +2044,10 @@ MyError sprite_mask(const Sprite::Selector& sprite,
 {
     MyError err;
 
-    CoreJobWS *core_job_ws = ws.currentws;
+    CoreJobWS *core_job_ws = ws.currentJob();
     (void)gcol_action;
     (void)table;
-    JobWS& jobWS = *(JobWS *)ws.currentws;
+    JobWS& jobWS = *(JobWS *)ws.currentJob();
     PDriverWS& psWS = *(PDriverWS *)&ws;
     uint32_t log2bpc = 0;
 
@@ -2055,7 +2055,7 @@ MyError sprite_mask(const Sprite::Selector& sprite,
 
     jobWS.document().clearSourceClip();
 
-    AutoPassthrough autoPT(ws.m_interceptor, Passthrough_Sprite);
+    AutoPassthrough autoPT(ws.m_interceptMgr, Passthrough_Sprite);
 
 #if PSCoordSpeedUps
     err = ensure_OScoords(jobWS, psWS);

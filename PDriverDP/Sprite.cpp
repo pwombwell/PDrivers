@@ -207,7 +207,7 @@ static MyError spritePassTransformed(uint32_t reason,
     if (err != nullptr)
         return err;
 
-    AutoPassthrough autoPT(ws.m_interceptor, Passthrough_Sprite);
+    AutoPassthrough autoPT(ws.m_interceptMgr, Passthrough_Sprite);
     (void)autoPT;
     return _swix(OS_SpriteOp,
                  _INR(0, 7),
@@ -268,10 +268,10 @@ static MyError spritePutCommon(uint32_t reason,
                                         const ColourTrans::Block* table,
                                         CoreWS& ws)
 {
-    if ((ws.currentws->disabled & Disabled_NullClip) != 0u)
+    if ((ws.currentJob()->disabled & Disabled_NullClip) != 0u)
         return nullptr;
 
-    JobWS& jobWS(toJobWS(*ws.currentws));
+    JobWS& jobWS(toJobWS(*ws.currentJob()));
     Sprite::Info spriteInfo;
     MyError err = spriteInfo.get(sprite);
     if (err != nullptr)
@@ -319,10 +319,10 @@ static MyError spriteTransformCommon(uint32_t reason,
                                               const ColourTrans::Block* table,
                                               CoreWS& ws)
 {
-    if ((ws.currentws->disabled & Disabled_NullClip) != 0u)
+    if ((ws.currentJob()->disabled & Disabled_NullClip) != 0u)
         return nullptr;
 
-    JobWS& jobWS(toJobWS(*ws.currentws));
+    JobWS& jobWS(toJobWS(*ws.currentJob()));
     Sprite::Info spriteInfo;
     MyError err = spriteInfo.get(sprite);
     if (err != nullptr)
@@ -406,7 +406,7 @@ MyError sprite_mask(uint32_t reason,
                     CoreWS& ws)
 {
     uint32_t rgb = 0;
-    if (!gcol_lookupbg(Disabled_VDU, &rgb, *ws.currentws))
+    if (!gcol_lookupbg(Disabled_VDU, &rgb, *ws.currentJob()))
         return nullptr;
 
     MyError err = setBackgroundColour(rgb, ws);

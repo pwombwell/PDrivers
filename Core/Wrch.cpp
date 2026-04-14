@@ -67,7 +67,7 @@ static void wrch_updatecursor(CoreJobWS& job, Offset<OS::Unit> advance)
     job.oldpoint += advance;
 }
 
-static OS::Unit wrch_horizontalcharorg(const CoreJobWS& job)
+static OS::Unit interceptwrch_horizontalcharorg(const CoreJobWS& job)
 {
     if ((job.m_cursorControl & 0x02u) == 0)
         return job.graphicswindow.x0;
@@ -105,7 +105,7 @@ VectorReturn InterceptWrch::passDownChar(uint8_t ch)
 {
     // Pass directly to the remaining WrchV chain with passthrough set so our
     // interceptor declines the recursive call.
-    m_ws.m_interceptor.addPassthrough(Passthrough_Wrch);
+    m_ws.m_interceptMgr.addPassthrough(Passthrough_Wrch);
 
     m_regs[0] = ch;
 
@@ -450,7 +450,7 @@ static MyError wrch_plot_fontcall_dispatch(const Point<OS::Unit>& p0,
     (void)p2;
     (void)p1;
     (void)p0;
-    CoreJobWS *core_job_ws = ws.currentws;
+    CoreJobWS *core_job_ws = ws.currentJob();
     uint8_t *queue_end = wrch_queue_end(core_job_ws);
     uint8_t plot_type = queue_end[-5];
     core_job_ws->doingfontplot = (uint8_t)(plot_type | 0x10u);
@@ -463,7 +463,7 @@ static MyError wrch_plot_spritecall_dispatch(const Point<OS::Unit>& p2,
                                                      const Point<OS::Unit>& p2,
                                                      CoreWS& ws)
 {
-    CoreJobWS *core_job_ws = ws.currentws;
+    CoreJobWS *core_job_ws = ws.currentJob();
     uint8_t *queue_end = wrch_queue_end(core_job_ws);
     uint8_t plot_type = queue_end[-5];
     uint8_t action = (uint8_t)(plot_type & 0x03u);
@@ -732,7 +732,7 @@ VectorReturn InterceptWrch::controlSequence(uint8_t initial)
 
 MyError wrch_defaultbox(CoreWS& ws)
 {
-    CoreJobWS* job = ws.currentws;
+    CoreJobWS* job = ws.currentJob();
 
     // Set origin and cursors to (0,0)
     job->origin      = Offset<OS::Unit>();
@@ -774,25 +774,25 @@ MyError wrch_selectsprite(CoreWS& ws,
 #endif
 }
 
-VectorReturn InterceptWrch::intercept(OS::Regs& regs, CoreWS& ws)
+VectorReturn InterceptWrch::handler(OS::Regs& regs, CoreWS& ws)
 {
     // Is this VDU output we're not interested in?
-    if (ws.m_interceptor.hasPassthrough(Passthrough_Wrch))
+    if (ws.m_interceptMgr.hasPassthrough(Passthrough_Wrch))
         return VectorReturn::pass();
 
     // intercept but do precisely nothing if it is a counting pass
-    if (ws.counting_pass)
+    if (ws.m_countingPass)
         return VectorReturn::pass();
 
     // Pick up current job's workspace, check for persistent errors, enable
     // ESCAPEs and pass through recursive OS_WriteC's
 
-    InterceptWrch self(ws, *ws.currentws, regs);
+    InterceptWrch self(ws, *ws.currentJob(), regs);
 
     return self.intercept();
 }
 
-VectorReturn InterceptWrch::intercept()
+VectorReturn InterceptWrch::handler()
 {
     // Continuation of `interceptwrch`, but as a class member.
     VectorReturn ret = m_job.checkPersistentError();

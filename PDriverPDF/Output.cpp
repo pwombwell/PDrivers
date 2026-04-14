@@ -7,7 +7,7 @@
 #include "RLibX/OSArgs.h"
 
 Output::Output(PDriverWS& ws)
-    : OutputBuffer(ws.currentws->jobhandle)
+    : OutputBuffer(ws.currentJob()->jobhandle)
 {
 }
 

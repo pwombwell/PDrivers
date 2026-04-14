@@ -13,7 +13,7 @@
 
 MyError colour_setrealrgb(uint32_t bbGGRR00, CoreWS& ws)
 {
-    CoreJobWS *core_job_ws = ws.currentws;
+    CoreJobWS *core_job_ws = ws.currentJob();
     JobWS& jobWS = (JobWS&)*core_job_ws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
 
@@ -44,7 +44,7 @@ MyError colour_setrealrgb(uint32_t bbGGRR00, CoreWS& ws)
 
 MyError colour_ensure(CoreWS& ws)
 {
-    CoreJobWS *core_job_ws = ws.currentws;
+    CoreJobWS *core_job_ws = ws.currentJob();
     JobWS& jobWS = (JobWS&)*core_job_ws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
 
@@ -76,8 +76,8 @@ MyError colour_ensure(CoreWS& ws)
 
 uint8_t colour_rgbtopixval(uint32_t bbGGRR00, CoreWS& ws)
 {
-    CoreJobWS *core_job_ws = ws.currentws;
-    JobWS& jobWS = (JobWS&)*ws.currentws;
+    CoreJobWS *core_job_ws = ws.currentJob();
+    JobWS& jobWS = (JobWS&)*ws.currentJob();
     if ((core_job_ws->info.features & PDriverInfo::Colour_Colour) == 0u) {
         return ColourUtils_rgbtogrey(bbGGRR00);
     }

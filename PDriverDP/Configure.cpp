@@ -14,12 +14,6 @@
 
 #include <string.h>
 
-extern const uint32_t PDriverInfo_TransformedSprites;
-extern const uint32_t PDriverInfo_TransformedFonts;
-extern const uint32_t PDriverInfo_MiscOp;
-extern const uint32_t PDriverInfo_SetDevice;
-extern const uint32_t PDriverInfo_DrawPageFlags;
-
 CoreWS *g_pdriverdp_ws = nullptr;
 
 static void config_callback(void) {
@@ -50,12 +44,12 @@ MyError configure_init(CoreWS& ws)
 
     ws.globalInfo.pixelResX = 120;
     ws.globalInfo.pixelResY = 180;
-    const int features = PDriverInfo::Plotting_TransformedSprites |
-                         PDriverInfo::Plotting_TransformedFonts |
-                         PDriverInfo::Plotting_DrawPageFlags |
-                         PDriverInfo::Features_MiscOp |
-                         PDriverInfo::Features_SetDevice;
-    ws.globalInfo.features = PDriverInfo::Features(features);
+    const PDriverInfo::Features features = PDriverInfo::Plotting_TransformedSprites |
+                                           PDriverInfo::Plotting_TransformedFonts |
+                                           PDriverInfo::Plotting_DrawPageFlags |
+                                           PDriverInfo::Features_MiscOp |
+                                           PDriverInfo::Features_SetDevice;
+    ws.globalInfo.features = features;
     ws.globalInfo.printerName = nullptr;
     ws.globalInfo.htoneResX = 120;
     ws.globalInfo.htoneResY = 180;

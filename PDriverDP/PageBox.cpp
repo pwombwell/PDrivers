@@ -147,7 +147,7 @@ static const uint8_t kEightByEightEcfBytes[] = {
 
 MyError setBackgroundColour(uint32_t bbGGRR00, CoreWS& ws)
 {
-    JobWS& jobWS(toJobWS(*ws.currentws));
+    JobWS& jobWS(toJobWS(*ws.currentJob()));
     (void)jobWS;
 
 #ifdef Libra1
@@ -366,7 +366,7 @@ static uint32_t currentStripRows(const JobWS& jobWS)
     return jobWS.output().clipSize().height.raw() >> bufferpix_l2size;
 }
 
-static void setBufferName(DpBufferSprite& buffer, uint32_t index)
+static void setBufferName(DP::BufferSprite& buffer, uint32_t index)
 {
     char* name = buffer.nameBuffer();
     for (uint32_t i = 0; i < 12; ++i)
@@ -382,13 +382,13 @@ static void setBufferName(DpBufferSprite& buffer, uint32_t index)
 }
 
 static MyError deleteBufferSprite(JobWS& jobWS,
-                                           DpBufferSprite& buffer,
+                                           DP::BufferSprite& buffer,
                                            CoreWS& ws)
 {
     if (!buffer.hasName())
         return nullptr;
 
-    AutoPassthrough autoPT(ws.m_interceptor, Passthrough_Sprite);
+    AutoPassthrough autoPT(ws.m_interceptMgr, Passthrough_Sprite);
     MyError err = Sprite::deleteSprite(buffer.selector(jobWS.output().spriteArea()));
     buffer.reset();
     return err;
@@ -442,7 +442,7 @@ static MyError releaseBufferState(JobWS& jobWS, CoreWS& ws)
 }
 
 static MyError createBufferSprite(JobWS& jobWS,
-                                           DpBufferSprite& buffer,
+                                           DP::BufferSprite& buffer,
                                            uint32_t index,
                                            uint32_t widthPixels,
                                            uint32_t heightPixels,
@@ -450,7 +450,7 @@ static MyError createBufferSprite(JobWS& jobWS,
 {
     setBufferName(buffer, index);
 
-    AutoPassthrough autoPT(ws.m_interceptor, Passthrough_Sprite);
+    AutoPassthrough autoPT(ws.m_interceptMgr, Passthrough_Sprite);
     return Sprite::create(buffer.selector(jobWS.output().spriteArea()),
                           spritePaletteBytes(jobWS) != 0,
                           (int)widthPixels,
@@ -474,7 +474,7 @@ static MyError prepareCurrentBuffer(JobWS& jobWS, CoreWS& ws)
     if (err != nullptr)
         return err;
 
-    ws.currentws->disabled = Disabled(ws.currentws->disabled | Disabled_NullClip);
+    ws.currentJob()->disabled = Disabled(ws.currentJob()->disabled | Disabled_NullClip);
     jobWS.output().setBufferMarked(false);
     return nullptr;
 }
@@ -611,13 +611,13 @@ static MyError startPage(int32_t copies, JobWS& jobWS, CoreWS& ws)
     return err;
 }
 
-static MyError endPage(int32_t copiesIn,
-                                int32_t* copiesOut,
+static MyError endPage(uint32_t copiesIn,
+                                uint32_t* copiesOut,
                                 JobWS& jobWS,
                                 CoreWS& ws)
 {
     PDumperCall call = {0};
-    call.r0 = (uint32_t)copiesIn;
+    call.r0 = copiesIn;
     call.r1 = jobWS.jobhandle;
     call.r2 = jobWS.config().stripType();
     call.r3 = (uint32_t)(uintptr_t)&jobWS.config().pdumperWord();
@@ -928,7 +928,7 @@ static MyError pageboxMemorySetup(int32_t copies,
 
     int saveAreaBytes = 0;
     {
-        AutoPassthrough autoPT(ws.m_interceptor, Passthrough_Sprite);
+        AutoPassthrough autoPT(ws.m_interceptMgr, Passthrough_Sprite);
         err = Sprite::readSaveAreaSize(jobWS.output().lineBuffer(0).selector(jobWS.output().spriteArea()),
                                        saveAreaBytes);
     }
@@ -967,14 +967,14 @@ static MyError pageboxMemorySetup(int32_t copies,
 }
 
 static MyError resolveBufferImage(const JobWS& jobWS,
-                                           const DpBufferSprite& buffer,
+                                           const DP::BufferSprite& buffer,
                                            uint8_t*& imageOut,
                                            uint32_t& rowBytesOut,
                                            uint32_t& rowsOut,
                                            CoreWS& ws)
 {
     Sprite::ResolvedSelector resolved;
-    AutoPassthrough autoPT(ws.m_interceptor, Passthrough_Sprite);
+    AutoPassthrough autoPT(ws.m_interceptMgr, Passthrough_Sprite);
     MyError err = buffer.selector(jobWS.output().spriteArea()).resolve(resolved);
     if (err != nullptr)
         return err;
@@ -1111,7 +1111,7 @@ static MyError dumpCurrentBuffer(JobWS& jobWS, CoreWS& ws)
 
     Sprite::ResolvedSelector resolved;
     {
-        AutoPassthrough autoPT(ws.m_interceptor, Passthrough_Sprite);
+        AutoPassthrough autoPT(ws.m_interceptMgr, Passthrough_Sprite);
         err = jobWS.output().lineBuffer(0).selector(jobWS.output().spriteArea()).resolve(resolved);
         if (err != nullptr)
             return err;
@@ -1171,7 +1171,7 @@ static MyError finalisePreparedBuffer(JobWS& jobWS,
                                                CoreWS& ws)
 {
     if (jobWS.output().currentBuffer() != &jobWS.output().lineBuffer(0)) {
-        DpBufferSprite* rotatedBuffer = jobWS.output().currentBuffer();
+        DP::BufferSprite* rotatedBuffer = jobWS.output().currentBuffer();
         bool useFastCopy = copysprite_withrotate_uses_fast_path(&jobWS,
                                                                 *rotatedBuffer,
                                                                 jobWS.output().lineBuffer(0),
@@ -1364,7 +1364,7 @@ MyError pagebox_setup(int32_t copies,
     (void)page_sequence;
     (void)page_number;
 
-    CoreJobWS& coreJobWS(*ws.currentws);
+    CoreJobWS& coreJobWS(*ws.currentJob());
     JobWS& jobWS(toJobWS(coreJobWS));
 
     ws.jpeg_maxmemory = 0u;
@@ -1373,7 +1373,7 @@ MyError pagebox_setup(int32_t copies,
     if (err != nullptr)
         return err;
 
-    if (ws.counting_pass != 0u) {
+    if (ws.m_countingPass) {
         ws.counting_nextrect = coreJobWS.rectlist.head();
         return nullptr;
     }
@@ -1387,10 +1387,10 @@ MyError pagebox_nextbox(uint32_t& copies,
                         CoreWS& ws)
 {
     MyError err;
-    CoreJobWS& coreJobWS(*ws.currentws);
+    CoreJobWS& coreJobWS(*ws.currentJob());
     JobWS& jobWS(toJobWS(coreJobWS));
 
-    if (!ws.counting_pass) {
+    if (ws.m_countingPass) {
         UserRectangle* rect = ws.counting_nextrect;
         if (rect != nullptr) {
             ws.counting_nextrect = rect->next();
@@ -1401,7 +1401,7 @@ MyError pagebox_nextbox(uint32_t& copies,
             return nullptr;
         }
 
-        ws.counting_pass = 0u;
+        ws.m_countingPass = false;
         if ((err = pageboxMemorySetup(copies, coreJobWS, jobWS, ws)) != nullptr)
             return err;
     }
@@ -1485,7 +1485,7 @@ MyError pagebox_nextbox(uint32_t& copies,
             continue;
         }
 
-        int32_t nextCopies = 0;
+        uint32_t nextCopies = 0;
         err = endPage(copies, &nextCopies, jobWS, ws);
         if (err != nullptr)
             return err;
@@ -1505,7 +1505,7 @@ MyError pagebox_nextbox(uint32_t& copies,
 
 MyError pagebox_setmaxbox(CoreWS& ws)
 {
-    CoreJobWS& jobWS(*ws.currentws);
+    CoreJobWS& jobWS(*ws.currentJob());
     Point<OS::Unit> zero(0, 0);
     Rect<OS::Unit> clipBox(zero, jobWS.usersbox);
 
@@ -1558,7 +1558,7 @@ static void orderBox(Rect<OS::Unit>& box)
 
 MyError pagebox_setnewbox(const Rect<OS::Unit>& box, CoreWS& ws)
 {
-    JobWS& jobWS(toJobWS(*ws.currentws));
+    JobWS& jobWS(toJobWS(*ws.currentJob()));
 
     Rect<OS::Unit> scaledBox(scaleBox(box, jobWS));
 
@@ -1570,11 +1570,11 @@ MyError pagebox_setnewbox(const Rect<OS::Unit>& box, CoreWS& ws)
 
     if (scaledBox.x1 < bounds.x0 || scaledBox.y1 < bounds.y0 ||
         scaledBox.x0 > bounds.x1 || scaledBox.y0 > bounds.y1) {
-        ws.currentws->disabled |= Disabled_NullClip;
+        ws.currentJob()->disabled |= Disabled_NullClip;
         return nullptr;
     }
 
-    ws.currentws->disabled &= ~Disabled_NullClip;
+    ws.currentJob()->disabled &= ~Disabled_NullClip;
     scaledBox.clipWith(bounds);
 
     scaledBox.x1 -= OS::Unit(1);
@@ -1594,10 +1594,10 @@ MyError pagebox_setnewbox(const Rect<OS::Unit>& box, CoreWS& ws)
 
 MyError pagebox_cleartobg(CoreWS& ws)
 {
-    if ((ws.currentws->disabled & Disabled_NullClip) != 0)
+    if ((ws.currentJob()->disabled & Disabled_NullClip) != 0)
         return nullptr;
 
-    MyError err = setBackgroundColour((uint32_t)ws.currentws->usersbg, ws);
+    MyError err = setBackgroundColour((uint32_t)ws.currentJob()->usersbg, ws);
     if (err != nullptr)
         return err;
 

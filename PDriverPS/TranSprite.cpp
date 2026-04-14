@@ -127,8 +127,8 @@ static MyError transsprite_plot(uint32_t reason,
                                         const ColourTrans::Block* table,
                                         CoreWS& ws)
 {
-    CoreJobWS *core_job_ws = ws.currentws;
-    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    CoreJobWS *core_job_ws = ws.currentJob();
+    JobWS *ps_job_ws = (JobWS *)ws.currentJob();
     PDriverWS& psWS = *(PDriverWS *)&ws;
     PsDocument& document(ps_job_ws->document());
     MyError err = nullptr;
@@ -152,7 +152,7 @@ static MyError transsprite_plot(uint32_t reason,
     ColourTransBlock32K colourTrans32K;
 #endif
 
-    AutoPassthrough autoPT(ws.m_interceptor, Passthrough_Sprite);
+    AutoPassthrough autoPT(ws.m_interceptMgr, Passthrough_Sprite);
 
     Sprite::Info spriteInfo;
     if ((err = spriteInfo.get(sprite)) != nullptr)

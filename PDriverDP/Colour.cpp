@@ -107,7 +107,7 @@ static const uint8_t eightbyeightECFbytes[] = {
 uint32_t colour_rgbto256colpixval(uint32_t bbGGRR00,
                                   CoreWS& ws)
 {
-    JobWS *job_ws = (JobWS *)ws.currentws;
+    JobWS *job_ws = (JobWS *)ws.currentJob();
     PDumperCall call = {0};
     call.r0 = bbGGRR00;
     call.r2 = job_ws->config().stripType();
@@ -117,16 +117,16 @@ uint32_t colour_rgbto256colpixval(uint32_t bbGGRR00,
     MyError err = CallPDumperForJob(job_ws, ws,
                                             PDumperReason_ColourSet,
                                             &call);
-    if (err) {
+    if (err)
         return 0;
-    }
+
     return call.r3;
 }
 
 uint8_t colour_rgbtopixval(uint32_t bbGGRR00,
                            CoreWS& ws)
 {
-    JobWS *job_ws = (JobWS *)ws.currentws;
+    JobWS *job_ws = (JobWS *)ws.currentJob();
 
 #if Libra1
     if (job_ws->config().stripType() == 4 || job_ws->config().stripType() == 5) {
@@ -146,7 +146,7 @@ void colour_rgbtopixvalwide(uint32_t bbGGRR00,
                             uint32_t* bytes_out,
                             CoreWS& ws)
 {
-    JobWS *job_ws = (JobWS *)ws.currentws;
+    JobWS *job_ws = (JobWS *)ws.currentJob();
 
 #if Libra1
     if (job_ws->config().stripType() == 4 || job_ws->config().stripType() == 5) {
@@ -188,7 +188,7 @@ void colour_rgbtopixvalwide(uint32_t bbGGRR00,
 MyError colour_setrealrgb(uint32_t bbGGRR00,
                                    CoreWS& ws)
 {
-    JobWS *job_ws = (JobWS *)ws.currentws;
+    JobWS *job_ws = (JobWS *)ws.currentJob();
 
 #if Libra1
     if (job_ws->config().stripType() == 4 || job_ws->config().stripType() == 5) {

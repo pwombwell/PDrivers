@@ -47,12 +47,11 @@ private:
  */
 class FontBlock {
 public:
-    static MyError create(CtrlString riscos,
-                                   CtrlString alien,
-                                   FontBlockResourceFlags flags,
-                                   FontBlock*& newBlock);
+    static FontBlock* create(CtrlString riscos,
+                             CtrlString alien,
+                             FontBlockResourceFlags flags);
 
-    MyError copy(FontBlock*& newBlock) const;
+    FontBlock* clone() const;
 
     const char* riscos() const { return (const char *)this + sizeof(*this); }
     const char* alien() const { return m_alienName; }

@@ -22,6 +22,6 @@
                                                                           \
     inline EnumType& operator^=(EnumType& a, EnumType b)                  \
     { a = a ^ b; return a; }                                              \
-    typedef int EnumType##_enum_bitwise_operators_typedef
+    static_assert(true, "require semi-colon")
 
 #endif

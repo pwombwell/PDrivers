@@ -50,12 +50,12 @@ public:
     FontPaintState()
         : m_initialFont(0)
         , m_stringAddress(nullptr)
-        , m_initialFlags(0)
+        , m_initialFlags(FontPaintFlag_None)
         , m_startPosition(0, 0)
         , m_paintPosition(0, 0)
         , m_paintEndPosition(0, 0)
         , m_font(0)
-        , m_flags(0)
+        , m_flags(FontPaintFlag_None)
         , m_underlinePosition(0)
         , m_underlineThickness(0)
         , m_adjustments()
@@ -83,16 +83,15 @@ public:
 
     void setCurrentFlagsFromMatrix()
     {
-        if (m_matrix.isIdentity()) {
+        if (m_matrix.isIdentity())
             m_flags = m_initialFlags;
-        } else {
+        else
             m_flags = m_initialFlags | FontPaintFlag_Matrix;
-        }
     }
 
-    void clipRuboutEndToPaintEnd(uint32_t& initialFlags)
+    void clipRuboutEndToPaintEnd(FontPaintFlag& initialFlags)
     {
-        if ((initialFlags & FontPaintFlag_Rubout) == 0)
+        if (!(initialFlags & FontPaintFlag_Rubout))
             return;
 
         OS::Millipoint ruboutEnd = m_ruboutBox.x1;
@@ -105,7 +104,7 @@ public:
         m_ruboutEnd = ruboutEnd;
     }
 
-    void finishPrintableChunk(uint32_t initialFlags)
+    void finishPrintableChunk(FontPaintFlag initialFlags)
     {
         m_initialFlags = initialFlags;
         m_paintPosition = m_paintEndPosition;
@@ -156,7 +155,7 @@ public:
 
     void setInitialState(FontHandle initialFont,
                          const uint8_t* stringAddress,
-                         uint32_t initialFlags,
+                         FontPaintFlag initialFlags,
                          const FontPoint& startPosition)
     {
         m_initialFont = initialFont;
@@ -194,14 +193,14 @@ public:
     /* Font_Paint coordinates here are millipoints relative to the user's box. */
     FontHandle          m_initialFont;
     const uint8_t*      m_stringAddress;
-    uint32_t            m_initialFlags;
-    FontPoint      m_startPosition;
+    FontPaintFlag       m_initialFlags;
+    FontPoint           m_startPosition;
 
-    FontPoint      m_paintPosition;
-    FontPoint      m_paintEndPosition;
+    FontPoint           m_paintPosition;
+    FontPoint           m_paintEndPosition;
 
     FontHandle          m_font;
-    uint32_t            m_flags;
+    FontPaintFlag       m_flags;
 
     OS::Millipoint      m_underlinePosition;
     OS::Millipoint      m_underlineThickness;

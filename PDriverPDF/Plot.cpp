@@ -596,7 +596,7 @@ static MyError plot_setup2points(int32_t x2, int32_t y2,
                                          int32_t x1, int32_t y1,
                                          CoreWS& ws)
 {
-    JobWS& job = *(JobWS *)ws.currentws;
+    JobWS& job = *(JobWS *)ws.currentJob();
     PDriverWS& psWS = *(PDriverWS *)&ws;
     MyError err = nullptr;
 #if PSCoordSpeedUps
@@ -621,7 +621,7 @@ static MyError plot_setup3points(int32_t x2, int32_t y2,
                                          int32_t x0, int32_t y0,
                                          CoreWS& ws)
 {
-    JobWS& job = *(JobWS *)ws.currentws;
+    JobWS& job = *(JobWS *)ws.currentJob();
     PDriverWS& psWS = *(PDriverWS *)&ws;
     MyError err = nullptr;
 #if PSCoordSpeedUps
@@ -647,7 +647,7 @@ static MyError plot_setupcircle(int32_t x2, int32_t y2,
                                         int32_t x1, int32_t y1,
                                         CoreWS& ws)
 {
-    JobWS& job = *(JobWS *)ws.currentws;
+    JobWS& job = *(JobWS *)ws.currentJob();
     PDriverWS& psWS = *(PDriverWS *)&ws;
     MyError err = nullptr;
 #if PSCoordSpeedUps
@@ -672,7 +672,7 @@ static MyError plot_setuparc(int32_t x2, int32_t y2,
                                      int32_t x0, int32_t y0,
                                      CoreWS& ws)
 {
-    JobWS& job = *(JobWS *)ws.currentws;
+    JobWS& job = *(JobWS *)ws.currentJob();
     PDriverWS& psWS = *(PDriverWS *)&ws;
     MyError err = nullptr;
 #if PSCoordSpeedUps
@@ -693,7 +693,7 @@ static MyError plot_setupellipse(int32_t x2, int32_t y2,
                                          int32_t x0, int32_t y0,
                                          CoreWS& ws)
 {
-    JobWS *ps_job_ws = (JobWS *)ws.currentws;
+    JobWS *ps_job_ws = (JobWS *)ws.currentJob();
     PDriverWS& psWS = *(PDriverWS *)&ws;
     MyError err = nullptr;
 #if PSCoordSpeedUps
@@ -724,7 +724,7 @@ static MyError plot_line_common(int32_t x2, int32_t y2,
         return err;
     }
 
-    Output output(*(JobWS *)ws.currentws);
+    Output output(*(JobWS *)ws.currentJob());
     err = pdf_moveto(x1, y1, output);
     if (err) {
         return err;
@@ -904,7 +904,7 @@ MyError plot_dottedbothends(int32_t x2, int32_t y2,
         return err;
     }
 
-    Output output(*(JobWS *)ws.currentws);
+    Output output(*(JobWS *)ws.currentJob());
 
     int32_t dash_values[66];
     uint32_t dash_count = 0;
@@ -996,7 +996,7 @@ MyError plot_point(int32_t x2, int32_t y2,
     (void)x0;
     (void)y0;
 
-    JobWS& job = *(JobWS *)ws.currentws;
+    JobWS& job = *(JobWS *)ws.currentJob();
     PDriverWS& psWS = *(PDriverWS *)&ws;
     MyError err = nullptr;
 #if PSCoordSpeedUps
@@ -1033,7 +1033,7 @@ MyError plot_triangle(int32_t x2, int32_t y2,
         return err;
     }
 
-    Output output(*(JobWS *)ws.currentws);
+    Output output(*(JobWS *)ws.currentJob());
     err = pdf_moveto(x0, y0, output);
     if (err) {
         return err;
@@ -1064,7 +1064,7 @@ MyError plot_rectangle(int32_t x2, int32_t y2,
     if ((err = plot_setup2points(x2, y2, x1, y1, ws)) != nullptr)
         return err;
 
-    Output output(*(JobWS *)ws.currentws);
+    Output output(*(JobWS *)ws.currentJob());
 
     int32_t left = (x2 < x1) ? x2 : x1;
     int32_t bottom = (y2 < y1) ? y2 : y1;
@@ -1087,7 +1087,7 @@ MyError plot_parallelogram(int32_t x2, int32_t y2,
     if ((err = plot_setup3points(x2, y2, x1, y1, x0, y0, ws)) != nullptr)
         return err;
 
-    Output output(*(JobWS *)ws.currentws);
+    Output output(*(JobWS *)ws.currentJob());
 
     int32_t dx = x2 - x0;
     int32_t dy = y2 - y0;
@@ -1121,7 +1121,7 @@ MyError plot_strokecircle(int32_t x2, int32_t y2,
         return err;
     }
 
-    Output output(*(JobWS *)ws.currentws);
+    Output output(*(JobWS *)ws.currentJob());
     err = plot_output_circle_path(x2, y2, x1, y1, output);
     if (err) {
         return err;
@@ -1146,7 +1146,7 @@ MyError plot_fillcircle(int32_t x2, int32_t y2,
         return err;
     }
 
-    Output output(*(JobWS *)ws.currentws);
+    Output output(*(JobWS *)ws.currentJob());
     err = plot_output_circle_path(x2, y2, x1, y1, output);
     if (err) {
         return err;
@@ -1169,7 +1169,7 @@ MyError plot_strokearc(int32_t x2, int32_t y2,
         return err;
     }
 
-    Output output(*(JobWS *)ws.currentws);
+    Output output(*(JobWS *)ws.currentJob());
     err = plot_output_arc_path(x2, y2, x1, y1, x0, y0, output);
     if (err) {
         return err;
@@ -1188,7 +1188,7 @@ MyError plot_fillchord(int32_t x2, int32_t y2,
         return err;
     }
 
-    Output output(*(JobWS *)ws.currentws);
+    Output output(*(JobWS *)ws.currentJob());
     err = plot_output_arc_path(x2, y2, x1, y1, x0, y0, output);
     if (err) {
         return err;
@@ -1211,7 +1211,7 @@ MyError plot_fillsector(int32_t x2, int32_t y2,
         return err;
     }
 
-    Output output(*(JobWS *)ws.currentws);
+    Output output(*(JobWS *)ws.currentJob());
     err = plot_output_arc_path(x2, y2, x1, y1, x0, y0, output);
     if (err) {
         return err;
@@ -1238,7 +1238,7 @@ MyError plot_strokeellipse(int32_t x2, int32_t y2,
         return err;
     }
 
-    Output output(*(JobWS *)ws.currentws);
+    Output output(*(JobWS *)ws.currentJob());
     err = plot_output_ellipse_path(x2, y2, x1, y1, x0, y0, output);
     if (err) {
         return err;
@@ -1261,7 +1261,7 @@ MyError plot_fillellipse(int32_t x2, int32_t y2,
         return err;
     }
 
-    Output output(*(JobWS *)ws.currentws);
+    Output output(*(JobWS *)ws.currentJob());
     err = plot_output_ellipse_path(x2, y2, x1, y1, x0, y0, output);
     if (err) {
         return err;
@@ -1275,12 +1275,12 @@ MyError plot_fillellipse(int32_t x2, int32_t y2,
 
 MyError plot_fillclipbox(CoreWS& ws)
 {
-    const Rect<OS::Unit>& graphicsWindow = ws.currentws->graphicswindow;
+    const Rect<OS::Unit>& graphicsWindow = ws.currentJob()->graphicswindow;
     if (graphicsWindow.isEmpty()) {
         return nullptr;
     }
 
-    Output output(*(JobWS *)ws.currentws);
+    Output output(*(JobWS *)ws.currentJob());
     MyError err = pdf_rect(graphicsWindow, output);
     if (err) {
         return err;

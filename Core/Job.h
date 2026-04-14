@@ -16,6 +16,24 @@ class JobWS;
 // Print job. Probably rename JobCore?
 class CoreJobWS {
 public:
+    CoreJobWS(FileHandle file, bool illustration, CoreWS& ws)
+        : jobhandle(file)
+        , joblink(nullptr)
+        , copiestodo(0)
+        , illustrationjob(illustration)
+        , pageSize(ws.pageSize)
+        , m_persistentError(false)
+        , disabled(Disabled_NoPage)
+        , numberofpages(0)
+#if DoFontSpriteVdu
+        , doingfontplot(false)
+#endif
+    {
+        info = ws.globalInfo;
+        jobspriteparams.setToScreen();
+        pageSize = ws.pageSize;
+    }
+
     JobWS& jobWS(); // Cast to subclass.
 
     // Subroutine to make a persistent error, normally adding a suffix.
@@ -29,7 +47,7 @@ public:
 
     void clearPersistentError() { m_persistentError = false; }
 
-
+    void clearRectangles();
 
 public:
     // Original ARM had union of textbuffer and errorbuffer, but
@@ -40,7 +58,7 @@ public:
     // 'errorbuffer' is a -ve offset. Increases reach, I suppose.
 
     FileHandle jobhandle;
-    struct CoreJobWS *joblink;
+    CoreJobWS* joblink;
 
     // The number of copies of the current page that remain to be done. When this
     // location is zero, it indicates that there is no current page.
@@ -94,7 +112,7 @@ public:
     WrchState m_wrch;
 
     Disabled disabled;
-    uint8_t illustrationjob;
+    bool illustrationjob;
 
 #if DoFontSpriteVdu
     uint8_t doingfontplot;

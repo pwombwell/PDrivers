@@ -8,6 +8,8 @@
 class WrchState
 {
 public:
+    WrchState() : m_queuePos(0), m_initChar(0), m_textBufferPos(0) { }
+
     void reset() {
         m_queuePos = 0;
         m_initChar = 0;

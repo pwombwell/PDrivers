@@ -5,6 +5,7 @@
 #include "Intercept.h"
 #include "MsgCode.h"
 #include "OS.h"
+#include "Workspace.h"
 
 #include "RLibX/OSByte.h"
 
@@ -28,7 +29,8 @@ MyError EscapeState::enable()
     if (++m_depth != 1)
         return nullptr;
 
-    m_intercept->setPassthrough(Passthrough_Wrch);
+    InterceptManager& mgr(CoreWS::instance().interceptMgr());
+    mgr.setPassthrough(Passthrough_Wrch);
 
     if ((err = OSByte::osbyte1(OSByte::Var_EscapeState, 0, 0, m_oldState)) != nullptr)
         return err;
@@ -63,7 +65,8 @@ MyError EscapeState::disableAndCheck()
     if (m_depth != 0)
         return nullptr;
 
-    m_intercept->setPassthrough(Passthrough_None);
+    InterceptManager& mgr(CoreWS::instance().interceptMgr());
+    mgr.setPassthrough(Passthrough_None);
 
     if ((err = OSByte::write(OSByte::Var_EscapeState, m_oldState)) != nullptr)
         return err;
@@ -84,5 +87,5 @@ MyError EscapeState::disableAndCheck()
     if (!escPending)
         return nullptr;
 
-    return m_msgCode->lookupSingle(ErrorBlock_Escape);
+    return m_msgCode.lookupSingle(ErrorBlock_Escape);
 }

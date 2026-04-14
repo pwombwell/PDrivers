@@ -199,7 +199,7 @@ VectorReturn InterceptColTrans::tableGenerate(OS::Regs& regs)
 
 // .intcolour_not_jpeg
     // Allow ColourTrans calls.. preserving the old state of the flags word
-    AutoPassthrough autoPT(m_ws.m_interceptor, Passthrough_ColTrans);
+    AutoPassthrough autoPT(m_ws.m_interceptMgr, Passthrough_ColTrans);
 
     uint8_t* outTable = (uint8_t*)(uintptr_t)regs[4];  // Return buffer to be filled
     ScopedPtr<uint32_t> tempTable;        // No temporary store allocated yet
@@ -489,13 +489,13 @@ const InterceptColTrans::Handler InterceptColTrans::s_table[] = {
 VectorReturn InterceptColTrans::intercept(OS::Regs& regs, CoreWS& ws)
 {
     // Is this a ColourTrans call we're not interested in?
-    if (ws.m_interceptor.hasPassthrough(Passthrough_ColTrans))
+    if (ws.m_interceptMgr.hasPassthrough(Passthrough_ColTrans))
         return VectorReturn::pass();
 
     // note that an application should not rely on colour trans stuff (eg. translation
     //   table) in counting pass being meaningful during real pass.
     // Pass on if it is a counting pass (printer code would return rubbish anyway)
-    if (ws.counting_pass)
+    if (ws.m_countingPass)
         return VectorReturn::pass();
 
     // If array entry is zero, pass to previous owner without entering the
@@ -507,7 +507,7 @@ VectorReturn InterceptColTrans::intercept(OS::Regs& regs, CoreWS& ws)
 
     // Pick up current job's workspace, check for persistent errors, enable
     // ESCAPEs and pass through recursive OS_WriteC's
-    CoreJobWS* job = ws.currentws;
+    CoreJobWS* job = ws.currentJob();
     if (job == nullptr)
         return VectorReturn::pass();
 
