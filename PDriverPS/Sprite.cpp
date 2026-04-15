@@ -421,11 +421,10 @@ static MyError sprite_setcolour(uint32_t *colourbounds_base,
 #endif
     } else if (table != nullptr) {
         uint8_t value = ((const uint8_t *)table)[pixval >> 2];
-        if ((job.info.features & PDriverInfo::Colour_Colour) != 0) {
+        if (job.info.isColour())
             rgb = job.getPixelValuesTable()[value];
-        } else {
+        else
             rgb = value | (value << 8) | (value << 16);
-        }
     } else {
         rgb = pixval_lookup(pixval >> 2, job);
     }
@@ -1359,7 +1358,7 @@ sprite_putchunk_restore:
         goto sprite_putchunk_fillandcols;
     }
 
-    if ((core_job_ws->info.features & PDriverInfo::Colour_Colour) != 0) {
+    if (core_job_ws->info.isColour()) {
 #if PSSprFillChunk
         goto sprite_putchunk_fillandcols;
 #else
@@ -1968,7 +1967,7 @@ MyError sprite_put(const Sprite::Selector& sprite,
         if (log2bpp == 4u || log2bpp == 5u) {
             // It's a 16bpp or 32bpp sprite.
 
-            if ((core_job_ws->info.features & PDriverInfo::Colour_Colour) != 0u) {
+            if (core_job_ws->info.isColour()) {
                 err = sprite_scaling(spriteInfo.mode().toNumber(),
                                      scale_factors, core_job_ws, psWS, nullptr);
                 if (err) {

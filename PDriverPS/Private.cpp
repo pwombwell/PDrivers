@@ -422,7 +422,7 @@ MyError output_variable(const char *name, PDriverWS& ws)
     if (err)
         return err;
 
-    return output_stringN(ws.expansionbuffer, len, 32, 126, ws);
+    return output_stringN(ws.expansionbuffer, used, 32, 126, ws);
 }
 
 // buffered byte output

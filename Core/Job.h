@@ -1,14 +1,15 @@
 #ifndef CORE_JOB_H
 #define CORE_JOB_H
 
+#include "Constants.h"
 #include "FontBlock.h"
-#include "PDriver.h"
-#include "RLib/Geometry.h"
+#include "PDriverInfo.h"
 #include "ScreenVars.h"
 #include "UserRectangle.h"
 #include "VDU5.h"
 #include "WrchState.h"
 
+#include "RLib/Geometry.h"
 #include "RLib/OS/Sprite.h"
 
 class JobWS;

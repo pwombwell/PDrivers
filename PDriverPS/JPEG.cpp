@@ -317,7 +317,7 @@ MyError jpeg_plotscaled(const uint8_t *jpeg,
 
     if (info.monochrome())
         psFlags |= PS_JPEG_Flags_Image_Grey;
-    if (!!(core_job_ws->info.features & PDriverInfo::Colour_Colour))
+    if (!core_job_ws->info.isColour())
         psFlags |= PS_JPEG_Flags_Printer_Grey;
 
     err = jpeg_do_output(jpeg, length, info, psFlags, job, psWS);
@@ -342,7 +342,7 @@ static MyError commonPrologue(const uint8_t* jpeg, uint32_t length,
 
     if (info.monochrome())
         psFlags |= PS_JPEG_Flags_Image_Grey;
-    if (!!(job.info.features & PDriverInfo::Colour_Colour))
+    if (!job.info.isColour())
         psFlags |= PS_JPEG_Flags_Printer_Grey;
 
     job.document().clearSourceClip();

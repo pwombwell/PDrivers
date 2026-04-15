@@ -203,15 +203,15 @@ MyError managejob_init(const char *title,
 
     jobWS.output().markSpriteAreaUnavailable();
 
-    int32_t halftone = Divide((int32_t)coreJobWS.info.pixelResX,
-                              (int32_t)coreJobWS.info.htoneResX);
+    int32_t halftone = Divide((int32_t)coreJobWS.info.pixelResX(),
+                              (int32_t)coreJobWS.info.htoneResX());
     if (halftone >= 256) {
         return ws.messages.lookupSingle(ErrorBlock_PrintBadHalftone);
     }
     jobWS.output().setHalftoneX((uint8_t)halftone);
 
-    halftone = Divide((int32_t)coreJobWS.info.pixelResY,
-                      (int32_t)coreJobWS.info.htoneResY);
+    halftone = Divide((int32_t)coreJobWS.info.pixelResY(),
+                      (int32_t)coreJobWS.info.htoneResY());
     if (halftone >= 256) {
         return ws.messages.lookupSingle(ErrorBlock_PrintBadHalftone);
     }

@@ -6,6 +6,7 @@
 #include "RLib/Geometry/Size.h"
 #include "RLib/Geometry/Rect.h"
 #include "RLib/OS/Sprite.h"
+#include "RLibX/Sprite.h"
 
 
 class PDriverVWorkspace;

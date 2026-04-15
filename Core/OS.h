@@ -9,7 +9,6 @@
 #include "RLibX/JPEG.h"
 #include "RLibX/MakePSFont.h"
 #include "RLib/OS.h"
-#include "RLibX/PDriver.h"
 #include "RLibX/Sprite.h"
 
 typedef void* EnvironmentHandler[3];

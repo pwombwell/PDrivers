@@ -1,6 +1,8 @@
 #include "PDriver.h"
 #include "FontPaintStream.h"
 
+#include "Constants.h"
+
 #include <string.h>
 
 uint32_t FontPaintStream::widthBits() const

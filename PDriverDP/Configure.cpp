@@ -52,18 +52,19 @@ MyError configure_init(CoreWS& ws)
     g_pdriverdp_ws = &ws;
     (void)XOS_AddCallBack((void *)config_callback, Service_PDumperStarting);
 
-    ws.globalInfo.pixelResX = 120;
-    ws.globalInfo.pixelResY = 180;
+    const uint32_t pixelResX = 120;
+    const uint32_t pixelResY = 180;
     const PDriverInfo::Features features = PDriverInfo::Plotting_TransformedSprites |
                                            PDriverInfo::Plotting_TransformedFonts |
                                            PDriverInfo::Plotting_DrawPageFlags |
                                            PDriverInfo::Features_MiscOp |
                                            PDriverInfo::Features_SetDevice;
-    ws.globalInfo.features = features;
-    ws.globalInfo.printerName = nullptr;
-    ws.globalInfo.htoneResX = 120;
-    ws.globalInfo.htoneResY = 180;
-    ws.globalInfo.printer = nullptr;
+    const char* printerName = nullptr;
+    const uint32_t htoneResX = 120;
+    const uint32_t htoneResY = 180;
+    const uint32_t printer = 0;
+    ws.globalInfo = SetPDriverInfo(pixelResX, pixelResY, features, printerName,
+                                   htoneResX, htoneResY, printer);
 
     ws.pageSize.size.width = 594960;
     ws.pageSize.size.height = 841920;
@@ -98,26 +99,28 @@ void configure_finalise(CoreWS& ws)
         g_pdriverdp_ws = nullptr;
 }
 
-MyError configure_vetinfo(int* regs)
+MyError configure_vetinfo(SetPDriverInfo& info)
 {
 #if !Libra1
-    if (regs && (regs[3] & 1u) != 0u) {
+    PDriverInfo::Features features = info.features;
+
+    if (features.isColour()) {
         if (!g_pdriverdp_ws)
             return nullptr;
 
         return g_pdriverdp_ws->messages.lookupError(ErrorBlock_PrintNoColour, title_string);
     }
 #else
-    UNUSED(regs);
+    UNUSED(info);
 #endif
 
     return nullptr;
 }
 
-MyError configure_makeerror(uint32_t mask,
-                                    uint32_t value,
-                                    uint32_t features,
-                                    CoreWS& ws)
+MyError configure_makeerror(PDriverInfo::Features mask,
+                            PDriverInfo::Features value,
+                            PDriverInfo::Features features,
+                            CoreWS& ws)
 {
     UNUSED(mask);
     uint32_t mismatch = value ^ features;

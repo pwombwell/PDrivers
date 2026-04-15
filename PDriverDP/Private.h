@@ -1,6 +1,9 @@
 #ifndef PDRIVERDP_PRIVATE_H
 #define PDRIVERDP_PRIVATE_H
 
+#include "RLib/Draw.h"
+#include "RLibX/Sprite.h"
+
 class CoreWS;
 class CoreJobWS;
 class JobWS;

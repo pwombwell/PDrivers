@@ -602,7 +602,7 @@ static MyError startPage(int32_t copies, JobWS& jobWS, CoreWS& ws)
     call.r4 = (uint32_t)(uintptr_t)&jobWS.config().pdumperWord();
     call.r5 = (uint32_t)(uintptr_t)jobWS.config().configBytes();
     call.r6 = jobWS.config().leftMargin();
-    call.r7 = jobWS.info.pixelResX | (jobWS.info.pixelResY << 16);
+    call.r7 = jobWS.info.pixelResX() | (jobWS.info.pixelResY() << 16);
 
     MyError err = CallPDumperForJob(&jobWS, ws, PDumperReason_StartPage, &call);
     if (err == nullptr)
@@ -648,10 +648,10 @@ static MyError configurePrintAreaMetrics(CoreJobWS& coreJobWS,
     if (heightMp <= OS::Millipoint(0) || widthMp <= OS::Millipoint(0))
         return ws.messages.lookupSingle(ErrorBlock_PrintRectanglesMiss);
 
-    jobWS.output().setTotalHeight(scaledMpToPixels(heightMp, coreJobWS.info.pixelResY));
-    jobWS.output().setTopMargin(scaledMpToPixels(topBlankMp, coreJobWS.info.pixelResY));
-    jobWS.config().setLeftMargin(scaledMpToPixels(leftBlankMp, coreJobWS.info.pixelResX));
-    jobWS.output().setLineLength(scaledMpToPixels(widthMp, coreJobWS.info.pixelResX));
+    jobWS.output().setTotalHeight(scaledMpToPixels(heightMp, coreJobWS.info.pixelResY()));
+    jobWS.output().setTopMargin(scaledMpToPixels(topBlankMp, coreJobWS.info.pixelResY()));
+    jobWS.config().setLeftMargin(scaledMpToPixels(leftBlankMp, coreJobWS.info.pixelResX()));
+    jobWS.output().setLineLength(scaledMpToPixels(widthMp, coreJobWS.info.pixelResX()));
     return nullptr;
 }
 
@@ -1262,9 +1262,9 @@ static MyError prepareRectangle(const UserRectangle& rect,
     int32_t stripBottomPixels = stripTopPixels - (int32_t)currentStripRows(jobWS);
 
     int32_t top = Divide(stripTopPixels * 72000,
-                         (int32_t)coreJobWS.info.pixelResY) + printArea.y0.raw();
+                         (int32_t)coreJobWS.info.pixelResY()) + printArea.y0.raw();
     int32_t bottom = Divide(stripBottomPixels * 72000,
-                            (int32_t)coreJobWS.info.pixelResY) + printArea.y0.raw();
+                            (int32_t)coreJobWS.info.pixelResY()) + printArea.y0.raw();
     int32_t left = printArea.x0.raw() - rect.rectbottomleft.x.raw();
     int32_t right = printArea.x1.raw() - rect.rectbottomleft.x.raw();
     bottom -= rect.rectbottomleft.y.raw();
@@ -1327,10 +1327,10 @@ static MyError prepareRectangle(const UserRectangle& rect,
                             OS::Unit(Divide(transformedRight, 400) + 2),
                             OS::Unit(Divide(transformedTop, 400) + 2));
 
-    int32_t xDpi = (rotationId & 1u) ? (int32_t)coreJobWS.info.pixelResY
-                                     : (int32_t)coreJobWS.info.pixelResX;
-    int32_t yDpi = (rotationId & 1u) ? (int32_t)coreJobWS.info.pixelResX
-                                     : (int32_t)coreJobWS.info.pixelResY;
+    int32_t xDpi = (rotationId & 1u) ? (int32_t)coreJobWS.info.pixelResY()
+                                     : (int32_t)coreJobWS.info.pixelResX();
+    int32_t yDpi = (rotationId & 1u) ? (int32_t)coreJobWS.info.pixelResX()
+                                     : (int32_t)coreJobWS.info.pixelResY();
     int32_t currentXScale = xScaleFactor * xDpi;
     int32_t currentYScale = yScaleFactor * yDpi;
 

@@ -1,28 +1,118 @@
+#include "swis.h"
 #include "PDriver.h"
+
+#include "Device.h"
+#include "Job.h"
+#include "Workspace.h"
 
 #include <stdlib.h>
 #include <string.h>
 
-static char* duplicateCString(const char* text)
+const PDriverInfo& PDriver::info(uint32_t& version)
 {
-    if (text == nullptr)
-        return nullptr;
+    CoreWS& ws = CoreWS::instance();
+    CoreJobWS* job = ws.currentJob();
 
-    size_t bytes = strlen(text) + 1;
-    char* copy = (char*)malloc(bytes);
-    if (copy != nullptr)
-        memcpy(copy, text, bytes);
+    // If no print job active, use global values, else local
+    PDriverInfo* info = job ? &job->info : &ws.globalInfo;
 
-    return copy;
+    // The original ARM code effectively initialises the name on whichever
+    // info block is being queried, but it only records the length globally.
+    // Keep the non-leaking behaviour of setNameToNone(), while updating the
+    // queried block consistently.
+    if (info->printerName() == nullptr)
+        info->setNameToNone(ws.messages);
+
+    version = (PrinterNumber << 16) + VersionNumber;
+
+    return *info;
 }
 
-PDriverInfo::PDriverInfo(const PDriverInfo& rhs)
-    : pixelResX(rhs.pixelResX)
-    , pixelResY(rhs.pixelResY)
-    , features(rhs.features)
-    , printerName(duplicateCString(rhs.printerName))
-    , htoneResX(rhs.htoneResX)
-    , htoneResY(rhs.htoneResY)
-    , printer(duplicateCString(rhs.printer))
+MyError PDriver::setInfo(SetPDriverInfo& info)
 {
+    CoreWS& ws = CoreWS::instance();
+    MyError err;
+
+    if ((err = configure_vetinfo(info)) != nullptr)
+        return err;
+
+    // Only allow colour/monochrome bit modification
+    PDriverInfo::Features features = info.features;
+    info.features &= ~PDriverInfo::Colour_Colour;
+    info.features |= features & PDriverInfo::Colour_Colour;
+
+    ws.globalInfo = info;
+
+    return nullptr;
 }
+
+MyError PDriver::selectJob(FileHandle fileHandle, const char* title,
+                           FileHandle& previousHandle)
+{
+    CoreWS& ws = CoreWS::instance();
+
+    return ws.jobMgr().selectJob(fileHandle, title, false, previousHandle);
+}
+
+CoreJobWS* PDriver::currentJob()
+{
+    JobManager& jobMgr = CoreWS::instance().jobMgr();
+
+    return jobMgr.current();
+}
+
+MyError PDriver::endJob(FileHandle fileHandle)
+{
+    JobManager& jobMgr = CoreWS::instance().jobMgr();
+
+    return jobMgr.endJob(fileHandle);
+}
+
+MyError PDriver::abortJob(FileHandle fileHandle)
+{
+    JobManager& jobMgr = CoreWS::instance().jobMgr();
+
+    return jobMgr.abortJob(fileHandle);
+}
+
+MyError PDriver::reset()
+{
+    JobManager& jobMgr = CoreWS::instance().jobMgr();
+
+    return jobMgr.reset();
+}
+
+MyError PDriver::checkFeatures(OS::Regs& regs)
+{
+    CoreWS& ws = CoreWS::instance();
+    const CoreJobWS* job = ws.currentJob();
+
+    PDriverInfo::Features mask = (PDriverInfo::Features)regs[0];
+    PDriverInfo::Features value = (PDriverInfo::Features)regs[1];
+
+    const PDriverInfo* info = job ? &job->info : &ws.globalInfo;
+
+    if ((info->features() & mask) != (value & mask))
+        return configure_makeerror(mask, value, info->features(), ws);
+
+    return nullptr;
+}
+
+const PDriverPageSize& PDriver::pageSize()
+{
+    CoreWS& ws = CoreWS::instance();
+    CoreJobWS* job = ws.currentJob();
+
+    if (job)
+        return job->pageSize;
+
+    return ws.pageSize;
+}
+
+void PDriver::setPageSize(const PDriverPageSize& pageSize)
+{
+    CoreWS& ws = CoreWS::instance();
+
+    ws.pageSize = pageSize;
+}
+

@@ -59,17 +59,19 @@ static void managejob_allocate_inittable(uint32_t *pixelvalues) {
 
 enum FontSupplied { FontSupplied_yes, FontSupplied_no };
 static MyError managejob_outputfontcomment(FontSupplied supplied,
-                                                    PDriverWS& psWS)
+                                           PDriverWS& psWS)
 {
     MyError err;
 
-    if ((err = output_immstring("%%Document", psWS)) != nullptr)
+    Output output(psWS);
+
+    if ((err = output.write("%%Document")) != nullptr)
         return err;
     if (supplied == FontSupplied_yes) {
-        if ((err = output_immstring("Supplied", psWS)) != nullptr)
+        if ((err = output.write("Supplied")) != nullptr)
             return err;
     }
-    if ((err = output_immstring("Fonts: ", psWS)) != nullptr)
+    if ((err = output.write("Fonts: ")) != nullptr)
         return err;
 
     FontBlockEnumerationRecord* enumRecord =
@@ -102,14 +104,14 @@ static MyError managejob_outputfontcomment(FontSupplied supplied,
         }
 
         if (line != 0) {
-            if ((err = output_immstring("%%+ ", psWS)) != nullptr)
+            if ((err = output.write("%%+ ")) != nullptr)
                 break;
         }
         line++;
 
         if ((err = output_string(name, 32, 126, psWS)) != nullptr)
             break;
-        if ((err = output_character('\n', psWS)) != nullptr)
+        if ((err = output.write('\n')) != nullptr)
             break;
     }
 
@@ -117,12 +119,12 @@ static MyError managejob_outputfontcomment(FontSupplied supplied,
         return err;
     }
 
-    return output_character('\n', psWS);
+    return output.write('\n');
 }
 
 CoreJobWS* managejob_allocate(FileHandle file, bool illustration, CoreWS& ws)
 {
-    bool colour = !!(ws.globalInfo.features & PDriverInfo::Colour_Colour);
+    bool colour = ws.globalInfo.isColour();
 
     JobWS* job = colour ? (JobWS*)new ColourJobWS(file, illustration, ws)
                         : new JobWS(file, illustration, ws);
@@ -148,21 +150,21 @@ void managejob_destroy(CoreJobWS* coreJobWS)
 }
 
 MyError managejob_init(const char *title,
-                               CoreJobWS& coreJobWS,
-                               CoreWS& ws)
+                       CoreJobWS& coreJobWS,
+                       CoreWS& ws)
 {
     JobWS *ps_job_ws = &toJobWS(coreJobWS);
     PDriverWS& psWS = ws.toPDriverWS();
     MyError err;
 
 #if PSDebugManageJ
-    err = output_immstring("% managejob_init\n", psWS);
+    err = output.write("% managejob_init\n", psWS);
     if (err) {
         return err;
     }
 #endif
 
-    ps_job_ws->document() = PsDocument(coreJobWS.illustrationjob == 0,
+    ps_job_ws->document() = PsDocument(!coreJobWS.illustrationjob,
                                        psWS.globalverbose != 0,
                                        psWS.globalaccents != 0,
                                        psWS.globallevel2 != 0);
@@ -171,43 +173,45 @@ MyError managejob_init(const char *title,
     // counter to zero.
     OutputBuffer::reset();
 
+    Output output(psWS);
+
     /* Output print job header comments. */
-    if ((err = output_immstring("%!PS-Adobe-2.0", psWS)) != nullptr)
+    if ((err = output.write("%!PS-Adobe-2.0")) != nullptr)
         return err;
     if (coreJobWS.illustrationjob != 0) {
-        if ((err = output_immstring(" EPSF-1.2", psWS)) != nullptr)
+        if ((err = output.write(" EPSF-1.2")) != nullptr)
             return err;
     }
-    if ((err = output_character('\n', psWS)) != nullptr)
+    if ((err = output.write('\n')) != nullptr)
         return err;
 
-    if ((err = output_immstring("%%Creator: RISC OS PDriverPS $Module_FullVersion", psWS)) != nullptr)
+    if ((err = output.write("%%Creator: RISC OS PDriverPS $Module_FullVersion")) != nullptr)
         return err;
-    if ((err = output_character('\n', psWS)) != nullptr)
+    if ((err = output.write('\n')) != nullptr)
         return err;
 
-    if ((err = output_immstring("%%CreationDate: ", psWS)) != nullptr)
+    if ((err = output.write("%%CreationDate: ")) != nullptr)
         return err;
     if ((err = output_variable("Sys$Time", psWS)) != nullptr)
         return err;
-    if ((err = output_immstring(" ", psWS)) != nullptr)
+    if ((err = output.write(" ")) != nullptr)
         return err;
     if ((err = output_variable("Sys$Date", psWS)) != nullptr)
         return err;
-    if ((err = output_immstring(" ", psWS)) != nullptr)
+    if ((err = output.write(" ")) != nullptr)
         return err;
     if ((err = output_variable("Sys$Year", psWS)) != nullptr)
         return err;
-    if ((err = output_character('\n', psWS)) != nullptr)
+    if ((err = output.write('\n')) != nullptr)
         return err;
 
     /* Next the title string pointed to by R1, if it exists. */
     if (title != nullptr) {
-        if ((err = output_immstring("%%Title: ", psWS)) != nullptr)
+        if ((err = output.write("%%Title: ")) != nullptr)
             return err;
         if ((err = output_string(title, 32, 126, psWS)) != nullptr)
             return err;
-        if ((err = output_character('\n', psWS)) != nullptr)
+        if ((err = output.write('\n')) != nullptr)
             return err;
     }
 
@@ -215,7 +219,7 @@ MyError managejob_init(const char *title,
     if (varExists("PDriver$For")) {
         if ((err = output_gstring("%%For: <PDriver$For>", psWS)) != nullptr)
             return err;
-        if ((err = output_character('\n', psWS)) != nullptr)
+        if ((err = output.write('\n')) != nullptr)
             return err;
     }
 
@@ -223,25 +227,25 @@ MyError managejob_init(const char *title,
     if (varExists("PDriver$Address")) {
         if ((err = output_gstring("%%Routing: <PDriver$Address>", psWS)) != nullptr)
             return err;
-        if ((err = output_character('\n', psWS)) != nullptr)
+        if ((err = output.write('\n')) != nullptr)
             return err;
     }
 
-    if ((err = output_immstring("%%Pages: (atend)", psWS)) != nullptr)
+    if ((err = output.write("%%Pages: (atend)")) != nullptr)
         return err;
-    if ((err = output_character('\n', psWS)) != nullptr)
+    if ((err = output.write('\n')) != nullptr)
         return err;
-    if ((err = output_immstring("%%BoundingBox: (atend)", psWS)) != nullptr)
+    if ((err = output.write("%%BoundingBox: (atend)")) != nullptr)
         return err;
-    if ((err = output_character('\n', psWS)) != nullptr)
+    if ((err = output.write('\n')) != nullptr)
         return err;
-    if ((err = output_immstring("%%DocumentFonts: (atend)", psWS)) != nullptr)
+    if ((err = output.write("%%DocumentFonts: (atend)")) != nullptr)
         return err;
-    if ((err = output_character('\n', psWS)) != nullptr)
+    if ((err = output.write('\n')) != nullptr)
         return err;
-    if ((err = output_immstring("%%DocumentSuppliedFonts: (atend)", psWS)) != nullptr)
+    if ((err = output.write("%%DocumentSuppliedFonts: (atend)")) != nullptr)
         return err;
-    if ((err = output_character('\n', psWS)) != nullptr)
+    if ((err = output.write('\n')) != nullptr)
         return err;
 
     return nullptr;
@@ -258,14 +262,14 @@ MyError managejob_finalise(CoreJobWS *job_ws,
     PsDocument& document(job.document());
     MyError err;
 
+    Output output(job);
+
 #if PSDebugManageJ
-    err = (output_immstring)("% managejob_finalise\n", psWS);
+    err = output.write("% managejob_finalise\n");
     if (err) {
         return err;
     }
 #endif
-
-    Output output(job);
 
     /* Start the trailer section. */
     if ((err = output.write("%%Trailer")) != nullptr)
@@ -276,7 +280,7 @@ MyError managejob_finalise(CoreJobWS *job_ws,
     /* Give the number of pages produced. */
     if ((err = output.write("%%Pages: ")) != nullptr)
         return err;
-    if ((err = (output_number)((int32_t)job_ws->numberofpages, psWS)) != nullptr)
+    if ((err = output.write(job_ws->numberofpages)) != nullptr)
         return err;
     if ((err = output.write('\n')) != nullptr)
         return err;

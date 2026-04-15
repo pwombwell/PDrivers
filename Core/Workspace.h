@@ -1,15 +1,15 @@
 #ifndef CORE_WORKSPACE_H
 #define CORE_WORKSPACE_H
 
-#include "PDriver.h"
 #include "Constants.h"
 #include "EscapeState.h"
+#include "FontBlock.h"
 #include "FontPaintState.h"
 #include "Intercept.h"
 #include "JobManager.h"
 #include "MsgCode.h"
 #include "OS.h"
-#include "FontBlock.h"
+#include "PDriverInfo.h"
 
 #include "RLibX/MessageTrans.h"
 
@@ -37,7 +37,7 @@ public:
 
     JobManager& jobMgr() { return m_jobManager; }
     const JobManager& jobMgr() const { return m_jobManager; }
-    CoreJobWS*& currentJob() { return m_jobManager.currentRef(); }
+    CoreJobWS* currentJob() { return m_jobManager.currentRef(); }
     CoreJobWS* currentJob() const { return m_jobManager.current(); }
 
     InterceptManager& interceptMgr() { return m_interceptMgr; }
@@ -56,12 +56,9 @@ public:
     /* Last parameters used to switch output to a sprite. */
     Sprite::VDUContext spriteparams;
 
-    /* Global PDriver_Info. */
-    struct GlobalPDriverInfo : PDriverInfo {
-        GlobalPDriverInfo() : nameLength(0) {}
-        // size of name string (if != nullptr), including terminator.
-        uint32_t    nameLength;
-    } globalInfo;
+    // Global PDriver_Info.
+    // Don't bother storing the 'length of name doofer' as it's faff.
+    PDriverInfo globalInfo;
 
     /* Global PDriver_PageSize (keep adjacent, in order). */
     PDriverPageSize pageSize;

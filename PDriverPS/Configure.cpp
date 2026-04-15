@@ -65,23 +65,22 @@ MyError configure_init(CoreWS& ws)
     MyError err;
 
     /* Initialise data for PDriver_Info and PDriver_PageSize calls. */
-    ws.globalInfo.pixelResX = 300;
-    ws.globalInfo.pixelResY = 300;
-
-    const int features = PDriverInfo::Colour_Colour |
-                         PDriverInfo::Plotting_TransformedSprites |
-                         PDriverInfo::Plotting_TransformedFonts |
-                         PDriverInfo::Plotting_DrawPageFlags |
-                         PDriverInfo::Features_ArbitraryTransforms |
-                         PDriverInfo::Features_MiscOp |
-                         PDriverInfo::Features_SetDevice |
-                         PDriverInfo::Features_DeclareFont;
-    ws.globalInfo.features = PDriverInfo::Features(features); 
-
-    ws.globalInfo.printerName = nullptr;
-    ws.globalInfo.htoneResX = 40;
-    ws.globalInfo.htoneResY = 40;
-    ws.globalInfo.printer = nullptr;
+    const uint32_t pixelResX = 300;
+    const uint32_t pixelResY = 300;
+    const PDriverInfo::Features features = PDriverInfo::Colour_Greys |
+                                           PDriverInfo::Plotting_TransformedSprites |
+                                           PDriverInfo::Plotting_TransformedFonts |
+                                           PDriverInfo::Plotting_DrawPageFlags |
+                                           PDriverInfo::Features_ArbitraryTransforms |
+                                           PDriverInfo::Features_MiscOp |
+                                           PDriverInfo::Features_SetDevice |
+                                           PDriverInfo::Features_DeclareFont;
+    const char* printerName = nullptr;
+    const uint32_t htoneResX = 40;
+    const uint32_t htoneResY = 40;
+    const uint32_t printer = 0;
+    ws.globalInfo = SetPDriverInfo(pixelResX, pixelResY, features, printerName,
+                                   htoneResX, htoneResY, printer);
 
     ws.pageSize.size.width = 594960;
     ws.pageSize.size.height = 841920;
@@ -139,46 +138,46 @@ MyError configure_setdriver(const CoreSetDriverArgs *args,
     return nullptr;
 }
 
-MyError configure_vetinfo(int* regs)
+MyError configure_vetinfo(SetPDriverInfo& info)
 {
     // Nothing to vet.
     return nullptr;
 }
 
-MyError configure_makeerror(uint32_t mask,
-                                    uint32_t value,
-                                    uint32_t features,
-                                    CoreWS& ws)
+MyError configure_makeerror(PDriverInfo::Features mask,
+                            PDriverInfo::Features value,
+                            PDriverInfo::Features features,
+                            CoreWS& ws)
 {
-    (void)mask;
-    uint32_t mismatch = value ^ features;
+    PDriverInfo::Features mismatch = value ^ features;
 
-    /* If configured for colour, ignore colour request mismatch. */
-    if (features & 0x1u) {
-        mismatch &= ~0x1u;
-    }
+    // If configured for colour, ignore colour request mismatch.
+    if (!!(features & PDriverInfo::Colour_Colour))
+        mismatch &= ~PDriverInfo::Colour_Colour;
 
-    /* Ignore colour restriction mismatches. */
-    mismatch &= ~0x6u;
+    // Ignore colour restriction mismatches.
+    mismatch &= ~(PDriverInfo::Features(6));
 
-    /* Ignore plot capability mismatches. */
-    mismatch &= ~0x700u;
+    // Ignore plot capability mismatches.
+    PDriverInfo::Features ignore = PDriverInfo::Plotting_FilledShapes |
+                                   PDriverInfo::Plotting_ThickLines |
+                                   PDriverInfo::Plotting_OverwritingPossible;
+    mismatch &= ~ignore;
 
-    /* Ignore transform ability mismatches. */
-    mismatch &= ~0x2000000u;
+    // Ignore transform ability mismatches.
+    mismatch &= ~PDriverInfo::Features_ArbitraryTransforms;
 
-    if (mismatch == 0) {
+    if (!mismatch)
         return nullptr;
-    }
 
     /* Match the assembler's conditional selection of the error token. */
-    if ((mismatch & 0x1u) != 0)
+    if (!!(mismatch & PDriverInfo::Colour_Colour))
         return ws.messages.lookupError(ErrorBlock_PrintColourNotConfig, title_string);
 
-    if ((mismatch & 0x1000000u) != 0)
+    if (!!(mismatch & PDriverInfo::Features_ScreenDumps))
         return ws.messages.lookupError(ErrorBlock_PrintNoScreenDump, title_string);
 
-    if ((mismatch & 0x4000000u) != 0)
+    if (!!(mismatch & PDriverInfo::Features_InsertIllustration))
         return ws.messages.lookupError(ErrorBlock_PrintNoIncludedFiles, title_string);
 
     return ws.messages.lookupError(ErrorBlock_PrintBadFeatures, title_string);

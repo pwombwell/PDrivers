@@ -132,6 +132,9 @@ public:
     int toCMHG() const { return (int)m_ret; }
 //    MyError toError() const { return MyError((const OS::ErrorBlock<1>&)m_ret); }
     MyError toError() const { return MyError(*(const OS::ErrorBlock<1>*)m_ret); }
+#ifdef RO_KERNEL_INCLUDED
+    _kernel_oserror* toCMHGTrap() const { return (_kernel_oserror*)m_ret; }
+#endif
 
 private:
     VectorReturn() {}

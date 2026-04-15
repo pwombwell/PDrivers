@@ -8,6 +8,8 @@
 #include "OS.h"
 #include "Workspace.h"
 
+#include "RLibX/Utils/String.h"
+
 #include <string.h>
 
 // `selectjob_copyfontlist`
@@ -28,22 +30,6 @@ static MyError copyFontList(CoreWS& ws, CoreJobWS& job)
         job.jobfontlist.addTail(clone);
     }
 
-    return nullptr;
-}
-
-static MyError copyPrinterName(CoreWS& ws, CoreJobWS& job)
-{
-    if (ws.globalInfo.printerName == nullptr)
-        return nullptr;
-
-    void* block = nullptr;
-    MyError err = rma_claim(ws.globalInfo.nameLength, block);
-    if (err != nullptr)
-        return err;
-
-    job.info.printer = (char*)block;
-    job.info.printerName = (char*)block;
-    strcpy((char*)block, ws.globalInfo.printerName);
     return nullptr;
 }
 
@@ -105,14 +91,6 @@ MyError JobManager::deleteJob(CoreJobWS* jobWS,
     jobWS->clearRectangles();
     jobWS->jobfontlist.empty();
 
-    if (jobWS->info.printerName != nullptr) {
-        if ((err = rma_free(jobWS->info.printerName)) != nullptr)
-            return err;
-
-        jobWS->info.printerName = nullptr;
-        jobWS->info.printer = nullptr;
-    }
-
     *linkPtr = jobWS->joblink;
 
     managejob_destroy(jobWS);
@@ -166,9 +144,7 @@ MyError JobManager::selectJob(FileHandle newHandle,
     m_list = newJob;
     m_current = newJob;
 
-    err = copyPrinterName(m_ws, *newJob);
-    if (err != nullptr)
-        goto selectJobDeallocateAndPreviousJob;
+    (void)newJob->info.setName(m_ws.globalInfo.printerName());
 
     err = newJob->screenVars.readForCurrentMode();
     if (err == nullptr)
@@ -235,4 +211,110 @@ selectJobPreviousJob:
 void JobManager::clearrectangles(CoreJobWS& jobWS)
 {
     jobWS.clearRectangles();
+}
+
+MyError JobManager::endJob(FileHandle fileHandle)
+{
+    MyError err, escapeErr;
+
+    CoreJobWS* job;
+    CoreJobWS** link_ptr;
+
+    job = findJob(fileHandle, &link_ptr);
+    if (job == nullptr) {
+        (void)adjustintercept(m_ws);
+
+        return m_ws.messages.lookupSingle(ErrorBlock_PrintNoSuchJob);
+    }
+
+    CoreJobWS* savedJob = m_current;
+    err = job->checkPersistentError();
+    if (err)
+        return err;
+
+    if (job->illustrationjob && job->numberofpages != 1)
+        err = m_ws.messages.lookupSingle(ErrorBlock_PrintNotOnePage);
+
+    if (!err && job->copiestodo != 0)
+        err = m_ws.messages.lookupSingle(ErrorBlock_PrintPrintingPage);
+
+    escapeErr = m_ws.m_escapeState.enable();
+    if (!err && escapeErr)
+        err = escapeErr;
+
+    if (!err)
+        err = managejob_finalise(job, m_ws);
+
+    escapeErr = m_ws.m_escapeState.disableAndCheck();
+    if (!err && escapeErr)
+        err = escapeErr;
+
+    if (!err)
+        err = deleteJob(job, link_ptr);
+
+    if (err)
+        return job->makePersistentError(err, m_ws);
+
+    if (m_current == job) {
+        m_current = nullptr;
+        return adjustintercept(m_ws);
+    }
+
+    return nullptr;
+}
+
+MyError JobManager::abortJob(FileHandle fileHandle)
+{
+    MyError err;
+
+    CoreJobWS* job;
+    CoreJobWS** link_ptr;
+
+    job = findJob(fileHandle, &link_ptr);
+    if (job == nullptr)
+        return m_ws.messages.lookupSingle(ErrorBlock_PrintNoSuchJob);
+
+    // Call PDriver via Device.h.
+    MyError abortErr = managejob_abort(job, m_ws);
+
+    MyError deleteErr = deleteJob(job, link_ptr);
+
+    err = abortErr ? abortErr : deleteErr;
+
+    if (!err) {
+        m_ws.m_countingPass = false;
+        if (m_current == job)
+            m_current = nullptr;
+    }
+
+    MyError adjustErr = adjustintercept(m_ws);
+    if (!err && adjustErr)
+        return adjustErr;
+
+    return err;
+}
+
+MyError JobManager::reset()
+{
+    MyError err = nullptr;
+
+    while (m_list != nullptr && !err) {
+        CoreJobWS* job = m_list;
+
+        MyError abortErr = managejob_abort(job, m_ws);
+        MyError deleteErr = deleteJob(job);
+
+        err = abortErr ? abortErr : deleteErr;
+    }
+
+    m_current = nullptr;
+
+    MyError adjustErr = adjustintercept(m_ws);
+    if (!err && adjustErr)
+        err = adjustErr;
+
+    if (!err)
+        m_ws.fontlist.empty();
+
+    return err;
 }

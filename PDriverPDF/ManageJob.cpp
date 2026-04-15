@@ -116,7 +116,7 @@ static MyError managejob_outputfontcomment(bool supplied,
 
 CoreJobWS* managejob_allocate(FileHandle file, bool illustration, CoreWS& ws)
 {
-    bool colour = !!(ws.globalInfo.features & PDriverInfo::Colour_Colour);
+    bool colour = ws.globalInfo.isColour();
 
     JobWS* job = colour ? (JobWS*)new ColourJobWS(file, illustration, ws)
                         : new JobWS(file, illustration, ws);
@@ -135,7 +135,7 @@ void managejob_destroy(CoreJobWS* coreJob)
         return;
 
     JobWS& job(*(JobWS*)coreJob);
-    if (!!(job.info.features & PDriverInfo::Colour_Colour))
+    if (job.info.isColour())
         delete (ColourJobWS*)coreJob;
     else
         delete (JobWS*)coreJob;

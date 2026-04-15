@@ -27,6 +27,8 @@ public:
     // Output 's', terminated by a character not between min/max (inclusive).
     MyError writeString(const char *s, uint8_t min, uint8_t max); // `output_string`
 
+//    MyError writeVariable(const char* v); // `output_variable`
+
     MyError flush();
     static void reset() { s_col = 0; }
     static uint8_t col() { return s_col; }

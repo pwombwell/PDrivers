@@ -3,8 +3,12 @@
 
 #include "Common/OutputBuffer.h"
 
+#include "RLib/Geometry.h"
+
 class JobWS;
 class PDriverWS;
+
+using namespace riscos::Geometry;
 
 class Output : public OutputBuffer
 {

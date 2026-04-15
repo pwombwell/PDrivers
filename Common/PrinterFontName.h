@@ -5,7 +5,6 @@
 #include "Core/FontBlock.h"
 
 struct FontBlockEnumerationRecord;
-enum FontBlockWord;
 
 class PrinterFontMapping
 {

@@ -29,13 +29,17 @@ public:
     // of the previous job).
     CoreJobWS* findJob(FileHandle handle,
                        CoreJobWS*** linkPtrOut);
-    
+
     MyError selectJob(FileHandle file, const char* title, bool illustration,
                       FileHandle& previousJob);
 
     /* Unlink and delete a job workspace. */
     MyError deleteJob(CoreJobWS* jobWS, CoreJobWS** linkPtr);
     MyError deleteJob(CoreJobWS* jobWS);
+
+    MyError endJob(FileHandle handle);
+    MyError abortJob(FileHandle handle);
+    MyError reset();
 
     /* Remove all rectangles from a job. */
     void clearrectangles(CoreJobWS& job_ws);

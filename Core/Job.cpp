@@ -11,7 +11,7 @@ CoreJobWS::CoreJobWS(FileHandle file, bool illustration, CoreWS& ws)
     , copiestodo(0)
     , usersbg(0)
     , jobspriteparams()
-    , info()
+    , info(ws.globalInfo)
     , pageSize(ws.pageSize)
     , numberofpages(0)
     , disabled(Disabled_NoPage)
@@ -26,14 +26,6 @@ CoreJobWS::CoreJobWS(FileHandle file, bool illustration, CoreWS& ws)
     , fontcoloffset(0)
     , m_persistentError(false)
 {
-    info.pixelResX = ws.globalInfo.pixelResX;
-    info.pixelResY = ws.globalInfo.pixelResY;
-    info.features = ws.globalInfo.features;
-    info.printerName = nullptr;
-    info.htoneResX = ws.globalInfo.htoneResX;
-    info.htoneResY = ws.globalInfo.htoneResY;
-    info.printer = ws.globalInfo.printer;
-
     jobspriteparams.setToScreen();
 
     memset(textbuffer, 0, sizeof(textbuffer));

@@ -5,12 +5,13 @@
 #include <stdint.h>
 
 #include "RLib/Geometry.h"
+#include "RLibX/OS.h"
 
 class CoreWS;
 class CoreJobWS;
 
 class ScreenVars;
-using riscos::Geometry::IntRect;
+using namespace riscos::Geometry;
 
 class VDU5
 {

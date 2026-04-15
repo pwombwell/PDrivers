@@ -9,6 +9,8 @@
 
 class UserRectangle;
 
+using namespace riscos::Geometry;
+
 class PsFontCatalog
 {
 public:

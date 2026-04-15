@@ -205,7 +205,7 @@ static MyError transsprite_plot(uint32_t reason,
         if ((err = OS::xreadModeVariable(spriteInfo.mode(), OS::ModeVar_Log2BPP, log2bpp)) != nullptr)
             goto transsprite_cleanup;
 
-        bool isMono = (core_job_ws->info.features & PDriverInfo::Colour_Colour) == 0;
+        bool isMono = !core_job_ws->info.isColour();
         if (isMono && (log2bpp == 4 || log2bpp == 5)) {
             Sprite::ModeWord modeWord(spriteInfo.mode());
 

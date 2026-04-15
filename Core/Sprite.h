@@ -1,14 +1,18 @@
 #ifndef CORE_SPRITE_H
 #define CORE_SPRITE_H
 
-#include <stdint.h>
-
-#include "kernel.h"
-
 #include "Intercept.h"
+
+#include "RLib/OS.h"
+#include "RLib/Geometry.h"
+#include "RLibX/Sprite.h"
+
+#include <stdint.h>
 
 class CoreWS;
 class CoreJobWS;
+
+using namespace riscos::Geometry;
 
 class InterceptSprite : public InterceptorBase
 {

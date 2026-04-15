@@ -2,6 +2,7 @@
 #define CORE_DEVICE_H
 
 #include "OS.h"
+#include "PDriverInfo.h"
 
 // should probably be able to forward declare these.
 #include "RLib/Geometry.h"
@@ -42,7 +43,7 @@ void configure_finalise(CoreWS& ws);
  *
  * regs mirrors r1-r7 from PDriver_SetInfo.
  */
-MyError configure_vetinfo(int* regs);
+MyError configure_vetinfo(SetPDriverInfo& info);
 
 /*
  * Produce backend-specific PDriver_CheckFeatures errors.
@@ -51,10 +52,10 @@ MyError configure_vetinfo(int* regs);
  * value    = (requested value) AND mask.
  * features = (current features) AND mask, and differs from value.
  */
-MyError configure_makeerror(uint32_t mask,
-                                    uint32_t value,
-                                    uint32_t features,
-                                    CoreWS& ws);
+MyError configure_makeerror(PDriverInfo::Features mask,
+                            PDriverInfo::Features value,
+                            PDriverInfo::Features features,
+                            CoreWS& ws);
 
 /* Backend-specific PDriver_SetPrinter handling. */
 MyError configure_setprinter(CoreWS& ws);

@@ -239,9 +239,6 @@ VectorReturn InterceptSprite::handleMaskTransformed(uint32_t reason,
 VectorReturn InterceptSprite::monitor(OS::Regs regs, CoreWS& ws,
                                       vectortrap_f trap, void *trappw)
 {
-    MyError ee = (*trap)(regs.toKernel(), trappw);
-        return MyError(nullptr);
-
     uint32_t reason = regs[0];
 
     // We are only interested in spriteops 60 and 61, regardless of bits 8, 9.
@@ -379,7 +376,7 @@ _kernel_oserror* monitor_sprite_vector_handler(_kernel_swi_regs* regs, void* pw,
 {
     VectorReturn ret = InterceptSprite::monitor(OS::Regs(regs), CoreWS::instance(), trap, trappw);
 
-    return ret.toError().toKernelOSError();
+    return ret.toCMHGTrap();
 }
 
 // cmhg entry point.

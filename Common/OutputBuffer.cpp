@@ -178,6 +178,13 @@ MyError OutputBuffer::writeString(const char* s, uint8_t min, uint8_t max)
     return nullptr;
 }
 
+// `output_variable`
+#if 0
+MyError OutputBuffer::write(const char* s)
+{
+    // Needs expansion buffer... CoreWS::instance() or passed in?
+}
+#endif
 MyError OutputBuffer::bput(char c)
 {
     append(c);

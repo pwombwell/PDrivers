@@ -24,7 +24,7 @@ MyError colour_setrealrgb(uint32_t bbGGRR00, CoreWS& ws)
     Output output(ws);
     GraphicsContext& ctx = jobWS.m_context.current();
 
-    if ((core_job_ws->info.features & PDriverInfo::Colour_Colour) == 0u) {
+    if (!core_job_ws->info.isColour()) {
         uint8_t grey = ColourUtils_rgbtogrey(bbGGRR00);
         if (ctx.m_colour == (uint32_t)grey) {
             return nullptr;
@@ -54,7 +54,7 @@ MyError colour_ensure(CoreWS& ws)
     uint32_t rgb = jobWS.realcolour;
     GraphicsContext& ctx = jobWS.m_context.current();
 
-    if ((core_job_ws->info.features & PDriverInfo::Colour_Colour) == 0u) {
+    if (!core_job_ws->info.isColour()) {
         uint8_t grey = ColourUtils_rgbtogrey(rgb);
         if (ctx.m_colour == (uint32_t)grey) {
             return nullptr;
@@ -78,9 +78,8 @@ uint8_t colour_rgbtopixval(uint32_t bbGGRR00, CoreWS& ws)
 {
     CoreJobWS *core_job_ws = ws.currentJob();
     JobWS& jobWS = (JobWS&)*ws.currentJob();
-    if ((core_job_ws->info.features & PDriverInfo::Colour_Colour) == 0u) {
+    if (!core_job_ws->info.isColour())
         return ColourUtils_rgbtogrey(bbGGRR00);
-    }
 
     bbGGRR00 &= ~0xFFu;
     uint32_t *table = jobWS.getPixelValuesTable();

@@ -366,8 +366,7 @@ MyError InterceptFont::loseFont(FontHandle font, CoreWS& ws)
     return err;
 }
 
-MyError InterceptFont::paintNextPosition(const uint8_t *chunk,
-                                            uint32_t length)
+MyError InterceptFont::paintNextPosition(const uint8_t *chunk, uint32_t length)
 {
     FontPaintState& fontPaint = m_ws.fontPaint();
     uint32_t handle = fontPaint.m_font;
@@ -390,9 +389,8 @@ MyError InterceptFont::paintNextPosition(const uint8_t *chunk,
     MyError err = XFont_ScanString((int32_t)handle, chunk, flags,
                                            &scan_x, &scan_y, coordBlock,
                                            length, nullptr);
-    if (err) {
+    if (err)
         return err;
-    }
 
     fontPaint.setPaintEndOffset(scan_x, scan_y);
     return nullptr;

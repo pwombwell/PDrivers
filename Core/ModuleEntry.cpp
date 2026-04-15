@@ -33,7 +33,7 @@ static void notifyFontsLost(CoreWS& ws)
 static MyError declareDriver(void* pw)
 {
     return _swix(PDriver_DeclareDriver, _INR(0,2),
-                 (void*)&pdriver_entry, pw, PrinterNumber);
+                 &pdriver_entry, pw, PrinterNumber);
 }
 
 _kernel_oserror* Module_Initialisation(const char* tail,
@@ -53,23 +53,23 @@ _kernel_oserror* Module_Initialisation(const char* tail,
     ws.modulePrivateWord = pw;
 
     // Device.h call.
-    err = configure_init(CoreWS::instance());
+    err = configure_init(ws);
     if (err != nullptr)
         return err.toKernelOSError();
 
     err = declareDriver(pw);
     if (err != nullptr) {
-        configure_finalise(CoreWS::instance());
+        configure_finalise(ws);
         return err.toKernelOSError();
     }
 
     // Intercept SpriteV so that we can maintain information about where output
     // is redirected. Note that this is completely independent of the interception
     // done during a print job.
-    err = claimMonitorOutput(CoreWS::instance());
+    err = claimMonitorOutput(ws);
     if (err != nullptr) {
         (void)_swix(XPDriver_RemoveDriver, _IN(0), PrinterNumber);
-        configure_finalise(CoreWS::instance());
+        configure_finalise(ws);
         return err.toKernelOSError();
     }
 
@@ -86,9 +86,6 @@ _kernel_oserror* Module_Finalisation(int fatal, int podule_base, void* pw)
     (void)_swix(XPDriver_RemoveDriver, _IN(0), PrinterNumber);
     configure_finalise(ws);
     ws.messages.close();
-
-    if (ws.globalInfo.printerName != nullptr)
-        delete ws.globalInfo.printerName;
 
     (void)ws.fontlist.empty();
     (void)releaseMonitorOutput(ws);

@@ -435,7 +435,7 @@ static uint32_t sprite_lookup_rgb(const JobWS& job,
 
     // FIXME: PS casts to uint32_t? Which is correct?
     uint32_t value = ((const uint8_t *)table)[pixval >> 2];
-    if ((job.info.features & PDriverInfo::Colour_Colour) != 0)
+    if (job.info.isColour())
         return job.getPixelValuesTable()[value];
 
     return value | (value << 8) | (value << 16);
@@ -784,7 +784,7 @@ MyError sprite_put(const Sprite::Selector& sprite,
 
     if (log2bpp == 4 || log2bpp == 5) {
         // If output is destined for a monochrome printer, fudge the sprite mode.
-        if ((core_job_ws->info.features & PDriverInfo::Colour_Colour) == 0) {
+        if (!core_job_ws->info.isColour()) {
             Sprite::ModeWord modeWord(spriteInfo.mode());
     
             if ((err = colourTrans32K.makeColourTable(modeWord)) != nullptr)

@@ -8,6 +8,8 @@
 #include "RLib/Draw.h"
 #include "RLib/Geometry.h"
 
+using namespace riscos::Geometry;
+
 typedef Offset<OS::Millipoint> FontOffset;
 typedef Point<OS::Millipoint> FontPoint;
 typedef Geometry::Rect<OS::Millipoint> FontRect;

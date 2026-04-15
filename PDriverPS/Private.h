@@ -1,10 +1,16 @@
 #ifndef PDRIVERPS_PRIVATE_H
 #define PDRIVERPS_PRIVATE_H
 
+#include "RLib/Draw.h"
+#include "RLib/Geometry.h"
+#include "RLibX/OS.h"
+
 /* Private subroutines only needed for the PostScript printer driver. */
 
 class PDriverWS;
 class JobWS;
+
+using namespace riscos::Geometry;
 
 /* Output a string of printable characters as a PostScript string, taking care:
  *   (a) not to produce lines of more than 72 characters.
