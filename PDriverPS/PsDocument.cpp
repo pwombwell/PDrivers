@@ -6,7 +6,7 @@
 PsFontCatalog::PsFontCatalog()
 {
     m_hasDeclaredFonts = false;
-    m_declaredFonts.init();
+    m_declaredFonts.empty();
     clearMappings();
 }
 

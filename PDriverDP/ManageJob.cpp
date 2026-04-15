@@ -140,9 +140,9 @@ static MyError managejob_abortalt(JobWS& jobWS,
     return firstErr;
 }
 
-CoreJobWS* managejob_allocate(const CoreWS& ws)
+CoreJobWS* managejob_allocate(FileHandle file, bool illustration, CoreWS& ws)
 {
-    PDriverWS& dpWS = (PDriverWS&)ws;
+    PDriverWS& dpWS = ws.toPDriverWS();
 
     if (dpWS.printer_pdumper_pointer == nullptr) {
         const char *cmd = (const char *)(uintptr_t)dpWS.pending_pdumper_command;
@@ -156,11 +156,10 @@ CoreJobWS* managejob_allocate(const CoreWS& ws)
             return nullptr;
     }
 
-    JobWS *dpJobWS = new JobWS;
+    JobWS *dpJobWS = new JobWS(file, illustration, ws);
     if (dpJobWS == nullptr)
         return nullptr;
 
-    dpJobWS->setWorkspace(dpWS);
     dpJobWS->config().copyFrom(dpWS);
 
 #if Medusa
@@ -179,11 +178,11 @@ void managejob_destroy(CoreJobWS* coreJobWS)
 }
 
 MyError managejob_init(const char *title,
-                               CoreJobWS& coreJobWS)
+                               CoreJobWS& coreJobWS,
+                               CoreWS& ws)
 {
     (void)title;
     JobWS& jobWS(toJobWS(coreJobWS));
-    CoreWS& ws = jobWS.workspace();
 
     jobWS.output().vduSaveArea() = nullptr;
     jobWS.output().savedVduState().unset(); // no redirection yet

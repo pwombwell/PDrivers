@@ -11,9 +11,10 @@ class CoreJobWS;
 class JobManager
 {
 public:
-    JobManager() : m_current(nullptr), m_list(nullptr) {}
+    JobManager(CoreWS& ws);
 
     CoreJobWS* current() const { return m_current; }
+    CoreJobWS*& currentRef() { return m_current; }
 
     // For iteration - maybe replace with a Visitor interface to emulate lambdas?
     // If so, (based on current callers) that callback mechanism should
@@ -24,21 +25,23 @@ public:
 
     // Find a job by file handle.
     // Returns nonzero if found. link_ptr_out receives the address of the link
-    // that points at the job (either CoreWS::printjoblist or the
-    // joblink field of the previous job).
-    CoreJobWS* findjob(uint32_t handle,
-                CoreJobWS **link_ptr_out);
+    // that points at the job (either JobManager::m_list or the joblink field
+    // of the previous job).
+    CoreJobWS* findJob(FileHandle handle,
+                       CoreJobWS*** linkPtrOut);
     
     MyError selectJob(FileHandle file, const char* title, bool illustration,
                       FileHandle& previousJob);
 
     /* Unlink and delete a job workspace. */
-    MyError deletejob(CoreJobWS *job_ws, CoreJobWS **link_ptr);
+    MyError deleteJob(CoreJobWS* jobWS, CoreJobWS** linkPtr);
+    MyError deleteJob(CoreJobWS* jobWS);
 
     /* Remove all rectangles from a job. */
     void clearrectangles(CoreJobWS& job_ws);
 
 private:
+    CoreWS& m_ws;
     CoreJobWS* m_current;
 
     // FIXME: To become List or DList, depending on my mood. findjob is horrid, so DList.

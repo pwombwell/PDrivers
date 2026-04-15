@@ -32,10 +32,12 @@ public:
         , counting_nextrect(nullptr)
         , m_interceptMgr(*this)
         , m_escapeState(m_interceptMgr, messages)
+        , m_jobManager(*this)
     {}
 
     JobManager& jobMgr() { return m_jobManager; }
     const JobManager& jobMgr() const { return m_jobManager; }
+    CoreJobWS*& currentJob() { return m_jobManager.currentRef(); }
     CoreJobWS* currentJob() const { return m_jobManager.current(); }
 
     InterceptManager& interceptMgr() { return m_interceptMgr; }

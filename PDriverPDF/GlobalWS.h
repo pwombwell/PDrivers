@@ -22,7 +22,7 @@ class ColourTransBlock32K;
 class PDriverWS : public CoreWS
 {
 public:
-    static PDriverWS& instance() { return s_instance; }
+    static PDriverWS& instance();
 
     char expansionbuffer[256];
 
@@ -103,7 +103,7 @@ public:
     uint32_t colourbounds[0x101];
 
 private:
-    static PDriverWS s_instance;
+    static PDriverWS* s_instance;
 };
 
 #endif

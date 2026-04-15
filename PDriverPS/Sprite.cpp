@@ -401,7 +401,7 @@ static MyError sprite_setcolour(uint32_t *colourbounds_base,
 {
     // FIXME: Share with (at least PDF)
     (void)colourbounds_base;
-    JobWS& job((JobWS&)ws.currentJob());
+    JobWS& job(*(JobWS*)ws.currentJob());
     PDriverWS& psWS = (PDriverWS&)ws;
 
     uint32_t pixval = (uint32_t)((uintptr_t)colourbounds_entry -

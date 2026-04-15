@@ -14,6 +14,16 @@
 
 #include <string.h>
 
+PDriverWS* PDriverWS::s_instance = nullptr;
+
+PDriverWS& PDriverWS::instance()
+{
+    if (s_instance == nullptr)
+        s_instance = new PDriverWS;
+
+    return *s_instance;
+}
+
 CoreWS *g_pdriverdp_ws = nullptr;
 
 static void config_callback(void) {
@@ -34,7 +44,7 @@ MyError configure_init(CoreWS& ws)
 
     dp_ws->printer_pdumper_pointer = nullptr;
     dp_ws->printer_stringblocksize = 0;
-    dp_ws->pdumper_list.init();
+    dp_ws->pdumper_list.empty();
     dp_ws->pending_info_flag = 0;
     dp_ws->pending_pdumper_command[0] = 0;
     dp_ws->printer_pdumper_number = (uint32_t)-1;

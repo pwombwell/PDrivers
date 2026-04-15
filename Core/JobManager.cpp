@@ -1,195 +1,238 @@
 #include "PDriver.h"
-#include "Core/JobManager.h"
+#include "JobManager.h"
 
-#include "Constants.h"
 #include "Device.h"
+#include "FontBlock.h"
+#include "Intercept.h"
 #include "Job.h"
 #include "OS.h"
-#include "UserRectangle.h"
 #include "Workspace.h"
 
-int JobManager::findjob(uint32_t handle,
-            CoreJobWS **job_ws_out,
-            CoreJobWS ***link_ptr_out)
+#include <string.h>
+
+// `selectjob_copyfontlist`
+// Copy the current global font list and allocate it to the current job,
+// this is required so that the global list can be removed and not disturb
+// the local one to this job.  Copying the blocks results in them being linked
+// in the wrong order.
+static MyError copyFontList(CoreWS& ws, CoreJobWS& job)
 {
-    if (job_ws_out) {
-        *job_ws_out = nullptr;
+    for (const FontBlock* block = ws.fontlist.head();
+         block != nullptr;
+         block = block->next())
+    {
+        FontBlock* clone = block->clone();
+        if (clone == nullptr)
+            return MyError::OOM();
+
+        job.jobfontlist.addTail(clone);
     }
-    if (link_ptr_out) {
-        *link_ptr_out = nullptr;
-    }
-    CoreJobWS **link_ptr = &m_list;
-    CoreJobWS *job_ws = m_list;
-    while (job_ws)
-{
-        if (job_ws->jobhandle == handle) {
-            if (job_ws_out) {
-                *job_ws_out = job_ws;
-            }
-            if (link_ptr_out) {
-                *link_ptr_out = link_ptr;
-            }
-            return 1;
-        }
-
-        link_ptr = &job_ws->joblink;
-        job_ws = job_ws->joblink;
-    }
-
-    return 0;
-}
-
-
-MyError JobManager::deletejob(CoreWS& ws,
-                          CoreJobWS *job_ws,
-                          CoreJobWS **link_ptr)
-{
-    CoreJobWS* initialJob = m_current;
-    m_current = job_ws;
-    MyError err = font_losefont(0, ws);
-    m_current = initialJob;
-    if (err)
-        return err;
-
-    clearrectangles(*job_ws);
-
-    job_ws->jobfontlist.empty();
-
-    if (job_ws->info.printer) {
-        if ((err = rma_free(job_ws->info.printer)) != nullptr)
-            return err;
-
-        job_ws->info.printer = nullptr;
-    }
-
-    *link_ptr = job_ws->joblink;
-
-    managejob_destroy(job_ws);
 
     return nullptr;
 }
 
-// `selectjob_common`
-MyError JobManager::selectJob(FileHandle newHandle, const char* title, bool  illustration,
-                              FileHandle& previous)
+static MyError copyPrinterName(CoreWS& ws, CoreJobWS& job)
 {
-    MyError err;
-    FileHandle previousHandle = m_current ? m_current->jobhandle : 0;
+    if (ws.globalInfo.printerName == nullptr)
+        return nullptr;
+
+    void* block = nullptr;
+    MyError err = rma_claim(ws.globalInfo.nameLength, block);
+    if (err != nullptr)
+        return err;
+
+    job.info.printer = (char*)block;
+    job.info.printerName = (char*)block;
+    strcpy((char*)block, ws.globalInfo.printerName);
+    return nullptr;
+}
+
+JobManager::JobManager(CoreWS& ws)
+    : m_ws(ws)
+    , m_current(nullptr)
+    , m_list(nullptr)
+{
+}
+
+CoreJobWS* JobManager::findJob(FileHandle handle,
+                               CoreJobWS*** linkPtrOut)
+{
+    if (linkPtrOut != nullptr)
+        *linkPtrOut = nullptr;
+
+    CoreJobWS** linkPtr = &m_list;
+    CoreJobWS* jobWS = m_list;
+    while (jobWS != nullptr) {
+        if (jobWS->jobhandle == handle) {
+            if (linkPtrOut != nullptr)
+                *linkPtrOut = linkPtr;
+
+            return jobWS;
+        }
+
+        linkPtr = &jobWS->joblink;
+        jobWS = jobWS->joblink;
+    }
+
+    return nullptr;
+}
+
+MyError JobManager::deleteJob(CoreJobWS* jobWS)
+{
+    CoreJobWS** linkPtr = nullptr;
+    if (jobWS != nullptr)
+        (void)findJob(jobWS->jobhandle, &linkPtr);
+
+    return deleteJob(jobWS, linkPtr);
+}
+
+MyError JobManager::deleteJob(CoreJobWS* jobWS,
+                              CoreJobWS** linkPtr)
+{
+    if (jobWS == nullptr)
+        return nullptr;
+
+    if (linkPtr == nullptr)
+        return nullptr;
 
     CoreJobWS* initialJob = m_current;
-    CoreJobWS** link_ptr = nullptr;
+    m_current = jobWS;
+    MyError err = font_losefont(0, m_ws);
+    m_current = initialJob;
+    if (err != nullptr)
+        return err;
 
-    // Check whether the old handle is zero - if not, we need to suspend
-    // the old job.
-    if (initialJob != nullptr) {
-        err = managejob_suspend(initialJob, m_ws);
-#if DevelopmentChecks
-        if (err)
+    jobWS->clearRectangles();
+    jobWS->jobfontlist.empty();
+
+    if (jobWS->info.printerName != nullptr) {
+        if ((err = rma_free(jobWS->info.printerName)) != nullptr)
             return err;
+
+        jobWS->info.printerName = nullptr;
+        jobWS->info.printer = nullptr;
+    }
+
+    *linkPtr = jobWS->joblink;
+
+    managejob_destroy(jobWS);
+
+    return nullptr;
+}
+
+MyError JobManager::selectJob(FileHandle newHandle,
+                              const char* title,
+                              bool illustration,
+                              FileHandle& previous)
+{
+    MyError err = nullptr;
+    CoreJobWS* oldJob = m_current;
+    CoreJobWS* newJob = nullptr;
+
+    previous = oldJob != nullptr ? oldJob->jobhandle : 0;
+
+    if (oldJob != nullptr) {
+        err = managejob_suspend(oldJob, m_ws);
+#ifdef DevelopmentChecks
+#if DevelopmentChecks
+        if (err != nullptr) {
+            (void)adjustintercept(m_ws);
+            return err;
+        }
+#endif
 #endif
     }
 
-    // We know a change is happening. Check for the new handle being zero - if
-    // so, we can simply store appropriate information and return. Otherwise,
-    // search the list for the job requested and resume the job if found, or start
-    // a new one if not.
     if (newHandle == 0) {
-        // There is no new job. Update currenthandle and currentws, then return.
         m_current = nullptr;
-
-        return adjustintercept(ws);
+        return adjustintercept(m_ws);
     }
 
-    JobWS* linkPtr;
-    JobWS* existing = findjob(newHandle, &linkPtr);
-    if (!existing)
-        // `selectjob_existingjob`
-        m_current = initialJob;
-
-        managejob_resume(initialJob, ws);
-
-        return adjustintercept(ws);
+    CoreJobWS** linkPtr = nullptr;
+    CoreJobWS* existingJob = findJob(newHandle, &linkPtr);
+    if (existingJob != nullptr) {
+        m_current = existingJob;
+        (void)managejob_resume(existingJob, m_ws);
+        return adjustintercept(m_ws);
     }
 
-    // This is a new job. We need to allocate a new print job workspace, then
-    // do the standard initialisation, then allow the printer specific code to
-    // initialise it.
-    CoreJobWS* newJob = managejob_allocate(newHandle, ws);
-    if (!newJob) {
+    newJob = managejob_allocate(newHandle, illustration, m_ws);
+    if (newJob == nullptr) {
         err = MyError::OOM();
-        goto selectjob_previousjob;
+        goto selectJobPreviousJob;
     }
 
-    // Append to head of job list.
-    m_list = new_job;
+    newJob->joblink = m_list;
+    m_list = newJob;
+    m_current = newJob;
 
-    newJob->jobfontlist.init();
-    newJob->illustrationjob = illustration;
+    err = copyPrinterName(m_ws, *newJob);
+    if (err != nullptr)
+        goto selectJobDeallocateAndPreviousJob;
 
-    m_current = new_job;
-
-    err = new_job->screenVars.readForCurrentMode();
-    if (!err)
-        err = new_job->vdu5().init(new_job->m_cursorControl, ws);
-    if (err)
-        goto selectjob_deallocateandpreviousjob;
-
-    for (i = 0; i < (sizeof(new_job->fontpalette) / sizeof(new_job->fontpalette[0])); ++i) {
-        new_job->fontpalette[i] = -1;
-    }
-
-    err = XFont_CurrentFont(r0, r1, r2, r3);
-    if (!err)
-        err = font_fg(r1, ws);
-    if (!err)
-        err = font_bg(r2, ws);
-    if (!err) {
-        new_job->fontcoloffset = (int32_t)r3;
-        err = font_coloffset((int32_t)r3, ws);
-    }
-    if (err)
-        goto selectjob_deallocateandpreviousjob;
+    err = newJob->screenVars.readForCurrentMode();
+    if (err == nullptr)
+        err = newJob->vdu5().init(newJob->m_cursorControl, m_ws);
+    if (err != nullptr)
+        goto selectJobDeallocateAndPreviousJob;
 
     {
-        MyError escape_err = ws.m_escapeState.enable();
-        if (!err && escape_err) {
-            err = escape_err;
+        FontHandle font;
+        uint32_t currentFg = 0;
+        uint32_t currentBg = 0;
+        uint32_t offset = 0;
+
+        err = XFont_CurrentFont(font, currentFg, currentBg, offset);
+        if (err == nullptr)
+            err = font_fg(currentFg, m_ws);
+        if (err == nullptr)
+            err = font_bg(currentBg, m_ws);
+        if (err == nullptr) {
+            newJob->fontcoloffset = (int32_t)offset;
+            err = font_coloffset((int32_t)offset, m_ws);
         }
     }
-    if (!err)
-        err = managejob_init((const char *)(uintptr_t)regs[1], *new_job);
-
-    if (!err)
-        err = selectjob_copyfontlist(ws, new_job);
+    if (err != nullptr)
+        goto selectJobDeallocateAndPreviousJob;
 
     {
-        MyError escape_err = ws.m_escapeState.disableAndCheck();
-        if (!err && escape_err) {
-            err = escape_err;
-        }
+        MyError escapeErr = m_ws.m_escapeState.enable();
+        if (err == nullptr && escapeErr != nullptr)
+            err = escapeErr;
     }
-    if (err)
-        goto selectjob_deallocateandpreviousjob;
+    if (err == nullptr)
+        err = managejob_init(title, *newJob, m_ws);
+    if (err == nullptr)
+        err = copyFontList(m_ws, *newJob);
+    {
+        MyError escapeErr = m_ws.m_escapeState.disableAndCheck();
+        if (err == nullptr && escapeErr != nullptr)
+            err = escapeErr;
+    }
+    if (err != nullptr)
+        goto selectJobDeallocateAndPreviousJob;
 
-    err = adjustintercept(ws);
-    if (!err)
-        regs[0] = old_handle;
+    return adjustintercept(m_ws);
+
+selectJobDeallocateAndPreviousJob:
+    if (newJob != nullptr)
+        (void)deleteJob(newJob, &m_list);
+
+selectJobPreviousJob:
+    m_current = oldJob;
+    if (oldJob != nullptr)
+        (void)managejob_resume(oldJob, m_ws);
+
+    {
+        MyError adjustErr = adjustintercept(m_ws);
+        if (err == nullptr && adjustErr != nullptr)
+            err = adjustErr;
+    }
 
     return err;
+}
 
-selectjob_deallocateandpreviousjob:
-    if (new_job)
-        (void)deletejob(ws, new_job, &ws.printjoblist);
-
-selectjob_previousjob:
-    m_current = old_ws;
-    if (old_ws != nullptr)
-        managejob_resume(old_ws, ws);
-
-    err = adjustintercept(ws);
-
-    if (!err)
-        regs[0] = old_handle;
-
-    return err;
+void JobManager::clearrectangles(CoreJobWS& jobWS)
+{
+    jobWS.clearRectangles();
 }

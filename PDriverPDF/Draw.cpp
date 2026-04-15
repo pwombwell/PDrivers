@@ -666,7 +666,7 @@ static MyError draw_stroke_easy(Draw::Path path,
                                 PDriverWS& ws)
 {
     MyError err;
-    JobWS& job(*(JobWS*)ws.getJob());
+    JobWS& job(*(JobWS*)ws.currentJob());
 
     Output output(job);
 

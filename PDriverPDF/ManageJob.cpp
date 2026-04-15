@@ -78,14 +78,14 @@ static MyError managejob_outputfontcomment(bool supplied,
             break;
 
 
-        uint32_t entry_flags = enumRecord->flags;
+        uint32_t entryWord = enumRecord->word;
         const char* name = enumRecord->riscosName;
 
         if (!supplied) {
-            if (entry_flags != PDriverMiscOp_PS_DF)
+            if (entryWord != PDriverMiscOp_PS_DF)
                 continue;
         } else {
-            if (entry_flags != PDriverMiscOp_PS_DSF)
+            if (entryWord != PDriverMiscOp_PS_DSF)
                 continue;
         }
 
@@ -114,11 +114,12 @@ static MyError managejob_outputfontcomment(bool supplied,
     return output.write('\n');
 }
 
-CoreJobWS* managejob_allocate(const CoreWS& ws)
+CoreJobWS* managejob_allocate(FileHandle file, bool illustration, CoreWS& ws)
 {
     bool colour = !!(ws.globalInfo.features & PDriverInfo::Colour_Colour);
 
-    JobWS* job = colour ? (JobWS*)new ColourJobWS() : new JobWS();
+    JobWS* job = colour ? (JobWS*)new ColourJobWS(file, illustration, ws)
+                        : new JobWS(file, illustration, ws);
     if (job == nullptr)
         return nullptr;
 
@@ -142,8 +143,9 @@ void managejob_destroy(CoreJobWS* coreJob)
     return;
 }
 
-MyError managejob_init(const char* title, CoreJobWS& coreJob)
+MyError managejob_init(const char* title, CoreJobWS& coreJob, CoreWS& ws)
 {
+    (void)ws;
     JobWS& job(toJobWS(coreJob));
     MyError err;
 
@@ -165,7 +167,7 @@ MyError managejob_init(const char* title, CoreJobWS& coreJob)
     job.jobbaseclip = 0;
 
     /* Initialise the list of declared fonts to "no list". */
-    job.declaredfonts.init();
+    job.declaredfonts.empty();
 
     /* No PostScript prologue in PDF output. */
     job.sendprologue = 0;

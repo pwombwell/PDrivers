@@ -7,41 +7,27 @@
 
 class CoreWS;
 
-class FontBlockResourceFlags {
-public:
-    enum Bit {
-        Bit_Resident = 1u << 0,
-        Bit_DownloadAtJobStart = 1u << 1,
-        Bit_Downloaded = 1u << 2
-    };
-
-    FontBlockResourceFlags() : m_bits(0) {}
-    FontBlockResourceFlags(uint32_t bits) : m_bits(bits) {}
-
-    uint32_t bits() const { return m_bits; }
-    bool contains(Bit bit) const { return (m_bits & bit) != 0; }
-
-private:
-    uint32_t m_bits;
+enum FontBlockWord /* uint32_t */ {
+    // Opaque "flags" word passed in/out by MiscOp 0 (add) and 2 (enumerate).
+    // The Printer Driver core code doesn't interpret the value, it just
+    // stores and returns the word it is given.
+    //
+    // Acorn documented it in the PRM as a flags word, but their only pdriver
+    // that uses the font block list is PDriverPS, and both that and !Printers
+    // (SupportPS) interpret the word as a Postscript resource type.
+    //
+    // Since that clashes with the documented flags, this enum is empty
+    // and considered opaque. PDrivers are free to interpret it how they wish.
 };
 
-class FontBlockAddFlags {
-public:
-    enum Bit {
-        Bit_OverwriteExisting = 1u << 0
-    };
-
-    FontBlockAddFlags() : m_bits(0) {}
-    FontBlockAddFlags(uint32_t bits) : m_bits(bits) {}
-
-    bool contains(Bit bit) const { return (m_bits & bit) != 0; }
-
-private:
-    uint32_t m_bits;
+enum FontBlockAddFlag {
+    FontBlockAddFlag_None              = 0,
+    FontBlockAddFlag_OverwriteExisting = 1u<<0
 };
+DEFINE_ENUM_BITWISE_OPERATORS(FontBlockAddFlag);
 
 /* MiscOp add-font block header.
- * Followed immediately by two variable-length strings:
+ * The FontBlock is followed immediately by two variable-length strings:
  *  - RISC OS name (control-terminated on input, stored NUL-terminated)
  *  - alien name (stored NUL-terminated)
  */
@@ -49,15 +35,14 @@ class FontBlock {
 public:
     static FontBlock* create(CtrlString riscos,
                              CtrlString alien,
-                             FontBlockResourceFlags flags);
+                             FontBlockWord word);
 
     FontBlock* clone() const;
 
     const char* riscos() const { return (const char *)this + sizeof(*this); }
     const char* alien() const { return m_alienName; }
 
-    FontBlockResourceFlags flags() const { return m_flags; }
-    uint32_t rawFlags() const { return m_flags.bits(); }
+    FontBlockWord word() const { return m_word; }
     uint32_t size() const { return m_size; }
 
     bool matchesRiscosName(CtrlString riscosName) const;
@@ -66,22 +51,25 @@ public:
     FontBlock* m_next;
 
 private:
-    uint32_t                m_size;
-    FontBlockResourceFlags  m_flags;
-    char*                   m_alienName;
+    static FontBlock* create(size_t size, FontBlockWord flags);
+
+private:
+    uint32_t        m_size;
+    FontBlockWord   m_word;
+    char*           m_alienName;
 };
 
 struct FontBlockEnumerationRecord {
-    const char* riscosName;
-    const char* alienName;
-    uint32_t flags;
+    const char*     riscosName;
+    const char*     alienName;
+    FontBlockWord   word;
 };
 
 struct FontBlockAddRequest {
-    CtrlString              riscosName;
-    CtrlString              alienName;
-    FontBlockResourceFlags  resourceFlags;
-    FontBlockAddFlags       addFlags;
+    CtrlString          riscosName;
+    CtrlString          alienName;
+    FontBlockWord       word;
+    FontBlockAddFlag    addFlags;
 };
 
 struct FontBlockEnumeration {

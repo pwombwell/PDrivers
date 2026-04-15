@@ -36,34 +36,13 @@ static void defaultdotpattern(CoreJobWS *core_job_ws)
     core_job_ws->dottedlength = 8;
 }
 
-// `selectjob_copyfontlist`
-// Copy the current global font list and allocate it to the current job,
-// this is required so that the global list can be removed and not disturb
-// the local one to this job.  Copying the blocks results in them being linked
-// in the wrong order.
-static MyError selectjob_copyfontlist(CoreWS& ws, CoreJobWS& job)
-{
-    for (const FontBlock* block = ws.fontlist.head();
-         block != nullptr;
-         block = block->next())
-    {
-        FontBlock* clone = block->clone();
-        if (!clone)
-            return nullptr;
-
-        job.jobfontlist.addTail(clone);
-    }
-
-    return nullptr;
-}
-
 static MyError miscop_addfont(const OS::Regs& regs, CoreWS& ws)
 {
     FontBlockAddRequest request;
     request.riscosName = CtrlString((const char *)(uintptr_t)regs[1]);
     request.alienName = CtrlString((const char *)(uintptr_t)regs[2]);
-    request.resourceFlags = FontBlockResourceFlags(regs[3]);
-    request.addFlags = FontBlockAddFlags(regs[4]);
+    request.word = FontBlockWord(regs[3]);
+    request.addFlags = FontBlockAddFlag(regs[4]);
 
     return miscop_fontList(ws).addFont(ws, request);
 }
@@ -375,8 +354,15 @@ _kernel_oserror* PDriver_SelectIllustration_Handler(int number,
 {
     (void)number;
     CoreWS& ws = CoreWS::instance();
+    FileHandle previous = 0;
+    MyError err = ws.jobMgr().selectJob((FileHandle)regs->r[0],
+                                        (const char*)(uintptr_t)regs->r[1],
+                                        true,
+                                        previous);
+    if (err == nullptr)
+        regs->r[0] = previous;
 
-    return selectjob_common(OS::Regs(regs), ws, true).toKernelOSError();
+    return err.toKernelOSError();
 }
 
 _kernel_oserror* PDriver_CurrentJob_Handler(int number,
@@ -402,7 +388,8 @@ static MyError PDriver_EndJob(OS::Regs& regs, void *pw) {
     CoreJobWS **link_ptr = nullptr;
     MyError err = nullptr;
 
-    if (!findjob(ws, handle, &job_ws, &link_ptr)) {
+    job_ws = ws.jobMgr().findJob((FileHandle)handle, &link_ptr);
+    if (job_ws == nullptr) {
         err = ws.messages.lookupSingle(ErrorBlock_PrintNoSuchJob);
         (void)adjustintercept(ws);
 
@@ -439,7 +426,7 @@ static MyError PDriver_EndJob(OS::Regs& regs, void *pw) {
         }
     }
     if (!err) {
-        err = deletejob(ws, job_ws, link_ptr);
+        err = ws.jobMgr().deleteJob(job_ws, link_ptr);
     }
 
     if (err) {
@@ -468,11 +455,12 @@ static MyError PDriver_AbortJob(OS::Regs& regs, void *pw)
     CoreJobWS **link_ptr = nullptr;
     MyError err = nullptr;
 
-    if (!findjob(ws, handle, &job_ws, &link_ptr))
+    job_ws = ws.jobMgr().findJob((FileHandle)handle, &link_ptr);
+    if (job_ws == nullptr)
         return ws.messages.lookupSingle(ErrorBlock_PrintNoSuchJob);
 
     MyError abort_err = managejob_abort(job_ws, ws);
-    MyError del_err = deletejob(ws, job_ws, link_ptr);
+    MyError del_err = ws.jobMgr().deleteJob(job_ws, link_ptr);
     if (!err && abort_err) {
         err = abort_err;
     }
@@ -502,10 +490,10 @@ static MyError PDriver_Reset(OS::Regs& regs, void *pw)
     CoreWS& ws = CoreWS::instance();
 
     MyError err = nullptr;
-    while (ws.printjoblist && !err) {
-        CoreJobWS *job_ws = ws.printjoblist;
+    while (ws.jobMgr().list() != nullptr && !err) {
+        CoreJobWS *job_ws = ws.jobMgr().list();
         MyError abort_err = managejob_abort(job_ws, ws);
-        MyError del_err = deletejob(ws, job_ws, &ws.printjoblist);
+        MyError del_err = ws.jobMgr().deleteJob(job_ws);
         if (!err && abort_err) {
             err = abort_err;
         }
@@ -662,7 +650,8 @@ static MyError PDriver_CancelJob(OS::Regs& regs, void *pw) {
     CoreJobWS *job_ws = nullptr;
     CoreJobWS **link_ptr = nullptr;
 
-    if (!findjob(ws, handle, &job_ws, &link_ptr)) {
+    job_ws = ws.jobMgr().findJob((FileHandle)handle, &link_ptr);
+    if (job_ws == nullptr) {
         return ws.messages.lookupSingle(ErrorBlock_PrintNoSuchJob);
     }
 
@@ -679,8 +668,8 @@ static MyError PDriver_EnumerateJobs(OS::Regs& regs, CoreWS& ws)
     CoreJobWS **link_ptr = nullptr;
 
     if (prev == 0) {
-        job_ws = ws.printjoblist;
-    } else if (!findjob(ws, prev, &job_ws, &link_ptr)) {
+        job_ws = ws.jobMgr().list();
+    } else if ((job_ws = ws.jobMgr().findJob((FileHandle)prev, &link_ptr)) == nullptr) {
         return ws.messages.lookupSingle(ErrorBlock_PrintNoSuchJob);
     } else {
         job_ws = job_ws ? job_ws->joblink : nullptr;
@@ -705,7 +694,8 @@ static MyError PDriver_CancelJobWithError(OS::Regs& regs, CoreWS& ws) {
     CoreJobWS *job_ws = nullptr;
     CoreJobWS **link_ptr = nullptr;
 
-    if (!findjob(ws, handle, &job_ws, &link_ptr)) {
+    job_ws = ws.jobMgr().findJob((FileHandle)handle, &link_ptr);
+    if (job_ws == nullptr) {
         return ws.messages.lookupSingle(ErrorBlock_PrintNoSuchJob);
     }
 
@@ -805,8 +795,15 @@ _kernel_oserror* PDriver_SelectJob_Handler(int number,
 {
     (void)number;
     CoreWS& ws = CoreWS::instance();
+    FileHandle previous = 0;
+    MyError err = ws.jobMgr().selectJob((FileHandle)regs->r[0],
+                                        (const char*)(uintptr_t)regs->r[1],
+                                        false,
+                                        previous);
+    if (err == nullptr)
+        regs->r[0] = previous;
 
-    return selectjob_common(OS::Regs(regs), ws, false).toKernelOSError();
+    return err.toKernelOSError();
 }
 
 _kernel_oserror* PDriver_EndJob_Handler(int number,

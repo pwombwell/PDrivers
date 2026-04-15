@@ -36,31 +36,12 @@ void operator delete(void* p)
     free(p);
 }
 
-void* operator new[](size_t size)
-{
-    if (size == 0u) {
-        size = 1u;
-    }
-    return malloc(size);
-}
-
-void operator delete[](void* p)
-{
-    free(p);
-}
-
-extern "C" {
-
-// These names are easiest to access through small aliases.
-// See the assembler stub below.
-extern void (*__cpp_ctorvec_base[])(void);
-extern void (*__cpp_ctorvec_limit[])(void);
-extern void (*__cpp_dtorvec_base[])(void);
-extern void (*__cpp_dtorvec_limit[])(void);
-
-} // extern "C"
-
-namespace {
+/*
+ * Norcroft emits the scalar __nw/__dl entry points for the array new/delete
+ * uses in this tree, but it does not parse global operator new[]/delete[]
+ * definitions cleanly. Keep only the scalar operators here until that parser
+ * issue is investigated.
+ */
 
 typedef void (*fn0_t)(void);
 typedef void (*vec1_t)(void *);
@@ -78,22 +59,16 @@ static int g_cpp_finalised = 0;
 
 static void call_ctorvec()
 {
-    for (fn0_t *p = __cpp_ctorvec_base; p < __cpp_ctorvec_limit; ++p) {
-        if (*p != 0) {
-            (*p)();
-        }
-    }
+    /*
+     * Norcroft emits C$$ctorvec in objects with static C++ constructors, but
+     * the current linker setup does not provide stable __cpp_ctorvec_* bounds.
+     * The module workspaces avoid static C++ construction, so this shim has no
+     * constructor vector to walk for now.
+     */
 }
 
 static void call_dtorvec_reverse()
 {
-    fn0_t *p = __cpp_dtorvec_limit;
-    while (p > __cpp_dtorvec_base) {
-        --p;
-        if (*p != 0) {
-            (*p)();
-        }
-    }
 }
 
 static void call_deferred_dtors_lifo()
@@ -115,8 +90,8 @@ static void vc_walk_1(void *begin, void *end, int step, vec1_t fn)
         return;
     }
 
-    char *p = static_cast<char *>(begin);
-    char *e = static_cast<char *>(end);
+    char *p = (char *)begin;
+    char *e = (char *)end;
 
     if (step > 0) {
         while (p < e) {
@@ -137,8 +112,8 @@ static void vc_walk_1i(void *begin, void *end, int step, vec1i_t fn)
         return;
     }
 
-    char *p = static_cast<char *>(begin);
-    char *e = static_cast<char *>(end);
+    char *p = (char *)begin;
+    char *e = (char *)end;
 
     if (step > 0) {
         while (p < e) {
@@ -163,9 +138,9 @@ static void vc_walk_2(void *dst_begin,
         return;
     }
 
-    char *dst = static_cast<char *>(dst_begin);
-    char *src = static_cast<char *>(src_begin);
-    char *end = static_cast<char *>(src_end);
+    char *dst = (char *)dst_begin;
+    char *src = (char *)src_begin;
+    char *end = (char *)src_end;
 
     while (src < end) {
         fn(dst, src);
@@ -173,8 +148,6 @@ static void vc_walk_2(void *dst_begin,
         src += elem_size;
     }
 }
-
-} // namespace
 
 extern "C" {
 
@@ -206,7 +179,7 @@ void __cpp_finalise(void)
 // Register deferred destructor for function/block-scope statics.
 void __push_ddtor__FPFv_v(fn0_t fn)
 {
-    DtorNode *node = static_cast<DtorNode *>(malloc(sizeof(DtorNode)));
+    DtorNode *node = (DtorNode *)malloc(sizeof(DtorNode));
     if (node == 0) {
         // Brutal but honest. For a runtime shim this is probably better than
         // silently losing the destructor.
@@ -251,4 +224,3 @@ void __vc__FPvN21UiPFPvT1_v(void *dst_begin,
 
 
 } // extern "C"
-

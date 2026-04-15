@@ -19,7 +19,16 @@ using namespace riscos::Geometry;
 
 // Represents the PDriver_SetInfo registers.
 struct PDriverInfo {
-    PDriverInfo() : printerName(nullptr), printer(nullptr) {}
+    PDriverInfo()
+        : pixelResX(0)
+        , pixelResY(0)
+        , features((Features)0)
+        , printerName(nullptr)
+        , htoneResX(0)
+        , htoneResY(0)
+        , printer(nullptr)
+    {
+    }
     PDriverInfo(const PDriverInfo& rhs);
     
     enum Features {

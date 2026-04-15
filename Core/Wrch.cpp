@@ -67,7 +67,7 @@ static void wrch_updatecursor(CoreJobWS& job, Offset<OS::Unit> advance)
     job.oldpoint += advance;
 }
 
-static OS::Unit interceptwrch_horizontalcharorg(const CoreJobWS& job)
+static OS::Unit wrch_horizontalcharorg(const CoreJobWS& job)
 {
     if ((job.m_cursorControl & 0x02u) == 0)
         return job.graphicswindow.x0;
@@ -789,7 +789,7 @@ VectorReturn InterceptWrch::handler(OS::Regs& regs, CoreWS& ws)
 
     InterceptWrch self(ws, *ws.currentJob(), regs);
 
-    return self.intercept();
+    return self.handler();
 }
 
 VectorReturn InterceptWrch::handler()

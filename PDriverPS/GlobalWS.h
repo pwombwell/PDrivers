@@ -22,6 +22,8 @@ class ColourTransBlock32K;
 class PDriverWS : public CoreWS
 {
 public:
+    static PDriverWS& instance();
+
     char expansionbuffer[256];
 
     /* Temporary workspace (overlaid for sprites, JPEGs, fonts, VDU 5). */
@@ -98,6 +100,9 @@ public:
 
     /* Bounds for the position of each colour in current sprite chunk. */
     uint32_t colourbounds[0x101];
+
+private:
+    static PDriverWS* s_instance;
 };
 
 #endif

@@ -298,12 +298,10 @@ private:
 
 struct JobWS : public CoreJobWS
 {
-    JobWS() : m_ws(nullptr) { }
-
-    void setWorkspace(PDriverWS& ws) { m_ws = &ws; }
-    PDriverWS& workspace() const { return *m_ws; }
-
-    PDriverWS*         m_ws;
+    JobWS(FileHandle file, bool illustration, CoreWS& ws)
+        : CoreJobWS(file, illustration, ws)
+    {
+    }
 
     DP::JobConfig      m_config;
     DP::OutputState    m_output;

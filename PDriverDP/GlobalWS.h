@@ -16,6 +16,8 @@
 class PDriverWS : public CoreWS
 {
 public:
+    static PDriverWS& instance();
+
     uint8_t printer_dump_depth;
     uint8_t printer_interlace;
     uint8_t printer_x_interlace;
@@ -45,6 +47,9 @@ public:
     uint8_t pending_info_data[256]; // FIXME: Similarly, this is set by configure_setdriver().
 
     PDumperList pdumper_list;
+
+private:
+    static PDriverWS* s_instance;
 };
 
 #endif

@@ -91,7 +91,7 @@ static MyError miscop_removepdumper(CoreWS& ws,
     uint32_t pdumper_number = args->r[1];
 
     /* Check if the dumper is in use by any job. */
-    CoreJobWS *job = ws.printjoblist;
+    CoreJobWS *job = ws.jobMgr().list();
     while (job) {
         JobWS *dp_job = (JobWS *)job;
         if (dp_job->config().pdumperNumber() == pdumper_number) {

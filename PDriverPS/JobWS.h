@@ -20,14 +20,11 @@ struct ColourJobWS;
 struct JobWS : public CoreJobWS
 {
 public:
-    JobWS()
-        : m_ws(nullptr)
+    JobWS(FileHandle file, bool illustration, CoreWS& ws)
+        : CoreJobWS(file, illustration, ws)
         , m_document(false, false, false, false)
     {
     }
-
-    void setWorkspace(PDriverWS& ws) { m_ws = &ws; }
-    PDriverWS& workspace() const { return *m_ws; }
 
     bool hasPixelValuesTable() const {
         return !!(info.features & PDriverInfo::Colour_Colour);
@@ -69,13 +66,17 @@ public:
 #endif
 
 private:
-    PDriverWS*          m_ws;
     PsDocument          m_document;
     FontColourContext   m_fontColours;
 };
 
 struct ColourJobWS : public JobWS
 {
+    ColourJobWS(FileHandle file, bool illustration, CoreWS& ws)
+        : JobWS(file, illustration, ws)
+    {
+    }
+
     uint32_t m_pixelValues[256];
 };
 

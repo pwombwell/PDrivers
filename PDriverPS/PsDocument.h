@@ -24,7 +24,7 @@ public:
     void resetDeclaredFonts()
     {
         m_hasDeclaredFonts = true;
-        m_declaredFonts.init();
+        m_declaredFonts.empty();
     }
     void addDeclaredFont(DeclaredFont* node)
     {

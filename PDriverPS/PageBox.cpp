@@ -512,7 +512,7 @@ MyError pagebox_generateprologue(CoreWS& ws)
 
                 const FontBlock* block = core_job_ws->jobfontlist.head();
                 while (block != nullptr) {
-                    if (block->rawFlags() != PDriverMiscOp_PS_Font) {
+                    if (block->word() != PDriverMiscOp_PS_Font) {
                         block = block->next();
                         continue;
                     }

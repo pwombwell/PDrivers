@@ -23,6 +23,16 @@ extern const uint32_t PDriverInfo_SetDevice;
 extern const uint32_t PDriverInfo_DeclareFont;
 extern const uint32_t PDriverInfo_DrawPageFlags;
 
+PDriverWS* PDriverWS::s_instance = nullptr;
+
+PDriverWS& PDriverWS::instance()
+{
+    if (s_instance == nullptr)
+        s_instance = new PDriverWS;
+
+    return *s_instance;
+}
+
 static const char prologue_name[] = "PDriver$PSprologue";
 static const char prologue_val[] = "Printers:ps.PSfiles.PSprolog";
 static const char prologue2_name[] = "PDriver$PSprologue2";

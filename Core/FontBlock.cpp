@@ -6,52 +6,54 @@
 
 #include <string.h>
 
+FontBlock* FontBlock::create(size_t size, FontBlockWord word)
+{
+    FontBlock* block = (FontBlock*)malloc(size);
+    if (!block)
+        return nullptr;
+
+    block->m_next = nullptr;
+    block->m_size = size;
+    block->m_word = word;
+
+    return block;
+}
+
 FontBlock* FontBlock::create(CtrlString riscos,
                              CtrlString alien,
-                             FontBlockResourceFlags flags)
+                             FontBlockWord word)
 {
     uint32_t riscosLen = riscos.size();
     uint32_t alienLen = alien.size();
     uint32_t total = (uint32_t)sizeof(FontBlock) + riscosLen + alienLen;
 
-    void* block = malloc(total);
+    FontBlock* block = create(total, word);
     if (!block)
         return nullptr;
 
-    FontBlock* self = (FontBlock*)block;
-    self->m_next = nullptr;
-    self->m_size = total;
-    self->m_flags = flags;
-
-    char* riscosDst = (char*)(self+1);
+    char* riscosDst = (char*)(block+1);
     if (riscosLen != 0)
         riscos.copyAsNul(riscosDst);
 
-    char* alienDst = riscosDst + riscosLen;
-    self->m_alienName = alienDst;
-    if (alienLen != 0)
+    if (alienLen == 0) {
+        block->m_alienName = nullptr;
+    } else {
+        char* alienDst = riscosDst + riscosLen;
+        block->m_alienName = alienDst;
         alien.copyAsNul(alienDst);
+    }
 
-    return self;
+    return block;
 }
 
 // `selectjob_copyfontsloop`
 FontBlock* FontBlock::clone() const
 {
     // FontBlock has two strings appended past it.
-    char* dst = (char*)malloc(m_size);
-    if (!dst)
-        return nullptr;
-
-    // Use placement-new to initialise the start of the block as a FontBlock.
-    FontBlock* block = (FontBlock*)dst;
+    FontBlock* block = create(m_size, m_word);
 
     ptrdiff_t alienOffset = m_alienName - (char*)this;
-
-    block->m_next = nullptr;
-    block->m_size = m_size;
-    block->m_flags = m_flags;
-    block->m_alienName = dst + alienOffset;
+    block->m_alienName = ((char*)block) + alienOffset;
 
     uint32_t dataLen = m_size - sizeof(FontBlock);
     memcpy(block + 1, this + 1, dataLen);
@@ -77,12 +79,11 @@ FontBlock* FontBlockList::findByRiscosName(CtrlString riscosName) const
     return nullptr;
 }
 
-MyError FontBlockList::addFont(CoreWS& ws,
-                                        const FontBlockAddRequest& request)
+MyError FontBlockList::addFont(CoreWS& ws, const FontBlockAddRequest& request)
 {
     FontBlock* existing = findByRiscosName(request.riscosName);
     if (existing != nullptr) {
-        if (request.addFlags.contains(FontBlockAddFlags::Bit_OverwriteExisting))
+        if (!!(request.addFlags & FontBlockAddFlag_OverwriteExisting))
             return remove(existing);
 
         return ws.messages.lookupSingle(ErrorBlock_PrintNoDuplicates);
@@ -90,8 +91,8 @@ MyError FontBlockList::addFont(CoreWS& ws,
 
     FontBlock* newBlock = nullptr;
     newBlock = FontBlock::create(request.riscosName,
-                                             request.alienName,
-                                             request.resourceFlags);
+                                 request.alienName,
+                                 request.word);
     if (newBlock == nullptr)
         return MyError::OOM();
 
@@ -134,7 +135,7 @@ void FontBlockList::enumerate(FontBlockEnumeration& enumeration) const
     while (block != nullptr && size >= sizeof(FontBlockEnumerationRecord)) {
         buffer->riscosName = block->riscos();
         buffer->alienName = block->alien();
-        buffer->flags = block->rawFlags();
+        buffer->word = block->word();
 
         buffer += 1;
         size -= sizeof(FontBlockEnumerationRecord);

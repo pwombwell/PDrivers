@@ -80,7 +80,7 @@ MyError configure_setdriver(const CoreSetDriverArgs *args,
  *
  * jobWS receives the job workspace pointer (CoreJobWS base).
  */
-CoreJobWS* managejob_allocate(const CoreWS& ws);
+CoreJobWS* managejob_allocate(FileHandle file, bool illustration, CoreWS& ws);
 
 /*
  * Destroy printer-specific per-job workspace.
@@ -95,7 +95,7 @@ void managejob_destroy(CoreJobWS* jobWS);
  * title may be nullptr or a control/top-bit terminated title string.
  * If output is redirected to a sprite, allocate sprite/save-area here.
  */
-MyError managejob_init(const char* title, CoreJobWS& jobWS);
+MyError managejob_init(const char* title, CoreJobWS& jobWS, CoreWS& ws);
 
 /*
  * Suspend a job.

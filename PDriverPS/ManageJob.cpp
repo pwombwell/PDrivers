@@ -88,7 +88,7 @@ static MyError managejob_outputfontcomment(FontSupplied supplied,
             break;
         }
 
-        uint32_t entry_flags = enumRecord->flags;
+        uint32_t entry_flags = enumRecord->word;
         const char* name = (const char *)(uintptr_t)enumRecord->riscosName;
 
         if (supplied == 0) {
@@ -120,16 +120,14 @@ static MyError managejob_outputfontcomment(FontSupplied supplied,
     return output_character('\n', psWS);
 }
 
-CoreJobWS* managejob_allocate(const CoreWS& ws)
+CoreJobWS* managejob_allocate(FileHandle file, bool illustration, CoreWS& ws)
 {
-    PDriverWS& psWS = (PDriverWS&)ws;
     bool colour = !!(ws.globalInfo.features & PDriverInfo::Colour_Colour);
 
-    JobWS* job = colour ? (JobWS*)new ColourJobWS() : new JobWS();
+    JobWS* job = colour ? (JobWS*)new ColourJobWS(file, illustration, ws)
+                        : new JobWS(file, illustration, ws);
     if (!job)
         return nullptr;
-
-    job->setWorkspace(psWS);
 
     if (colour)
         managejob_allocate_inittable(job->getPixelValuesTable());
@@ -150,10 +148,11 @@ void managejob_destroy(CoreJobWS* coreJobWS)
 }
 
 MyError managejob_init(const char *title,
-                               CoreJobWS& coreJobWS)
+                               CoreJobWS& coreJobWS,
+                               CoreWS& ws)
 {
     JobWS *ps_job_ws = &toJobWS(coreJobWS);
-    PDriverWS& psWS = ps_job_ws->workspace();
+    PDriverWS& psWS = ws.toPDriverWS();
     MyError err;
 
 #if PSDebugManageJ

@@ -61,8 +61,8 @@ const char* PrinterFontName::locateVerboseOrDefault(char* fontDefinition)
     return locateOrDefault(fontDefinition);
 }
 
-const char* PrinterFontName::resolveDeclaredOrDefault(const char* fontDefinition,
-                                                      uint32_t desiredFlags,
+const char* PrinterFontName::resolveScanlistOrDefault(const char* fontDefinition,
+                                                      FontBlockWord resourceWord,
                                                       FontBlockEnumerationRecord& enumRecord)
 {
     uint32_t handleState = 0;
@@ -77,13 +77,13 @@ const char* PrinterFontName::resolveDeclaredOrDefault(const char* fontDefinition
 
         uint32_t size = sizeof(FontBlockEnumerationRecord);
         MyError err = XPDriver_MiscOp(2, &enumRecord,
-                                               &size,
-                                               &handleState,
-                                               &flagsState);
+                                      &size,
+                                      &handleState,
+                                      &flagsState);
         if (err != nullptr || size != 0)
             break;
 
-        if (enumRecord.flags != desiredFlags)
+        if (enumRecord.word != resourceWord)
             continue;
 
         const char* local = (const char*)(uintptr_t)enumRecord.riscosName;
@@ -96,19 +96,19 @@ const char* PrinterFontName::resolveDeclaredOrDefault(const char* fontDefinition
     return defaultName();
 }
 
+// `font_paintchunk_scanlist`
 PrinterFontResolution PrinterFontName::resolveForHandle(FontHandle handle,
                                                         char* fontDefinition,
                                                         bool verbose,
                                                         PrinterFontMapping& mapping,
                                                         FontBlockEnumerationRecord& enumRecord,
-                                                        uint32_t resourceFlags,
-                                                        uint32_t declaredFlags)
+                                                        FontBlockWord resourceWord,
+                                                        FontBlockWord declaredWord)
 {
     PrinterFontResolution resolution;
 
-    const char* mappedName = mapping.lookup(handle);
-    if (mappedName != nullptr) {
-        resolution.m_name = mappedName;
+    resolution.m_name = mapping.lookup(handle);
+    if (resolution.m_name != nullptr) {
         resolution.m_source = PrinterFontResolution::Source_Cache;
         return resolution;
     }
@@ -119,25 +119,24 @@ PrinterFontResolution PrinterFontName::resolveForHandle(FontHandle handle,
         return resolution;
     }
 
-    resolution.m_name = resolveDeclaredOrDefault(fontDefinition,
-                                                 resourceFlags,
+    resolution.m_name = resolveScanlistOrDefault(fontDefinition,
+                                                 resourceWord,
                                                  enumRecord);
     resolution.m_source = PrinterFontResolution::Source_Declared;
 
     mapping.remember(handle, resolution.m_name);
-    (void)noteDeclared(resolution.m_name, declaredFlags);
+    (void)noteDeclared(resolution.m_name, declaredWord);
     return resolution;
 }
 
-MyError PrinterFontName::noteDeclared(const char* alienName,
-                                               uint32_t flags)
+MyError PrinterFontName::noteDeclared(const char* alienName, FontBlockWord word)
 {
     uint32_t riscosName = (uint32_t)(uintptr_t)nullName();
-    uint32_t miscFlags = flags;
+    uint32_t miscWord = word;
     uint32_t reserved = 0;
     return XPDriver_MiscOp(0, (void*)alienName,
                            &riscosName,
-                           &miscFlags,
+                           &miscWord,
                            &reserved);
 }
 

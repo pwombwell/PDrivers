@@ -2,8 +2,10 @@
 #define COMMON_PRINTERFONTNAME_H
 
 #include "Core/PDriver.h"
+#include "Core/FontBlock.h"
 
 struct FontBlockEnumerationRecord;
+enum FontBlockWord;
 
 class PrinterFontMapping
 {
@@ -53,18 +55,17 @@ public:
 
     static const char* locateOrDefault(const char* fontDefinition);
     static const char* locateVerboseOrDefault(char* fontDefinition);
-    static const char* resolveDeclaredOrDefault(const char* fontDefinition,
-                                                uint32_t desiredFlags,
+    static const char* resolveScanlistOrDefault(const char* fontDefinition,
+                                                FontBlockWord resourceWord,
                                                 FontBlockEnumerationRecord& enumRecord);
     static PrinterFontResolution resolveForHandle(FontHandle handle,
                                                   char* fontDefinition,
                                                   bool verbose,
                                                   PrinterFontMapping& mapping,
                                                   FontBlockEnumerationRecord& enumRecord,
-                                                  uint32_t resourceFlags,
-                                                  uint32_t declaredFlags);
-    static MyError noteDeclared(const char* alienName,
-                                         uint32_t flags);
+                                                  FontBlockWord resourceWord,
+                                                  FontBlockWord declaredWord);
+    static MyError noteDeclared(const char* alienName, FontBlockWord word);
 
     static bool equalsIgnoreCase(const char* lhs, const char* rhs);
     static bool containsIgnoreCase(const char* text, const char* needle);

@@ -12,27 +12,12 @@
 #include "RLib/OS/Sprite.h"
 
 class JobWS;
+class CoreWS;
 
 // Print job. Probably rename JobCore?
 class CoreJobWS {
 public:
-    CoreJobWS(FileHandle file, bool illustration, CoreWS& ws)
-        : jobhandle(file)
-        , joblink(nullptr)
-        , copiestodo(0)
-        , illustrationjob(illustration)
-        , pageSize(ws.pageSize)
-        , m_persistentError(false)
-        , disabled(Disabled_NoPage)
-        , numberofpages(0)
-#if DoFontSpriteVdu
-        , doingfontplot(false)
-#endif
-    {
-        info = ws.globalInfo;
-        jobspriteparams.setToScreen();
-        pageSize = ws.pageSize;
-    }
+    CoreJobWS(FileHandle file, bool illustration, CoreWS& ws);
 
     JobWS& jobWS(); // Cast to subclass.
 

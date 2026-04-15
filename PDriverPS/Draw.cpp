@@ -612,7 +612,7 @@ MyError draw_boundaryonly(Draw::Path path,
                                   Draw::Unit flatness,
                                   CoreWS& ws)
 {
-    JobWS& job(*(JobWS*)ws.getJob());
+    JobWS& job(*(JobWS*)ws.currentJob());
     PDriverWS& psWS = *(PDriverWS *)&ws;
     MyError err;
     if ((err = draw_outputtransformandflatness(matrix, flatness, ws)) != nullptr)
@@ -723,7 +723,7 @@ static MyError draw_stroke_easy(Draw::Path path,
                                 PDriverWS& psWS)
 {
     MyError err;
-    JobWS& job = *(JobWS*)psWS.getJob();
+    JobWS& job = *(JobWS*)psWS.currentJob();
 
     if ((err = draw_outputtransformandflatness(matrix, flatness, psWS)) != nullptr)
         return err;

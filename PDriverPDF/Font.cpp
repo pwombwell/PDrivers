@@ -151,8 +151,8 @@ static PrinterFontResolution font_resolve_printer_name(FontHandle fontHandle,
                                              jobWS.jobverbose != 0,
                                              jobWS.fontMapping(),
                                              *enumRecord,
-                                             PDriverMiscOp_PS_Font,
-                                             PDriverMiscOp_PS_DF);
+                                             FontBlockWord(PDriverMiscOp_PS_Font),
+                                             FontBlockWord(PDriverMiscOp_PS_DF));
 }
 
 static uint32_t font_codeunit_bytes(uint32_t flags) {
@@ -502,9 +502,8 @@ MyError font_declare(const char *name,
 #endif
 
     if (name == nullptr) {
-        if (jobWS.declaredfonts.head() == nullptr) {
-            jobWS.declaredfonts.init();
-        }
+        if (jobWS.declaredfonts.head() == nullptr)
+            jobWS.declaredfonts.empty();
 #if PSDebugFont
         MyError err = output.write("% End of declared fonts\n");
         if (err) {

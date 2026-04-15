@@ -48,7 +48,7 @@ public:
         }
     }
 
-    const char* strdup() const
+    char* strdup() const
     {
         if (m_text == nullptr)
             return nullptr;

@@ -21,6 +21,11 @@ struct ColourJobWS;
 struct JobWS : public CoreJobWS
 {
 public:
+    JobWS(FileHandle file, bool illustration, CoreWS& ws)
+        : CoreJobWS(file, illustration, ws)
+    {
+    }
+
     bool hasPixelValuesTable() const {
         return !!(info.features & PDriverInfo::Colour_Colour);
     }
@@ -98,6 +103,11 @@ inline const JobWS& toJobWS(const CoreJobWS& coreJobWS)
 
 struct ColourJobWS : public JobWS
 {
+    ColourJobWS(FileHandle file, bool illustration, CoreWS& ws)
+        : JobWS(file, illustration, ws)
+    {
+    }
+
     uint32_t m_pixelValues[256];
 };
 
