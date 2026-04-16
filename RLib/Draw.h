@@ -24,19 +24,20 @@ enum DrawOp {
 
 // A Draw::Unit is a 24:08 fixed point type.
 typedef Base::Fixed<8> Unit;
+typedef Base::Fixed<16> TransformUnit;
 typedef Geometry::Rect<Unit> Rect;
 typedef Geometry::Point<Unit> Point;
 
 struct Matrix {
-    Base::Fixed<16> a, b, c, d;
+    TransformUnit a, b, c, d;
     Unit e, f;
 
     static Matrix identity() {
         Matrix matrix;
-        matrix.a = Base::Fixed<16>::fromInt(1);
-        matrix.b = Base::Fixed<16>::fromInt(0);
-        matrix.c = Base::Fixed<16>::fromInt(0);
-        matrix.d = Base::Fixed<16>::fromInt(1);
+        matrix.a = TransformUnit::fromInt(1);
+        matrix.b = TransformUnit::fromInt(0);
+        matrix.c = TransformUnit::fromInt(0);
+        matrix.d = TransformUnit::fromInt(1);
         matrix.e = Unit::fromInt(0);
         matrix.f = Unit::fromInt(0);
         return matrix;
@@ -44,10 +45,10 @@ struct Matrix {
 
     static Matrix fromRaw4(const int32_t* raw) {
         Matrix matrix;
-        matrix.a = Base::Fixed<16>::fromRaw(raw[0]);
-        matrix.b = Base::Fixed<16>::fromRaw(raw[1]);
-        matrix.c = Base::Fixed<16>::fromRaw(raw[2]);
-        matrix.d = Base::Fixed<16>::fromRaw(raw[3]);
+        matrix.a = TransformUnit::fromRaw(raw[0]);
+        matrix.b = TransformUnit::fromRaw(raw[1]);
+        matrix.c = TransformUnit::fromRaw(raw[2]);
+        matrix.d = TransformUnit::fromRaw(raw[3]);
         matrix.e = Unit::fromInt(0);
         matrix.f = Unit::fromInt(0);
         return matrix;
@@ -55,10 +56,10 @@ struct Matrix {
 
     static Matrix fromRaw6(const int32_t* raw) {
         Matrix matrix;
-        matrix.a = Base::Fixed<16>::fromRaw(raw[0]);
-        matrix.b = Base::Fixed<16>::fromRaw(raw[1]);
-        matrix.c = Base::Fixed<16>::fromRaw(raw[2]);
-        matrix.d = Base::Fixed<16>::fromRaw(raw[3]);
+        matrix.a = TransformUnit::fromRaw(raw[0]);
+        matrix.b = TransformUnit::fromRaw(raw[1]);
+        matrix.c = TransformUnit::fromRaw(raw[2]);
+        matrix.d = TransformUnit::fromRaw(raw[3]);
         matrix.e = Unit::fromRaw(raw[4]);
         matrix.f = Unit::fromRaw(raw[5]);
         return matrix;
@@ -73,10 +74,10 @@ struct Matrix {
     }
 
     bool isIdentity() const {
-        return a == Base::Fixed<16>::fromInt(1) &&
+        return a == TransformUnit::fromInt(1) &&
                b.raw() == 0 &&
                c.raw() == 0 &&
-               d == Base::Fixed<16>::fromInt(1) &&
+               d == TransformUnit::fromInt(1) &&
                e.raw() == 0 &&
                f.raw() == 0;
     }
@@ -85,13 +86,13 @@ struct Matrix {
         *this = identity();
     }
 
-    void scaleX(const Base::Fixed<16>& s) {
+    void scaleX(const TransformUnit& s) {
         a *= s;
         c *= s;
         e *= s;
     }
 
-    void scaleY(const Base::Fixed<16>& s) {
+    void scaleY(const TransformUnit& s) {
         b *= s;
         d *= s;
         f *= s;
@@ -107,6 +108,11 @@ struct Matrix {
         int64_t y = ((int64_t)b.raw() * p.x.raw()) + ((int64_t)d.raw() * p.y.raw());
         return Point(Unit::fromRaw(x >> 16) + e, Unit::fromRaw(y >> 16) + f);
     }
+};
+
+// Used more in Printer drivers and sprites than Draw.
+struct DimensionlessTransform {
+    TransformUnit a, b, c, d;
 };
 
 // A path consists of a DrawOp, a Draw::Unit, or a pointer to a continuation

@@ -40,9 +40,9 @@ PsDocument::PsDocument(bool useCtrlD,
     clearSourceClip();
 }
 
-UserRectangle* PsDocument::takeCurrentRect()
+const UserRectangle* PsDocument::takeCurrentRect()
 {
-    UserRectangle* rect = m_currentRect;
+    const UserRectangle* rect = m_currentRect;
     if (rect != nullptr)
         m_currentRect = rect->next();
 
@@ -54,14 +54,12 @@ void PsDocument::resetBoundingBox()
     m_boundingBox.setEmpty();
 }
 
-void PsDocument::includeBoundingBox(int32_t left, int32_t bottom, int32_t right, int32_t top)
+void PsDocument::includeBoundingBox(const IntRect& bounds)
 {
-    IntRect rect;
-    rect.set(left, bottom, right, top);
     if (m_boundingBox.isEmpty())
-        m_boundingBox = rect;
+        m_boundingBox = bounds;
     else
-        m_boundingBox.unionWith(rect);
+        m_boundingBox.unionWith(bounds);
 }
 
 void PsDocument::boundingBoxOrEmpty(int32_t& left, int32_t& bottom, int32_t& right, int32_t& top) const

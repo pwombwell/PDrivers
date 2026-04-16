@@ -37,3 +37,19 @@ void CoreJobWS::clearRectangles()
 {
     rectlist.empty();
 }
+
+bool CoreJobWS::addNewUserRect(uint32_t id,
+                               const Rect<OS::Unit>& box,
+                               const Draw::DimensionlessTransform& transform,
+                               const Point<OS::Millipoint>& bottomLeft,
+                               uint32_t bgColour)
+{
+    UserRectangle* rect = new UserRectangle(id, box, transform,
+                                            bottomLeft, bgColour);
+    if (!rect)
+        return false;
+
+    rectlist.addTail(rect);
+
+    return true;
+}

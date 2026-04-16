@@ -22,6 +22,9 @@ public:
 
     JobWS& jobWS(); // Cast to subclass.
 
+    bool hasPersistentError() const { return m_persistentError; }
+    MyError getPersistentError() const { return checkPersistentError(); }
+
     // Subroutine to make a persistent error, normally adding a suffix.
     MyError makePersistentError(MyError srcError, CoreWS& ws);
 
@@ -34,6 +37,12 @@ public:
     void clearPersistentError() { m_persistentError = false; }
 
     void clearRectangles();
+
+    bool addNewUserRect(uint32_t id,
+                        const Rect<OS::Unit>& box,
+                        const Draw::DimensionlessTransform& transform,
+                        const Point<OS::Millipoint>& bottomLeft,
+                        uint32_t bgColour);
 
 public:
     // Original ARM had union of textbuffer and errorbuffer, but
@@ -62,7 +71,7 @@ public:
 
     // The user's transformation for the current rectangle, as supplied.
     // Dimensionless, fixed binary with 16 binary places.
-    Base::Fixed<16> userstransform[4];
+    Draw::DimensionlessTransform userstransform;
 
     // Where the user wants the bottom left corner of the current rectangle to go.
     // Units are millipoints.

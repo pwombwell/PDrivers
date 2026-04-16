@@ -506,10 +506,10 @@ static bool rectTransformState(const UserRectangle& rect,
                                int32_t& xScale,
                                int32_t& yScale)
 {
-    int32_t xx = rect.recttransform[0].raw();
-    int32_t yx = rect.recttransform[1].raw();
-    int32_t xy = rect.recttransform[2].raw();
-    int32_t yy = rect.recttransform[3].raw();
+    int32_t xx = rect.recttransform.a.raw();
+    int32_t yx = rect.recttransform.b.raw();
+    int32_t xy = rect.recttransform.c.raw();
+    int32_t yy = rect.recttransform.d.raw();
 
     bool diagonalZero = (xx == 0 && yy == 0);
     bool offDiagonalZero = (yx == 0 && xy == 0);
@@ -565,15 +565,14 @@ static MyError computePrintArea(const CoreJobWS& coreJobWS,
         if ((rotationId & 1u) != 0u)
             jobWS.output().setRotationId(3);
 
-        int32_t transformedX = 0;
-        int32_t transformedY = 0;
-        transform_point((const int32_t *)(const void *)rect->recttransform,
-                        rect->rectbox.width.raw(),
-                        rect->rectbox.height.raw(),
-                        &transformedX,
-                        &transformedY);
-        Point<OS::Millipoint> transformed(rect->rectbottomleft.x + OS::Millipoint(transformedX),
-                                          rect->rectbottomleft.y + OS::Millipoint(transformedY));
+        OS::Millipoint transformedX, transformedY;
+        transform_point(rect->recttransform,
+                        rect->rectbox.width,
+                        rect->rectbox.height,
+                        transformedX,
+                        transformedY);
+        Point<OS::Millipoint> transformed(rect->rectbottomleft.x + transformedX,
+                                          rect->rectbottomleft.y + transformedY);
         area.unionWith(rectFromCorners(rect->rectbottomleft, transformed));
     }
 
@@ -1346,10 +1345,7 @@ static MyError prepareRectangle(const UserRectangle& rect,
     coreJobWS.usersbg = rect.rectanglebg;
     coreJobWS.usersoffset = rect.rectoffset;
     coreJobWS.usersbox = rect.rectbox;
-    coreJobWS.userstransform[0] = rect.recttransform[0];
-    coreJobWS.userstransform[1] = rect.recttransform[1];
-    coreJobWS.userstransform[2] = rect.recttransform[2];
-    coreJobWS.userstransform[3] = rect.recttransform[3];
+    coreJobWS.userstransform = rect.recttransform;
     coreJobWS.usersbottomleft = rect.rectbottomleft;
 
     prepared = true;

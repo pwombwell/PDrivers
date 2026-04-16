@@ -35,70 +35,83 @@ static MyError pagebox_insertfile_close(int32_t file_handle) {
     return XOS_Find(0, (const void *)(uintptr_t)file_handle, nullptr);
 }
 
-/* Merge a rectangle-space point into the page bounding box.
- * The rectangle transform is applied, then the bottom-left offset added.
- * Intermediate units are in 1/(1000*2^12) points to preserve precision.
- */
-static void pagebox_mergepointintopagebbox(int32_t x,
-                                           int32_t y,
-                                           const UserRectangle *rect,
-                                           int32_t *left,
-                                           int32_t *bottom,
-                                           int32_t *right,
-                                           int32_t *top) {
-    int32_t ax_lo = 0, ax_hi = 0;
-    int32_t bx_lo = 0, bx_hi = 0;
-    int32_t cy_lo = 0, cy_hi = 0;
-    int32_t dy_lo = 0, dy_hi = 0;
+// Subroutine to merge a point specified in the rectangle co-ordinate system
+// (OS units before transformation, relative to the rectangle's bottom left
+// corner) into the page bounding box so far (in points, relative to the
+// bottom left corner of the paper).
+//   Entry: R0,R1 = point
+//          R4-R7 = page bounding box so far
+//          R9 points to rectangle
+//   Exit:  R4-R7 updated
+//          All other registers preserved
+//
+// This requires some rather messy arithmetic. We start with the specified
+// point, which is given in OS units before transformation - i.e. units of 2/5
+// point. Then the rectangle's transformation is applied, resulting in a
+// transformed point given in units of 1/(5*2^15) point. Then we need to add
+// in the bottom left point of the rectangle, given in units of 1/1000 point.
+// This is done by adding 25 times the transformed point and 2^12 times the
+// bottom left point, giving us the desired position in units of 1/(1000*2^12)
+// point.
+//   Finally, we divide by 1000*2^12 to get the required position in points,
+// and merge the result into the bounding box so far. During this, we take
+// care to use a rounded up quotient for upper bounds and a rounded down
+// position for lower bounds.
+//   These calculations definitely require double precision work. By strict
+// mathematical standards, they require triple precision, but this has not
+// been done because paper that big just isn't used!
+static void pagebox_mergepointintopagebbox(OS::Unit x,
+                                           OS::Unit y,
+                                           const UserRectangle& rect,
+                                           IntRect& out)
+{
+    int64_t ax, bx, cy, dy;
 
-    arith_dpmult(rect->recttransform[0].raw(), x, &ax_lo, &ax_hi);
-    arith_dpmult(rect->recttransform[1].raw(), x, &bx_lo, &bx_hi);
-    arith_dpmult(rect->recttransform[2].raw(), y, &cy_lo, &cy_hi);
-    arith_dpmult(rect->recttransform[3].raw(), y, &dy_lo, &dy_hi);
+    ax = rect.recttransform.a.raw() * x.raw();
+    bx = rect.recttransform.b.raw() * x.raw();
+    cy = rect.recttransform.c.raw() * y.raw();
+    dy = rect.recttransform.d.raw() * y.raw();
 
-    int64_t axcy = ((int64_t)ax_hi << 32) | (uint32_t)ax_lo;
-    axcy += ((int64_t)cy_hi << 32) | (uint32_t)cy_lo;
+    int64_t scaledX = (ax + cy) * 25;
+    int64_t scaledY = (bx + dy) * 25;
 
-    int64_t bxdy = ((int64_t)bx_hi << 32) | (uint32_t)bx_lo;
-    bxdy += ((int64_t)dy_hi << 32) | (uint32_t)dy_lo;
+    scaledX += ((int64_t)rect.rectbottomleft.x.raw() << 12);
+    scaledY += ((int64_t)rect.rectbottomleft.y.raw() << 12);
 
-    int64_t scaled_x = axcy * 25;
-    int64_t scaled_y = bxdy * 25;
+    const int32_t divisor = 1000 << 12;
 
-    scaled_x += ((int64_t)rect->rectbottomleft.x.raw() << 12);
-    scaled_y += ((int64_t)rect->rectbottomleft.y.raw() << 12);
+    int64_t qX = scaledX / divisor;
+    int64_t qY = scaledY / divisor;
+    int64_t remX = scaledX % divisor;
+    int64_t remY = scaledY % divisor;
 
-    const uint32_t divisor = 1000u << 12;
-    int32_t xq = 0;
-    int32_t yq = 0;
-    uint32_t xrem = 0;
-    uint32_t yrem = 0;
-
-    arith_dpdivmod((int32_t)scaled_x, (int32_t)(scaled_x >> 32),
-                   divisor, &xq, &xrem);
-    arith_dpdivmod((int32_t)scaled_y, (int32_t)(scaled_y >> 32),
-                   divisor, &yq, &yrem);
-
-    if (*left > xq) {
-        *left = xq;
+    // Match arith_dpdivmod(): quotient rounded down, remainder always >= 0.
+    if (remX < 0) {
+        remX += divisor;
+        qX -= 1;
     }
-    if (*bottom > yq) {
-        *bottom = yq;
+    if (remY < 0) {
+        remY += divisor;
+        qY -= 1;
     }
 
-    if (xrem != 0) {
-        xq += 1;
-    }
-    if (yrem != 0) {
-        yq += 1;
-    }
+    if (out.x0 > qX)
+        out.x0 = (int32_t)qX;
 
-    if (*right < xq) {
-        *right = xq;
-    }
-    if (*top < yq) {
-        *top = yq;
-    }
+    if (out.y0 > qY)
+        out.y0 = (int32_t)qY;
+
+    if (remX != 0)
+        qX += 1;
+
+    if (remY != 0)
+        qY += 1;
+
+    if (out.x1 < qX)
+        out.x1 = (int32_t)qX;
+
+    if (out.y1 < qY)
+        out.y1 = (int32_t)qY;
 }
 
 static MyError pagebox_generateprologue_newstyle(CoreWS& ws)
@@ -194,26 +207,20 @@ MyError pagebox_setup(int32_t copies,
         }
     }
 
-    document.setCurrentRect(job.rectlist.head());
+    UserRectangle *rect = job.rectlist.head();
+    document.setCurrentRect(rect);
 
-    int32_t left = 0x7FFFFFFF;
-    int32_t bottom = 0x7FFFFFFF;
-    int32_t right = (int32_t)0x80000000u;
-    int32_t top = (int32_t)0x80000000u;
+    IntRect bounds(0x7FFFFFFF, 0x7FFFFFFF, 0x80000000, 0x80000000);
 
-    const UserRectangle *rect = job.rectlist.head();
     while (rect != nullptr) {
-        pagebox_mergepointintopagebbox(0, 0, rect, &left, &bottom, &right, &top);
-        pagebox_mergepointintopagebbox(rect->rectbox.width.raw(), 0, rect,
-                                       &left, &bottom, &right, &top);
-        pagebox_mergepointintopagebbox(rect->rectbox.width.raw(), rect->rectbox.height.raw(), rect,
-                                       &left, &bottom, &right, &top);
-        pagebox_mergepointintopagebbox(0, rect->rectbox.height.raw(), rect,
-                                       &left, &bottom, &right, &top);
+        pagebox_mergepointintopagebbox(0, 0, *rect, bounds);
+        pagebox_mergepointintopagebbox(rect->rectbox.width, 0, *rect, bounds);
+        pagebox_mergepointintopagebbox(rect->rectbox.width, rect->rectbox.height, *rect, bounds);
+        pagebox_mergepointintopagebbox(0, rect->rectbox.height, *rect, bounds);
         rect = rect->next();
     }
 
-    document.includeBoundingBox(left, bottom, right, top);
+    document.includeBoundingBox(bounds);
 
     MyError err;
     
@@ -233,20 +240,16 @@ MyError pagebox_setup(int32_t copies,
     if ((err = output_character('\n', psWS)) != nullptr)
         return err;
 
-    if (left > right) {
-        left = 0;
-        bottom = 0;
-        right = 0;
-        top = 0;
-    }
+    if (bounds.isEmpty())
+        bounds.set(0, 0, 0, 0);
 
     if ((err = output_immstring("%%PageBoundingBox: ", psWS)) != nullptr)
         return err;
-    if ((err = output_coordpair(left, bottom, psWS)) != nullptr)
+    if ((err = output_coordpair(bounds.x0, bounds.y0, psWS)) != nullptr)
         return err;
-    if ((err = output_numberspace(right, psWS)) != nullptr)
+    if ((err = output_numberspace(bounds.x1, psWS)) != nullptr)
         return err;
-    if ((err = output_number(top, psWS)) != nullptr)
+    if ((err = output_number(bounds.y1, psWS)) != nullptr)
         return err;
     if ((err = output_character('\n', psWS)) != nullptr)
         return err;
@@ -294,7 +297,7 @@ MyError pagebox_nextbox(uint32_t& copies,
     }
 #endif
 
-    UserRectangle *rect = document.takeCurrentRect();
+    const UserRectangle *rect = document.takeCurrentRect();
 
     UserRectangle *rectlist = core_job_ws->rectlist.head();
 
@@ -339,14 +342,11 @@ MyError pagebox_nextbox(uint32_t& copies,
     if ((err = output_immstring("MP T\n", psWS)) != nullptr)
         return err;
 
-    core_job_ws->userstransform[0] = rect->recttransform[0];
-    core_job_ws->userstransform[1] = rect->recttransform[1];
-    core_job_ws->userstransform[2] = rect->recttransform[2];
-    core_job_ws->userstransform[3] = rect->recttransform[3];
+    core_job_ws->userstransform = rect->recttransform;
 
-    if ((err = output_coordpair(rect->recttransform[0].raw(), rect->recttransform[1].raw(), psWS)) != nullptr)
+    if ((err = output_coordpair(rect->recttransform.a.raw(), rect->recttransform.b.raw(), psWS)) != nullptr)
         return err;
-    if ((err = output_coordpair(rect->recttransform[2].raw(), rect->recttransform[3].raw(), psWS)) != nullptr)
+    if ((err = output_coordpair(rect->recttransform.c.raw(), rect->recttransform.d.raw(), psWS)) != nullptr)
         return err;
     if ((err = output_immstring("UM\n", psWS)) != nullptr)
         return err;

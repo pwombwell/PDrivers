@@ -116,3 +116,30 @@ void PDriver::setPageSize(const PDriverPageSize& pageSize)
     ws.pageSize = pageSize;
 }
 
+
+MyError PDriver::giveRectangle(uint32_t id,
+                               const Rect<OS::Unit>& box,
+                               const Draw::DimensionlessTransform& transform,
+                               const Point<OS::Millipoint>& bottomLeft,
+                               uint32_t bgColour)
+{
+    MyError err;
+    CoreWS& ws = CoreWS::instance();
+    CoreJobWS* job = ws.currentJob();
+
+    if (job == nullptr)
+        return ws.messages.lookupSingle(ErrorBlock_PrintNoJobSelected);
+
+    if (job->hasPersistentError())
+        return job->checkPersistentError();
+
+    if (job->copiestodo != 0) {
+        err = ws.messages.lookupSingle(ErrorBlock_PrintPrintingPage);
+        return job->makePersistentError(err, ws);
+    }
+
+    if (!job->addNewUserRect(id, box, transform, bottomLeft, bgColour))
+        return job->makePersistentError(MyError::OOM(), ws);
+
+    return nullptr;
+}

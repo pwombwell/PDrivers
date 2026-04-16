@@ -4,12 +4,17 @@
 #include "Config.h"
 
 #include "RLib/RLib.h"
+#include "RLib/Geometry.h"
 #include "RLib/OS.h"
+#include "RLib/Draw.h"
+#include "RLibX/OS.h"
 
 class CoreJobWS;
 class PDriverInfo;
 struct PDriverPageSize;
 struct SetPDriverInfo;
+
+using namespace riscos::Geometry;
 
 // Entry points for redirected PDriver SWIs.
 class PDriver {
@@ -214,7 +219,60 @@ public:
     // emergency recovery measure!
     static MyError reset();
 
-    static MyError giveRectangle(OS::Regs& regs);
+    // SWI PDriver_GiveRectangle implementation
+    //
+    //   Entry: R0 = rectangle identification word. This word is reported back to
+    //               the application when it is requested to plot all or part of
+    //               this rectangle.
+    //          R1 -> 4 word block, containing rectangle to be plotted. Units are
+    //               OS units.
+    //          R2 -> 4 word block, containing dimensionless transformation to be
+    //               applied to the specified rectangle before printing it. The
+    //               entries are given as fixed point numbers with 16 binary
+    //               places, so the transformation is:
+    //                 x' = (x * R2!0 + y * R2!8)/2^16
+    //                 y' = (x * R2!4 + y * R2!12)/2^16
+    //          R3 -> 2 word block, containing the position where the bottom left
+    //               corner of the rectangle is to be plotted on the printed page.
+    //               Units are 1/72000 inch.
+    //          R4 = background colour for rectangle, in form &BBGGRRXX.
+    //
+    //   Exit:  -
+    //
+    // This SWI allows an application to specify a rectangle from its workspace to
+    // be printed, how it is to be transformed and where it is to appear on the
+    // printed page. An application should make one or more calls to SWI
+    // PDriver_GiveRectangle before a call to SWI PDriver_DrawPage and the
+    // subsequent calls to SWI PDriver_GetRectangle. (Multiple calls allow the
+    // application to print multiple rectangles from its workspace to one printed
+    // page - e.g. for "two up" printing).
+    //   The printer driver may subsequently ask the application to plot the
+    // specified rectangles or parts thereof in any order that is compatible with
+    // the order in which the PDriver_GiveRectangle calls were issued. An
+    // application should not make any assumptions about this order or whether the
+    // rectangles it specifies will be split. (A common reason why a printer
+    // driver might split a rectangle is that it prints the page in strips to
+    // avoid using excessively large page buffers.)
+    //   Assuming that a non-zero number of copies is requested and that none of
+    // the requested rectangles go outside the area available for printing, it is
+    // certain to ask the application to plot everything requested at least once.
+    // It may ask for some areas to be plotted more than once, even if only one
+    // copy is being printed, and it may ask for areas marginally outside the
+    // requested rectangles to be plotted (this can typically happen if the
+    // boundaries of the requested rectangles are not on exact device pixel
+    // boundaries).
+    //   If SWI PDriver_GiveRectangle is used to specify a set of rectangles that
+    // overlap on the output page, the rectangles will be printed in the order of
+    // the SWI PDriver_GiveRectangle calls. For appropriate printers (i.e. most
+    // printers, but not e.g. XY plotters), this means that rectangles supplied
+    // via later PDriver_GiveRectangle calls will overwrite rectangles supplied
+    // via earlier calls.
+    static MyError giveRectangle(uint32_t id,
+                                 const Rect<OS::Unit>& box,
+                                 const Draw::DimensionlessTransform& transform,
+                                 const Point<OS::Millipoint>& bottomLeft,
+                                 uint32_t bgColour);
+
     static MyError drawPage(OS::Regs& regs);
     static MyError getRectangle(OS::Regs& regs);
     static MyError cancelJob(OS::Regs& regs);

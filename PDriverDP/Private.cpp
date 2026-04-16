@@ -299,32 +299,16 @@ MyError restore_output_state(JobWS *job_ws, CoreWS& ws)
 }
 
 /* ---- Geometry helpers ---- */
+void transform_point(const Draw::DimensionlessTransform& matrix,
+                     OS::Unit x, OS::Unit y,
+                     OS::Millipoint& outX, OS::Millipoint& outY)
+{
+    int64_t tX = (int64_t)matrix.a.raw() * x.value + (int64_t)matrix.c.raw() * y.value;
+    int64_t tY = (int64_t)matrix.b.raw() * x.value + (int64_t)matrix.d.raw() * y.value;
 
-void transform_point(const int32_t *matrix, int32_t x, int32_t y,
-                     int32_t *out_x, int32_t *out_y) {
-    if (!matrix) {
-        if (out_x) {
-            *out_x = x;
-        }
-        if (out_y) {
-            *out_y = y;
-        }
-        return;
-    }
-
-    int64_t x_val = (int64_t)matrix[0] * x + (int64_t)matrix[2] * y;
-    int64_t y_val = (int64_t)matrix[1] * x + (int64_t)matrix[3] * y;
-
-    /* Convert from OS units * 2^16 to 1/72000 inch: multiply by 400 / 2^16. */
-    int32_t x_out = (int32_t)((x_val * 400) >> 16);
-    int32_t y_out = (int32_t)((y_val * 400) >> 16);
-
-    if (out_x) {
-        *out_x = x_out;
-    }
-    if (out_y) {
-        *out_y = y_out;
-    }
+    // Convert from OS units * 2^16 to 1/72000 inch: multiply by 400 / 2^16.
+    outX = OS::Millipoint(int32_t((tX * 400) >> 16));
+    outY = OS::Millipoint(int32_t((tY * 400) >> 16));
 }
 
 void update_limits(int32_t *limits, int32_t x, int32_t y) {

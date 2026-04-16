@@ -221,50 +221,6 @@ static MyError PDriver_Reset(OS::Regs& regs, void *pw)
 
 }
 
-static MyError PDriver_GiveRectangle(OS::Regs& regs, void *pw) {
-    CoreWS& ws = CoreWS::instance();
-    MyError err = nullptr;
-
-    if (ws.currentJob() == nullptr)
-        return ws.messages.lookupSingle(ErrorBlock_PrintNoJobSelected);
-
-    CoreJobWS *job_ws = ws.currentJob();
-    if ((err = job_ws->checkPersistentError()) != nullptr)
-        return err;
-
-    if (job_ws->copiestodo != 0) {
-        err = ws.messages.lookupSingle(ErrorBlock_PrintPrintingPage);
-        err = job_ws->makePersistentError(err, ws);
-        return err;
-    }
-
-    void *block;
-    if ((err = rma_claim(sizeof(UserRectangle), block)) != nullptr)
-        return job_ws->makePersistentError(err, ws);
-
-    UserRectangle *rect = (UserRectangle *)block;
-
-    job_ws->rectlist.addTail(rect);
-
-    rect->rectangleid = regs[0];
-    rect->rectanglebg = regs[4];
-
-    const Rect<OS::Unit>* box = (const Rect<OS::Unit>*)(uintptr_t)regs[1];
-
-    rect->rectoffset.dx = box->x0;
-    rect->rectoffset.dy = box->y0;
-    rect->rectbox.width = box->width();
-    rect->rectbox.height = box->height();
-
-    const Base::Fixed<16>* transform = (const Base::Fixed<16> *)(uintptr_t)regs[2];
-    memcpy(&rect->recttransform, transform, sizeof(rect->recttransform));
-
-    const Point<OS::Millipoint> *bottomleft = (const Point<OS::Millipoint> *)(uintptr_t)regs[3];
-    rect->rectbottomleft = *bottomleft;
-
-    return nullptr;
-}
-
 static MyError PDriver_DrawPage(OS::Regs& regs, void *pw) {
     CoreWS& ws = CoreWS::instance();
 
@@ -543,8 +499,15 @@ _kernel_oserror* PDriver_GiveRectangle_Handler(int number,
                                                _kernel_swi_regs* regs,
                                                void* pw)
 {
-    (void)number;
-    return PDriver_GiveRectangle(OS::Regs(regs), pw).toKernelOSError();
+    uint32_t id = regs->r[0];
+    const Rect<OS::Unit>* box = (const Rect<OS::Unit>*)regs->r[1];
+    const Draw::DimensionlessTransform* transform = (const Draw::DimensionlessTransform*)regs->r[2];
+    const Point<OS::Millipoint>* bottomLeft = (const Point<OS::Millipoint>*)regs->r[4];
+    const uint32_t bgColour = regs->r[4];
+
+    // FIXME: Check for null and error?
+
+    return PDriver::giveRectangle(id, *box, *transform, *bottomLeft, bgColour).toKernelOSError();
 }
 
 _kernel_oserror* PDriver_DrawPage_Handler(int number,

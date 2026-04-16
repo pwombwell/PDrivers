@@ -35,6 +35,9 @@ struct Rect {
     Point<T> bottomLeft() const { return Point<T>(x0, y0); }
     Point<T> topRight() const { return Point<T>(x1, y1); }
 
+    Offset<T> bottomLeftOffset() const { return Offset<T>(x0, y0); }
+    Size<T> size() const { return Size<T>(x1-x0, y1-y0); }
+
     void setEmpty() {
         x0 = y0 = Base::numericMax((T*)0);
         x1 = y1 = Base::numericLowest((T*)0);

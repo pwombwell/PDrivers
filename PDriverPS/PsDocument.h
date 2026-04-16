@@ -56,12 +56,12 @@ public:
                bool accents,
                bool level2);
 
-    UserRectangle* currentRect() const { return m_currentRect; }
-    void setCurrentRect(UserRectangle* rect) { m_currentRect = rect; }
-    UserRectangle* takeCurrentRect();
+    const UserRectangle* currentRect() const { return m_currentRect; }
+    void setCurrentRect(const UserRectangle* rect) { m_currentRect = rect; }
+    const UserRectangle* takeCurrentRect();
 
     void resetBoundingBox();
-    void includeBoundingBox(int32_t left, int32_t bottom, int32_t right, int32_t top);
+    void includeBoundingBox(const IntRect& bounds);
     void boundingBoxOrEmpty(int32_t& left, int32_t& bottom, int32_t& right, int32_t& top) const;
 
     bool useCtrlD() const { return flagSet(Flag_UseCtrlD); }
@@ -102,7 +102,7 @@ private:
             m_flags &= ~flag;
     }
 
-    UserRectangle* m_currentRect;
+    const UserRectangle* m_currentRect;
 
     // DSC bbox in integer PostScript points.
     // It's a whole-document bbox; the union of every page's bbox.

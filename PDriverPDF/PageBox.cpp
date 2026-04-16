@@ -112,10 +112,7 @@ MyError pagebox_nextbox(uint32_t& copies,
 
     job.usersbottomleft = rect->rectbottomleft;
 
-    job.userstransform[0] = rect->recttransform[0];
-    job.userstransform[1] = rect->recttransform[1];
-    job.userstransform[2] = rect->recttransform[2];
-    job.userstransform[3] = rect->recttransform[3];
+    job.userstransform = rect->recttransform;
     job.usersoffset = rect->rectoffset;
     job.usersbox = rect->rectbox;
 
@@ -162,13 +159,13 @@ MyError pagebox_setmaxbox(CoreWS& ws)
     if ((err = output.write("q\n")) != nullptr)
         return err;
 
-    if ((err = output_realspace(core_job_ws->userstransform[0], output)) != nullptr)
+    if ((err = output_realspace(core_job_ws->userstransform.a, output)) != nullptr)
         return err;
-    if ((err = output_realspace(core_job_ws->userstransform[1], output)) != nullptr)
+    if ((err = output_realspace(core_job_ws->userstransform.b, output)) != nullptr)
         return err;
-    if ((err = output_realspace(core_job_ws->userstransform[2], output)) != nullptr)
+    if ((err = output_realspace(core_job_ws->userstransform.c, output)) != nullptr)
         return err;
-    if ((err = output_realspace(core_job_ws->userstransform[3], output)) != nullptr)
+    if ((err = output_realspace(core_job_ws->userstransform.d, output)) != nullptr)
         return err;
 
     Point<OS::Millipoint>& trans(core_job_ws->usersbottomleft);

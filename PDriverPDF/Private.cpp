@@ -837,10 +837,9 @@ void arith_dpmult(int32_t a, int32_t b, int32_t *lo, int32_t *hi) {
     }
 }
 
-/* Subroutine to divide a double precision signed number by a single precision
- * unsigned number, yielding a single precision signed result. Quotient and
- * remainder are calculated on "round to minus infinity" rules.
- */
+// Subroutine to divide a double precision signed number by a single precision
+// unsigned number, yielding a single precision signed result. Quotient and
+// remainder are calculated on "round to minus infinity" rules.
 void arith_dpdivmod(int32_t dividend_lo, int32_t dividend_hi, uint32_t divisor,
                     int32_t *quotient, uint32_t *remainder) {
     int64_t dividend = ((int64_t)dividend_hi << 32) | (uint32_t)dividend_lo;
