@@ -10,7 +10,7 @@
 #include "Common/Font.h"
 #include "Common/FontColours.h"
 #include "Core/Job.h"
-#include "PDriverPS/PsDocument.h"
+#include "PDriverPS/Document.h"
 
 /* PDriverPS.JobWS -> C */
 
@@ -31,8 +31,8 @@ public:
     uint32_t* getPixelValuesTable() const;
 
 public:
-    PsDocument& document() { return m_document; }
-    const PsDocument& document() const { return m_document; }
+    PS::Document& document() { return m_document; }
+    const PS::Document& document() const { return m_document; }
 
     FontColourContext& fontColours() { return m_fontColours; }
     const FontColourContext& fontColours() const { return m_fontColours; }
@@ -64,7 +64,7 @@ public:
 #endif
 
 private:
-    PsDocument          m_document;
+    PS::Document          m_document;
     FontColourContext   m_fontColours;
 };
 

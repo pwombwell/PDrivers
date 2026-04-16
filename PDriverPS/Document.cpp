@@ -1,27 +1,29 @@
 #include "Core/PDriver.h"
-#include "PsDocument.h"
+#include "Document.h"
 
 #include "Core/UserRectangle.h"
 
-PsFontCatalog::PsFontCatalog()
+namespace PS {
+
+FontCatalogue::FontCatalogue()
 {
     m_hasDeclaredFonts = false;
     m_declaredFonts.empty();
     clearMappings();
 }
 
-MyError PsFontCatalog::freeDynamicStorage()
+MyError FontCatalogue::freeDynamicStorage()
 {
     m_declaredFonts.empty();
     return nullptr;
 }
 
-void PsFontCatalog::clearMappings()
+void FontCatalogue::clearMappings()
 {
     m_fontMapping.clear();
 }
 
-PsDocument::PsDocument(bool useCtrlD,
+Document::Document(bool useCtrlD,
                        bool verbose,
                        bool accents,
                        bool level2)
@@ -40,7 +42,7 @@ PsDocument::PsDocument(bool useCtrlD,
     clearSourceClip();
 }
 
-const UserRectangle* PsDocument::takeCurrentRect()
+const UserRectangle* Document::takeCurrentRect()
 {
     const UserRectangle* rect = m_currentRect;
     if (rect != nullptr)
@@ -49,12 +51,12 @@ const UserRectangle* PsDocument::takeCurrentRect()
     return rect;
 }
 
-void PsDocument::resetBoundingBox()
+void Document::resetBoundingBox()
 {
     m_boundingBox.setEmpty();
 }
 
-void PsDocument::includeBoundingBox(const IntRect& bounds)
+void Document::includeBoundingBox(const IntRect& bounds)
 {
     if (m_boundingBox.isEmpty())
         m_boundingBox = bounds;
@@ -62,7 +64,7 @@ void PsDocument::includeBoundingBox(const IntRect& bounds)
         m_boundingBox.unionWith(bounds);
 }
 
-void PsDocument::boundingBoxOrEmpty(int32_t& left, int32_t& bottom, int32_t& right, int32_t& top) const
+void Document::boundingBoxOrEmpty(int32_t& left, int32_t& bottom, int32_t& right, int32_t& top) const
 {
     if (m_boundingBox.isEmpty()) {
         left = 0;
@@ -78,14 +80,16 @@ void PsDocument::boundingBoxOrEmpty(int32_t& left, int32_t& bottom, int32_t& rig
     top = m_boundingBox.y1;
 }
 
-void PsDocument::setSourceClip(int32_t x, int32_t y)
+void Document::setSourceClip(int32_t x, int32_t y)
 {
     m_sourceClipX = x;
     m_sourceClipY = y;
 }
 
-void PsDocument::clearSourceClip()
+void Document::clearSourceClip()
 {
     m_sourceClipX = 0;
     m_sourceClipY = 0;
 }
+
+} // namespace PS

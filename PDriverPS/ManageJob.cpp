@@ -164,7 +164,7 @@ MyError managejob_init(const char *title,
     }
 #endif
 
-    ps_job_ws->document() = PsDocument(!coreJobWS.illustrationjob,
+    ps_job_ws->document() = PS::Document(!coreJobWS.illustrationjob,
                                        psWS.globalverbose != 0,
                                        psWS.globalaccents != 0,
                                        psWS.globallevel2 != 0);
@@ -259,7 +259,7 @@ MyError managejob_finalise(CoreJobWS *job_ws,
     }
     JobWS& job = *(JobWS*)job_ws;
     PDriverWS& psWS = *(PDriverWS *)&ws;
-    PsDocument& document(job.document());
+    PS::Document& document(job.document());
     MyError err;
 
     Output output(job);

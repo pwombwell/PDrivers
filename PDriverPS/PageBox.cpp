@@ -118,8 +118,8 @@ static MyError pagebox_generateprologue_newstyle(CoreWS& ws)
 {
     JobWS& job = *(JobWS*)ws.currentJob();
     PDriverWS& psWS = *(PDriverWS *)&ws;
-    PsDocument& document(job.document());
-    PsFontCatalog& fonts(document.fonts());
+    PS::Document& document(job.document());
+    PS::FontCatalogue& fonts(document.fonts());
 
 #if PSDebugPageBox
     MyError err = output_immstring("XXXX Entered pagebox_generateprologue_newstyle\n", psWS);
@@ -186,7 +186,7 @@ MyError pagebox_setup(int32_t copies,
 {
     JobWS& job = *(JobWS*)ws.currentJob();
     PDriverWS& psWS = *(PDriverWS *)&ws;
-    PsDocument& document(job.document());
+    PS::Document& document(job.document());
     (void)copies;
     (void)page_sequence;
 
@@ -289,7 +289,7 @@ MyError pagebox_nextbox(uint32_t& copies,
     CoreJobWS *core_job_ws = ws.currentJob();
     JobWS *ps_job_ws = (JobWS *)ws.currentJob();
     PDriverWS& psWS = *(PDriverWS *)&ws;
-    PsDocument& document(ps_job_ws->document());
+    PS::Document& document(ps_job_ws->document());
 #if PSDebugPageBox
     MyError err = output_immstring("% pagebox_nextbox\n", psWS);
     if (err) {
@@ -378,7 +378,7 @@ MyError pagebox_setmaxbox(CoreWS& ws)
 {
     JobWS *ps_job_ws = (JobWS *)ws.currentJob();
     PDriverWS& psWS = *(PDriverWS *)&ws;
-    PsDocument& document(ps_job_ws->document());
+    PS::Document& document(ps_job_ws->document());
 #if PSDebugPageBox
     MyError err = output_immstring("% pagebox_setmaxbox\n", psWS);
     if (err) {
@@ -433,7 +433,7 @@ MyError pagebox_setnewbox(const Geometry::Rect<OS::Unit>& box, CoreWS& ws)
 {
     JobWS *ps_job_ws = (JobWS *)ws.currentJob();
     PDriverWS& psWS = *(PDriverWS *)&ws;
-    PsDocument& document(ps_job_ws->document());
+    PS::Document& document(ps_job_ws->document());
 #if PSDebugPageBox
     MyError err = output_immstring("% pagebox_setnewbox\n", psWS);
     if (err) {
@@ -460,8 +460,8 @@ MyError pagebox_generateprologue(CoreWS& ws)
     CoreJobWS *core_job_ws = ws.currentJob();
     JobWS *ps_job_ws = (JobWS *)ws.currentJob();
     PDriverWS& psWS = *(PDriverWS *)&ws;
-    PsDocument& document(ps_job_ws->document());
-    PsFontCatalog& fonts(document.fonts());
+    PS::Document& document(ps_job_ws->document());
+    PS::FontCatalogue& fonts(document.fonts());
     MyError err = output_immstring("%%BeginProlog\n", psWS);
     if (err) {
         return err;

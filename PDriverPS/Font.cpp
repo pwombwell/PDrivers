@@ -141,7 +141,7 @@ MyError font_declare(const char *name,
     JobWS& jobWS = currentJobWS(ws);
     const FontPaintState& fontPaint = ws.fontPaint();
     PDriverWS& psWS = (PDriverWS&)ws;
-    PsFontCatalog& fonts(jobWS.document().fonts());
+    PS::FontCatalogue& fonts(jobWS.document().fonts());
 
 #if BeingDeveloped
     int32_t len = -1;

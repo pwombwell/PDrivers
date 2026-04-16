@@ -130,7 +130,7 @@ static MyError transsprite_plot(uint32_t reason,
     CoreJobWS *core_job_ws = ws.currentJob();
     JobWS *ps_job_ws = (JobWS *)ws.currentJob();
     PDriverWS& psWS = *(PDriverWS *)&ws;
-    PsDocument& document(ps_job_ws->document());
+    PS::Document& document(ps_job_ws->document());
     MyError err = nullptr;
     bool gsave_active = false;
     Sprite::Palette palette;

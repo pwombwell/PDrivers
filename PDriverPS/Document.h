@@ -11,10 +11,12 @@ class UserRectangle;
 
 using namespace riscos::Geometry;
 
-class PsFontCatalog
+namespace PS {
+
+class FontCatalogue
 {
 public:
-    PsFontCatalog();
+    FontCatalogue();
     MyError freeDynamicStorage();
 
     DeclaredFontList& declaredFonts() { return m_declaredFonts; }
@@ -48,13 +50,13 @@ private:
     bool             m_hasDeclaredFonts;
 };
 
-class PsDocument
+class Document
 {
 public:
-    PsDocument(bool useCtrlD,
-               bool verbose,
-               bool accents,
-               bool level2);
+    Document(bool useCtrlD,
+             bool verbose,
+             bool accents,
+             bool level2);
 
     const UserRectangle* currentRect() const { return m_currentRect; }
     void setCurrentRect(const UserRectangle* rect) { m_currentRect = rect; }
@@ -81,8 +83,8 @@ public:
     void setSourceClip(int32_t x, int32_t y);
     void clearSourceClip();
 
-    PsFontCatalog& fonts() { return m_fonts; }
-    const PsFontCatalog& fonts() const { return m_fonts; }
+    FontCatalogue& fonts() { return m_fonts; }
+    const FontCatalogue& fonts() const { return m_fonts; }
 
 private:
     enum Flag {
@@ -109,12 +111,14 @@ private:
     // Note: x1/y1 are inclusive.
     IntRect        m_boundingBox;
 
-    PsFontCatalog  m_fonts;
+    FontCatalogue  m_fonts;
 
     uint32_t       m_flags;
 
     int32_t        m_sourceClipX;
     int32_t        m_sourceClipY;
 };
+
+} // namespace PS
 
 #endif
