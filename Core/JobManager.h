@@ -41,9 +41,6 @@ public:
     MyError abortJob(FileHandle handle);
     MyError reset();
 
-    /* Remove all rectangles from a job. */
-    void clearrectangles(CoreJobWS& job_ws);
-
 private:
     CoreWS& m_ws;
     CoreJobWS* m_current;

@@ -44,6 +44,9 @@ public:
                         const Point<OS::Millipoint>& bottomLeft,
                         uint32_t bgColour);
 
+    void setDotPattern(const uint8_t* pattern);
+    void setDefaultDotPattern();
+
 public:
     // Original ARM had union of textbuffer and errorbuffer, but
     // errorbuffer hasn't been used since pre-Medusa.

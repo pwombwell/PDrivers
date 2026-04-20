@@ -56,7 +56,7 @@ static MyError ensure_var_default(const char *name, const char *value)
         return OS::xsetVarVal(name, value, strlen(value), 0, OS::VarType_String,
                               context, type);
 
-        return nullptr;
+    return nullptr;
 }
 
 MyError configure_init(CoreWS& ws)
@@ -123,7 +123,7 @@ void configure_finalise(CoreWS& ws)
 
 MyError configure_setprinter(CoreWS& ws)
 {
-    return ws.messages.lookupSingle(ErrorBlock_PrintBadSetPrinter);
+    return ws.messages.lookupError(ErrorBlock_PrintBadSetPrinter);
 }
 
 MyError configure_setdriver(const CoreSetDriverArgs *args,

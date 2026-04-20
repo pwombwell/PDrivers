@@ -14,6 +14,8 @@
 #include "swis.h"
 
 extern "C" void pdriver_entry(void);
+extern "C" void __cpp_initialise(void);
+extern "C" void __cpp_finalise(void);
 
 static void notifyFontsLost(CoreWS& ws)
 {
@@ -42,6 +44,8 @@ _kernel_oserror* Module_Initialisation(const char* tail,
 {
     MyError err;
 
+    __cpp_initialise();
+
     // Currently it's a static global. There's no particular difference
     // between allocating statically or at runtime - both are RMA-allocated
     // blocks.
@@ -54,12 +58,15 @@ _kernel_oserror* Module_Initialisation(const char* tail,
 
     // Device.h call.
     err = configure_init(ws);
-    if (err != nullptr)
+    if (err != nullptr) {
+        __cpp_finalise();
         return err.toKernelOSError();
+    }
 
     err = declareDriver(pw);
     if (err != nullptr) {
         configure_finalise(ws);
+        __cpp_finalise();
         return err.toKernelOSError();
     }
 
@@ -70,6 +77,7 @@ _kernel_oserror* Module_Initialisation(const char* tail,
     if (err != nullptr) {
         (void)_swix(XPDriver_RemoveDriver, _IN(0), PrinterNumber);
         configure_finalise(ws);
+        __cpp_finalise();
         return err.toKernelOSError();
     }
 
@@ -81,7 +89,7 @@ _kernel_oserror* Module_Finalisation(int fatal, int podule_base, void* pw)
     CoreWS& ws(CoreWS::instance());
 
     if (ws.jobMgr().list() != nullptr)
-        return ws.messages.lookupSingle(ErrorBlock_PrintInUse).toKernelOSError();
+        return ws.messages.lookupError(ErrorBlock_PrintInUse).toKernelOSError();
 
     (void)_swix(XPDriver_RemoveDriver, _IN(0), PrinterNumber);
     configure_finalise(ws);
@@ -89,6 +97,8 @@ _kernel_oserror* Module_Finalisation(int fatal, int podule_base, void* pw)
 
     (void)ws.fontlist.empty();
     (void)releaseMonitorOutput(ws);
+
+    __cpp_finalise();
 
     return nullptr;
 }

@@ -6,20 +6,12 @@
 
 #include "RLib/OS/Error.h"
 
-MyError picture_insert(int32_t handle,
-                       const uint8_t *path,
-                       int32_t bl_x, int32_t bl_y,
-                       int32_t br_x, int32_t br_y,
-                       int32_t tl_x, int32_t tl_y,
-                       CoreWS& ws)
+MyError picture_insert(FileHandle insertFrom,
+                       const Draw::Path* clipPath,
+                       const Point<OS::Unit>& bottomLeft,
+                       const Point<OS::Unit>& bottomRight,
+                       const Point<OS::Unit>& topLeft)
 {
-    (void)handle;
-    (void)path;
-    (void)bl_x;
-    (void)bl_y;
-    (void)br_x;
-    (void)br_y;
-    (void)tl_x;
-    (void)tl_y;
+    CoreWS& ws = CoreWS::instance();
     return ws.messages.lookupError(ErrorBlock_PrintNoIncludedFiles, "PDriverPDF");
 }

@@ -32,21 +32,18 @@ PDriverInfo& PDriverInfo::operator=(const SetPDriverInfo& rhs)
     m_htoneResY = rhs.htoneResY;
     m_printer = rhs.printer;
 
-    free(m_printerName);
-    CtrlString name(rhs.printerName);
-    m_printerName = name.strdup();
+    setName(rhs.printerName);
+
+    return *this;
 }
 
 const char*
 PDriverInfo::setName(const char* name)
 {
+    char* newName = CtrlString(name).strdup(); // returns null if given null.
+
     free(m_printerName);
-    m_printerName = nullptr;
-
-    if (name == nullptr)
-        return nullptr;
-
-    m_printerName = CtrlString(name).strdup();
+    m_printerName = newName;
 
     return m_printerName;
 }

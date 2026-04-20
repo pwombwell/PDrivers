@@ -10,6 +10,7 @@
 #include "RLibX/OS.h"
 
 class CoreJobWS;
+struct CoreSetDriverArgs;
 class PDriverInfo;
 struct PDriverPageSize;
 struct SetPDriverInfo;
@@ -155,7 +156,7 @@ public:
     //
     //   Exit:  R0 = file handle for print job that is currently active, or zero
     //               if no print job is active.
-    static CoreJobWS* currentJob();
+    static FileHandle currentJob();
 
     static MyError fontSWI(OS::Regs& regs);
 
@@ -273,19 +274,144 @@ public:
                                  const Point<OS::Millipoint>& bottomLeft,
                                  uint32_t bgColour);
 
+// SWI PDriver_DrawPage implementation
+//
+//   Entry: R0 bits 0..23  = number of copies to print.
+//          R0 bits 24..31 = flags
+//               bit 24 = 1 if application can deal with pre-scan of rectangles, 0 if not
+//               bits 25..31 reserved (set to 0)
+//          R1 -> 4 word block, to receive the rectangle to print.
+//          R2 is zero or contains the page's sequence number within the
+//               document being printed (i.e. 1-n for an n-page document).
+//          R3 is zero or points to a string, terminated by a character in
+//               the ASCII range 33-126 (note spaces are not allowed), which
+//               gives the 'real' page number. (Examples: "23", "viii", "A-1")
+//
+//   Exit:  R0 is zero if and only if no more plotting is required.
+//          else number of copies still requiring printing (and bit 24 set if 'counting pass')
+//          If R0 is non-zero, the area pointed to by R1 has been filled in
+//               with the rectangle that needs to be plotted, and R2 contains
+//               the rectangle identification word for the user-specified
+//               rectangle that this is a part of.
+//          If R0 is zero, the contents of R2 and the area pointed to by R1
+//               are undefined.
+//
+// If the pre-scan flag is set on entry, the drivers may choose to pre-scan all
+// previously given rectangles, before the main printing pass. This is intended
+// to allow the printing requirements to be assessed before the main printing task
+// begins. Currently, this feature is used to calculate memory requirements for
+// JPEG printing, but may be used for other items in the future. The pre-scan only
+// occurs if the flag is set on entry, so that there is no risk of confusing old
+// applications. During the pre-scan, the application can plot as normal, so the
+// new feature is relatively transparent (there may be minor considerations, such
+// as calculations of how much of print job is complete needing changes).
+//
+// The information passed in R2 and R3 is not particularly important, though
+// it helps to make output produced by the PostScript printer driver conform
+// better to Adobe's structuring conventions. If non-zero values are supplied,
+// they should be correct. Note that R2 is NOT the sequence number of the page
+// in the print job, but in the document.
+//   An example: if a document consists of 11 pages, numbered "" (the title
+// page), "i"-"iii" and "1"-"7", and the application is requested to print the
+// entire preface part, it should use R2 = 2, 3, 4 and R3 -> "i", "ii", "iii"
+// for the three pages.
     static MyError drawPage(OS::Regs& regs);
+
+    // SWI PDriver_GetRectangle implementation
+    //
+    //   Entry: R1 -> 4 word block, to receive the rectangle to print.
+    //
+    //   Exit:  R0 = number of copies still requiring printing (bit 24 set if 'counting pass' rectangle)
+    //               Or, this is zero if and only if no more plotting is required.
+    //          If R0 is non-zero, the area pointed to by R1 has been filled in
+    //               with the rectangle that needs to be plotted, and R2 contains
+    //               the rectangle identification word for the user-specified
+    //               rectangle that this is a part of.
+    //          If R0 is zero, the contents of R2 and the area pointed to by R1
+    //               are undefined.
     static MyError getRectangle(OS::Regs& regs);
+    
     static MyError cancelJob(OS::Regs& regs);
     static MyError screenDump(OS::Regs& regs);
-    static MyError enumerateJobs(OS::Regs& regs);
+
+    // SWI PDriver_EnumerateJobs implementation
+    //
+    //   Entry: R0 = 0 or file handle of previous print job.
+    //
+    //   Exit:  R0 = file handle of next print job or 0
+    static MyError enumerateJobs(FileHandle& prevJobHandle,
+                                 CoreJobWS*& nextJob);
+
     static MyError setPrinter(OS::Regs& regs);
-    static MyError cancelJobWithError(OS::Regs& regs);
-    static MyError selectIllustration(OS::Regs& regs);
-    static MyError insertIllustration(OS::Regs& regs);
+
+    // SWI PDriver_CancelJobWithError implementation
+    //
+    //   Entry: R0 = file handle for job to be cancelled.
+    //          R1 points to an error block.
+    //
+    //   Exit:  -
+    //
+    // This call causes subsequent attempts to output to the print job associated
+    // with the given file handle to do nothing other than generate the specified
+    // error. An application is expected to respond to this error by aborting the
+    // print job.
+    static MyError cancelJobWithError(FileHandle toCancel, MyError withError);
+
+    // SWI PDriver_SelectIllustration implementation
+    //
+    //   Entry: R0 = file handle for print job to be selected, or zero to cease
+    //               having any print job selected.
+    //          R1 is zero or points to a title string for the job. This title
+    //               string is terminated by any character outside the range
+    //               ASCII 32-126.
+    //
+    //   Exit:  R0 = file handle for print job that was previously active, or zero
+    //               if no print job was active.
+    //
+    // This SWI is exactly like SWI PDriver_SelectJob below, except that if it
+    // starts a new job, the job it starts is forced to contain exactly one page
+    // by the printer-independent code, and the printer-dependent code may treat
+    // it differently. For instance, the PostScript printer driver takes advantage
+    // of the guarantee of precisely one page to make the output into an
+    // Encapsulated PostScript file.
+    //   Any particular printer-specific code is quite at liberty to treat this
+    // call identically with PDriver_SelectJob.
+    static MyError selectIllustration(FileHandle handle,
+                                      const char* title,
+                                      FileHandle& previous);
+
+    //   Each type of printer needs its own illustration insertion subroutine.
+    // This routine should be implemented in the following file. Note that this
+    // file is required even if the printer driver does not support illustration
+    // insertion: in this case, it should just generate an error.
+    //   This file needs to implement the following routines:
+    //
+    // picture_insert  - printer specific code to insert an illustration file.
+    //                   Entry: R0 = file handle for file containing
+    //                             illustration. Should be open for input.
+    //                          R1 points to Draw module path to be used as a
+    //                             clipping path, or contains zero if no clipping
+    //                             is required.
+    //                          R2,R3 contain the co-ordinates of where the
+    //                             bottom left corner of the illustration is to
+    //                             go.
+    //                          R4,R5 contain the co-ordinates of where the
+    //                             bottom right corner of the illustration is to
+    //                             go.
+    //                          R6,R7 contain the co-ordinates of where the top
+    //                             left corner of the illustration is to go.
+    //                   Exit:  All registers preserved (except R0 on an error).
+
+    static MyError insertIllustration(FileHandle handle,
+                                      const Draw::Path* clipPath,
+                                      const Point<OS::Unit>& bottomLeft,
+                                      const Point<OS::Unit>& bottomRight,
+                                      const Point<OS::Unit>& topLeft);
+
     static MyError declareFont(OS::Regs& regs);
     static MyError badSWI(OS::Regs& regs);
     static MyError miscOp(OS::Regs& regs);
-    static MyError setDriver(OS::Regs& regs);
+    static MyError setDriver(CoreSetDriverArgs& args);
     static MyError JPEGSWI(OS::Regs& regs);
 };
 

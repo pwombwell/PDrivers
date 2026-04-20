@@ -41,7 +41,7 @@ VectorReturn InterceptDraw::processPath(OS::Regs& regs)
     if (err)
         return VectorReturn(err);
 
-    err = m_ws.messages.lookupSingle(ErrorBlock_PrintCantDrawPlot);
+    err = m_ws.messages.lookupError(ErrorBlock_PrintCantDrawPlot);
     err = m_job.makePersistentError(err, m_ws);
     return VectorReturn(err);
 }
@@ -112,7 +112,7 @@ VectorReturn InterceptDraw::fill(OS::Regs& regs)
         break;
 
     default:
-        err = m_ws.messages.lookupSingle(ErrorBlock_PrintCantThisFill);
+        err = m_ws.messages.lookupError(ErrorBlock_PrintCantThisFill);
         break;
     }
 
@@ -187,7 +187,7 @@ VectorReturn InterceptDraw::stroke(OS::Regs& regs)
             break;
 
         default:
-            err = m_ws.messages.lookupSingle(ErrorBlock_PrintCantThisFill);
+            err = m_ws.messages.lookupError(ErrorBlock_PrintCantThisFill);
             break;
         }
     } else {
@@ -217,7 +217,7 @@ VectorReturn InterceptDraw::stroke(OS::Regs& regs)
             break;
 
         default:
-            err = m_ws.messages.lookupSingle(ErrorBlock_PrintCantThisFill);
+            err = m_ws.messages.lookupError(ErrorBlock_PrintCantThisFill);
             break;
         }
     }

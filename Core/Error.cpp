@@ -95,7 +95,7 @@ MyError CoreJobWS::makePersistentError(MyError srcError, CoreWS& ws)
 
     OS::MaxErrorBlock& dst = s_errorBuffer;
 
-    dst.errnum = srcError.errnum();
+    dst.errnum = srcError.number();
     if ((err = (*msgs).lookup(s_cancelSuffixToken,
                               dst.errmess, sizeof(dst.errmess),
                               temp)) != nullptr)
@@ -116,7 +116,7 @@ MyError CoreJobWS::makePersistentNoSuffix(MyError err)
 
     OS::MaxErrorBlock& errorBuffer = s_errorBuffer;
 
-    errorBuffer.errnum = err.errnum();
+    errorBuffer.errnum = err.number();
 
     char* dst = errorBuffer.errmess;
     const char* src = err.message();

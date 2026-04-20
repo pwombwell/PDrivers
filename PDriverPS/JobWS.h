@@ -64,7 +64,7 @@ public:
 #endif
 
 private:
-    PS::Document          m_document;
+    PS::Document        m_document;
     FontColourContext   m_fontColours;
 };
 

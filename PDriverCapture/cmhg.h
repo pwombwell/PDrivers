@@ -10,67 +10,319 @@
 #define CMUNGE_VERSION (76)
 #define CMHG_VERSION   (531) /* Nearest equivalent version */
 
-#define Module_Title           "PDriverCapture"
-#define Module_Help            "Printer driver"
-#define Module_VersionString   "0.01"
-#define Module_VersionNumber   1
+#define Module_Title		"PDriverCapture"
+#define Module_Help		"Printer driver"
+#define Module_VersionString	"0.01"
+#define Module_VersionNumber	1
 #ifndef Module_Date
-#define Module_Date            "07 Mar 2026"
+#define Module_Date		"18 Apr 2026"
 #endif
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-MyError Module_Initialisation(const char *tail, int podule_base,
+
+/***************************************************************************
+ * Function:     Module_Initialisation
+ * Description:  Initialise the module, setting up vectors, callbacks and
+ *               any other parts of the system necessary for the module to
+ *               function.
+ * Parameters:   tail        = pointer to command line (control terminated)
+ *               podule_base = address of podule module was started from, or
+ *                             NULL if none
+ *               pw          = private word for module
+ * On exit:      Return NULL for successful initialisation, or a pointer to
+ *               an error block if the module could not start properly.
+ **************************************************************************/
+_kernel_oserror *Module_Initialisation(const char *tail, int podule_base,
                                        void *pw);
-MyError Module_Finalisation(int fatal, int podule_base, void *pw);
+
+
+/***************************************************************************
+ * Function:     Module_Finalisation
+ * Description:  Finalise the module, shutting down any systems necessary,
+ *               freeing vectors and releasing workspace
+ * Parameters:   fatal       = fatality indicator; 1 if fatal, 0 if
+ *                             reinitialising
+ *               podule_base = address of podule module was started from, or
+ *                             NULL if none
+ *               pw          = private word for module
+ * On exit:      Return NULL for successful finalisation, or a pointer to an
+ *               error block if module was not shutdown properly.
+ **************************************************************************/
+_kernel_oserror *Module_Finalisation(int fatal, int podule_base, void *pw);
+
+
+/***************************************************************************
+ * Function:     Module_Service
+ * Description:  Service call handler routine. All services which are being
+ *               received by the module will be passed to this routine.
+ * Parameters:   service = service call number
+ *               r       = pointer to register block on entry
+ *               pw      = private word for module
+ * On exit:      Update register values on return by updating r.
+ **************************************************************************/
 void Module_Service(int service, _kernel_swi_regs *r, void *pw);
 
+
+/***************************************************************************
+ * Function:     pdriver_entry
+ * Description:  Symbol for entry point to module - NOT a C function.
+ *               This name should be used as an argument to
+ *               PDriver_DeclareDriver as required, but should never be
+ *               called from C.
+ **************************************************************************/
 extern void pdriver_entry(void);
 
-MyError PDriver_Info_Handler(int number, _kernel_swi_regs *r,
+
+/***************************************************************************
+ * Description:  PDriver handler routine.
+ * Parameters:   number = PDriver reason code (i.e. 0 to 63)
+ *               r      = pointer to register block on entry
+ *               pw     = private word for module
+ * On exit:      Return NULL if PDriver SWI call handled sucessfully,
+ *               setting return register values (r0-r9) in r.
+ *               Return error_BAD_PDRIVER_SWI for out of range SWIs.
+ *               Return an error block for a custom error.
+ **************************************************************************/
+/* Functions called to handle particular PDriver SWI calls */
+_kernel_oserror *PDriver_Info_Handler(int number, _kernel_swi_regs *r,
                                       void *pw);
-MyError PDriver_SetInfo_Handler(int number, _kernel_swi_regs *r,
+_kernel_oserror *PDriver_SetInfo_Handler(int number, _kernel_swi_regs *r,
                                          void *pw);
-MyError PDriver_CheckFeatures_Handler(int number,
+_kernel_oserror *PDriver_CheckFeatures_Handler(int number,
                                                _kernel_swi_regs *r,
                                                void *pw);
-MyError PDriver_PageSize_Handler(int number, _kernel_swi_regs *r,
+_kernel_oserror *PDriver_PageSize_Handler(int number, _kernel_swi_regs *r,
                                           void *pw);
-MyError PDriver_SetPageSize_Handler(int number,
+_kernel_oserror *PDriver_SetPageSize_Handler(int number,
                                              _kernel_swi_regs *r, void *pw);
-MyError PDriver_CreateJob_Handler(int number, _kernel_swi_regs *r,
+_kernel_oserror *PDriver_SelectJob_Handler(int number, _kernel_swi_regs *r,
                                            void *pw);
-MyError PDriver_BadSWI_Handler(int number, _kernel_swi_regs *r,
-                                        void *pw);
-MyError PDriver_FontSWI_Handler(int number, _kernel_swi_regs *r,
+_kernel_oserror *PDriver_CurrentJob_Handler(int number, _kernel_swi_regs *r,
+                                            void *pw);
+_kernel_oserror *PDriver_FontSWI_Handler(int number, _kernel_swi_regs *r,
                                          void *pw);
-MyError PDriver_EndJob_Handler(int number, _kernel_swi_regs *r,
+_kernel_oserror *PDriver_EndJob_Handler(int number, _kernel_swi_regs *r,
                                         void *pw);
-MyError PDriver_AbortJob_Handler(int number, _kernel_swi_regs *r,
+_kernel_oserror *PDriver_AbortJob_Handler(int number, _kernel_swi_regs *r,
                                           void *pw);
-MyError PDriver_Reset_Handler(int number, _kernel_swi_regs *r,
+_kernel_oserror *PDriver_Reset_Handler(int number, _kernel_swi_regs *r,
                                        void *pw);
-MyError PDriver_GiveRectangle_Handler(int number,
+_kernel_oserror *PDriver_GiveRectangle_Handler(int number,
                                                _kernel_swi_regs *r,
                                                void *pw);
-MyError PDriver_DrawPage_Handler(int number, _kernel_swi_regs *r,
+_kernel_oserror *PDriver_DrawPage_Handler(int number, _kernel_swi_regs *r,
                                           void *pw);
-MyError PDriver_GetRectangle_Handler(int number,
+_kernel_oserror *PDriver_GetRectangle_Handler(int number,
                                               _kernel_swi_regs *r, void *pw);
-MyError PDriver_CancelJob_Handler(int number, _kernel_swi_regs *r,
+_kernel_oserror *PDriver_CancelJob_Handler(int number, _kernel_swi_regs *r,
                                            void *pw);
-MyError PDriver_DeclareFont_Handler(int number,
+_kernel_oserror *PDriver_ScreenDump_Handler(int number, _kernel_swi_regs *r,
+                                            void *pw);
+_kernel_oserror *PDriver_EnumerateJobs_Handler(int number,
+                                               _kernel_swi_regs *r,
+                                               void *pw);
+_kernel_oserror *PDriver_SetPrinter_Handler(int number, _kernel_swi_regs *r,
+                                            void *pw);
+_kernel_oserror *PDriver_CancelJobWithError_Handler(int number,
+                                                    _kernel_swi_regs *r,
+                                                    void *pw);
+_kernel_oserror *PDriver_SelectIllustration_Handler(int number,
+                                                    _kernel_swi_regs *r,
+                                                    void *pw);
+_kernel_oserror *PDriver_InsertIllustration_Handler(int number,
+                                                    _kernel_swi_regs *r,
+                                                    void *pw);
+_kernel_oserror *PDriver_DeclareFont_Handler(int number,
                                              _kernel_swi_regs *r, void *pw);
-MyError PDriver_BadSWI_Handler(int number, _kernel_swi_regs *r,
+_kernel_oserror *PDriver_BadSWI_Handler(int number, _kernel_swi_regs *r,
                                         void *pw);
-MyError PDriver_MiscOp_Handler(int number, _kernel_swi_regs *r,
+_kernel_oserror *PDriver_BadSWI_Handler(int number, _kernel_swi_regs *r,
                                         void *pw);
-MyError PDriver_JPEGSWI_Handler(int number, _kernel_swi_regs *r,
+_kernel_oserror *PDriver_BadSWI_Handler(int number, _kernel_swi_regs *r,
+                                        void *pw);
+_kernel_oserror *PDriver_BadSWI_Handler(int number, _kernel_swi_regs *r,
+                                        void *pw);
+_kernel_oserror *PDriver_MiscOp_Handler(int number, _kernel_swi_regs *r,
+                                        void *pw);
+_kernel_oserror *PDriver_MiscOp_Handler(int number, _kernel_swi_regs *r,
+                                        void *pw);
+_kernel_oserror *PDriver_SetDriver_Handler(int number, _kernel_swi_regs *r,
+                                           void *pw);
+_kernel_oserror *PDriver_JPEGSWI_Handler(int number, _kernel_swi_regs *r,
                                          void *pw);
 
-#define error_BAD_PDRIVER_SWI ((MyError ) -1)
+/* Special error for 'PDriver SWI values out of range for this module' */
+#define error_BAD_PDRIVER_SWI ((_kernel_oserror *) -1)
+
+
+/***************************************************************************
+ * Function:     wrch_vector
+ * Description:  Symbol for entry point to module - NOT a C function.
+ *               This name should be used as an argument to
+ *               OS_Claim/OS_Release as required, but should never be called
+ *               from C.
+ **************************************************************************/
+extern void wrch_vector(void);
+
+
+/***************************************************************************
+ * Function:     wrch_vector_handler
+ * Description:  Vector handler function
+ * Parameters:   r  = pointer to register block on entry
+ *               pw = private word for module
+ * On exit:      Update r to alter return values
+ *               Return VECTOR_CLAIM to claim (return via stack)
+ *               Return VECTOR_PASSON to pass on (return via r14)
+ * Note:         VECTOR_ERROR(error) may also be used to claim this vector,
+ *               and return with V set and R0 set to the pointer supplied.
+ **************************************************************************/
+int wrch_vector_handler(_kernel_swi_regs *r, void *pw);
+
+
+/***************************************************************************
+ * Function:     colour_vector
+ * Description:  Symbol for entry point to module - NOT a C function.
+ *               This name should be used as an argument to
+ *               OS_Claim/OS_Release as required, but should never be called
+ *               from C.
+ **************************************************************************/
+extern void colour_vector(void);
+
+
+/***************************************************************************
+ * Function:     colour_vector_handler
+ * Description:  Vector handler function
+ * Parameters:   r  = pointer to register block on entry
+ *               pw = private word for module
+ * On exit:      Update r to alter return values
+ *               Return VECTOR_CLAIM to claim (return via stack)
+ *               Return VECTOR_PASSON to pass on (return via r14)
+ * Note:         VECTOR_ERROR(error) may also be used to claim this vector,
+ *               and return with V set and R0 set to the pointer supplied.
+ **************************************************************************/
+int colour_vector_handler(_kernel_swi_regs *r, void *pw);
+
+
+/***************************************************************************
+ * Function:     draw_vector
+ * Description:  Symbol for entry point to module - NOT a C function.
+ *               This name should be used as an argument to
+ *               OS_Claim/OS_Release as required, but should never be called
+ *               from C.
+ **************************************************************************/
+extern void draw_vector(void);
+
+
+/***************************************************************************
+ * Function:     draw_vector_handler
+ * Description:  Vector handler function
+ * Parameters:   r  = pointer to register block on entry
+ *               pw = private word for module
+ * On exit:      Update r to alter return values
+ *               Return VECTOR_CLAIM to claim (return via stack)
+ *               Return VECTOR_PASSON to pass on (return via r14)
+ * Note:         VECTOR_ERROR(error) may also be used to claim this vector,
+ *               and return with V set and R0 set to the pointer supplied.
+ **************************************************************************/
+int draw_vector_handler(_kernel_swi_regs *r, void *pw);
+
+
+/***************************************************************************
+ * Function:     sprite_vector
+ * Description:  Symbol for entry point to module - NOT a C function.
+ *               This name should be used as an argument to
+ *               OS_Claim/OS_Release as required, but should never be called
+ *               from C.
+ **************************************************************************/
+extern void sprite_vector(void);
+
+
+/***************************************************************************
+ * Function:     sprite_vector_handler
+ * Description:  Vector handler function
+ * Parameters:   r  = pointer to register block on entry
+ *               pw = private word for module
+ * On exit:      Update r to alter return values
+ *               Return VECTOR_CLAIM to claim (return via stack)
+ *               Return VECTOR_PASSON to pass on (return via r14)
+ * Note:         VECTOR_ERROR(error) may also be used to claim this vector,
+ *               and return with V set and R0 set to the pointer supplied.
+ **************************************************************************/
+int sprite_vector_handler(_kernel_swi_regs *r, void *pw);
+
+
+/***************************************************************************
+ * Function:     byte_vector
+ * Description:  Symbol for entry point to module - NOT a C function.
+ *               This name should be used as an argument to
+ *               OS_Claim/OS_Release as required, but should never be called
+ *               from C.
+ **************************************************************************/
+extern void byte_vector(void);
+
+
+/***************************************************************************
+ * Function:     byte_vector_handler
+ * Description:  Vector handler function
+ * Parameters:   r  = pointer to register block on entry
+ *               pw = private word for module
+ * On exit:      Update r to alter return values
+ *               Return VECTOR_CLAIM to claim (return via stack)
+ *               Return VECTOR_PASSON to pass on (return via r14)
+ * Note:         VECTOR_ERROR(error) may also be used to claim this vector,
+ *               and return with V set and R0 set to the pointer supplied.
+ **************************************************************************/
+int byte_vector_handler(_kernel_swi_regs *r, void *pw);
+
+/* VECTOR_PASSON can be returned from vectors to pass the call on to other
+ * handlers. */
+#define VECTOR_PASSON (1)
+/* VECTOR_CLAIM can be returned from vectors to claim the vector and return
+ * with the updated register block. */
+#define VECTOR_CLAIM (0)
+
+/* VECTOR_ERROR(err) can be returned from routines which have been marked as
+ * capable of having an error returned as well as claiming the call. All
+ * other registers are preserved if the error pointer is not NULL. */
+#define VECTOR_ERROR(err) ((int)(err))
+
+/* vectortrap_f is a function which we call to process the remainder of the
+ * vector chain. */
+typedef _kernel_oserror *(*vectortrap_f)(_kernel_swi_regs *regs,void *trappw);
+
+/***************************************************************************
+ * Function:     monitor_sprite_vector
+ * Description:  Symbol for entry point to module - NOT a C function.
+ *               This name should be used as an argument to
+ *               OS_Claim/OS_Release as required, but should never be called
+ *               from C.
+ **************************************************************************/
+extern void monitor_sprite_vector(void);
+
+
+/***************************************************************************
+ * Function:     monitor_sprite_vector_handler
+ * Description:  Vector traps handler function
+ * Parameters:   r      = pointer to register block on entry
+ *               pw     = private word for module
+ *               trap   = pointer to function to call to pass on vector
+ *               trappw = private word to pass to trap function
+ * On exit:      Update r to alter return values
+ *               Return NULL to return from vector (claiming it)
+ *               Return VECTORTRAP_PASSON to return pass on to next claimant
+ *               Return error pointer to return with V set and error in R0
+ **************************************************************************/
+_kernel_oserror *monitor_sprite_vector_handler(_kernel_swi_regs *r,
+                                               void *pw, vectortrap_f trap,
+                                               void *trappw);
+
+/* VECTORTRAP_PASSON should *only* be used to pass through calls which you
+ * have no interest in whatsoever. It is available as an optimisation over
+ * calling the trap function as a return parameter. */
+#define VECTORTRAP_PASSON ((_kernel_oserror *)1)
 
 #ifdef __cplusplus
 }

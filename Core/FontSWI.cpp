@@ -754,7 +754,7 @@ MyError InterceptFont::paint(FontHandle font,
                         break;
 
                     default:
-                        err = m_ws.messages.lookupSingle(ErrorBlock_PrintCantThisFontPaint);
+                        err = m_ws.messages.lookupError(ErrorBlock_PrintCantThisFontPaint);
                         break;
                     }
 

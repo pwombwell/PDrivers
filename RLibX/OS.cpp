@@ -30,12 +30,26 @@ BigUnit::sqrt() const
     return (uint32_t)res;
 }
 
-MyError xreadVarValSize(char const* var, int context, VarType varType,
-                           int& used, int& contextOut, VarType& varTypeOut)
+void xreadVarValSize(char const* var, int context, VarType varType,
+                     int& used, int& contextOut, VarType& varTypeOut)
 {
-    return _swix(OS_ReadVarVal, _INR(0,4) | _OUTR(2,4),
-                 var, 0, -1, context, varType,
-                 &used, &contextOut, &varTypeOut);
+    // Note: this can not be implemented with _swix() as it returns an error
+    // if the buffer size is negative... which is how you get the size.
+
+    _kernel_swi_regs r;
+    r.r[0] = (int)var;
+    r.r[1] = 0;
+    r.r[2] = -1;
+    r.r[3] = context;
+    r.r[4] = varType;
+
+    (void)_kernel_swi(OS_ReadVarVal, &r, &r);
+
+    used = -r.r[2]; // negate result.
+    contextOut = r.r[3];
+    varTypeOut = VarType(r.r[4]);
+
+    // Return no error.
 }
 
 MyError xreadVarVal(char const* var, char* value, int size, int context,

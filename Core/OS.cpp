@@ -55,23 +55,6 @@ MyError OS_CallPaletteV(uint32_t logical, uint32_t type,
 }
 
 
-MyError XOS_ReadVarVal(const char *name, char *buffer,
-                               int32_t *len, uint32_t flags) {
-    uint32_t r2 = (len != nullptr) ? (uint32_t)(*len) : 0u;
-    MyError err = _swix(OS_ReadVarVal,
-                                 _INR(0,4) | _OUT(2),
-                                 uint32_t(name),
-                                 uint32_t(buffer),
-                                 r2,
-                                 0u,
-                                 flags,
-                                 &r2);
-    if (!err && len != nullptr) {
-        *len = (int32_t)r2;
-    }
-    return err;
-}
-
 MyError XOS_SetVarVal(const char *name, const char *value,
                               int32_t len, uint32_t type) {
     return _swix(OS_SetVarVal,

@@ -32,7 +32,7 @@ public:
     MyError(const MyError& rhs) : m_ptr(rhs.m_ptr) { }
     /* explicit */ MyError(nullptr_t) : m_ptr(nullptr) { }
     template<size_t N> MyError(const OS::ErrorBlock<N>& block)
-        : m_ptr(&(const OS::ErrorBlock<1>&)block)
+        : m_ptr(&block.errnum)
     { }
 
     static MyError OOM();
@@ -40,9 +40,10 @@ public:
     /*explicit*/ operator bool() const { return m_ptr != nullptr; }
 
     uint32_t errnum() const { return m_ptr ? m_ptr->errnum : 0; }
-    const char* message() const { return m_ptr ? m_ptr->errmess : nullptr; }
+    OS::ErrorNumber number() const { return *m_ptr; }
+    const char* message() const { return m_ptr ? m_ptr->message() : nullptr; }
     const char* tag() const { return message(); }
-    const OS::ErrorBlock<1>* raw() const { return m_ptr; }
+    const OS::ErrorNumber* raw() const { return m_ptr; }
 
     bool operator==(const MyError& rhs) const { return m_ptr == rhs.m_ptr; }
     bool operator==(nullptr_t) const { return m_ptr == nullptr; }
@@ -54,7 +55,7 @@ public:
     // block is 256 bytes.
 #ifdef RO_KERNEL_INCLUDED
     /*explicit*/ MyError(const _kernel_oserror* error)
-        : m_ptr((OS::ErrorBlock<1>*)error)
+        : m_ptr((const OS::ErrorNumber*)(const void*)error)
     { }
     // Explicit cast to `_kernel_oserror*` for safety. A _kernel_oserror is:
     //  - incorrectly 256 bytes but often points to an object smaller
@@ -71,13 +72,15 @@ public:
     OSLIB_ERROR* toOSLib() const;
 
 private:
-    const OS::ErrorBlock<1>* m_ptr;
+    const OS::ErrorNumber* m_ptr;
 };
 
 #ifdef RO_OSLIB_INCLUDED
 // Can be optimised to a no-op if these are in the header file, but does
 // require OSLib:os.h to be included first.
-MyError::MyError(const OSLIB_ERROR* error) : m_ptr(&error->errnum) { }
+MyError::MyError(const OSLIB_ERROR* error)
+    : m_ptr((const OS::ErrorNumber*)(const void*)error)
+{ }
 OSLIB_ERROR* MyError::toOSLib() const { return (OSLIB_ERROR*)m_ptr; }
 #endif
 

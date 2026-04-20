@@ -560,7 +560,7 @@ static MyError computePrintArea(const CoreJobWS& coreJobWS,
         int32_t xScale = 0;
         int32_t yScale = 0;
         if (!rectTransformState(*rect, rotationId, xScale, yScale))
-            return ws.messages.lookupSingle(ErrorBlock_PrintBadTransform);
+            return ws.messages.lookupError(ErrorBlock_PrintBadTransform);
 
         if ((rotationId & 1u) != 0u)
             jobWS.output().setRotationId(3);
@@ -645,7 +645,7 @@ static MyError configurePrintAreaMetrics(CoreJobWS& coreJobWS,
     OS::Millipoint widthMp = printArea.width();
 
     if (heightMp <= OS::Millipoint(0) || widthMp <= OS::Millipoint(0))
-        return ws.messages.lookupSingle(ErrorBlock_PrintRectanglesMiss);
+        return ws.messages.lookupError(ErrorBlock_PrintRectanglesMiss);
 
     jobWS.output().setTotalHeight(scaledMpToPixels(heightMp, coreJobWS.info.pixelResY()));
     jobWS.output().setTopMargin(scaledMpToPixels(topBlankMp, coreJobWS.info.pixelResY()));
@@ -709,7 +709,9 @@ static void applyConfiguredMaxMemoryLimit(uint32_t minimumBytes, uint32_t& maxim
     int32_t used = sizeof(buffer) - 1;
     uint32_t maxMemKBytes = 0;
 
-    if (XOS_ReadVarVal(kPDriverDPMaxMemName, buffer, &used, 0) != nullptr)
+    int32_t context;
+    OS::VarType type(OS::VarType_String);
+    if (OS::xreadVarVal(kPDriverDPMaxMemName, buffer, used, 0, type, used, context, type) != nullptr)
         return;
     if (used <= 0 || used >= (int32_t)sizeof(buffer) - 1)
         return;
@@ -826,7 +828,7 @@ static MyError claimPrivateSpriteArea(uint32_t maximumBytes,
     if (largestFree > maximumBytes)
         largestFree = maximumBytes;
     if (largestFree <= spriteControlBytes(jobWS) + ws.jpeg_maxmemory)
-        return ws.messages.lookupSingle(ErrorBlock_PrintNoFreeMemory);
+        return ws.messages.lookupError(ErrorBlock_PrintNoFreeMemory);
 
     uint32_t pixelBytes = largestFree - spriteControlBytes(jobWS) - ws.jpeg_maxmemory;
     stripGroupsOut = pixelBytes / bytesPerDumpGroup(jobWS);
@@ -847,7 +849,7 @@ static MyError claimPrivateSpriteArea(uint32_t maximumBytes,
         --stripGroupsOut;
     }
 
-    return ws.messages.lookupSingle(ErrorBlock_PrintNoFreeMemory);
+    return ws.messages.lookupError(ErrorBlock_PrintNoFreeMemory);
 }
 
 static MyError createConfiguredBuffers(uint32_t stripGroups,
@@ -938,7 +940,7 @@ static MyError pageboxMemorySetup(int32_t copies,
 
     if (saveAreaBytes <= 0) {
         (void)releaseBufferState(jobWS, ws);
-        return ws.messages.lookupSingle(ErrorBlock_PrintNoFreeMemory);
+        return ws.messages.lookupError(ErrorBlock_PrintNoFreeMemory);
     }
 
     void* saveBlock = nullptr;

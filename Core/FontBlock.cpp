@@ -86,7 +86,7 @@ MyError FontBlockList::addFont(CoreWS& ws, const FontBlockAddRequest& request)
         if (!!(request.addFlags & FontBlockAddFlag_OverwriteExisting))
             return remove(existing);
 
-        return ws.messages.lookupSingle(ErrorBlock_PrintNoDuplicates);
+        return ws.messages.lookupError(ErrorBlock_PrintNoDuplicates);
     }
 
     FontBlock* newBlock = nullptr;

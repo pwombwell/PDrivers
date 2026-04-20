@@ -9,6 +9,8 @@
 #include "RLib/OS/Error.h"
 #include "RLib/MessageTrans.h"
 
+#include <stdio.h>
+
 MAKE_INTERNAT_ERROR_BLOCK(Escape, "Escape");
 MAKE_INTERNAT_ERROR_BLOCK(HeapFail_Alloc, "HeapFailAlloc");
 
@@ -67,33 +69,39 @@ MyError MsgCode::open()
 {
     MyError err;
 
-    if (!m_shared) {
-        // Ask other PDrivers to give us m_shared, if they have one.
-        uint32_t serviced;
-        if ((err = _swix(OS_ServiceCall, _IN(1)|_OUT(1)|_OUT(3),
-                         Service_PDriverGetMessages, &serviced, &m_shared)) != nullptr)
-            return err;
-
-        if (serviced != Service_Serviced || !m_shared) {
-            // Must use OS_Module to claim as other modules may free it.
-            void* block = nullptr;
-            if ((err = rma_claim(sizeof(SharedMessages), block)) != nullptr)
-                return err;
-
-            SharedMessages* shared = (SharedMessages*)block;
-            shared->refCount = 0;
-
-            if ((err = MessageTrans::xopenFile(*shared,
-                    "Resources:$.Resources.PDrivers.Messages")) != nullptr)
-            {
-                rma_free(shared);
-                return err;
-            }
-
-            m_shared = shared;
-        }
+    if (m_shared) {
+        m_shared->refCount++;
+        return nullptr;
     }
 
+    // Ask other PDrivers to give us m_shared, if they have one.
+    uint32_t serviced;
+    if ((err = _swix(OS_ServiceCall, _IN(1)|_OUT(1)|_OUT(3),
+                        Service_PDriverGetMessages, &serviced, &m_shared)) != nullptr)
+        return err;
+
+    if (serviced == Service_Serviced && m_shared) {
+        m_shared->refCount++;
+        return nullptr;
+    }
+
+    // Must use OS_Module to claim as other modules may free it.
+    // malloc() doesn't always map directly to OS_Module Claim.
+    void* block = nullptr;
+    if ((err = rma_claim(sizeof(SharedMessages), block)) != nullptr)
+        return err;
+
+    SharedMessages* shared = (SharedMessages*)block;
+    shared->refCount = 0;
+
+    if ((err = MessageTrans::xopenFile(*shared,
+            "Resources:$.Resources.PDrivers.Messages")) != nullptr)
+    {
+        rma_free(shared);
+        return err;
+    }
+
+    m_shared = shared;
     m_shared->refCount++;
 
     return nullptr;
@@ -113,13 +121,25 @@ void MsgCode::close()
     m_shared = nullptr;
 }
 
-MyError MsgCode::lookupError(const OS::ErrorView& token,
+MyError MsgCode::lookupError(OS::ErrorView token,
                              const char* param0, const char* param1,
                              const char* param2, const char* param3)
 {
     MyError err = open();
     if (err)
         return err;
+
+    sprintf(buffer.errmess, "Hello!");
+
+    static _kernel_oserror e;
+const uint32_t* raw = (const uint32_t*)token.data();
+sprintf(e.errmess,
+        "tokobj=%p data=%p *data=%08x msg='%.8s'",
+        &token,
+        raw,
+        raw ? *raw : 0,
+        raw ? (const char*)(raw + 1) : "<null>");
+return &e;
 
     // `translated` could be a pointer to our workspaces's error buffer,
     // or the passed in 'error' if the lookup failed. Or, potentially,
@@ -129,15 +149,20 @@ MyError MsgCode::lookupError(const OS::ErrorView& token,
                                                     buffer,
                                                     param0, param1,
                                                     param2, param3);
+const _kernel_oserror* out = translated.toKernelOSError();
+
+sprintf(e.errmess,
+        "tok=%p out=%p tok_num=%d tok_msg='%s' out_num=%d out_msg='%s'",
+        token.data(),
+        out,
+        token.errnum(),
+        (token.message()) ? token.message() : "<null>",
+        out ? out->errnum : -1,
+        (out && out->errmess[0]) ? out->errmess : "<null>");
 
     close();
 
-    return translated;
-}
-
-MyError MsgCode::lookupSingle(const OS::ErrorView& token)
-{
-    return lookupError(token, nullptr, nullptr, nullptr, nullptr);
+    return &e; //translated;
 }
 
 MyError MsgCode::lookupToken(const char* token,
@@ -166,6 +191,6 @@ void MsgCode::serviceMessages(_kernel_swi_regs* r)
 {
     r->r[3] = (int32_t)m_shared;
 
-    if (m_shared == nullptr)
+    if (m_shared != nullptr)
         r->r[1] = Service_Serviced;
 }

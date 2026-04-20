@@ -87,5 +87,5 @@ MyError EscapeState::disableAndCheck()
     if (!escPending)
         return nullptr;
 
-    return m_msgCode.lookupSingle(ErrorBlock_Escape);
+    return m_msgCode.lookupError(ErrorBlock_Escape);
 }

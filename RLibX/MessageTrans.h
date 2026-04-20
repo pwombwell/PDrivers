@@ -84,7 +84,7 @@ MyError xcloseFile(const Block& block);
 //
 // Calls SWI MessageTrans_ErrorLookup (0x41506)
 
-MyError xerrorLookup(const OS::ErrorView& error, const Block& block, OS::MaxErrorBlock& buffer,
+MyError xerrorLookup(OS::ErrorView error, const Block& block, OS::MaxErrorBlock& buffer,
                      const char* param0 = nullptr, const char* param1 = nullptr,
                      const char* param2 = nullptr, const char* param3 = nullptr);
 

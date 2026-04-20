@@ -34,18 +34,18 @@ static MyError miscop_addpdumper(CoreWS& ws,
     StripTypeMask strip_mask = StripTypeMask(args->r[6]);
 
     if (required_version > Module_Version) {
-        return ws.messages.lookupSingle(ErrorBlock_PDumperTooOld);
+        return ws.messages.lookupError(ErrorBlock_PDumperTooOld);
     }
 
     MyError err = miscop_removepdumper(ws, args);
-    if (err && err.errnum() != ErrorBlock_PDumperUndeclared.errnum) {
+    if (err && err.errnum() != ErrorBlock_PDumperUndeclared.errnum.errnum) {
         return err;
     }
 
     PDumper* iter = dp_ws->pdumper_list.head();
     while (iter) {
         if (iter->number == pdumper_number) {
-            return ws.messages.lookupSingle(ErrorBlock_PDumperDuplicateModule);
+            return ws.messages.lookupError(ErrorBlock_PDumperDuplicateModule);
         }
         iter = iter->next();
     }
@@ -95,7 +95,7 @@ static MyError miscop_removepdumper(CoreWS& ws,
     while (job) {
         JobWS *dp_job = (JobWS *)job;
         if (dp_job->config().pdumperNumber() == pdumper_number) {
-            return ws.messages.lookupSingle(ErrorBlock_PDumperInUse);
+            return ws.messages.lookupError(ErrorBlock_PDumperInUse);
         }
         job = job->joblink;
     }
@@ -109,7 +109,7 @@ static MyError miscop_removepdumper(CoreWS& ws,
     }
 
     if (!iter)
-        return ws.messages.lookupSingle(ErrorBlock_PDumperUndeclared);
+        return ws.messages.lookupError(ErrorBlock_PDumperUndeclared);
 
     MyError err = dp_ws->pdumper_list.remove(iter);
     if (err) {
@@ -190,6 +190,6 @@ MyError miscop_decode(uint32_t reason,
         miscop_getpdumperstriptypemask(ws, args);
         return nullptr;
     default:
-        return ws.messages.lookupSingle(ErrorBlock_PrintBadMiscOp);
+        return ws.messages.lookupError(ErrorBlock_PrintBadMiscOp);
     }
 }

@@ -10,7 +10,6 @@
 
 #include <stddef.h>
 
-
 MyError colour_setrealrgb(uint32_t bbGGRR00, CoreWS& ws)
 {
     CoreJobWS *core_job_ws = ws.currentJob();

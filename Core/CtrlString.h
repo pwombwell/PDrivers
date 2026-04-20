@@ -9,7 +9,7 @@
 class CtrlString
 {
 public:
-    CtrlString() : m_str(nullptr) {}
+    CtrlString() : m_str(nullptr), m_len(0) {}
     CtrlString(const char* str) : m_str(str) { m_len = calcLength(); }
     CtrlString(const char* str, size_t len) : m_str(str), m_len(len) {}
 

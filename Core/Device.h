@@ -60,18 +60,17 @@ MyError configure_makeerror(PDriverInfo::Features mask,
 /* Backend-specific PDriver_SetPrinter handling. */
 MyError configure_setprinter(CoreWS& ws);
 
-/* Raw parameters passed to PDriver_SetDriver (R1-R5). */
-typedef struct CoreSetDriverArgs {
+// Driver-specific parameters passed to PDriver_SetDriver (R1-R5).
+struct CoreSetDriverArgs {
     uint32_t r1;
     uint32_t r2;
     uint32_t r3;
     uint32_t r4;
     uint32_t r5;
-} CoreSetDriverArgs;
+};
 
 /* Backend-specific PDriver_SetDriver handling. */
-MyError configure_setdriver(const CoreSetDriverArgs *args,
-                                    CoreWS& ws);
+MyError configure_setdriver(const CoreSetDriverArgs& args, CoreWS& ws);
 
 
 /* Job management routines. */
@@ -591,26 +590,11 @@ MyError screendump_dump(int32_t handle);
  * path points to optional Draw clipping path data (nullptr for none).
  * Destination points are bottom-left, bottom-right, top-left.
  */
-MyError picture_insert(int32_t handle,
-                       const uint8_t* path,
-                       int32_t bl_x, int32_t bl_y,
-                       int32_t br_x, int32_t br_y,
-                       int32_t tl_x, int32_t tl_y,
-                       CoreWS& ws);
-
-inline MyError picture_insert(const uint8_t* path,
-                              int32_t bl_x, int32_t bl_y,
-                              int32_t br_x, int32_t br_y,
-                              int32_t tl_x, int32_t tl_y,
-                              CoreWS& ws)
-{
-    return picture_insert(0, path,
-                          bl_x, bl_y,
-                          br_x, br_y,
-                          tl_x, tl_y,
-                          ws);
-}
-
+MyError picture_insert(FileHandle handle,
+                       const Draw::Path* clipPath,
+                       const Point<OS::Unit>& bottomLeft,
+                       const Point<OS::Unit>& bottomRight,
+                       const Point<OS::Unit>& topLeft);
 
 /* Device-specific MiscOp handler. */
 

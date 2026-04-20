@@ -95,7 +95,7 @@ $(eval $(call DEFINE_MODULE,dp,CPPFLAGS_DP,CFLAGS_DP))
 $(eval $(call DEFINE_MODULE,capture,CPPFLAGS_CAPTURE,CFLAGS_CAPTURE))
 
 REPLAY_BIN ?= $(HOST_BUILD_DIR)/device-replay-capture
-REPLAY_SRCS ?= HostCompat/DeviceReplay.cpp HostCompat/ReplayShims.cpp PDriverCapture/Capture.cpp
+REPLAY_SRCS ?= HostCompat/DeviceReplay.cpp HostCompat/ReplayShims.cpp PDriverCapture/Capture.cpp Core/Job.cpp
 REPLAY_OBJS := $(addprefix $(REPLAY_OBJ_DIR)/,$(REPLAY_SRCS:.cpp=.o))
 REPLAY_DEPS := $(REPLAY_OBJS:.o=.d)
 REPLAY_CPPFLAGS ?= -I. -IHostCompat/include -IPDriverCapture -DPrinterNumber=0 -DVersionNumber=400

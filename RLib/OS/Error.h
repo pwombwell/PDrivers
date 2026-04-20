@@ -27,29 +27,61 @@ struct os_error;
 namespace riscos {
 namespace OS {
 
+struct ErrorNumber {
+    uint32_t errnum;
+
+    const char* message() const { return (const char*)((&errnum)+1); }
+};
+
+template<size_t N> struct ErrorBlock;
+
 // An unknown sized error block, with null-terminated error message (or tag)
 // appended immediately after the block.
-struct ErrorView {
-    uint32_t errnum;
-    char     errmess[1];
+class ErrorView {
+public:
+    ErrorView(const ErrorNumber& b) : m_ptr(&b) { }
+    ErrorView(const ErrorView& rhs) : m_ptr(rhs.m_ptr) { }
+    template<size_t N>
+    ErrorView(const ErrorBlock<N>& b)
+        : m_ptr((const ErrorNumber*)(const void*)&b)
+    {}
 
-    const char* message() const { return &errmess[0]; }
-    const char* tag() const { return &errmess[0]; }
+    #ifdef RO_KERNEL_INCLUDED
+    ErrorView(const _kernel_oserror* e)
+        : m_ptr((const ErrorNumber*)(e))
+    {
+    }
+#endif
+
+#ifdef RO_OSLIB_INCLUDED
+    ErrorView(const OSLIB_ERROR* e)
+        : m_errnum((const uint32_t*)(e))
+    {
+    }
+#endif
+
+    uint32_t errnum() const { return m_ptr->errnum; }
+    const char* message() const { return m_ptr->message(); }
+
+    const ErrorNumber* data() const { return m_ptr; }
+
+private:
+    const ErrorNumber* m_ptr;
 };
 
 // A RISC OS error block, usually created by the helpers below.
 // 
 // It can be passed to any method that takes a `const ErrorView&`.
-template<size_t N>
-struct ErrorBlock {
-    uint32_t errnum;
-    char     errmess[N];
+template<size_t N> struct ErrorBlock {
+    ErrorNumber errnum;
+    char        errmess[N];
 
     static_assert(N <= 252, "Error block string too long.");
 
     // implicit and explicit convertors.
-    operator const ErrorView&() const { return (const ErrorView&)*this; }
-    const ErrorView& view() const { return (const ErrorView&)*this; }
+//    operator const ErrorNumber&() const { return errnum; }
+//    const ErrorNumber& number() const { return errnum; }
+//    ErrorView view() const { return ErrorView(*this); }
 };
 
 // An ErrorBlock that's the maximum size RISC OS supports.
@@ -61,10 +93,13 @@ typedef ErrorBlock<252> MaxErrorBlock;
 // Creates ErrorBlock_##Name as the real storage object.
 #define MAKE_INTERNAT_ERROR_BLOCK(Name,Tag) \
     const OS::ErrorBlock<sizeof(Tag)> ErrorBlock_##Name = \
-        { ErrorNumber_##Name, Tag }
+        { { ErrorNumber_##Name }, Tag }
 
 #define DECLARE_INTERNAT_ERROR_BLOCK(Name,Tag) \
     extern const OS::ErrorBlock<sizeof(Tag)> ErrorBlock_##Name
+
+static_assert(offsetof(ErrorBlock<8>, errnum) == 0, "errnum not first");
+static_assert(offsetof(ErrorBlock<8>, errmess) == 4, "errmess not at +4");
 
 } } // namespace RLib::OS
 

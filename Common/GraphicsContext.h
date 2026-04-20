@@ -16,8 +16,7 @@ struct GraphicsContext {
 class GraphicsContextStack
 {
 public:
-    GraphicsContextStack()
-    {
+    GraphicsContextStack() {
         reset();
     }
 
@@ -40,39 +39,32 @@ public:
     GraphicsContext& current() { return *m_current; }
     const GraphicsContext& current() const { return *m_current; }
 
-    bool push()
-    {
+    bool push() {
 #if DevelopmentChecks
         if (m_current >= &m_contexts[ContextCount - 1])
             return false;
 #endif
-
         GraphicsContext* current = m_current;
         m_current++;
-        *m_current = *current;
+        *m_current = *current; // copy previous entry
         return true;
     }
 
-    bool pop()
-    {
+    bool pop() {
 #if DevelopmentChecks
         if (m_current <= &m_contexts[0])
             return false;
 #endif
-
         m_current--;
         return true;
     }
 
-    void invalidate(FontHandle font)
-    {
+    void invalidate(FontHandle font) {
 #if PSTextSpeedUps
         for (GraphicsContext* ctx = &m_contexts[0]; ctx <= m_current; ctx++) {
             if (ctx->m_font == font)
                 ctx->m_font = 0xffffffffu;
         }
-#else
-        (void)font;
 #endif
     }
 

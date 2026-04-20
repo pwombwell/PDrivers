@@ -241,6 +241,10 @@ VectorReturn InterceptSprite::monitor(OS::Regs regs, CoreWS& ws,
 {
     uint32_t reason = regs[0];
 
+    // FIXME: DEBUG
+    return VectorReturn::pass();
+
+
     // We are only interested in spriteops 60 and 61, regardless of bits 8, 9.
     if (reason != SpriteReason_SwitchOutputToSprite &&
         reason != SpriteReason_SwitchOutputToMask)
@@ -302,7 +306,7 @@ VectorReturn InterceptSprite::intercept(OS::Regs& regs, CoreWS& ws)
         if ((err = job.checkPersistentError()) != nullptr)
             return err;
 
-        if ((err = ws.messages.lookupSingle(ErrorBlock_PrintCantThisSpriteOp)) != nullptr)
+        if ((err = ws.messages.lookupError(ErrorBlock_PrintCantThisSpriteOp)) != nullptr)
             err = job.makePersistentError(err, ws);
 
         return err;

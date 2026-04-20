@@ -145,7 +145,7 @@ MyError font_declare(const char *name,
 
 #if BeingDeveloped
     int32_t len = -1;
-    MyError dev_err = OS::xreadVarVal(forcekerns_name, nullptr, &len, 0);
+    MyError dev_err = OS::xreadVarValSize(forcekerns_name, nullptr, &len, 0);
     if (!dev_err && len != 0) {
         flags |= 2u;
     }

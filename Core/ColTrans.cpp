@@ -520,7 +520,7 @@ VectorReturn InterceptColTrans::intercept(OS::Regs& regs, CoreWS& ws)
     // Error if the reason code is out of range. Otherwise process the call.
     if (regs[8] >= ARRAY_SIZE(s_table)) {
 #if VectorErrors
-        err = ws.messages.lookupSingle(&ErrorBlock_PrintCantUnkColV);
+        err = ws.messages.lookupError(&ErrorBlock_PrintCantUnkColV);
         err = job->makePersistentError(err);
         return VectorReturn(err);
 #else

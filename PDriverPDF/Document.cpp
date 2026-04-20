@@ -16,7 +16,7 @@ static inline CoreWS& wsFromPdf(PDriverWS& pdfWS)
 
 static MyError pdfHeapFail(PDriverWS& pdfWS)
 {
-    return pdfWS.messages.lookupSingle(ErrorBlock_HeapFail_Alloc);
+    return pdfWS.messages.lookupError(ErrorBlock_HeapFail_Alloc);
 }
 
 namespace PDF {

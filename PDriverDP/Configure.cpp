@@ -155,7 +155,7 @@ MyError configure_makeerror(PDriverInfo::Features mask,
 
 MyError configure_setprinter(CoreWS& ws)
 {
-    return ws.messages.lookupSingle(ErrorBlock_PrintBadSetPrinter);
+    return ws.messages.lookupError(ErrorBlock_PrintBadSetPrinter);
 }
 
 MyError configure_setdriver(const CoreSetDriverArgs *args, CoreWS& ws)
@@ -277,7 +277,7 @@ MyError configure_setdriver(const CoreSetDriverArgs *args, CoreWS& ws)
             dp_ws->pending_pdumper_command[i] = (uint8_t)ch;
         }
         if (i >= sizeof(dp_ws->pending_pdumper_command)) {
-            return ws.messages.lookupSingle(ErrorBlock_PrintOverflow);
+            return ws.messages.lookupError(ErrorBlock_PrintOverflow);
         }
     } else {
         dp_ws->pending_pdumper_command[0] = 0;

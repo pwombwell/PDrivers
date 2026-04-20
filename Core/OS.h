@@ -47,8 +47,6 @@ MyError OS_CallPaletteV(uint32_t logical, uint32_t type,
                                  bool &complete);
 
 /* SWI wrapper declarations. Implementations can map to kernel_swi or a library. */
-MyError XOS_ReadVarVal(const char *name, char *buffer,
-                               int32_t *len, uint32_t flags);
 //MyError XOS_SetVarVal(const char *name, const char *value,
 //                              int32_t len, uint32_t type);
 MyError XOS_Args(uint32_t reason, int32_t handle, uint32_t value);

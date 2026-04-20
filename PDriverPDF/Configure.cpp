@@ -125,7 +125,7 @@ void configure_finalise(CoreWS& ws)
 
 MyError configure_setprinter(CoreWS& ws)
 {
-    return ws.messages.lookupSingle(ErrorBlock_PrintBadSetPrinter);
+    return ws.messages.lookupError(ErrorBlock_PrintBadSetPrinter);
 }
 
 MyError configure_setdriver(const CoreSetDriverArgs *args,

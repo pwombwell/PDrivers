@@ -82,12 +82,15 @@ public:
                         const char* param2 = nullptr,
                         const char* param3 = nullptr)
     {
-        return lookupError((const OS::ErrorView&)error,
+        return lookupError(OS::ErrorView(error),
                            param0, param1, param2, param3);
     }
 
-    // Lookup a token without substitution.
-    MyError lookupSingle(const OS::ErrorView& token);
+    MyError lookupError(OS::ErrorView error,
+                        const char* param0 = nullptr,
+                        const char* param1 = nullptr,
+                        const char* param2 = nullptr,
+                        const char* param3 = nullptr);
 
     // Lookup a token string.
     MyError lookupToken(const char* token,
@@ -137,11 +140,6 @@ public:
         MsgCode& m_msgs;
         bool     m_open;
     };
-
-private:
-    MyError lookupError(const OS::ErrorView& error,
-                        const char* param0, const char* param1,
-                        const char* param2, const char* param3);
 
 private:
 #if 0

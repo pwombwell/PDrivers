@@ -29,7 +29,6 @@ CoreJobWS::CoreJobWS(FileHandle file, bool illustration, CoreWS& ws)
     jobspriteparams.setToScreen();
 
     memset(textbuffer, 0, sizeof(textbuffer));
-    memset(dottedpattern, 0, sizeof(dottedpattern));
     memset(fontpalette, 0xff, sizeof(fontpalette));
 }
 
@@ -52,4 +51,16 @@ bool CoreJobWS::addNewUserRect(uint32_t id,
     rectlist.addTail(rect);
 
     return true;
+}
+
+// `defaultdotpattern`
+void CoreJobWS::setDefaultDotPattern()
+{
+    memset(dottedpattern, 0xAA, sizeof(dottedpattern));
+    dottedlength = sizeof(dottedpattern);
+}
+
+void CoreJobWS::setDotPattern(const uint8_t* pattern)
+{
+    memcpy(dottedpattern, pattern, sizeof(dottedpattern));
 }

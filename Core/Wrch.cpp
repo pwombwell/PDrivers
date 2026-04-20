@@ -30,7 +30,7 @@ typedef MyError (*PlotFn)(const Point<OS::Unit>& p0, // new point
 
 typedef struct PlotDispatch {
     PlotFn fn;
-    const OS::ErrorView *err;
+    const OS::ErrorNumber* err;
 } PlotDispatch;
 
 VectorReturn InterceptWrch::finish(VectorReturn ret)
@@ -125,12 +125,12 @@ VectorReturn InterceptWrch::passDownString(const uint8_t *str, uint32_t length)
 
 MyError InterceptWrch::noPrinterControl()
 {
-    return m_ws.messages.lookupSingle(ErrorBlock_PrintCantPrinterVDU);
+    return m_ws.messages.lookupError(ErrorBlock_PrintCantPrinterVDU);
 }
 
 MyError InterceptWrch::noVDU4Chars()
 {
-    return m_ws.messages.lookupSingle(ErrorBlock_PrintCantVDU4);
+    return m_ws.messages.lookupError(ErrorBlock_PrintCantVDU4);
 }
 
 static void wrch_enable(CoreJobWS *core_job_ws)
@@ -197,12 +197,12 @@ static void wrch_setgcol(CoreJobWS *job, uint8_t colour, uint8_t action)
 
 MyError InterceptWrch::noModeChanges()
 {
-    return m_ws.messages.lookupSingle(ErrorBlock_PrintCantModeChange);
+    return m_ws.messages.lookupError(ErrorBlock_PrintCantModeChange);
 }
 
 MyError InterceptWrch::cannotHandleVDU23()
 {
-    return m_ws.messages.lookupSingle(ErrorBlock_PrintCantThisVDU23);
+    return m_ws.messages.lookupError(ErrorBlock_PrintCantThisVDU23);
 }
 
 MyError InterceptWrch::deleteChar()
@@ -251,14 +251,6 @@ VectorReturn InterceptWrch::passControlSeq(uint8_t initial)
     }
 
     return ret;
-}
-
-MyError InterceptWrch::setDotPattern()
-{
-    const uint8_t *queue_end = wrch_queue_end(m_job);
-    memcpy(m_job.dottedpattern, queue_end - 8,
-           sizeof(m_job.dottedpattern));
-    return nullptr;
 }
 
 MyError InterceptWrch::setCursorControl()
@@ -356,7 +348,7 @@ VectorReturn InterceptWrch::vdu23_17()
 
 VectorReturn InterceptWrch::vdu23()
 {
-    uint8_t *queue_end = wrch_queue_end(m_job);
+    uint8_t* queue_end = wrch_queue_end(m_job);
     uint8_t reason = queue_end[-9];
 
     if (reason >= 32u) {
@@ -380,7 +372,8 @@ VectorReturn InterceptWrch::vdu23()
     case 15:
         return passControlSeq(23);
     case 6:
-        return setDotPattern();
+        m_job.setDotPattern(queue_end - 8);
+        return VectorReturn::pass();
     case 7:
     case 8:
     case 18:
@@ -409,7 +402,7 @@ VectorReturn InterceptWrch::vdu23()
     case 25:
     case 26:
     case 27:
-        return m_ws.messages.lookupSingle(ErrorBlock_PrintCantFontSpriteVDU);
+        return m_ws.messages.lookupError(ErrorBlock_PrintCantFontSpriteVDU);
 #endif
     default:
         return cannotHandleVDU23();
@@ -476,7 +469,7 @@ static MyError wrch_plot_spritecall_dispatch(const Point<OS::Unit>& p2,
     uint32_t r2 = core_job_ws->currentsprite[2];
 
     if (r0 == 0u) {
-        return ws.messages.lookupSingle(ErrorBlock_PrintNoCurrentSprite);
+        return ws.messages.lookupError(ErrorBlock_PrintNoCurrentSprite);
     }
 
     if (action == 2u) {
@@ -501,12 +494,12 @@ static MyError wrch_plot_spritecall_dispatch(const Point<OS::Unit>& p2,
 #endif
 
 static MyError wrch_plot_dispatch_error(CoreWS& ws,
-                                        const OS::ErrorView& err_block)
+                                        const OS::ErrorNumber& err_block)
 {
-    return ws.messages.lookupSingle(err_block);
+    return ws.messages.lookupError(OS::ErrorView(err_block));
 }
 
-#define ERRVIEW_PTR(e) ((const OS::ErrorView *)&(e))
+#define ERRVIEW_PTR(e) ((const OS::ErrorNumber*)(const void*)&(e))
 
 static const PlotDispatch wrch_plot_dispatch[] = {
     { plot_linebothends, nullptr },        /* 0 */
@@ -575,7 +568,7 @@ MyError InterceptWrch::plot()
 
     uint32_t group = (uint32_t)plot_type >> 3;
     if (group >= ARRAY_SIZE(wrch_plot_dispatch))
-        return wrch_plot_dispatch_error(m_ws, ErrorBlock_PrintCantUndefPlot);
+        return wrch_plot_dispatch_error(m_ws, ErrorBlock_PrintCantUndefPlot.errnum);
 
     PlotDispatch dispatch = wrch_plot_dispatch[group];
     if (dispatch.err != nullptr)
@@ -770,7 +763,7 @@ MyError wrch_selectsprite(CoreWS& ws,
     /* TODO: still to be implemented. */
     return nullptr;
 #else
-    return ws.messages.lookupSingle(ErrorBlock_PrintCantFontSpriteVDU);
+    return ws.messages.lookupError(ErrorBlock_PrintCantFontSpriteVDU);
 #endif
 }
 

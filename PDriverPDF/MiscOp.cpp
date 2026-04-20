@@ -19,5 +19,5 @@ MyError miscop_decode(uint32_t reason,
 {
     (void)reason;
     (void)args;
-    return ws.messages.lookupSingle(ErrorBlock_PrintBadMiscOp);
+    return ws.messages.lookupError(ErrorBlock_PrintBadMiscOp);
 }

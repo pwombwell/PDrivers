@@ -206,14 +206,14 @@ MyError managejob_init(const char *title,
     int32_t halftone = Divide((int32_t)coreJobWS.info.pixelResX(),
                               (int32_t)coreJobWS.info.htoneResX());
     if (halftone >= 256) {
-        return ws.messages.lookupSingle(ErrorBlock_PrintBadHalftone);
+        return ws.messages.lookupError(ErrorBlock_PrintBadHalftone);
     }
     jobWS.output().setHalftoneX((uint8_t)halftone);
 
     halftone = Divide((int32_t)coreJobWS.info.pixelResY(),
                       (int32_t)coreJobWS.info.htoneResY());
     if (halftone >= 256) {
-        return ws.messages.lookupSingle(ErrorBlock_PrintBadHalftone);
+        return ws.messages.lookupError(ErrorBlock_PrintBadHalftone);
     }
     jobWS.output().setHalftoneY((uint8_t)halftone);
 

@@ -81,7 +81,7 @@ InterceptJPEG::plotTransformed(const uint8_t* jpeg, uint32_t len,
 MyError
 InterceptJPEG::unsupported()
 {
-    MyError err = m_ws.messages.lookupSingle(ErrorBlock_PrintJPEGNoSupp);
+    MyError err = m_ws.messages.lookupError(ErrorBlock_PrintJPEGNoSupp);
 
     return m_job.makePersistentError(err, m_ws);
 }

@@ -18,7 +18,7 @@
 
 extern const char epilogue_filename[];
 
-static bool varExists(const char *name) {
+static bool varExists(const char* name) {
     int32_t len, context;
     OS::VarType type = OS::VarType_String;
     MyError err = OS::xreadVarValSize(name, 0, type, len, context, type);
@@ -91,7 +91,7 @@ static MyError managejob_outputfontcomment(FontSupplied supplied,
         }
 
         uint32_t entry_flags = enumRecord->word;
-        const char* name = (const char *)(uintptr_t)enumRecord->riscosName;
+        const char* name = enumRecord->riscosName;
 
         if (supplied == 0) {
             if (entry_flags != PDriverMiscOp_PS_DF) {

@@ -7,6 +7,11 @@
 
 struct JobWS : public CoreJobWS
 {
+    JobWS(FileHandle file, bool illustration, CoreWS& ws)
+        : CoreJobWS(file, illustration, ws)
+        , m_currentRect(nullptr)
+    {}
+
     UserRectangle* m_currentRect;
 };
 

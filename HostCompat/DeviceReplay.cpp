@@ -1,14 +1,15 @@
 #include "Core/PDriver.h"
 
-#include "Common/DeviceTyped.h"
-
 #include "Core/Device.h"
 #include "Core/Job.h"
-#include "Core/Sprite.h"
 #include "Core/Workspace.h"
+
+#include "RLib/Constants/Sprite.h"
+#include "RLibX/ColourTrans.h"
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include <fstream>
 #include <sstream>
@@ -26,6 +27,8 @@ struct ReplayState
 // TODO(capture-replay): this dispatcher currently replays scalar arguments
 // only. For faithful backend replay, integrate an asset catalog (sprites,
 // JPEGs, etc) and route SWI-like queries via host shims.
+
+static const FileHandle kReplayFile = 1;
 
 static void usage(const char* argv0)
 {
@@ -87,9 +90,26 @@ static bool applyError(const char* op, uint32_t lineNumber, MyError err)
             "Replay error at line %u in %s: %d %s\n",
             lineNumber,
             op,
-            err->errnum,
-            err->errmess);
+            err.errnum(),
+            err.message());
     return true;
+}
+
+static MyError allocateReplayJob(ReplayState& replay)
+{
+    CoreJobWS* job = managejob_allocate(kReplayFile, false, replay.m_ws);
+    if (job == nullptr)
+        return MyError::OOM();
+
+    replay.m_ws.jobMgr().temporarilySetJob(job);
+    return nullptr;
+}
+
+static Draw::Unit drawUnitArg(const std::vector<std::string>& tokens,
+                              size_t index,
+                              int32_t fallback)
+{
+    return Draw::Unit::fromRaw(argSigned(tokens, index, fallback));
 }
 
 static MyError ensureConfigured(ReplayState& replay)
@@ -113,14 +133,11 @@ static MyError ensureJob(ReplayState& replay)
     if (replay.m_ws.currentJob() != nullptr)
         return nullptr;
 
-    CoreJobWS* job = nullptr;
-    err = managejob_allocate(replay.m_ws, job);
+    err = allocateReplayJob(replay);
     if (err != nullptr)
         return err;
 
-    replay.m_ws.currentJob() = job;
-    replay.m_ws.printjoblist = job;
-    return managejob_init(nullptr, *job, replay.m_ws);
+    return managejob_init(nullptr, *replay.m_ws.currentJob(), replay.m_ws);
 }
 
 static std::vector<std::string> splitTokens(const std::string& line)
@@ -154,17 +171,21 @@ static bool dispatch(const std::vector<std::string>& tokens,
             replay.m_configured = false;
         }
     } else if (op == "configure_vetinfo") {
-        int regs[7] = {0, 0, 0, 0, 0, 0, 0};
-        for (size_t i = 1; i < tokens.size() && i <= 7; i++)
-            regs[i - 1] = argSigned(tokens, i, regs[i - 1]);
-
-        err = configure_vetinfo(regs);
+        size_t htoneIndex = (tokens.size() >= 8) ? 5 : 4;
+        SetPDriverInfo info(argUnsigned(tokens, 1, 0),
+                            argUnsigned(tokens, 2, 0),
+                            (PDriverInfo::Features)argUnsigned(tokens, 3, 0),
+                            nullptr,
+                            argUnsigned(tokens, htoneIndex, 0),
+                            argUnsigned(tokens, htoneIndex + 1, 0),
+                            argUnsigned(tokens, htoneIndex + 2, 0));
+        err = configure_vetinfo(info);
     } else if (op == "configure_makeerror") {
         err = ensureConfigured(replay);
         if (err == nullptr) {
-            uint32_t mask = argUnsigned(tokens, 1, 0);
-            uint32_t value = argUnsigned(tokens, 2, 0);
-            uint32_t features = argUnsigned(tokens, 3, 0);
+            PDriverInfo::Features mask = (PDriverInfo::Features)argUnsigned(tokens, 1, 0);
+            PDriverInfo::Features value = (PDriverInfo::Features)argUnsigned(tokens, 2, 0);
+            PDriverInfo::Features features = (PDriverInfo::Features)argUnsigned(tokens, 3, 0);
             err = configure_makeerror(mask, value, features, replay.m_ws);
         }
     } else if (op == "configure_setprinter") {
@@ -184,14 +205,8 @@ static bool dispatch(const std::vector<std::string>& tokens,
         }
     } else if (op == "managejob_allocate") {
         err = ensureConfigured(replay);
-        if (err == nullptr) {
-            CoreJobWS* job = nullptr;
-            err = managejob_allocate(replay.m_ws, job);
-            if (err == nullptr) {
-                replay.m_ws.currentJob() = job;
-                replay.m_ws.printjoblist = job;
-            }
-        }
+        if (err == nullptr && replay.m_ws.currentJob() == nullptr)
+            err = allocateReplayJob(replay);
     } else if (op == "managejob_init") {
         err = ensureJob(replay);
     } else if (op == "managejob_finalise") {
@@ -205,7 +220,7 @@ static bool dispatch(const std::vector<std::string>& tokens,
     } else if (op == "managejob_resume") {
         err = ensureJob(replay);
         if (err == nullptr)
-            managejob_resume(replay.m_ws.currentJob(), replay.m_ws);
+            err = managejob_resume(replay.m_ws.currentJob(), replay.m_ws);
     } else if (op == "managejob_abort") {
         err = ensureJob(replay);
         if (err == nullptr)
@@ -220,15 +235,10 @@ static bool dispatch(const std::vector<std::string>& tokens,
     } else if (op == "pagebox_nextbox") {
         err = ensureJob(replay);
         if (err == nullptr) {
-            int32_t copiesIn = argSigned(tokens, 1, 1);
-            int32_t copiesOut = 0;
+            uint32_t copies = argUnsigned(tokens, 1, 1);
             uint32_t rectId = 0;
-            int32_t left = 0;
-            int32_t bottom = 0;
-            int32_t right = 0;
-            int32_t top = 0;
-            err = pagebox_nextbox(copiesIn, &copiesOut, &rectId,
-                                  &left, &bottom, &right, &top, replay.m_ws);
+            Rect<OS::Unit> box;
+            err = pagebox_nextbox(copies, rectId, box, replay.m_ws);
         }
     } else if (op == "pagebox_setmaxbox") {
         err = ensureJob(replay);
@@ -245,7 +255,8 @@ static bool dispatch(const std::vector<std::string>& tokens,
             int32_t bottom = argSigned(tokens, 2, 0);
             int32_t right = argSigned(tokens, 3, 0);
             int32_t top = argSigned(tokens, 4, 0);
-            err = pagebox_setnewbox(left, bottom, right, top, replay.m_ws);
+            Rect<OS::Unit> box(left, bottom, right, top);
+            err = pagebox_setnewbox(box, replay.m_ws);
         }
     } else if (op == "colour_setrealrgb") {
         err = ensureJob(replay);
@@ -318,12 +329,12 @@ static bool dispatch(const std::vector<std::string>& tokens,
     } else if (op == "draw_boundaryonly") {
         err = ensureJob(replay);
         if (err == nullptr)
-            err = draw_boundaryonly(Draw::Path(), nullptr, argSigned(tokens, 1, 0), replay.m_ws);
+            err = draw_boundaryonly(Draw::Path(), nullptr, drawUnitArg(tokens, 1, 0), replay.m_ws);
     } else if (op == "draw_interiornobdry" || op == "draw_interior" || op == "draw_interiorwithbdry") {
         err = ensureJob(replay);
         if (err == nullptr) {
             uint32_t flags = argUnsigned(tokens, 1, 0);
-            int32_t flatness = argSigned(tokens, 2, 0);
+            Draw::Unit flatness = drawUnitArg(tokens, 2, 0);
             if (op == "draw_interiornobdry")
                 err = draw_interiornobdry(Draw::Path(), flags, nullptr, flatness, replay.m_ws);
             else if (op == "draw_interior")
@@ -335,8 +346,8 @@ static bool dispatch(const std::vector<std::string>& tokens,
                op == "draw_strokewithbdry") {
         err = ensureJob(replay);
         if (err == nullptr) {
-            int32_t flatness = argSigned(tokens, 1, 0);
-            int32_t thickness = argSigned(tokens, 2, 0);
+            Draw::Unit flatness = drawUnitArg(tokens, 1, 0);
+            Draw::Unit thickness = drawUnitArg(tokens, 2, 0);
             if (op == "draw_strokenobdry")
                 err = draw_strokenobdry(Draw::Path(), nullptr, flatness, thickness, nullptr, nullptr, replay.m_ws);
             else if (op == "draw_stroke")
@@ -347,22 +358,21 @@ static bool dispatch(const std::vector<std::string>& tokens,
     } else if (op == "draw_thinstroke") {
         err = ensureJob(replay);
         if (err == nullptr)
-            err = draw_thinstroke(Draw::Path(), nullptr, argSigned(tokens, 1, 0), nullptr, replay.m_ws);
+            err = draw_thinstroke(Draw::Path(), nullptr, drawUnitArg(tokens, 1, 0), nullptr, replay.m_ws);
     } else if (op == "sprite_put" || op == "sprite_mask") {
         err = ensureJob(replay);
         if (err == nullptr) {
             uint32_t reason = argUnsigned(tokens, 1, 0);
             int32_t x = argSigned(tokens, 2, 0);
             int32_t y = argSigned(tokens, 3, 0);
-            uint32_t gcol = argUnsigned(tokens, 4, 0);
-            int32_t handle = argSigned(tokens, 5, 0);
+            OS::GCOLAction gcol = (OS::GCOLAction)argUnsigned(tokens, 4, 0);
             // TODO(capture-replay): replace synthetic selector with one backed
             // by captured sprite assets and shimmed OS_SpriteOp queries.
             Sprite::Selector sprite(SpriteReason_SelectSprite, nullptr, nullptr);
             if (op == "sprite_put")
-                err = sprite_put(reason, sprite, Point<OS::Unit>(x, y), gcol, nullptr, nullptr, handle, replay.m_ws);
+                err = sprite_put(reason, sprite, Point<OS::Unit>(x, y), gcol, nullptr, nullptr, replay.m_ws);
             else
-                err = sprite_mask(reason, sprite, Point<OS::Unit>(x, y), gcol, nullptr, nullptr, handle, replay.m_ws);
+                err = sprite_mask(reason, sprite, Point<OS::Unit>(x, y), nullptr, replay.m_ws);
         }
     } else if (op == "sprite_plotmasktransformed" || op == "sprite_plotspritetransformed") {
         err = ensureJob(replay);
@@ -373,10 +383,11 @@ static bool dispatch(const std::vector<std::string>& tokens,
             // TODO(capture-replay): reconstruct captured source rectangles and
             // matrices/coords instead of passing nullptr placeholders.
             Sprite::Selector sprite(SpriteReason_SelectSprite, nullptr, nullptr);
+            Draw::Matrix matrix = Draw::Matrix::identity();
             if (op == "sprite_plotmasktransformed")
-                err = sprite_plotmasktransformed(reason, sprite, flags, nullptr, gcol, nullptr, nullptr, replay.m_ws);
+                err = sprite_plotmasktransformed(reason, sprite, flags, nullptr, gcol, matrix, replay.m_ws);
             else
-                err = sprite_plotspritetransformed(reason, sprite, flags, nullptr, gcol, nullptr, nullptr, replay.m_ws);
+                err = sprite_plotspritetransformed(reason, sprite, flags, nullptr, gcol, matrix, nullptr, replay.m_ws);
         }
     } else if (op == "vdu5_char") {
         err = ensureJob(replay);
@@ -415,10 +426,6 @@ static bool dispatch(const std::vector<std::string>& tokens,
         err = ensureJob(replay);
         if (err == nullptr)
             err = font_savecolours(replay.m_ws);
-    } else if (op == "font_restorecolours") {
-        err = ensureJob(replay);
-        if (err == nullptr)
-            err = font_restorecolours(replay.m_ws);
     } else if (op == "font_stringstart") {
         err = ensureJob(replay);
         if (err == nullptr) {
@@ -472,8 +479,10 @@ static bool dispatch(const std::vector<std::string>& tokens,
             err = font_coloffset(argSigned(tokens, 1, 0), replay.m_ws);
     } else if (op == "jpeg_ctrans_handle") {
         err = ensureConfigured(replay);
-        if (err == nullptr)
-            err = jpeg_ctrans_handle();
+        if (err == nullptr) {
+            ColourTrans::Block table;
+            err = jpeg_ctrans_handle(table, replay.m_ws);
+        }
     } else if (op == "jpeg_plotscaled") {
         err = ensureJob(replay);
         if (err == nullptr) {
@@ -481,11 +490,11 @@ static bool dispatch(const std::vector<std::string>& tokens,
             // TODO(capture-replay): load captured JPEG payload by asset ID.
             std::vector<uint8_t> jpeg(length, 0);
             err = jpeg_plotscaled(length ? &jpeg[0] : nullptr,
-                                  argSigned(tokens, 1, 0),
-                                  argSigned(tokens, 2, 0),
-                                  nullptr,
                                   length,
                                   argUnsigned(tokens, 4, 0),
+                                  OS::Unit(argSigned(tokens, 1, 0)),
+                                  OS::Unit(argSigned(tokens, 2, 0)),
+                                  nullptr,
                                   replay.m_ws);
         }
     } else if (op == "jpeg_plottransformed") {
@@ -494,10 +503,10 @@ static bool dispatch(const std::vector<std::string>& tokens,
             uint32_t length = argUnsigned(tokens, 2, 0);
             // TODO(capture-replay): load captured JPEG payload by asset ID.
             std::vector<uint8_t> jpeg(length, 0);
+            Draw::Matrix matrix = Draw::Matrix::identity();
             err = jpeg_plottransformed(length ? &jpeg[0] : nullptr,
-                                       argUnsigned(tokens, 1, 0),
-                                       nullptr,
                                        length,
+                                       matrix,
                                        replay.m_ws);
         }
     } else if (op == "screendump_dump") {
@@ -516,11 +525,11 @@ static bool dispatch(const std::vector<std::string>& tokens,
     } else if (op == "miscop_decode") {
         err = ensureJob(replay);
         if (err == nullptr) {
-            int args[7] = {0, 0, 0, 0, 0, 0, 0};
+            _kernel_swi_regs args = {{0}};
             for (size_t i = 2; i < tokens.size() && i <= 8; i++)
-                args[i - 2] = argSigned(tokens, i, args[i - 2]);
+                args.r[i - 1] = argSigned(tokens, i, args.r[i - 1]);
 
-            err = miscop_decode(argUnsigned(tokens, 1, 0), replay.m_ws, &args[0]);
+            err = miscop_decode(argUnsigned(tokens, 1, 0), &args, replay.m_ws);
         }
     } else {
         replay.m_skipped++;
@@ -550,7 +559,6 @@ int main(int argc, char** argv)
     }
 
     PDriverWS wsStorage;
-    memset(&wsStorage, 0, sizeof(wsStorage));
 
     ReplayState replay = {
         (CoreWS&)wsStorage,
@@ -578,8 +586,8 @@ int main(int argc, char** argv)
 
     if (replay.m_ws.currentJob() != nullptr) {
         (void)managejob_finalise(replay.m_ws.currentJob(), replay.m_ws);
-        (void)rma_free(replay.m_ws.currentJob());
-        replay.m_ws.currentJob() = nullptr;
+        managejob_destroy(replay.m_ws.currentJob());
+        replay.m_ws.jobMgr().temporarilySetJob(nullptr);
     }
 
     if (replay.m_configured)

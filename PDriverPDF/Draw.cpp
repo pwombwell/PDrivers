@@ -223,7 +223,7 @@ static MyError draw_outputpathforfill(Output& output, Draw::Path path,
         Draw::DrawOp op = path.readOp();
 
         if (op > Draw::DrawOp_Line) {
-            return psWS.messages.lookupSingle(ErrorBlock_BadPathElement);
+            return psWS.messages.lookupError(ErrorBlock_BadPathElement);
         }
 
         switch (op) {
@@ -256,7 +256,7 @@ static MyError draw_outputpathforfill(Output& output, Draw::Path path,
             break;
         case Draw::DrawOp_Bezier:
             if (open < Draw::DrawOp_Move)
-                return psWS.messages.lookupSingle(ErrorBlock_BadPathSequence);
+                return psWS.messages.lookupError(ErrorBlock_BadPathSequence);
 
             if (open > Draw::DrawOp_Move) {
                 path.skipBezier();
@@ -278,7 +278,7 @@ static MyError draw_outputpathforfill(Output& output, Draw::Path path,
         case Draw::DrawOp_Gap:
         case Draw::DrawOp_Line:
             if (open < Draw::DrawOp_Move)
-                return psWS.messages.lookupSingle(ErrorBlock_BadPathSequence);
+                return psWS.messages.lookupError(ErrorBlock_BadPathSequence);
 
             point = path.readPoint();
             if (open == Draw::DrawOp_Move && (err = draw_lineto(output, point)) != nullptr)
@@ -287,7 +287,7 @@ static MyError draw_outputpathforfill(Output& output, Draw::Path path,
             break;
 
         default:
-            return psWS.messages.lookupSingle(ErrorBlock_BadPathElement);
+            return psWS.messages.lookupError(ErrorBlock_BadPathElement);
         }
     }
 }
@@ -304,7 +304,7 @@ static MyError draw_outputbysubpaths(Output& output, Draw::Path path,
         Draw::DrawOp op = path.readOp();
 
         if (op > Draw::DrawOp_Line) {
-            return psWS.messages.lookupSingle(ErrorBlock_BadPathElement);
+            return psWS.messages.lookupError(ErrorBlock_BadPathElement);
         }
 
         switch (op) {
@@ -337,7 +337,7 @@ static MyError draw_outputbysubpaths(Output& output, Draw::Path path,
             break;
         case Draw::DrawOp_Bezier:
             if (open < Draw::DrawOp_Move)
-                return psWS.messages.lookupSingle(ErrorBlock_BadPathSequence);
+                return psWS.messages.lookupError(ErrorBlock_BadPathSequence);
 
             if (open > Draw::DrawOp_Move) {
                 path.skipBezier();
@@ -359,7 +359,7 @@ static MyError draw_outputbysubpaths(Output& output, Draw::Path path,
         case Draw::DrawOp_Gap:
         case Draw::DrawOp_Line:
             if (open < Draw::DrawOp_Move)
-                return psWS.messages.lookupSingle(ErrorBlock_BadPathSequence);
+                return psWS.messages.lookupError(ErrorBlock_BadPathSequence);
 
             point = path.readPoint();
             if (open == Draw::DrawOp_Move && (err = draw_lineto(output, point)) != nullptr)
@@ -367,7 +367,7 @@ static MyError draw_outputbysubpaths(Output& output, Draw::Path path,
 
             break;
         default:
-            return psWS.messages.lookupSingle(ErrorBlock_BadPathElement);
+            return psWS.messages.lookupError(ErrorBlock_BadPathElement);
         }
     }
 }
@@ -396,7 +396,7 @@ static MyError draw_outputpathforstroke(Output& output,
             Draw::DrawOp op = componentEnd.readOp();
 
             if (op > Draw::DrawOp_Line)
-                return psWS.messages.lookupSingle(ErrorBlock_BadPathElement);
+                return psWS.messages.lookupError(ErrorBlock_BadPathElement);
 
             switch (op) {
             case Draw::DrawOp_End:
@@ -424,38 +424,38 @@ static MyError draw_outputpathforstroke(Output& output,
 
             case Draw::DrawOp_CloseWithGap:
                 if (componentStart.isNull())
-                    return psWS.messages.lookupSingle(ErrorBlock_BadPathSequence);
+                    return psWS.messages.lookupError(ErrorBlock_BadPathSequence);
                 gap = element;
                 closeComponent = false;
                 goto componentFound;
 
             case Draw::DrawOp_CloseWithLine:
                 if (componentStart.isNull())
-                    return psWS.messages.lookupSingle(ErrorBlock_BadPathSequence);
+                    return psWS.messages.lookupError(ErrorBlock_BadPathSequence);
                 closeComponent = true;
                 goto componentFound;
 
             case Draw::DrawOp_Bezier:
                 if (componentStart.isNull())
-                    return psWS.messages.lookupSingle(ErrorBlock_BadPathSequence);
+                    return psWS.messages.lookupError(ErrorBlock_BadPathSequence);
                 componentEnd.skipBezier();
                 break;
 
             case Draw::DrawOp_Gap:
                 if (componentStart.isNull())
-                    return psWS.messages.lookupSingle(ErrorBlock_BadPathSequence);
+                    return psWS.messages.lookupError(ErrorBlock_BadPathSequence);
                 gap = element;
                 componentEnd.skipPoint();
                 break;
 
             case Draw::DrawOp_Line:
                 if (componentStart.isNull())
-                    return psWS.messages.lookupSingle(ErrorBlock_BadPathSequence);
+                    return psWS.messages.lookupError(ErrorBlock_BadPathSequence);
                 componentEnd.skipPoint();
                 break;
 
             default:
-                return psWS.messages.lookupSingle(ErrorBlock_BadPathElement);
+                return psWS.messages.lookupError(ErrorBlock_BadPathElement);
             }
         }
 
@@ -466,7 +466,7 @@ componentFound: {
                 Draw::DrawOp op = p.readOp();
 
                 if (op > Draw::DrawOp_Line)
-                    return psWS.messages.lookupSingle(ErrorBlock_BadPathElement);
+                    return psWS.messages.lookupError(ErrorBlock_BadPathElement);
 
                 switch (op) {
                 case Draw::DrawOp_Continue:
@@ -519,7 +519,7 @@ componentFound: {
                     break;
 
                 default:
-                    return psWS.messages.lookupSingle(ErrorBlock_BadPathElement);
+                    return psWS.messages.lookupError(ErrorBlock_BadPathElement);
                 }
 
                 if (p == componentEnd) {

@@ -1,3 +1,6 @@
+#include "kernel.h"
+#include <stdio.h>
+
 #include "PDriver.h"
 #include "JobManager.h"
 
@@ -103,9 +106,14 @@ MyError JobManager::selectJob(FileHandle newHandle,
                               bool illustration,
                               FileHandle& previous)
 {
-    MyError err = nullptr;
+    MyError err;
     CoreJobWS* oldJob = m_current;
     CoreJobWS* newJob = nullptr;
+
+    static _kernel_oserror e;
+    const char* newname;
+
+
 
     previous = oldJob != nullptr ? oldJob->jobhandle : 0;
 
@@ -126,6 +134,7 @@ MyError JobManager::selectJob(FileHandle newHandle,
         return adjustintercept(m_ws);
     }
 
+
     CoreJobWS** linkPtr = nullptr;
     CoreJobWS* existingJob = findJob(newHandle, &linkPtr);
     if (existingJob != nullptr) {
@@ -139,12 +148,27 @@ MyError JobManager::selectJob(FileHandle newHandle,
         err = MyError::OOM();
         goto selectJobPreviousJob;
     }
-
+    
     newJob->joblink = m_list;
     m_list = newJob;
     m_current = newJob;
 
+newname = newJob->info.printerName();
+sprintf(e.errmess, "job:%p name:%p m_current:%p", newJob, newname, m_current);
+return &e;
+
+    sprintf(e.errmess, "after setting name to:'%s' '%s'", newname ? newname : "<null>",
+        newJob->info.printerName());
+return &e;
+
+//return &e;
     (void)newJob->info.setName(m_ws.globalInfo.printerName());
+
+            e.errnum = 56;
+newname = m_ws.globalInfo.printerName();
+sprintf(e.errmess, "after setting name to:'%s' '%s'", newname ? newname : "<null>",
+        newJob->info.printerName());
+return &e;
 
     err = newJob->screenVars.readForCurrentMode();
     if (err == nullptr)
@@ -208,11 +232,6 @@ selectJobPreviousJob:
     return err;
 }
 
-void JobManager::clearrectangles(CoreJobWS& jobWS)
-{
-    jobWS.clearRectangles();
-}
-
 MyError JobManager::endJob(FileHandle fileHandle)
 {
     MyError err, escapeErr;
@@ -224,7 +243,7 @@ MyError JobManager::endJob(FileHandle fileHandle)
     if (job == nullptr) {
         (void)adjustintercept(m_ws);
 
-        return m_ws.messages.lookupSingle(ErrorBlock_PrintNoSuchJob);
+        return m_ws.messages.lookupError(ErrorBlock_PrintNoSuchJob);
     }
 
     CoreJobWS* savedJob = m_current;
@@ -233,10 +252,10 @@ MyError JobManager::endJob(FileHandle fileHandle)
         return err;
 
     if (job->illustrationjob && job->numberofpages != 1)
-        err = m_ws.messages.lookupSingle(ErrorBlock_PrintNotOnePage);
+        err = m_ws.messages.lookupError(ErrorBlock_PrintNotOnePage);
 
     if (!err && job->copiestodo != 0)
-        err = m_ws.messages.lookupSingle(ErrorBlock_PrintPrintingPage);
+        err = m_ws.messages.lookupError(ErrorBlock_PrintPrintingPage);
 
     escapeErr = m_ws.m_escapeState.enable();
     if (!err && escapeErr)
@@ -272,7 +291,7 @@ MyError JobManager::abortJob(FileHandle fileHandle)
 
     job = findJob(fileHandle, &link_ptr);
     if (job == nullptr)
-        return m_ws.messages.lookupSingle(ErrorBlock_PrintNoSuchJob);
+        return m_ws.messages.lookupError(ErrorBlock_PrintNoSuchJob);
 
     // Call PDriver via Device.h.
     MyError abortErr = managejob_abort(job, m_ws);

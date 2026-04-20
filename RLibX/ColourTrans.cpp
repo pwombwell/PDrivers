@@ -15,7 +15,7 @@ MyError generateTable(OS::Mode sourceMode,
                       TableFlags flags)
 {
     return _swix(ColourTrans_GenerateTable, _INR(0, 5),
-                 sourceMode, sourcePalette, destMode, destPalette, transTab,
+                 sourceMode.toNumber(), sourcePalette, destMode.toNumber(), destPalette, transTab,
                  flags);
 }
 
@@ -27,7 +27,7 @@ MyError generateTableGetSize(OS::Mode sourceMode,
                              uint32_t& size)
 {
     return _swix(ColourTrans_GenerateTable, _INR(0, 5) | _OUT(4),
-                 sourceMode, sourcePalette, destMode, destPalette, 0, flags,
+                 sourceMode.toNumber(), sourcePalette, destMode.toNumber(), destPalette, 0, flags,
                  &size);
 }
 

@@ -41,12 +41,6 @@ static bool outputToCurrentJob(const CoreWS& ws)
            ws.spriteparams.rawWord(2) == ws.currentJob()->jobspriteparams.rawWord(2);
 }
 
-static void setDefaultDotPattern(CoreJobWS& jobWS)
-{
-    memset(jobWS.dottedpattern, 0xAA, sizeof(jobWS.dottedpattern));
-    jobWS.dottedlength = 8;
-}
-
 static MyError claimVector(uint32_t vector,
                                     void (*entry)(void),
                                     const CoreWS& ws)
@@ -126,14 +120,17 @@ int byte_vector_handler(_kernel_swi_regs* regs, void* pw)
     if (ws.currentJob() == nullptr)
         return VECTOR_PASSON;
 
+    CoreJobWS& job(*ws.currentJob());
+
     if (reason == 0xA3u) {
         uint32_t length = regs->r[2] & 0xffu;
         if ((regs->r[1] & 0xffu) != 0xF2u || length > 64u)
             return VECTOR_PASSON;
 
-        ws.currentJob()->dottedlength = (uint8_t)length;
-        if (length == 0u)
-            setDefaultDotPattern(*ws.currentJob());
+        job.dottedlength = (uint8_t)length;
+        if (length == 0)
+            job.setDefaultDotPattern();
+
         return VECTOR_CLAIM;
     }
 
@@ -213,6 +210,9 @@ MyError InterceptManager::change(MyError errIn, Intercept wanted, bool recursed)
     Intercept changed = wanted ^ active;
     if (changed == Intercept_None)
         return nullptr;
+
+    // FIXME: No interception!
+    return nullptr;
 
     if (!!(changed & Intercept_Wrch)) {
         if (!!(wanted & Intercept_Wrch)) {

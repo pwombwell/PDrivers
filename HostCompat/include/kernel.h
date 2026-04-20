@@ -16,4 +16,8 @@ typedef struct {
     int32_t r[10];
 } _kernel_swi_regs;
 
+#define _kernel_NONX 0x80000000
+extern _kernel_oserror *_kernel_swi(int no, _kernel_swi_regs *in,
+                                   _kernel_swi_regs *out);
+
 #endif
