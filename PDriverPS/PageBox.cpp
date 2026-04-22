@@ -64,7 +64,7 @@ static MyError pagebox_insertfile_close(int32_t file_handle) {
 static void pagebox_mergepointintopagebbox(OS::Unit x,
                                            OS::Unit y,
                                            const UserRectangle& rect,
-                                           IntRect& out)
+                                           Rect<PS::Unit>& out)
 {
     int64_t ax, bx, cy, dy;
 
@@ -97,10 +97,10 @@ static void pagebox_mergepointintopagebbox(OS::Unit x,
     }
 
     if (out.x0 > qX)
-        out.x0 = (int32_t)qX;
+        out.x0 = PS::Unit((int32_t)qX);
 
     if (out.y0 > qY)
-        out.y0 = (int32_t)qY;
+        out.y0 = PS::Unit((int32_t)qY);
 
     if (remX != 0)
         qX += 1;
@@ -109,10 +109,10 @@ static void pagebox_mergepointintopagebbox(OS::Unit x,
         qY += 1;
 
     if (out.x1 < qX)
-        out.x1 = (int32_t)qX;
+        out.x1 = PS::Unit((int32_t)qX);
 
     if (out.y1 < qY)
-        out.y1 = (int32_t)qY;
+        out.y1 = PS::Unit((int32_t)qY);
 }
 
 static MyError pagebox_generateprologue_newstyle(CoreWS& ws)
@@ -212,7 +212,8 @@ MyError pagebox_setup(int32_t copies,
     UserRectangle *rect = coreJob.rectlist.head();
     document.setCurrentRect(rect);
 
-    IntRect bounds(0x7FFFFFFF, 0x7FFFFFFF, 0x80000000, 0x80000000);
+    Rect<PS::Unit> bounds(0x7FFFFFFF, 0x7FFFFFFF,
+                          (int32_t)0x80000000u, (int32_t)0x80000000u);
 
     while (rect != nullptr) {
         pagebox_mergepointintopagebbox(0, 0, *rect, bounds);
@@ -247,11 +248,11 @@ MyError pagebox_setup(int32_t copies,
 
     if ((err = output.write("%%PageBoundingBox: ")) != nullptr)
         return err;
-    if ((err = output_coordpair(bounds.x0, bounds.y0, output)) != nullptr)
+    if ((err = output.writeCoordPair(bounds.bottomLeft())) != nullptr)
         return err;
-    if ((err = output.write(bounds.x1)) != nullptr)
+    if ((err = output.writeCoordSpace(bounds.x1)) != nullptr)
         return err;
-    if ((err = output.write(bounds.y1)) != nullptr)
+    if ((err = output.writeCoord(bounds.y1)) != nullptr)
         return err;
     if ((err = output.write('\n')) != nullptr)
         return err;
@@ -335,11 +336,11 @@ MyError pagebox_nextbox(uint32_t& copies,
     coreJob.usersbottomleft.x = rect->rectbottomleft.x;
     coreJob.usersbottomleft.y = rect->rectbottomleft.y;
 
-    if ((err = output.write(rect->rectbottomleft.x.raw())) != nullptr)
+    if ((err = output.writeCoord(rect->rectbottomleft.x)) != nullptr)
         return err;
     if ((err = output.write("MP ")) != nullptr)
         return err;
-    if ((err = output.write(rect->rectbottomleft.y.raw())) != nullptr)
+    if ((err = output.writeCoord(rect->rectbottomleft.y)) != nullptr)
         return err;
     if ((err = output.write("MP T\n")) != nullptr)
         return err;

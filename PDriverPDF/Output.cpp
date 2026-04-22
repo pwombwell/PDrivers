@@ -20,6 +20,66 @@ MyError Output::filePosition(uint32_t& position)
     return OSArgs::xargs(OSArgs::Reason_ReadPtr, file(), 0, position);
 }
 
+MyError Output::writeCoord(int32_t value)
+{
+    return write(value);
+}
+
+MyError Output::writeCoord(OS::Unit value)
+{
+    return write(value.raw());
+}
+
+MyError Output::writeCoord(PDF::Point value)
+{
+    return writeReal(value.raw(), 1000);
+}
+
+MyError Output::writeCoordSpace(int32_t value)
+{
+    MyError err = writeCoord(value);
+    if (err)
+        return err;
+
+    return write(' ');
+}
+
+MyError Output::writeCoordSpace(OS::Unit value)
+{
+    MyError err = writeCoord(value);
+    if (err)
+        return err;
+
+    return write(' ');
+}
+
+MyError Output::writeCoordSpace(PDF::Point value)
+{
+    MyError err = writeCoord(value);
+    if (err)
+        return err;
+
+    return write(' ');
+}
+
+MyError Output::writeCoordPair(int32_t x, int32_t y)
+{
+    MyError err = writeCoordSpace(x);
+    if (err)
+        return err;
+
+    return writeCoordSpace(y);
+}
+
+MyError Output::writeCoordPair(Point<OS::Unit> value)
+{
+    MyError err = writeCoordSpace(value.x);
+    if (err)
+        return err;
+
+    return writeCoordSpace(value.y);
+}
+
 MyError Output::writeReal(int32_t numerator, int32_t denominator)
 {
     if (denominator == 0)
@@ -148,13 +208,13 @@ MyError Output::writeRGB(uint32_t bbggrr00)
 MyError Output::writeRect(const Rect<OS::Unit>& rect)
 {
     MyError err;
-    if ((err = writeSpace(rect.x0)) != nullptr)
+    if ((err = writeCoordSpace(rect.x0)) != nullptr)
         return err;
-    if ((err = writeSpace(rect.y0)) != nullptr)
+    if ((err = writeCoordSpace(rect.y0)) != nullptr)
         return err;
-    if ((err = writeSpace(rect.width())) != nullptr)
+    if ((err = writeCoordSpace(rect.width())) != nullptr)
         return err;
-    if ((err = writeSpace(rect.height())) != nullptr)
+    if ((err = writeCoordSpace(rect.height())) != nullptr)
         return err;
 
     return write("re\n");

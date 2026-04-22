@@ -66,18 +66,14 @@ MyError colour_setrealrgb(uint32_t bbGGRR00, CoreJobWS& coreJob)
 #endif
 }
 
-MyError colour_ensure(CoreWS& ws)
+MyError colour_ensure(JobWS& job)
 {
-    CoreJobWS *core_job_ws = ws.currentJob();
-    JobWS& jobWS = (JobWS&)*core_job_ws;
-    PDriverWS& psWS = (PDriverWS&)ws;
-
 #if PSCoordSpeedUps
-    uint32_t rgb = jobWS.realcolour;
-    GraphicsContext& ctx = jobWS.m_context.current();
-    Output output(jobWS);
+    uint32_t rgb = job.realcolour;
+    GraphicsContext& ctx = job.m_context.current();
+    Output output(job);
 
-    if (!(core_job_ws->info.features() & PDriverInfo::Colour_Colour)) {
+    if (!(job.info.features() & PDriverInfo::Colour_Colour)) {
         uint8_t grey = ColourUtils_rgbtogrey(rgb);
         if (ctx.m_colour == (uint32_t)grey) {
             return nullptr;

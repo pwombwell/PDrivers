@@ -53,15 +53,14 @@ static uint32_t font_getbgrgb(const JobWS& jobWS)
 }
 
 /* Subroutine to print a chunk of rubout box. */
-static MyError font_dorubout(CoreWS& ws,
-                             JobWS& job,
-                             Output& output,
+static MyError font_dorubout(Output& output,
                              uint32_t bbGGRR00,
                              OS::Millipoint left,
-                             OS::Millipoint right)
+                             OS::Millipoint right,
+                             JobWS& job)
 {
     MyError err;
-    const FontPaintState& fontPaint = ws.fontPaint();
+    const FontPaintState& fontPaint = CoreWS::instance().fontPaint();
 
     FontRect box(fontPaint.m_ruboutBox);
 
@@ -83,7 +82,7 @@ static MyError font_dorubout(CoreWS& ws,
     if ((err = colour_setrealrgb(bbGGRR00, job)) != nullptr)
         return err;
 #if PSCoordSpeedUps
-    if ((err = colour_ensure(ws)) != nullptr)
+    if ((err = colour_ensure(job)) != nullptr)
         return err;
 #endif
 
@@ -101,7 +100,7 @@ static void invalidate_fontstack(FontHandle font,
 #if PSTextSpeedUps
     jobWS.m_context.invalidate(font);
 #else
-    FontHandle *current = (FontHandle *)&psWS.globaltempws.fontPlotting.currentPSfont;
+    FontHandle* current = &psWS.globaltempws.fontPlotting.currentPSfont;
     if (*current == font) {
         *current = 0xFFFFFFFFu;
     }
@@ -335,7 +334,7 @@ MyError font_passstart(uint32_t pass, CoreJobWS& coreJob)
 
 #if !PSTextSpeedUps
     if (pass == 1) {
-        uint32_t *current = &psWS.globaltempws.fontPlotting.currentPSfont;
+        FontHandle* current = &psWS.globaltempws.fontPlotting.currentPSfont;
         *current = 0xFFFFFFFFu;
     }
 #endif
@@ -356,14 +355,12 @@ MyError font_passstart(uint32_t pass, CoreJobWS& coreJob)
 }
 
 /* The pass finalisation routine. */
-MyError font_passend(uint32_t pass,
-                             CoreJobWS& coreJob)
+MyError font_passend(uint32_t pass, CoreJobWS& coreJob)
 {
-    CoreWS& ws = CoreWS::instance();
-    JobWS& jobWS = (JobWS&)coreJob;
-    const FontPaintState& fontPaint = ws.fontPaint();
-    PDriverWS& psWS = (PDriverWS&)ws;
-    Output output(jobWS);
+    JobWS& job = (JobWS&)coreJob;
+    PDriverWS& psWS = PDriverWS::instance();
+    const FontPaintState& fontPaint = psWS.fontPaint();
+    Output output(job);
     if (pass != 2) {
         return nullptr;
     }
@@ -379,7 +376,7 @@ MyError font_passend(uint32_t pass,
     OS::Millipoint left = psWS.globaltempws.fontPlotting.pendingrubout_left;
     OS::Millipoint right = fontPaint.m_ruboutBox.x1;
 
-    return font_dorubout(ws, jobWS, output, rgb, left, right);
+    return font_dorubout(output, rgb, left, right, job);
 }
 
 /* Printer specific code to handle the painting of a string chunk. */
@@ -433,7 +430,7 @@ MyError font_paintchunk(const uint8_t *chunk,
         font_changed = true;
     }
 #else
-    uint32_t *current = &psWS.globaltempws.fontPlotting.currentPSfont;
+    FontHandle* current = &psWS.globaltempws.fontPlotting.currentPSfont;
     if (*current != font_handle) {
         *current = font_handle;
         font_changed = true;

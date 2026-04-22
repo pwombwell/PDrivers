@@ -27,6 +27,14 @@ struct Point {
         x -= rhs.dx; y -= rhs.dy; return *this;
     }
 
+    Point operator+(const Offset<T>& rhs) const {
+        return Point(x + rhs.x, y + rhs.y);
+    }
+
+    Offset<T> operator-(const Point<T>& rhs) const {
+        return Offset<T>(x - rhs.x, y - rhs.y);
+    }
+
     Point operator-() const { return Point(-x, -y); }
 
     bool operator==(const Point& rhs) const { return x == rhs.x && y == rhs.y; }

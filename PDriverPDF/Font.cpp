@@ -249,21 +249,20 @@ static MyError font_scanstring_prefix(uint32_t font_handle,
     return nullptr;
 }
 
-static MyError font_draw_underline(uint32_t flags,
+static MyError font_draw_underline(Output& output,
+                                   uint32_t flags,
                                    int32_t start_x,
                                    int32_t start_y,
                                    int32_t end_x,
                                    int32_t end_y,
                                    int32_t ulpos_signed,
                                    int32_t ulthick,
-                                   CoreWS& ws,
                                    JobWS& jobWS,
                                    PDriverWS& psWS)
 {
-    const FontPaintState& fontPaint = ws.fontPaint();
-    if (ulthick == 0) {
+    const FontPaintState& fontPaint = psWS.fontPaint();
+    if (ulthick == 0)
         return nullptr;
-    }
 
     int32_t sx = start_x;
     int32_t sy = start_y;
@@ -292,7 +291,6 @@ static MyError font_draw_underline(uint32_t flags,
         return nullptr;
     }
 
-    Output output(jobWS);
     MyError err = output_save(output, jobWS);
     if (err) {
         return err;
@@ -344,76 +342,56 @@ static uint32_t font_getbgrgb(const JobWS& job)
 }
 
 /* Subroutine to print a chunk of rubout box. */
-static MyError font_dorubout(uint32_t bbGGRR00,
-                                    int32_t left,
-                                    int32_t right,
-                                CoreWS& ws)
+static MyError font_dorubout(Output& output,
+                             uint32_t bbGGRR00,
+                             OS::Millipoint left,
+                             OS::Millipoint right,
+                             JobWS& job)
 {
-    const FontPaintState& fontPaint = ws.fontPaint();
-    int32_t box_left = fontPaint.m_ruboutBox.x0.raw();
-    int32_t box_bottom = fontPaint.m_ruboutBox.y0.raw();
-    int32_t box_right = fontPaint.m_ruboutBox.x1.raw();
-    int32_t box_top = fontPaint.m_ruboutBox.y1.raw();
+    MyError err;
+    const FontPaintState& fontPaint = CoreWS::instance().fontPaint();
 
-    if (left < box_left) {
-        left = box_left;
-    }
-    if (right < box_left) {
-        right = box_left;
-    }
-    if (left > box_right) {
-        left = box_right;
-    }
-    if (right > box_right) {
-        right = box_right;
-    }
+    FontRect box(fontPaint.m_ruboutBox);
 
-    if (right <= left || box_top <= box_bottom) {
+    if (left < box.x0)
+        left = box.x0;
+
+    if (right < box.x0)
+        right = box.x0;
+
+    if (left > box.x1)
+        left = box.x1;
+
+    if (right > box.x1)
+        right = box.x1;
+
+    if (right <= left || box.y1 <= box.y0)
         return nullptr;
-    }
 
-    MyError err = colour_setrealrgb(bbGGRR00, *ws.currentJob());
-    if (err) {
+    if ((err = colour_setrealrgb(bbGGRR00, job)) != nullptr)
         return err;
-    }
 #if PSCoordSpeedUps
-    err = colour_ensure(ws);
-    if (err) {
+    if ((err = colour_ensure(job)) != nullptr)
         return err;
-    }
 #endif
 
-    JobWS& jobWS = (JobWS&)*ws.currentJob();
-    PDriverWS& psWS = *(PDriverWS *)&ws;
-
-    Output output(jobWS);
-
-    err = ensure_OScoords(output, jobWS);
-    if (err) {
+    if ((err = ensure_OScoords(output, job)) != nullptr)
         return err;
-    }
 
-    int32_t width = right - left;
-    int32_t height = box_top - box_bottom;
+    OS::Millipoint width = right - left;
+    OS::Millipoint height = box.y1 - box.y0;
     if (width <= 0 || height <= 0)
         return nullptr;
 
-    err = output.writeSpace(left);
-    if (err) {
+    if ((err = output.writeSpace(left)) != nullptr)
         return err;
-    }
-    err = output.writeSpace(box_bottom);
-    if (err) {
+    if ((err = output.writeSpace(box.y0)) != nullptr)
         return err;
-    }
-    err = output.writeSpace(width);
-    if (err) {
+    if ((err = output.writeSpace(width)) != nullptr)
         return err;
-    }
-    err = output.writeSpace(height);
-    if (err) {
+    if ((err = output.writeSpace(height)) != nullptr)
         return err;
-    }
+
     return output.write("re\nf\n");
 }
 
@@ -424,7 +402,7 @@ static void invalidate_fontstack(FontHandle font,
 #if PSTextSpeedUps
     jobWS.m_context.invalidate(font);
 #else
-    FontHandle* current = (FontHandle*)&psWS.globaltempws.fontPlotting.currentPSfont;
+    FontHandle* current = &psWS.globaltempws.fontPlotting.currentPSfont;
     if (*current == font) {
         *current = 0xffffffffu;
     }
@@ -715,7 +693,7 @@ MyError font_passstart(uint32_t pass,
 
 #if !PSTextSpeedUps
     if (pass == 1) {
-        uint32_t *current = &psWS.globaltempws.fontPlotting.currentPSfont;
+        FontHandle* current = &psWS.globaltempws.fontPlotting.currentPSfont;
         *current = 0xFFFFFFFFu;
     }
 #endif
@@ -729,9 +707,8 @@ MyError font_passstart(uint32_t pass,
     }
 
     uint32_t rgb = font_getbgrgb(jobWS);
-    uint32_t *pending = &psWS.globaltempws.fontPlotting.pendingrubout_rgb;
-    pending[0] = rgb;
-    pending[1] = (uint32_t)fontPaint.m_ruboutBox.x0.raw();
+    psWS.globaltempws.fontPlotting.pendingrubout_rgb = rgb;
+    psWS.globaltempws.fontPlotting.pendingrubout_left = fontPaint.m_ruboutBox.x0;
     return nullptr;
 #else
     PDriverWS& psWS = *(PDriverWS *)&ws;
@@ -745,7 +722,7 @@ MyError font_passstart(uint32_t pass,
 
 #if !PSTextSpeedUps
     if (pass == 1) {
-        uint32_t *current = &psWS.globaltempws.fontPlotting.currentPSfont;
+        FontHandle* current = &psWS.globaltempws.fontPlotting.currentPSfont;
         *current = 0xFFFFFFFFu;
     }
 #endif
@@ -759,33 +736,30 @@ MyError font_passstart(uint32_t pass,
     }
 
     uint32_t rgb = font_getbgrgb(&coreJob, jobWS);
-    uint32_t *pending = &psWS.globaltempws.fontPlotting.pendingrubout_rgb;
-    pending[0] = rgb;
-    pending[1] = (uint32_t)fontPaint.m_ruboutBox.x0.raw();
+    psWS.globaltempws.fontPlotting.pendingrubout_rgb = rgb;
+    psWS.globaltempws.fontPlotting.pendingrubout_left = fontPaint.m_ruboutBox.x0;
     return nullptr;
 #endif
 }
 
 /* The pass finalisation routine. */
-MyError font_passend(uint32_t pass,
-                             CoreJobWS& coreJob)
+MyError font_passend(uint32_t pass, CoreJobWS& coreJob)
 {
-    CoreWS& ws = CoreWS::instance();
-    const FontPaintState& fontPaint = ws.fontPaint();
+    JobWS& job = (JobWS&)coreJob;
+    PDriverWS& psWS = PDriverWS::instance();
+    const FontPaintState& fontPaint = psWS.fontPaint();
+    Output output(job);
+
 #if PDF_FONT_STUB
     if (pass != 2) {
         return nullptr;
     }
 
-    (void)coreJob;
-    PDriverWS& psWS = *(PDriverWS *)&ws;
+    uint32_t rgb = psWS.globaltempws.fontPlotting.pendingrubout_rgb;
+    OS::Millipoint left = psWS.globaltempws.fontPlotting.pendingrubout_left;
+    OS::Millipoint right = fontPaint.m_ruboutBox.x1;
 
-    uint32_t *pending = &psWS.globaltempws.fontPlotting.pendingrubout_rgb;
-    uint32_t rgb = pending[0];
-    int32_t left = (int32_t)pending[1];
-    int32_t right = fontPaint.m_ruboutBox.x1.raw();
-
-    return font_dorubout(rgb, left, right, ws);
+    return font_dorubout(output, rgb, left, right, job);
 #else
     JobWS& jobWS = (JobWS&)coreJob;
     PDriverWS& psWS = *(PDriverWS *)&ws;
@@ -800,12 +774,11 @@ MyError font_passend(uint32_t pass,
     }
 #endif
 
-    uint32_t *pending = &psWS.globaltempws.fontPlotting.pendingrubout_rgb;
-    uint32_t rgb = pending[0];
-    int32_t left = (int32_t)pending[1];
-    int32_t right = fontPaint.m_ruboutBox.x1.raw();
+    uint32_t rgb = psWS.globaltempws.fontPlotting.pendingrubout_rgb;
+    OS::Millipoint left = psWS.globaltempws.fontPlotting.pendingrubout_left;
+    OS::Millipoint right = fontPaint.m_ruboutBox.x1;
 
-    return font_dorubout(rgb, left, right, ws);
+    return font_dorubout(output, rgb, left, right, job);
 #endif
 }
 
@@ -816,12 +789,10 @@ MyError font_paintchunk(const uint8_t *chunk,
                                 uint32_t pass,
                                 CoreJobWS& coreJob)
 {
-    CoreWS& ws = CoreWS::instance();
-    const FontPaintState& fontPaint = ws.fontPaint();
-    int32_t x = position.x.raw();
-    int32_t y = position.y.raw();
-    JobWS& jobWS = (JobWS&)coreJob;
-    PDriverWS& psWS = *(PDriverWS *)&ws;
+    JobWS& job = (JobWS&)coreJob;
+    PDriverWS& psWS = PDriverWS::instance();
+    const FontPaintState& fontPaint = psWS.fontPaint();
+
 #if PDF_FONT_STUB
     MyError err = nullptr;
 
@@ -829,20 +800,22 @@ MyError font_paintchunk(const uint8_t *chunk,
         return nullptr;
     }
 
+    Output output(job);
+
     if (pass == 2) {
-        uint32_t new_rgb = font_getbgrgb(jobWS);
-        uint32_t *pending = &psWS.globaltempws.fontPlotting.pendingrubout_rgb;
-        uint32_t pending_rgb = pending[0];
-        int32_t pending_left = (int32_t)pending[1];
+        uint32_t new_rgb = font_getbgrgb(job);
+        uint32_t pending_rgb = psWS.globaltempws.fontPlotting.pendingrubout_rgb;
+        int32_t pending_left = psWS.globaltempws.fontPlotting.pendingrubout_left.raw();
 
         if (new_rgb != pending_rgb) {
-            err = font_dorubout(pending_rgb, pending_left, x, ws);
+            err = font_dorubout(output, pending_rgb, pending_left, position.x, job);
             if (err) {
                 return err;
             }
-            pending[0] = new_rgb;
-            pending[1] = (uint32_t)x;
+            psWS.globaltempws.fontPlotting.pendingrubout_rgb = new_rgb;
+            psWS.globaltempws.fontPlotting.pendingrubout_left = position.x;
         }
+
         return nullptr;
     }
 
@@ -854,11 +827,10 @@ MyError font_paintchunk(const uint8_t *chunk,
                          (char *)psWS.expansionbuffer,
                          0x4C4C5546u,
                          &size_x, &size_y);
-    if (err) {
+    if (err)
         return err;
-    }
 
-    PrinterFontResolution resolution = font_resolve_printer_name(font_handle, jobWS, psWS);
+    PrinterFontResolution resolution = font_resolve_printer_name(font_handle, job, psWS);
     const char *pdf_font_name = resolution.name();
 
     char name_buf[80];
@@ -873,39 +845,31 @@ MyError font_paintchunk(const uint8_t *chunk,
     PDF::FontEncoding fontEncoding = symbolic ? PDF::FontEncoding_BuiltIn
                                               : PDF::FontEncoding_WinAnsi;
     PDF::FontRecord* fontRecord = nullptr;
-    err = jobWS.m_pdfDocument.registerFont(mapped_name, fontEncoding, psWS, fontRecord);
+    err = job.m_pdfDocument.registerFont(mapped_name, fontEncoding, psWS, fontRecord);
     if (err) {
         return err;
     }
 
-    uint32_t rgb = font_getfgrgb(jobWS);
-    err = colour_setrealrgb(rgb, jobWS);
-    if (err) {
+    uint32_t rgb = font_getfgrgb(job);
+    if ((err = colour_setrealrgb(rgb, job)) != nullptr)
         return err;
-    }
 #if PSCoordSpeedUps
-    err = colour_ensure(ws);
-    if (err) {
+    if ((err = colour_ensure(job)) != nullptr)
         return err;
-    }
 #endif
 
-    Output output(jobWS);
-
-    err = ensure_OScoords(output, jobWS);
-    if (err) {
+    if ((err = ensure_OScoords(output, job)) != nullptr)
         return err;
-    }
 
-    int32_t start_x = x;
-    int32_t start_y = y;
+    int32_t start_x = position.x.raw();
+    int32_t start_y = position.y.raw();
     int32_t end_x = fontPaint.m_paintEndPosition.x.raw();
     int32_t end_y = fontPaint.m_paintEndPosition.y.raw();
     if ((flags & FontPaintFlag_Reversed) != 0u) {
         start_x = fontPaint.m_paintEndPosition.x.raw();
         start_y = fontPaint.m_paintEndPosition.y.raw();
-        end_x = x;
-        end_y = y;
+        end_x = position.x.raw();
+        end_y = position.y.raw();
     }
 
     int32_t spaceaddX = fontPaint.m_adjustments.m_spaceAddX.raw();
@@ -1035,11 +999,11 @@ MyError font_paintchunk(const uint8_t *chunk,
     }
 
     if (ulthick != 0) {
-        err = font_draw_underline(flags,
+        err = font_draw_underline(output, flags,
                                   start_x, start_y,
                                   end_x, end_y,
                                   ulpos_signed, ulthick,
-                                ws, jobWS, psWS);
+                                  job, psWS);
         if (err) {
             goto font_stub_cleanup;
         }
@@ -1087,7 +1051,7 @@ font_stub_cleanup:
         font_changed = 1;
     }
 #else
-    uint32_t *current = &psWS.globaltempws.fontPlotting.currentPSfont;
+    FontHandle* current = &psWS.globaltempws.fontPlotting.currentPSfont;
     if (*current != font_handle) {
         *current = font_handle;
         font_changed = 1;

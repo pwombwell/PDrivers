@@ -280,19 +280,15 @@ MyError managejob_finalise(CoreJobWS& coreJob)
         return err;
 
     /* Give the resulting bounding box (or null if nothing printed). */
-    int32_t left;
-    int32_t bottom;
-    int32_t right;
-    int32_t top;
-    document.boundingBoxOrEmpty(left, bottom, right, top);
+    Rect<PS::Unit> bounds(document.boundingBoxOrEmpty());
 
     if ((err = output.write("%%BoundingBox: ")) != nullptr)
         return err;
-    if ((err = output_coordpair(left, bottom, output)) != nullptr)
+    if ((err = output.writeCoordPair(bounds.bottomLeft())) != nullptr)
         return err;
-    if ((err = output.writeSpace(right)) != nullptr)
+    if ((err = output.writeCoordSpace(bounds.x1)) != nullptr)
         return err;
-    if ((err = output.write(top)) != nullptr)
+    if ((err = output.writeCoord(bounds.y1)) != nullptr)
         return err;
     if ((err = output.write('\n')) != nullptr)
         return err;

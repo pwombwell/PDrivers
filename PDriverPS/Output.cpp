@@ -9,3 +9,136 @@ Output::Output(JobWS& job)
     : OutputBuffer(job.jobhandle)
 {
 }
+
+MyError Output::writeCoord(int32_t value)
+{
+    return write(value);
+}
+
+MyError Output::writeCoord(OS::Unit value)
+{
+    return write(value.raw());
+}
+
+MyError Output::writeCoord(OS::Millipoint value)
+{
+    return write(value);
+}
+
+MyError Output::writeCoord(Draw::Unit value)
+{
+    return write(value.raw());
+}
+
+MyError Output::writeCoord(PS::Unit value)
+{
+    return write(value.raw());
+}
+
+MyError Output::writeCoordSpace(int32_t value)
+{
+    MyError err = writeCoord(value);
+    if (err)
+        return err;
+
+    return write(' ');
+}
+
+MyError Output::writeCoordSpace(OS::Unit value)
+{
+    MyError err = writeCoord(value);
+    if (err)
+        return err;
+
+    return write(' ');
+}
+
+MyError Output::writeCoordSpace(OS::Millipoint value)
+{
+    MyError err = writeCoord(value);
+    if (err)
+        return err;
+
+    return write(' ');
+}
+
+MyError Output::writeCoordSpace(Draw::Unit value)
+{
+    MyError err = writeCoord(value);
+    if (err)
+        return err;
+
+    return write(' ');
+}
+
+MyError Output::writeCoordSpace(PS::Unit value)
+{
+    MyError err = writeCoord(value);
+    if (err)
+        return err;
+
+    return write(' ');
+}
+
+MyError Output::writeCoordPair(int32_t x, int32_t y)
+{
+    MyError err = writeCoordSpace(x);
+    if (err)
+        return err;
+
+    return writeCoordSpace(y);
+}
+
+MyError Output::writeCoordPair(OS::Millipoint x, OS::Millipoint y)
+{
+    MyError err = writeCoordSpace(x);
+    if (err)
+        return err;
+
+    return writeCoordSpace(y);
+}
+
+MyError Output::writeCoordPair(Point<OS::Unit> value)
+{
+    MyError err = writeCoordSpace(value.x);
+    if (err)
+        return err;
+
+    return writeCoordSpace(value.y);
+}
+
+MyError Output::writeCoordPair(Offset<OS::Unit> value)
+{
+    MyError err = writeCoordSpace(value.dx);
+    if (err)
+        return err;
+
+    return writeCoordSpace(value.dy);
+}
+
+MyError Output::writeCoordPair(Size<OS::Unit> value)
+{
+    MyError err = writeCoordSpace(value.width);
+    if (err)
+        return err;
+
+    return writeCoordSpace(value.height);
+}
+
+MyError Output::writeCoordPair(Point<Draw::Unit> value)
+{
+    MyError err = writeCoordSpace(value.x);
+    if (err)
+        return err;
+
+    return writeCoordSpace(value.y);
+}
+
+MyError Output::writeCoordPair(Point<PS::Unit> value)
+{
+    MyError err = writeCoordSpace(value.x);
+    if (err)
+        return err;
+
+    return writeCoordSpace(value.y);
+}

@@ -71,9 +71,9 @@ MyError pagebox_setup(int32_t copies,
     jobWS.jobbaseclip = 0;
     jobWS.jobclipped = false;
 
-    return pdf_begin_page(0, 0,
-                          coreJob.pageSize.size.width.raw(),
-                          coreJob.pageSize.size.height.raw(),
+    return pdf_begin_page(Rect<PDF::Point>(0, 0,
+                                           coreJob.pageSize.size.width,
+                                           coreJob.pageSize.size.height),
                           jobWS);
 }
 

@@ -8,6 +8,7 @@
 
 #include "Core/ColTrans.h"
 #include "RLib/OS/Sprite.h"
+#include "RLibX/OS.h"
 
 /* PDriverPDF.GlobalWS -> C */
 
@@ -56,11 +57,11 @@ public:
 
         struct {
 #if !PSTextSpeedUps
-            uint32_t currentPSfont;
+            FontHandle currentPSfont;
 #endif
 
             uint32_t pendingrubout_rgb;
-            uint32_t pendingrubout_left;
+            OS::Millipoint pendingrubout_left;
             uint32_t enumeration_buf[3];
 
         } fontPlotting;

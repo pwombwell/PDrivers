@@ -311,11 +311,7 @@ MyError output_bytes(const uint8_t* data,
 
 MyError output_coordpair(int32_t x, int32_t y, Output& output)
 {
-    MyError err = output.writeSpace(x);
-    if (err) {
-        return err;
-    }
-    return output.writeSpace(y);
+    return output.writeCoordPair(x, y);
 }
 
 MyError output_rgbvalue(uint32_t bbGGRR00, Output& output)
@@ -393,25 +389,6 @@ static MyError pdf_output_offset10(uint32_t value, Output& output)
     return output.write(buf);
 }
 
-static MyError pdf_output_mp(uint32_t mp_value, Output& output)
-{
-    uint32_t points = mp_value / 1000u;
-    uint32_t rem = mp_value % 1000u;
-
-    MyError err;
-    if ((err = output.write((int32_t)points)) != nullptr)
-        return err;
-    if ((err = output.write('.')) != nullptr)
-        return err;
-
-    char buf[4];
-    buf[0] = (char)('0' + (rem / 100u));
-    buf[1] = (char)('0' + ((rem / 10u) % 10u));
-    buf[2] = (char)('0' + (rem % 10u));
-    buf[3] = '\0';
-    return output.write(buf);
-}
-
 MyError pdf_begin_document(JobWS& job, const char *title)
 {
     PDF::Document& pdf(job.m_pdfDocument);
@@ -428,16 +405,11 @@ MyError pdf_begin_document(JobWS& job, const char *title)
     return output.write("%PDF-1.4\n");
 }
 
-MyError pdf_begin_page(int32_t left,
-                               int32_t bottom,
-                               int32_t right,
-                               int32_t top,
-                               JobWS& job)
+MyError pdf_begin_page(const Rect<PDF::Point>& mediaBox,
+                       JobWS& job)
 {
     PDF::Document& pdf(job.m_pdfDocument);
     PDF::Page& page(pdf.currentPage());
-    (void)left;
-    (void)bottom;
 
     Output output(job);
 
@@ -451,13 +423,15 @@ MyError pdf_begin_page(int32_t left,
         return err;
     if ((err = output.write(pdf.pagesRootObject().value())) != nullptr)
         return err;
-    if ((err = output.write(" 0 R /MediaBox [0 0 ")) != nullptr)
+    if ((err = output.write(" 0 R /MediaBox [")) != nullptr)
         return err;
-    if ((err = pdf_output_mp((uint32_t)right, output)) != nullptr)
+    if ((err = output.writeCoordSpace(mediaBox.x0)) != nullptr)
         return err;
-    if ((err = output.write(' ')) != nullptr)
+    if ((err = output.writeCoordSpace(mediaBox.y0)) != nullptr)
         return err;
-    if ((err = pdf_output_mp((uint32_t)top, output)) != nullptr)
+    if ((err = output.writeCoordSpace(mediaBox.x1)) != nullptr)
+        return err;
+    if ((err = output.writeCoord(mediaBox.y1)) != nullptr)
         return err;
     if ((err = output.write("] /Contents ")) != nullptr)
         return err;

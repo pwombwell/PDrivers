@@ -193,7 +193,7 @@ static MyError draw_outputtransformandflatness(const Draw::Matrix* matrix,
 #if PSCoordSpeedUps
     if ((err = ensure_OScoords(output, job)) != nullptr)
         return err;
-    if ((err = colour_ensure(ws)) != nullptr)
+    if ((err = colour_ensure(job)) != nullptr)
         return err;
     if ((err = output_gsave(output, job)) != nullptr)
         return err;

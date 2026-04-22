@@ -55,7 +55,7 @@ public:
 
         struct {
 #if !PSTextSpeedUps
-            uint32_t currentPSfont;
+            FontHandle currentPSfont;
 #endif
 
             uint32_t pendingrubout_rgb;

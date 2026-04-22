@@ -3,9 +3,15 @@
 
 #include <stdint.h>
 
+#include "Types.h"
+
+#include "RLib/Geometry.h"
+
 class PDriverWS;
 class JobWS;
 class Output;
+
+using namespace riscos::Geometry;
 
 /* Private subroutines only needed for the PDF printer driver. */
 
@@ -68,11 +74,8 @@ MyError output_variable(const char *name, Output& output);
 /* ---- PDF writer helpers ---- */
 MyError pdf_begin_document(JobWS& jobWS, const char *title);
 MyError pdf_end_document(JobWS& jobWS);
-MyError pdf_begin_page(int32_t left,
-                                int32_t bottom,
-                                int32_t right,
-                                int32_t top,
-                                JobWS& jobWS);
+MyError pdf_begin_page(const Rect<PDF::Point>& mediaBox,
+                       JobWS& jobWS);
 MyError pdf_end_page(JobWS& jobWS);
 
 /* Arithmetic helpers used by PageBox. */

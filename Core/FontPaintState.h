@@ -76,7 +76,7 @@ public:
     void setPaintEndOffset(OS::Millipoint dx, OS::Millipoint dy)
     {
         m_paintEndPosition = FontPoint(m_paintPosition.x + dx,
-                                            m_paintPosition.y + dy);
+                                       m_paintPosition.y + dy);
     }
     void setPaintEndOffset(int32_t dx, int32_t dy)
     {

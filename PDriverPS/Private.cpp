@@ -310,56 +310,32 @@ MyError output_gstring(const char* s, Output& output)
 
 MyError output_coordpair(int32_t x, int32_t y, Output& output)
 {
-    MyError err = output.writeSpace(x);
-    if (err)
-        return err;
-
-    return output.writeSpace(y);
+    return output.writeCoordPair(x, y);
 }
 
 MyError output_coordpair(OS::Millipoint x, OS::Millipoint y, Output& output)
 {
-    MyError err = output.writeSpace(x);
-    if (err)
-        return err;
-
-    return output.writeSpace(y);
+    return output.writeCoordPair(x, y);
 }
 
 MyError output_coordpair(Point<OS::Unit> value, Output& output)
 {
-    MyError err = output.writeSpace(value.x);
-    if (err)
-        return err;
-
-    return output.writeSpace(value.y);
+    return output.writeCoordPair(value);
 }
 
 MyError output_coordpair(Offset<OS::Unit> value, Output& output)
 {
-    MyError err = output.writeSpace(value.dx);
-    if (err)
-        return err;
-
-    return output.writeSpace(value.dy);
+    return output.writeCoordPair(value);
 }
 
 MyError output_coordpair(Size<OS::Unit> value, Output& output)
 {
-    MyError err = output.writeSpace(value.width);
-    if (err)
-        return err;
-
-    return output.writeSpace(value.height);
+    return output.writeCoordPair(value);
 }
 
 MyError output_coordpair(Point<Draw::Unit> value, Output& output)
 {
-    MyError err = output.writeSpace(value.x.raw());
-    if (err)
-        return err;
-
-    return output.writeSpace(value.y.raw());
+    return output.writeCoordPair(value);
 }
 
 MyError output_rgbvalue(uint32_t bbGGRR00, Output& output)

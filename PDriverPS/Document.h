@@ -3,6 +3,8 @@
 
 #include "Core/PDriver.h"
 
+#include "Types.h"
+
 #include "Common/Font.h"
 #include "Common/PrinterFontName.h"
 #include "RLib/Geometry.h"
@@ -63,8 +65,8 @@ public:
     const UserRectangle* takeCurrentRect();
 
     void resetBoundingBox();
-    void includeBoundingBox(const IntRect& bounds);
-    void boundingBoxOrEmpty(int32_t& left, int32_t& bottom, int32_t& right, int32_t& top) const;
+    void includeBoundingBox(const Rect<Unit>& bounds);
+    Rect<Unit> boundingBoxOrEmpty() const;
 
     bool useCtrlD() const { return flagSet(Flag_UseCtrlD); }
     bool verbose() const { return flagSet(Flag_Verbose); }
@@ -109,7 +111,7 @@ private:
     // DSC bbox in integer PostScript points.
     // It's a whole-document bbox; the union of every page's bbox.
     // Note: x1/y1 are inclusive.
-    IntRect        m_boundingBox;
+    Rect<Unit>     m_boundingBox;
 
     FontCatalogue  m_fonts;
 
