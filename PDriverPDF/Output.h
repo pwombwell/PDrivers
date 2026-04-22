@@ -13,7 +13,6 @@ using namespace riscos::Geometry;
 class Output : public OutputBuffer
 {
 public:
-    Output(PDriverWS& ws);
     Output(JobWS& job);
 
     MyError filePosition(uint32_t& position);

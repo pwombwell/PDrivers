@@ -75,9 +75,8 @@ void managejob_destroy(CoreJobWS* coreJob)
     return;
 }
 
-MyError managejob_init(const char* title, CoreJobWS& coreJob, CoreWS& ws)
+MyError managejob_init(const char* title, CoreJobWS& coreJob)
 {
-    (void)ws;
     JobWS& job(toJobWS(coreJob));
     MyError err;
 
@@ -142,8 +141,8 @@ MyError managejob_finalise(CoreJobWS& coreJob)
 
 MyError managejob_suspend(CoreJobWS& job)
 {
-    PDriverWS& psWS = (PDriverWS&)CoreWS::instance();
-    return bput_flush(psWS);
+    Output output(toJobWS(job));
+    return output.flush();
 }
 
 MyError managejob_resume(CoreJobWS& job)

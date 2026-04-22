@@ -6,11 +6,6 @@
 
 #include "RLibX/OSArgs.h"
 
-Output::Output(PDriverWS& ws)
-    : OutputBuffer(ws.currentJob()->jobhandle)
-{
-}
-
 Output::Output(JobWS& job)
     : OutputBuffer(job.jobhandle)
 {

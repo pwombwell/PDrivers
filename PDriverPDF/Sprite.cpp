@@ -743,11 +743,11 @@ MyError sprite_put(const Sprite::Selector& sprite,
     ws.m_interceptMgr.addPassthrough(Passthrough_Sprite);
 
 #if PSCoordSpeedUps
-    if ((err = ensure_OScoords(job, psWS)) != nullptr)
+    if ((err = ensure_OScoords(output, job)) != nullptr)
         goto sprite_put_cleanup;
 #endif
 
-    if ((err = output_gsave(job, psWS)) != nullptr)
+    if ((err = output_gsave(output, job)) != nullptr)
         goto sprite_put_cleanup;
 
     if ((err = sprite_translateby(point.x.raw(), point.y.raw(), output)) != nullptr)
@@ -765,7 +765,7 @@ MyError sprite_put(const Sprite::Selector& sprite,
         goto sprite_put_cleanup;
 
     if (spriteInfo.width() == 0 || spriteInfo.height() == 0) {
-        err = output_grestore(job, psWS);
+        err = output_grestore(output, job);
         goto sprite_put_cleanup;
     }
 
@@ -773,7 +773,7 @@ MyError sprite_put(const Sprite::Selector& sprite,
         useMask = false;
 
     if ((gcolAction & Sprite::PlotAction_GCOLMask) != OS::GCOLAction_Src) {
-        err = output_grestore(job, psWS);
+        err = output_grestore(output, job);
         goto sprite_put_cleanup;
     }
 
@@ -849,7 +849,7 @@ MyError sprite_put(const Sprite::Selector& sprite,
         goto sprite_put_cleanup;
     }
 
-    err = output_grestore(job, psWS);
+    err = output_grestore(output, job);
 
 sprite_put_cleanup:
 #if Medusa
@@ -885,7 +885,7 @@ MyError sprite_mask(const Sprite::Selector& sprite,
     ws.m_interceptMgr.addPassthrough(Passthrough_Sprite);
 
 #if PSCoordSpeedUps
-    err = ensure_OScoords(job, psWS);
+    err = ensure_OScoords(output, job);
     if (err) {
         goto sprite_mask_cleanup;
     }
@@ -894,7 +894,7 @@ MyError sprite_mask(const Sprite::Selector& sprite,
         goto sprite_mask_cleanup;
     }
 #endif
-    err = output_gsave(job, psWS);
+    err = output_gsave(output, job);
     if (err) {
         goto sprite_mask_cleanup;
     }
@@ -908,7 +908,7 @@ MyError sprite_mask(const Sprite::Selector& sprite,
         goto sprite_mask_cleanup;
 
     if (spriteInfo.width() == 0 || spriteInfo.height() == 0) {
-        err = output_grestore(job, psWS);
+        err = output_grestore(output, job);
         goto sprite_mask_cleanup;
     }
 
@@ -956,7 +956,7 @@ MyError sprite_mask(const Sprite::Selector& sprite,
         goto sprite_mask_cleanup;
     }
 
-    err = output_grestore(job, psWS);
+    err = output_grestore(output, job);
 
 sprite_mask_cleanup:
     ws.m_interceptMgr.setPassthrough(old_passthrough);

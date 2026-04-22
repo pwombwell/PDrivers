@@ -183,21 +183,22 @@ static MyError draw_outputcapandjoin(Output& output, const Draw::CapJoin* capJoi
  * A "gsave" is emitted first.
  */
 static MyError draw_outputtransformandflatness(const Draw::Matrix* matrix,
-                                                       Draw::Unit flatness,
-                                                       JobWS& job,
-                                                       PDriverWS& ws)
+                                               Draw::Unit flatness,
+                                               Output& output,
+                                               JobWS& job,
+                                               PDriverWS& ws)
 {
     MyError err;
 
 #if PSCoordSpeedUps
-    if ((err = ensure_OScoords(job, ws)) != nullptr)
+    if ((err = ensure_OScoords(output, job)) != nullptr)
         return err;
     if ((err = colour_ensure(ws)) != nullptr)
         return err;
-    if ((err = output_gsave(job, ws)) != nullptr)
+    if ((err = output_gsave(output, job)) != nullptr)
         return err;
 #else
-    if ((err = output_gsave(job, ws)) != nullptr)
+    if ((err = output_gsave(output, job)) != nullptr)
         return err;
 #endif
 
@@ -565,7 +566,7 @@ MyError draw_boundaryonly(Draw::Path path,
     MyError err;
     Output output(job);
 
-    if ((err = draw_outputtransformandflatness(matrix, flatness, job, psWS)) != nullptr)
+    if ((err = draw_outputtransformandflatness(matrix, flatness, output, job, psWS)) != nullptr)
         return err;
     if ((err = draw_outputpathforclosedstroke(output, path, psWS)) != nullptr)
         return err;
@@ -573,7 +574,7 @@ MyError draw_boundaryonly(Draw::Path path,
         return err;
     if ((err = pdf_stroke(output)) != nullptr)
         return err;
-    return output_grestore(job, psWS);
+    return output_grestore(output, job);
 }
 
 MyError draw_interiornobdry(Draw::Path path,
@@ -597,7 +598,7 @@ MyError draw_interior(Draw::Path path,
     MyError err;
     Output output(job);
     
-    if ((err = draw_outputtransformandflatness(matrix, flatness, job, psWS)) != nullptr)
+    if ((err = draw_outputtransformandflatness(matrix, flatness, output, job, psWS)) != nullptr)
         return err;
     if ((err = draw_outputpathforfill(output, path, psWS)) != nullptr)
         return err;
@@ -609,7 +610,7 @@ MyError draw_interior(Draw::Path path,
         if ((err = pdf_fill(output)) != nullptr)
             return err;
     }
-    return output_grestore(job, psWS);
+    return output_grestore(output, job);
 }
 
 MyError draw_interiorwithbdry(Draw::Path path,
@@ -672,7 +673,7 @@ static MyError draw_stroke_easy(Draw::Path path,
 
     Output output(job);
 
-    if ((err = draw_outputtransformandflatness(matrix, flatness, job, ws)) != nullptr)
+    if ((err = draw_outputtransformandflatness(matrix, flatness, output, job, ws)) != nullptr)
         return err;
     if ((err = draw_outputpathforopenstroke(output, path, ws)) != nullptr)
         return err;
@@ -685,7 +686,7 @@ static MyError draw_stroke_easy(Draw::Path path,
     if ((err = pdf_stroke(output)) != nullptr)
         return err;
 
-    return output_grestore(job, ws);
+    return output_grestore(output, job);
 }
 
 MyError draw_stroke(Draw::Path path,
@@ -746,13 +747,13 @@ MyError draw_stroke(Draw::Path path,
 
     Output output(job);
 
-    if ((err = draw_outputtransformandflatness(matrix, flatness, job, psWS)) != nullptr)
+    if ((err = draw_outputtransformandflatness(matrix, flatness, output, job, psWS)) != nullptr)
         return err;
 
     if ((err = draw_outputbysubpaths(output, flattenedPath, psWS)) != nullptr)
         return err;
 
-    if ((err = output_grestore(job, psWS)) != nullptr)
+    if ((err = output_grestore(output, job)) != nullptr)
         return err;
 
     return nullptr;
@@ -771,7 +772,7 @@ MyError draw_thinstroke(Draw::Path path,
 
     Output output(job);
     
-    if ((err = draw_outputtransformandflatness(matrix, flatness, job, psWS)) != nullptr)
+    if ((err = draw_outputtransformandflatness(matrix, flatness, output, job, psWS)) != nullptr)
         return err;
     if ((err = draw_outputpathforopenstroke(output, path, psWS)) != nullptr)
         return err;
@@ -782,5 +783,5 @@ MyError draw_thinstroke(Draw::Path path,
     if ((err = pdf_stroke(output)) != nullptr)
         return err;
 
-    return output_grestore(job, psWS);
+    return output_grestore(output, job);
 }

@@ -43,8 +43,10 @@ static _kernel_oserror restoreunderflowdisaster = {
 #endif
 
 static MyError output_expansionbuffer(PDriverWS& ws,
-                                              int32_t len) {
-    return output_stringN((const char *)ws.expansionbuffer, len, 1, 126, ws);
+                                      int32_t len,
+                                      Output& output)
+{
+    return output_stringN((const char*)ws.expansionbuffer, len, 1, 126, output);
 }
 
 /* Output a string of printable characters as a PostScript string, taking care:
@@ -53,32 +55,32 @@ static MyError output_expansionbuffer(PDriverWS& ws,
  *       sequences.
  *   (c) to output "(", ")" and "\\" as escape sequences.
  */
-static MyError output_PSstring_dir(PDriverWS& ws,
-                                           const uint8_t *str,
-                                           uint32_t len,
-                                           int step) {
+static MyError output_PSstring_dir(const uint8_t* str,
+                                   uint32_t len,
+                                   int step,
+                                   Output& output)
+{
     MyError err;
-    const uint8_t *p = str;
+    const uint8_t* p = str;
     if (step < 0 && len != 0) {
         p = str + len - 1;
     }
     uint32_t linecount = 1;
 
-    err = bput('(', ws);
-    if (err) {
+    err = output.write('(');
+    if (err)
         return err;
-    }
 
     while (len-- > 0) {
         if (linecount >= 68) {
-            err = bput('\\', ws);
-            if (err) {
+            err = output.write('\\');
+            if (err)
                 return err;
-            }
-            err = bput('\n', ws);
-            if (err) {
+
+            err = output.write('\n');
+            if (err)
                 return err;
-            }
+
             linecount = 0;
             int escaped = 0;
 #if PSDebugEscapes
@@ -98,79 +100,76 @@ static MyError output_PSstring_dir(PDriverWS& ws,
 
         if (ch < ' ' || ch >= 126) {
             linecount += 3;
-            err = bput('\\', ws);
-            if (err) {
+            err = output.write('\\');
+            if (err)
                 return err;
-            }
-            err = bput((uint8_t)('0' + (ch >> 6)), ws);
-            if (err) {
+
+            err = output.write((uint8_t)('0' + (ch >> 6)));
+            if (err)
                 return err;
-            }
-            err = bput((uint8_t)('0' + ((ch >> 3) & 0x7)), ws);
-            if (err) {
+
+            err = output.write((uint8_t)('0' + ((ch >> 3) & 0x7)));
+            if (err)
                 return err;
-            }
+
             ch = (uint8_t)('0' + (ch & 0x7));
             linecount += 1;
-            err = bput(ch, ws);
-            if (err) {
+            err = output.write(ch);
+            if (err)
                 return err;
-            }
+
             continue;
         }
 
         if (ch == '\\' || ch == '(' || ch == ')') {
             linecount += 1;
-            err = bput('\\', ws);
-            if (err) {
+            err = output.write('\\');
+            if (err)
                 return err;
-            }
         }
 
         linecount += 1;
-        err = bput(ch, ws);
-        if (err) {
+        err = output.write(ch);
+        if (err)
             return err;
-        }
     }
 
-    err = bput(')', ws);
-    if (err) {
+    err = output.write(')');
+    if (err)
         return err;
-    }
-    return bput('\n', ws);
+
+    return output.write('\n');
 }
 
-MyError output_PSstringBackwards(const uint8_t *str,
-                                         uint32_t len,
-                                         PDriverWS& ws)
+MyError output_PSstringBackwards(const uint8_t* str,
+                                 uint32_t len,
+                                 Output& output)
 {
-    return output_PSstring_dir(ws, str, len, -1);
+    return output_PSstring_dir(str, len, -1, output);
 }
 
-MyError output_PSstring(const uint8_t *str,
-                                uint32_t len,
-                                PDriverWS& ws)
+MyError output_PSstring(const uint8_t* str,
+                        uint32_t len,
+                        Output& output)
 {
-    return output_PSstring_dir(ws, str, len, 1);
+    return output_PSstring_dir(str, len, 1, output);
 }
 
 /* Ensure that we are using the OS co-ordinate system. */
-MyError ensure_OScoords(JobWS& jobWS,
-                                PDriverWS& ws)
+MyError ensure_OScoords(Output& output, JobWS& job)
 {
-    if (jobWS.coordsystem != 0) {
-        jobWS.coordsystem = 0;
-        return output_grestore(jobWS, ws);
+    if (job.coordsystem != 0) {
+        job.coordsystem = 0;
+        return output_grestore(output, job);
     }
+
     return nullptr;
 }
 
 /* Ensure that we are using the text co-ordinate system with the correct
  * current font factors.
  */
-MyError ensure_textcoords(JobWS& jobWS,
-                                  PDriverWS& ws)
+MyError ensure_textcoords(Output& output, JobWS& job)
 {
     int32_t scale_x, scale_y;
     MyError err = XFont_ReadScaleFactor(scale_x, scale_y);
@@ -178,26 +177,25 @@ MyError ensure_textcoords(JobWS& jobWS,
         return err;
     }
 
-    Output output(ws);
-
-    if (jobWS.coordsystem == 1 &&
-        jobWS.coordscaleX == scale_x &&
-        jobWS.coordscaleY == scale_y) {
+    if (job.coordsystem == 1 &&
+        job.coordscaleX == scale_x &&
+        job.coordscaleY == scale_y) {
         return nullptr;
     }
 
-    if ((err = ensure_OScoords(jobWS, ws)) != nullptr)
+    if ((err = ensure_OScoords(output, job)) != nullptr)
         return err;
 
-    jobWS.coordsystem = 1;
-    jobWS.coordscaleX = scale_x;
-    jobWS.coordscaleY = scale_y;
+    job.coordsystem = 1;
+    job.coordscaleX = scale_x;
+    job.coordscaleY = scale_y;
 
-    if ((err = output_gsave(jobWS, ws)) != nullptr)
+    if ((err = output_gsave(output, job)) != nullptr)
         return err;
 
-    if ((err = output_coordpair(scale_x, scale_y, ws)) != nullptr)
+    if ((err = output_coordpair(scale_x, scale_y, output)) != nullptr)
         return err;
+
     return output.write("TS\n");
 }
 
@@ -212,118 +210,107 @@ static MyError output_savecommon(JobWS& jobWS)
     return nullptr;
 }
 
-MyError output_save(JobWS& jobWS,
-                            PDriverWS& ws)
+MyError output_save(Output& output, JobWS& job)
 {
-    Output output(ws);
     MyError err = output.write("q\n");
-    if (err) {
+    if (err)
         return err;
-    }
-    return output_savecommon(jobWS);
+
+    return output_savecommon(job);
 }
 
-MyError output_gsave(JobWS& jobWS,
-                             PDriverWS& ws)
+MyError output_gsave(Output& output, JobWS& job)
 {
-    Output output(ws);
     MyError err = output.write("q\n");
-    if (err) {
+    if (err)
         return err;
-    }
-    return output_savecommon(jobWS);
+
+    return output_savecommon(job);
 }
 
-static MyError output_restorecommon(JobWS& jobWS)
+static MyError output_restorecommon(JobWS& job)
 {
 #if DevelopmentChecks
-    if (!jobWS.m_context.pop())
+    if (!job.m_context.pop())
         return &restoreunderflowdisaster;
 #else
-    jobWS.m_context.pop();
+    job.m_context.pop();
 #endif
     return nullptr;
 }
 
-MyError output_restore(JobWS& jobWS,
-                               PDriverWS& ws)
+MyError output_restore(Output& output, JobWS& job)
 {
-    Output output(ws);
     MyError err = output.write("Q\n");
-    if (err) {
+    if (err)
         return err;
-    }
-    return output_restorecommon(jobWS);
+
+    return output_restorecommon(job);
 }
 
-MyError output_grestore(JobWS& jobWS,
-                                PDriverWS& ws)
+MyError output_grestore(Output& output, JobWS& job)
 {
-    Output output(ws);
     MyError err = output.write("Q\n");
-    if (err) {
+    if (err)
         return err;
-    }
-    return output_restorecommon(jobWS);
+
+    return output_restorecommon(job);
 }
 
 MyError output_stringN(const char *s, int32_t len, uint8_t min, uint8_t max,
-                               PDriverWS& ws)
+                               Output& output)
 {
+    MyError err;
+
     const uint8_t range = (uint8_t)(max - min);
     for (int32_t i = 0; i < len; ++i) {
-        uint8_t ch = (uint8_t)s[i];
-        if ((uint8_t)(ch - min) <= range) {
-            MyError err = bput(ch, ws);
-            if (err) {
+        uint8_t c = (uint8_t)s[i];
+        if ((uint8_t)(c - min) <= range) {
+            if ((err = output.write(c)) != nullptr)
                 return err;
-            }
         }
     }
+
     return nullptr;
 }
 
-MyError output_immgstring(const char *s, PDriverWS& ws)
+MyError output_immgstring(const char* s, Output& output)
 {
-    return output_gstring(s, ws);
+    return output_gstring(s, output);
 }
 
-MyError output_gstring(const char *s, PDriverWS& ws)
+MyError output_gstring(const char* s, Output& output)
 {
+    PDriverWS& ws(PDriverWS::instance());
+
     int32_t len = (int32_t)sizeof(ws.expansionbuffer);
     int truncated = 0;
-    MyError err = XOS_GSTrans(s, (char *)ws.expansionbuffer, &len, 0, &truncated);
-    if (err) {
+    MyError err = XOS_GSTrans(s, (char*)ws.expansionbuffer, &len, 0, &truncated);
+    if (err)
         return err;
-    }
+
     if (truncated && len > 0) {
         len -= 1;
     }
-    return output_expansionbuffer(ws, len);
+
+    return output_expansionbuffer(ws, len, output);
 }
 
-MyError output_hexbyte(uint8_t value, PDriverWS& ws)
-{
-    Output output(ws);
-    return output.writeHexByte(value);
-}
-
-MyError output_bytes(const uint8_t *data,
-                             uint32_t length,
-                             PDriverWS& ws)
+MyError output_bytes(const uint8_t* data,
+                     uint32_t length,
+                     Output& output)
 {
     for (uint32_t i = 0; i < length; ++i) {
-        MyError err = bput(data[i], ws);
-        if (err) {
+        MyError err = output.write(data[i]);
+        if (err)
             return err;
-        }
     }
+
     return nullptr;
 }
 
-MyError output_coordpair(int32_t x, int32_t y, PDriverWS& ws)
+MyError output_coordpair(int32_t x, int32_t y, Output& output)
 {
-    Output output(ws);
     MyError err = output.writeSpace(x);
     if (err) {
         return err;
@@ -331,55 +318,41 @@ MyError output_coordpair(int32_t x, int32_t y, PDriverWS& ws)
     return output.writeSpace(y);
 }
 
-MyError output_rgbvalue(uint32_t bbGGRR00, PDriverWS& ws)
+MyError output_rgbvalue(uint32_t bbGGRR00, Output& output)
 {
-    Output output(ws);
-    MyError err = output.writeSpace((int32_t)((bbGGRR00 >> 8) & 0xFF));
-    if (err) {
+    MyError err;
+    
+    if ((err = output.writeSpace((int32_t)((bbGGRR00 >> 8) & 0xFF))) != nullptr)
         return err;
-    }
-    err = output.writeSpace((int32_t)((bbGGRR00 >> 16) & 0xFF));
-    if (err) {
+
+    if ((err = output.writeSpace((int32_t)((bbGGRR00 >> 16) & 0xFF))) != nullptr)
         return err;
-    }
+
     return output.writeSpace((int32_t)((bbGGRR00 >> 24) & 0xFF));
 }
 
 /* Read the value of a system variable and print it to the output stream.
  * The value must fit in expansionbuffer and will be truncated if it doesn't.
  */
-MyError output_variable(const char *name, PDriverWS& ws)
+MyError output_variable(const char* name, Output& output)
 {
+    PDriverWS& ws(PDriverWS::instance());
+
     int32_t len = sizeof(ws.expansionbuffer);
 
     int used, context;
     OS::VarType type;
     MyError err = OS::xreadVarVal(name, ws.expansionbuffer, len,
-                                           0, OS::VarType_String,
-                                           used, context, type);
-    if (err) {
+                                  0, OS::VarType_String,
+                                  used, context, type);
+    if (err)
         return err;
-    }
 
-    return output_stringN((const char *)ws.expansionbuffer, len, 32, 126, ws);
+    return output_stringN((const char*)ws.expansionbuffer, used, 32, 126, output);
 }
 
-/* buffered byte output */
-MyError bput(char ch, JobWS& job)
+static MyError pdf_file_position(Output& output, uint32_t& position)
 {
-    Output output(job);
-    return output.write(ch);
-}
-
-MyError bput_flush(PDriverWS& ws)
-{
-    Output output(ws);
-    return output.flush();
-}
-
-static MyError pdf_file_position(JobWS& jobWS, uint32_t& position)
-{
-    Output output(jobWS);
     return output.filePosition(position);
 }
 
@@ -391,13 +364,12 @@ static MyError pdf_begin_obj(JobWS& job, PDF::ObjectId objectId)
     if ((err = objectTable.ensureOffsetCapacity(objectId)) != nullptr)
         return err;
 
+    Output output(job);
     uint32_t fileOffset = 0;
-    if ((err = pdf_file_position(job, fileOffset)) != nullptr)
+    if ((err = pdf_file_position(output, fileOffset)) != nullptr)
         return err;
 
     objectTable.setObjectOffset(objectId, fileOffset);
-
-    Output output(job);
 
     if ((err = output.write((int32_t)objectId.value())) != nullptr)
         return err;
@@ -405,17 +377,13 @@ static MyError pdf_begin_obj(JobWS& job, PDF::ObjectId objectId)
     return output.write(" 0 obj\n");
 }
 
-static MyError pdf_end_obj(JobWS& job)
+static MyError pdf_end_obj(Output& output)
 {
-    Output output(job);
-
     return output.write("endobj\n");
 }
 
-static MyError pdf_output_offset10(uint32_t value, JobWS& job)
+static MyError pdf_output_offset10(uint32_t value, Output& output)
 {
-    Output output(job);
-
     char buf[11];
     for (int i = 9; i >= 0; --i) {
         buf[i] = (char)('0' + (value % 10u));
@@ -425,11 +393,10 @@ static MyError pdf_output_offset10(uint32_t value, JobWS& job)
     return output.write(buf);
 }
 
-static MyError pdf_output_mp(uint32_t mp_value, JobWS& job)
+static MyError pdf_output_mp(uint32_t mp_value, Output& output)
 {
     uint32_t points = mp_value / 1000u;
     uint32_t rem = mp_value % 1000u;
-    Output output(job);
 
     MyError err;
     if ((err = output.write((int32_t)points)) != nullptr)
@@ -454,10 +421,9 @@ MyError pdf_begin_document(JobWS& job, const char *title)
     pdf.init();
 
     uint32_t fileOffset = 0;
-    MyError err = pdf_file_position(job, fileOffset);
-    if (err) {
+    MyError err = pdf_file_position(output, fileOffset);
+    if (err)
         return err;
-    }
 
     return output.write("%PDF-1.4\n");
 }
@@ -487,11 +453,11 @@ MyError pdf_begin_page(int32_t left,
         return err;
     if ((err = output.write(" 0 R /MediaBox [0 0 ")) != nullptr)
         return err;
-    if ((err = pdf_output_mp((uint32_t)right, job)) != nullptr)
+    if ((err = pdf_output_mp((uint32_t)right, output)) != nullptr)
         return err;
     if ((err = output.write(' ')) != nullptr)
         return err;
-    if ((err = pdf_output_mp((uint32_t)top, job)) != nullptr)
+    if ((err = pdf_output_mp((uint32_t)top, output)) != nullptr)
         return err;
     if ((err = output.write("] /Contents ")) != nullptr)
         return err;
@@ -503,7 +469,7 @@ MyError pdf_begin_page(int32_t left,
         return err;
     if ((err = output.write(" 0 R >>\n")) != nullptr)
         return err;
-    if ((err = pdf_end_obj(job)) != nullptr)
+    if ((err = pdf_end_obj(output)) != nullptr)
         return err;
 
     if ((err = pdf_begin_obj(job, page.contentsObject().objectId())) != nullptr)
@@ -516,7 +482,7 @@ MyError pdf_begin_page(int32_t left,
         return err;
 
     uint32_t streamStart = 0;
-    if ((err = pdf_file_position(job, streamStart)) != nullptr)
+    if ((err = pdf_file_position(output, streamStart)) != nullptr)
         return err;
 
     page.beginStream(streamStart);
@@ -542,7 +508,7 @@ MyError pdf_end_page(JobWS& job)
         return err;
 
     uint32_t streamEnd = 0;
-    if ((err = pdf_file_position(job, streamEnd)) != nullptr)
+    if ((err = pdf_file_position(output, streamEnd)) != nullptr)
         return err;
 
     page.closeStream(streamEnd);
@@ -555,7 +521,7 @@ MyError pdf_end_page(JobWS& job)
         return err;
     if ((err = output.write("\n")) != nullptr)
         return err;
-    if ((err = pdf_end_obj(job)) != nullptr)
+    if ((err = pdf_end_obj(output)) != nullptr)
         return err;
 
     page.endStream();
@@ -596,11 +562,11 @@ static MyError pdf_output_images(JobWS& job)
             return err;
         if ((err = output.write(" >>\nstream\n")) != nullptr)
             return err;
-        if ((err = output_bytes(rec->data(), rec->length(), job)) != nullptr)
+        if ((err = output_bytes(rec->data(), rec->length(), output)) != nullptr)
             return err;
         if ((err = output.write("\nendstream\n")) != nullptr)
             return err;
-        if ((err = pdf_end_obj(job)) != nullptr)
+        if ((err = pdf_end_obj(output)) != nullptr)
             return err;
         rec = rec->next();
     }
@@ -628,7 +594,7 @@ static MyError pdf_output_fonts(JobWS& job)
         }
         if ((err = output.write(" >>\n")) != nullptr)
             return err;
-        if ((err = pdf_end_obj(job)) != nullptr)
+        if ((err = pdf_end_obj(output)) != nullptr)
             return err;
         rec = rec->next();
     }
@@ -691,36 +657,34 @@ static MyError pdf_output_resources(JobWS& job)
 
     if ((err = output.write(" >>\n")) != nullptr)
         return err;
-    return pdf_end_obj(pdf_ws);
+    return pdf_end_obj(output);
 }
 
-MyError pdf_end_document(JobWS& job,
-                                 PDriverWS& pdf_ws)
+MyError pdf_end_document(JobWS& job)
 {
     PDF::Document& pdf(job.m_pdfDocument);
     PDF::ObjectTable& objectTable(pdf.objectTable());
     PDF::Page& page(pdf.currentPage());
 
     if (page.inPage()) {
-        MyError err = pdf_end_page(job, pdf_ws);
-        if (err) {
+        MyError err = pdf_end_page(job);
+        if (err)
             return err;
-        }
     }
 
     Output output(job);
 
     MyError err;
-    if ((err = pdf_output_images(job, pdf_ws)) != nullptr)
+    if ((err = pdf_output_images(job)) != nullptr)
         return err;
-    if ((err = pdf_output_fonts(job, pdf_ws)) != nullptr)
+    if ((err = pdf_output_fonts(job)) != nullptr)
         return err;
-    if ((err = pdf_output_resources(job, pdf_ws)) != nullptr)
+    if ((err = pdf_output_resources(job)) != nullptr)
         return err;
 
     pdf.freeResourceStorage();
 
-    if ((err = pdf_begin_obj(job, pdf_ws, pdf.pagesRootObject().objectId())) != nullptr)
+    if ((err = pdf_begin_obj(job, pdf.pagesRootObject().objectId())) != nullptr)
         return err;
     if ((err = output.write("<< /Type /Pages /Kids [")) != nullptr)
         return err;
@@ -736,10 +700,10 @@ MyError pdf_end_document(JobWS& job,
         return err;
     if ((err = output.write(" >>\n")) != nullptr)
         return err;
-    if ((err = pdf_end_obj(pdf_ws)) != nullptr)
+    if ((err = pdf_end_obj(output)) != nullptr)
         return err;
 
-    if ((err = pdf_begin_obj(job, pdf_ws, pdf.catalogObject().objectId())) != nullptr)
+    if ((err = pdf_begin_obj(job, pdf.catalogObject().objectId())) != nullptr)
         return err;
     if ((err = output.write("<< /Type /Catalog /Pages ")) != nullptr)
         return err;
@@ -747,11 +711,11 @@ MyError pdf_end_document(JobWS& job,
         return err;
     if ((err = output.write(" 0 R >>\n")) != nullptr)
         return err;
-    if ((err = pdf_end_obj(pdf_ws)) != nullptr)
+    if ((err = pdf_end_obj(output)) != nullptr)
         return err;
 
     uint32_t xrefStart = 0;
-    if ((err = pdf_file_position(jobWS, xrefStart)) != nullptr)
+    if ((err = pdf_file_position(output, xrefStart)) != nullptr)
         return err;
     if ((err = output.write("xref\n0 ")) != nullptr)
         return err;
@@ -761,7 +725,7 @@ MyError pdf_end_document(JobWS& job,
     if ((err = output.write("\n0000000000 65535 f \n")) != nullptr)
         return err;
     for (uint32_t i = 1; i <= objCount; ++i) {
-        if ((err = pdf_output_offset10(objectTable.objectOffset(i), pdf_ws)) != nullptr)
+        if ((err = pdf_output_offset10(objectTable.objectOffset(i), output)) != nullptr)
             return err;
         if ((err = output.write(" 00000 n \n")) != nullptr)
             return err;
@@ -782,7 +746,7 @@ MyError pdf_end_document(JobWS& job,
     if ((err = output.write("\n%%EOF\n")) != nullptr)
         return err;
 
-    return bput_flush(pdf_ws);
+    return output.flush();
 }
 
 /* Subroutine to multiply two single precision signed numbers together and

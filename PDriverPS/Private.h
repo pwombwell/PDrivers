@@ -9,6 +9,7 @@
 
 class PDriverWS;
 class JobWS;
+class Output;
 
 using namespace riscos::Geometry;
 
@@ -23,90 +24,68 @@ using namespace riscos::Geometry;
  *        String is guaranteed not to contain control characters (but may
  *          include DELETEs, which will be output as octal escape sequences).
  */
-MyError output_PSstring(const uint8_t *str,
-                                uint32_t len,
-                                PDriverWS& ws);
-MyError output_PSstringBackwards(const uint8_t *str,
-                                         uint32_t len,
-                                          PDriverWS& ws);
+MyError output_PSstring(const uint8_t* str,
+                        uint32_t len,
+                        Output& output);
+MyError output_PSstringBackwards(const uint8_t* str,
+                                 uint32_t len,
+                                 Output& output);
 
 /* Ensure that we are using the OS co-ordinate system. */
-MyError ensure_OScoords(JobWS& jobWS,
-                                 PDriverWS& ws);
+MyError ensure_OScoords(Output& output, JobWS& jobWS);
 
 /* Ensure that we are using the text co-ordinate system with the correct
  * current font factors.
  */
-MyError ensure_textcoords(JobWS& jobWS,
-                                   PDriverWS& ws);
+MyError ensure_textcoords(Output& output, JobWS& jobWS);
 
 /* Output save/restore and update the colour control information accordingly. */
-MyError output_save(JobWS& jobWS,
-                             PDriverWS& ws);
-MyError output_gsave(JobWS& jobWS,
-                              PDriverWS& ws);
-MyError output_restore(JobWS& jobWS,
-                                PDriverWS& ws);
-MyError output_grestore(JobWS& jobWS,
-                                 PDriverWS& ws);
-
-/* Send the single character to the file handle. */
-MyError output_character(char c, PDriverWS& ws);
-
-/* Send an immediate string (terminated by ASCII 0). */
-MyError output_immstring(const char *s, PDriverWS& ws);
+MyError output_save(Output& output, JobWS& jobWS);
+MyError output_gsave(Output& output, JobWS& jobWS);
+MyError output_restore(Output& output, JobWS& jobWS);
+MyError output_grestore(Output& output, JobWS& jobWS);
 
 /* Send the string pointed to by s and terminated by any character not
  * between min and max (inclusive).
  */
-MyError output_string(const char *s, uint8_t min, uint8_t max, PDriverWS& ws);
+MyError output_string(const char* s, uint8_t min, uint8_t max, Output& output);
 
 /* Send the string pointed to by s and containing len characters, but only
  * outputting characters between min and max (inclusive).
  */
-MyError output_stringN(const char *s, int32_t len, uint8_t min, uint8_t max,
-                                PDriverWS& ws);
+MyError output_stringN(const char* s, int32_t len, uint8_t min, uint8_t max,
+                       Output& output);
 
 /* Put an immediate string through OS_GSTrans and send the results. */
-MyError output_immgstring(const char *s, PDriverWS& ws);
+MyError output_immgstring(const char* s, Output& output);
 
 /* Put the string pointed to by s through OS_GSTrans and send the results. */
-MyError output_gstring(const char *s, PDriverWS& ws);
-
-/* Output a byte as a two digit hexadecimal number. */
-MyError output_hexbyte(uint8_t value, PDriverWS& ws);
-
-/* Output an integer in decimal format. */
-MyError output_number(int32_t value, PDriverWS& ws);
+MyError output_gstring(const char* s, Output& output);
 
 /* Output an integer in decimal format, followed by a space. */
-MyError output_numberspace(int32_t value, PDriverWS& ws);
+MyError output_numberspace(int32_t value, Output& output);
 
 /* Output an OS::Unit (int) in decimal format, followed by a space. */
-MyError output_numberspace(OS::Unit value, PDriverWS& ws);
+MyError output_numberspace(OS::Unit value, Output& output);
 
 /* Output an OS::Millipoint (int) in decimal format, followed by a space. */
-MyError output_numberspace(OS::Millipoint value, PDriverWS& ws);
+MyError output_numberspace(OS::Millipoint value, Output& output);
 
 /* Output a coordinate pair (x, y) in decimal format. */
-MyError output_coordpair(int32_t x, int32_t y, PDriverWS& ws);
+MyError output_coordpair(int32_t x, int32_t y, Output& output);
 
 /* Output a coordinate pair (x, y) in decimal format. */
-MyError output_coordpair(Point<OS::Unit> value, PDriverWS& ws);
-MyError output_coordpair(Offset<OS::Unit> value, PDriverWS& ws);
-MyError output_coordpair(Size<OS::Unit> value, PDriverWS& ws);
+MyError output_coordpair(Point<OS::Unit> value, Output& output);
+MyError output_coordpair(Offset<OS::Unit> value, Output& output);
+MyError output_coordpair(Size<OS::Unit> value, Output& output);
 
-MyError output_coordpair(Point<Draw::Unit> value, PDriverWS& ws);
+MyError output_coordpair(Point<Draw::Unit> value, Output& output);
 
 /* Output the RGB value in the top 24 bits of bbGGRR00 in decimal format. */
-MyError output_rgbvalue(uint32_t bbGGRR00, PDriverWS& ws);
+MyError output_rgbvalue(uint32_t bbGGRR00, Output& output);
 
 /* Read the value of a system variable and print it to the output stream. */
-MyError output_variable(const char *name, PDriverWS& ws);
-
-/* Buffered byte output. */
-MyError bput(char ch, PDriverWS& ws);
-MyError bput_flush(PDriverWS& ws);
+MyError output_variable(const char* name, Output& output);
 
 /* Arithmetic helpers used by PageBox. */
 void arith_dpmult(int32_t a, int32_t b, int32_t *lo, int32_t *hi);

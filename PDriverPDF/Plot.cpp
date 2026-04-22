@@ -598,9 +598,10 @@ static MyError plot_setup2points(int32_t x2, int32_t y2,
 {
     JobWS& job = *(JobWS *)ws.currentJob();
     PDriverWS& psWS = *(PDriverWS *)&ws;
+    Output output(job);
     MyError err = nullptr;
 #if PSCoordSpeedUps
-    err = ensure_OScoords(job, psWS);
+    err = ensure_OScoords(output, job);
     if (err) {
         return err;
     }
@@ -623,9 +624,10 @@ static MyError plot_setup3points(int32_t x2, int32_t y2,
 {
     JobWS& job = *(JobWS *)ws.currentJob();
     PDriverWS& psWS = *(PDriverWS *)&ws;
+    Output output(job);
     MyError err = nullptr;
 #if PSCoordSpeedUps
-    err = ensure_OScoords(job, psWS);
+    err = ensure_OScoords(output, job);
     if (err) {
         return err;
     }
@@ -649,9 +651,10 @@ static MyError plot_setupcircle(int32_t x2, int32_t y2,
 {
     JobWS& job = *(JobWS *)ws.currentJob();
     PDriverWS& psWS = *(PDriverWS *)&ws;
+    Output output(job);
     MyError err = nullptr;
 #if PSCoordSpeedUps
-    err = ensure_OScoords(job, psWS);
+    err = ensure_OScoords(output, job);
     if (err) {
         return err;
     }
@@ -674,9 +677,10 @@ static MyError plot_setuparc(int32_t x2, int32_t y2,
 {
     JobWS& job = *(JobWS *)ws.currentJob();
     PDriverWS& psWS = *(PDriverWS *)&ws;
+    Output output(job);
     MyError err = nullptr;
 #if PSCoordSpeedUps
-    err = ensure_OScoords(job, psWS);
+    err = ensure_OScoords(output, job);
     if (err) {
         return err;
     }
@@ -695,9 +699,10 @@ static MyError plot_setupellipse(int32_t x2, int32_t y2,
 {
     JobWS *ps_job_ws = (JobWS *)ws.currentJob();
     PDriverWS& psWS = *(PDriverWS *)&ws;
+    Output output(*ps_job_ws);
     MyError err = nullptr;
 #if PSCoordSpeedUps
-    err = ensure_OScoords(*ps_job_ws, psWS);
+    err = ensure_OScoords(output, *ps_job_ws);
     if (err) {
         return err;
     }
@@ -998,9 +1003,10 @@ MyError plot_point(int32_t x2, int32_t y2,
 
     JobWS& job = *(JobWS *)ws.currentJob();
     PDriverWS& psWS = *(PDriverWS *)&ws;
+    Output output(job);
     MyError err = nullptr;
 #if PSCoordSpeedUps
-    err = ensure_OScoords(job, psWS);
+    err = ensure_OScoords(output, job);
     if (err) {
         return err;
     }
@@ -1010,7 +1016,6 @@ MyError plot_point(int32_t x2, int32_t y2,
     }
 #endif
 
-    Output output(job);
     err = pdf_moveto(x2, y2, output);
     if (err) {
         return err;

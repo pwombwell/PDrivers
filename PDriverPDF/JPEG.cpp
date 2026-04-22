@@ -45,7 +45,6 @@ MyError jpeg_plotscaled(const uint8_t *jpeg,
                         CoreWS& ws)
 {
     JobWS& job = (JobWS&)*ws.currentJob();
-    PDriverWS& psWS = *(PDriverWS *)&ws;
     (void)flags;
     MyError err = nullptr;
 
@@ -82,7 +81,7 @@ MyError jpeg_plotscaled(const uint8_t *jpeg,
     int32_t draw_x = x.raw();
     int32_t draw_y = y.raw();
 
-    Output output(psWS);
+    Output output(job);
 
     if ((err = output.write("q\n")) != nullptr)
         return err;
@@ -111,10 +110,13 @@ MyError jpeg_plotscaled(const uint8_t *jpeg,
     return nullptr;
 }
 
-static MyError commonPrologue(const uint8_t* jpeg, uint32_t length, PDF::ImageRecord*& imageRecord, PDriverWS& ws)
+static MyError commonPrologue(const uint8_t* jpeg,
+                              uint32_t length,
+                              PDF::ImageRecord*& imageRecord,
+                              JobWS& job,
+                              Output& output)
 {
     MyError err;
-    JobWS& job = (JobWS&)*ws.currentJob();
 
     JPEG::Info info;
     if ((err = info.parse(jpeg, length)) != nullptr)
@@ -124,19 +126,15 @@ static MyError commonPrologue(const uint8_t* jpeg, uint32_t length, PDF::ImageRe
     if (!imageRecord)
         return MyError::OOM();
 
-    Output output(ws);
-
     if ((err = output.write("q\n")) != nullptr)
         return err;
 
     return nullptr;
 }
 
-static MyError commonEpilogue(PDF::ImageRecord& record, PDriverWS& ws)
+static MyError commonEpilogue(PDF::ImageRecord& record, Output& output)
 {
     MyError err;
-
-    Output output(ws);
 
     if ((err = output.write("cm\n")) != nullptr)
         return err;
@@ -155,15 +153,15 @@ MyError jpeg_plottransformed(const uint8_t* jpeg, uint32_t length,
                              const Draw::Matrix& matrix, CoreWS& ws)
 {
     MyError err;
-    PDriverWS& psWS = *(PDriverWS *)&ws;
+    JobWS& job = toJobWS(*ws.currentJob());
     PDF::ImageRecord* imageRecord;
 
     if (ws.m_countingPass)
         return nullptr;
 
-    Output output(psWS);
+    Output output(job);
 
-    if ((err = commonPrologue(jpeg, length, imageRecord, psWS)) != nullptr)
+    if ((err = commonPrologue(jpeg, length, imageRecord, job, output)) != nullptr)
         return err;
 
     if ((err = jpeg_output_fixed_space(matrix.a, output)) != nullptr)
@@ -216,7 +214,7 @@ MyError jpeg_plottransformed(const uint8_t* jpeg, uint32_t length,
     if ((err = output.writeSpace(0)) != nullptr)
         return err;
 
-    return commonEpilogue(*imageRecord, psWS);
+    return commonEpilogue(*imageRecord, output);
 }
 
 // Device.h entry point
@@ -224,16 +222,16 @@ MyError jpeg_plottransformed(const uint8_t* jpeg, uint32_t length,
                              const Sprite::Coords& coords, CoreWS& ws)
 {
     MyError err;
-    PDriverWS& psWS = *(PDriverWS *)&ws;
+    JobWS& job = toJobWS(*ws.currentJob());
     PDF::ImageRecord* imageRecord;
 
     if (ws.m_countingPass)
         return nullptr;
 
-    if ((err = commonPrologue(jpeg, length, imageRecord, psWS)) != nullptr)
-        return err;
+    Output output(job);
 
-    Output output(psWS);
+    if ((err = commonPrologue(jpeg, length, imageRecord, job, output)) != nullptr)
+        return err;
 
     Draw::Unit a = coords[1].x - coords[0].x; // x1 - x0;
     Draw::Unit b = coords[1].y - coords[0].y; // y1 - y0;
@@ -255,5 +253,5 @@ MyError jpeg_plottransformed(const uint8_t* jpeg, uint32_t length,
     if ((err = jpeg_output_fixed_space(f, output)) != nullptr)
         return err;
 
-    return commonEpilogue(*imageRecord, psWS);
+    return commonEpilogue(*imageRecord, output);
 }

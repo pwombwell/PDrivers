@@ -17,11 +17,15 @@ public:
     MyError write(uint8_t c) { return write(char(c)); }
     MyError write(int32_t v);       // `output_number`
     MyError write(uint32_t v);
+    MyError write(OS::Millipoint v);
     MyError write(Draw::Unit v);
+
+    // Output a byte as a two digit hexadecimal number.
     MyError writeHexByte(uint8_t value);
 
     MyError writeSpace(int32_t v);  // `output_numberspace`
     MyError writeSpace(OS::Unit v);
+    MyError writeSpace(OS::Millipoint v);
     MyError writeSpace(Draw::Unit v);
 
     // Output 's', terminated by a character not between min/max (inclusive).

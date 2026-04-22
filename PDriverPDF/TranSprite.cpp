@@ -167,19 +167,19 @@ static MyError transsprite_plot(uint32_t reason,
     Geometry::Size<uint32_t> clip(spriteWidth, spriteHeight); // potentially clipped size
 
 #if PSCoordSpeedUps
-    err = ensure_OScoords(*ps_job_ws, psWS);
+    err = ensure_OScoords(output, *ps_job_ws);
     if (err) {
         goto transsprite_cleanup;
     }
 #endif
-    err = output_gsave(*ps_job_ws, psWS);
+    err = output_gsave(output, *ps_job_ws);
     if (err) {
         goto transsprite_cleanup;
     }
     gsave_active = true;
 
     if (spriteWidth == 0 || spriteHeight == 0) {
-        err = output_grestore(*ps_job_ws, psWS);
+        err = output_grestore(output, *ps_job_ws);
         gsave_active = false;
         goto transsprite_cleanup;
     }
@@ -193,7 +193,7 @@ static MyError transsprite_plot(uint32_t reason,
             useMask = false;
 
         if ((gcolAction & Sprite::PlotAction_GCOLMask) != OS::GCOLAction_Src) {
-            err = output_grestore(*ps_job_ws, psWS);
+            err = output_grestore(output, *ps_job_ws);
             gsave_active = false;
             goto transsprite_cleanup;
         }
@@ -323,12 +323,12 @@ static MyError transsprite_plot(uint32_t reason,
         goto transsprite_cleanup;
     }
 
-    err = output_grestore(*ps_job_ws, psWS);
+    err = output_grestore(output, *ps_job_ws);
     gsave_active = false;
 
 transsprite_cleanup:
     if (gsave_active) {
-        MyError grestore_err = output_grestore(*ps_job_ws, psWS);
+        MyError grestore_err = output_grestore(output, *ps_job_ws);
         if (!err) {
             err = grestore_err;
         }

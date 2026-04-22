@@ -1,8 +1,11 @@
 #ifndef PDRIVERPDF_PRIVATE_H
 #define PDRIVERPDF_PRIVATE_H
 
+#include <stdint.h>
+
 class PDriverWS;
 class JobWS;
+class Output;
 
 /* Private subroutines only needed for the PDF printer driver. */
 
@@ -17,59 +20,50 @@ class JobWS;
  *        String is guaranteed not to contain control characters (but may
  *          include DELETEs, which will be output as octal escape sequences).
  */
-MyError output_PSstring(const uint8_t *str, uint32_t len,
-                                 PDriverWS& ws);
-MyError output_PSstringBackwards(const uint8_t *str, uint32_t len,
-                                          PDriverWS& ws);
+MyError output_PSstring(const uint8_t* str, uint32_t len,
+                                 Output& output);
+MyError output_PSstringBackwards(const uint8_t* str, uint32_t len,
+                                          Output& output);
 
 /* Ensure that we are using the OS co-ordinate system. */
-MyError ensure_OScoords(JobWS& jobWS,
-                                 PDriverWS& ws);
+MyError ensure_OScoords(Output& output, JobWS& job);
 
 /* Ensure that we are using the text co-ordinate system with the correct
  * current font factors.
  */
-MyError ensure_textcoords(JobWS& jobWS,
-                                   PDriverWS& ws);
+MyError ensure_textcoords(Output& output, JobWS& job);
 
 /* Output save/restore and update the colour control information accordingly. */
-MyError output_save(JobWS& jobWS,
-                             PDriverWS& ws);
-MyError output_gsave(JobWS& jobWS,
-                              PDriverWS& ws);
-MyError output_restore(JobWS& jobWS,
-                                PDriverWS& ws);
-MyError output_grestore(JobWS& jobWS,
-                                 PDriverWS& ws);
+MyError output_save(Output& output, JobWS& job);
+MyError output_gsave(Output& output, JobWS& job);
+MyError output_restore(Output& output, JobWS& job);
+MyError output_grestore(Output& output, JobWS& job);
 
 /* Send the string pointed to by s and containing len characters, but only
  * outputting characters between min and max (inclusive).
  */
 MyError output_stringN(const char *s, int32_t len, uint8_t min, uint8_t max,
-                                PDriverWS& ws);
+                                Output& output);
 
 /* Put an immediate string through OS_GSTrans and send the results. */
-MyError output_immgstring(const char *s, PDriverWS& ws);
+MyError output_immgstring(const char *s, Output& output);
 
 /* Put the string pointed to by s through OS_GSTrans and send the results. */
-MyError output_gstring(const char *s, PDriverWS& ws);
-
-/* Output a byte as a two digit hexadecimal number. */
-MyError output_hexbyte(uint8_t value, PDriverWS& ws);
+MyError output_gstring(const char *s, Output& output);
 
 /* Output a byte buffer verbatim (binary-safe). */
 MyError output_bytes(const uint8_t *data,
                               uint32_t length,
-                              PDriverWS& ws);
+                              Output& output);
 
 /* Output a coordinate pair (x, y) in decimal format. */
-MyError output_coordpair(int32_t x, int32_t y, PDriverWS& ws);
+MyError output_coordpair(int32_t x, int32_t y, Output& output);
 
 /* Output the RGB value in the top 24 bits of bbGGRR00 in decimal format. */
-MyError output_rgbvalue(uint32_t bbGGRR00, PDriverWS& ws);
+MyError output_rgbvalue(uint32_t bbGGRR00, Output& output);
 
 /* Read the value of a system variable and print it to the output stream. */
-MyError output_variable(const char *name, PDriverWS& ws);
+MyError output_variable(const char *name, Output& output);
 
 /* ---- PDF writer helpers ---- */
 MyError pdf_begin_document(JobWS& jobWS, const char *title);

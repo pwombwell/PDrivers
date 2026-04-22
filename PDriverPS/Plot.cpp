@@ -2,6 +2,8 @@
 #include "Plot.h"
 
 #include "Colour.h"
+#include "JobWS.h"
+#include "Output.h"
 #include "PDriverPS.h"
 #include "Private.h"
 
@@ -21,14 +23,14 @@ static int32_t plot_y(const Point<OS::Unit>& point)
 }
 
 static MyError plot_setup2points(int32_t x2, int32_t y2,
-                                         int32_t x1, int32_t y1,
-                                         CoreWS& ws)
+                                 int32_t x1, int32_t y1,
+                                 Output& output,
+                                 JobWS& jobWS,
+                                 CoreWS& ws)
 {
-    JobWS *ps_job_ws = (JobWS *)ws.currentJob();
-    PDriverWS& psWS = *(PDriverWS *)&ws;
     MyError err = nullptr;
 #if PSCoordSpeedUps
-    err = ensure_OScoords(*ps_job_ws, psWS);
+    err = ensure_OScoords(output, jobWS);
     if (err) {
         return err;
     }
@@ -38,23 +40,23 @@ static MyError plot_setup2points(int32_t x2, int32_t y2,
     }
 #endif
 
-    err = output_coordpair(x2, y2, psWS);
+    err = output_coordpair(x2, y2, output);
     if (err) {
         return err;
     }
-    return output_coordpair(x1, y1, psWS);
+    return output_coordpair(x1, y1, output);
 }
 
 static MyError plot_setup3points(int32_t x2, int32_t y2,
-                                         int32_t x1, int32_t y1,
-                                         int32_t x0, int32_t y0,
-                                         CoreWS& ws)
+                                 int32_t x1, int32_t y1,
+                                 int32_t x0, int32_t y0,
+                                 Output& output,
+                                 JobWS& jobWS,
+                                 CoreWS& ws)
 {
-    JobWS *ps_job_ws = (JobWS *)ws.currentJob();
-    PDriverWS& psWS = *(PDriverWS *)&ws;
     MyError err = nullptr;
 #if PSCoordSpeedUps
-    err = ensure_OScoords(*ps_job_ws, psWS);
+    err = ensure_OScoords(output, jobWS);
     if (err) {
         return err;
     }
@@ -64,26 +66,26 @@ static MyError plot_setup3points(int32_t x2, int32_t y2,
     }
 #endif
 
-    err = output_coordpair(x2, y2, psWS);
+    err = output_coordpair(x2, y2, output);
     if (err) {
         return err;
     }
-    err = output_coordpair(x1, y1, psWS);
+    err = output_coordpair(x1, y1, output);
     if (err) {
         return err;
     }
-    return output_coordpair(x0, y0, psWS);
+    return output_coordpair(x0, y0, output);
 }
 
-static MyError plot_setupcircle(         int32_t x2, int32_t y2,
-                                        int32_t x1, int32_t y1,
-                                        CoreWS& ws)
+static MyError plot_setupcircle(int32_t x2, int32_t y2,
+                                int32_t x1, int32_t y1,
+                                Output& output,
+                                JobWS& jobWS,
+                                CoreWS& ws)
 {
-    JobWS *ps_job_ws = (JobWS *)ws.currentJob();
-    PDriverWS& psWS = *(PDriverWS *)&ws;
     MyError err = nullptr;
 #if PSCoordSpeedUps
-    err = ensure_OScoords(*ps_job_ws, psWS);
+    err = ensure_OScoords(output, jobWS);
     if (err) {
         return err;
     }
@@ -93,23 +95,23 @@ static MyError plot_setupcircle(         int32_t x2, int32_t y2,
     }
 #endif
 
-    err = output_coordpair(x1, y1, psWS);
+    err = output_coordpair(x1, y1, output);
     if (err) {
         return err;
     }
-    return output_coordpair(x2 - x1, y2 - y1, psWS);
+    return output_coordpair(x2 - x1, y2 - y1, output);
 }
 
-static MyError plot_setuparc(      int32_t x2, int32_t y2,
-                                     int32_t x1, int32_t y1,
-                                     int32_t x0, int32_t y0,
-                                     CoreWS& ws)
+static MyError plot_setuparc(int32_t x2, int32_t y2,
+                             int32_t x1, int32_t y1,
+                             int32_t x0, int32_t y0,
+                             Output& output,
+                             JobWS& jobWS,
+                             CoreWS& ws)
 {
-    JobWS *ps_job_ws = (JobWS *)ws.currentJob();
-    PDriverWS& psWS = *(PDriverWS *)&ws;
     MyError err = nullptr;
 #if PSCoordSpeedUps
-    err = ensure_OScoords(*ps_job_ws, psWS);
+    err = ensure_OScoords(output, jobWS);
     if (err) {
         return err;
     }
@@ -119,27 +121,27 @@ static MyError plot_setuparc(      int32_t x2, int32_t y2,
     }
 #endif
 
-    err = output_coordpair(x0, y0, psWS);
+    err = output_coordpair(x0, y0, output);
     if (err) {
         return err;
     }
-    err = output_coordpair(x2 - x0, y2 - y0, psWS);
+    err = output_coordpair(x2 - x0, y2 - y0, output);
     if (err) {
         return err;
     }
-    return output_coordpair(x1 - x0, y1 - y0, psWS);
+    return output_coordpair(x1 - x0, y1 - y0, output);
 }
 
-static MyError plot_setupellipse(          int32_t x2, int32_t y2,
-                                         int32_t x1, int32_t y1,
-                                         int32_t x0, int32_t y0,
-                                         CoreWS& ws)
+static MyError plot_setupellipse(int32_t x2, int32_t y2,
+                                 int32_t x1, int32_t y1,
+                                 int32_t x0, int32_t y0,
+                                 Output& output,
+                                 JobWS& jobWS,
+                                 CoreWS& ws)
 {
-    JobWS *ps_job_ws = (JobWS *)ws.currentJob();
-    PDriverWS& psWS = *(PDriverWS *)&ws;
     MyError err = nullptr;
 #if PSCoordSpeedUps
-    err = ensure_OScoords(*ps_job_ws, psWS);
+    err = ensure_OScoords(output, jobWS);
     if (err) {
         return err;
     }
@@ -149,28 +151,28 @@ static MyError plot_setupellipse(          int32_t x2, int32_t y2,
     }
 #endif
 
-    err = output_numberspace(x1 - x0, psWS);
+    err = output.write(x1 - x0);
     if (err) {
         return err;
     }
-    err = output_coordpair(x2 - x0, y2 - y0, psWS);
+    err = output_coordpair(x2 - x0, y2 - y0, output);
     if (err) {
         return err;
     }
-    return output_coordpair(x0, y0, psWS);
+    return output_coordpair(x0, y0, output);
 }
 
-static MyError plot_line_common(         int32_t x2, int32_t y2,
-                                        int32_t x1, int32_t y1,
-                                        CoreWS& ws)
+static MyError plot_line_common(int32_t x2, int32_t y2,
+                                int32_t x1, int32_t y1,
+                                CoreWS& ws)
 {
-    PDriverWS& psWS = *(PDriverWS *)&ws;
-    MyError err = plot_setup2points(x2, y2, x1, y1,
-                                            ws);
+    JobWS& jobWS = toJobWS(*ws.currentJob());
+    Output output(jobWS);
+    MyError err = plot_setup2points(x2, y2, x1, y1, output, jobWS, ws);
     if (err) {
         return err;
     }
-    return output_immstring("Li\n", psWS);
+    return output.write("Li\n");
 }
 
 MyError plot_linebothends(   int32_t x2, int32_t y2,
@@ -289,11 +291,11 @@ MyError plot_point(int32_t x2, int32_t y2,
     (void)x0;
     (void)y0;
 
-    JobWS *ps_job_ws = (JobWS *)ws.currentJob();
-    PDriverWS& psWS = *(PDriverWS *)&ws;
+    JobWS& jobWS = toJobWS(*ws.currentJob());
+    Output output(jobWS);
     MyError err = nullptr;
 #if PSCoordSpeedUps
-    err = ensure_OScoords(*ps_job_ws, psWS);
+    err = ensure_OScoords(output, jobWS);
     if (err) {
         return err;
     }
@@ -303,11 +305,11 @@ MyError plot_point(int32_t x2, int32_t y2,
     }
 #endif
 
-    err = output_coordpair(x2, y2, psWS);
+    err = output_coordpair(x2, y2, output);
     if (err) {
         return err;
     }
-    return output_immstring("Pt\n", psWS);
+    return output.write("Pt\n");
 }
 
 MyError plot_triangle(int32_t x2, int32_t y2,
@@ -315,13 +317,13 @@ MyError plot_triangle(int32_t x2, int32_t y2,
                               int32_t x0, int32_t y0,
                               CoreWS& ws)
 {
-    PDriverWS& psWS = *(PDriverWS *)&ws;
-    MyError err = plot_setup3points(x2, y2, x1, y1, x0, y0,
-                                            ws);
+    JobWS& jobWS = toJobWS(*ws.currentJob());
+    Output output(jobWS);
+    MyError err = plot_setup3points(x2, y2, x1, y1, x0, y0, output, jobWS, ws);
     if (err) {
         return err;
     }
-    return output_immstring("Tr\n", psWS);
+    return output.write("Tr\n");
 }
 
 MyError plot_rectangle(int32_t x2, int32_t y2,
@@ -331,13 +333,13 @@ MyError plot_rectangle(int32_t x2, int32_t y2,
 {
     (void)x0;
     (void)y0;
-    PDriverWS& psWS = *(PDriverWS *)&ws;
-    MyError err = plot_setup2points(x2, y2, x1, y1,
-                                            ws);
+    JobWS& jobWS = toJobWS(*ws.currentJob());
+    Output output(jobWS);
+    MyError err = plot_setup2points(x2, y2, x1, y1, output, jobWS, ws);
     if (err) {
         return err;
     }
-    return output_immstring("Rc\n", psWS);
+    return output.write("Rc\n");
 }
 
 MyError plot_parallelogram(    int32_t x2, int32_t y2,
@@ -345,13 +347,13 @@ MyError plot_parallelogram(    int32_t x2, int32_t y2,
                                    int32_t x0, int32_t y0,
                                    CoreWS& ws)
 {
-    PDriverWS& psWS = *(PDriverWS *)&ws;
-    MyError err = plot_setup3points(x2, y2, x1, y1, x0, y0,
-                                            ws);
+    JobWS& jobWS = toJobWS(*ws.currentJob());
+    Output output(jobWS);
+    MyError err = plot_setup3points(x2, y2, x1, y1, x0, y0, output, jobWS, ws);
     if (err) {
         return err;
     }
-    return output_immstring("Pr\n", psWS);
+    return output.write("Pr\n");
 }
 
 MyError plot_strokecircle(   int32_t x2, int32_t y2,
@@ -361,13 +363,13 @@ MyError plot_strokecircle(   int32_t x2, int32_t y2,
 {
     (void)x0;
     (void)y0;
-    PDriverWS& psWS = *(PDriverWS *)&ws;
-    MyError err = plot_setupcircle(x2, y2, x1, y1,
-                                           ws);
+    JobWS& jobWS = toJobWS(*ws.currentJob());
+    Output output(jobWS);
+    MyError err = plot_setupcircle(x2, y2, x1, y1, output, jobWS, ws);
     if (err) {
         return err;
     }
-    return output_immstring("CS\n", psWS);
+    return output.write("CS\n");
 }
 
 MyError plot_fillcircle( int32_t x2, int32_t y2,
@@ -377,13 +379,13 @@ MyError plot_fillcircle( int32_t x2, int32_t y2,
 {
     (void)x0;
     (void)y0;
-    PDriverWS& psWS = *(PDriverWS *)&ws;
-    MyError err = plot_setupcircle(x2, y2, x1, y1,
-                                           ws);
+    JobWS& jobWS = toJobWS(*ws.currentJob());
+    Output output(jobWS);
+    MyError err = plot_setupcircle(x2, y2, x1, y1, output, jobWS, ws);
     if (err) {
         return err;
     }
-    return output_immstring("CF\n", psWS);
+    return output.write("CF\n");
 }
 
 MyError plot_strokearc(int32_t x2, int32_t y2,
@@ -391,13 +393,13 @@ MyError plot_strokearc(int32_t x2, int32_t y2,
                                int32_t x0, int32_t y0,
                                CoreWS& ws)
 {
-    PDriverWS& psWS = *(PDriverWS *)&ws;
-    MyError err = plot_setuparc(x2, y2, x1, y1, x0, y0,
-                                        ws);
+    JobWS& jobWS = toJobWS(*ws.currentJob());
+    Output output(jobWS);
+    MyError err = plot_setuparc(x2, y2, x1, y1, x0, y0, output, jobWS, ws);
     if (err) {
         return err;
     }
-    return output_immstring("Ac\n", psWS);
+    return output.write("Ac\n");
 }
 
 MyError plot_fillchord(int32_t x2, int32_t y2,
@@ -405,13 +407,13 @@ MyError plot_fillchord(int32_t x2, int32_t y2,
                                int32_t x0, int32_t y0,
                                CoreWS& ws)
 {
-    PDriverWS& psWS = *(PDriverWS *)&ws;
-    MyError err = plot_setuparc(x2, y2, x1, y1, x0, y0,
-                                        ws);
+    JobWS& jobWS = toJobWS(*ws.currentJob());
+    Output output(jobWS);
+    MyError err = plot_setuparc(x2, y2, x1, y1, x0, y0, output, jobWS, ws);
     if (err) {
         return err;
     }
-    return output_immstring("Cd\n", psWS);
+    return output.write("Cd\n");
 }
 
 MyError plot_fillsector( int32_t x2, int32_t y2,
@@ -419,13 +421,13 @@ MyError plot_fillsector( int32_t x2, int32_t y2,
                                 int32_t x0, int32_t y0,
                                 CoreWS& ws)
 {
-    PDriverWS& psWS = *(PDriverWS *)&ws;
-    MyError err = plot_setuparc(x2, y2, x1, y1, x0, y0,
-                                        ws);
+    JobWS& jobWS = toJobWS(*ws.currentJob());
+    Output output(jobWS);
+    MyError err = plot_setuparc(x2, y2, x1, y1, x0, y0, output, jobWS, ws);
     if (err) {
         return err;
     }
-    return output_immstring("Sc\n", psWS);
+    return output.write("Sc\n");
 }
 
 MyError plot_strokeellipse(    int32_t x2, int32_t y2,
@@ -433,13 +435,13 @@ MyError plot_strokeellipse(    int32_t x2, int32_t y2,
                                    int32_t x0, int32_t y0,
                                    CoreWS& ws)
 {
-    PDriverWS& psWS = *(PDriverWS *)&ws;
-    MyError err = plot_setupellipse(x2, y2, x1, y1, x0, y0,
-                                            ws);
+    JobWS& jobWS = toJobWS(*ws.currentJob());
+    Output output(jobWS);
+    MyError err = plot_setupellipse(x2, y2, x1, y1, x0, y0, output, jobWS, ws);
     if (err) {
         return err;
     }
-    return output_immstring("ES\n", psWS);
+    return output.write("ES\n");
 }
 
 MyError plot_fillellipse(  int32_t x2, int32_t y2,
@@ -447,26 +449,27 @@ MyError plot_fillellipse(  int32_t x2, int32_t y2,
                                  int32_t x0, int32_t y0,
                                  CoreWS& ws)
 {
-    PDriverWS& psWS = *(PDriverWS *)&ws;
-    MyError err = plot_setupellipse(x2, y2, x1, y1, x0, y0,
-                                            ws);
+    JobWS& jobWS = toJobWS(*ws.currentJob());
+    Output output(jobWS);
+    MyError err = plot_setupellipse(x2, y2, x1, y1, x0, y0, output, jobWS, ws);
     if (err) {
         return err;
     }
-    return output_immstring("EF\n", psWS);
+    return output.write("EF\n");
 }
 
 MyError plot_fillclipbox(CoreJobWS& coreJob)
 {
     CoreWS& ws = CoreWS::instance();
-    PDriverWS& psWS = *(PDriverWS *)&ws;
+    JobWS& jobWS = toJobWS(coreJob);
+    Output output(jobWS);
 #if PSCoordSpeedUps
     MyError err = colour_ensure(ws);
     if (err) {
         return err;
     }
 #endif
-    return output_immstring("CP fill\n", psWS);
+    return output.write("CP fill\n");
 }
 
 MyError plot_linebothends(const Point<OS::Unit>& p0,

@@ -73,6 +73,11 @@ MyError OutputBuffer::write(uint32_t value)
     return write(out);
 }
 
+MyError OutputBuffer::write(OS::Millipoint v)
+{
+    return write(v.raw());
+}
+
 MyError OutputBuffer::write(Draw::Unit value)
 {
     int32_t v = value.raw();
@@ -127,6 +132,7 @@ MyError OutputBuffer::write(Draw::Unit value)
     return nullptr;
 }
 
+// `output_hexbyte`
 MyError OutputBuffer::writeHexByte(uint8_t value)
 {
     static const char hexdigits[] = "0123456789ABCDEF";
@@ -148,6 +154,11 @@ MyError OutputBuffer::writeSpace(int32_t v)
 }
 
 MyError OutputBuffer::writeSpace(OS::Unit v)
+{
+    return writeSpace(v.raw());
+}
+
+MyError OutputBuffer::writeSpace(OS::Millipoint v)
 {
     return writeSpace(v.raw());
 }

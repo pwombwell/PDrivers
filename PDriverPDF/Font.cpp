@@ -41,13 +41,11 @@ static MyError font_output_realspace(int32_t numerator,
 }
 
 static MyError font_output_text_matrix(const Draw::Matrix& matrix,
-                                               int32_t tx,
-                                               int32_t ty,
-                                            PDriverWS& psWS)
+                                       int32_t tx,
+                                       int32_t ty,
+                                       Output& output)
 {
     MyError err;
-
-    Output output(psWS);
     
     if ((err = font_output_realspace(matrix.a.raw(), 65536, output)) != nullptr)
         return err;
@@ -94,11 +92,9 @@ static const char *font_makepsfont_resolve_name(const char *name,
 }
 
 static MyError font_output_identity_text_matrix(int32_t tx,
-                                                        int32_t ty,
-                                                    PDriverWS& psWS)
+                                                int32_t ty,
+                                                Output& output)
 {
-    Output output(psWS);
-
     MyError err;
     if ((err = output.write("1 0 0 1 ")) != nullptr)
         return err;
@@ -109,11 +105,8 @@ static MyError font_output_identity_text_matrix(int32_t tx,
     return output.write("Tm\n");
 }
 
-static MyError font_output_pdf_charliteral(uint8_t c,
-                                                   PDriverWS& psWS)
+static MyError font_output_pdf_charliteral(uint8_t c, Output& output)
 {
-    Output output(psWS);
-
     MyError err;
     if ((err = output.write('(')) != nullptr)
         return err;
@@ -171,20 +164,18 @@ static uint32_t font_codeunit_bytes(uint32_t flags) {
 }
 
 static MyError font_output_glyph_tj(const uint8_t *glyph,
-                                            uint32_t glyph_len,
-                                        PDriverWS& psWS)
+                                    uint32_t glyph_len,
+                                    Output& output)
 {
-    Output output(psWS);
-
     if (glyph_len == 1u) {
-        MyError err = font_output_pdf_charliteral(glyph[0], psWS);
+        MyError err = font_output_pdf_charliteral(glyph[0], output);
         if (err) {
             return err;
         }
         return output.write(" Tj\n");
     }
 
-    MyError err = output_PSstring(glyph, glyph_len, psWS);
+    MyError err = output_PSstring(glyph, glyph_len, output);
     if (err) {
         return err;
     }
@@ -259,15 +250,15 @@ static MyError font_scanstring_prefix(uint32_t font_handle,
 }
 
 static MyError font_draw_underline(uint32_t flags,
-                                           int32_t start_x,
-                                           int32_t start_y,
-                                           int32_t end_x,
-                                           int32_t end_y,
-                                           int32_t ulpos_signed,
-                                           int32_t ulthick,
-                                        CoreWS& ws,
-                                           JobWS& jobWS,
-                                           PDriverWS& psWS)
+                                   int32_t start_x,
+                                   int32_t start_y,
+                                   int32_t end_x,
+                                   int32_t end_y,
+                                   int32_t ulpos_signed,
+                                   int32_t ulthick,
+                                   CoreWS& ws,
+                                   JobWS& jobWS,
+                                   PDriverWS& psWS)
 {
     const FontPaintState& fontPaint = ws.fontPaint();
     if (ulthick == 0) {
@@ -301,12 +292,11 @@ static MyError font_draw_underline(uint32_t flags,
         return nullptr;
     }
 
-    MyError err = output_save(jobWS, psWS);
+    Output output(jobWS);
+    MyError err = output_save(output, jobWS);
     if (err) {
         return err;
     }
-
-    Output output(psWS);
 
     if ((err = output.writeSpace(line_width)) != nullptr)
         return err;
@@ -327,32 +317,30 @@ static MyError font_draw_underline(uint32_t flags,
     if ((err = output.write("l\nS\n")) != nullptr)
         return err;
 
-    return output_restore(jobWS, psWS);
+    return output_restore(output, jobWS);
 }
 
 /* Routines to get the correct RGB value for the foreground/background font colours. */
-static uint32_t font_getfgrgb(const CoreJobWS *core_job_ws,
-                              const JobWS& jobWS)
+static uint32_t font_getfgrgb(const JobWS& job)
 {
-    const FontColourState& colours(jobWS.fontColours().current());
+    const FontColourState& colours(job.fontColours().current());
     if (!colours.foregroundUsesGcol()) {
         return colours.foregroundRgb();
     }
 
     uint32_t gcol = colours.foregroundGcolWithOffset();
-    return gcol_lookup(gcol << 8, *core_job_ws);
+    return gcol_lookup(gcol << 8, job);
 }
 
-static uint32_t font_getbgrgb(const CoreJobWS *core_job_ws,
-                              const JobWS& jobWS)
+static uint32_t font_getbgrgb(const JobWS& job)
 {
-    const FontColourState& colours(jobWS.fontColours().current());
+    const FontColourState& colours(job.fontColours().current());
     if (!colours.backgroundUsesGcol()) {
         return colours.backgroundRgb();
     }
 
     uint32_t gcol = colours.backgroundGcol();
-    return gcol_lookup(gcol << 8, *core_job_ws);
+    return gcol_lookup(gcol << 8, job);
 }
 
 /* Subroutine to print a chunk of rubout box. */
@@ -398,7 +386,9 @@ static MyError font_dorubout(uint32_t bbGGRR00,
     JobWS& jobWS = (JobWS&)*ws.currentJob();
     PDriverWS& psWS = *(PDriverWS *)&ws;
 
-    err = ensure_OScoords(jobWS, psWS);
+    Output output(jobWS);
+
+    err = ensure_OScoords(output, jobWS);
     if (err) {
         return err;
     }
@@ -407,8 +397,6 @@ static MyError font_dorubout(uint32_t bbGGRR00,
     int32_t height = box_top - box_bottom;
     if (width <= 0 || height <= 0)
         return nullptr;
-
-    Output output(psWS);
 
     err = output.writeSpace(left);
     if (err) {
@@ -612,6 +600,7 @@ MyError font_stringstart(uint32_t *max_chars_minus1,
     JobWS& jobWS = (JobWS&)coreJob;
 #if PDF_FONT_STUB
     PDriverWS& psWS = (PDriverWS&)ws;
+    Output output(jobWS);
     if (max_chars_minus1) {
         *max_chars_minus1 = 0xFF00u;
     }
@@ -626,7 +615,8 @@ MyError font_stringstart(uint32_t *max_chars_minus1,
 #if PSTextSpeedUps
     jobWS.m_context.current().m_font = 0xffffffffu;
 #endif
-    return ensure_OScoords(jobWS, psWS);
+    (void)psWS;
+    return ensure_OScoords(output, jobWS);
 #else
     CoreJobWS *core_job_ws = ws.currentJob();
     JobWS& jobWS = (JobWS&)*ws.currentJob();
@@ -738,7 +728,7 @@ MyError font_passstart(uint32_t pass,
         return nullptr;
     }
 
-    uint32_t rgb = font_getbgrgb(&coreJob, jobWS);
+    uint32_t rgb = font_getbgrgb(jobWS);
     uint32_t *pending = &psWS.globaltempws.fontPlotting.pendingrubout_rgb;
     pending[0] = rgb;
     pending[1] = (uint32_t)fontPaint.m_ruboutBox.x0.raw();
@@ -840,7 +830,7 @@ MyError font_paintchunk(const uint8_t *chunk,
     }
 
     if (pass == 2) {
-        uint32_t new_rgb = font_getbgrgb(&coreJob, jobWS);
+        uint32_t new_rgb = font_getbgrgb(jobWS);
         uint32_t *pending = &psWS.globaltempws.fontPlotting.pendingrubout_rgb;
         uint32_t pending_rgb = pending[0];
         int32_t pending_left = (int32_t)pending[1];
@@ -888,7 +878,7 @@ MyError font_paintchunk(const uint8_t *chunk,
         return err;
     }
 
-    uint32_t rgb = font_getfgrgb(&coreJob, jobWS);
+    uint32_t rgb = font_getfgrgb(jobWS);
     err = colour_setrealrgb(rgb, jobWS);
     if (err) {
         return err;
@@ -900,7 +890,9 @@ MyError font_paintchunk(const uint8_t *chunk,
     }
 #endif
 
-    err = ensure_OScoords(jobWS, psWS);
+    Output output(jobWS);
+
+    err = ensure_OScoords(output, jobWS);
     if (err) {
         return err;
     }
@@ -960,8 +952,6 @@ MyError font_paintchunk(const uint8_t *chunk,
         font_size_16 = 160;
     }
 
-    Output output(psWS);
-
     if ((err = output.write("BT\n/F")) != nullptr)
         goto font_stub_cleanup;
     if ((err = output.write((int32_t)fontRecord->resourceId())) != nullptr)
@@ -978,9 +968,9 @@ MyError font_paintchunk(const uint8_t *chunk,
             const Draw::Matrix& m = fontPaint.m_matrix;
             int32_t tx = start_x + (m.e.raw() >> 8);
             int32_t ty = start_y + (m.f.raw() >> 8);
-            err = font_output_text_matrix(m, tx, ty, psWS);
+            err = font_output_text_matrix(m, tx, ty, output);
         } else {
-            err = font_output_identity_text_matrix(start_x, start_y, psWS);
+            err = font_output_identity_text_matrix(start_x, start_y, output);
         }
         if (err) {
             goto font_stub_cleanup;
@@ -988,12 +978,12 @@ MyError font_paintchunk(const uint8_t *chunk,
 
         if ((flags & FontPaintFlag_Reversed) != 0u) {
             if (render_alloc != nullptr) {
-                err = output_PSstring(render_chunk, length, psWS);
+                err = output_PSstring(render_chunk, length, output);
             } else {
-                err = output_PSstringBackwards(chunk, length, psWS);
+                err = output_PSstringBackwards(chunk, length, output);
             }
         } else {
-            err = output_PSstring(chunk, length, psWS);
+            err = output_PSstring(chunk, length, output);
         }
         if (err) {
             goto font_stub_cleanup;
@@ -1025,16 +1015,16 @@ MyError font_paintchunk(const uint8_t *chunk,
                 const Draw::Matrix& m = fontPaint.m_matrix;
                 int32_t tx = glyph_x + (m.e.raw() >> 8);
                 int32_t ty = glyph_y + (m.f.raw() >> 8);
-                err = font_output_text_matrix(m, tx, ty, psWS);
+                err = font_output_text_matrix(m, tx, ty, output);
             } else {
-                err = font_output_identity_text_matrix(glyph_x, glyph_y, psWS);
+                err = font_output_identity_text_matrix(glyph_x, glyph_y, output);
             }
             if (err) {
                 goto font_stub_cleanup;
             }
 
             const uint8_t *glyph = render_chunk + (i * codeunit_bytes);
-            if ((err = font_output_glyph_tj(glyph, codeunit_bytes, psWS)) != nullptr)
+            if ((err = font_output_glyph_tj(glyph, codeunit_bytes, output)) != nullptr)
                 goto font_stub_cleanup;
         }
     }

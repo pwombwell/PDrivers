@@ -9,8 +9,7 @@ class JobWS;
 class Output : public OutputBuffer
 {
 public:
-    Output(CoreWS& ws);
-    Output(JobWS& job); // this seems the more sensible constructor.
+    Output(JobWS& job);
 
     // PS-specific output handlers go in here.
 

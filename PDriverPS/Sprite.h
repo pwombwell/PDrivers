@@ -5,6 +5,7 @@
 
 typedef struct PDriverWS PDriverWS;
 typedef struct JobWS JobWS;
+class Output;
 
 /* Sprite handling routines for the PostScript printer driver. */
 MyError sprite_commonoutput(const Sprite::Selector& sprite,
@@ -25,19 +26,19 @@ MyError sprite_mask_commonoutput(const Sprite::Selector& sprite,
 
 #if Medusa
 MyError sprite_output32bpp(const Sprite::Selector& sprite,
-                                    const Sprite::Info& spriteInfo,
-                                    int32_t widthPixels,
-                                    int32_t heightPixels,
-                                    bool useMask,
-                                    JobWS& jobWS,
-                                    PDriverWS& ws);
+                           const Sprite::Info& spriteInfo,
+                           int32_t widthPixels,
+                           int32_t heightPixels,
+                           bool useMask,
+                           JobWS& jobWS,
+                           Output& output);
 MyError sprite_output16bpp(const Sprite::Selector& sprite,
-                                    const Sprite::Info& spriteInfo,
-                                    int32_t widthPixels,
-                                    int32_t heightPixels,
-                                    bool useMask,
-                                    JobWS& jobWS,
-                                    PDriverWS& ws);
+                           const Sprite::Info& spriteInfo,
+                           int32_t widthPixels,
+                           int32_t heightPixels,
+                           bool useMask,
+                           JobWS& jobWS,
+                           Output& output);
 #endif
 
 #endif

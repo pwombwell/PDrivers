@@ -3,6 +3,7 @@
 #include "Colour.h"
 #include "GlobalWS.h"
 #include "JobWS.h"
+#include "Output.h"
 #include "PDriverPS.h"
 #include "Private.h"
 
@@ -24,18 +25,19 @@ static uint8_t *vducharsdefined_base(JobWS& job)
 }
 
 static MyError vdu5_define(uint8_t ch,
-                                   JobWS& jobWS,
-                                   PDriverWS& psWS)
+                           JobWS& jobWS,
+                           PDriverWS& psWS)
 {
     if (ch == 127) {
         return nullptr;
     }
 
-    MyError err = output_numberspace(ch, psWS);
+    Output output(jobWS);
+    MyError err = output.write(ch);
     if (err) {
         return err;
     }
-    err = output_immstring("DC ", psWS);
+    err = output.write("DC ");
     if (err) {
         return err;
     }
@@ -48,12 +50,12 @@ static MyError vdu5_define(uint8_t ch,
     }
 
     for (int i = 8; i >= 1; --i) {
-        err = output_hexbyte(block[i], psWS);
+        err = output.writeHexByte(block[i]);
         if (err) {
             return err;
         }
     }
-    err = output_immstring("\n", psWS);
+    err = output.write("\n");
     if (err) {
         return err;
     }
@@ -75,6 +77,7 @@ static MyError vdu5_emptybuffer(uint32_t count, CoreWS& ws)
     CoreJobWS *core_job_ws = ws.currentJob();
     JobWS *ps_job_ws = (JobWS *)ws.currentJob();
     PDriverWS& psWS = (PDriverWS&)ws;
+    Output output(*ps_job_ws);
 
     const Size<OS::Unit>& size(core_job_ws->vdu5().charSize());
 
@@ -84,7 +87,7 @@ static MyError vdu5_emptybuffer(uint32_t count, CoreWS& ws)
     }
 
 #if PSCoordSpeedUps
-    if ((err = ensure_OScoords(*ps_job_ws, psWS)) != nullptr)
+    if ((err = ensure_OScoords(output, *ps_job_ws)) != nullptr)
         return err;
     if ((err = colour_ensure(ws)) != nullptr)
         return err;
@@ -104,16 +107,16 @@ static MyError vdu5_emptybuffer(uint32_t count, CoreWS& ws)
             return err;
     }
 
-    if ((err = output_PSstring(buf, count, psWS)) != nullptr)
+    if ((err = output_PSstring(buf, count, output)) != nullptr)
         return err;
 
-    if ((err = output_coordpair(ps_job_ws->startofvdu5str, psWS)) != nullptr)
+    if ((err = output_coordpair(ps_job_ws->startofvdu5str, output)) != nullptr)
         return err;
-    if ((err = output_coordpair(size, psWS)) != nullptr)
+    if ((err = output_coordpair(size, output)) != nullptr)
         return err;
-    if ((err = output_coordpair(core_job_ws->vdu5().autoAdvance(), psWS)) != nullptr)
+    if ((err = output_coordpair(core_job_ws->vdu5().autoAdvance(), output)) != nullptr)
         return err;
-    if ((err = output_immstring("V\n", psWS)) != nullptr)
+    if ((err = output.write("V\n")) != nullptr)
         return err;
 
     core_job_ws->wrch().setTextBufferPos(0);
@@ -144,9 +147,10 @@ MyError vdu5_delete(Point<OS::Unit> p, CoreWS& ws)
     CoreJobWS *core_job_ws = ws.currentJob();
     JobWS *ps_job_ws = (JobWS *)ws.currentJob();
     PDriverWS& psWS = (PDriverWS&)ws;
+    Output output(*ps_job_ws);
     MyError err = nullptr;
 #if PSCoordSpeedUps
-    err = ensure_OScoords(*ps_job_ws, psWS);
+    err = ensure_OScoords(output, *ps_job_ws);
     if (err) {
         return err;
     }
@@ -156,19 +160,19 @@ MyError vdu5_delete(Point<OS::Unit> p, CoreWS& ws)
     }
 #endif
 
-    err = output_immstring("(\\177) ", psWS);
+    err = output.write("(\\177) ");
     if (err) {
         return err;
     }
-    err = output_coordpair(p, psWS);
+    err = output_coordpair(p, output);
     if (err) {
         return err;
     }
-    err = output_coordpair(core_job_ws->vdu5().charSize(), psWS);
+    err = output_coordpair(core_job_ws->vdu5().charSize(), output);
     if (err) {
         return err;
     }
-    return output_immstring("0 0 V\n", psWS);
+    return output.write("0 0 V\n");
 }
 
 MyError vdu5_flush(CoreJobWS& coreJob)

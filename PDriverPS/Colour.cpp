@@ -1,6 +1,7 @@
 #include "Core/PDriver.h"
 #include "Colour.h"
 
+#include "Output.h"
 #include "PDriverPS.h"
 #define PDRIVERPS_PRIVATE_NO_COMPAT_MACROS
 #include "Private.h"
@@ -12,23 +13,25 @@
 #include <stddef.h>
 
 static MyError emit_grey(uint8_t grey,
-                                  PDriverWS& ws)
+                         Output& output)
 {
-    MyError err = output_numberspace((int32_t)grey, ws);
+    MyError err = output.write((int32_t)grey);
     if (err) {
         return err;
     }
-    return output_immstring("G ", ws);
+
+    return output.write("G ");
 }
 
 static MyError emit_rgb(uint32_t bbGGRR00,
-                                 PDriverWS& ws)
+                        Output& output)
 {
-    MyError err = output_rgbvalue(bbGGRR00, ws);
+    MyError err = output_rgbvalue(bbGGRR00, output);
     if (err) {
         return err;
     }
-    return output_immstring("C ", ws);
+
+    return output.write("C ");
 }
 
 MyError colour_setrealrgb(uint32_t bbGGRR00, CoreJobWS& coreJob)
@@ -43,6 +46,7 @@ MyError colour_setrealrgb(uint32_t bbGGRR00, CoreJobWS& coreJob)
     return nullptr;
 #else
     GraphicsContext& ctx = jobWS.m_context.current();
+    Output output(jobWS);
 
     if ((coreJob.info.features & PDriverInfo::Colour_Colour) == 0u) {
         uint8_t grey = ColourUtils_rgbtogrey(bbGGRR00);
@@ -50,7 +54,7 @@ MyError colour_setrealrgb(uint32_t bbGGRR00, CoreJobWS& coreJob)
             return nullptr;
         }
         ctx.m_colour = (uint32_t)grey;
-        return emit_grey(grey, psWS);
+        return emit_grey(grey, output);
     }
 
     bbGGRR00 &= ~0xFFu;
@@ -58,7 +62,7 @@ MyError colour_setrealrgb(uint32_t bbGGRR00, CoreJobWS& coreJob)
         return nullptr;
     }
     ctx.m_colour = bbGGRR00;
-    return emit_rgb(bbGGRR00, psWS);
+    return emit_rgb(bbGGRR00, output);
 #endif
 }
 
@@ -71,6 +75,7 @@ MyError colour_ensure(CoreWS& ws)
 #if PSCoordSpeedUps
     uint32_t rgb = jobWS.realcolour;
     GraphicsContext& ctx = jobWS.m_context.current();
+    Output output(jobWS);
 
     if (!(core_job_ws->info.features() & PDriverInfo::Colour_Colour)) {
         uint8_t grey = ColourUtils_rgbtogrey(rgb);
@@ -78,7 +83,7 @@ MyError colour_ensure(CoreWS& ws)
             return nullptr;
         }
         ctx.m_colour = (uint32_t)grey;
-        return emit_grey(grey, psWS);
+        return emit_grey(grey, output);
     }
 
     rgb &= ~0xFFu;
@@ -86,7 +91,7 @@ MyError colour_ensure(CoreWS& ws)
         return nullptr;
     }
     ctx.m_colour = rgb;
-    return emit_rgb(rgb, psWS);
+    return emit_rgb(rgb, output);
 #else
     return nullptr;
 #endif

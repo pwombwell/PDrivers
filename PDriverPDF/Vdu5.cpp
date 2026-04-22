@@ -145,6 +145,7 @@ static MyError vdu5_emptybuffer(uint32_t count,
     CoreJobWS *core_job_ws = ws.currentJob();
     JobWS *ps_job_ws = (JobWS *)ws.currentJob();
     PDriverWS& psWS = *(PDriverWS *)&ws;
+    Output output(*ps_job_ws);
     if (count == 0)
         return nullptr;
 
@@ -155,7 +156,7 @@ static MyError vdu5_emptybuffer(uint32_t count,
     }
 
 #if PSCoordSpeedUps
-    if ((err = ensure_OScoords(*ps_job_ws, psWS)) != nullptr)
+    if ((err = ensure_OScoords(output, *ps_job_ws)) != nullptr)
         return err;
     if ((err = colour_ensure(ws)) != nullptr)
         return err;
@@ -205,8 +206,9 @@ MyError vdu5_delete(Point<OS::Unit> p, CoreWS& ws)
 
     JobWS *ps_job_ws = (JobWS *)ws.currentJob();
     PDriverWS& psWS = *(PDriverWS *)&ws;
+    Output output(*ps_job_ws);
 #if PSCoordSpeedUps
-    if ((err = ensure_OScoords(*ps_job_ws, psWS)) != nullptr)
+    if ((err = ensure_OScoords(output, *ps_job_ws)) != nullptr)
         return err;
     if ((err = colour_ensure(ws)) != nullptr)
         return err;

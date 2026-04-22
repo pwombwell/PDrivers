@@ -59,11 +59,10 @@ static void managejob_allocate_inittable(uint32_t *pixelvalues) {
 
 enum FontSupplied { FontSupplied_yes, FontSupplied_no };
 static MyError managejob_outputfontcomment(FontSupplied supplied,
+                                           Output& output,
                                            PDriverWS& psWS)
 {
     MyError err;
-
-    Output output(psWS);
 
     if ((err = output.write("%%Document")) != nullptr)
         return err;
@@ -109,7 +108,7 @@ static MyError managejob_outputfontcomment(FontSupplied supplied,
         }
         line++;
 
-        if ((err = output_string(name, 32, 126, psWS)) != nullptr)
+        if ((err = output_string(name, 32, 126, output)) != nullptr)
             break;
         if ((err = output.write('\n')) != nullptr)
             break;
@@ -149,31 +148,29 @@ void managejob_destroy(CoreJobWS* coreJobWS)
         delete &jobWS;
 }
 
-MyError managejob_init(const char *title,
-                       CoreJobWS& coreJobWS,
-                       CoreWS& ws)
+MyError managejob_init(const char *title, CoreJobWS& coreJobWS)
 {
-    JobWS *ps_job_ws = &toJobWS(coreJobWS);
-    PDriverWS& psWS = ws.toPDriverWS();
     MyError err;
+    JobWS& job = toJobWS(coreJobWS);
+    PDriverWS& psWS = PDriverWS::instance();
 
-#if PSDebugManageJ
-    err = output.write("% managejob_init\n", psWS);
-    if (err) {
-        return err;
-    }
-#endif
-
-    ps_job_ws->document() = PS::Document(!coreJobWS.illustrationjob,
-                                       psWS.globalverbose != 0,
-                                       psWS.globalaccents != 0,
-                                       psWS.globallevel2 != 0);
+    job.document() = PS::Document(!job.illustrationjob,
+                                  psWS.globalverbose != 0,
+                                  psWS.globalaccents != 0,
+                                  psWS.globallevel2 != 0);
 
     // Initialise bput and ASCII85 workspaces. ARM just reset its column
     // counter to zero.
     OutputBuffer::reset();
 
-    Output output(psWS);
+    Output output(job);
+
+#if PSDebugManageJ
+    err = output.write("% managejob_init\n");
+    if (err) {
+        return err;
+    }
+#endif
 
     /* Output print job header comments. */
     if ((err = output.write("%!PS-Adobe-2.0")) != nullptr)
@@ -192,15 +189,15 @@ MyError managejob_init(const char *title,
 
     if ((err = output.write("%%CreationDate: ")) != nullptr)
         return err;
-    if ((err = output_variable("Sys$Time", psWS)) != nullptr)
+    if ((err = output_variable("Sys$Time", output)) != nullptr)
         return err;
     if ((err = output.write(" ")) != nullptr)
         return err;
-    if ((err = output_variable("Sys$Date", psWS)) != nullptr)
+    if ((err = output_variable("Sys$Date", output)) != nullptr)
         return err;
     if ((err = output.write(" ")) != nullptr)
         return err;
-    if ((err = output_variable("Sys$Year", psWS)) != nullptr)
+    if ((err = output_variable("Sys$Year", output)) != nullptr)
         return err;
     if ((err = output.write('\n')) != nullptr)
         return err;
@@ -209,7 +206,7 @@ MyError managejob_init(const char *title,
     if (title != nullptr) {
         if ((err = output.write("%%Title: ")) != nullptr)
             return err;
-        if ((err = output_string(title, 32, 126, psWS)) != nullptr)
+        if ((err = output_string(title, 32, 126, output)) != nullptr)
             return err;
         if ((err = output.write('\n')) != nullptr)
             return err;
@@ -217,7 +214,7 @@ MyError managejob_init(const char *title,
 
     /* Now the intended recipient in PDriver$For, if it exists. */
     if (varExists("PDriver$For")) {
-        if ((err = output_gstring("%%For: <PDriver$For>", psWS)) != nullptr)
+        if ((err = output_gstring("%%For: <PDriver$For>", output)) != nullptr)
             return err;
         if ((err = output.write('\n')) != nullptr)
             return err;
@@ -225,7 +222,7 @@ MyError managejob_init(const char *title,
 
     /* And the intended address/routing in PDriver$Address, if that exists. */
     if (varExists("PDriver$Address")) {
-        if ((err = output_gstring("%%Routing: <PDriver$Address>", psWS)) != nullptr)
+        if ((err = output_gstring("%%Routing: <PDriver$Address>", output)) != nullptr)
             return err;
         if ((err = output.write('\n')) != nullptr)
             return err;
@@ -251,14 +248,11 @@ MyError managejob_init(const char *title,
     return nullptr;
 }
 
-MyError managejob_finalise(CoreJobWS *job_ws,
-                                   CoreWS& ws)
+MyError managejob_finalise(CoreJobWS& coreJob)
 {
-    if (job_ws == nullptr) {
-        return nullptr;
-    }
-    JobWS& job = *(JobWS*)job_ws;
-    PDriverWS& psWS = *(PDriverWS *)&ws;
+    JobWS& job = toJobWS(coreJob);
+    CoreWS& ws = CoreWS::instance();
+    PDriverWS& psWS = ws.toPDriverWS();
     PS::Document& document(job.document());
     MyError err;
 
@@ -280,7 +274,7 @@ MyError managejob_finalise(CoreJobWS *job_ws,
     /* Give the number of pages produced. */
     if ((err = output.write("%%Pages: ")) != nullptr)
         return err;
-    if ((err = output.write(job_ws->numberofpages)) != nullptr)
+    if ((err = output.write(job.numberofpages)) != nullptr)
         return err;
     if ((err = output.write('\n')) != nullptr)
         return err;
@@ -294,20 +288,20 @@ MyError managejob_finalise(CoreJobWS *job_ws,
 
     if ((err = output.write("%%BoundingBox: ")) != nullptr)
         return err;
-    if ((err = output_coordpair(left, bottom, psWS)) != nullptr)
+    if ((err = output_coordpair(left, bottom, output)) != nullptr)
         return err;
-    if ((err = output_numberspace(right, psWS)) != nullptr)
+    if ((err = output.writeSpace(right)) != nullptr)
         return err;
-    if ((err = output_number(top, psWS)) != nullptr)
+    if ((err = output.write(top)) != nullptr)
         return err;
     if ((err = output.write('\n')) != nullptr)
         return err;
 
     /* Output the DocumentFonts stuff (if not verbose). */
     if (document.fonts().hasDeclaredFontEntries()) {
-        if ((err = managejob_outputfontcomment(FontSupplied_no, psWS)) != nullptr)
+        if ((err = managejob_outputfontcomment(FontSupplied_no, output, psWS)) != nullptr)
             return err;
-        if ((err = managejob_outputfontcomment(FontSupplied_yes, psWS)) != nullptr)
+        if ((err = managejob_outputfontcomment(FontSupplied_yes, output, psWS)) != nullptr)
             return err;
     }
 
@@ -333,27 +327,21 @@ MyError managejob_finalise(CoreJobWS *job_ws,
     return output.flush();
 }
 
-MyError managejob_suspend(CoreJobWS *job_ws, CoreWS& ws)
+MyError managejob_suspend(CoreJobWS& job)
 {
     // Must not produce printer output, yet this clearly can...
-    // If only the output buffer were per-job.
-    PDriverWS& psWS = *(PDriverWS *)&ws;
-    return bput_flush(psWS);
+    Output output(toJobWS(job));
+
+    return output.flush();
 }
 
-MyError managejob_resume(CoreJobWS *job_ws, CoreWS& ws)
+MyError managejob_resume(CoreJobWS& job)
 {
     return nullptr;
 }
 
-MyError managejob_abort(CoreJobWS *job_ws,
-                                CoreWS& ws)
+MyError managejob_abort(CoreJobWS& job)
 {
-    (void)ws;
-    if (job_ws == nullptr) {
-        return nullptr;
-    }
     /* Set the output stream to 0 if the job is aborted. */
-    int32_t handle = (int32_t)job_ws->jobhandle;
-    return XOS_Args(3, handle, 0);
+    return XOS_Args(3, job.jobhandle, 0);
 }
