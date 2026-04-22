@@ -95,35 +95,35 @@ void managejob_destroy(CoreJobWS* jobWS);
  * title may be nullptr or a control/top-bit terminated title string.
  * If output is redirected to a sprite, allocate sprite/save-area here.
  */
-MyError managejob_init(const char* title, CoreJobWS& jobWS, CoreWS& ws);
+MyError managejob_init(const char* title, CoreJobWS& coreJob);
 
 /*
  * Suspend a job.
  *
  * Must not produce printer output.
  */
-MyError managejob_suspend(CoreJobWS *job_ws, CoreWS& ws);
+MyError managejob_suspend(CoreJobWS& coreJob);
 
 /*
  * Resume a job.
  *
  * Must not produce printer output.
  */
-MyError managejob_resume(CoreJobWS *job_ws, CoreWS& ws);
+MyError managejob_resume(CoreJobWS& coreJob);
 
 /*
  * Finalise a job.
  *
  * If output is redirected to a sprite, restore original output destination.
  */
-MyError managejob_finalise(CoreJobWS *job_ws, CoreWS& ws);
+MyError managejob_finalise(CoreJobWS& coreJob);
 
 /*
  * Abort a job.
  *
  * Must not produce printer output.
  */
-MyError managejob_abort(CoreJobWS *job_ws, CoreWS& ws);
+MyError managejob_abort(CoreJobWS& coreJob);
 
 
 /* Page and box management routines. */

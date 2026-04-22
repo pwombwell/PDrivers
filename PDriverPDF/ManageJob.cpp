@@ -20,7 +20,7 @@ static const char address_name[] = "PDriver$Address";
 /* Subroutine to initialise the 'pixelvalues' table if necessary.
  * V will be clear on entry to this routine - guaranteed by managejob_allocate.
  */
-static void managejob_allocate_inittable(uint32_t *pixelvalues) {
+static void managejob_allocate_inittable(uint32_t* pixelvalues) {
     uint32_t r4 = 3;
     for (int32_t r1 = 255; r1 >= 0; --r1) {
         uint32_t r2 = r4 & (uint32_t)r1;
@@ -44,74 +44,6 @@ static void managejob_allocate_inittable(uint32_t *pixelvalues) {
         }
         pixelvalues[r1] = r3;
     }
-}
-
-static MyError managejob_outputfontcomment(bool supplied,
-                                                   PDriverWS& psWS)
-{
-    MyError err;
-
-    Output output(psWS);
-
-    if ((err = output.write("%%Document")) != nullptr)
-        return err;
-    if (supplied) {
-        if ((err = output.write("Supplied")) != nullptr)
-            return err;
-    }
-    if ((err = output.write("Fonts: ")) != nullptr)
-        return err;
-
-    FontBlockEnumerationRecord* enumRecord =
-        (FontBlockEnumerationRecord*)psWS.globaltempws.fontPlotting.enumeration_buf;
-    uint32_t handle_state = 0;
-    uint32_t flags_state = 0;
-    uint32_t line = 0;
-
-    for (;;) {
-        uint32_t size = 12;
-        err = XPDriver_MiscOp(2, enumRecord, &size, &handle_state, &flags_state);
-        if (err)
-            break;
-        
-        if (size != 0) 
-            break;
-
-
-        uint32_t entryWord = enumRecord->word;
-        const char* name = enumRecord->riscosName;
-
-        if (!supplied) {
-            if (entryWord != PDriverMiscOp_PS_DF)
-                continue;
-        } else {
-            if (entryWord != PDriverMiscOp_PS_DSF)
-                continue;
-        }
-
-        if (line != 0) {
-            err = output.write("%%+ ");
-            if (err) {
-                break;
-            }
-        }
-        line++;
-
-        err = output.writeString(name, 32, 126);
-        if (err) {
-            break;
-        }
-        err = output.write('\n');
-        if (err) {
-            break;
-        }
-    }
-
-    if (err) {
-        return err;
-    }
-
-    return output.write('\n');
 }
 
 CoreJobWS* managejob_allocate(FileHandle file, bool illustration, CoreWS& ws)
@@ -188,56 +120,39 @@ MyError managejob_init(const char* title, CoreJobWS& coreJob, CoreWS& ws)
     return nullptr;
 }
 
-MyError managejob_finalise(CoreJobWS *coreJobWS,
-                                   CoreWS& ws)
+MyError managejob_finalise(CoreJobWS& coreJob)
 {
-    if (coreJobWS == nullptr)
-        return nullptr;
-
-    JobWS& jobWS(toJobWS(*coreJobWS));
-    PDriverWS& psWS = (PDriverWS&)ws;
     MyError err;
+    JobWS& job(toJobWS(coreJob));
 
 #if PSDebugManageJ
-    Output output(jobWS);
-    err = output.write("% managejob_finalise\n");
-    if (err) {
+    Output output(job);
+    if ((err = output.write("% managejob_finalise\n")) != nullptr)
         return err;
-    }
 #endif
 
-    err = pdf_end_document(jobWS, psWS);
+    err = pdf_end_document(job);
 
     /* Now free the list of declared fonts. */
-    jobWS.declaredfonts.empty();
-    jobWS.m_pdfDocument.freeDynamicStorage();
+    job.declaredfonts.empty();
+    job.m_pdfDocument.freeDynamicStorage();
 
-    if (err != nullptr)
-        return err;
-    return nullptr;
+    return err;
 }
 
-MyError managejob_suspend(CoreJobWS *jobWS, CoreWS& ws)
+MyError managejob_suspend(CoreJobWS& job)
 {
-    (void)jobWS;
-
-    PDriverWS& psWS = (PDriverWS&)ws;
+    PDriverWS& psWS = (PDriverWS&)CoreWS::instance();
     return bput_flush(psWS);
 }
 
-MyError managejob_resume(CoreJobWS*, CoreWS&)
+MyError managejob_resume(CoreJobWS& job)
 {
     return nullptr;
 }
 
-MyError managejob_abort(CoreJobWS *jobWS, CoreWS& ws)
+MyError managejob_abort(CoreJobWS& job)
 {
-    (void)ws;
-
-    if (jobWS == nullptr)
-        return nullptr;
-
-    /* Set the output stream to 0 if the job is aborted. */
-    int32_t handle = (int32_t)jobWS->jobhandle;
-    return XOS_Args(3, handle, 0);
+    // Set the output stream to 0 if the job is aborted.
+    return XOS_Args(3, job.jobhandle, 0);
 }

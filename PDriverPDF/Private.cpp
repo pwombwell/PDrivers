@@ -365,9 +365,9 @@ MyError output_variable(const char *name, PDriverWS& ws)
 }
 
 /* buffered byte output */
-MyError bput(char ch, PDriverWS& ws)
+MyError bput(char ch, JobWS& job)
 {
-    Output output(ws);
+    Output output(job);
     return output.write(ch);
 }
 
@@ -383,42 +383,38 @@ static MyError pdf_file_position(JobWS& jobWS, uint32_t& position)
     return output.filePosition(position);
 }
 
-static MyError pdf_begin_obj(JobWS& jobWS,
-                                     PDriverWS& pdfWS,
-                                     PDF::ObjectId objectId)
+static MyError pdf_begin_obj(JobWS& job, PDF::ObjectId objectId)
 {
-    PDF::ObjectTable& objectTable(jobWS.m_pdfDocument.objectTable());
+    MyError err;
+    PDF::ObjectTable& objectTable(job.m_pdfDocument.objectTable());
 
-    MyError err = objectTable.ensureOffsetCapacity(objectId);
-    if (err != nullptr)
+    if ((err = objectTable.ensureOffsetCapacity(objectId)) != nullptr)
         return err;
 
     uint32_t fileOffset = 0;
-    err = pdf_file_position(jobWS, fileOffset);
-    if (err) {
+    if ((err = pdf_file_position(job, fileOffset)) != nullptr)
         return err;
-    }
+
     objectTable.setObjectOffset(objectId, fileOffset);
 
-    Output output(pdfWS);
+    Output output(job);
 
-    err = output.write((int32_t)objectId.value());
-    if (err != nullptr)
+    if ((err = output.write((int32_t)objectId.value())) != nullptr)
         return err;
 
     return output.write(" 0 obj\n");
 }
 
-static MyError pdf_end_obj(PDriverWS& ws)
+static MyError pdf_end_obj(JobWS& job)
 {
-    Output output(ws);
+    Output output(job);
 
     return output.write("endobj\n");
 }
 
-static MyError pdf_output_offset10(uint32_t value, PDriverWS& pdf_ws)
+static MyError pdf_output_offset10(uint32_t value, JobWS& job)
 {
-    Output output(pdf_ws);
+    Output output(job);
 
     char buf[11];
     for (int i = 9; i >= 0; --i) {
@@ -429,20 +425,17 @@ static MyError pdf_output_offset10(uint32_t value, PDriverWS& pdf_ws)
     return output.write(buf);
 }
 
-static MyError pdf_output_mp(uint32_t mp_value, PDriverWS& pdf_ws)
+static MyError pdf_output_mp(uint32_t mp_value, JobWS& job)
 {
     uint32_t points = mp_value / 1000u;
     uint32_t rem = mp_value % 1000u;
-    Output output(pdf_ws);
+    Output output(job);
 
-    MyError err = output.write((int32_t)points);
-    if (err) {
+    MyError err;
+    if ((err = output.write((int32_t)points)) != nullptr)
         return err;
-    }
-    err = output.write('.');
-    if (err) {
+    if ((err = output.write('.')) != nullptr)
         return err;
-    }
 
     char buf[4];
     buf[0] = (char)('0' + (rem / 100u));
@@ -473,21 +466,20 @@ MyError pdf_begin_page(int32_t left,
                                int32_t bottom,
                                int32_t right,
                                int32_t top,
-                               JobWS& jobWS,
-                               PDriverWS& pdf_ws)
+                               JobWS& job)
 {
-    PDF::Document& pdf(jobWS.m_pdfDocument);
+    PDF::Document& pdf(job.m_pdfDocument);
     PDF::Page& page(pdf.currentPage());
     (void)left;
     (void)bottom;
 
-    Output output(pdf_ws);
+    Output output(job);
 
     MyError err;
     if ((err = pdf.createNewPage()) != nullptr)
         return err;
 
-    if ((err = pdf_begin_obj(jobWS, pdf_ws, page.pageObject().objectId())) != nullptr)
+    if ((err = pdf_begin_obj(job, page.pageObject().objectId())) != nullptr)
         return err;
     if ((err = output.write("<< /Type /Page /Parent ")) != nullptr)
         return err;
@@ -495,11 +487,11 @@ MyError pdf_begin_page(int32_t left,
         return err;
     if ((err = output.write(" 0 R /MediaBox [0 0 ")) != nullptr)
         return err;
-    if ((err = pdf_output_mp((uint32_t)right, pdf_ws)) != nullptr)
+    if ((err = pdf_output_mp((uint32_t)right, job)) != nullptr)
         return err;
     if ((err = output.write(' ')) != nullptr)
         return err;
-    if ((err = pdf_output_mp((uint32_t)top, pdf_ws)) != nullptr)
+    if ((err = pdf_output_mp((uint32_t)top, job)) != nullptr)
         return err;
     if ((err = output.write("] /Contents ")) != nullptr)
         return err;
@@ -511,10 +503,10 @@ MyError pdf_begin_page(int32_t left,
         return err;
     if ((err = output.write(" 0 R >>\n")) != nullptr)
         return err;
-    if ((err = pdf_end_obj(pdf_ws)) != nullptr)
+    if ((err = pdf_end_obj(job)) != nullptr)
         return err;
 
-    if ((err = pdf_begin_obj(jobWS, pdf_ws, page.contentsObject().objectId())) != nullptr)
+    if ((err = pdf_begin_obj(job, page.contentsObject().objectId())) != nullptr)
         return err;
     if ((err = output.write("<< /Length ")) != nullptr)
         return err;
@@ -524,7 +516,7 @@ MyError pdf_begin_page(int32_t left,
         return err;
 
     uint32_t streamStart = 0;
-    if ((err = pdf_file_position(jobWS, streamStart)) != nullptr)
+    if ((err = pdf_file_position(job, streamStart)) != nullptr)
         return err;
 
     page.beginStream(streamStart);
@@ -535,13 +527,12 @@ MyError pdf_begin_page(int32_t left,
     return nullptr;
 }
 
-MyError pdf_end_page(JobWS& jobWS,
-                             PDriverWS& pdf_ws)
+MyError pdf_end_page(JobWS& job)
 {
-    PDF::Document& pdf(jobWS.m_pdfDocument);
+    PDF::Document& pdf(job.m_pdfDocument);
     PDF::Page& page(pdf.currentPage());
 
-    Output output(pdf_ws);
+    Output output(job);
 
     if (!page.inPage())
         return nullptr;
@@ -551,36 +542,35 @@ MyError pdf_end_page(JobWS& jobWS,
         return err;
 
     uint32_t streamEnd = 0;
-    if ((err = pdf_file_position(jobWS, streamEnd)) != nullptr)
+    if ((err = pdf_file_position(job, streamEnd)) != nullptr)
         return err;
 
     page.closeStream(streamEnd);
     if ((err = output.write("endstream\nendobj\n")) != nullptr)
         return err;
 
-    if ((err = pdf_begin_obj(jobWS, pdf_ws, page.lengthObject().objectId())) != nullptr)
+    if ((err = pdf_begin_obj(job, page.lengthObject().objectId())) != nullptr)
         return err;
     if ((err = output.write((int32_t)page.streamLength())) != nullptr)
         return err;
     if ((err = output.write("\n")) != nullptr)
         return err;
-    if ((err = pdf_end_obj(pdf_ws)) != nullptr)
+    if ((err = pdf_end_obj(job)) != nullptr)
         return err;
 
     page.endStream();
     return nullptr;
 }
 
-static MyError pdf_output_images(JobWS& jobWS,
-                                          PDriverWS& pdf_ws)
+static MyError pdf_output_images(JobWS& job)
 {
-    PDF::Document& pdf(jobWS.m_pdfDocument);
+    PDF::Document& pdf(job.m_pdfDocument);
     PDF::ImageRecord* rec = pdf.firstImage();
-    Output output(pdf_ws);
+    Output output(job);
 
     while (rec) {
         MyError err;
-        if ((err = pdf_begin_obj(jobWS, pdf_ws, rec->objectId())) != nullptr)
+        if ((err = pdf_begin_obj(job, rec->objectId())) != nullptr)
             return err;
         if ((err = output.write("<< /Type /XObject /Subtype /Image /Width ")) != nullptr)
             return err;
@@ -606,64 +596,52 @@ static MyError pdf_output_images(JobWS& jobWS,
             return err;
         if ((err = output.write(" >>\nstream\n")) != nullptr)
             return err;
-        if ((err = output_bytes(rec->data(), rec->length(), pdf_ws)) != nullptr)
+        if ((err = output_bytes(rec->data(), rec->length(), job)) != nullptr)
             return err;
         if ((err = output.write("\nendstream\n")) != nullptr)
             return err;
-        if ((err = pdf_end_obj(pdf_ws)) != nullptr)
+        if ((err = pdf_end_obj(job)) != nullptr)
             return err;
         rec = rec->next();
     }
     return nullptr;
 }
 
-static MyError pdf_output_fonts(JobWS& jobWS,
-                                         PDriverWS& pdf_ws)
+static MyError pdf_output_fonts(JobWS& job)
 {
-    PDF::Document& pdf(jobWS.m_pdfDocument);
+    PDF::Document& pdf(job.m_pdfDocument);
     PDF::FontRecord* rec = pdf.firstFont();
-    Output output(pdf_ws);
+    Output output(job);
 
     while (rec) {
-        MyError err = pdf_begin_obj(jobWS, pdf_ws, rec->objectId());
-        if (err) {
+        MyError err;
+        
+        if ((err = pdf_begin_obj(job, rec->objectId())) != nullptr)
             return err;
-        }
-        err = output.write("<< /Type /Font /Subtype /Type1 /BaseFont /");
-        if (err) {
+        if ((err = output.write("<< /Type /Font /Subtype /Type1 /BaseFont /")) != nullptr)
             return err;
-        }
-        err = output.write(rec->name());
-        if (err) {
+        if ((err = output.write(rec->name())) != nullptr)
             return err;
-        }
         if (rec->usesWinAnsiEncoding()) {
-            err = output.write(" /Encoding /WinAnsiEncoding");
-            if (err) {
+            if ((err = output.write(" /Encoding /WinAnsiEncoding")) != nullptr)
                 return err;
-            }
         }
-        err = output.write(" >>\n");
-        if (err) {
+        if ((err = output.write(" >>\n")) != nullptr)
             return err;
-        }
-        err = pdf_end_obj(pdf_ws);
-        if (err) {
+        if ((err = pdf_end_obj(job)) != nullptr)
             return err;
-        }
         rec = rec->next();
     }
     return nullptr;
 }
 
-static MyError pdf_output_resources(JobWS& jobWS,
-                                            PDriverWS& pdf_ws)
+static MyError pdf_output_resources(JobWS& job)
 {
-    PDF::Document& pdf(jobWS.m_pdfDocument);
-    Output output(pdf_ws);
+    PDF::Document& pdf(job.m_pdfDocument);
+    Output output(job);
 
     MyError err;
-    if ((err = pdf_begin_obj(jobWS, pdf_ws, pdf.resourcesObject().objectId())) != nullptr)
+    if ((err = pdf_begin_obj(job, pdf.resourcesObject().objectId())) != nullptr)
         return err;
 
     if ((err = output.write("<< /ProcSet [/PDF /Text /ImageB /ImageC /ImageI]")) != nullptr)
@@ -716,70 +694,53 @@ static MyError pdf_output_resources(JobWS& jobWS,
     return pdf_end_obj(pdf_ws);
 }
 
-MyError pdf_end_document(JobWS& jobWS,
+MyError pdf_end_document(JobWS& job,
                                  PDriverWS& pdf_ws)
 {
-    PDF::Document& pdf(jobWS.m_pdfDocument);
+    PDF::Document& pdf(job.m_pdfDocument);
     PDF::ObjectTable& objectTable(pdf.objectTable());
     PDF::Page& page(pdf.currentPage());
 
     if (page.inPage()) {
-        MyError err = pdf_end_page(jobWS, pdf_ws);
+        MyError err = pdf_end_page(job, pdf_ws);
         if (err) {
             return err;
         }
     }
 
-    Output output(jobWS);
+    Output output(job);
 
-    MyError err = pdf_output_images(jobWS, pdf_ws);
-    if (err) {
+    MyError err;
+    if ((err = pdf_output_images(job, pdf_ws)) != nullptr)
         return err;
-    }
-    err = pdf_output_fonts(jobWS, pdf_ws);
-    if (err) {
+    if ((err = pdf_output_fonts(job, pdf_ws)) != nullptr)
         return err;
-    }
-    err = pdf_output_resources(jobWS, pdf_ws);
-    if (err) {
+    if ((err = pdf_output_resources(job, pdf_ws)) != nullptr)
         return err;
-    }
 
     pdf.freeResourceStorage();
 
-    err = pdf_begin_obj(jobWS, pdf_ws, pdf.pagesRootObject().objectId());
-    if (err) {
+    if ((err = pdf_begin_obj(job, pdf_ws, pdf.pagesRootObject().objectId())) != nullptr)
         return err;
-    }
-    err = output.write("<< /Type /Pages /Kids [");
-    if (err) {
+    if ((err = output.write("<< /Type /Pages /Kids [")) != nullptr)
         return err;
-    }
     for (uint32_t i = 0; i < pdf.pageCount(); ++i) {
-        err = output.write((int32_t)pdf.pageAt(i).objectId().value());
-        if (err) {
+        if ((err = output.write((int32_t)pdf.pageAt(i).objectId().value())) != nullptr)
             return err;
-        }
         if ((err = output.write(" 0 R ")) != nullptr)
             return err;
     }
     if ((err = output.write("] /Count ")) != nullptr)
         return err;
-    err = output.write((int32_t)pdf.pageCount());
-    if (err) {
+    if ((err = output.write((int32_t)pdf.pageCount())) != nullptr)
         return err;
-    }
     if ((err = output.write(" >>\n")) != nullptr)
         return err;
-    err = pdf_end_obj(pdf_ws);
-    if (err) {
+    if ((err = pdf_end_obj(pdf_ws)) != nullptr)
         return err;
-    }
 
-    err = pdf_begin_obj(jobWS, pdf_ws, pdf.catalogObject().objectId());
-    if (err) {
+    if ((err = pdf_begin_obj(job, pdf_ws, pdf.catalogObject().objectId())) != nullptr)
         return err;
-    }
     if ((err = output.write("<< /Type /Catalog /Pages ")) != nullptr)
         return err;
     if ((err = output.write((int32_t)pdf.pagesRootObject().value())) != nullptr)

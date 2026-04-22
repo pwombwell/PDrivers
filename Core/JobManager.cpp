@@ -127,7 +127,7 @@ MyError JobManager::selectJob(FileHandle newHandle,
 
 
     if (prevJob != nullptr) {
-        err = managejob_suspend(prevJob, m_ws);
+        err = managejob_suspend(*prevJob);
 #ifdef DevelopmentChecks
 #if DevelopmentChecks
         if (err != nullptr) {
@@ -148,7 +148,7 @@ MyError JobManager::selectJob(FileHandle newHandle,
     CoreJobWS* existingJob = findJob(newHandle, &linkPtr);
     if (existingJob != nullptr) {
         m_current = existingJob;
-        (void)managejob_resume(existingJob, m_ws);
+        (void)managejob_resume(*existingJob);
         return adjustintercept(m_ws);
     }
 
@@ -250,7 +250,7 @@ debugLog("select D");
             err = escapeErr;
     }
     if (err == nullptr)
-        err = managejob_init(title, *newJob, m_ws);
+        err = managejob_init(title, *newJob);
     if (err == nullptr)
         err = copyFontList(m_ws, *newJob);
     {
@@ -272,7 +272,7 @@ selectJobPreviousJob:
     debugLog("selectJobPreviousJob");
     m_current = prevJob;
     if (prevJob != nullptr)
-        (void)managejob_resume(prevJob, m_ws);
+        (void)managejob_resume(*prevJob);
 
     {
         MyError adjustErr = adjustintercept(m_ws);
@@ -314,7 +314,7 @@ MyError JobManager::endJob(FileHandle fileHandle)
         return job.makePersistentError(err);
 
     // 'esc' will go out of scope, but not report its error, matching asm.
-    if ((err = managejob_finalise(&job, m_ws)) != nullptr)
+    if ((err = managejob_finalise(job)) != nullptr)
         return job.makePersistentError(err);
 
     if ((err = esc.disableAndCheck()) != nullptr)
@@ -342,7 +342,7 @@ MyError JobManager::abortJob(FileHandle fileHandle)
         return m_ws.messages.lookupError(ErrorBlock_PrintNoSuchJob);
 
     // Call PDriver via Device.h.
-    MyError abortErr = managejob_abort(job, m_ws);
+    MyError abortErr = managejob_abort(*job);
 
     MyError deleteErr = deleteJob(job, link_ptr);
 
@@ -369,7 +369,7 @@ MyError JobManager::reset()
     while (m_list != nullptr && !err) {
         CoreJobWS* job = m_list;
 
-        MyError abortErr = managejob_abort(job, m_ws);
+        MyError abortErr = managejob_abort(*job);
         MyError deleteErr = deleteJob(job);
 
         err = abortErr ? abortErr : deleteErr;

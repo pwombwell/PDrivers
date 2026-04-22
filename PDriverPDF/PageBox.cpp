@@ -74,7 +74,7 @@ MyError pagebox_setup(int32_t copies,
     return pdf_begin_page(0, 0,
                           coreJob.pageSize.size.width.raw(),
                           coreJob.pageSize.size.height.raw(),
-                          jobWS, psWS);
+                          jobWS);
 }
 
 MyError pagebox_nextbox(uint32_t& copies,
@@ -83,9 +83,7 @@ MyError pagebox_nextbox(uint32_t& copies,
                         CoreJobWS& coreJob)
 {
     MyError err;
-    CoreWS& ws = CoreWS::instance();
     JobWS& job = (JobWS&)coreJob;
-    PDriverWS& psWS = *(PDriverWS *)&ws;
 #if PSDebugPageBox
     Output output(job);
     if ((err = output.write("% pagebox_nextbox\n")) != nullptr)
@@ -99,7 +97,7 @@ MyError pagebox_nextbox(uint32_t& copies,
     if (rect == nullptr) {
         if ((err = pagebox_clearclips(job)) != nullptr)
             return err;
-        if ((err = pdf_end_page(job, psWS)) != nullptr)
+        if ((err = pdf_end_page(job)) != nullptr)
             return err;
 
         copies = 0;

@@ -71,22 +71,15 @@ MyError output_rgbvalue(uint32_t bbGGRR00, PDriverWS& ws);
 /* Read the value of a system variable and print it to the output stream. */
 MyError output_variable(const char *name, PDriverWS& ws);
 
-/* Buffered byte output. */
-MyError bput(char c, PDriverWS& ws);
-MyError bput_flush(PDriverWS& ws);
-
 /* ---- PDF writer helpers ---- */
 MyError pdf_begin_document(JobWS& jobWS, const char *title);
-MyError pdf_end_document(JobWS& jobWS,
-                                  PDriverWS& pdf_ws);
+MyError pdf_end_document(JobWS& jobWS);
 MyError pdf_begin_page(int32_t left,
                                 int32_t bottom,
                                 int32_t right,
                                 int32_t top,
-                                JobWS& jobWS,
-                                PDriverWS& pdf_ws);
-MyError pdf_end_page(JobWS& jobWS,
-                              PDriverWS& pdf_ws);
+                                JobWS& jobWS);
+MyError pdf_end_page(JobWS& jobWS);
 
 /* Arithmetic helpers used by PageBox. */
 void arith_dpmult(int32_t a, int32_t b, int32_t *lo, int32_t *hi);
