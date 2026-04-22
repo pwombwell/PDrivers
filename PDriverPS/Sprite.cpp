@@ -435,7 +435,7 @@ static MyError sprite_setcolour(uint32_t *colourbounds_base,
         return err;
 
 #if PSCoordSpeedUps
-    return colour_ensure(ws);
+    return colour_ensure(job);
 #else
     return nullptr;
 #endif
@@ -2073,7 +2073,7 @@ MyError sprite_mask(const Sprite::Selector& sprite,
     if (err) {
         goto sprite_mask_cleanup;
     }
-    err = colour_ensure(ws);
+    err = colour_ensure(jobWS);
     if (err) {
         goto sprite_mask_cleanup;
     }

@@ -78,8 +78,7 @@ MyError CallPDumperForJob(JobWS& job,
 /* Sprite redirection helpers. */
 MyError redirect_output(JobWS *job_ws,
                                 CoreWS& ws);
-MyError restore_output_state(JobWS *job_ws,
-                                     CoreWS& ws);
+MyError restore_output_state(JobWS& job);
 
 // Combine Sprite::Id with Sprite::Header.
 // Retained .s name for clarity, despite purpose evolving lots.
@@ -100,9 +99,9 @@ void extended_divide(int32_t dividend_hi, int32_t dividend_lo,
 
 /* Misc helpers. */
 int32_t divide_and_scale(int32_t value, int32_t divisor);
-Base::Fixed<16> divideAndScale(const OS::BigUnit& a, const OS::BigUnit& b);
+Base::Fixed<16> divideAndScale(const OS::Unit64& a, const OS::Unit64& b);
 
-Draw::Unit scaleAndSqrt(const OS::BigUnit& v);
+Draw::Unit scaleAndSqrt(const OS::Unit64& v);
 
 uint32_t SquareRoot(uint32_t value);
 uint32_t BigSquareRoot(uint32_t hi, uint32_t lo);

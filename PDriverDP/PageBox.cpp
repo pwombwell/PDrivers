@@ -393,7 +393,7 @@ static MyError deleteBufferSprite(JobWS& jobWS,
 
 static MyError releaseBufferState(JobWS& jobWS, CoreWS& ws)
 {
-    MyError firstErr = restore_output_state(&jobWS, ws);
+    MyError firstErr = restore_output_state(jobWS);
 
     for (uint32_t i = 1; i <= createdOutputBufferCount(jobWS); ++i) {
         MyError err = deleteBufferSprite(jobWS, jobWS.output().lineBuffer(i), ws);
@@ -1103,7 +1103,7 @@ static MyError dumpOneChunk(JobWS& jobWS,
 
 static MyError dumpCurrentBuffer(JobWS& jobWS, CoreWS& ws)
 {
-    MyError err = restore_output_state(&jobWS, ws);
+    MyError err = restore_output_state(jobWS);
     if (err != nullptr)
         return err;
 
@@ -1205,7 +1205,7 @@ static MyError prepareCurrentRectangleBuffer(JobWS& jobWS,
                                                       CoreWS& ws)
 {
     if ((jobWS.output().rotationId() & 1) != 0) {
-        MyError err = restore_output_state(&jobWS, ws);
+        MyError err = restore_output_state(jobWS);
         if (err != nullptr)
             return err;
 
@@ -1449,7 +1449,7 @@ MyError pagebox_nextbox(uint32_t& copies,
             jobWS.output().lineBuffer(0).copyFrom(jobWS.output().lineBuffer(nextPass));
 
             if (!wrapped) {
-                err = restore_output_state(&jobWS, ws);
+                err = restore_output_state(jobWS);
                 if (err != nullptr)
                     return err;
 

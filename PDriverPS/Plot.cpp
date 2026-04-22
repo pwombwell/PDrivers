@@ -25,16 +25,16 @@ static int32_t plot_y(const Point<OS::Unit>& point)
 static MyError plot_setup2points(int32_t x2, int32_t y2,
                                  int32_t x1, int32_t y1,
                                  Output& output,
-                                 JobWS& jobWS,
+                                 JobWS& job,
                                  CoreWS& ws)
 {
     MyError err = nullptr;
 #if PSCoordSpeedUps
-    err = ensure_OScoords(output, jobWS);
+    err = ensure_OScoords(output, job);
     if (err) {
         return err;
     }
-    err = colour_ensure(ws);
+    err = colour_ensure(job);
     if (err) {
         return err;
     }
@@ -51,16 +51,16 @@ static MyError plot_setup3points(int32_t x2, int32_t y2,
                                  int32_t x1, int32_t y1,
                                  int32_t x0, int32_t y0,
                                  Output& output,
-                                 JobWS& jobWS,
+                                 JobWS& job,
                                  CoreWS& ws)
 {
     MyError err = nullptr;
 #if PSCoordSpeedUps
-    err = ensure_OScoords(output, jobWS);
+    err = ensure_OScoords(output, job);
     if (err) {
         return err;
     }
-    err = colour_ensure(ws);
+    err = colour_ensure(job);
     if (err) {
         return err;
     }
@@ -80,16 +80,16 @@ static MyError plot_setup3points(int32_t x2, int32_t y2,
 static MyError plot_setupcircle(int32_t x2, int32_t y2,
                                 int32_t x1, int32_t y1,
                                 Output& output,
-                                JobWS& jobWS,
+                                JobWS& job,
                                 CoreWS& ws)
 {
     MyError err = nullptr;
 #if PSCoordSpeedUps
-    err = ensure_OScoords(output, jobWS);
+    err = ensure_OScoords(output, job);
     if (err) {
         return err;
     }
-    err = colour_ensure(ws);
+    err = colour_ensure(job);
     if (err) {
         return err;
     }
@@ -106,16 +106,16 @@ static MyError plot_setuparc(int32_t x2, int32_t y2,
                              int32_t x1, int32_t y1,
                              int32_t x0, int32_t y0,
                              Output& output,
-                             JobWS& jobWS,
+                             JobWS& job,
                              CoreWS& ws)
 {
     MyError err = nullptr;
 #if PSCoordSpeedUps
-    err = ensure_OScoords(output, jobWS);
+    err = ensure_OScoords(output, job);
     if (err) {
         return err;
     }
-    err = colour_ensure(ws);
+    err = colour_ensure(job);
     if (err) {
         return err;
     }
@@ -136,16 +136,16 @@ static MyError plot_setupellipse(int32_t x2, int32_t y2,
                                  int32_t x1, int32_t y1,
                                  int32_t x0, int32_t y0,
                                  Output& output,
-                                 JobWS& jobWS,
+                                 JobWS& job,
                                  CoreWS& ws)
 {
     MyError err = nullptr;
 #if PSCoordSpeedUps
-    err = ensure_OScoords(output, jobWS);
+    err = ensure_OScoords(output, job);
     if (err) {
         return err;
     }
-    err = colour_ensure(ws);
+    err = colour_ensure(job);
     if (err) {
         return err;
     }
@@ -166,9 +166,9 @@ static MyError plot_line_common(int32_t x2, int32_t y2,
                                 int32_t x1, int32_t y1,
                                 CoreWS& ws)
 {
-    JobWS& jobWS = toJobWS(*ws.currentJob());
-    Output output(jobWS);
-    MyError err = plot_setup2points(x2, y2, x1, y1, output, jobWS, ws);
+    JobWS& job = toJobWS(*ws.currentJob());
+    Output output(job);
+    MyError err = plot_setup2points(x2, y2, x1, y1, output, job, ws);
     if (err) {
         return err;
     }
@@ -286,20 +286,17 @@ MyError plot_point(int32_t x2, int32_t y2,
                            int32_t x0, int32_t y0,
                            CoreWS& ws)
 {
-    (void)x1;
-    (void)y1;
-    (void)x0;
-    (void)y0;
+    MyError err;
+    JobWS& job = toJobWS(*ws.currentJob());
 
-    JobWS& jobWS = toJobWS(*ws.currentJob());
-    Output output(jobWS);
-    MyError err = nullptr;
+    Output output(job);
+
 #if PSCoordSpeedUps
-    err = ensure_OScoords(output, jobWS);
+    err = ensure_OScoords(output, job);
     if (err) {
         return err;
     }
-    err = colour_ensure(ws);
+    err = colour_ensure(job);
     if (err) {
         return err;
     }
@@ -460,15 +457,16 @@ MyError plot_fillellipse(  int32_t x2, int32_t y2,
 
 MyError plot_fillclipbox(CoreJobWS& coreJob)
 {
-    CoreWS& ws = CoreWS::instance();
-    JobWS& jobWS = toJobWS(coreJob);
-    Output output(jobWS);
+    JobWS& job = toJobWS(coreJob);
+
+    Output output(job);
+
 #if PSCoordSpeedUps
-    MyError err = colour_ensure(ws);
-    if (err) {
+    MyError err;
+    if ((err = colour_ensure(job)) != nullptr)
         return err;
-    }
 #endif
+
     return output.write("CP fill\n");
 }
 

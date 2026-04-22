@@ -113,14 +113,14 @@ static Draw::Unit plotTimesK(Draw::Unit value)
     return Draw::Unit::fromRaw(accum);
 }
 
-static Draw::Unit plotDivide(const Base::BigFixed<16>& numerator,
+static Draw::Unit plotDivide(const Base::Fixed64<16>& numerator,
                              const Draw::Unit& denominator)
 {
     return Draw::Unit::fromRaw((int32_t)(numerator.raw() / denominator.raw()));
 }
 
-static Base::Fixed<16> divideAndScale(const OS::BigUnit& numerator,
-                                      const OS::BigUnit& divisor)
+static Base::Fixed<16> divideAndScale(const OS::Unit64& numerator,
+                                      const OS::Unit64& divisor)
 {
     int64_t d = divisor.value < 0 ? -divisor.value : divisor.value;
     if (d == 0)
@@ -135,7 +135,7 @@ static Base::Fixed<16> divideAndScale(const OS::BigUnit& numerator,
     return Base::Fixed<16>::fromRaw((int32_t)q);
 }
 
-static Draw::Unit scaleAndSqrt(const OS::BigUnit& value)
+static Draw::Unit scaleAndSqrt(const OS::Unit64& value)
 {
     return Draw::Unit::fromRaw((value << 16).sqrt().raw());
 }
@@ -146,7 +146,7 @@ static Draw::Point addDrawPoints(const Draw::Point& a,
     return Draw::Point(a.x + b.x, a.y + b.y);
 }
 
-static void plotGetRadiusAndBezierFactor(const OS::BigUnit& radiusSq,
+static void plotGetRadiusAndBezierFactor(const OS::Unit64& radiusSq,
                                          Draw::Unit& radiusOut,
                                          Draw::Unit& kOut)
 {
@@ -159,7 +159,7 @@ static MyError plotOutputCirclePath(const Point<OS::Unit>& edge,
                                     Output& output)
 {
     const Offset<OS::Unit> diff(centre - edge);
-    const OS::BigUnit radiusSq(diff.dx.mul64(diff.dx) +
+    const OS::Unit64 radiusSq(diff.dx.mul64(diff.dx) +
                                diff.dy.mul64(diff.dy));
 
     Draw::Unit radius;
@@ -389,9 +389,9 @@ static MyError plotOutputArcPath(const Point<OS::Unit>& end,
     const Point<OS::Unit> endRel = end - centreOffset;
     const Point<OS::Unit> startRel = start - centreOffset;
 
-    const OS::BigUnit angleSq(endRel.x.mul64(endRel.x) +
+    const OS::Unit64 angleSq(endRel.x.mul64(endRel.x) +
                               endRel.y.mul64(endRel.y));
-    const OS::BigUnit radiusSq(startRel.x.mul64(startRel.x) +
+    const OS::Unit64 radiusSq(startRel.x.mul64(startRel.x) +
                                startRel.y.mul64(startRel.y));
 
     const Draw::Unit angleLen = scaleAndSqrt(angleSq);
@@ -445,12 +445,12 @@ static MyError plotOutputArcPath(const Point<OS::Unit>& end,
             const Point<OS::Unit> b(segment.x.toIntTruncated(),
                                     segment.y.toIntTruncated());
 
-            const OS::BigUnit r9(radiusSq +
+            const OS::Unit64 r9(radiusSq +
                                  a.x.mul64(b.x) +
                                  a.y.mul64(b.y));
-            const OS::BigUnit doubled(r9.mul(radiusSq) * 2);
-            const OS::BigUnit numerator((doubled.sqrt() - r9) * 4);
-            OS::BigUnit divisor((a.x.mul64(b.y) - a.y.mul64(b.x)) * 3);
+            const OS::Unit64 doubled(r9.mul(radiusSq) * 2);
+            const OS::Unit64 numerator((doubled.sqrt() - r9) * 4);
+            OS::Unit64 divisor((a.x.mul64(b.y) - a.y.mul64(b.x)) * 3);
 
             if (divisor == OS::Unit(0))
                 break;

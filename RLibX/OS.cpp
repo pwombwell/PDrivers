@@ -9,8 +9,8 @@
 namespace riscos {
 namespace OS {
 
-BigUnit
-BigUnit::sqrt() const
+Unit64
+Unit64::sqrt() const
 {
     uint32_t v = value;
     uint64_t res = 0;

@@ -410,8 +410,11 @@ MyError pagebox_setmaxbox(CoreJobWS& coreJob)
 
 MyError pagebox_cleartobg(CoreJobWS& coreJob)
 {
-    CoreWS& ws = CoreWS::instance();
-    Output output(*(JobWS *)&coreJob);
+    MyError err;
+    JobWS& job(toJobWS(coreJob));
+
+    Output output(job);
+
 #if PSDebugPageBox
     MyError err = output.write("% pagebox_cleartobg\n");
     if (err) {
@@ -419,15 +422,11 @@ MyError pagebox_cleartobg(CoreJobWS& coreJob)
     }
 #endif
 
-    MyError err = colour_setrealrgb(coreJob.usersbg, coreJob);
-    if (err) {
+    if ((err = colour_setrealrgb(job.usersbg, job)) != nullptr)
         return err;
-    }
 #if PSCoordSpeedUps
-    err = colour_ensure(ws);
-    if (err) {
+    if ((err = colour_ensure(job)) != nullptr)
         return err;
-    }
 #endif
 
     return output.write("CP fill\n");

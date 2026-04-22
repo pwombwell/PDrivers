@@ -193,19 +193,19 @@ static MyError draw_outputcapandjoin(const Draw::CapJoin* capJoin,
 static MyError draw_outputtransformandflatness(const Draw::Matrix* matrix,
                                                Draw::Unit flatness,
                                                Output& output,
-                                               JobWS& jobWS,
+                                               JobWS& job,
                                                CoreWS& ws)
 {
     MyError err;
 
 #if PSCoordSpeedUps
-    if ((err = ensure_OScoords(output, jobWS)) != nullptr)
+    if ((err = ensure_OScoords(output, job)) != nullptr)
         return err;
-    if ((err = colour_ensure(ws)) != nullptr)
+    if ((err = colour_ensure(job)) != nullptr)
         return err;
 #endif
 
-    if ((err = output_gsave(output, jobWS)) != nullptr)
+    if ((err = output_gsave(output, job)) != nullptr)
         return err;
 
     Draw::Matrix defaultMatrix = Draw::Matrix::identity();
@@ -224,7 +224,7 @@ static MyError draw_outputtransformandflatness(const Draw::Matrix* matrix,
     if ((err = output.write(drawMatrix.f.raw())) != nullptr)
         return err;
 
-    Offset<OS::Unit> t = jobWS.origin - jobWS.usersoffset;
+    Offset<OS::Unit> t = job.origin - job.usersoffset;
     err = output_coordpair(t, output);
     if (err) {
         return err;

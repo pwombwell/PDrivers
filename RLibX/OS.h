@@ -13,7 +13,7 @@ class MyError;
 namespace Base { template<uint8_t Shift> class Fixed; }
 
 namespace OS {
-struct BigUnit;
+struct Unit64;
 class Mode;
 
 enum GCOLAction {
@@ -60,7 +60,7 @@ struct Unit {
     bool operator>=(const Unit& rhs) const { return value >= rhs.value; }
 
     // 32x32 bit -> 64 bit mul without loss of precision.
-    BigUnit mul64(const Unit& rhs) const;
+    Unit64 mul64(const Unit& rhs) const;
 
     int32_t value;
 };
@@ -101,36 +101,36 @@ private:
 };
 
 // Helper for OS::Unit^2 without loss of precision.
-struct BigUnit {
+struct Unit64 {
 public:
-    BigUnit(int64_t v) : value(v) { }
-    BigUnit(Unit v) : value(v.raw()) { }
+    Unit64(int64_t v) : value(v) { }
+    Unit64(Unit v) : value(v.raw()) { }
 
     int64_t raw() const { return value; }
 
-    BigUnit operator+(const BigUnit& rhs) const { return BigUnit(value + rhs.value); }
-    BigUnit operator-(const BigUnit& rhs) const { return BigUnit(value - rhs.value); }
-    BigUnit operator*(int32_t i) const { return BigUnit(value * i); }
+    Unit64 operator+(const Unit64& rhs) const { return Unit64(value + rhs.value); }
+    Unit64 operator-(const Unit64& rhs) const { return Unit64(value - rhs.value); }
+    Unit64 operator*(int32_t i) const { return Unit64(value * i); }
 
-    BigUnit operator<<(size_t i) const { return BigUnit(value<<i); }
+    Unit64 operator<<(size_t i) const { return Unit64(value<<i); }
 
     bool operator==(const Unit& rhs) const { return value == rhs.value; }
     bool operator< (const Unit& rhs) const { return value < rhs.value; }
 
-    BigUnit operator-() const { return BigUnit(-value); }
+    Unit64 operator-() const { return Unit64(-value); }
 
     // 64x64 bit -> 64 bit mul with loss of precision.
-    BigUnit mul(const BigUnit& rhs) const { return value * rhs.value; }
-    BigUnit sqrt() const;
+    Unit64 mul(const Unit64& rhs) const { return value * rhs.value; }
+    Unit64 sqrt() const;
 
     int64_t value;
 };
 
-inline BigUnit Unit::mul64(const Unit& rhs) const {
-    return BigUnit((int64_t)value * rhs.value);
+inline Unit64 Unit::mul64(const Unit& rhs) const {
+    return Unit64((int64_t)value * rhs.value);
 }
 
-inline BigUnit operator-(Unit a, BigUnit b) { return BigUnit(int64_t(a.raw())) - b; }
+inline Unit64 operator-(Unit a, Unit64 b) { return Unit64(int64_t(a.raw())) - b; }
 
 enum HandlerType {
   HandlerType_MemoryLimit           =    0,

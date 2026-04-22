@@ -278,19 +278,19 @@ MyError redirect_output(JobWS *job_ws, CoreWS& ws)
 }
 
 // Swap output away from our sprite.
-MyError restore_output_state(JobWS *job_ws, CoreWS& ws)
+MyError restore_output_state(JobWS& job)
 {
     MyError err;
 
-    if (job_ws->output().savedVduState().isUnset())
+    if (job.output().savedVduState().isUnset())
         return nullptr;
 
     {
-        AutoPassthrough autoPT(ws.m_interceptMgr, Passthrough_Sprite);
-        job_ws->output().savedVduState().restore();
+        AutoPassthrough autoPT(CoreWS::instance().m_interceptMgr, Passthrough_Sprite);
+        job.output().savedVduState().restore();
     }
 
-    job_ws->output().savedVduState().unset();
+    job.output().savedVduState().unset();
 
     // we must invalidate ColourTrans's cache, as output bitmap is changing
     // (also done in PDriverDP.Private2: redirect_output)
@@ -391,7 +391,7 @@ int32_t divide_and_scale(int32_t value, int32_t divisor) {
 }
 
 // return r0*2^16/r1
-Base::Fixed<16> divideAndScale(const OS::BigUnit& num, const OS::BigUnit& divisor)
+Base::Fixed<16> divideAndScale(const OS::Unit64& num, const OS::Unit64& divisor)
 {
     int64_t d = divisor.value < 0 ? -divisor.value : divisor.value;
     if (d == 0)
@@ -411,7 +411,7 @@ Base::Fixed<16> divideAndScale(const OS::BigUnit& num, const OS::BigUnit& diviso
 //     Adapted for use on radius calculations: given a 32-bit number,
 //     return the square root of input*2^16
 //       (i.e. answer scaled up by 8 places, i.e. scaled for Draw coord)
-Draw::Unit scaleAndSqrt(const OS::BigUnit& v)
+Draw::Unit scaleAndSqrt(const OS::Unit64& v)
 {
     return Draw::Unit::fromRaw((v << 16).sqrt().raw());
 }
@@ -699,7 +699,7 @@ MyError flip_buffer(JobWS* jobWS,
     if (!jobWS->output().bufferMarked())
         return nullptr;
 
-    MyError err = restore_output_state(jobWS, ws);
+    MyError err = restore_output_state(*jobWS);
     if (err != nullptr)
         return err;
 

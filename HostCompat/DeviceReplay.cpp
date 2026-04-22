@@ -142,7 +142,7 @@ static MyError ensureJob(ReplayState& replay)
     if (err != nullptr)
         return err;
 
-    return managejob_init(nullptr, *replay.m_ws.currentJob(), replay.m_ws);
+    return managejob_init(nullptr, *replay.m_ws.currentJob());
 }
 
 static std::vector<std::string> splitTokens(const std::string& line)
@@ -217,19 +217,19 @@ static bool dispatch(const std::vector<std::string>& tokens,
     } else if (op == "managejob_finalise") {
         err = ensureJob(replay);
         if (err == nullptr)
-            err = managejob_finalise(replay.m_ws.currentJob(), replay.m_ws);
+            err = managejob_finalise(*replay.m_ws.currentJob());
     } else if (op == "managejob_suspend") {
         err = ensureJob(replay);
         if (err == nullptr)
-            err = managejob_suspend(replay.m_ws.currentJob(), replay.m_ws);
+            err = managejob_suspend(*replay.m_ws.currentJob());
     } else if (op == "managejob_resume") {
         err = ensureJob(replay);
         if (err == nullptr)
-            err = managejob_resume(replay.m_ws.currentJob(), replay.m_ws);
+            err = managejob_resume(*replay.m_ws.currentJob());
     } else if (op == "managejob_abort") {
         err = ensureJob(replay);
         if (err == nullptr)
-            err = managejob_abort(replay.m_ws.currentJob(), replay.m_ws);
+            err = managejob_abort(*replay.m_ws.currentJob());
     } else if (op == "pagebox_setup") {
         err = ensureJob(replay);
         if (err == nullptr) {
@@ -597,7 +597,7 @@ int main(int argc, char** argv)
     }
 
     if (replay.m_ws.currentJob() != nullptr) {
-        (void)managejob_finalise(replay.m_ws.currentJob(), replay.m_ws);
+        (void)managejob_finalise(*replay.m_ws.currentJob());
         managejob_destroy(replay.m_ws.currentJob());
         replay.m_ws.jobMgr().currentRef() = nullptr;
     }

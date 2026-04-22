@@ -145,36 +145,30 @@ void managejob_destroy(CoreJobWS* job)
     delete job;
 }
 
-MyError managejob_init(const char* title,
-                               CoreJobWS& job,
-                               CoreWS& ws)
+MyError managejob_init(const char* title, CoreJobWS& job)
 {
     UNUSED(title);
     return captureLog(job, "managejob_init");
 }
 
-MyError managejob_finalise(CoreJobWS* job,
-                                   CoreWS& ws)
+MyError managejob_finalise(CoreJobWS& job)
 {
-    return captureLog(*job, "managejob_finalise");
+    return captureLog(job, "managejob_finalise");
 }
 
-MyError managejob_suspend(CoreJobWS* job,
-                                  CoreWS& ws)
+MyError managejob_suspend(CoreJobWS& job)
 {
-    return captureLog(*job, "managejob_suspend");
+    return captureLog(job, "managejob_suspend");
 }
 
-MyError managejob_resume(CoreJobWS* job,
-                         CoreWS& ws)
+MyError managejob_resume(CoreJobWS& job)
 {
-    return captureLog(*job, "managejob_resume");
+    return captureLog(job, "managejob_resume");
 }
 
-MyError managejob_abort(CoreJobWS* job,
-                                CoreWS& ws)
+MyError managejob_abort(CoreJobWS& job)
 {
-    return captureLog(*job, "managejob_abort");
+    return captureLog(job, "managejob_abort");
 }
 
 MyError pagebox_setup(int32_t copies,

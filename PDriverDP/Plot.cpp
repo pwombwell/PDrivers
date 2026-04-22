@@ -82,7 +82,7 @@ static Draw::Unit plot_timesK(Draw::Unit value)
     return Draw::Unit::fromRaw(accum);
 }
 
-static Draw::Unit plot_divide(const Base::BigFixed<16>& numerator,
+static Draw::Unit plot_divide(const Base::Fixed64<16>& numerator,
                               const Draw::Unit& denominator)
 {
     return Draw::Unit::fromRaw((int32_t)(numerator.raw() / denominator.raw()));
@@ -418,9 +418,9 @@ static Draw::PathComponent* plot_generate_arc_path(JobWS& job,
     Point<OS::Unit> endRel = end - centreOffset;
     Point<OS::Unit> startRel = start - centreOffset;
 
-    OS::BigUnit angleSq = endRel.x.mul64(endRel.x) + endRel.y.mul64(endRel.y);
+    OS::Unit64 angleSq = endRel.x.mul64(endRel.x) + endRel.y.mul64(endRel.y);
     // Original keeps radiusSq in 32-bit value (though sqrt uses 64-bit temp).
-    OS::BigUnit radiusSq = startRel.x.mul64(startRel.x) + startRel.y.mul64(startRel.y);
+    OS::Unit64 radiusSq = startRel.x.mul64(startRel.x) + startRel.y.mul64(startRel.y);
 
     Draw::Unit angleLen = scaleAndSqrt(angleSq);
     Draw::Unit radius = scaleAndSqrt(radiusSq);
@@ -486,16 +486,16 @@ static Draw::PathComponent* plot_generate_arc_path(JobWS& job,
                                                 segment.y.toIntTruncated());
 
             // r9 = radius^2 + AxBx+AyBy (r^2 + dot-product) (unit = OS::Unit^2)
-            OS::BigUnit r9 = radiusSq + a.x.mul64(b.x) + a.y.mul64(b.y);
+            OS::Unit64 r9 = radiusSq + a.x.mul64(b.x) + a.y.mul64(b.y);
 
             // now calculate 64 bit value for 2.radius^2.r9 (unit = OS::Unit^4)
-            OS::BigUnit t = r9.mul(radiusSq) * 2;
+            OS::Unit64 t = r9.mul(radiusSq) * 2;
 
             // numerator = 4 * (sqrt(2 * r^2 * r9) - r9) (unit = OS::Unit^2)
-            OS::BigUnit numerator = (t.sqrt() - r9) * 4;
+            OS::Unit64 numerator = (t.sqrt() - r9) * 4;
 
             // Divisor: 3 * (AxBy - AyBx) (unit = OS::Unit^2)
-            OS::BigUnit divisor = (a.x.mul64(b.y) - a.y.mul64(b.x)) * 3;
+            OS::Unit64 divisor = (a.x.mul64(b.y) - a.y.mul64(b.x)) * 3;
 
             if (divisor == 0)
                 break;

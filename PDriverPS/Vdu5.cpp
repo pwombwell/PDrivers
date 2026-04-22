@@ -89,7 +89,7 @@ static MyError vdu5_emptybuffer(uint32_t count, CoreWS& ws)
 #if PSCoordSpeedUps
     if ((err = ensure_OScoords(output, *ps_job_ws)) != nullptr)
         return err;
-    if ((err = colour_ensure(ws)) != nullptr)
+    if ((err = colour_ensure(*ps_job_ws)) != nullptr)
         return err;
 #endif
 
@@ -154,7 +154,7 @@ MyError vdu5_delete(Point<OS::Unit> p, CoreWS& ws)
     if (err) {
         return err;
     }
-    err = colour_ensure(ws);
+    err = colour_ensure(*ps_job_ws);
     if (err) {
         return err;
     }

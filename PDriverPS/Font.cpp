@@ -386,14 +386,18 @@ MyError font_paintchunk(const uint8_t *chunk,
                                 uint32_t pass,
                                 CoreJobWS& coreJob)
 {
+    MyError err;
+    JobWS& job = (JobWS&)coreJob;
+
     CoreWS& ws = CoreWS::instance();
+
     int32_t x = position.x.raw();
     int32_t y = position.y.raw();
-    JobWS& jobWS = (JobWS&)coreJob;
     const FontPaintState& fontPaint = ws.fontPaint();
     PDriverWS& psWS = (PDriverWS&)ws;
-    Output output(jobWS);
-    MyError err = nullptr;
+
+    Output output(job);
+    
 #if PSDebugFont
     err = output.write("% font_paintchunk\n");
     if (err) {
@@ -402,15 +406,13 @@ MyError font_paintchunk(const uint8_t *chunk,
 #endif
 
     if (pass == 2) {
-        uint32_t new_rgb = font_getbgrgb(jobWS);
+        uint32_t new_rgb = font_getbgrgb(job);
         uint32_t *pending = &psWS.globaltempws.fontPlotting.pendingrubout_rgb;
         uint32_t pending_rgb = pending[0];
         int32_t pending_left = (int32_t)pending[1];
 
         if (new_rgb != pending_rgb) {
-            err = font_dorubout(ws, jobWS,
-                                output,
-                                pending_rgb, pending_left, x);
+            err = font_dorubout(output, pending_rgb, pending_left, x, job);
             if (err) {
                 return err;
             }
@@ -424,7 +426,7 @@ MyError font_paintchunk(const uint8_t *chunk,
     bool font_changed = false;
 
 #if PSTextSpeedUps
-    GraphicsContext& ctx(jobWS.m_context.current());
+    GraphicsContext& ctx(job.m_context.current());
     if (ctx.m_font != font_handle) {
         ctx.m_font = font_handle;
         font_changed = true;
@@ -448,7 +450,7 @@ MyError font_paintchunk(const uint8_t *chunk,
             return err;
         }
 
-        PrinterFontResolution resolution = font_resolve_printer_name(font_handle, jobWS, psWS);
+        PrinterFontResolution resolution = font_resolve_printer_name(font_handle, job, psWS);
         const char *ps_font_name = resolution.name();
 #if PSDebugFont
         if (resolution.fromCache()) {
@@ -507,13 +509,13 @@ MyError font_paintchunk(const uint8_t *chunk,
         return err;
     }
 
-    uint32_t rgb = font_getfgrgb(jobWS);
-    err = colour_setrealrgb(rgb, jobWS);
+    uint32_t rgb = font_getfgrgb(job);
+    err = colour_setrealrgb(rgb, job);
     if (err) {
         return err;
     }
 #if PSCoordSpeedUps
-    err = colour_ensure(ws);
+    err = colour_ensure(job);
     if (err) {
         return err;
     }

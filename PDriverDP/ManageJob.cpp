@@ -41,33 +41,29 @@ static MyError restore_printer_ignore(const JobWS& jobWS)
     return XOS_Byte(&r0, &r1, &r2);
 }
 
-static MyError losebuffersprite(JobWS& jobWS,
-                                        CoreWS& ws,
-                                        DP::BufferSprite& buffer)
+static MyError losebuffersprite(JobWS& job, DP::BufferSprite& buffer)
 {
-    AutoPassthrough autoPT(ws.m_interceptMgr, Passthrough_Sprite);
+    AutoPassthrough autoPT(PDriverWS::instance().m_interceptMgr, Passthrough_Sprite);
 
     if (!buffer.hasName())
         return nullptr;
 
-    Sprite::Selector selector(myspriteop(jobWS, buffer));
+    Sprite::Selector selector(myspriteop(job, buffer));
     MyError err = Sprite::deleteSprite(selector);
     buffer.reset();
     return err;
 }
 
-static MyError managejob_abortalt(JobWS& jobWS,
-                                          CoreWS& ws,
-                                          uint32_t fatalityFlags)
+static MyError managejob_abortalt(JobWS& job, uint32_t fatalityFlags)
 {
-    MyError firstErr = restore_printer_ignore(jobWS);
-    MyError err = restore_output_state(&jobWS, ws);
+    MyError firstErr = restore_printer_ignore(job);
+    MyError err = restore_output_state(job);
     if (!firstErr && err) {
         firstErr = err;
     }
 
 #if Medusa
-    sprite_free32Ktable(jobWS);
+    sprite_free32Ktable(job);
 #endif
 
 #if Libra1
@@ -79,16 +75,16 @@ static MyError managejob_abortalt(JobWS& jobWS,
 #endif
 
     PDumperCall call = {0};
-    call.r0 = (uint32_t)(uintptr_t)&jobWS.config().pdumperWord();
-    call.r1 = jobWS.jobhandle;
-    call.r2 = jobWS.config().stripType();
+    call.r0 = (uint32_t)(uintptr_t)&job.config().pdumperWord();
+    call.r1 = job.jobhandle;
+    call.r2 = job.config().stripType();
     call.r3 = fatalityFlags;
 #if Libra1
     if (fatalityFlags & (1u << 24)) {
-        call.r4 = (uint32_t)(uintptr_t)jobWS.config().configBytes();
+        call.r4 = (uint32_t)(uintptr_t)job.config().configBytes();
     }
 #endif
-    err = CallPDumperForJob(jobWS, PDumperReason_AbortJob, call);
+    err = CallPDumperForJob(job, PDumperReason_AbortJob, call);
     if (!firstErr && err) {
         firstErr = err;
     }
@@ -97,44 +93,44 @@ static MyError managejob_abortalt(JobWS& jobWS,
     {
         uint32_t fatality = fatalityFlags & ~(1u << 24);
         if (fatality == 2u) {
-            (void)XOS_Args(3, (int32_t)jobWS.jobhandle, 0);
+            (void)XOS_Args(3, (int32_t)job.jobhandle, 0);
         }
     }
 #endif
 
     /* Delete buffer sprites. */
     {
-        uint32_t passes = jobWS.config().noPasses();
+        uint32_t passes = job.config().noPasses();
         if (passes == 0u)
             passes = 1u;
-        if (jobWS.config().stripType() == 3)
+        if (job.config().stripType() == 3)
             passes += 1;
 
         for (uint32_t index = 1; index <= passes; ++index) {
-            (void)losebuffersprite(jobWS, ws, jobWS.output().lineBuffer(index));
+            (void)losebuffersprite(job, job.output().lineBuffer(index));
         }
     }
-    jobWS.output().lineBuffer(0).reset();
+    job.output().lineBuffer(0).reset();
 
-    (void)losebuffersprite(jobWS, ws, jobWS.output().rotationBuffer());
+    (void)losebuffersprite(job, job.output().rotationBuffer());
 
-    if (jobWS.output().vduSaveArea() != nullptr) {
-        (void)rma_free(jobWS.output().vduSaveArea());
-        jobWS.output().vduSaveArea() = nullptr;
+    if (job.output().vduSaveArea() != nullptr) {
+        (void)rma_free(job.output().vduSaveArea());
+        job.output().vduSaveArea() = nullptr;
     }
 
-    if (jobWS.output().ownsSpriteAreaAllocation()) {
-        (void)rma_free((const void *)(uintptr_t)jobWS.output().spriteArea());
-        jobWS.output().spriteAreaRef() = nullptr;
+    if (job.output().ownsSpriteAreaAllocation()) {
+        (void)rma_free((const void *)(uintptr_t)job.output().spriteArea());
+        job.output().spriteAreaRef() = nullptr;
     }
 
-    if (jobWS.output().sAreaChange() != 0) {
-        int32_t change = -(int32_t)jobWS.output().sAreaChange();
+    if (job.output().sAreaChange() != 0) {
+        int32_t change = -(int32_t)job.output().sAreaChange();
         (void)XOS_ChangeDynamicArea(3, change);
-        jobWS.output().sAreaChange() = 0;
+        job.output().sAreaChange() = 0;
     }
 
-    jobWS.output().markSpriteAreaUnavailable();
+    job.output().markSpriteAreaUnavailable();
     (void)XColourTrans_InvalidateCache();
 
     return firstErr;
@@ -177,121 +173,103 @@ void managejob_destroy(CoreJobWS* coreJobWS)
     delete &toJobWS(*coreJobWS);
 }
 
-MyError managejob_init(const char *title,
-                               CoreJobWS& coreJobWS,
-                               CoreWS& ws)
+MyError managejob_init(const char *title, CoreJobWS& coreJobWS)
 {
     (void)title;
-    JobWS& jobWS(toJobWS(coreJobWS));
+    JobWS& job(toJobWS(coreJobWS));
 
-    jobWS.output().vduSaveArea() = nullptr;
-    jobWS.output().savedVduState().unset(); // no redirection yet
-    jobWS.output().currentRectRef() = nullptr;
-    jobWS.output().currentBuffer() = nullptr;
+    job.output().vduSaveArea() = nullptr;
+    job.output().savedVduState().unset(); // no redirection yet
+    job.output().currentRectRef() = nullptr;
+    job.output().currentBuffer() = nullptr;
     for (uint32_t i = 0; i < max_passes + 2; ++i)
-        jobWS.output().lineBuffer(i).reset();
-    jobWS.output().rotationBuffer().reset();
-    jobWS.output().setDumpPassImageCount(0);
+        job.output().lineBuffer(i).reset();
+    job.output().rotationBuffer().reset();
+    job.output().setDumpPassImageCount(0);
     for (uint32_t i = 0; i < max_passes + 1; ++i)
-        jobWS.output().dumpPassImages()[i] = nullptr;
-    jobWS.output().setBufferMarked(false);
-    jobWS.plot().clearDashStyle();
-    jobWS.output().sAreaChange() = 0;
-    jobWS.config().setPass(0);
+        job.output().dumpPassImages()[i] = nullptr;
+    job.output().setBufferMarked(false);
+    job.plot().clearDashStyle();
+    job.output().sAreaChange() = 0;
+    job.config().setPass(0);
 
     (void)font_fontslost(coreJobWS);
 
-    jobWS.output().markSpriteAreaUnavailable();
+    job.output().markSpriteAreaUnavailable();
 
     int32_t halftone = Divide((int32_t)coreJobWS.info.pixelResX(),
                               (int32_t)coreJobWS.info.htoneResX());
     if (halftone >= 256) {
-        return ws.messages.lookupError(ErrorBlock_PrintBadHalftone);
+        return CoreWS::instance().messages.lookupError(ErrorBlock_PrintBadHalftone);
     }
-    jobWS.output().setHalftoneX((uint8_t)halftone);
+    job.output().setHalftoneX((uint8_t)halftone);
 
     halftone = Divide((int32_t)coreJobWS.info.pixelResY(),
                       (int32_t)coreJobWS.info.htoneResY());
     if (halftone >= 256) {
-        return ws.messages.lookupError(ErrorBlock_PrintBadHalftone);
+        return CoreWS::instance().messages.lookupError(ErrorBlock_PrintBadHalftone);
     }
-    jobWS.output().setHalftoneY((uint8_t)halftone);
+    job.output().setHalftoneY((uint8_t)halftone);
 
     PDumperCall call = {0};
-    call.r0 = (uint32_t)(uintptr_t)&jobWS.config().pdumperWord();
+    call.r0 = (uint32_t)(uintptr_t)&job.config().pdumperWord();
     call.r1 = (uint32_t)coreJobWS.jobhandle;
-    call.r2 = jobWS.config().stripType();
+    call.r2 = job.config().stripType();
 
-    return CallPDumperForJob(jobWS, PDumperReason_StartJob, call);
+    return CallPDumperForJob(job, PDumperReason_StartJob, call);
 }
 
-MyError managejob_finalise(CoreJobWS *coreJobWS,
-                                   CoreWS& ws)
+MyError managejob_finalise(CoreJobWS& coreJobWS)
 {
-    if (coreJobWS == nullptr) {
-        return nullptr;
-    }
-    return managejob_abortalt(toJobWS(*coreJobWS), ws, 1);
+    return managejob_abortalt(toJobWS(coreJobWS), 1);
 }
 
-MyError managejob_suspend(CoreJobWS *coreJobWS,
-                                  CoreWS& ws)
+MyError managejob_suspend(CoreJobWS& coreJob)
 {
-    if (coreJobWS == nullptr) {
-        return nullptr;
-    }
-    JobWS& jobWS(toJobWS(*coreJobWS));
+    JobWS& job(toJobWS(coreJob));
 
-    MyError err = restore_printer_ignore(jobWS);
+    MyError err = restore_printer_ignore(job);
     if (err) {
-        (void)coreJobWS->makePersistentError(err);
+        (void)job.makePersistentError(err);
         return err;
     }
 
-    err = restore_output_state(&jobWS, ws);
+    err = restore_output_state(job);
     if (err) {
-        (void)coreJobWS->makePersistentError(err);
+        (void)job.makePersistentError(err);
         return err;
     }
 
-    jobWS.output().savedVduState().unset();
+    job.output().savedVduState().unset();
 
     return nullptr;
 }
 
-MyError managejob_resume(CoreJobWS *coreJobWS,
-                         CoreWS& ws)
+MyError managejob_resume(CoreJobWS& coreJob)
 {
-    if (coreJobWS == nullptr) {
-        return nullptr;
-    }
-    JobWS& jobWS(toJobWS(*coreJobWS));
+    JobWS& job(toJobWS(coreJob));
 
-    if (jobWS.output().hasSpriteAreaSelection()) {
-        MyError err = redirect_output(&jobWS, ws);
+    if (job.output().hasSpriteAreaSelection()) {
+        MyError err = redirect_output(&job, CoreWS::instance());
         if (err) {
-            (void)coreJobWS->makePersistentError(err);
+            (void)job.makePersistentError(err);
             return nullptr;
         }
     }
 
-    MyError err = set_printer_ignore(jobWS);
+    MyError err = set_printer_ignore(job);
     if (err) {
-        (void)coreJobWS->makePersistentError(err);
+        (void)job.makePersistentError(err);
     }
     return nullptr;
 }
 
-MyError managejob_abort(CoreJobWS *coreJobWS,
-                                CoreWS& ws)
+MyError managejob_abort(CoreJobWS& coreJobWS)
 {
-    if (coreJobWS == nullptr) {
-        return nullptr;
-    }
-
     uint32_t fatality = 2;
 #if Libra1
     fatality |= (1u << 24);
 #endif
-    return managejob_abortalt(toJobWS(*coreJobWS), ws, fatality);
+
+    return managejob_abortalt(toJobWS(coreJobWS), fatality);
 }
