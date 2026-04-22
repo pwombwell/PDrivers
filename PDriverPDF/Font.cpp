@@ -568,32 +568,28 @@ MyError font_declare(const char *name,
 }
 
 /* Invalidate any references to the font handle in the font stack. */
-MyError font_losefont(FontHandle font,
-                               CoreWS& ws)
+MyError font_losefont(FontHandle font, CoreJobWS& coreJob)
 {
-    PDriverWS& psWS = (PDriverWS&)ws;
+    PDriverWS& psWS = (PDriverWS&)CoreWS::instance();
+    JobWS& job = (JobWS&)coreJob;
 
 #if PDF_FONT_STUB
-    CoreJobWS *core_job_ws = ws.currentJob();
-    JobWS& jobWS = (JobWS&)*ws.currentJob();
     if (font == 0) {
-        font_fontslost(ws);
+        font_fontslost(psWS);
         return nullptr;
     }
 
-    invalidate_fontstack(font, jobWS, psWS);
-    jobWS.clearMappedFont(font);
+    invalidate_fontstack(font, job, psWS);
+    job.clearMappedFont(font);
     return nullptr;
 #else
-    CoreJobWS *core_job_ws = ws.currentJob();
-    JobWS& jobWS = (JobWS&)*ws.currentJob();
     if (font == 0) {
-        font_fontslost(ws);
+        font_fontslost(psWS);
         return nullptr;
     }
 
-    invalidate_fontstack(font, jobWS, &psWS);
-    jobWS.clearMappedFont(font);
+    invalidate_fontstack(font, job, &psWS);
+    job.clearMappedFont(font);
     return nullptr;
 #endif
 }

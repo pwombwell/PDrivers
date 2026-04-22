@@ -21,7 +21,6 @@ public:
     // temporarily set current job per iteration.
     // MyError forEachJobPreservingCurrent(JobVisitor& visitor);...
     CoreJobWS* list() const { return m_list; }
-    void temporarilySetJob(CoreJobWS* job) { m_current = job; }
 
     // Find a job by file handle.
     // Returns nonzero if found. link_ptr_out receives the address of the link
@@ -43,7 +42,7 @@ public:
 
 private:
     CoreWS& m_ws;
-    CoreJobWS* m_current;
+    CoreJobWS* m_current; // `currentws`
 
     // FIXME: To become List or DList, depending on my mood. findjob is horrid, so DList.
     CoreJobWS* m_list;

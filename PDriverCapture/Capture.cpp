@@ -16,8 +16,6 @@
 #include <stdio.h>
 #include <string.h>
 
-static CoreWS* g_captureWs = nullptr;
-
 PDriverWS* PDriverWS::s_instance = nullptr;
 
 PDriverWS& PDriverWS::instance()
@@ -28,24 +26,22 @@ PDriverWS& PDriverWS::instance()
     return *s_instance;
 }
 
-static MyError captureWrite(const CoreWS& ws, const char* text)
+static MyError captureWrite(const CoreJobWS& job, const char* text)
 {
-    if (text == nullptr || ws.currentJob() == nullptr)
+    if (text == nullptr)
         return nullptr;
 
     uint32_t unwritten = 0;
-    return OSGBPB::xwrite(ws.currentJob()->jobhandle, text, (uint32_t)strlen(text), unwritten);
+    return OSGBPB::xwrite(job.jobhandle, text, (uint32_t)strlen(text), unwritten);
 }
 
-static MyError captureLogv(const CoreWS& ws, const char* format, va_list args)
+static MyError captureLogv(const CoreJobWS& job, const char* format, va_list args)
 {
-    if (ws.currentJob() == nullptr)
-        return nullptr;
-
+    debugLog("captureLogv file:%u fmt:'%s'", job.jobhandle, format);
     // TODO(capture-replay): move to a structured trace format with a sidecar
     // asset index. Sprite/JPEG/Image operations need stable asset IDs, not
     // just scalar arguments.
-    char line[320];
+    static char line[320];
     int count = vsnprintf(line, sizeof(line), format, args);
     if (count < 0)
         return nullptr;
@@ -58,39 +54,25 @@ static MyError captureLogv(const CoreWS& ws, const char* format, va_list args)
         line[count] = '\0';
     }
 
-    return captureWrite(ws, line);
+    return captureWrite(job, line);
 }
 
-static MyError captureLogf(const CoreWS& ws, const char* format, ...)
+static MyError captureLogf(const CoreJobWS& job, const char* format, ...)
 {
     va_list args;
     va_start(args, format);
-    MyError err = captureLogv(ws, format, args);
+    MyError err = captureLogv(job, format, args);
     va_end(args);
     return err;
 }
 
-static MyError captureLog(const CoreWS& ws, const char* name)
+static MyError captureLog(const CoreJobWS& job, const char* name)
 {
-    return captureLogf(ws, "%s", name);
-}
-
-static MyError captureLogGlobalf(const char* format, ...)
-{
-    if (g_captureWs == nullptr)
-        return nullptr;
-
-    va_list args;
-    va_start(args, format);
-    MyError err = captureLogv(*g_captureWs, format, args);
-    va_end(args);
-    return err;
+    return captureLogf(job, "%s", name);
 }
 
 MyError configure_init(CoreWS& ws)
 {
-    g_captureWs = &ws;
-
     const uint32_t pixelResX = 180;
     const uint32_t pixelResY = 180;
     const PDriverInfo::Features features = PDriverInfo::Colour_Colour |
@@ -112,27 +94,15 @@ MyError configure_init(CoreWS& ws)
     ws.pageSize.rect.y0 = 36000;
     ws.pageSize.rect.x1 = 577680;
     ws.pageSize.rect.y1 = 805920;
-
-    return captureLog(ws, "configure_init");
 }
 
 void configure_finalise(CoreWS& ws)
 {
-    (void)captureLog(ws, "configure_finalise");
-
-    if (g_captureWs == &ws)
-        g_captureWs = nullptr;
 }
 
 MyError configure_vetinfo(SetPDriverInfo& info)
 {
-    return captureLogGlobalf("configure_vetinfo %u %u %u %u %u %u",
-                             (unsigned)info.pixelResX,
-                             (unsigned)info.pixelResY,
-                             (unsigned)info.features,
-                             (unsigned)info.htoneResX,
-                             (unsigned)info.htoneResY,
-                             (unsigned)info.printer);
+    return nullptr;
 }
 
 MyError configure_makeerror(PDriverInfo::Features mask,
@@ -140,85 +110,85 @@ MyError configure_makeerror(PDriverInfo::Features mask,
                             PDriverInfo::Features features,
                             CoreWS& ws)
 {
-    return captureLogf(ws,
-                       "configure_makeerror %u %u %u",
-                       (unsigned)mask,
-                       (unsigned)value,
-                       (unsigned)features);
+    return nullptr;
 }
 
 MyError configure_setprinter(CoreWS& ws)
 {
-    return captureLog(ws, "configure_setprinter");
+    return nullptr;
 }
 
 MyError configure_setdriver(const CoreSetDriverArgs& args, CoreWS& ws)
 {
-    return captureLogf(ws, "configure_setdriver %u %u %u %u %u",
+    JobWS* job = (JobWS*)ws.currentJob();
+    if (!job)
+        return nullptr;
+
+    return captureLogf(*job, "configure_setdriver %u %u %u %u %u",
                        args.r1, args.r2, args.r3, args.r4, args.r5);
 }
 
 CoreJobWS* managejob_allocate(FileHandle file, bool illustration, CoreWS& ws)
 {
-    (void)captureLog(ws, "managejob_allocate");
+    JobWS* job = new JobWS(file, illustration, ws);
 
-    return new JobWS(file, illustration, ws);
+    if (job)
+        captureLog(*job, "managejob_allocate - success");
+
+    return job;
 }
 
 void managejob_destroy(CoreJobWS* job)
 {
+    captureLog(*job, "managejob_destroy");
+
     delete job;
 }
 
 MyError managejob_init(const char* title,
-                               CoreJobWS& jobWS,
+                               CoreJobWS& job,
                                CoreWS& ws)
 {
     UNUSED(title);
-    UNUSED(jobWS);
-    return captureLog(ws, "managejob_init");
+    return captureLog(job, "managejob_init");
 }
 
-MyError managejob_finalise(CoreJobWS* job_ws,
+MyError managejob_finalise(CoreJobWS* job,
                                    CoreWS& ws)
 {
-    UNUSED(job_ws);
-    return captureLog(ws, "managejob_finalise");
+    return captureLog(*job, "managejob_finalise");
 }
 
-MyError managejob_suspend(CoreJobWS* job_ws,
+MyError managejob_suspend(CoreJobWS* job,
                                   CoreWS& ws)
 {
-    UNUSED(job_ws);
-    return captureLog(ws, "managejob_suspend");
+    return captureLog(*job, "managejob_suspend");
 }
 
-MyError managejob_resume(CoreJobWS* job_ws,
+MyError managejob_resume(CoreJobWS* job,
                          CoreWS& ws)
 {
-    UNUSED(job_ws);
-    return captureLog(ws, "managejob_resume");
+    return captureLog(*job, "managejob_resume");
 }
 
-MyError managejob_abort(CoreJobWS* job_ws,
+MyError managejob_abort(CoreJobWS* job,
                                 CoreWS& ws)
 {
-    UNUSED(job_ws);
-    return captureLog(ws, "managejob_abort");
+    return captureLog(*job, "managejob_abort");
 }
 
 MyError pagebox_setup(int32_t copies,
                               uint32_t page_sequence,
                               const char* page_number,
-                              CoreWS& ws)
+                              CoreJobWS& coreJob)
 {
     UNUSED(page_number);
 
-    JobWS* jobWs = (JobWS*)ws.currentJob();
-    if (jobWs != nullptr)
-        jobWs->m_currentRect = ws.currentJob()->rectlist.head();
+    JobWS& job = (JobWS&)coreJob;
 
-    return captureLogf(ws, "pagebox_setup %ld %u",
+    job.m_currentRect = job.rectlist.head();
+
+    return captureLogf(job, "pagebox_setup %ld %u",
                        (long)copies,
                        (unsigned)page_sequence);
 }
@@ -226,26 +196,27 @@ MyError pagebox_setup(int32_t copies,
 MyError pagebox_nextbox(uint32_t& copies,
                         uint32_t& rectId,
                         Rect<OS::Unit>& box,
-                        CoreWS& ws)
+                        CoreJobWS& coreJob)
 {
-    MyError err = captureLogf(ws, "pagebox_nextbox %u", (unsigned)copies);
+    JobWS& job = (JobWS&)coreJob;
+
+    MyError err = captureLogf(job, "pagebox_nextbox %u", (unsigned)copies);
     if (err != nullptr)
         return err;
 
-    JobWS* jobWs = (JobWS*)ws.currentJob();
-    UserRectangle* rect = (jobWs != nullptr) ? jobWs->m_currentRect : nullptr;
+    UserRectangle* rect = job.m_currentRect;
     if (rect == nullptr) {
         copies = 0;
         return nullptr;
     }
 
-    jobWs->m_currentRect = rect->next();
+    job.m_currentRect = rect->next();
 
-    jobWs->usersbg = rect->rectanglebg;
-    jobWs->usersbottomleft = rect->rectbottomleft;
-    jobWs->userstransform = rect->recttransform;
-    jobWs->usersoffset = rect->rectoffset;
-    jobWs->usersbox = rect->rectbox;
+    job.usersbg = rect->rectanglebg;
+    job.usersbottomleft = rect->rectbottomleft;
+    job.userstransform = rect->recttransform;
+    job.usersoffset = rect->rectoffset;
+    job.usersbox = rect->rectbox;
 
     rectId = rect->rectangleid;
     box = Rect<OS::Unit>(Offset<OS::Unit>(0, 0), rect->rectbox);
@@ -253,42 +224,43 @@ MyError pagebox_nextbox(uint32_t& copies,
     return nullptr;
 }
 
-MyError pagebox_setmaxbox(CoreWS& ws)
+MyError pagebox_setmaxbox(CoreJobWS& coreJob)
 {
-    return captureLog(ws, "pagebox_setmaxbox");
+    return captureLog(coreJob, "pagebox_setmaxbox");
 }
 
-MyError pagebox_cleartobg(CoreWS& ws)
+MyError pagebox_cleartobg(CoreJobWS& coreJob)
 {
-    return captureLog(ws, "pagebox_cleartobg");
+    return captureLog(coreJob, "pagebox_cleartobg");
 }
 
-MyError pagebox_setnewbox(const Rect<OS::Unit>& box, CoreWS& ws)
+MyError pagebox_setnewbox(const Rect<OS::Unit>& box, CoreJobWS& coreJob)
 {
-    return captureLogf(ws, "pagebox_setnewbox %ld %ld %ld %ld",
+    JobWS& job = (JobWS&)coreJob;
+    return captureLogf(job, "pagebox_setnewbox %ld %ld %ld %ld",
                        (long)box.x0.raw(),
                        (long)box.y0.raw(),
                        (long)box.x1.raw(),
                        (long)box.y1.raw());
 }
 
-MyError colour_setrealrgb(uint32_t bbGGRR00, CoreWS& ws)
+MyError colour_setrealrgb(uint32_t bbGGRR00, CoreJobWS& job)
 {
-    return captureLogf(ws, "colour_setrealrgb %u", (unsigned)bbGGRR00);
+    return captureLogf(job, "colour_setrealrgb %u", (unsigned)bbGGRR00);
 }
 
-uint8_t colour_rgbtopixval(uint32_t bbGGRR00, CoreWS& ws)
+uint8_t colour_rgbtopixval(uint32_t bbGGRR00, CoreJobWS& job)
 {
-    (void)captureLogf(ws, "colour_rgbtopixval %u", (unsigned)bbGGRR00);
+    (void)captureLogf(job, "colour_rgbtopixval %u", (unsigned)bbGGRR00);
     return (uint8_t)((bbGGRR00 >> 8) & 0xFFu);
 }
 
 void colour_rgbtopixvalwide(uint32_t bbGGRR00,
                             uint32_t* value_out,
                             uint32_t* bytes_out,
-                            CoreWS& ws)
+                            CoreJobWS& job)
 {
-    (void)captureLogf(ws, "colour_rgbtopixvalwide %u", (unsigned)bbGGRR00);
+    (void)captureLogf(job, "colour_rgbtopixvalwide %u", (unsigned)bbGGRR00);
 
     if (value_out != nullptr)
         *value_out = (bbGGRR00 >> 8) & 0xFFFFFFu;
@@ -302,7 +274,8 @@ MyError NAME(const Point<OS::Unit>& p0, \
              const Point<OS::Unit>& p2, \
              CoreWS& ws) \
 { \
-    return captureLogf(ws, #NAME " %ld %ld %ld %ld %ld %ld", \
+    JobWS& job = *(JobWS*)ws.currentJob(); \
+    return captureLogf(job, #NAME " %ld %ld %ld %ld %ld %ld", \
                        (long)p0.x.raw(), (long)p0.y.raw(), \
                        (long)p1.x.raw(), (long)p1.y.raw(), \
                        (long)p2.x.raw(), (long)p2.y.raw()); \
@@ -336,7 +309,8 @@ CAPTURE_STUB_PLOT(plot_fillellipse)
 
 MyError plot_fillclipbox(CoreWS& ws)
 {
-    return captureLog(ws, "plot_fillclipbox");
+    JobWS& job = *(JobWS*)ws.currentJob();
+    return captureLog(job, "plot_fillclipbox");
 }
 
 MyError draw_boundaryonly(Draw::Path path,
@@ -346,7 +320,8 @@ MyError draw_boundaryonly(Draw::Path path,
 {
     UNUSED(path);
     UNUSED(matrix);
-    return captureLogf(ws, "draw_boundaryonly %ld", (long)flatness.raw());
+    JobWS& job = *(JobWS*)ws.currentJob();
+    return captureLogf(job, "draw_boundaryonly %ld", (long)flatness.raw());
 }
 
 MyError draw_interiornobdry(Draw::Path path,
@@ -357,7 +332,8 @@ MyError draw_interiornobdry(Draw::Path path,
 {
     UNUSED(path);
     UNUSED(matrix);
-    return captureLogf(ws, "draw_interiornobdry %u %ld",
+    JobWS& job = *(JobWS*)ws.currentJob();
+    return captureLogf(job, "draw_interiornobdry %u %ld",
                        (unsigned)flags,
                        (long)flatness.raw());
 }
@@ -370,7 +346,8 @@ MyError draw_interior(Draw::Path path,
 {
     UNUSED(path);
     UNUSED(matrix);
-    return captureLogf(ws, "draw_interior %u %ld",
+    JobWS& job = *(JobWS*)ws.currentJob();
+    return captureLogf(job, "draw_interior %u %ld",
                        (unsigned)flags,
                        (long)flatness.raw());
 }
@@ -383,7 +360,8 @@ MyError draw_interiorwithbdry(Draw::Path path,
 {
     UNUSED(path);
     UNUSED(matrix);
-    return captureLogf(ws, "draw_interiorwithbdry %u %ld",
+    JobWS& job = *(JobWS*)ws.currentJob();
+    return captureLogf(job, "draw_interiorwithbdry %u %ld",
                        (unsigned)flags,
                        (long)flatness.raw());
 }
@@ -400,7 +378,8 @@ MyError draw_strokenobdry(Draw::Path path,
     UNUSED(matrix);
     UNUSED(capJoin);
     UNUSED(dash);
-    return captureLogf(ws, "draw_strokenobdry %ld %ld",
+    JobWS& job = *(JobWS*)ws.currentJob();
+    return captureLogf(job, "draw_strokenobdry %ld %ld",
                        (long)flatness.raw(),
                        (long)thickness.raw());
 }
@@ -417,7 +396,8 @@ MyError draw_stroke(Draw::Path path,
     UNUSED(matrix);
     UNUSED(capJoin);
     UNUSED(dash);
-    return captureLogf(ws, "draw_stroke %ld %ld",
+    JobWS& job = *(JobWS*)ws.currentJob();
+    return captureLogf(job, "draw_stroke %ld %ld",
                        (long)flatness.raw(),
                        (long)thickness.raw());
 }
@@ -434,7 +414,8 @@ MyError draw_strokewithbdry(Draw::Path path,
     UNUSED(matrix);
     UNUSED(capJoin);
     UNUSED(dash);
-    return captureLogf(ws, "draw_strokewithbdry %ld %ld",
+    JobWS& job = *(JobWS*)ws.currentJob();
+    return captureLogf(job, "draw_strokewithbdry %ld %ld",
                        (long)flatness.raw(),
                        (long)thickness.raw());
 }
@@ -448,7 +429,8 @@ MyError draw_thinstroke(Draw::Path path,
     UNUSED(path);
     UNUSED(matrix);
     UNUSED(dash);
-    return captureLogf(ws, "draw_thinstroke %ld", (long)flatness.raw());
+    JobWS& job = *(JobWS*)ws.currentJob();
+    return captureLogf(job, "draw_thinstroke %ld", (long)flatness.raw());
 }
 
 MyError sprite_put(uint32_t reason,
@@ -464,7 +446,8 @@ MyError sprite_put(uint32_t reason,
     UNUSED(sprite);
     UNUSED(scale);
     UNUSED(table);
-    return captureLogf(ws, "sprite_put %u %ld %ld %u",
+    JobWS& job = *(JobWS*)ws.currentJob();
+    return captureLogf(job, "sprite_put %u %ld %ld %u",
                        (unsigned)reason,
                        (long)point.x.raw(),
                        (long)point.y.raw(),
@@ -481,7 +464,8 @@ MyError sprite_mask(uint32_t reason,
     // (including mask/palette/metadata) and log an asset reference here.
     UNUSED(sprite);
     UNUSED(scale);
-    return captureLogf(ws, "sprite_mask %u %ld %ld",
+    JobWS& job = *(JobWS*)ws.currentJob();
+    return captureLogf(job, "sprite_mask %u %ld %ld",
                        (unsigned)reason,
                        (long)point.x.raw(),
                        (long)point.y.raw());
@@ -500,7 +484,8 @@ MyError sprite_plotmasktransformed(uint32_t reason,
     UNUSED(sprite);
     UNUSED(sourceRect);
     UNUSED(matrix);
-    return captureLogf(ws, "sprite_plotmasktransformed %u %u %u",
+    JobWS& job = *(JobWS*)ws.currentJob();
+    return captureLogf(job, "sprite_plotmasktransformed %u %u %u",
                        (unsigned)reason,
                        (unsigned)flags,
                        (unsigned)gcolAction);
@@ -519,7 +504,8 @@ MyError sprite_plotmasktransformed(uint32_t reason,
     UNUSED(sprite);
     UNUSED(sourceRect);
     UNUSED(coords);
-    return captureLogf(ws, "sprite_plotmasktransformed %u %u %u",
+    JobWS& job = *(JobWS*)ws.currentJob();
+    return captureLogf(job, "sprite_plotmasktransformed %u %u %u",
                        (unsigned)reason,
                        (unsigned)flags,
                        (unsigned)gcolAction);
@@ -540,7 +526,8 @@ MyError sprite_plotspritetransformed(uint32_t reason,
     UNUSED(sourceRect);
     UNUSED(matrix);
     UNUSED(table);
-    return captureLogf(ws, "sprite_plotspritetransformed %u %u %u",
+    JobWS& job = *(JobWS*)ws.currentJob();
+    return captureLogf(job, "sprite_plotspritetransformed %u %u %u",
                        (unsigned)reason,
                        (unsigned)flags,
                        (unsigned)gcolAction);
@@ -561,7 +548,8 @@ MyError sprite_plotspritetransformed(uint32_t reason,
     UNUSED(sourceRect);
     UNUSED(coords);
     UNUSED(table);
-    return captureLogf(ws, "sprite_plotspritetransformed %u %u %u",
+    JobWS& job = *(JobWS*)ws.currentJob();
+    return captureLogf(job, "sprite_plotspritetransformed %u %u %u",
                        (unsigned)reason,
                        (unsigned)flags,
                        (unsigned)gcolAction);
@@ -569,7 +557,8 @@ MyError sprite_plotspritetransformed(uint32_t reason,
 
 MyError vdu5_char(uint8_t ch, Point<OS::Unit> p, CoreWS& ws)
 {
-    return captureLogf(ws, "vdu5_char %u %ld %ld",
+    JobWS& job = *(JobWS*)ws.currentJob();
+    return captureLogf(job, "vdu5_char %u %ld %ld",
                        (unsigned)ch,
                        (long)p.x.raw(),
                        (long)p.y.raw());
@@ -577,123 +566,120 @@ MyError vdu5_char(uint8_t ch, Point<OS::Unit> p, CoreWS& ws)
 
 MyError vdu5_delete(Point<OS::Unit> p, CoreWS& ws)
 {
-    return captureLogf(ws, "vdu5_delete %ld %ld",
+    JobWS& job = *(JobWS*)ws.currentJob();
+    return captureLogf(job, "vdu5_delete %ld %ld",
                        (long)p.x.raw(),
                        (long)p.y.raw());
 }
 
-MyError vdu5_flush(CoreWS& ws)
+MyError vdu5_flush(CoreJobWS& job)
 {
-    return captureLog(ws, "vdu5_flush");
+    return captureLog(job, "vdu5_flush");
 }
 
-void vdu5_changed(CoreWS& ws, uint32_t code)
+void vdu5_changed(CoreJobWS& job, uint32_t code)
 {
-    (void)captureLogf(ws, "vdu5_changed %u", (unsigned)code);
+    (void)captureLogf(job, "vdu5_changed %u", (unsigned)code);
 }
 
-MyError font_declare(const char* name, uint32_t flags,
-                             CoreWS& ws)
+MyError font_declare(const char* name, uint32_t flags, CoreJobWS& job)
 {
     UNUSED(name);
-    return captureLogf(ws, "font_declare %u", (unsigned)flags);
+    return captureLogf(job, "font_declare '%s' %u", name ? name : "<null>", (unsigned)flags);
 }
 
-MyError font_losefont(FontHandle handle, CoreWS& ws)
+MyError font_losefont(FontHandle handle, CoreJobWS& job)
 {
-    return captureLogf(ws, "font_losefont %u", (unsigned)handle);
+    return captureLogf(job, "font_losefont %u", (unsigned)handle);
 }
 
-void font_fontslost(CoreWS& ws)
+void font_fontslost(CoreJobWS& job)
 {
-    (void)captureLog(ws, "font_fontslost");
+    (void)captureLog(job, "font_fontslost");
 }
 
-MyError font_savecolours(CoreWS& ws)
+MyError font_savecolours(CoreJobWS& job)
 {
-    return captureLog(ws, "font_savecolours");
+    return captureLog(job, "font_savecolours");
 }
 
 MyError font_restorecolours(CoreWS& ws)
 {
-    return captureLog(ws, "font_restorecolours");
+    JobWS& job = *(JobWS*)ws.currentJob();
+    return captureLog(job, "font_restorecolours");
 }
 
 MyError font_stringstart(uint32_t* max_chars_minus1,
                                  uint32_t* passes,
-                                 CoreWS& ws)
+                                 CoreJobWS& job)
 {
     if (max_chars_minus1 != nullptr)
         *max_chars_minus1 = 0xFFFFu;
     if (passes != nullptr)
         *passes = 1;
-    return captureLog(ws, "font_stringstart");
+    return captureLog(job, "font_stringstart");
 }
 
-MyError font_stringend(CoreWS& ws)
+MyError font_stringend(CoreJobWS& job)
 {
-    return captureLog(ws, "font_stringend");
+    return captureLog(job, "font_stringend");
 }
 
-MyError font_passstart(uint32_t pass,
-                               CoreWS& ws)
+MyError font_passstart(uint32_t pass, CoreJobWS& job)
 {
-    return captureLogf(ws, "font_passstart %u", (unsigned)pass);
+    return captureLogf(job, "font_passstart %u", (unsigned)pass);
 }
 
-MyError font_passend(uint32_t pass,
-                             CoreWS& ws)
+MyError font_passend(uint32_t pass, CoreJobWS& job)
 {
-    return captureLogf(ws, "font_passend %u", (unsigned)pass);
+    return captureLogf(job, "font_passend %u", (unsigned)pass);
 }
 
 MyError font_paintchunk(const uint8_t* chunk,
                                 const Point<OS::Millipoint>& position,
                                 uint32_t length,
                                 uint32_t pass,
-                                CoreWS& ws)
+                                CoreJobWS& job)
 {
     UNUSED(chunk);
-    return captureLogf(ws, "font_paintchunk %u %ld %ld %u",
+    return captureLogf(job, "font_paintchunk %u %ld %ld %u",
                        (unsigned)length,
                        (long)position.x.raw(),
                        (long)position.y.raw(),
                        (unsigned)pass);
 }
 
-MyError font_bg(uint32_t gcol, CoreWS& ws)
+MyError font_bg(uint32_t gcol, CoreJobWS& job)
 {
-    return captureLogf(ws, "font_bg %u", (unsigned)gcol);
+    return captureLogf(job, "font_bg %u", (unsigned)gcol);
 }
 
-MyError font_fg(uint32_t gcol, CoreWS& ws)
+MyError font_fg(uint32_t gcol, CoreJobWS& job)
 {
-    return captureLogf(ws, "font_fg %u", (unsigned)gcol);
+    return captureLogf(job, "font_fg %u", (unsigned)gcol);
 }
 
-MyError font_absbg(uint32_t bbGGRR00,
-                            CoreWS& ws)
+MyError font_absbg(uint32_t bbGGRR00, CoreJobWS& job)
 {
-    return captureLogf(ws, "font_absbg %u", (unsigned)bbGGRR00);
+    return captureLogf(job, "font_absbg %u", (unsigned)bbGGRR00);
 }
 
-MyError font_absfg(uint32_t bbGGRR00,
-                            CoreWS& ws)
+MyError font_absfg(uint32_t bbGGRR00, CoreJobWS& job)
 {
-    return captureLogf(ws, "font_absfg %u", (unsigned)bbGGRR00);
+    return captureLogf(job, "font_absfg %u", (unsigned)bbGGRR00);
 }
 
-MyError font_coloffset(int32_t offset,
-                                CoreWS& ws)
+MyError font_coloffset(int32_t offset, CoreJobWS& job)
 {
-    return captureLogf(ws, "font_coloffset %ld", (long)offset);
+    return captureLogf(job, "font_coloffset %ld", (long)offset);
 }
 
 MyError jpeg_ctrans_handle(ColourTrans::Block& outTableDescriptor,
                            CoreWS& ws)
 {
+    JobWS& job = *(JobWS*)ws.currentJob();
     UNUSED(outTableDescriptor);
-    return captureLogf(ws, "jpeg_ctrans_handle");
+    return captureLogf(job, "jpeg_ctrans_handle");
 }
 
 MyError jpeg_plotscaled(const uint8_t* jpeg,
@@ -708,7 +694,8 @@ MyError jpeg_plotscaled(const uint8_t* jpeg,
     // Replay should load by ID rather than passing synthetic buffers.
     UNUSED(jpeg);
     UNUSED(scale);
-    return captureLogf(ws, "jpeg_plotscaled %ld %ld %u %u",
+    JobWS& job = *(JobWS*)ws.currentJob();
+    return captureLogf(job, "jpeg_plotscaled %ld %ld %u %u",
                        (long)x.raw(),
                        (long)y.raw(),
                        (unsigned)length,
@@ -724,7 +711,8 @@ MyError jpeg_plottransformed(const uint8_t* jpeg,
     // Replay should load by ID rather than passing synthetic buffers.
     UNUSED(jpeg);
     UNUSED(matrix);
-    return captureLogf(ws, "jpeg_plottransformed %u %u",
+    JobWS& job = *(JobWS*)ws.currentJob();
+    return captureLogf(job, "jpeg_plottransformed %u %u",
                        0u,
                        (unsigned)length);
 }
@@ -738,14 +726,14 @@ MyError jpeg_plottransformed(const uint8_t* jpeg,
     // Replay should load by ID rather than passing synthetic buffers.
     UNUSED(jpeg);
     UNUSED(coords);
-    return captureLogf(ws, "jpeg_plottransformed %u %u",
+    JobWS& job = *(JobWS*)ws.currentJob();
+    return captureLogf(job, "jpeg_plottransformed %u %u",
                        0u,
                        (unsigned)length);
 }
 
 MyError screendump_dump(int32_t handle)
 {
-    return captureLogGlobalf("screendump_dump %ld", (long)handle);
 }
 
 MyError picture_insert(FileHandle insertFrom,
@@ -755,8 +743,9 @@ MyError picture_insert(FileHandle insertFrom,
                        const Point<OS::Unit>& topLeft)
 {
     CoreWS& ws = CoreWS::instance();
+    JobWS& job = *(JobWS*)ws.currentJob();
 
-    return captureLogf(ws, "picture_insert {%ld %ld} {%ld %ld} {%ld %ld}",
+    return captureLogf(job, "picture_insert {%ld %ld} {%ld %ld} {%ld %ld}",
                        bottomLeft.x.raw(), bottomLeft.y.raw(),
                        bottomRight.x.raw(), bottomRight.y.raw(),
                        topLeft.x.raw(), topLeft.y.raw());
@@ -766,10 +755,11 @@ MyError miscop_decode(uint32_t reason,
                               _kernel_swi_regs* args,
                               CoreWS& ws)
 {
-    if (args == nullptr)
-        return captureLogf(ws, "miscop_decode %u", (unsigned)reason);
+    JobWS* job = (JobWS*)ws.currentJob();
+    if (!job)
+        return nullptr;
 
-    return captureLogf(ws, "miscop_decode %u %d %d %d %d %d %d %d",
+    return captureLogf(*job, "miscop_decode %u %d %d %d %d %d %d %d",
                        (unsigned)reason,
                        (int)args->r[1], (int)args->r[2], (int)args->r[3],
                        (int)args->r[4], (int)args->r[5], (int)args->r[6],

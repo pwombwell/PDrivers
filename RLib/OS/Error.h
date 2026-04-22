@@ -46,7 +46,7 @@ public:
         : m_ptr((const ErrorNumber*)(const void*)&b)
     {}
 
-    #ifdef RO_KERNEL_INCLUDED
+#ifdef RO_KERNEL_INCLUDED
     ErrorView(const _kernel_oserror* e)
         : m_ptr((const ErrorNumber*)(e))
     {

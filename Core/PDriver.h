@@ -274,48 +274,52 @@ public:
                                  const Point<OS::Millipoint>& bottomLeft,
                                  uint32_t bgColour);
 
-// SWI PDriver_DrawPage implementation
-//
-//   Entry: R0 bits 0..23  = number of copies to print.
-//          R0 bits 24..31 = flags
-//               bit 24 = 1 if application can deal with pre-scan of rectangles, 0 if not
-//               bits 25..31 reserved (set to 0)
-//          R1 -> 4 word block, to receive the rectangle to print.
-//          R2 is zero or contains the page's sequence number within the
-//               document being printed (i.e. 1-n for an n-page document).
-//          R3 is zero or points to a string, terminated by a character in
-//               the ASCII range 33-126 (note spaces are not allowed), which
-//               gives the 'real' page number. (Examples: "23", "viii", "A-1")
-//
-//   Exit:  R0 is zero if and only if no more plotting is required.
-//          else number of copies still requiring printing (and bit 24 set if 'counting pass')
-//          If R0 is non-zero, the area pointed to by R1 has been filled in
-//               with the rectangle that needs to be plotted, and R2 contains
-//               the rectangle identification word for the user-specified
-//               rectangle that this is a part of.
-//          If R0 is zero, the contents of R2 and the area pointed to by R1
-//               are undefined.
-//
-// If the pre-scan flag is set on entry, the drivers may choose to pre-scan all
-// previously given rectangles, before the main printing pass. This is intended
-// to allow the printing requirements to be assessed before the main printing task
-// begins. Currently, this feature is used to calculate memory requirements for
-// JPEG printing, but may be used for other items in the future. The pre-scan only
-// occurs if the flag is set on entry, so that there is no risk of confusing old
-// applications. During the pre-scan, the application can plot as normal, so the
-// new feature is relatively transparent (there may be minor considerations, such
-// as calculations of how much of print job is complete needing changes).
-//
-// The information passed in R2 and R3 is not particularly important, though
-// it helps to make output produced by the PostScript printer driver conform
-// better to Adobe's structuring conventions. If non-zero values are supplied,
-// they should be correct. Note that R2 is NOT the sequence number of the page
-// in the print job, but in the document.
-//   An example: if a document consists of 11 pages, numbered "" (the title
-// page), "i"-"iii" and "1"-"7", and the application is requested to print the
-// entire preface part, it should use R2 = 2, 3, 4 and R3 -> "i", "ii", "iii"
-// for the three pages.
-    static MyError drawPage(OS::Regs& regs);
+    // SWI PDriver_DrawPage implementation
+    //
+    //   Entry: R0 bits 0..23  = number of copies to print.
+    //          R0 bits 24..31 = flags
+    //               bit 24 = 1 if application can deal with pre-scan of rectangles, 0 if not
+    //               bits 25..31 reserved (set to 0)
+    //          R1 -> 4 word block, to receive the rectangle to print.
+    //          R2 is zero or contains the page's sequence number within the
+    //               document being printed (i.e. 1-n for an n-page document).
+    //          R3 is zero or points to a string, terminated by a character in
+    //               the ASCII range 33-126 (note spaces are not allowed), which
+    //               gives the 'real' page number. (Examples: "23", "viii", "A-1")
+    //
+    //   Exit:  R0 is zero if and only if no more plotting is required.
+    //          else number of copies still requiring printing (and bit 24 set if 'counting pass')
+    //          If R0 is non-zero, the area pointed to by R1 has been filled in
+    //               with the rectangle that needs to be plotted, and R2 contains
+    //               the rectangle identification word for the user-specified
+    //               rectangle that this is a part of.
+    //          If R0 is zero, the contents of R2 and the area pointed to by R1
+    //               are undefined.
+    //
+    // If the pre-scan flag is set on entry, the drivers may choose to pre-scan all
+    // previously given rectangles, before the main printing pass. This is intended
+    // to allow the printing requirements to be assessed before the main printing task
+    // begins. Currently, this feature is used to calculate memory requirements for
+    // JPEG printing, but may be used for other items in the future. The pre-scan only
+    // occurs if the flag is set on entry, so that there is no risk of confusing old
+    // applications. During the pre-scan, the application can plot as normal, so the
+    // new feature is relatively transparent (there may be minor considerations, such
+    // as calculations of how much of print job is complete needing changes).
+    //
+    // The information passed in R2 and R3 is not particularly important, though
+    // it helps to make output produced by the PostScript printer driver conform
+    // better to Adobe's structuring conventions. If non-zero values are supplied,
+    // they should be correct. Note that R2 is NOT the sequence number of the page
+    // in the print job, but in the document.
+    //   An example: if a document consists of 11 pages, numbered "" (the title
+    // page), "i"-"iii" and "1"-"7", and the application is requested to print the
+    // entire preface part, it should use R2 = 2, 3, 4 and R3 -> "i", "ii", "iii"
+    // for the three pages.
+    static MyError drawPage(uint32_t& copiesRemaining,
+                            Rect<OS::Unit>& rect,
+                            uint32_t sequenceNumber,
+                            const char* realPageNumber,
+                            uint32_t& rectId);
 
     // SWI PDriver_GetRectangle implementation
     //
@@ -329,7 +333,9 @@ public:
     //               rectangle that this is a part of.
     //          If R0 is zero, the contents of R2 and the area pointed to by R1
     //               are undefined.
-    static MyError getRectangle(OS::Regs& regs);
+    static MyError getRectangle(Rect<OS::Unit>& rect,
+                                uint32_t& copiesRemaining,
+                                uint32_t& rectId);
     
     static MyError cancelJob(OS::Regs& regs);
     static MyError screenDump(OS::Regs& regs);
@@ -408,7 +414,9 @@ public:
                                       const Point<OS::Unit>& bottomRight,
                                       const Point<OS::Unit>& topLeft);
 
-    static MyError declareFont(OS::Regs& regs);
+    static MyError declareFont(uint32_t fontHandle, const char* name,
+                               uint32_t flags);
+
     static MyError badSWI(OS::Regs& regs);
     static MyError miscOp(OS::Regs& regs);
     static MyError setDriver(CoreSetDriverArgs& args);

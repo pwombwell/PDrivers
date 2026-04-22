@@ -59,11 +59,13 @@ static MyError releaseVector(uint32_t vector,
 
 MyError claimMonitorOutput(CoreWS& ws)
 {
+    return nullptr;
     return claimVector(SpriteV, monitor_sprite_vector, ws);
 }
 
 MyError releaseMonitorOutput(CoreWS& ws)
 {
+    return nullptr;
     return releaseVector(SpriteV, monitor_sprite_vector, ws);
 }
 
@@ -158,18 +160,13 @@ void broadcast_vdu5_changed(CoreWS& ws, uint32_t code)
 {
     JobManager& jobMgr(ws.jobMgr());
 
-    CoreJobWS* initialJob = jobMgr.current();
     CoreJobWS* job = jobMgr.list();
 
     while (job) {
-        jobMgr.temporarilySetJob(job);
-
-        vdu5_changed(ws, code);
+        vdu5_changed(*job, code);
 
         job = job->joblink;
     }
-
-    jobMgr.temporarilySetJob(initialJob); // reset to initial.
 }
 
 // Interceptor ----------------------------------------------------------------

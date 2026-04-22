@@ -21,7 +21,7 @@ VectorReturn InterceptColTrans::pass()
 {
     MyError err = m_ws.m_escapeState.disableAndCheck();
     if (err)
-        return m_job.makePersistentError(err, m_ws);
+        return m_job.makePersistentError(err);
 
     return VectorReturn::pass();
 }
@@ -243,7 +243,7 @@ VectorReturn InterceptColTrans::tableGenerate(OS::Regs& regs)
                 uint32_t value = 0;
                 uint32_t bytes = 0;
 
-                colour_rgbtopixvalwide(rgb, &value, &bytes, m_ws);
+                colour_rgbtopixvalwide(rgb, &value, &bytes, m_job);
 
                 if (outTable) {
                     size_t offset = totalBytes;
@@ -259,7 +259,7 @@ VectorReturn InterceptColTrans::tableGenerate(OS::Regs& regs)
                 }
                 totalBytes += bytes;
             } else {
-                uint8_t value = colour_rgbtopixval(rgb, m_ws);
+                uint8_t value = colour_rgbtopixval(rgb, m_job);
                 if (outTable)
                     outTable[index] = value;
                 
@@ -307,7 +307,7 @@ uint32_t InterceptColTrans::readPalette(uint32_t pixval, uint32_t type)
 VectorReturn InterceptColTrans::setGCOL(OS::Regs& regs)
 {
     // Avoid interference with a buffered with sequence of VDU 5 characters.
-    MyError err = vdu5_flush(m_ws);
+    MyError err = vdu5_flush(m_job);
     if (err)
         return err;
 
@@ -346,7 +346,7 @@ static uint32_t oppositeColour(uint32_t bgr0)
 VectorReturn InterceptColTrans::retCN(OS::Regs& regs)
 {
     // Pass on to printer-dependent code.
-    regs[0] = colour_rgbtopixval(regs[0], m_ws);
+    regs[0] = colour_rgbtopixval(regs[0], m_job);
     return VectorReturn::claim();
 }
 
@@ -362,7 +362,7 @@ VectorReturn InterceptColTrans::retModeCN(OS::Regs& regs)
 VectorReturn InterceptColTrans::setOppGCOL(OS::Regs& regs)
 {
     // Avoid interference with a buffered with sequence of VDU 5 characters.
-    MyError err = vdu5_flush(m_ws);
+    MyError err = vdu5_flush(m_job);
     if (err)
         return err;
 
@@ -379,7 +379,7 @@ VectorReturn InterceptColTrans::setOppGCOL(OS::Regs& regs)
 VectorReturn InterceptColTrans::retOppCN(OS::Regs& regs)
 {
     uint32_t rgb = oppositeColour(regs[0]);
-    regs[0] = (uint32_t)colour_rgbtopixval(rgb, m_ws);
+    regs[0] = (uint32_t)colour_rgbtopixval(rgb, m_job);
 
     return VectorReturn::claim();
 }
@@ -396,7 +396,7 @@ VectorReturn InterceptColTrans::setFontCols(OS::Regs& regs)
 {
     // The original assembly performed a 26-bit mode switch to SVC here as
     // the ColourV handler runs in SVC in 32-bit builds.
-    MyError err = vdu5_flush(m_ws);
+    MyError err = vdu5_flush(m_job);
     if (err)
         return err;
 
@@ -419,14 +419,14 @@ VectorReturn InterceptColTrans::setFontCols(OS::Regs& regs)
     regs[0] = 0; // Further calls should not change the handle
 #endif
 
-    if ((err = font_absbg(bg, m_ws)) != nullptr)
+    if ((err = font_absbg(bg, m_job)) != nullptr)
         return err;
 
-    if ((err = font_absfg(fg, m_ws)) != nullptr)
+    if ((err = font_absfg(fg, m_job)) != nullptr)
         return err;
 
     m_job.fontcoloffset = offset;
-    if ((err = font_coloffset(int32_t(offset), m_ws)) != nullptr)
+    if ((err = font_coloffset(int32_t(offset), m_job)) != nullptr)
         return err;
 
 #if FontHandleEnsure
@@ -529,7 +529,7 @@ VectorReturn InterceptColTrans::intercept(OS::Regs& regs, CoreWS& ws)
     }
 
     if ((err = ws.m_escapeState.enable()) != nullptr)
-        return VectorReturn(job->makePersistentError(err, ws));
+        return VectorReturn(job->makePersistentError(err));
 
     Handler handler = s_table[regs[8]];
     // Norcroft doesn't support (colTrans.*handler)(regs);
@@ -540,7 +540,7 @@ VectorReturn InterceptColTrans::intercept(OS::Regs& regs, CoreWS& ws)
 
     err = ws.m_escapeState.disableAndCheck();
     if (err)
-        err = job->makePersistentError(err, ws);
+        err = job->makePersistentError(err);
 
     if (ret.isError())
         return ret;

@@ -6,6 +6,8 @@
 #include "Workspace.h"
 #include "Wrch.h"
 
+#include "RLibX/Utils/ScopedPtr.h"
+
 #include <stdlib.h>
 #include <string.h>
 
@@ -140,100 +142,79 @@ MyError PDriver::giveRectangle(uint32_t id,
 
     if (job->copiestodo != 0) {
         err = ws.messages.lookupError(ErrorBlock_PrintPrintingPage);
-        return job->makePersistentError(err, ws);
+        return job->makePersistentError(err);
     }
 
     if (!job->addNewUserRect(id, box, transform, bottomLeft, bgColour))
-        return job->makePersistentError(MyError::OOM(), ws);
+        return job->makePersistentError(MyError::OOM());
 
     return nullptr;
 }
 
-static MyError getrectangle_shared(CoreWS& ws,
-                                   CoreJobWS& job,
-                                   OS::Regs& regs,
-                                   MyError err)
+static MyError getrectangle_shared(Rect<OS::Unit>& rect,
+                                   uint32_t& copiesRemaining,
+                                   uint32_t& rectId,
+                                   ScopedEscapeEnable& esc,
+                                   CoreJobWS& job)
 {
-    uint32_t copies = regs[0];
-    uint32_t rectId = 0;
+    MyError err;
 
-    Geometry::Rect<OS::Unit> box;
+    if ((err = pagebox_nextbox(copiesRemaining, rectId, rect, job)) != nullptr)
+        return job.makePersistentError(err);
 
-    if (!err)
-        err = pagebox_nextbox(copies, rectId, box, ws);
+    if ((err = esc.disableAndCheck()) != nullptr)
+        return job.makePersistentError(err);
 
-    MyError escape_err = ws.m_escapeState.disableAndCheck();
-    if (escape_err)
-        err = escape_err;
-
-    if (err)
-        return job.makePersistentError(err, ws);
-
-    if (copies == 0) {
+    if (copiesRemaining == 0) {
         job.clearRectangles();
 
         job.disabled = Disabled_NoPage;
         job.copiestodo = 0;
-        regs[0] = 0;
+        copiesRemaining = 0;
 
         return nullptr;
     }
 
-    if (!ws.m_countingPass) {
-        int32_t *out = (int32_t *)(uintptr_t)regs[1];
-        if (out) {
-            out[0] = box.x0.raw();
-            out[1] = box.y0.raw();
-            out[2] = box.x1.raw();
-            out[3] = box.y1.raw();
-        }
-        job.disabled = Disabled(0);
-        job.copiestodo = (uint32_t)copies;
-        regs[0] = copies | (1u<<24);
-        regs[2] = rectId;
+    if (CoreWS::instance().m_countingPass) {
+        job.disabled = Disabled_None;
+        job.copiestodo = copiesRemaining;
+        copiesRemaining |= (1u<<24);
+
         return nullptr;
     }
 
     Offset<OS::Unit> offset = job.usersoffset;
-    box.offsetBy(offset);
+    rect.offsetBy(offset);
 
-    int32_t *out = (int32_t *)(uintptr_t)regs[1];
-    if (out) {
-        out[0] = box.x0.raw();
-        out[1] = box.y0.raw();
-        out[2] = box.x1.raw();
-        out[3] = box.y1.raw();
-    }
+    if ((err = wrch_defaultbox(job)) != nullptr)
+        return job.makePersistentError(err);
 
-    err = wrch_defaultbox(ws);
-    if (!err) {
-        job.setDefaultDotPattern();
-        job.currentsprite = Sprite::Selector(Sprite::AreaValue(-1), nullptr, Sprite::Id());
-        err = pagebox_cleartobg(ws);
-    }
-    if (!err) {
-        job.screenVars.bgmode = OS::GCOLAction(0);
-        uint32_t gcol = (uint32_t)job.screenVars.bggcol;
-        gcol = (gcol & 0x00FFFFFFu) | 0x80000000u;
-        job.screenVars.bggcol = (int32_t)gcol;
-        job.screenVars.bgrgb = (int32_t)job.usersbg;
+    job.setDefaultDotPattern();
+    job.currentsprite = Sprite::Selector(Sprite::AreaValue(-1), nullptr, Sprite::Id());
+    if ((err = pagebox_cleartobg(job)) != nullptr)
+        return job.makePersistentError(err);
 
-        err = job.vdu5().init(job.m_cursorControl, ws);
-    }
+    job.screenVars.bgmode = OS::GCOLAction(0);
+    uint32_t gcol = (uint32_t)job.screenVars.bggcol;
+    gcol = (gcol & 0x00FFFFFFu) | 0x80000000u;
+    job.screenVars.bggcol = gcol;
+    job.screenVars.bgrgb = job.usersbg;
 
-    if (err) {
-        return job.makePersistentError(err, ws);
-    }
+    if ((err = job.vdu5().init(job)) != nullptr)
+        return job.makePersistentError(err);
 
-    job.disabled = Disabled(0);
-    job.copiestodo = (uint32_t)copies;
-    regs[0] = (uint32_t)copies;
-    regs[2] = rectId;
+    job.disabled = Disabled_None;
+    job.copiestodo = copiesRemaining;
+
     return nullptr;
 }
 
-MyError PDriver::drawPage(OS::Regs& regs)
-{ // TODO: niceify args
+MyError PDriver::drawPage(uint32_t& copiesRemaining,
+                          Rect<OS::Unit>& rect,
+                          uint32_t sequenceNumber,
+                          const char* realPageNumber,
+                          uint32_t& rectId)
+{
     MyError err;
     CoreWS& ws = CoreWS::instance();
 
@@ -241,50 +222,40 @@ MyError PDriver::drawPage(OS::Regs& regs)
         return ws.messages.lookupError(ErrorBlock_PrintNoJobSelected);
 
     CoreJobWS& job = *ws.currentJob();
-
     if (job.hasPersistentError())
         return job.getPersistentError();
 
     if (job.copiestodo != 0)
-        err = ws.messages.lookupError(ErrorBlock_PrintPrintingPage);
+        return job.makePersistentError(OS::ErrorView(ErrorBlock_PrintPrintingPage));
 
-    if (!err && (regs[0] & 0xfe000000u) != 0)
-        err = ws.messages.lookupError(ErrorBlock_PrintInvalidCopies);
+    if ((copiesRemaining & 0xfe000000u) != 0)
+        return job.makePersistentError(OS::ErrorView(ErrorBlock_PrintInvalidCopies));
 
-    if (!err) {
-        uint32_t flags = regs[0] & 0xFF000000u;
-        regs[0] -= flags;
-        ws.m_countingPass = (flags & 0x01000000u) ? true : false;
-    }
+    uint32_t flags = copiesRemaining & 0xFF000000u;
+    copiesRemaining &= 0x00FFFFFFu;
+    ws.m_countingPass = (flags & 0x01000000u) ? true : false;
 
-    if (!err) {
-        uint32_t pages = job.numberofpages + 1;
-        job.numberofpages = pages;
-        if (pages != 1 && job.illustrationjob) {
-            err = ws.messages.lookupError(ErrorBlock_PrintNotOnePage);
-        }
-    }
+    uint32_t pages = job.numberofpages + 1;
+    job.numberofpages = pages;
+    if (pages != 1 && job.illustrationjob)
+        return job.makePersistentError(OS::ErrorView(ErrorBlock_PrintNotOnePage));
 
-    {
-        MyError escape_err = ws.m_escapeState.enable();
-        if (!err && escape_err) {
-            err = escape_err;
-        }
-    }
+    ScopedEscapeEnable esc(ws.m_escapeState);
+    if ((err = esc.enable()) != nullptr)
+        return job.makePersistentError(err);
 
-    if (!err) {
-        err = pagebox_setup((int32_t)regs[0],
-                            (int32_t)regs[2],
-                            (const char *)(uintptr_t)regs[3],
-                            ws);
-    }
+    if ((err = pagebox_setup(copiesRemaining, sequenceNumber,
+                             realPageNumber, job)) != nullptr)
+        return job.makePersistentError(err);
 
-    return getrectangle_shared(ws, job, regs, err);
+    return getrectangle_shared(rect, copiesRemaining, rectId, esc, job);
 }
 
 // `getrectangle`
-MyError PDriver::getRectangle(OS::Regs& regs)
-{ // TODO: Fix regs
+MyError PDriver::getRectangle(Rect<OS::Unit>& rect,
+                              uint32_t& copiesRemaining,
+                              uint32_t& rectId)
+{
     MyError err;
     CoreWS& ws = CoreWS::instance();
 
@@ -296,21 +267,18 @@ MyError PDriver::getRectangle(OS::Regs& regs)
         return job.getPersistentError();
 
     if (job.copiestodo == 0)
-        err = ws.messages.lookupError(ErrorBlock_PrintNoCurrentPage);
+        return job.makePersistentError(OS::ErrorView(ErrorBlock_PrintNoCurrentPage));
 
-    if (!err)
-        err = vdu5_flush(ws);
+    if ((err = vdu5_flush(job)) != nullptr)
+        return job.makePersistentError(err);
 
-    {
-        MyError escape_err = ws.m_escapeState.enable();
-        if (!err && escape_err) {
-            err = escape_err;
-        }
-    }
+    ScopedEscapeEnable esc(ws.m_escapeState);
+    if ((err = esc.enable()) != nullptr)
+        return job.makePersistentError(err);
 
-    regs[0] = job.copiestodo;
+    copiesRemaining = job.copiestodo;
 
-    return getrectangle_shared(ws, job, regs, err);
+    return getrectangle_shared(rect, copiesRemaining, rectId, esc, job);
 }
 
 MyError PDriver::cancelJob(OS::Regs& regs)
@@ -397,4 +365,49 @@ MyError PDriver::insertIllustration(FileHandle insertFrom,
 MyError PDriver::setDriver(CoreSetDriverArgs& args)
 {
     return configure_setdriver(args, CoreWS::instance());
+}
+
+MyError PDriver::declareFont(uint32_t fontHandle, const char* name,
+                             uint32_t flags)
+{
+    CoreWS& ws = CoreWS::instance();
+
+    if (ws.currentJob() == nullptr)
+        return ws.messages.lookupError(ErrorBlock_PrintNoJobSelected);
+
+    CoreJobWS& job = *ws.currentJob();
+    if (job.hasPersistentError())
+        return job.getPersistentError();
+
+    if (job.copiestodo != 0)
+        return ws.messages.lookupError(ErrorBlock_PrintNoCurrentPage);
+
+    debugLog("font_declare %d '%s'", fontHandle, name ? name : "<null>");
+
+    ScopedPtr<char> fontName;
+
+    if (fontHandle != 0) {
+        MyError err;
+        uint32_t size_bytes = 0;
+
+        if ((err = XFont_ReadDefnSize(fontHandle, 0x4C4C5546u, &size_bytes)) != nullptr)
+            return err;
+
+        if (!fontName.allocate(size_bytes))
+            return MyError::OOM();
+
+        int32_t size_x = 0;
+        int32_t size_y = 0;
+        if ((err = XFont_ReadDefn(fontHandle,
+                             fontName.get(),
+                             0x4C4C5546u,
+                             &size_x,
+                             &size_y)) != nullptr)
+            return err;
+
+        name = (const char *)fontName.get();
+        debugLog("font_declare ReadDefn '%s'", name);
+    }
+
+    return font_declare(name, flags, job);
 }

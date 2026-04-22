@@ -83,7 +83,7 @@ InterceptJPEG::unsupported()
 {
     MyError err = m_ws.messages.lookupError(ErrorBlock_PrintJPEGNoSupp);
 
-    return m_job.makePersistentError(err, m_ws);
+    return m_job.makePersistentError(err);
 }
 
 MyError InterceptJPEG::errorReturn(MyError err)

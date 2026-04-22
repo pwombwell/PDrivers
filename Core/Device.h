@@ -136,9 +136,9 @@ MyError managejob_abort(CoreJobWS *job_ws, CoreWS& ws);
  * page_number   = optional page-number string (ASCII 33-126 text).
  */
 MyError pagebox_setup(int32_t copies,
-                              uint32_t page_sequence,
-                              const char *page_number,
-                              CoreWS& ws);
+                      uint32_t page_sequence,
+                      const char *page_number,
+                      CoreJobWS& coreJob);
 
 /*
  * Return the next box to print, or indicate end-of-page.
@@ -152,20 +152,20 @@ MyError pagebox_setup(int32_t copies,
 MyError pagebox_nextbox(uint32_t& copies,
                         uint32_t& rectId,
                         Geometry::Rect<OS::Unit>& box,
-                        CoreWS& ws);
+                        CoreJobWS& coreJob);
 
 /* Return to the maximum clip box for the current print area. */
-MyError pagebox_setmaxbox(CoreWS& ws);
+MyError pagebox_setmaxbox(CoreJobWS& coreJob);
 
 /* Fill current clip box using current usersbg/background colour. */
-MyError pagebox_cleartobg(CoreWS& ws);
+MyError pagebox_cleartobg(CoreJobWS& coreJob);
 
 /*
  * Set a new clip box.
  *
  * Backend should clip to intersection(new box, current maximum clip box).
  */
-MyError pagebox_setnewbox(const Geometry::Rect<OS::Unit>& box, CoreWS& ws);
+MyError pagebox_setnewbox(const Geometry::Rect<OS::Unit>& box, CoreJobWS& coreJob);
 
 /*
  * Box/coordinate conventions (from Device.s):
@@ -182,12 +182,12 @@ MyError pagebox_setnewbox(const Geometry::Rect<OS::Unit>& box, CoreWS& ws);
  *
  * bbGGRR00 is true 8-bit-per-channel colour (&BBGGRR00).
  */
-MyError colour_setrealrgb(uint32_t bbGGRR00, CoreWS& ws);
+MyError colour_setrealrgb(uint32_t bbGGRR00, CoreJobWS& coreJob);
 
 /*
  * Convert RGB to closest 1-byte sprite pixel value.
  */
-uint8_t colour_rgbtopixval(uint32_t bbGGRR00, CoreWS& ws);
+uint8_t colour_rgbtopixval(uint32_t bbGGRR00, CoreJobWS& coreJob);
 
 /*
  * Convert RGB to closest wide pixel value for mode-depth-matched tables.
@@ -198,7 +198,7 @@ uint8_t colour_rgbtopixval(uint32_t bbGGRR00, CoreWS& ws);
 void colour_rgbtopixvalwide(uint32_t bbGGRR00,
                             uint32_t *value_out,
                             uint32_t *bytes_out,
-                            CoreWS& ws);
+                            CoreJobWS& coreJob);
 
 
 /* Plotting routines. */
@@ -458,29 +458,29 @@ MyError vdu5_delete(Point<OS::Unit> p, CoreWS& ws);
  * Called before likely output, before VDU controls, and before rectangle
  * boundaries are finalised.
  */
-MyError vdu5_flush(CoreWS& ws);
+MyError vdu5_flush(CoreJobWS& coreJob);
 
 /*
  * Notify that VDU 5 glyph definitions changed.
  *
  * Low-byte-only code means one character; other values may invalidate all.
  */
-void vdu5_changed(CoreWS& ws, uint32_t code);
+void vdu5_changed(CoreJobWS& coreJob, uint32_t code);
 
 
 /* Font handling routines. */
 
 /* Set background colour using GCOL. */
-MyError font_bg(uint32_t gcol, CoreWS& ws);
+MyError font_bg(uint32_t gcol, CoreJobWS& coreJob);
 
 /* Set foreground colour using GCOL. */
-MyError font_fg(uint32_t gcol, CoreWS& ws);
+MyError font_fg(uint32_t gcol, CoreJobWS& coreJob);
 
 /* Set background colour using absolute RGB (&BBGGRR00 style). */
-MyError font_absbg(uint32_t bbGGRR00, CoreWS& ws);
+MyError font_absbg(uint32_t bbGGRR00, CoreJobWS& coreJob);
 
 /* Set foreground colour using absolute RGB (&BBGGRR00 style). */
-MyError font_absfg(uint32_t bbGGRR00, CoreWS& ws);
+MyError font_absfg(uint32_t bbGGRR00, CoreJobWS& coreJob);
 
 /*
  * Set font colour offset.
@@ -489,10 +489,10 @@ MyError font_absfg(uint32_t bbGGRR00, CoreWS& ws);
  * With absolute RGB foreground: offset is a hint for intermediates; sign
  * should be ignored.
  */
-MyError font_coloffset(int32_t offset, CoreWS& ws);
+MyError font_coloffset(int32_t offset, CoreJobWS& coreJob);
 
 /* Save current font colour state for multi-pass painting. */
-MyError font_savecolours(CoreWS& ws);
+MyError font_savecolours(CoreJobWS& coreJob);
 
 /*
  * Prepare for Font_Paint sequence.
@@ -502,12 +502,11 @@ MyError font_savecolours(CoreWS& ws);
  */
 MyError font_stringstart(uint32_t *max_chars_minus1,
                                  uint32_t *passes,
-                                CoreWS& ws);
+                                CoreJobWS& coreJob);
 
 
 /* Start one painting pass (countdown pass number). */
-MyError font_passstart(uint32_t pass,
-                               CoreWS& ws);
+MyError font_passstart(uint32_t pass, CoreJobWS& coreJob);
 
 /*
  * Paint one printable chunk.
@@ -519,26 +518,25 @@ MyError font_paintchunk(const uint8_t *chunk,
                                 const Geometry::Point<OS::Millipoint>& position,
                                 uint32_t length,
                                 uint32_t pass,
-                                CoreWS& ws);
+                                CoreJobWS& coreJob);
 
 /* End one painting pass (countdown pass number). */
-MyError font_passend(uint32_t pass, CoreWS& ws);
+MyError font_passend(uint32_t pass, CoreJobWS& coreJob);
 
 /* Finish Font_Paint sequence. */
-MyError font_stringend(CoreWS& ws);
+MyError font_stringend(CoreJobWS& coreJob);
 
 /* Lose slaved font(s).
  *
  * handle == 0 means forget all tracked slave fonts for this job.
  */
-MyError font_losefont(FontHandle handle, CoreWS& ws);
+MyError font_losefont(FontHandle handle, CoreJobWS& coreJob);
 
 /* Soft-reset notification: all fonts were lost; clear any master/slave cache. */
-void font_fontslost(CoreWS& ws);
+void font_fontslost(CoreJobWS& coreJob);
 
-/* Declare a document font; flags: bit0 fail on download failure, bit1 kerned. */
-MyError font_declare(const char *name, uint32_t flags,
-                             CoreWS& ws);
+// Declare a document font; flags: bit0 fail on download failure, bit1 kerned.
+MyError font_declare(const char* name, uint32_t flags, CoreJobWS& coreJob);
 
 
 /* JPEG routines. */

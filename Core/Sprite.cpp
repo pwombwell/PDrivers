@@ -59,7 +59,7 @@ VectorReturn InterceptSprite::finish(MyError err)
         err = escapeErr;
 
     if (err != nullptr) {
-        err = m_job.makePersistentError(err, m_ws);
+        err = m_job.makePersistentError(err);
         return err;
     }
 
@@ -76,7 +76,7 @@ VectorReturn InterceptSprite::begin()
     if (err != nullptr)
         return finish(err);
 
-    err = vdu5_flush(m_ws);
+    err = vdu5_flush(m_job);
     if (err != nullptr)
         return finish(err);
 
@@ -99,7 +99,7 @@ VectorReturn InterceptSprite::handleSelect(OS::Regs& regs)
                             (const void*)(uintptr_t)regs[1],
                             (const void*)(uintptr_t)regs[2]);
     if (err != nullptr) {
-        err = m_job.makePersistentError(err, m_ws);
+        err = m_job.makePersistentError(err);
         return err;
     }
 
@@ -146,10 +146,10 @@ VectorReturn InterceptSprite::handleMask(uint32_t reason,
         return result;
 
     uint32_t rgb = 0;
-    if (!gcol_lookupbg(Disabled_VDU, &rgb, *m_ws.currentJob()))
+    if (!gcol_lookupbg(Disabled_VDU, &rgb, m_job))
         return finish(nullptr);
 
-    MyError err = colour_setrealrgb(rgb, m_ws);
+    MyError err = colour_setrealrgb(rgb, m_job);
     if (err != nullptr)
         return finish(err);
 
@@ -201,10 +201,10 @@ VectorReturn InterceptSprite::handleMaskTransformed(uint32_t reason,
     MyError err;
 
     uint32_t rgb = 0;
-    if (!gcol_lookupbg(Disabled_VDU, &rgb, *m_ws.currentJob()))
+    if (!gcol_lookupbg(Disabled_VDU, &rgb, m_job))
         return finish(nullptr);
 
-    if ((err = colour_setrealrgb(rgb, m_ws)) != nullptr)
+    if ((err = colour_setrealrgb(rgb, m_job)) != nullptr)
         return finish(err);
 
     if (flags & (1u<<0)) {
@@ -262,8 +262,9 @@ VectorReturn InterceptSprite::monitor(OS::Regs regs, CoreWS& ws,
     bool isSwitchingToScreen = regs[2] == 0;
 
     // If job exists & switching output to screen, really switch it to the job's sprite.
-    if (ws.currentJob() != nullptr && isSwitchingToScreen) {
-        const Sprite::VDUContext& jobSpriteParams = ws.currentJob()->jobspriteparams;
+    CoreJobWS* job = ws.currentJob();
+    if (job != nullptr && isSwitchingToScreen) {
+        const Sprite::VDUContext& jobSpriteParams = job->jobspriteparams;
         regs[0] = jobSpriteParams.rawWord(0);
         regs[1] = jobSpriteParams.rawWord(1);
         regs[2] = jobSpriteParams.rawWord(2);
@@ -307,7 +308,7 @@ VectorReturn InterceptSprite::intercept(OS::Regs& regs, CoreWS& ws)
             return err;
 
         if ((err = ws.messages.lookupError(ErrorBlock_PrintCantThisSpriteOp)) != nullptr)
-            err = job.makePersistentError(err, ws);
+            err = job.makePersistentError(err);
 
         return err;
     }
@@ -318,7 +319,7 @@ VectorReturn InterceptSprite::intercept(OS::Regs& regs, CoreWS& ws)
     if (!ws.m_countingPass)
         return VectorReturn::claim();
 
-    InterceptSprite intercept(ws, *ws.currentJob());
+    InterceptSprite intercept(ws, job);
 
     Sprite::Selector sprite(regs[0],
                             (const void*)(uintptr_t)regs[1],
@@ -330,7 +331,7 @@ VectorReturn InterceptSprite::intercept(OS::Regs& regs, CoreWS& ws)
 
     case SpriteReason_PutSprite:
         // Deal with PutSprite by converting it to PutSpriteScaled.
-        return intercept.handlePut(regs[0], sprite, ws.currentJob()->oldpoint,
+        return intercept.handlePut(regs[0], sprite, job.oldpoint,
                                    OS::GCOLAction(regs[5]), nullptr, nullptr);
 
     case SpriteReason_PutSpriteUserCoords:

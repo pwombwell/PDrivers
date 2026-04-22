@@ -51,12 +51,18 @@ FontBlock* FontBlock::clone() const
 {
     // FontBlock has two strings appended past it.
     FontBlock* block = create(m_size, m_word);
-
-    ptrdiff_t alienOffset = m_alienName - (char*)this;
-    block->m_alienName = ((char*)block) + alienOffset;
+    if (!block)
+        return nullptr;
 
     uint32_t dataLen = m_size - sizeof(FontBlock);
     memcpy(block + 1, this + 1, dataLen);
+
+    if (m_alienName == nullptr) {
+        block->m_alienName = nullptr;
+    } else {
+        ptrdiff_t alienOffset = m_alienName - (const char*)this;
+        block->m_alienName = ((char*)block) + alienOffset;
+    }
 
     return block;
 }
@@ -83,8 +89,12 @@ MyError FontBlockList::addFont(CoreWS& ws, const FontBlockAddRequest& request)
 {
     FontBlock* existing = findByRiscosName(request.riscosName);
     if (existing != nullptr) {
-        if (!!(request.addFlags & FontBlockAddFlag_OverwriteExisting))
-            return remove(existing);
+        if (!!(request.addFlags & FontBlockAddFlag_OverwriteExisting)) {
+            // Attempt to release the block containing duplicate.
+            remove(existing);
+            // Attempt to add again and hope that it.
+            return addFont(ws, request);
+        }
 
         return ws.messages.lookupError(ErrorBlock_PrintNoDuplicates);
     }

@@ -24,10 +24,6 @@
 
 #include <stdio.h>
 
-#ifndef PDRIVER_DEBUG_LOG
-#define PDRIVER_DEBUG_LOG 1
-#endif
-
 enum PDriverMiscOp {
     PDriverMiscOp_AddFont       = 0,
     PDriverMiscOp_RemoveFonts   = 1,
@@ -35,20 +31,6 @@ enum PDriverMiscOp {
 };
 
 static FontBlockList& miscop_fontList(CoreWS& ws);
-
-static void debugLog(const char* text)
-{
-#if PDRIVER_DEBUG_LOG
-    FILE* f = fopen("DEBUG", "a");
-    if (f == nullptr)
-        return;
-
-    fprintf(f, "%s\n", text);
-    fflush(f);
-#else
-    (void)text;
-#endif
-}
 
 static MyError miscop_addfont(const OS::Regs& regs, CoreWS& ws)
 {
@@ -124,19 +106,19 @@ _kernel_oserror* PDriver_SelectIllustration_Handler(int number,
                                                     _kernel_swi_regs *regs,
                                                     void *pw)
 {
-    debugLog("selectIllustration");
+    debugLog("selectIllustration  file:%u", regs->r[0]);
 
     FileHandle handle(regs->r[0]);
     const char* title = (const char*)regs->r[1];
     FileHandle previous;
     MyError err = PDriver::selectIllustration(handle, title, previous);
+        debugLog("selectIllustration returned");
+
     if (err)
         return err.toKernelOSError();
 
     regs->r[0] = previous;
-
-CoreWS& ws = CoreWS::instance();
-return ws.messages.lookupError(ErrorBlock_PrintBadMiscOp).toKernelOSError();
+    debugLog("selectIllustration finishing previous:%u", regs->r[0]);
 
     return nullptr;
 }
@@ -155,7 +137,7 @@ _kernel_oserror* PDriver_EnumerateJobs_Handler(int number,
                                                void *pw)
 {
 CoreWS& ws = CoreWS::instance();
-return ws.messages.lookupError(ErrorBlock_PrintBadMiscOp).toKernelOSError();
+return ws.messages.lookupError(ErrorBlock_PrintNotOnePage).toKernelOSError();
 
     FileHandle jobHandle(regs->r[0]);
     CoreJobWS* nextJob;
@@ -167,61 +149,6 @@ return ws.messages.lookupError(ErrorBlock_PrintBadMiscOp).toKernelOSError();
     regs->r[0] = nextJob != nullptr ? nextJob->jobhandle : 0;
 
     return nullptr;
-}
-
-
-
-static MyError PDriver_DeclareFont(OS::Regs& regs, void *pw) {
-    CoreWS& ws = CoreWS::instance();
-
-    if (ws.currentJob() == nullptr)
-        return ws.messages.lookupError(ErrorBlock_PrintNoJobSelected);
-
-    CoreJobWS *job_ws = ws.currentJob();
-    MyError err = job_ws->checkPersistentError();
-    if (err)
-        return err;
-
-    if (job_ws->copiestodo != 0u)
-        return ws.messages.lookupError(ErrorBlock_PrintNoCurrentPage);
-
-    uint32_t handle = regs[0];
-    uint32_t flags = regs[2];
-
-    const char *name_ptr = (const char *)(uintptr_t)regs[1];
-
-    void *temp_block = nullptr;
-
-    if (handle != 0u) {
-        uint32_t size_bytes = 0;
-        err = XFont_ReadDefnSize((int32_t)handle, 0x4C4C5546u, &size_bytes);
-        if (err)
-            return err;
-
-        err = rma_claim(size_bytes, temp_block);
-        if (err)
-            return err;
-
-        int32_t size_x = 0;
-        int32_t size_y = 0;
-        err = XFont_ReadDefn((int32_t)handle,
-                             (char *)temp_block,
-                             0x4C4C5546u,
-                             &size_x,
-                             &size_y);
-        if (err) {
-            rma_free(temp_block);
-            return err;
-        }
-        name_ptr = (const char *)temp_block;
-    }
-
-    err = font_declare(name_ptr, flags, ws);
-    if (temp_block) {
-        (void)rma_free(temp_block);
-    }
-
-    return err;
 }
 
 _kernel_oserror* PDriver_CheckFeatures_Handler(int number,
@@ -269,11 +196,8 @@ _kernel_oserror* PDriver_SelectJob_Handler(int number,
                                            _kernel_swi_regs* regs,
                                            void* pw)
 {
+    debugLog("selectjob  file:%u", regs->r[0]);
     CoreWS& ws = CoreWS::instance();
-    static _kernel_oserror e = { 5, "Potato" };
-    return &e;
-return ws.messages.lookupError(ErrorBlock_PrintBadHalftone).toKernelOSError();
-    debugLog("selectjob");
     FileHandle fileHandle = FileHandle(regs->r[0]);
     const char* title = (const char*)regs->r[1];
     FileHandle previousHandle;
@@ -283,6 +207,7 @@ return ws.messages.lookupError(ErrorBlock_PrintBadHalftone).toKernelOSError();
         return err.toKernelOSError();
 
     regs->r[0] = previousHandle;
+    debugLog("selectjob return previous:%u", regs->r[0]);
 
     return nullptr;
 }
@@ -291,8 +216,7 @@ _kernel_oserror* PDriver_EndJob_Handler(int number,
                                         _kernel_swi_regs* regs,
                                         void* pw)
 {
-    CoreWS& ws = CoreWS::instance();
-return ws.messages.lookupError(ErrorBlock_PrintBadMiscOp).toKernelOSError();
+    debugLog("endjob");
     return PDriver::endJob(FileHandle(regs->r[0])).toKernelOSError();
 }
 
@@ -300,9 +224,11 @@ _kernel_oserror* PDriver_AbortJob_Handler(int number,
                                           _kernel_swi_regs* regs,
                                           void* pw)
 {
-    CoreWS& ws = CoreWS::instance();
-return ws.messages.lookupError(ErrorBlock_PrintBadMiscOp).toKernelOSError();
-    return PDriver::abortJob(FileHandle(regs->r[0])).toKernelOSError();
+    debugLog("abortjob %u", regs->r[0]);
+    _kernel_oserror* e = PDriver::abortJob(FileHandle(regs->r[0])).toKernelOSError();
+
+        debugLog("abortjob returning %p", e);
+return e;
 }
 
 _kernel_oserror* PDriver_Reset_Handler(int number,
@@ -310,7 +236,7 @@ _kernel_oserror* PDriver_Reset_Handler(int number,
                                        void* pw)
 {
     CoreWS& ws = CoreWS::instance();
-return ws.messages.lookupError(ErrorBlock_PrintBadMiscOp).toKernelOSError();
+return ws.messages.lookupError(ErrorBlock_PrintNoColour).toKernelOSError();
 
     return PDriver::reset().toKernelOSError();
 }
@@ -319,13 +245,12 @@ _kernel_oserror* PDriver_GiveRectangle_Handler(int number,
                                                _kernel_swi_regs* regs,
                                                void* pw)
 {
-    CoreWS& ws = CoreWS::instance();
-return ws.messages.lookupError(ErrorBlock_PrintBadMiscOp).toKernelOSError();
     debugLog("giverectangle");
+
     uint32_t id = regs->r[0];
     const Rect<OS::Unit>* box = (const Rect<OS::Unit>*)regs->r[1];
     const Draw::DimensionlessTransform* transform = (const Draw::DimensionlessTransform*)regs->r[2];
-    const Point<OS::Millipoint>* bottomLeft = (const Point<OS::Millipoint>*)regs->r[4];
+    const Point<OS::Millipoint>* bottomLeft = (const Point<OS::Millipoint>*)regs->r[3];
     const uint32_t bgColour = regs->r[4];
 
     // FIXME: Check for null and error?
@@ -337,30 +262,59 @@ _kernel_oserror* PDriver_DrawPage_Handler(int number,
                                           _kernel_swi_regs* regs,
                                           void* pw)
 {
-    CoreWS& ws = CoreWS::instance();
     debugLog("drawpage");
 
-return ws.messages.lookupError(ErrorBlock_PrintBadMiscOp).toKernelOSError();
-    return PDriver::drawPage(OS::Regs(regs)).toKernelOSError();
+    uint32_t copiesRemaining = regs->r[0];
+    Rect<OS::Unit>* rect = (Rect<OS::Unit>*)regs->r[1];
+    uint32_t sequenceNumber = regs->r[2];
+    const char* realPageNumber = (const char*)regs->r[3];
+    uint32_t rectId;
+
+    if (rect == nullptr) {
+        MsgCode& msg(CoreWS::instance().messages);
+        return msg.lookupError(ErrorBlock_PrintRectanglesMiss).toKernelOSError();
+    }
+
+    MyError err = PDriver::drawPage(copiesRemaining, *rect, sequenceNumber, realPageNumber, rectId);
+    if (err)
+        return err.toKernelOSError();
+
+    regs->r[0] = copiesRemaining;
+    regs->r[2] = rectId;
+
+    return nullptr;
 }
 
 _kernel_oserror* PDriver_GetRectangle_Handler(int number,
                                               _kernel_swi_regs* regs,
                                               void* pw)
 {
-    CoreWS& ws = CoreWS::instance();
-return ws.messages.lookupError(ErrorBlock_PrintBadMiscOp).toKernelOSError();
-// FIXME: DISABLED
-return nullptr;
-    return PDriver::getRectangle(OS::Regs(regs)).toKernelOSError();
+    debugLog("getrectangle");
+
+    Rect<OS::Unit>* rect = (Rect<OS::Unit>*)regs->r[1];
+    uint32_t copiesRemaining;
+    uint32_t rectId;
+
+    if (rect == nullptr) {
+        MsgCode& msg(CoreWS::instance().messages);
+        return msg.lookupError(ErrorBlock_PrintRectanglesMiss).toKernelOSError();
+    }
+
+    MyError err = PDriver::getRectangle(*rect, copiesRemaining, rectId);
+    if (err)
+        return err.toKernelOSError();
+
+    regs->r[0] = copiesRemaining;
+    regs->r[2] = rectId;
+
+    return nullptr;
 }
 
 _kernel_oserror* PDriver_CancelJob_Handler(int number,
                                            _kernel_swi_regs* regs,
                                            void* pw)
 {
-    CoreWS& ws = CoreWS::instance();
-return ws.messages.lookupError(ErrorBlock_PrintBadMiscOp).toKernelOSError();
+    debugLog("canceljob");
 
     return PDriver::cancelJob(OS::Regs(regs)).toKernelOSError();
 }
@@ -376,12 +330,13 @@ _kernel_oserror* PDriver_DeclareFont_Handler(int number,
                                              _kernel_swi_regs* regs,
                                              void* pw)
 {
-    CoreWS& ws = CoreWS::instance();
-return ws.messages.lookupError(ErrorBlock_PrintBadMiscOp).toKernelOSError();
-// FIXME: DISABLED
-return nullptr;
-    (void)number;
-    return PDriver_DeclareFont(OS::Regs(regs), pw).toKernelOSError();
+    debugLog("declarefont");
+
+    uint32_t fontHandle = regs->r[0];
+    const char* name = (const char *)(uintptr_t)regs->r[1];
+    uint32_t flags = regs->r[2];
+
+    return PDriver::declareFont(fontHandle, name, flags).toKernelOSError();
 }
 
 static FontBlockList& miscop_fontList(CoreWS& ws)
@@ -407,7 +362,7 @@ _kernel_oserror* PDriver_CancelJobWithError_Handler(int number,
                                                     void *pw)
 {
 CoreWS& ws = CoreWS::instance();
-return ws.messages.lookupError(ErrorBlock_PrintBadMiscOp).toKernelOSError();
+return ws.messages.lookupError(ErrorBlock_PDumperInUse).toKernelOSError();
 
     FileHandle toCancel = regs->r[0];
     MyError withError = (_kernel_oserror*)regs->r[1];
@@ -418,9 +373,6 @@ _kernel_oserror* PDriver_InsertIllustration_Handler(int number,
                                                     _kernel_swi_regs* regs,
                                                     void* pw)
 {
-    CoreWS& ws = CoreWS::instance();
-return ws.messages.lookupError(ErrorBlock_PrintBadMiscOp).toKernelOSError();
-
     FileHandle handle = regs->r[0];
     const Draw::Path* clipPath = (const Draw::Path*)regs->r[1];
     const Point<OS::Unit> bottomLeft = Point<OS::Unit>(regs->r[2], regs->r[3]);
@@ -471,8 +423,6 @@ _kernel_oserror* PDriver_MiscOp_Handler(int, _kernel_swi_regs* regs, void* pw)
 {
     CoreWS& ws = CoreWS::instance();
 
-// FIXME: DISABLED
-return ws.messages.lookupError(ErrorBlock_PrintBadMiscOp).toKernelOSError();
     uint32_t reason = regs->r[0];
 
     // If bit 31 set then pass to device specific code

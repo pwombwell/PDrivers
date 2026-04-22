@@ -127,23 +127,23 @@ MyError InterceptFont::setColours(uint32_t bg,
         if (entry == -1) {
 #if FontColourFixes
             if (bg != TopBit) {
-                err = font_bg(bg, m_ws);
+                err = font_bg(bg, m_job);
             }
 #else
             if (bg != -1) {
-                err = font_bg(bg, m_ws);
+                err = font_bg(bg, m_job);
             }
 #endif
             if (!err) {
-                err = font_fg(fg, m_ws);
+                err = font_fg(fg, m_job);
             }
             goto setcolours_offset;
         }
 
-        err = font_absfg((uint32_t)entry, m_ws);
+        err = font_absfg((uint32_t)entry, m_job);
         if (!err) {
             int32_t bg_entry = palette[16];
-            err = font_absbg((uint32_t)bg_entry, m_ws);
+            err = font_absbg((uint32_t)bg_entry, m_job);
         }
 #if !FontColourFixes
         if (!err) {
@@ -161,9 +161,9 @@ MyError InterceptFont::setColours(uint32_t bg,
 #endif
         int32_t entry = palette[bg];
         if (entry != -1) {
-            err = font_absbg(entry, m_ws);
+            err = font_absbg(entry, m_job);
         } else {
-            err = font_bg(bg, m_ws);
+            err = font_bg(bg, m_job);
         }
     }
 
@@ -186,9 +186,9 @@ MyError InterceptFont::setColours(uint32_t bg,
             int32_t index = (fg + use_offset) & 0xf;
             int32_t entry = palette[index];
             if (entry != -1) {
-                err = font_absfg(entry, m_ws);
+                err = font_absfg(entry, m_job);
             } else {
-                err = font_fg(fg, m_ws);
+                err = font_fg(fg, m_job);
             }
         }
     }
@@ -200,12 +200,12 @@ setcolours_offset:
 #if FontColourFixes
     if (offset != TopBit) {
         m_job.fontcoloffset = offset;
-        err = font_coloffset(offset, m_ws);
+        err = font_coloffset(offset, m_job);
     }
 #else
     if (offset != -1) {
         m_job.fontcoloffset = (uint32_t)offset;
-        err = font_coloffset(offset, m_ws);
+        err = font_coloffset(offset, m_job);
     }
 #endif
 
@@ -244,7 +244,7 @@ MyError InterceptFont::setPalette(uint32_t bg_index,
         palette[16] = (int32_t)bg_rgb;
 #if FontColourFixes
         m_job.fontcoloffset = (uint32_t)offset;
-        err = font_coloffset(offset, m_ws);
+        err = font_coloffset(offset, m_job);
 #else
         palette[32] = offset;
 #endif
@@ -297,7 +297,7 @@ MyError InterceptFont::finish(MyError err)
         err = escape_err;
 
     if (err)
-        err = m_job.makePersistentError(err, m_ws);
+        err = m_job.makePersistentError(err);
 
     return err;
 }
@@ -311,7 +311,7 @@ MyError InterceptFont::setFontColours(int32_t bg,
         return err;
 
     if ((err = m_ws.m_escapeState.enable()) == nullptr)
-        err = vdu5_flush(m_ws);
+        err = vdu5_flush(m_job);
 
 #if FontColourFixes
     if (!err) {
@@ -337,7 +337,7 @@ MyError InterceptFont::setPaletteSWI(int32_t bg_index,
         return err;
         
     if ((err = m_ws.m_escapeState.enable()) == nullptr)
-        err = vdu5_flush(m_ws);
+        err = vdu5_flush(m_job);
 
     if (!err)
         err = setPalette(bg_index, fg_index, offset, bg_rgb, fg_rgb);
@@ -350,18 +350,14 @@ MyError InterceptFont::loseFont(FontHandle font, CoreWS& ws)
     MyError err;
     JobManager& jobMgr(ws.jobMgr());
 
-    CoreJobWS* initialJob = jobMgr.current();
     CoreJobWS* job = jobMgr.list();
 
     while (job) {
-        jobMgr.temporarilySetJob(job);
-        if ((err = font_losefont(font, ws)) != nullptr)
+        if ((err = font_losefont(font, *job)) != nullptr)
             break;
 
         job = job->joblink;
     }
-
-    jobMgr.temporarilySetJob(initialJob); // reset to initial.
 
     return err;
 }
@@ -415,7 +411,7 @@ MyError InterceptFont::paintPrintable(FontPaintStream& stream,
     fontPaint.clipRuboutEndToPaintEnd(initflags);
 
     if ((err = font_paintchunk(start, fontPaint.m_paintPosition,
-                               length, pass, m_ws)) != nullptr)
+                               length, pass, m_job)) != nullptr)
         return err;
 
     fontPaint.finishPrintableChunk(initflags);
@@ -547,7 +543,7 @@ MyError InterceptFont::paint(FontHandle font,
 
     err = m_ws.m_escapeState.enable();
     if (!err)
-        err = vdu5_flush(m_ws);
+        err = vdu5_flush(m_job);
     if (!err)
         err = m_ws.m_interceptMgr.change(nullptr,
                                         (Intercept)(Intercept_All & ~Intercept_Font));
@@ -610,18 +606,18 @@ MyError InterceptFont::paint(FontHandle font,
     fontPaint.setInitialState(font_handle, string, initflags, position);
     fontPaint.m_ruboutBox.offsetBy(-user_offset);
 
-    err = font_savecolours(m_ws);
+    err = font_savecolours(m_job);
     if (!err) {
         uint32_t max_chars_minus1 = 0;
         uint32_t passes = 0;
-        err = font_stringstart(&max_chars_minus1, &passes, m_ws);
+        err = font_stringstart(&max_chars_minus1, &passes, m_job);
         (void)max_chars_minus1;
         if (!err) {
             FontUtf8Cache utf8Cache;
             for (uint32_t pass = passes; pass > 0; --pass) {
                 fontPaint.beginPass();
 
-                err = font_passstart(pass, m_ws);
+                err = font_passstart(pass, m_job);
                 if (err) {
                     break;
                 }
@@ -707,11 +703,11 @@ MyError InterceptFont::paint(FontHandle font,
 
                     case FontPaintControl_AbsoluteColours: {
                         uint32_t bgRgb = stream.readColour();
-                        if ((err = font_absbg(bgRgb, m_ws)) != nullptr)
+                        if ((err = font_absbg(bgRgb, m_job)) != nullptr)
                             break;
                     
                         uint32_t fgRgb = stream.readColour();
-                        if ((err = font_absfg(fgRgb, m_ws)) != nullptr)
+                        if ((err = font_absfg(fgRgb, m_job)) != nullptr)
                             break;
 
                         int32_t offset = (int32_t)stream.readUnsigned();
@@ -719,7 +715,7 @@ MyError InterceptFont::paint(FontHandle font,
                         offset = (int32_t)((int8_t)offset);
 #endif
                         m_job.fontcoloffset = (uint32_t)offset;
-                        if ((err = font_coloffset(offset, m_ws)) != nullptr)
+                        if ((err = font_coloffset(offset, m_job)) != nullptr)
 
                             break;
                         
@@ -764,7 +760,7 @@ MyError InterceptFont::paint(FontHandle font,
 
 fontswi_paint_passdone:
                 {
-                    MyError pass_err = font_passend(pass, m_ws);
+                    MyError pass_err = font_passend(pass, m_job);
                     if (!err && pass_err) {
                         err = pass_err;
                     }
@@ -775,7 +771,7 @@ fontswi_paint_passdone:
             }
 
             if (!err) {
-                err = font_stringend(m_ws);
+                err = font_stringend(m_job);
             }
         }
     }

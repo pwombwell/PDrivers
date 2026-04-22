@@ -75,28 +75,34 @@ MyError JobManager::deleteJob(CoreJobWS* jobWS)
     return deleteJob(jobWS, linkPtr);
 }
 
-MyError JobManager::deleteJob(CoreJobWS* jobWS,
+MyError JobManager::deleteJob(CoreJobWS* job,
                               CoreJobWS** linkPtr)
 {
-    if (jobWS == nullptr)
+    if (job == nullptr)
         return nullptr;
 
     if (linkPtr == nullptr)
         return nullptr;
 
-    CoreJobWS* initialJob = m_current;
-    m_current = jobWS;
-    MyError err = font_losefont(0, m_ws);
-    m_current = initialJob;
+    debugLog("JobManager::deleteJob %u", job->jobhandle);
+
+    // Lose slaved fonts
+    MyError err = font_losefont(0, *job);
     if (err != nullptr)
         return err;
 
-    jobWS->clearRectangles();
-    jobWS->jobfontlist.empty();
+    // Remove rectangles list
+    job->clearRectangles();
+    // And, finally, remove the fonts attached to the job
+    job->jobfontlist.empty();
 
-    *linkPtr = jobWS->joblink;
+    *linkPtr = job->joblink;
+    if (m_current == job) {
+        debugLog("m_current was job. filehandle:%u", job->jobhandle);
+        m_current = nullptr;
+    }
 
-    managejob_destroy(jobWS);
+    managejob_destroy(job);
 
     return nullptr;
 }
@@ -107,18 +113,21 @@ MyError JobManager::selectJob(FileHandle newHandle,
                               FileHandle& previous)
 {
     MyError err;
-    CoreJobWS* oldJob = m_current;
-    CoreJobWS* newJob = nullptr;
+
+    CoreJobWS* prevJob = m_current;
+    previous = prevJob ? prevJob->jobhandle : 0;
+
+    if (m_current && m_current->jobhandle == newHandle)
+        return nullptr;
+
+    CoreJobWS* newJob;
 
     static _kernel_oserror e;
     const char* newname;
 
 
-
-    previous = oldJob != nullptr ? oldJob->jobhandle : 0;
-
-    if (oldJob != nullptr) {
-        err = managejob_suspend(oldJob, m_ws);
+    if (prevJob != nullptr) {
+        err = managejob_suspend(prevJob, m_ws);
 #ifdef DevelopmentChecks
 #if DevelopmentChecks
         if (err != nullptr) {
@@ -148,34 +157,74 @@ MyError JobManager::selectJob(FileHandle newHandle,
         err = MyError::OOM();
         goto selectJobPreviousJob;
     }
+
+
+    (void)newJob->info.setName(m_ws.globalInfo.printerName());
     
+    debugLog("select A");
+
+    char sp;
+    debugLog("selectjob newJob:%p vdu5:%p cursor:%u textpos:%u sp:%p",
+                newJob, &newJob->vdu5(), newJob->m_cursorControl, 
+                newJob->wrch().textBufferPos(), &sp);
+
+//m_current = 0;
+//m_list = 0;
+//return &e;
+    debugLog("select A1");
+    debugLog("select A2");
+    debugLog("select A3");
+    debugLog("select A4");
+    debugLog("select A5");
+    debugLog("select A6");
+    debugLog("select A7");
+    debugLog("select A8");
+    debugLog("select A9");
+    debugLog("select A10");
+    debugLog("select A11");
+
     newJob->joblink = m_list;
     m_list = newJob;
     m_current = newJob;
 
-newname = newJob->info.printerName();
-sprintf(e.errmess, "job:%p name:%p m_current:%p", newJob, newname, m_current);
-return &e;
-
-    sprintf(e.errmess, "after setting name to:'%s' '%s'", newname ? newname : "<null>",
-        newJob->info.printerName());
-return &e;
+    debugLog("select B");
+//    sprintf(e.errmess, "after setting name to:'%s' '%s'", newname ? newname : "<null>",
+//        newJob->info.printerName());
+//return &e;
 
 //return &e;
-    (void)newJob->info.setName(m_ws.globalInfo.printerName());
 
-            e.errnum = 56;
-newname = m_ws.globalInfo.printerName();
-sprintf(e.errmess, "after setting name to:'%s' '%s'", newname ? newname : "<null>",
-        newJob->info.printerName());
-return &e;
+//            e.errnum = 56;
+//newname = m_ws.globalInfo.printerName();
+//sprintf(e.errmess, "after setting name to:'%s' '%s'", newname ? newname : "<null>",
+//        newJob->info.printerName());
+//return &e;
 
     err = newJob->screenVars.readForCurrentMode();
+#if 1
+{
+    debugLog("select C1");
+    debugLog("select C1a");
+VDU5* vdu = &newJob->vdu5();
+debugLog("select C2 vdu:%p", vdu);
+uint8_t* cursor = &newJob->m_cursorControl;
+debugLog("select C3 cursor:%p", cursor);
+CoreWS* wsp = &m_ws;
+debugLog("select C4 ws:%p", wsp);
+if (err == nullptr)
+    err = vdu->init(*newJob);
+debugLog("select D");
+}
+#else
+    debugLog("select C");
     if (err == nullptr)
-        err = newJob->vdu5().init(newJob->m_cursorControl, m_ws);
+        err = newJob->vdu5().init(*newJob);
+    debugLog("select D");
+#endif
     if (err != nullptr)
         goto selectJobDeallocateAndPreviousJob;
 
+    debugLog("select E");
     {
         FontHandle font;
         uint32_t currentFg = 0;
@@ -184,12 +233,12 @@ return &e;
 
         err = XFont_CurrentFont(font, currentFg, currentBg, offset);
         if (err == nullptr)
-            err = font_fg(currentFg, m_ws);
+            err = font_fg(currentFg, *newJob);
         if (err == nullptr)
-            err = font_bg(currentBg, m_ws);
+            err = font_bg(currentBg, *newJob);
         if (err == nullptr) {
             newJob->fontcoloffset = (int32_t)offset;
-            err = font_coloffset((int32_t)offset, m_ws);
+            err = font_coloffset((int32_t)offset, *newJob);
         }
     }
     if (err != nullptr)
@@ -215,13 +264,15 @@ return &e;
     return adjustintercept(m_ws);
 
 selectJobDeallocateAndPreviousJob:
+    debugLog("selectJobDeallocateAndPreviousJob");
     if (newJob != nullptr)
         (void)deleteJob(newJob, &m_list);
 
 selectJobPreviousJob:
-    m_current = oldJob;
-    if (oldJob != nullptr)
-        (void)managejob_resume(oldJob, m_ws);
+    debugLog("selectJobPreviousJob");
+    m_current = prevJob;
+    if (prevJob != nullptr)
+        (void)managejob_resume(prevJob, m_ws);
 
     {
         MyError adjustErr = adjustintercept(m_ws);
@@ -236,48 +287,45 @@ MyError JobManager::endJob(FileHandle fileHandle)
 {
     MyError err, escapeErr;
 
-    CoreJobWS* job;
+    CoreJobWS* jobPtr;
     CoreJobWS** link_ptr;
 
-    job = findJob(fileHandle, &link_ptr);
-    if (job == nullptr) {
+    jobPtr = findJob(fileHandle, &link_ptr);
+    if (jobPtr == nullptr) {
         (void)adjustintercept(m_ws);
 
         return m_ws.messages.lookupError(ErrorBlock_PrintNoSuchJob);
     }
 
-    CoreJobWS* savedJob = m_current;
-    err = job->checkPersistentError();
-    if (err)
-        return err;
+    CoreJobWS& job(*jobPtr);
 
-    if (job->illustrationjob && job->numberofpages != 1)
-        err = m_ws.messages.lookupError(ErrorBlock_PrintNotOnePage);
+    bool wasCurrentJob = m_current == &job;
+    if (job.hasPersistentError())
+        return job.getPersistentError();
 
-    if (!err && job->copiestodo != 0)
-        err = m_ws.messages.lookupError(ErrorBlock_PrintPrintingPage);
+    if (job.illustrationjob && job.numberofpages != 1)
+        return job.makePersistentError(OS::ErrorView(ErrorBlock_PrintNotOnePage));
 
-    escapeErr = m_ws.m_escapeState.enable();
-    if (!err && escapeErr)
-        err = escapeErr;
+    if (job.copiestodo != 0)
+        return job.makePersistentError(OS::ErrorView(ErrorBlock_PrintPrintingPage));
 
-    if (!err)
-        err = managejob_finalise(job, m_ws);
+    ScopedEscapeEnable esc(m_ws.m_escapeState);
+    if ((err = esc.enable()) != nullptr)
+        return job.makePersistentError(err);
 
-    escapeErr = m_ws.m_escapeState.disableAndCheck();
-    if (!err && escapeErr)
-        err = escapeErr;
+    // 'esc' will go out of scope, but not report its error, matching asm.
+    if ((err = managejob_finalise(&job, m_ws)) != nullptr)
+        return job.makePersistentError(err);
 
-    if (!err)
-        err = deleteJob(job, link_ptr);
+    if ((err = esc.disableAndCheck()) != nullptr)
+        return job.makePersistentError(err);
 
-    if (err)
-        return job->makePersistentError(err, m_ws);
-
-    if (m_current == job) {
-        m_current = nullptr;
+    if ((err = deleteJob(&job, link_ptr)) != nullptr)
+        return job.makePersistentError(err);
+    // Oh, for lambdas... So many makePersistentErrors.
+    
+    if (wasCurrentJob)
         return adjustintercept(m_ws);
-    }
 
     return nullptr;
 }
@@ -298,15 +346,16 @@ MyError JobManager::abortJob(FileHandle fileHandle)
 
     MyError deleteErr = deleteJob(job, link_ptr);
 
+    debugLog("deleted job.. m_current:%p", m_current);
+
     err = abortErr ? abortErr : deleteErr;
 
-    if (!err) {
+    if (!err)
         m_ws.m_countingPass = false;
-        if (m_current == job)
-            m_current = nullptr;
-    }
 
     MyError adjustErr = adjustintercept(m_ws);
+    debugLog("abortJob returning with err:%p adjustErr:%p", err.message(), adjustErr.message());
+
     if (!err && adjustErr)
         return adjustErr;
 

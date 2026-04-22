@@ -164,21 +164,20 @@ MyError configure_setdriver(const CoreSetDriverArgs *args, CoreWS& ws)
         return nullptr;
     }
 
-    PDriverWS *dp_ws = (PDriverWS *)&ws;
+    PDriverWS* dp_ws = (PDriverWS *)&ws;
 
     uint32_t pdumper_number = args->r1;
-    const char *command = (const char *)(uintptr_t)args->r2;
-    const uint8_t *pdumper_data = (const uint8_t *)(uintptr_t)args->r3;
-    const uint8_t *config_block = (const uint8_t *)(uintptr_t)args->r4;
+    const char* command = (const char *)(uintptr_t)args->r2;
+    const uint8_t* pdumper_data = (const uint8_t *)(uintptr_t)args->r3;
+    const uint8_t* config_block = (const uint8_t *)(uintptr_t)args->r4;
 
     dp_ws->printer_configureword = args->r5;
 
-    if (config_block) {
+    if (config_block)
         memcpy(&dp_ws->printer_dump_depth, config_block, 256);
-    }
 
     /* Accumulate extended dump string lengths. */
-    uint8_t *base = &dp_ws->printer_dump_depth;
+    uint8_t* base = &dp_ws->printer_dump_depth;
     uint32_t total_len = 0;
     for (size_t i = 0; i < sizeof(setdriver_table); ++i) {
         uint8_t offset = setdriver_table[i];
@@ -198,18 +197,18 @@ MyError configure_setdriver(const CoreSetDriverArgs *args, CoreWS& ws)
     }
 
     if (total_len != 0) {
-            if (total_len > dp_ws->printer_stringblocksize) {
-                if (dp_ws->printer_stringblocksize != 0) {
-                (void)rma_free((const void *)(uintptr_t)dp_ws->printer_stringblockptr);
-                }
-                void *block;
-                MyError err = rma_claim(total_len, block);
-                if (err) {
-                    return err;
-                }
-            dp_ws->printer_stringblockptr = (uint32_t)(uintptr_t)block;
-                dp_ws->printer_stringblocksize = total_len;
+        if (total_len > dp_ws->printer_stringblocksize) {
+            if (dp_ws->printer_stringblocksize != 0) {
+            (void)rma_free((const void *)(uintptr_t)dp_ws->printer_stringblockptr);
             }
+            void *block;
+            MyError err = rma_claim(total_len, block);
+            if (err) {
+                return err;
+            }
+        dp_ws->printer_stringblockptr = (uint32_t)(uintptr_t)block;
+            dp_ws->printer_stringblocksize = total_len;
+        }
 
         uint8_t *dest = (uint8_t *)(uintptr_t)dp_ws->printer_stringblockptr;
         for (size_t i = 0; i < sizeof(setdriver_table); ++i) {

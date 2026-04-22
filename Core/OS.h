@@ -13,34 +13,14 @@
 
 typedef void* EnvironmentHandler[3];
 
+#include <stdarg.h>
+
+void debugLog(const char* text, ...);
+void debugLogv(const char* fmt, va_list ap);
+
 // Note no constructors are called with rma_claim*().
 MyError rma_claim(size_t size, void*& block);
 MyError rma_free(const void* block);
-
-#if 0 // Norcroft's template matching isn't so great...
-// Allocate a single object of type T.
-template<typename T>
-MyError rma_claim(T*& out) {
-    return rma_claim_raw(sizeof(T), out);
-}
-
-// Allocate a single object of type T, or an array if count > 1.
-template<typename T>
-MyError rma_claim(T*& out, size_t count = 1) {
-    return rma_claim_raw(sizeof(T) * count, out);
-}
-
-// Allocate raw byte size and return a typed pointer.
-// Useful for allocating structures with variable-length data appended.
-template<typename T>
-MyError rma_claim_variable(size_t size, T*& out) {
-    void* p;
-    MyError err = rma_claim_raw(size, p);
-    if (err) return err;
-    out = (T*)p;
-    return nullptr;
-}
-#endif
 
 MyError OS_CallPaletteV(uint32_t logical, uint32_t type, 
                                  uint32_t &firstFlash, uint32_t &secondFlash,

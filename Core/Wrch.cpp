@@ -40,7 +40,7 @@ VectorReturn InterceptWrch::finish(VectorReturn ret)
         ret = escapeErr;
 
     if (ret.isError())
-        ret = m_job.makePersistentError(ret.toError(), m_ws);
+        ret = m_job.makePersistentError(ret.toError());
 
     return ret;
 }
@@ -173,7 +173,7 @@ MyError InterceptWrch::clearBox()
     if (!gcol_lookupbg(0u, &rgb, m_job))
         return nullptr;
 
-    MyError err = colour_setrealrgb(rgb, m_ws);
+    MyError err = colour_setrealrgb(rgb, m_job);
     if (err)
         return err;
 
@@ -211,7 +211,7 @@ MyError InterceptWrch::deleteChar()
     if (!gcol_lookupbg(0u, &rgb, m_job))
         return nullptr;
 
-    MyError err = colour_setrealrgb(rgb, m_ws);
+    MyError err = colour_setrealrgb(rgb, m_job);
     if (err)
         return err;
 
@@ -255,7 +255,7 @@ VectorReturn InterceptWrch::passControlSeq(uint8_t initial)
 
 MyError InterceptWrch::setCursorControl()
 {
-    MyError err = vdu5_flush(m_ws);
+    MyError err = vdu5_flush(m_job);
     if (err)
         return err;
 
@@ -287,7 +287,7 @@ MyError InterceptWrch::setBGTint()
 
 MyError InterceptWrch::changeCharSize()
 {
-    MyError err = vdu5_flush(m_ws);
+    MyError err = vdu5_flush(m_job);
     if (err)
         return err;
 
@@ -431,7 +431,7 @@ MyError InterceptWrch::setClipBox()
 
     box.offsetBy(-m_job.usersoffset);
 
-    return pagebox_setnewbox(box, m_ws);
+    return pagebox_setnewbox(box, m_job);
 }
 
 #if DoFontSpriteVdu
@@ -604,7 +604,7 @@ MyError InterceptWrch::plot()
     if (!gcol_lookupfgorbg(want_background, 0, &rgb, m_job))
         goto normal_return;
 
-    err = colour_setrealrgb(rgb, m_ws);
+    err = colour_setrealrgb(rgb, m_job);
     if (err)
         return err;
 
@@ -629,7 +629,7 @@ VectorReturn InterceptWrch::controlSequence(uint8_t initial)
 {
     CoreJobWS& job = m_job;
 
-    MyError err = vdu5_flush(m_ws);
+    MyError err = vdu5_flush(m_job);
     if (err)
         return err;
 
@@ -697,7 +697,7 @@ VectorReturn InterceptWrch::controlSequence(uint8_t initial)
     case 25:
         return plot();
     case 26:
-        return wrch_defaultbox(m_ws);
+        return wrch_defaultbox(m_job);
     case 27:
     case 28:
         return VectorReturn::pass();
@@ -723,22 +723,20 @@ VectorReturn InterceptWrch::controlSequence(uint8_t initial)
     }
 }
 
-MyError wrch_defaultbox(CoreWS& ws)
+MyError wrch_defaultbox(CoreJobWS& job)
 {
-    CoreJobWS* job = ws.currentJob();
-
     // Set origin and cursors to (0,0)
-    job->origin      = Offset<OS::Unit>();
-    job->thispoint   = Point<OS::Unit>();
-    job->oldpoint    = Point<OS::Unit>();
-    job->olderpoint  = Point<OS::Unit>();
-    job->oldestpoint = Point<OS::Unit>();
+    job.origin      = Offset<OS::Unit>();
+    job.thispoint   = Point<OS::Unit>();
+    job.oldpoint    = Point<OS::Unit>();
+    job.olderpoint  = Point<OS::Unit>();
+    job.oldestpoint = Point<OS::Unit>();
 
     // Set 'graphicswindow' from user's box.
-    Rect<OS::Unit> clip(job->usersoffset, job->usersbox);
+    Rect<OS::Unit> clip(job.usersoffset, job.usersbox);
 
-    int32_t xShift = (int32_t)job->screenVars.currxeig;
-    int32_t yShift = (int32_t)job->screenVars.curryeig;
+    int32_t xShift = (int32_t)job.screenVars.currxeig;
+    int32_t yShift = (int32_t)job.screenVars.curryeig;
 
     // Adjust to pixel boundaries to ensure clip boxes have the tiling
     // properties an application might expect.
@@ -748,9 +746,9 @@ MyError wrch_defaultbox(CoreWS& ws)
     clip.y1.value = (clip.y1.value >> yShift) << yShift;
 
     // Record clip box for benefit of graphics home position.
-    job->graphicswindow = clip;
+    job.graphicswindow = clip;
 
-    return pagebox_setmaxbox(ws);
+    return pagebox_setmaxbox(job);
 }
 
 MyError wrch_selectsprite(CoreWS& ws,
@@ -848,7 +846,7 @@ VectorReturn InterceptWrch::handler()
         return finish(VectorReturn::pass());
     }
 
-    ret = colour_setrealrgb(rgb, m_ws);
+    ret = colour_setrealrgb(rgb, m_job);
     if (ret.isError())
         return finish(ret);
 

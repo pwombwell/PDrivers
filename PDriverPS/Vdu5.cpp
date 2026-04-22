@@ -18,9 +18,9 @@ static uint8_t *vducharsdefined_bytes(JobWS *ps_job_ws)
     return (uint8_t *)ps_job_ws->vducharsdefined;
 }
 
-static uint8_t *vducharsdefined_base(JobWS *ps_job_ws)
+static uint8_t *vducharsdefined_base(JobWS& job)
 {
-    return vducharsdefined_bytes(ps_job_ws) - 4;
+    return vducharsdefined_bytes(job) - 4;
 }
 
 static MyError vdu5_define(uint8_t ch,
@@ -181,14 +181,16 @@ MyError vdu5_flush(CoreWS& ws)
     return vdu5_emptybuffer(count, ws);
 }
 
-void vdu5_changed(CoreWS& ws, uint32_t code) {
-    JobWS *ps_job_ws = (JobWS *)ws.currentJob();
+void vdu5_changed(CoreJobWS& coreJob, uint32_t code)
+{
+    JobWS& job((JobWS&)coreJob);
+
     if ((code & ~0xFFu) != 0) {
-        memset(ps_job_ws->vducharsdefined, 0, sizeof(ps_job_ws->vducharsdefined));
+        memset(job.vducharsdefined, 0, sizeof(job.vducharsdefined));
         return;
     }
 
-    uint8_t *base = vducharsdefined_base(ps_job_ws);
+    uint8_t *base = vducharsdefined_base(job);
     uint32_t index = code >> 3;
     uint8_t mask = (uint8_t)(1u << (code & 7u));
     base[index] &= (uint8_t)~mask;

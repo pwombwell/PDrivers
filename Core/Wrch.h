@@ -50,7 +50,7 @@ private:
 
 
 /* Deal with a VDU 26 sequence (set default box and cursors). */
-MyError wrch_defaultbox(CoreWS& ws);
+MyError wrch_defaultbox(CoreJobWS& job);
 
 /* Deal with OS_SpriteOp reason code &18 (select sprite for VDU code). */
 MyError wrch_selectsprite(CoreWS& ws,

@@ -17,7 +17,7 @@ class VDU5
 {
 public:
     // Routine to initialise the VDU 5 information.
-    MyError init(uint8_t& cursorControl, CoreWS& ws);
+    MyError init(CoreJobWS& job);
 
     // Routine to calculate the character and line advances from the information
     // in 'vdu5charspace' and 'm_cursorControl'.

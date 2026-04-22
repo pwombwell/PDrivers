@@ -35,25 +35,25 @@ static const JobWS& currentJobWS(const CoreWS& ws)
     return toJobWS(*ws.currentJob());
 }
 
-static uint32_t stripType(const CoreWS& ws)
+static uint32_t stripType(const JobWS& job)
 {
-    return currentJobWS(ws).config().stripType();
+    return job.config().stripType();
 }
 
-static bool useTrueColourFontPalette(const CoreWS& ws)
+static bool useTrueColourFontPalette(const JobWS& job)
 {
-    uint32_t type = stripType(ws);
+    uint32_t type = stripType(job);
     return type == 4u || type == 5u;
 }
 
-static uint32_t pixval256toRgb(uint32_t pixval, const CoreWS& ws)
+static uint32_t pixval256toRgb(uint32_t pixval, const JobWS& job)
 {
 #if MonoBufferOK
 #if NbppBufferOK
-    if (currentJobWS(ws).config().outputBpp() != 8u)
+    if (job.config().outputBpp() != 8u)
         return pixval;
 #else
-    if (currentJobWS(ws).config().use1bpp() != 0u)
+    if (job.config().use1bpp() != 0u)
         return pixval;
 #endif
 #endif
@@ -152,48 +152,45 @@ static void copyWidthValue(uint8_t*& out,
         *out++ = (uint8_t)value;
 }
 
-MyError font_declare(const char* name,
-                              uint32_t flags,
-                              CoreWS& ws)
+MyError font_declare(const char* name, uint32_t flags, CoreJobWS& job)
 {
     (void)name;
     (void)flags;
-    (void)ws;
     return nullptr;
 }
 
-MyError font_fg(uint32_t gcol, CoreWS& ws)
+MyError font_fg(uint32_t gcol, CoreJobWS& coreJob)
 {
-    JobWS& jobWS = currentJobWS(ws);
-    jobWS.m_fontFgGcol = (uint8_t)gcol;
-    return font_coloffset((int32_t)jobWS.m_fontColourOffset, ws);
+    JobWS& job = toJobWS(coreJob);
+    job.m_fontFgGcol = (uint8_t)gcol;
+    return font_coloffset((int32_t)job.m_fontColourOffset, coreJob);
 }
 
-MyError font_coloffset(int32_t offset, CoreWS& ws)
+MyError font_coloffset(int32_t offset, CoreJobWS& coreJob)
 {
-    JobWS& jobWS = currentJobWS(ws);
-    jobWS.m_fontColourOffset = (uint8_t)offset;
+    JobWS& job = toJobWS(coreJob);
+    job.m_fontColourOffset = (uint8_t)offset;
 
-    if (jobWS.m_fontFgGcol == 0xFFu)
+    if (job.m_fontFgGcol == 0xFFu)
         return nullptr;
 
-    uint32_t gcol = (jobWS.m_fontFgGcol + offset) & 15u;
-    uint32_t rgb = pixval_lookup(gcol, jobWS);
-    return font_absfg(rgb, ws);
+    uint32_t gcol = (job.m_fontFgGcol + offset) & 15u;
+    uint32_t rgb = pixval_lookup(gcol, job);
+    return font_absfg(rgb, job);
 }
 
-MyError font_absfg(uint32_t bbGGRR00, CoreWS& ws)
+MyError font_absfg(uint32_t bbGGRR00, CoreJobWS& coreJob)
 {
-    JobWS& jobWS = currentJobWS(ws);
-    jobWS.m_fontFgGcol = 0xFFu;
+    JobWS& job = toJobWS(coreJob);
+    job.m_fontFgGcol = 0xFFu;
 
-    if (useTrueColourFontPalette(ws)) {
-        jobWS.m_fontFG = bbGGRR00;
+    if (useTrueColourFontPalette(job)) {
+        job.m_fontFG = bbGGRR00;
         return nullptr;
     }
 
-    uint32_t pixval = colour_rgbtopixval(bbGGRR00, ws);
-    jobWS.m_fontFG = pixval256toRgb(pixval, ws);
+    uint32_t pixval = colour_rgbtopixval(bbGGRR00, job);
+    job.m_fontFG = pixval256toRgb(pixval, job);
     return nullptr;
 }
 
@@ -203,17 +200,17 @@ MyError font_bg(uint32_t gcol, CoreWS& ws)
     return font_absbg(rgb, ws);
 }
 
-MyError font_absbg(uint32_t bbGGRR00, CoreWS& ws)
+MyError font_absbg(uint32_t bbGGRR00, CoreJobWS& coreJob)
 {
-    JobWS& jobWS = currentJobWS(ws);
+    JobWS& job = (JobWS&)coreJob;
 
-    if (useTrueColourFontPalette(ws)) {
-        jobWS.m_fontBG = bbGGRR00;
+    if (useTrueColourFontPalette(job)) {
+        job.m_fontBG = bbGGRR00;
         return nullptr;
     }
 
-    uint32_t pixval = colour_rgbtopixval(bbGGRR00, ws);
-    jobWS.m_fontBG = pixval256toRgb(pixval, ws);
+    uint32_t pixval = colour_rgbtopixval(bbGGRR00, job);
+    job.m_fontBG = pixval256toRgb(pixval, job);
     return nullptr;
 }
 
@@ -402,12 +399,12 @@ MyError font_stringend(CoreWS& ws)
     return nullptr;
 }
 
-MyError font_losefont(FontHandle handle, CoreWS& ws)
+MyError font_losefont(FontHandle handle, CoreJobWS& coreJob)
 {
-    JobWS& jobWS = currentJobWS(ws);
-    uint8_t* slavedFonts = jobWS.slavedFonts();
+    JobWS& job = toJobWS(coreJob);
+    uint8_t* slavedFonts = job.slavedFonts();
 
-    if (handle != 0u) {
+    if (handle != 0) {
         uint32_t index = handle & 0xFFu;
         FontHandle slave = slavedFonts[index];
         slavedFonts[index] = 0;

@@ -124,12 +124,12 @@ uint32_t colour_rgbto256colpixval(uint32_t bbGGRR00,
 }
 
 uint8_t colour_rgbtopixval(uint32_t bbGGRR00,
-                           CoreWS& ws)
+                           CoreJobWS& coreJob)
 {
-    JobWS *job_ws = (JobWS *)ws.currentJob();
+    JobWS& job = toJobWS(coreJob);
 
 #if Libra1
-    if (job_ws->config().stripType() == 4 || job_ws->config().stripType() == 5) {
+    if (job.config().stripType() == 4 || job.config().stripType() == 5) {
         uint32_t r0 = bbGGRR00;
         uint32_t r1 = 21;
         uint32_t r2 = 0;
@@ -138,7 +138,7 @@ uint8_t colour_rgbtopixval(uint32_t bbGGRR00,
     }
 #endif
 
-    return (uint8_t)(colour_rgbto256colpixval(bbGGRR00, ws) & 0xFFu);
+    return (uint8_t)(colour_rgbto256colpixval(bbGGRR00, job) & 0xFFu);
 }
 
 void colour_rgbtopixvalwide(uint32_t bbGGRR00,

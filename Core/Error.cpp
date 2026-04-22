@@ -30,7 +30,7 @@ static OS::MaxErrorBlock s_errorBuffer; // globalerrorbuffer
 #endif
 
 // Subroutine to make a persistent error, normally adding a suffix.
-MyError CoreJobWS::makePersistentError(MyError srcError, CoreWS& ws)
+MyError CoreJobWS::makePersistentError(MyError srcError)
 {
     MyError err;
 
@@ -38,7 +38,7 @@ MyError CoreJobWS::makePersistentError(MyError srcError, CoreWS& ws)
     if (m_persistentError)
         return srcError;
 
-    MsgCode::ScopedOpen msgs(ws.messages);
+    MsgCode::ScopedOpen msgs(CoreWS::instance().messages);
     if ((err = msgs.open()) != nullptr)
         return err;
 
@@ -105,6 +105,14 @@ MyError CoreJobWS::makePersistentError(MyError srcError, CoreWS& ws)
 
     return dst;
 }
+
+MyError CoreJobWS::makePersistentError(OS::ErrorView token)
+{
+    MsgCode& msg(CoreWS::instance().messages);
+
+    return makePersistentError(msg.lookupError(token));
+}
+
 
 MyError CoreJobWS::makePersistentNoSuffix(MyError err)
 {

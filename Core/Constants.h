@@ -11,6 +11,7 @@
 
 /* Values for the 'disabled' flags. */
 enum Disabled {
+    Disabled_None       = 0,
     Disabled_VDU        = 1u<<0,
     Disabled_Colour     = 1u<<1,
     Disabled_NoPage     = 1u<<2,

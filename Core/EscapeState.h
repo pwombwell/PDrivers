@@ -53,4 +53,41 @@ private:
     EnvironmentHandler  m_previous;
 };
 
+// Code should explicitly re-enable Escapes (and return an error if pressed),
+// but this cleans up under error conditions without reporting the escape -
+// the existing error will take precedence.
+// (it'll clean up in good cases too if you forget to re-enable.)
+class ScopedEscapeEnable
+{
+public:
+    /* explicit */ScopedEscapeEnable(EscapeState& esc)
+        : m_escapeState(esc), m_active(false)
+    {}
+
+    MyError enable() {
+        MyError err = m_escapeState.enable();
+        if (err == nullptr)
+            m_active = true;
+        return err;
+    }
+
+    MyError disableAndCheck() {
+        if (!m_active)
+            return nullptr;
+
+        m_active = false;
+        return m_escapeState.disableAndCheck();
+    }
+
+    // Silently disable (no checking)
+    ~ScopedEscapeEnable() {
+        if (m_active)
+            (void)m_escapeState.disableAndCheck();
+    }
+
+private:
+    EscapeState&    m_escapeState;
+    bool            m_active;
+};
+
 #endif

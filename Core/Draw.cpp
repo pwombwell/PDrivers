@@ -22,7 +22,7 @@ VectorReturn InterceptDraw::drawReturn(MyError err)
         err = escapeErr;
 
     if (err)
-        err = m_job.makePersistentError(err, m_ws);
+        err = m_job.makePersistentError(err);
 
     return VectorReturn(err);
 }
@@ -42,7 +42,7 @@ VectorReturn InterceptDraw::processPath(OS::Regs& regs)
         return VectorReturn(err);
 
     err = m_ws.messages.lookupError(ErrorBlock_PrintCantDrawPlot);
-    err = m_job.makePersistentError(err, m_ws);
+    err = m_job.makePersistentError(err);
     return VectorReturn(err);
 }
 
@@ -53,9 +53,9 @@ VectorReturn InterceptDraw::fill(OS::Regs& regs)
         return VectorReturn(err);
 
     if ((err = m_ws.m_escapeState.enable()) != nullptr)
-        return VectorReturn(m_job.makePersistentError(err, m_ws));
+        return VectorReturn(m_job.makePersistentError(err));
 
-    if ((err = vdu5_flush(m_ws)) != nullptr)
+    if ((err = vdu5_flush(m_job)) != nullptr)
         return drawReturn(err);
 
     uint32_t fillStyle = regs[1];
@@ -70,7 +70,7 @@ VectorReturn InterceptDraw::fill(OS::Regs& regs)
         if (!gcol_lookupfg(Disabled_VDU, &rgb, m_job))
             return drawReturn(nullptr);
 
-        err = colour_setrealrgb(rgb, m_ws);
+        err = colour_setrealrgb(rgb, m_job);
         if (err)
             return drawReturn(err);
     }
@@ -129,9 +129,9 @@ VectorReturn InterceptDraw::stroke(OS::Regs& regs)
         return VectorReturn(err);
 
     if ((err = m_ws.m_escapeState.enable()) != nullptr)
-        return VectorReturn(m_job.makePersistentError(err, m_ws));
+        return VectorReturn(m_job.makePersistentError(err));
 
-    if ((err = vdu5_flush(m_ws)) != nullptr)
+    if ((err = vdu5_flush(m_job)) != nullptr)
         return drawReturn(err);
 
     uint32_t fillStyle = regs[1];
@@ -146,7 +146,7 @@ VectorReturn InterceptDraw::stroke(OS::Regs& regs)
         if (!gcol_lookupfg(Disabled_VDU, &rgb, m_job))
             return drawReturn(nullptr);
 
-        err = colour_setrealrgb(rgb, m_ws);
+        err = colour_setrealrgb(rgb, m_job);
         if (err)
             return drawReturn(err);
     }

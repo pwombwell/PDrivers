@@ -21,15 +21,8 @@ static void notifyFontsLost(CoreWS& ws)
 {
     JobManager& jobMgr(ws.jobMgr());
 
-    CoreJobWS* initialJob = jobMgr.current();
-
-    for (CoreJobWS* jobWS = ws.jobMgr().list(); jobWS != nullptr; jobWS = jobWS->joblink) {
-        jobMgr.temporarilySetJob(jobWS);
-
-        font_fontslost(ws);
-    }
-
-    jobMgr.temporarilySetJob(initialJob);
+    for (CoreJobWS* job = ws.jobMgr().list(); job != nullptr; job = job->joblink)
+        font_fontslost(*job);
 }
 
 static MyError declareDriver(void* pw)
@@ -73,13 +66,13 @@ _kernel_oserror* Module_Initialisation(const char* tail,
     // Intercept SpriteV so that we can maintain information about where output
     // is redirected. Note that this is completely independent of the interception
     // done during a print job.
-    err = claimMonitorOutput(ws);
-    if (err != nullptr) {
-        (void)_swix(XPDriver_RemoveDriver, _IN(0), PrinterNumber);
-        configure_finalise(ws);
-        __cpp_finalise();
-        return err.toKernelOSError();
-    }
+//    err = claimMonitorOutput(ws);
+//    if (err != nullptr) {
+//        (void)_swix(XPDriver_RemoveDriver, _IN(0), PrinterNumber);
+//        configure_finalise(ws);
+//        __cpp_finalise();
+//        return err.toKernelOSError();
+//    }
 
     return nullptr;
 }
@@ -96,7 +89,7 @@ _kernel_oserror* Module_Finalisation(int fatal, int podule_base, void* pw)
     ws.messages.close();
 
     (void)ws.fontlist.empty();
-    (void)releaseMonitorOutput(ws);
+//    (void)releaseMonitorOutput(ws);
 
     __cpp_finalise();
 
@@ -108,12 +101,12 @@ void Module_Service(int service, _kernel_swi_regs* r, void* pw)
     MyError err;
     CoreWS& ws = CoreWS::instance();
 
-    switch ((uint32_t)service) {
+    switch (service) {
     case Service_Reset:
-        ws.m_interceptMgr.init();
-        (void)claimMonitorOutput(ws);
-        notifyFontsLost(ws);
-        (void)PDriver_Reset_Handler(0, nullptr, pw);
+//        ws.m_interceptMgr.init();
+//        (void)claimMonitorOutput(ws);
+//        notifyFontsLost(ws);
+//        (void)PDriver_Reset_Handler(0, nullptr, pw);
         break;
 
     case Service_PDriverStarting:
@@ -121,21 +114,21 @@ void Module_Service(int service, _kernel_swi_regs* r, void* pw)
         break;
 
     case Service_ModeChange:
-        ws.spriteparams.setToScreen();
-        (void)adjustintercept(ws);
+//        ws.spriteparams.setToScreen();
+//        (void)adjustintercept(ws);
         break;
 
     case Service_WimpReportError:
-        ws.m_interceptMgr.setWimpReportError(bool(r->r[0]));
+//        ws.m_interceptMgr.setWimpReportError(bool(r->r[0]));
+//
+//        if (ws.currentJob() != nullptr) {
+//            if (r->r[0] != 0)
+//                err = managejob_suspend(ws.currentJob(), ws);
+//            else
+//                err = managejob_resume(ws.currentJob(), ws);
+//        }
 
-        if (ws.currentJob() != nullptr) {
-            if (r->r[0] != 0)
-                err = managejob_suspend(ws.currentJob(), ws);
-            else
-                err = managejob_resume(ws.currentJob(), ws);
-        }
-
-        (void)ws.m_interceptMgr.adjust(err);
+//        (void)ws.m_interceptMgr.adjust(err);
         break;
 
     case Service_PDriverGetMessages:

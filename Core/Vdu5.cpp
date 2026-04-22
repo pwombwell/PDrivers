@@ -3,21 +3,49 @@
 
 #include "Device.h"
 #include "Job.h"
+#include "OS.h"
 #include "Workspace.h"
 
-MyError VDU5::init(uint8_t& cursorControl, CoreWS& ws)
+MyError VDU5::init(CoreJobWS& job)
 {
-    MyError err = vdu5_flush(ws);
+#if 1
+debugLog("VDU5::init A");
+
+debugLog("VDU5::init B job:%p", &job);
+
+debugLog("VDU5::init C");
+WrchState& wr = job.wrch();
+debugLog("VDU5::init D");
+
+uint32_t pos = wr.textBufferPos();
+debugLog("VDU5::init E pos:%u", pos);
+
+wr.setTextBufferPos(0);
+debugLog("VDU5::init F");
+#else
+    debugLog("VDU5::init pos:%u", ws.currentJob()->wrch().textBufferPos());
+ws.currentJob()->wrch().setTextBufferPos(0);
+    debugLog("init 2");
+#endif
+
+    MyError err = vdu5_flush(job);
+    debugLog("init 3");
     if (err)
         return err;
 
+    debugLog("init 4");
     m_charSize.width = 16;
     m_charSize.height = 32;
     m_charSpacing.dx = 16;
     m_charSpacing.dy = 32;
 
-    cursorControl = 0x40;
-    adjustAdvances(cursorControl);
+        debugLog("init 5");
+
+    job.m_cursorControl = 0x40;
+    //adjustAdvances(cursorControl);
+    debugLog("init 6");
+
+    return nullptr;
 }
 
 // Routine to calculate the character and line advances from the information

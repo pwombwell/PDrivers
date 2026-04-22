@@ -219,9 +219,9 @@ MyError vdu5_flush(CoreWS& ws)
 {
     CoreJobWS *core_job_ws = ws.currentJob();
     uint8_t count = core_job_ws->wrch().textBufferPos();
-    if (count == 0) {
+    if (count == 0)
         return nullptr;
-    }
+
     return vdu5_emptybuffer(count, ws);
 }
 

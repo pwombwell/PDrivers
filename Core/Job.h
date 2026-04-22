@@ -26,7 +26,9 @@ public:
     MyError getPersistentError() const { return checkPersistentError(); }
 
     // Subroutine to make a persistent error, normally adding a suffix.
-    MyError makePersistentError(MyError srcError, CoreWS& ws);
+    MyError makePersistentError(MyError srcError);
+
+    MyError makePersistentError(OS::ErrorView token);
 
     // Subroutine to make a persistent error, not adding a suffix.
     MyError makePersistentNoSuffix(MyError srcError);

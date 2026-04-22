@@ -134,9 +134,7 @@ static PrinterFontResolution font_resolve_printer_name(FontHandle fontHandle,
 }
 
 /* Printer specific code for SWI PDriver_DeclareFont. */
-MyError font_declare(const char *name,
-                             uint32_t flags,
-                             CoreWS& ws)
+MyError font_declare(const char *name, uint32_t flags, CoreWS& ws)
 {
     JobWS& jobWS = currentJobWS(ws);
     const FontPaintState& fontPaint = ws.fontPaint();
@@ -218,19 +216,18 @@ MyError font_declare(const char *name,
 }
 
 /* Invalidate any references to the font handle in the font stack. */
-MyError font_losefont(FontHandle handle,
-                              CoreWS& ws)
+MyError font_losefont(FontHandle handle, CoreJobWS& coreJob)
 {
-    JobWS& jobWS = currentJobWS(ws);
+    PDriverWS& ws = (PDriverWS&)CoreWS::instance();
+    JobWS& job = (JobWS&)coreJob;
     const FontPaintState& fontPaint = ws.fontPaint();
-    PDriverWS& psWS = (PDriverWS&)ws;
     if (handle == 0) {
         font_fontslost(ws);
         return nullptr;
     }
 
-    invalidate_fontstack(handle, jobWS, psWS);
-    jobWS.document().fonts().clearMappedFont(handle);
+    invalidate_fontstack(handle, job, ws);
+    job.document().fonts().clearMappedFont(handle);
     return nullptr;
 }
 

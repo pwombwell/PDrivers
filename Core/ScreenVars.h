@@ -18,11 +18,11 @@ struct ScreenVars {
 
     // Order must match the table in the .cpp.
     // Name these nicely as soon as practical!
-    OS::GCOLAction fgmode;  // GCOL action for foreground col
+    uint32_t fgmode;  // GCOL action for foreground col
     uint32_t fggcol;        // Graphics foreground tint
     uint32_t fgrgb;         // Graphics foreground col
 
-    OS::GCOLAction bgmode;  // GCOL action for background col
+    uint32_t bgmode;  // GCOL action for background col
     uint32_t bggcol;        // Graphics background tint
     uint32_t bgrgb;         // Graphics background col
 
