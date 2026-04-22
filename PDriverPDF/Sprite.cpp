@@ -889,7 +889,7 @@ MyError sprite_mask(const Sprite::Selector& sprite,
     if (err) {
         goto sprite_mask_cleanup;
     }
-    err = colour_ensure(ws);
+    err = colour_ensure(job);
     if (err) {
         goto sprite_mask_cleanup;
     }

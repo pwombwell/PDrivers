@@ -25,6 +25,11 @@ MyError Output::writeCoord(int32_t value)
     return write(value);
 }
 
+MyError Output::writeCoord(Draw::Unit value)
+{
+    return write(value);
+}
+
 MyError Output::writeCoord(OS::Unit value)
 {
     return write(value.raw());
@@ -36,6 +41,15 @@ MyError Output::writeCoord(PDF::Point value)
 }
 
 MyError Output::writeCoordSpace(int32_t value)
+{
+    MyError err = writeCoord(value);
+    if (err)
+        return err;
+
+    return write(' ');
+}
+
+MyError Output::writeCoordSpace(Draw::Unit value)
 {
     MyError err = writeCoord(value);
     if (err)
@@ -71,7 +85,16 @@ MyError Output::writeCoordPair(int32_t x, int32_t y)
     return writeCoordSpace(y);
 }
 
-MyError Output::writeCoordPair(Point<OS::Unit> value)
+MyError Output::writeCoordPair(const Point<Draw::Unit>& value)
+{
+    MyError err = writeCoordSpace(value.x);
+    if (err)
+        return err;
+
+    return writeCoordSpace(value.y);
+}
+
+MyError Output::writeCoordPair(const Point<OS::Unit>& value)
 {
     MyError err = writeCoordSpace(value.x);
     if (err)

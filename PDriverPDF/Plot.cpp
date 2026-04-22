@@ -2,53 +2,76 @@
 #include "Plot.h"
 
 #include "Colour.h"
+#include "JobWS.h"
 #include "Output.h"
 #include "PDriverPDF.h"
 #include "Private.h"
 
-#include "Core/Device.h"
 #include "Core/Job.h"
 #include "Core/OS.h"
-#include "Core/Workspace.h"
 
-#include <stddef.h>
+#include <stdint.h>
 
-static int32_t plot_x(const Point<OS::Unit>& point)
+static MyError plotPrepareOutput(Output& output,
+                                 JobWS& job)
 {
-    return point.x.raw();
-}
-
-static int32_t plot_y(const Point<OS::Unit>& point)
-{
-    return point.y.raw();
-}
-
-static inline int32_t pdf_units(OS::Unit value) {
-    return value.raw();
-}
-
-static MyError pdf_moveto(OS::Unit x, OS::Unit y, Output& output)
-{
-    MyError err;
-
-    if ((err = output.writeSpace(pdf_units(x))) != nullptr)
+#if PSCoordSpeedUps
+    MyError err = ensure_OScoords(output, job);
+    if (err != nullptr)
         return err;
-    if ((err = output.writeSpace(pdf_units(y))) != nullptr)
+
+    return colour_ensure(job);
+#else
+    (void)output;
+    (void)job;
+    return nullptr;
+#endif
+}
+
+static MyError pdf_moveto(const Point<OS::Unit>& point,
+                          Output& output)
+{
+    MyError err = output.writeCoordPair(point);
+    if (err != nullptr)
         return err;
 
     return output.write("m\n");
 }
 
-static MyError pdf_lineto(OS::Unit x, OS::Unit y, Output& output)
+static MyError pdf_moveto(const Draw::Point& point,
+                          Output& output)
 {
-    MyError err;
-
-    if ((err = output.writeSpace(pdf_units(x))) != nullptr)
+    MyError err = output.writeCoordPair(point);
+    if (err != nullptr)
         return err;
-    if ((err = output.writeSpace(pdf_units(y))) != nullptr)
+
+    return output.write("m\n");
+}
+
+static MyError pdf_lineto(const Point<OS::Unit>& point,
+                          Output& output)
+{
+    MyError err = output.writeCoordPair(point);
+    if (err != nullptr)
         return err;
 
     return output.write("l\n");
+}
+
+static MyError pdf_curveto(const Draw::Point& control1,
+                           const Draw::Point& control2,
+                           const Draw::Point& endPoint,
+                           Output& output)
+{
+    MyError err = output.writeCoordPair(control1);
+    if (err != nullptr)
+        return err;
+    if ((err = output.writeCoordPair(control2)) != nullptr)
+        return err;
+    if ((err = output.writeCoordPair(endPoint)) != nullptr)
+        return err;
+
+    return output.write("c\n");
 }
 
 static MyError pdf_closepath(Output& output)
@@ -66,1080 +89,680 @@ static MyError pdf_fill(Output& output)
     return output.write("f\n");
 }
 
-static MyError pdf_rect(const Rect<OS::Unit>& rect, Output& output)
+static MyError pdf_fillAndStroke(Output& output)
 {
-    MyError err;
-    
-    if ((err = output.writeSpace(pdf_units(rect.x0))) != nullptr)
-        return err;
-    if ((err = output.writeSpace(pdf_units(rect.y0))) != nullptr)
-        return err;
-    if ((err = output.writeSpace(pdf_units(rect.width()))) != nullptr)
-        return err;
-    if ((err = output.writeSpace(pdf_units(rect.height()))) != nullptr)
-        return err;
-
-    return output.write("re\n");
+    return output.write("B\n");
 }
 
-static MyError pdf_moveto_24_8(Draw::Unit x, Draw::Unit y, Output& output)
+static MyError pdf_rect(const Rect<OS::Unit>& rect,
+                        Output& output)
 {
-    MyError err;
-    
-    if ((err = output.writeSpace(x)) != nullptr)
-        return err;
-    if ((err = output.writeSpace(y)) != nullptr)
-        return err;
-
-    return output.write("m\n");
+    return output.writeRect(rect);
 }
 
-static MyError pdf_lineto_24_8(Draw::Unit x, Draw::Unit y, Output& output)
+static Draw::Unit plotTimesK(Draw::Unit value)
 {
-    MyError err;
-    
-    if ((err = output.writeSpace(x)) != nullptr)
-        return err;
-    if ((err = output.writeSpace(y)) != nullptr)
-        return err;
+    // 4*(sqrt(2)-1)/3 = &8D6289/2^24
+    int32_t tmp = value.raw() * 0x8d;
+    int32_t accum = tmp >> 8;
+    tmp = value.raw() * 0x62;
+    accum += tmp >> 16;
+    tmp = value.raw() * 0x89;
+    accum += tmp >> 24;
 
-    return output.write("l\n");
-}
-
-static MyError pdf_curveto_24_8(const Point<Draw::Unit>& c1,
-                                const Point<Draw::Unit>& c2,
-                                const Point<Draw::Unit>& e,
-                                Output& output);
-{
-    MyError err;
-    
-    if ((err = output.writeSpace(c1.x)) != nullptr)
-        return err;
-    if ((err = output.writeSpace(c1.y)) != nullptr)
-        return err;
-    if ((err = output.writeSpace(c2.x)) != nullptr)
-        return err;
-    if ((err = output.writeSpace(c2.y)) != nullptr)
-        return err;
-    if ((err = output.writeSpace(e.x)) != nullptr)
-        return err;
-    if ((err = output.writeSpace(e.y)) != nullptr)
-        return err;
-        
-    return output.write("c\n");
-}
-
-static inline Draw::Unit plot_scale_coord(OS::Unit value) {
-    return Draw::Unit::fromRaw(value.raw() << 8);
-}
-
-static uint32_t plot_isqrt_u64(uint64_t value) {
-    uint64_t res = 0;
-    uint64_t bit = 1ull << 62;
-    while (bit > value) {
-        bit >>= 2;
-    }
-    while (bit != 0) {
-        if (value >= res + bit) {
-            value -= res + bit;
-            res = (res >> 1) + bit;
-        } else {
-            res >>= 1;
-        }
-        bit >>= 2;
-    }
-    return (uint32_t)res;
-}
-
-static Draw::Unit plot_square_root_scaled(OS::BigUnit value) {
-    uint64_t scaled = (uint64_t)value.raw() << 16;
-    return Draw::Unit::fromRaw(plot_isqrt_u64(scaled));
-}
-
-static Draw::Unit plot_timesK(Draw::Unit value) {
-    // FIXME: Should use the compiler to multiply!
-    int64_t tmp = (int64_t)value.raw() * 0x8D;
-    int64_t accum = tmp >> 8;
-    tmp = (int64_t)value.raw() * 0x62;
-    accum += (tmp >> 16);
-    tmp = (int64_t)value.raw() * 0x89;
-    accum += (tmp >> 24);
     return Draw::Unit::fromRaw(accum);
 }
 
-static int32_t divide_and_scale(int32_t value, int32_t divisor) {
-    if (divisor == 0) {
-        return 0;
-    }
-    int32_t sign = (value < 0) ? -1 : 1;
-    int64_t abs_val = (value < 0) ? -(int64_t)value : (int64_t)value;
-    int64_t numerator = abs_val << 16;
-    numerator += (divisor >> 1);
-    int64_t q = numerator / divisor;
-    return (int32_t)(sign * q);
-}
-
-static int plot_quadrant(Draw::Unit x, Draw::Unit y) {
-    if (x < 0) {
-        return (y > 0) ? 1 : 2;
-    }
-    if (y < 0) {
-        return 3;
-    }
-    if (x == 0) {
-        return 1;
-    }
-    return 0;
-}
-
-static void plot_boundary_for_quadrant(int quad, int32_t radius,
-                                       int32_t *x, int32_t *y) {
-    switch (quad) {
-    case 1:
-        *x = -radius;
-        *y = 0;
-        break;
-    case 2:
-        *x = 0;
-        *y = -radius;
-        break;
-    case 3:
-        *x = radius;
-        *y = 0;
-        break;
-    default:
-        *x = 0;
-        *y = radius;
-        break;
-    }
-}
-
-static int plot_need_boundary(int32_t ax, int32_t ay, int32_t bx, int32_t by) {
-    if (bx < 0) {
-        if (ay < by) {
-            return 1;
-        }
-        if (ay == 0) {
-            return 0;
-        }
-        if (by < 0) {
-            if (ax > bx) {
-                return 1;
-            }
-        } else {
-            if (ax < bx) {
-                return 1;
-            }
-        }
-    } else {
-        if (bx == 0 && ax == 0) {
-            return 0;
-        }
-        if (ay > by) {
-            return 1;
-        }
-        if (by < 0) {
-            if (ax > bx) {
-                return 1;
-            }
-        } else {
-            if (ax < bx) {
-                return 1;
-            }
-        }
-    }
-    return 0;
-}
-
-static void plot_quarter_controls(const Point<Draw::Unit>& a,
-                                  Draw::Unit radius, Draw::Unit k,
-                                  Point<Draw::Unit>& c1,
-                                  Point<Draw::Unit>& c2)
+static Draw::Unit plotDivide(const Base::BigFixed<16>& numerator,
+                             const Draw::Unit& denominator)
 {
-    if (a.x != Draw::Unit::zero()) {
-        if (a.x > Draw::Unit::zero()) {
-            *c1x = radius;
-            *c1y = k;
-            *c2x = k;
-            *c2y = radius;
-        } else {
-            *c1x = -radius;
-            *c1y = -k;
-            *c2x = -k;
-            *c2y = -radius;
-        }
-        return;
-    }
-
-    if (a.y > Draw::Unit::zero()) {
-        *c1x = -k;
-        *c1y = radius;
-        *c2x = -radius;
-        *c2y = k;
-    } else {
-        *c1x = k;
-        *c1y = -radius;
-        *c2x = radius;
-        *c2y = -k;
-    }
+    return Draw::Unit::fromRaw((int32_t)(numerator.raw() / denominator.raw()));
 }
 
-static MyError plot_output_circle_path(const Point<OS::Unit>& edge,
-                                       const Point<OS::Unit>& centre,
-                                       Output& output)
+static Base::Fixed<16> divideAndScale(const OS::BigUnit& numerator,
+                                      const OS::BigUnit& divisor)
 {
-    Offset<OS::Unit> diff(centre - edge);
+    int64_t d = divisor.value < 0 ? -divisor.value : divisor.value;
+    if (d == 0)
+        return Base::Fixed<16>::zero();
 
-    OS::BigUnit radiusSq64(diff.dx.mul64(diff.dx) +
-                           diff.dy.mul64(diff.dy));
-    Draw::Unit radius = plot_square_root_scaled(radiusSq64);
-    if (radius <= Draw::Unit::zero()) {
-        return pdf_moveto(centre, output);
-    }
-    Draw::Unit k = plot_timesK(radius);
+    int32_t sign = (numerator.value < 0) ? -1 : 1;
+    int64_t scaled = ((numerator.value < 0) ? -numerator.value : numerator.value) << 16;
+    int64_t q = (scaled + (d >> 1)) / d;
+    if (sign < 0)
+        q = -q;
 
-    Draw::Unit cx = plot_scale_coord(centre.x);
-    Draw::Unit cy = plot_scale_coord(centre.y);
-    Draw::Unit y_bottom = cy - radius;
-
-    MyError err = pdf_moveto_24_8(cx, y_bottom, output);
-    if (err) {
-        return err;
-    }
-    err = pdf_curveto_24_8(Draw::Point(cx + k, y_bottom),
-                           Draw::Point(cx + radius, cy - k),
-                           Draw::Point(cx + radius, cy), output);
-    if (err) {
-        return err;
-    }
-    err = pdf_curveto_24_8(Draw::Point(cx + radius, cy + k),
-                           Draw::Point(cx + k, cy + radius),
-                           Draw::Point(cx, cy + radius), output);
-    if (err) {
-        return err;
-    }
-    err = pdf_curveto_24_8(Draw::Point(cx - k, cy + radius),
-                           Draw::Point(cx - radius, cy + k),
-                           Draw::Point(cx - radius, cy), output);
-    if (err) {
-        return err;
-    }
-    return pdf_curveto_24_8(Draw::Point(cx - radius, cy - k),
-                            Draw::Point(cx - k, y_bottom),
-                            Draw::Point(cx, y_bottom), output);
+    return Base::Fixed<16>::fromRaw((int32_t)q);
 }
 
-static MyError plot_output_arc_path(const Point<OS::Unit>& end,
-                                    const Point<OS::Unit>& start,
+static Draw::Unit scaleAndSqrt(const OS::BigUnit& value)
+{
+    return Draw::Unit::fromRaw((value << 16).sqrt().raw());
+}
+
+static Draw::Point addDrawPoints(const Draw::Point& a,
+                                 const Draw::Point& b)
+{
+    return Draw::Point(a.x + b.x, a.y + b.y);
+}
+
+static void plotGetRadiusAndBezierFactor(const OS::BigUnit& radiusSq,
+                                         Draw::Unit& radiusOut,
+                                         Draw::Unit& kOut)
+{
+    radiusOut = scaleAndSqrt(radiusSq);
+    kOut = plotTimesK(radiusOut);
+}
+
+static MyError plotOutputCirclePath(const Point<OS::Unit>& edge,
                                     const Point<OS::Unit>& centre,
                                     Output& output)
 {
-    MyError err;
+    const Offset<OS::Unit> diff(centre - edge);
+    const OS::BigUnit radiusSq(diff.dx.mul64(diff.dx) +
+                               diff.dy.mul64(diff.dy));
 
-    Offset<OS::Unit> vEnd = end - centre;
-    Offset<OS::Unit> vStart = start - centre;
+    Draw::Unit radius;
+    Draw::Unit k;
+    plotGetRadiusAndBezierFactor(radiusSq, radius, k);
 
-    OS::BigUnit radiusSq64(vStart.dx.mul64(vStart.dx) +
-                           vStart.dy.mul64(vStart.dy));
-    Draw::Unit radius = plot_square_root_scaled(radiusSq64);
-    if (radius <= 0)
-        return pdf_moveto(start, output);
+    if (radius == Draw::Unit::zero())
+        return pdf_moveto(centre, output);
 
-    int32_t k_quarter = plot_timesK(radius);
+    const Draw::Point centrePoint(Draw::fromOSUnit(centre));
+    const Draw::Unit xRight = centrePoint.x + radius;
+    const Draw::Unit xLeft = centrePoint.x - radius;
+    const Draw::Unit yTop = centrePoint.y + radius;
+    const Draw::Unit yBottom = centrePoint.y - radius;
 
-    Draw::Unit bx = plot_scale_coord(vEnd.dx);
-    Draw::Unit by = plot_scale_coord(vEnd.dy);
-    Draw::Unit ax = plot_scale_coord(vStart.dx);
-    Draw::Unit ay = plot_scale_coord(vStart.dy);
-
-    OS::BigUnit endSq64(vEnd.dx.mul64(vEnd.dx) +
-                         vEnd.dy.mul64(vEnd.dy));
-    Draw::Unit end_len = plot_square_root_scaled(endSq64);
-
-    if (end_len == 0) {
-        bx = ax;
-        by = ay;
-    } else {
-        bx = (int32_t)(((int64_t)bx * radius) / end_len);
-        by = (int32_t)(((int64_t)by * radius) / end_len);
-        if (by == 0) {
-            bx = radius;
-        }
-        if (bx == 0) {
-            by = radius;
-        }
-    }
-
-    Draw::Unit cx = plot_scale_coord(centre.x);
-    Draw::Unit cy = plot_scale_coord(centre.y);
-    if ((err = pdf_moveto_24_8(cx + ax, cy + ay, output)) != nullptr)
+    MyError err = pdf_moveto(Draw::Point(centrePoint.x, yBottom), output);
+    if (err != nullptr)
+        return err;
+    if ((err = pdf_curveto(Draw::Point(centrePoint.x + k, yBottom),
+                           Draw::Point(xRight, centrePoint.y - k),
+                           Draw::Point(xRight, centrePoint.y),
+                           output)) != nullptr)
+        return err;
+    if ((err = pdf_curveto(Draw::Point(xRight, centrePoint.y + k),
+                           Draw::Point(centrePoint.x + k, yTop),
+                           Draw::Point(centrePoint.x, yTop),
+                           output)) != nullptr)
+        return err;
+    if ((err = pdf_curveto(Draw::Point(centrePoint.x - k, yTop),
+                           Draw::Point(xLeft, centrePoint.y + k),
+                           Draw::Point(xLeft, centrePoint.y),
+                           output)) != nullptr)
         return err;
 
-    for (;;) {
-        int32_t seg_x = bx;
-        int32_t seg_y = by;
-
-        int quad_a = plot_quadrant(ax, ay);
-        int quad_b = plot_quadrant(bx, by);
-        if (quad_a != quad_b || plot_need_boundary(ax, ay, bx, by)) {
-            plot_boundary_for_quadrant(quad_a, radius, &seg_x, &seg_y);
-        }
-
-        int32_t c1x = 0;
-        int32_t c1y = 0;
-        int32_t c2x = 0;
-        int32_t c2y = 0;
-
-        if (ax == 0 || ay == 0) {
-            plot_quarter_controls(ax, ay, radius, k_quarter,
-                                  &c1x, &c1y, &c2x, &c2y);
-        } else {
-            int32_t ax_u = ax >> 8;
-            int32_t ay_u = ay >> 8;
-            int32_t bx_u = seg_x >> 8;
-            int32_t by_u = seg_y >> 8;
-
-            int64_t r9 = (int64_t)(uint32_t)radius_sq +
-                         (int64_t)ax_u * bx_u +
-                         (int64_t)ay_u * by_u;
-            if (r9 < 0) {
-                r9 = 0;
-            }
-
-            uint64_t doubled = (uint64_t)r9 * (uint64_t)(uint32_t)radius_sq;
-            doubled <<= 1;
-            uint32_t sqrt_val = plot_isqrt_u64(doubled);
-
-            int32_t numerator = (int32_t)((int64_t)sqrt_val - r9);
-            numerator <<= 2;
-
-            int32_t cross = (int32_t)((int64_t)ax_u * by_u - (int64_t)ay_u * bx_u);
-            if (cross == 0) {
-                break;
-            }
-            if (cross < 0) {
-                cross = -cross;
-            }
-            int32_t divisor = cross + (cross << 1);
-            int32_t k = divide_and_scale(numerator, divisor);
-            if (k < 0) {
-                k = -k;
-            }
-
-            c1x = ax - (int32_t)(((int64_t)k * ay) >> 16);
-            c1y = ay + (int32_t)(((int64_t)k * ax) >> 16);
-            c2x = seg_x + (int32_t)(((int64_t)k * seg_y) >> 16);
-            c2y = seg_y - (int32_t)(((int64_t)k * seg_x) >> 16);
-        }
-
-        err = pdf_curveto_24_8(cx + c1x, cy + c1y,
-                               cx + c2x, cy + c2y,
-                               cx + seg_x, cy + seg_y, output);
-        if (err) {
-            return err;
-        }
-
-        ax = seg_x;
-        ay = seg_y;
-        if (ax == bx && ay == by) {
-            break;
-        }
-    }
-
-    return nullptr;
+    return pdf_curveto(Draw::Point(xLeft, centrePoint.y - k),
+                       Draw::Point(centrePoint.x - k, yBottom),
+                       Draw::Point(centrePoint.x, yBottom),
+                       output);
 }
 
-static MyError plot_output_ellipse_path(int32_t x2,
-                                                int32_t y2,
-                                                int32_t x1,
-                                                int32_t y1,
-                                                int32_t cx,
-                                                int32_t cy,
-                                        Output& output)
+static void plot_noend(Point<OS::Unit>& p0,
+                       const Point<OS::Unit>& p1)
 {
-    (void)y1;
-    int32_t r2 = plot_scale_coord(x2);
-    int32_t r3 = plot_scale_coord(y2);
-    int32_t r4 = plot_scale_coord(x1);
-    int32_t r6 = plot_scale_coord(cx);
-    int32_t r7 = plot_scale_coord(cy);
+    if (p0.x < p1.x)
+        p0.x += OS::Unit(2);
+    else if (p0.x > p1.x)
+        p0.x -= OS::Unit(2);
 
-    int32_t p1x = r4;
-    int32_t p1y = r7;
-    int32_t p8x = r2;
-    int32_t p8y = r3;
-
-    r2 -= r6;
-    r3 -= r7;
-    r4 -= r6;
-
-    int32_t t0 = plot_timesK(r3);
-    int32_t c45y = t0 + r7;
-    int32_t c315y = r7 - t0;
-    int32_t py_min = r7 - r3;
-
-    int32_t left_x = r6 - r4;
-    t0 = plot_timesK(r2);
-    int32_t c225x = left_x - t0;
-    int32_t c135x = left_x + t0;
-    int32_t right_x = r6 + r4;
-    int32_t c45x = right_x + t0;
-    int32_t c315x = right_x - t0;
-
-    int32_t far_left = r6 - r2;
-    t0 = plot_timesK(r4);
-    int32_t c180a = far_left - t0;
-    int32_t c180b = far_left + t0;
-    int32_t far_right = r6 + r2;
-    int32_t c0a = far_right - t0;
-    int32_t c0b = far_right + t0;
-
-    MyError err = pdf_moveto_24_8(p1x, p1y, output);
-    if (err) {
-        return err;
-    }
-    err = pdf_curveto_24_8(c45x, c45y,
-                           c0b, p8y,
-                           p8x, p8y, output);
-    if (err) {
-        return err;
-    }
-    err = pdf_curveto_24_8(c0a, p8y,
-                           c135x, c45y,
-                           left_x, r7, output);
-    if (err) {
-        return err;
-    }
-    err = pdf_curveto_24_8(c225x, c315y,
-                           c180a, py_min,
-                           far_left, py_min, output);
-    if (err) {
-        return err;
-    }
-    return pdf_curveto_24_8(c180b, py_min,
-                            c315x, c315y,
-                            p1x, p1y, output);
-}
-static MyError plot_setup2points(int32_t x2, int32_t y2,
-                                         int32_t x1, int32_t y1,
-                                         CoreWS& ws)
-{
-    JobWS& job = *(JobWS *)ws.currentJob();
-    PDriverWS& psWS = *(PDriverWS *)&ws;
-    Output output(job);
-    MyError err = nullptr;
-#if PSCoordSpeedUps
-    err = ensure_OScoords(output, job);
-    if (err) {
-        return err;
-    }
-    err = colour_ensure(job);
-    if (err) {
-        return err;
-    }
-#endif
-    (void)x2;
-    (void)y2;
-    (void)x1;
-    (void)y1;
-    return nullptr;
+    if (p0.y < p1.y)
+        p0.y += OS::Unit(2);
+    else if (p0.y > p1.y)
+        p0.y -= OS::Unit(2);
 }
 
-static MyError plot_setup3points(int32_t x2, int32_t y2,
-                                         int32_t x1, int32_t y1,
-                                         int32_t x0, int32_t y0,
-                                         CoreWS& ws)
+static void plot_nostart(Point<OS::Unit>& p1,
+                         const Point<OS::Unit>& p0)
 {
-    JobWS& job = *(JobWS *)ws.currentJob();
-    PDriverWS& psWS = *(PDriverWS *)&ws;
-    Output output(job);
-    MyError err = nullptr;
-#if PSCoordSpeedUps
-    err = ensure_OScoords(output, job);
-    if (err) {
-        return err;
-    }
-    err = colour_ensure(job);
-    if (err) {
-        return err;
-    }
-#endif
-    (void)x2;
-    (void)y2;
-    (void)x1;
-    (void)y1;
-    (void)x0;
-    (void)y0;
-    return nullptr;
-}
+    if (p1.x < p0.x)
+        p1.x += OS::Unit(2);
+    else if (p1.x > p0.x)
+        p1.x -= OS::Unit(2);
 
-static MyError plot_setupcircle(int32_t x2, int32_t y2,
-                                        int32_t x1, int32_t y1,
-                                        CoreWS& ws)
-{
-    JobWS& job = *(JobWS *)ws.currentJob();
-    PDriverWS& psWS = *(PDriverWS *)&ws;
-    Output output(job);
-    MyError err = nullptr;
-#if PSCoordSpeedUps
-    err = ensure_OScoords(output, job);
-    if (err) {
-        return err;
-    }
-    err = colour_ensure(job);
-    if (err) {
-        return err;
-    }
-#endif
-    (void)x2;
-    (void)y2;
-    (void)x1;
-    (void)y1;
-    return nullptr;
-}
-
-static MyError plot_setuparc(int32_t x2, int32_t y2,
-                                     int32_t x1, int32_t y1,
-                                     int32_t x0, int32_t y0,
-                                     CoreWS& ws)
-{
-    JobWS& job = *(JobWS *)ws.currentJob();
-    PDriverWS& psWS = *(PDriverWS *)&ws;
-    Output output(job);
-    MyError err = nullptr;
-#if PSCoordSpeedUps
-    err = ensure_OScoords(output, job);
-    if (err) {
-        return err;
-    }
-    err = colour_ensure(job);
-    if (err) {
-        return err;
-    }
-#endif
-    return nullptr;
-}
-
-static MyError plot_setupellipse(int32_t x2, int32_t y2,
-                                         int32_t x1, int32_t y1,
-                                         int32_t x0, int32_t y0,
-                                         CoreWS& ws)
-{
-    JobWS& job = (JobWS *)ws.currentJob();
-    PDriverWS& psWS = *(PDriverWS *)&ws;
-    Output output(*ps_job_ws);
-    MyError err = nullptr;
-#if PSCoordSpeedUps
-    err = ensure_OScoords(output, *ps_job_ws);
-    if (err) {
-        return err;
-    }
-    err = colour_ensure(job);
-    if (err) {
-        return err;
-    }
-#endif
-    (void)x2;
-    (void)y2;
-    (void)x1;
-    (void)y1;
-    (void)x0;
-    (void)y0;
-    return nullptr;
-}
-
-static MyError plot_line_common(int32_t x2, int32_t y2,
-                                        int32_t x1, int32_t y1,
-                                        CoreWS& ws)
-{
-    MyError err = plot_setup2points(x2, y2, x1, y1, ws);
-    if (err) {
-        return err;
-    }
-
-    Output output(job);
-    err = pdf_moveto(x1, y1, output);
-    if (err) {
-        return err;
-    }
-    err = pdf_lineto(x2, y2, output);
-    if (err) {
-        return err;
-    }
-    return pdf_stroke(output);
-}
-
-MyError plot_linebothends(int32_t x2, int32_t y2,
-                                  int32_t x1, int32_t y1,
-                                  int32_t x0, int32_t y0,
-                                  CoreWS& ws)
-{
-    (void)x0;
-    (void)y0;
-    return plot_line_common(x2, y2, x1, y1, ws);
-}
-
-MyError plot_linestartonly(int32_t x2, int32_t y2,
-                                   int32_t x1, int32_t y1,
-                                   int32_t x0, int32_t y0,
-                                   CoreWS& ws)
-{
-    (void)x0;
-    (void)y0;
-    return plot_line_common(x2, y2, x1, y1, ws);
-}
-
-MyError plot_lineendonly(int32_t x2, int32_t y2,
-                                 int32_t x1, int32_t y1,
-                                 int32_t x0, int32_t y0,
-                                 CoreWS& ws)
-{
-    (void)x0;
-    (void)y0;
-    return plot_line_common(x2, y2, x1, y1, ws);
-}
-
-MyError plot_linenoends(int32_t x2, int32_t y2,
-                                int32_t x1, int32_t y1,
-                                int32_t x0, int32_t y0,
-                                CoreWS& ws)
-{
-    (void)x0;
-    (void)y0;
-    return plot_line_common(x2, y2, x1, y1, ws);
-}
-
-MyError plot_line(int32_t x2, int32_t y2,
-                          int32_t x1, int32_t y1,
-                          int32_t x0, int32_t y0,
-                          CoreWS& ws)
-{
-    (void)x0;
-    (void)y0;
-    return plot_line_common(x2, y2, x1, y1, ws);
+    if (p1.y < p0.y)
+        p1.y += OS::Unit(2);
+    else if (p1.y > p0.y)
+        p1.y -= OS::Unit(2);
 }
 
 #if defined(RealDottedLines) && RealDottedLines
-static void plot_noend(int32_t *x2, int32_t *y2, int32_t x1, int32_t y1) {
-    if (*x2 < x1) {
-        *x2 += 2;
-    } else if (*x2 > x1) {
-        *x2 -= 2;
-    }
-    if (*y2 < y1) {
-        *y2 += 2;
-    } else if (*y2 > y1) {
-        *y2 -= 2;
-    }
-}
-
-static void plot_nostart(int32_t *x1, int32_t *y1, int32_t x2, int32_t y2) {
-    if (*x1 < x2) {
-        *x1 += 2;
-    } else if (*x1 > x2) {
-        *x1 -= 2;
-    }
-    if (*y1 < y2) {
-        *y1 += 2;
-    } else if (*y1 > y2) {
-        *y1 -= 2;
-    }
-}
-
-static MyError plot_generate_dot_dash(int32_t *dash_values,
-                                              uint32_t *dash_count_out) {
+static MyError plotGenerateDotDash(Draw::Unit* dashValues,
+                                   uint32_t& dashCount)
+{
     uint32_t r0 = 163;
     uint32_t r1 = 242;
     uint32_t r2 = 65;
     MyError err = XOS_Byte(&r0, &r1, &r2);
-    if (err) {
+    if (err != nullptr)
         return err;
-    }
 
-    uint32_t length = r2 & 0x3Fu;
-    if (length == 0u) {
-        length = 64u;
-    }
+    uint32_t length = r2 & 0x3f;
+    if (length == 0)
+        length = 64;
 
-    uint32_t pattern_words[3];
-    uint8_t *pattern_bytes = (uint8_t *)pattern_words;
-    pattern_bytes[0] = 6;
-    r0 = 10;
-    err = XOS_Word(r0, pattern_bytes);
-    if (err) {
+    union {
+        uint32_t w[3];
+        uint8_t  b[12];
+    } buffer;
+    buffer.b[3] = 6;
+    if ((err = XOS_Word(10, &buffer.b[3])) != nullptr)
         return err;
-    }
 
-    uint32_t w0 = pattern_words[0];
-    uint32_t w1 = pattern_words[1];
-    uint32_t w2 = pattern_words[2];
+    uint64_t bits = ((uint64_t)buffer.w[2] << 32) | buffer.w[1];
+    const Draw::Unit elementLength = Draw::Unit::fromInt(2);
 
-    uint32_t low = (w0 >> 8) | (w1 << 24);
-    uint32_t high = (w1 >> 8) | (w2 << 24);
-    uint64_t bits = ((uint64_t)high << 32) | low;
-
-    uint32_t count = 0;
-    int32_t accum = 0;
-    int state = 1; /* dot */
+    dashCount = 0;
+    Draw::Unit accum = Draw::Unit::zero();
+    int state = 1; // dot
 
     for (uint32_t i = 0; i < length; ++i) {
-        int bit = (bits >> 63) & 1;
+        const int bit = (bits >> 63) & 1;
         bits <<= 1;
         if (bit == state) {
-            accum += 0x200;
+            accum += elementLength;
         } else {
-            dash_values[count++] = accum;
-            accum = 0x200;
+            dashValues[dashCount++] = accum;
+            accum = elementLength;
             state ^= 1;
         }
     }
 
-    dash_values[count++] = accum;
-    if ((count & 1u) != 0u) {
-        dash_values[count++] = 0;
-    }
-    *dash_count_out = count;
+    dashValues[dashCount++] = accum;
+    if ((dashCount & 1) != 0)
+        dashValues[dashCount++] = Draw::Unit::zero();
+
     return nullptr;
 }
 
-static MyError plot_emit_dash_pattern(const int32_t *dash_values,
-                                              uint32_t dash_count,
-                                      Output& output)
+static MyError plotOutputDashPattern(const Draw::Unit* dashValues,
+                                     uint32_t dashCount,
+                                     Output& output)
 {
     MyError err = output.write("[ ");
-    if (err) {
+    if (err != nullptr)
         return err;
-    }
 
-    for (uint32_t i = 0; i < dash_count; ++i) {
-        err = output.writeReal(dash_values[i], 256);
-        if (err) {
+    for (uint32_t i = 0; i < dashCount; ++i) {
+        if ((err = output.writeCoordSpace(dashValues[i])) != nullptr)
             return err;
-        }
-        err = output.write(' ');
-        if (err) {
-            return err;
-        }
     }
 
     return output.write("] 0 d\n");
 }
+#endif
 
-MyError plot_dottedbothends(int32_t x2, int32_t y2,
-                                    int32_t x1, int32_t y1,
-                                    int32_t x0, int32_t y0,
-                                    CoreWS& ws)
+enum Quadrant { Q0, Q1, Q2, Q3 };
+
+static Quadrant quadrant(const Draw::Point& point)
 {
-    (void)x0;
-    (void)y0;
-    MyError err = plot_setup2points(x2, y2, x1, y1, ws);
-    if (err) {
-        return err;
+    if (point.x < Draw::Unit::zero())
+        return (point.y > Draw::Unit::zero()) ? Q1 : Q2;
+    if (point.y < Draw::Unit::zero())
+        return Q3;
+    if (point.x == Draw::Unit::zero())
+        return Q1;
+
+    return Q0;
+}
+
+static Draw::Point boundaryForQuadrant(Quadrant quadrant,
+                                       const Draw::Unit& radius)
+{
+    const Draw::Unit zero = Draw::Unit::zero();
+
+    switch (quadrant) {
+    case Q0:
+        return Draw::Point(zero, radius);
+    case Q1:
+        return Draw::Point(-radius, zero);
+    case Q2:
+        return Draw::Point(zero, -radius);
+    case Q3:
+        return Draw::Point(radius, zero);
     }
 
+    return Draw::Point();
+}
+
+static bool needsBoundaryBefore(const Draw::Point& a,
+                                const Draw::Point& b)
+{
+    const Draw::Unit zero = Draw::Unit::zero();
+
+    if (b.x >= zero) {
+        if (b.x == zero && a.x == zero)
+            return false;
+        if (a.y > b.y)
+            return true;
+    } else {
+        if (a.y < b.y)
+            return true;
+        if (a.y == zero)
+            return false;
+    }
+
+    if (b.y >= zero)
+        return a.x < b.x;
+
+    return a.x > b.x;
+}
+
+static void quarterControls(const Draw::Point& a,
+                            const Draw::Unit& radius,
+                            const Draw::Unit& k,
+                            Draw::Point& control1,
+                            Draw::Point& control2)
+{
+    const Draw::Unit zero = Draw::Unit::zero();
+
+    if (a.x != zero) {
+        if (a.x > zero) {
+            control1 = Draw::Point(radius, k);
+            control2 = Draw::Point(k, radius);
+        } else {
+            control1 = Draw::Point(-radius, -k);
+            control2 = Draw::Point(-k, -radius);
+        }
+        return;
+    }
+
+    if (a.y > zero) {
+        control1 = Draw::Point(-k, radius);
+        control2 = Draw::Point(-radius, k);
+    } else {
+        control1 = Draw::Point(k, -radius);
+        control2 = Draw::Point(radius, -k);
+    }
+}
+
+static MyError plotOutputArcPath(const Point<OS::Unit>& end,
+                                 const Point<OS::Unit>& start,
+                                 const Point<OS::Unit>& centre,
+                                 Output& output)
+{
+    const Draw::Unit zero = Draw::Unit::zero();
+
+    const Offset<OS::Unit> centreOffset(centre.toOffset());
+    const Point<OS::Unit> endRel = end - centreOffset;
+    const Point<OS::Unit> startRel = start - centreOffset;
+
+    const OS::BigUnit angleSq(endRel.x.mul64(endRel.x) +
+                              endRel.y.mul64(endRel.y));
+    const OS::BigUnit radiusSq(startRel.x.mul64(startRel.x) +
+                               startRel.y.mul64(startRel.y));
+
+    const Draw::Unit angleLen = scaleAndSqrt(angleSq);
+    const Draw::Unit radius = scaleAndSqrt(radiusSq);
+    if (radius == zero)
+        return pdf_moveto(start, output);
+
+    const Draw::Unit kQuarter = plotTimesK(radius);
+
+    const Draw::Point centrePoint(Draw::fromOSUnit(centre));
+    Draw::Point pointA(Draw::fromOSUnit(startRel));
+    Draw::Point pointB(Draw::fromOSUnit(endRel));
+
+    if (angleLen == zero) {
+        pointB = pointA;
+    } else {
+        pointB = Draw::Point(plotDivide(pointB.x.mul64(radius), angleLen),
+                             plotDivide(pointB.y.mul64(radius), angleLen));
+
+        if (pointB.y == zero)
+            pointB.x = radius;
+        if (pointB.x == zero)
+            pointB.y = radius;
+    }
+
+    MyError err = pdf_moveto(addDrawPoints(centrePoint, pointA), output);
+    if (err != nullptr)
+        return err;
+
+    for (;;) {
+        Draw::Point segment(pointB);
+
+        const Quadrant quadA = quadrant(pointA);
+        const Quadrant quadB = quadrant(pointB);
+
+        if (quadA != quadB || needsBoundaryBefore(pointA, segment))
+            segment = boundaryForQuadrant(quadA, radius);
+
+        if (pointA.x == zero || pointA.y == zero) {
+            Draw::Point control1;
+            Draw::Point control2;
+            quarterControls(pointA, radius, kQuarter, control1, control2);
+
+            err = pdf_curveto(addDrawPoints(centrePoint, control1),
+                              addDrawPoints(centrePoint, control2),
+                              addDrawPoints(centrePoint, segment),
+                              output);
+        } else {
+            const Point<OS::Unit> a(pointA.x.toIntTruncated(),
+                                    pointA.y.toIntTruncated());
+            const Point<OS::Unit> b(segment.x.toIntTruncated(),
+                                    segment.y.toIntTruncated());
+
+            const OS::BigUnit r9(radiusSq +
+                                 a.x.mul64(b.x) +
+                                 a.y.mul64(b.y));
+            const OS::BigUnit doubled(r9.mul(radiusSq) * 2);
+            const OS::BigUnit numerator((doubled.sqrt() - r9) * 4);
+            OS::BigUnit divisor((a.x.mul64(b.y) - a.y.mul64(b.x)) * 3);
+
+            if (divisor == OS::Unit(0))
+                break;
+            if (divisor < OS::Unit(0))
+                divisor = -divisor;
+
+            Base::Fixed<16> k = divideAndScale(numerator, divisor);
+            if (k.raw() < 0)
+                k = -k;
+
+            const Draw::Point control1(pointA.x - pointA.y.mul(k),
+                                       pointA.y + pointA.x.mul(k));
+            const Draw::Point control2(segment.x + segment.y.mul(k),
+                                       segment.y - segment.x.mul(k));
+
+            err = pdf_curveto(addDrawPoints(centrePoint, control1),
+                              addDrawPoints(centrePoint, control2),
+                              addDrawPoints(centrePoint, segment),
+                              output);
+        }
+
+        if (err != nullptr)
+            return err;
+
+        pointA = segment;
+        if (pointA == pointB)
+            break;
+    }
+
+    return nullptr;
+}
+
+static MyError plotOutputEllipsePath(const Point<OS::Unit>& p0,
+                                     const Point<OS::Unit>& p1,
+                                     const Point<OS::Unit>& centre,
+                                     Output& output)
+{
+    const Draw::Point s0(Draw::fromOSUnit(p0));
+    const Draw::Point s1(Draw::fromOSUnit(p1));
+    const Draw::Point centrePoint(Draw::fromOSUnit(centre));
+
+    const Draw::Unit z = s0.x - centrePoint.x;
+    const Draw::Unit y = s0.y - centrePoint.y;
+    const Draw::Unit x = s1.x - centrePoint.x;
+    const Draw::Unit ky = plotTimesK(y);
+    const Draw::Unit kx = plotTimesK(x);
+    const Draw::Unit kz = plotTimesK(z);
+
+    MyError err = pdf_moveto(Draw::Point(centrePoint.x + x, centrePoint.y), output);
+    if (err != nullptr)
+        return err;
+    if ((err = pdf_curveto(Draw::Point(centrePoint.x + x + kz, centrePoint.y + ky),
+                           Draw::Point(centrePoint.x + z + kx, centrePoint.y + y),
+                           Draw::Point(centrePoint.x + z, centrePoint.y + y),
+                           output)) != nullptr)
+        return err;
+    if ((err = pdf_curveto(Draw::Point(centrePoint.x + z - kx, centrePoint.y + y),
+                           Draw::Point(centrePoint.x - x + kz, centrePoint.y + ky),
+                           Draw::Point(centrePoint.x - x, centrePoint.y),
+                           output)) != nullptr)
+        return err;
+    if ((err = pdf_curveto(Draw::Point(centrePoint.x - x - kz, centrePoint.y - ky),
+                           Draw::Point(centrePoint.x - z - kx, centrePoint.y - y),
+                           Draw::Point(centrePoint.x - z, centrePoint.y - y),
+                           output)) != nullptr)
+        return err;
+
+    return pdf_curveto(Draw::Point(centrePoint.x - z + kx, centrePoint.y - y),
+                       Draw::Point(centrePoint.x + x - kz, centrePoint.y - ky),
+                       Draw::Point(centrePoint.x + x, centrePoint.y),
+                       output);
+}
+
+static MyError plotLineCommon(const Point<OS::Unit>& p0,
+                              const Point<OS::Unit>& p1,
+                              CoreJobWS& coreJob)
+{
+    JobWS& job = toJobWS(coreJob);
     Output output(job);
 
-    int32_t dash_values[66];
-    uint32_t dash_count = 0;
-    err = plot_generate_dot_dash(dash_values, &dash_count);
-    if (err) {
+    MyError err = plotPrepareOutput(output, job);
+    if (err != nullptr)
         return err;
-    }
+    if ((err = pdf_moveto(p1, output)) != nullptr)
+        return err;
+    if ((err = pdf_lineto(p0, output)) != nullptr)
+        return err;
 
-    err = output.write("q\n");
-    if (err) {
-        return err;
-    }
+    return pdf_stroke(output);
+}
 
-    err = plot_emit_dash_pattern(dash_values, dash_count, output);
-    if (err) {
-        return err;
-    }
+MyError plot_linebothends(const Point<OS::Unit>& p0,
+                          const Point<OS::Unit>& p1,
+                          const Point<OS::Unit>& p2,
+                          CoreJobWS& coreJob)
+{
+    (void)p2;
+    return plotLineCommon(p0, p1, coreJob);
+}
 
-    err = pdf_moveto(x1, y1, output);
-    if (err) {
+MyError plot_linestartonly(const Point<OS::Unit>& p0,
+                           const Point<OS::Unit>& p1,
+                           const Point<OS::Unit>& p2,
+                           CoreJobWS& coreJob)
+{
+    (void)p2;
+    Point<OS::Unit> q0(p0);
+    plot_noend(q0, p1);
+    return plotLineCommon(q0, p1, coreJob);
+}
+
+MyError plot_lineendonly(const Point<OS::Unit>& p0,
+                         const Point<OS::Unit>& p1,
+                         const Point<OS::Unit>& p2,
+                         CoreJobWS& coreJob)
+{
+    (void)p2;
+    Point<OS::Unit> q1(p1);
+    plot_nostart(q1, p0);
+    return plotLineCommon(p0, q1, coreJob);
+}
+
+MyError plot_linenoends(const Point<OS::Unit>& p0,
+                        const Point<OS::Unit>& p1,
+                        const Point<OS::Unit>& p2,
+                        CoreJobWS& coreJob)
+{
+    (void)p2;
+    Point<OS::Unit> q0(p0);
+    Point<OS::Unit> q1(p1);
+    plot_nostart(q1, q0);
+    plot_noend(q0, q1);
+    return plotLineCommon(q0, q1, coreJob);
+}
+
+MyError plot_line(const Point<OS::Unit>& p0,
+                  const Point<OS::Unit>& p1,
+                  const Point<OS::Unit>& p2,
+                  CoreJobWS& coreJob)
+{
+    return plot_linebothends(p0, p1, p2, coreJob);
+}
+
+#if defined(RealDottedLines) && RealDottedLines
+MyError plot_dottedbothends(const Point<OS::Unit>& p0,
+                            const Point<OS::Unit>& p1,
+                            const Point<OS::Unit>& p2,
+                            CoreJobWS& coreJob)
+{
+    (void)p2;
+    JobWS& job = toJobWS(coreJob);
+    Output output(job);
+
+    MyError err = plotPrepareOutput(output, job);
+    if (err != nullptr)
         return err;
-    }
-    err = pdf_lineto(x2, y2, output);
-    if (err) {
+
+    Draw::Unit dashValues[66];
+    uint32_t dashCount = 0;
+    if ((err = plotGenerateDotDash(dashValues, dashCount)) != nullptr)
         return err;
-    }
-    err = pdf_stroke(output);
-    if (err) {
+
+    if ((err = output.write("q\n")) != nullptr)
         return err;
-    }
+    if ((err = plotOutputDashPattern(dashValues, dashCount, output)) != nullptr)
+        return err;
+    if ((err = pdf_moveto(p1, output)) != nullptr)
+        return err;
+    if ((err = pdf_lineto(p0, output)) != nullptr)
+        return err;
+    if ((err = pdf_stroke(output)) != nullptr)
+        return err;
 
     return output.write("Q\n");
 }
 
-MyError plot_dottedstartonly(int32_t x2, int32_t y2,
-                                     int32_t x1, int32_t y1,
-                                     int32_t x0, int32_t y0,
-                                     CoreWS& ws)
+MyError plot_dottedstartonly(const Point<OS::Unit>& p0,
+                             const Point<OS::Unit>& p1,
+                             const Point<OS::Unit>& p2,
+                             CoreJobWS& coreJob)
 {
-    (void)x0;
-    (void)y0;
-    plot_noend(&x2, &y2, x1, y1);
-    return plot_dottedbothends(x2, y2, x1, y1, x0, y0,
-                               ws);
+    Point<OS::Unit> q0(p0);
+    plot_noend(q0, p1);
+    return plot_dottedbothends(q0, p1, p2, coreJob);
 }
 
-MyError plot_dottedendonly(int32_t x2, int32_t y2,
-                                   int32_t x1, int32_t y1,
-                                   int32_t x0, int32_t y0,
-                                   CoreWS& ws)
-{
-    (void)x0;
-    (void)y0;
-    plot_nostart(&x1, &y1, x2, y2);
-    return plot_dottedbothends(x2, y2, x1, y1, x0, y0,
-                               ws);
-}
-
-MyError plot_dottednoends(int32_t x2, int32_t y2,
-                                  int32_t x1, int32_t y1,
-                                  int32_t x0, int32_t y0,
-                                  CoreWS& ws)
-{
-    (void)x0;
-    (void)y0;
-    plot_nostart(&x1, &y1, x2, y2);
-    plot_noend(&x2, &y2, x1, y1);
-    return plot_dottedbothends(x2, y2, x1, y1, x0, y0,
-                               ws);
-}
-
-MyError plot_dotted(int32_t x2, int32_t y2,
-                            int32_t x1, int32_t y1,
-                            int32_t x0, int32_t y0,
-                            CoreWS& ws)
-{
-    return plot_dottedbothends(x2, y2, x1, y1, x0, y0,
-                               ws);
-}
-#endif
-
-MyError plot_point(const Point<OS::Unit>& p0,
-                   const Point<OS::Unit>& p1,
-                   const Point<OS::Unit>& p2,
-                   CoreJobWS& coreJob)
-{
-    MyError err;
-    PDriverWS& psWS = PDriverWS::instance();
-
-    Output output(job);
-
-#if PSCoordSpeedUps
-    if ((err = ensure_OScoords(output, job)) != nullptr)
-        return err;
-    if ((err = colour_ensure(job)) != nullptr)
-        return err;
-#endif
-
-    if ((err = pdf_moveto(p0, output)) != nullptr)
-        return err;
-
-    if ((err = pdf_lineto(p0.x + 1, p0, output)) != nullptr)
-        return err;
-
-    return pdf_stroke(output);
-}
-
-MyError plot_triangle(const Point<OS::Unit>& p0,
-                      const Point<OS::Unit>& p1,
-                      const Point<OS::Unit>& p2,
-                      CoreJobWS& coreJob)
-{
-    MyError err;
-    JobWS& job((JobWS&)coreJob);
-    
-    err = plot_setup3points(p0, p1, p2, job);
-    if (err) {
-        return err;
-    }
-
-    Output output(job);
-
-    if ((err = pdf_moveto(p2, output)) != nullptr)
-        return err;
-    if ((err = pdf_lineto(p1, output)) != nullptr)
-        return err;
-    if ((err = pdf_lineto(p0, output)) != nullptr)
-        return err;
-    if ((err = pdf_closepath(output)) != nullptr)
-        return err;
-
-    return pdf_stroke(output);
-}
-
-MyError plot_rectangle(const Point<OS::Unit>& p0,
-                       const Point<OS::Unit>& p1,
-                       const Point<OS::Unit>& p2,
-                       CoreJobWS& coreJob)
-{
-    MyError err;
-    JobWS& job((JobWS&)coreJob);
-
-    if ((err = plot_setup2points(p0, p1, job)) != nullptr)
-        return err;
-
-    Output output(job);
-
-    Rect<OS::Unit> rect;
-
-    if (p0.x < p1.x) {
-        rect.x0 = p0.x;
-        rect.x1 = p1.x
-    } else {
-        rect.x0 = p1.x;
-        rect.x1 = p0.x;
-    }
-
-    if (p0.y < p1.y) {
-        rect.y0 = p0.y;
-        rect.y1 = p1.y;
-    } else {
-        rect.y0 = p1.y;
-        rect.y1 = p0.y;
-    }
-
-    if ((err = pdf_rect(rect, output)) != nullptr)
-        return err;
-
-    return pdf_stroke(output);
-}
-
-MyError plot_parallelogram(const Point<OS::Unit>& p0,
+MyError plot_dottedendonly(const Point<OS::Unit>& p0,
                            const Point<OS::Unit>& p1,
                            const Point<OS::Unit>& p2,
                            CoreJobWS& coreJob)
 {
-    MyError err;
-    JobWS& job((JobWS&)coreJob);
-    
-    if ((err = plot_setup3points(p0, p1, p2, job)) != nullptr)
-        return err;
-
-    Output output(job);
-
-    Point<OS::Unit> p(p1 + (p0 - p2));
-
-    if ((err = pdf_moveto(p2, output)) != nullptr)
-        return err;
-    if ((err = pdf_lineto(p1, output)) != nullptr)
-        return err;
-    if ((err = pdf_lineto(p, output)) != nullptr)
-        return err;
-    if ((err = pdf_lineto(p0, output)) != nullptr)
-        return err;
-    if ((err = pdf_closepath(output)) != nullptr)
-        return err;
-
-    return pdf_stroke(output);
+    Point<OS::Unit> q1(p1);
+    plot_nostart(q1, p0);
+    return plot_dottedbothends(p0, q1, p2, coreJob);
 }
+
+MyError plot_dottednoends(const Point<OS::Unit>& p0,
+                          const Point<OS::Unit>& p1,
+                          const Point<OS::Unit>& p2,
+                          CoreJobWS& coreJob)
+{
+    Point<OS::Unit> q0(p0);
+    Point<OS::Unit> q1(p1);
+    plot_nostart(q1, q0);
+    plot_noend(q0, q1);
+    return plot_dottedbothends(q0, q1, p2, coreJob);
+}
+
+MyError plot_dotted(const Point<OS::Unit>& p0,
+                    const Point<OS::Unit>& p1,
+                    const Point<OS::Unit>& p2,
+                    CoreJobWS& coreJob)
+{
+    return plot_dottedbothends(p0, p1, p2, coreJob);
+}
+#endif
 
 MyError plot_strokecircle(const Point<OS::Unit>& p0,
-                           const Point<OS::Unit>& p1,
-                           const Point<OS::Unit>& p2,
-                           CoreJobWS& coreJob)
+                          const Point<OS::Unit>& p1,
+                          const Point<OS::Unit>& p2,
+                          CoreJobWS& coreJob)
 {
-    MyError err;
-    JobWS& job((JobWS&)coreJob);
-
-    if ((err = plot_setupcircle(p0, p1, job)) != nullptr)
-        return err;
-
+    (void)p2;
+    JobWS& job = toJobWS(coreJob);
     Output output(job);
 
-    if ((err = plot_output_circle_path(p0, p1, output)) != nullptr)
+    MyError err = plotPrepareOutput(output, job);
+    if (err != nullptr)
+        return err;
+    if ((err = plotOutputCirclePath(p0, p1, output)) != nullptr)
         return err;
     if ((err = pdf_closepath(output)) != nullptr)
         return err;
+
     return pdf_stroke(output);
 }
 
 MyError plot_fillcircle(const Point<OS::Unit>& p0,
-                           const Point<OS::Unit>& p1,
-                           const Point<OS::Unit>& p2,
-                           CoreJobWS& coreJob)
+                        const Point<OS::Unit>& p1,
+                        const Point<OS::Unit>& p2,
+                        CoreJobWS& coreJob)
 {
-    MyError err;
-    JobWS& job((JobWS&)coreJob);
-
-    if ((err = plot_setupcircle(p0, p1, job)) != nullptr)
-        return err;
-
+    (void)p2;
+    JobWS& job = toJobWS(coreJob);
     Output output(job);
 
-    if ((err = plot_output_circle_path(p0, p1, output)) != nullptr)
+    MyError err = plotPrepareOutput(output, job);
+    if (err != nullptr)
+        return err;
+    if ((err = plotOutputCirclePath(p0, p1, output)) != nullptr)
         return err;
     if ((err = pdf_closepath(output)) != nullptr)
         return err;
 
-    return pdf_fill(output);
+    return pdf_fillAndStroke(output);
 }
 
 MyError plot_strokearc(const Point<OS::Unit>& p0,
-                           const Point<OS::Unit>& p1,
-                           const Point<OS::Unit>& p2,
-                           CoreJobWS& coreJob)
+                       const Point<OS::Unit>& p1,
+                       const Point<OS::Unit>& p2,
+                       CoreJobWS& coreJob)
 {
-    MyError err;
-    JobWS& job((JobWS&)coreJob);
-    
-    if ((err = plot_setuparc(p0, p1, p2, job)) != nullptr)
-        return err;
-
+    JobWS& job = toJobWS(coreJob);
     Output output(job);
 
-    if ((err = plot_output_arc_path(p0, p1, p2, output)) != nullptr)
+    MyError err = plotPrepareOutput(output, job);
+    if (err != nullptr)
+        return err;
+    if ((err = plotOutputArcPath(p0, p1, p2, output)) != nullptr)
         return err;
 
     return pdf_stroke(output);
 }
 
 MyError plot_fillchord(const Point<OS::Unit>& p0,
-                           const Point<OS::Unit>& p1,
-                           const Point<OS::Unit>& p2,
-                           CoreJobWS& coreJob)
+                       const Point<OS::Unit>& p1,
+                       const Point<OS::Unit>& p2,
+                       CoreJobWS& coreJob)
 {
-    MyError err;
-    JobWS& job((JobWS&)coreJob);
-
-    if ((err = plot_setuparc(p0, p1, p2, job)) != nullptr)
-        return err;
-
+    JobWS& job = toJobWS(coreJob);
     Output output(job);
 
-    if ((err = plot_output_arc_path(p0, p1, p2, output)) != nullptr)
+    MyError err = plotPrepareOutput(output, job);
+    if (err != nullptr)
+        return err;
+    if ((err = plotOutputArcPath(p0, p1, p2, output)) != nullptr)
         return err;
     if ((err = pdf_closepath(output)) != nullptr)
         return err;
 
-    return pdf_fill(output);
+    return pdf_fillAndStroke(output);
 }
 
 MyError plot_fillsector(const Point<OS::Unit>& p0,
-                           const Point<OS::Unit>& p1,
-                           const Point<OS::Unit>& p2,
-                           CoreJobWS& coreJob)
+                        const Point<OS::Unit>& p1,
+                        const Point<OS::Unit>& p2,
+                        CoreJobWS& coreJob)
 {
-    MyError err;
-    JobWS& job((JobWS&)coreJob);
-
-    if ((err = plot_setuparc(p0, p1, p2, job)) != nullptr)
-        return err;
-
+    JobWS& job = toJobWS(coreJob);
     Output output(job);
 
-    if ((err = plot_output_arc_path(p0, p1, p2, output)) != nullptr)
+    MyError err = plotPrepareOutput(output, job);
+    if (err != nullptr)
+        return err;
+    if ((err = plotOutputArcPath(p0, p1, p2, output)) != nullptr)
         return err;
     if ((err = pdf_lineto(p2, output)) != nullptr)
         return err;
     if ((err = pdf_closepath(output)) != nullptr)
         return err;
 
-    return pdf_fill(output);
+    return pdf_fillAndStroke(output);
 }
 
 MyError plot_strokeellipse(const Point<OS::Unit>& p0,
@@ -1147,60 +770,144 @@ MyError plot_strokeellipse(const Point<OS::Unit>& p0,
                            const Point<OS::Unit>& p2,
                            CoreJobWS& coreJob)
 {
-    MyError err;
-    JobWS& job((JobWS&)coreJob);
-
-    err = plot_setupellipse(p0, p1, p2, job);
-    if (err) {
-        return err;
-    }
-
+    JobWS& job = toJobWS(coreJob);
     Output output(job);
 
-    err = plot_output_ellipse_path(x2, y2, x1, y1, x0, y0, output);
-    if (err) {
+    MyError err = plotPrepareOutput(output, job);
+    if (err != nullptr)
         return err;
-    }
-    err = pdf_closepath(output);
-    if (err) {
+    if ((err = plotOutputEllipsePath(p0, p1, p2, output)) != nullptr)
         return err;
-    }
+    if ((err = pdf_closepath(output)) != nullptr)
+        return err;
+
     return pdf_stroke(output);
 }
 
 MyError plot_fillellipse(const Point<OS::Unit>& p0,
+                         const Point<OS::Unit>& p1,
+                         const Point<OS::Unit>& p2,
+                         CoreJobWS& coreJob)
+{
+    JobWS& job = toJobWS(coreJob);
+    Output output(job);
+
+    MyError err = plotPrepareOutput(output, job);
+    if (err != nullptr)
+        return err;
+    if ((err = plotOutputEllipsePath(p0, p1, p2, output)) != nullptr)
+        return err;
+    if ((err = pdf_closepath(output)) != nullptr)
+        return err;
+
+    return pdf_fillAndStroke(output);
+}
+
+MyError plot_parallelogram(const Point<OS::Unit>& p0,
                            const Point<OS::Unit>& p1,
                            const Point<OS::Unit>& p2,
                            CoreJobWS& coreJob)
 {
-    MyError err = plot_setupellipse(x2, y2, x1, y1, x0, y0,
-                                            ws);
-    if (err) {
-        return err;
-    }
-
+    JobWS& job = toJobWS(coreJob);
     Output output(job);
-    err = plot_output_ellipse_path(x2, y2, x1, y1, x0, y0, output);
-    if (err) {
+    const Point<OS::Unit> p3(p2.x + p0.x - p1.x,
+                             p2.y + p0.y - p1.y);
+
+    MyError err = plotPrepareOutput(output, job);
+    if (err != nullptr)
         return err;
-    }
-    err = pdf_closepath(output);
-    if (err) {
+    if ((err = pdf_moveto(p2, output)) != nullptr)
         return err;
-    }
-    return pdf_fill(output);
+    if ((err = pdf_lineto(p1, output)) != nullptr)
+        return err;
+    if ((err = pdf_lineto(p0, output)) != nullptr)
+        return err;
+    if ((err = pdf_lineto(p3, output)) != nullptr)
+        return err;
+    if ((err = pdf_closepath(output)) != nullptr)
+        return err;
+
+    return pdf_fillAndStroke(output);
+}
+
+MyError plot_rectangle(const Point<OS::Unit>& p0,
+                       const Point<OS::Unit>& p1,
+                       const Point<OS::Unit>& p2,
+                       CoreJobWS& coreJob)
+{
+    (void)p2;
+    JobWS& job = toJobWS(coreJob);
+    Output output(job);
+
+    MyError err = plotPrepareOutput(output, job);
+    if (err != nullptr)
+        return err;
+    if ((err = pdf_moveto(p1, output)) != nullptr)
+        return err;
+    if ((err = pdf_lineto(Point<OS::Unit>(p0.x, p1.y), output)) != nullptr)
+        return err;
+    if ((err = pdf_lineto(p0, output)) != nullptr)
+        return err;
+    if ((err = pdf_lineto(Point<OS::Unit>(p1.x, p0.y), output)) != nullptr)
+        return err;
+    if ((err = pdf_closepath(output)) != nullptr)
+        return err;
+
+    return pdf_fillAndStroke(output);
+}
+
+MyError plot_triangle(const Point<OS::Unit>& p0,
+                      const Point<OS::Unit>& p1,
+                      const Point<OS::Unit>& p2,
+                      CoreJobWS& coreJob)
+{
+    JobWS& job = toJobWS(coreJob);
+    Output output(job);
+
+    MyError err = plotPrepareOutput(output, job);
+    if (err != nullptr)
+        return err;
+    if ((err = pdf_moveto(p2, output)) != nullptr)
+        return err;
+    if ((err = pdf_lineto(p1, output)) != nullptr)
+        return err;
+    if ((err = pdf_lineto(p0, output)) != nullptr)
+        return err;
+    if ((err = pdf_closepath(output)) != nullptr)
+        return err;
+
+    return pdf_fillAndStroke(output);
+}
+
+MyError plot_point(const Point<OS::Unit>& p0,
+                   const Point<OS::Unit>& p1,
+                   const Point<OS::Unit>& p2,
+                   CoreJobWS& coreJob)
+{
+    (void)p1;
+    Point<OS::Unit> bottomLeft(p0);
+    bottomLeft -= Offset<OS::Unit>(OS::Unit(1), OS::Unit(1));
+    Rect<OS::Unit> pixel(bottomLeft,
+                         Size<OS::Unit>(OS::Unit(2), OS::Unit(2)));
+    return plot_rectangle(Point<OS::Unit>(pixel.x1, pixel.y1),
+                          Point<OS::Unit>(pixel.x0, pixel.y0),
+                          p2,
+                          coreJob);
 }
 
 MyError plot_fillclipbox(CoreJobWS& coreJob)
 {
     const Rect<OS::Unit>& graphicsWindow = coreJob.graphicswindow;
-    if (graphicsWindow.isEmpty()) {
+    if (graphicsWindow.isEmpty())
         return nullptr;
-    }
 
-    Output output(toJobWS(coreJob));
-    MyError err = pdf_rect(graphicsWindow, output);
-    if (err)
+    JobWS& job = toJobWS(coreJob);
+    Output output(job);
+
+    MyError err = plotPrepareOutput(output, job);
+    if (err != nullptr)
+        return err;
+    if ((err = pdf_rect(graphicsWindow, output)) != nullptr)
         return err;
 
     return pdf_fill(output);

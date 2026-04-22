@@ -1122,7 +1122,7 @@ font_stub_cleanup:
     if ((err = colour_setrealrgb(rgb, *core_job_ws)) != nullptr)
         return err;
 #if PSCoordSpeedUps
-    if ((err = colour_ensure(ws)) != nullptr)
+    if ((err = colour_ensure(jobWS)) != nullptr)
         return err;
 #endif
 
