@@ -62,17 +62,9 @@ MyError output_immgstring(const char* s, Output& output);
 /* Put the string pointed to by s through OS_GSTrans and send the results. */
 MyError output_gstring(const char* s, Output& output);
 
-/* Output an integer in decimal format, followed by a space. */
-MyError output_numberspace(int32_t value, Output& output);
-
-/* Output an OS::Unit (int) in decimal format, followed by a space. */
-MyError output_numberspace(OS::Unit value, Output& output);
-
-/* Output an OS::Millipoint (int) in decimal format, followed by a space. */
-MyError output_numberspace(OS::Millipoint value, Output& output);
-
 /* Output a coordinate pair (x, y) in decimal format. */
 MyError output_coordpair(int32_t x, int32_t y, Output& output);
+MyError output_coordpair(OS::Millipoint x, OS::Millipoint y, Output& output);
 
 /* Output a coordinate pair (x, y) in decimal format. */
 MyError output_coordpair(Point<OS::Unit> value, Output& output);

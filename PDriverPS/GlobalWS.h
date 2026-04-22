@@ -59,7 +59,7 @@ public:
 #endif
 
             uint32_t pendingrubout_rgb;
-            uint32_t pendingrubout_left;
+            OS::Millipoint pendingrubout_left;
             uint32_t enumeration_buf[3];
 
         } fontPlotting;

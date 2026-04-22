@@ -317,6 +317,15 @@ MyError output_coordpair(int32_t x, int32_t y, Output& output)
     return output.writeSpace(y);
 }
 
+MyError output_coordpair(OS::Millipoint x, OS::Millipoint y, Output& output)
+{
+    MyError err = output.writeSpace(x);
+    if (err)
+        return err;
+
+    return output.writeSpace(y);
+}
+
 MyError output_coordpair(Point<OS::Unit> value, Output& output)
 {
     MyError err = output.writeSpace(value.x);

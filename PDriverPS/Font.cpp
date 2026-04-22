@@ -54,55 +54,43 @@ static uint32_t font_getbgrgb(const JobWS& jobWS)
 
 /* Subroutine to print a chunk of rubout box. */
 static MyError font_dorubout(CoreWS& ws,
-                             JobWS& jobWS,
+                             JobWS& job,
                              Output& output,
                              uint32_t bbGGRR00,
-                             int32_t left,
-                             int32_t right)
+                             OS::Millipoint left,
+                             OS::Millipoint right)
 {
+    MyError err;
     const FontPaintState& fontPaint = ws.fontPaint();
-    (void)jobWS;
-    int32_t box_left = fontPaint.m_ruboutBox.x0.raw();
-    int32_t box_bottom = fontPaint.m_ruboutBox.y0.raw();
-    int32_t box_right = fontPaint.m_ruboutBox.x1.raw();
-    int32_t box_top = fontPaint.m_ruboutBox.y1.raw();
 
-    if (left < box_left) {
-        left = box_left;
-    }
-    if (right < box_left) {
-        right = box_left;
-    }
-    if (left > box_right) {
-        left = box_right;
-    }
-    if (right > box_right) {
-        right = box_right;
-    }
+    FontRect box(fontPaint.m_ruboutBox);
 
-    if (right <= left || box_top <= box_bottom) {
+    if (left < box.x0)
+        left = box.x0;
+
+    if (right < box.x0)
+        right = box.x0;
+
+    if (left > box.x1)
+        left = box.x1;
+
+    if (right > box.x1)
+        right = box.x1;
+
+    if (right <= left || box.y1 <= box.y0)
         return nullptr;
-    }
 
-    MyError err = colour_setrealrgb(bbGGRR00, *ws.currentJob());
-    if (err) {
+    if ((err = colour_setrealrgb(bbGGRR00, job)) != nullptr)
         return err;
-    }
 #if PSCoordSpeedUps
-    err = colour_ensure(ws);
-    if (err) {
+    if ((err = colour_ensure(ws)) != nullptr)
         return err;
-    }
 #endif
 
-    err = output_coordpair(left, box_bottom, output);
-    if (err) {
+    if ((err = output_coordpair(left, box.y0, output)) != nullptr)
         return err;
-    }
-    err = output_coordpair(right, box_top, output);
-    if (err) {
+    if ((err = output_coordpair(right, box.y1, output)) != nullptr)
         return err;
-    }
     return output.write("Bx fill\n");
 }
 
@@ -247,8 +235,8 @@ void font_fontslost(CoreJobWS& coreJob)
 
 /* The string initialisation routine. */
 MyError font_stringstart(uint32_t *max_chars_minus1,
-                                 uint32_t *passes,
-                                 CoreJobWS& coreJob)
+                         uint32_t *passes,
+                         CoreJobWS& coreJob)
 {
     CoreWS& ws = CoreWS::instance();
     JobWS& jobWS = (JobWS&)coreJob;
@@ -387,10 +375,9 @@ MyError font_passend(uint32_t pass,
     }
 #endif
 
-    uint32_t *pending = &psWS.globaltempws.fontPlotting.pendingrubout_rgb;
-    uint32_t rgb = pending[0];
-    int32_t left = (int32_t)pending[1];
-    int32_t right = fontPaint.m_ruboutBox.x1.raw();
+    uint32_t rgb = psWS.globaltempws.fontPlotting.pendingrubout_rgb;
+    OS::Millipoint left = psWS.globaltempws.fontPlotting.pendingrubout_left;
+    OS::Millipoint right = fontPaint.m_ruboutBox.x1;
 
     return font_dorubout(ws, jobWS, output, rgb, left, right);
 }
