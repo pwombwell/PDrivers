@@ -28,7 +28,7 @@ struct Point {
     }
 
     Point operator+(const Offset<T>& rhs) const {
-        return Point(x + rhs.x, y + rhs.y);
+        return Point<T>(x + rhs.x, y + rhs.y);
     }
 
     Offset<T> operator-(const Point<T>& rhs) const {

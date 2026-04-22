@@ -106,9 +106,9 @@ static MyError pdf_lineto_24_8(Draw::Unit x, Draw::Unit y, Output& output)
     return output.write("l\n");
 }
 
-static MyError pdf_curveto_24_8(const Point<OS::Unit>& c1,
-                                const Point<OS::Unit>& c2,
-                                const Point<OS::Unit>& e,
+static MyError pdf_curveto_24_8(const Point<Draw::Unit>& c1,
+                                const Point<Draw::Unit>& c2,
+                                const Point<Draw::Unit>& e,
                                 Output& output);
 {
     MyError err;
@@ -151,19 +151,20 @@ static uint32_t plot_isqrt_u64(uint64_t value) {
     return (uint32_t)res;
 }
 
-static int32_t plot_square_root_scaled(uint32_t value) {
-    uint64_t scaled = (uint64_t)value << 16;
-    return (int32_t)plot_isqrt_u64(scaled);
+static Draw::Unit plot_square_root_scaled(OS::BigUnit value) {
+    uint64_t scaled = (uint64_t)value.raw() << 16;
+    return Draw::Unit::fromRaw(plot_isqrt_u64(scaled));
 }
 
-static int32_t plot_timesK(int32_t value) {
-    int64_t tmp = (int64_t)value * 0x8D;
+static Draw::Unit plot_timesK(Draw::Unit value) {
+    // FIXME: Should use the compiler to multiply!
+    int64_t tmp = (int64_t)value.raw() * 0x8D;
     int64_t accum = tmp >> 8;
-    tmp = (int64_t)value * 0x62;
+    tmp = (int64_t)value.raw() * 0x62;
     accum += (tmp >> 16);
-    tmp = (int64_t)value * 0x89;
+    tmp = (int64_t)value.raw() * 0x89;
     accum += (tmp >> 24);
-    return (int32_t)accum;
+    return Draw::Unit::fromRaw(accum);
 }
 
 static int32_t divide_and_scale(int32_t value, int32_t divisor) {
@@ -178,7 +179,7 @@ static int32_t divide_and_scale(int32_t value, int32_t divisor) {
     return (int32_t)(sign * q);
 }
 
-static int plot_quadrant(int32_t x, int32_t y) {
+static int plot_quadrant(Draw::Unit x, Draw::Unit y) {
     if (x < 0) {
         return (y > 0) ? 1 : 2;
     }
@@ -250,12 +251,13 @@ static int plot_need_boundary(int32_t ax, int32_t ay, int32_t bx, int32_t by) {
     return 0;
 }
 
-static void plot_quarter_controls(int32_t ax, int32_t ay,
-                                  int32_t radius, int32_t k,
-                                  int32_t *c1x, int32_t *c1y,
-                                  int32_t *c2x, int32_t *c2y) {
-    if (ax != 0) {
-        if (ax > 0) {
+static void plot_quarter_controls(const Point<Draw::Unit>& a,
+                                  Draw::Unit radius, Draw::Unit k,
+                                  Point<Draw::Unit>& c1,
+                                  Point<Draw::Unit>& c2)
+{
+    if (a.x != Draw::Unit::zero()) {
+        if (a.x > Draw::Unit::zero()) {
             *c1x = radius;
             *c1y = k;
             *c2x = k;
@@ -269,7 +271,7 @@ static void plot_quarter_controls(int32_t ax, int32_t ay,
         return;
     }
 
-    if (ay > 0) {
+    if (a.y > Draw::Unit::zero()) {
         *c1x = -k;
         *c1y = radius;
         *c2x = -radius;
@@ -288,13 +290,13 @@ static MyError plot_output_circle_path(const Point<OS::Unit>& edge,
 {
     Offset<OS::Unit> diff(centre - edge);
 
-    uint64_t radius_sq_64 = (uint64_t)((int64_t)dx * dx + (int64_t)dy * dy);
-    uint32_t radius_sq = (radius_sq_64 > 0xFFFFFFFFull) ? 0xFFFFFFFFu : (uint32_t)radius_sq_64;
-    int32_t radius = plot_square_root_scaled(radius_sq);
-    if (radius <= 0) {
+    OS::BigUnit radiusSq64(diff.dx.mul64(diff.dx) +
+                           diff.dy.mul64(diff.dy));
+    Draw::Unit radius = plot_square_root_scaled(radiusSq64);
+    if (radius <= Draw::Unit::zero()) {
         return pdf_moveto(centre, output);
     }
-    int32_t k = plot_timesK(radius);
+    Draw::Unit k = plot_timesK(radius);
 
     Draw::Unit cx = plot_scale_coord(centre.x);
     Draw::Unit cy = plot_scale_coord(centre.y);
@@ -304,60 +306,55 @@ static MyError plot_output_circle_path(const Point<OS::Unit>& edge,
     if (err) {
         return err;
     }
-    err = pdf_curveto_24_8(cx + k, y_bottom,
-                           cx + radius, cy - k,
-                           cx + radius, cy, output);
+    err = pdf_curveto_24_8(Draw::Point(cx + k, y_bottom),
+                           Draw::Point(cx + radius, cy - k),
+                           Draw::Point(cx + radius, cy), output);
     if (err) {
         return err;
     }
-    err = pdf_curveto_24_8(cx + radius, cy + k,
-                           cx + k, cy + radius,
-                           cx, cy + radius, output);
+    err = pdf_curveto_24_8(Draw::Point(cx + radius, cy + k),
+                           Draw::Point(cx + k, cy + radius),
+                           Draw::Point(cx, cy + radius), output);
     if (err) {
         return err;
     }
-    err = pdf_curveto_24_8(cx - k, cy + radius,
-                           cx - radius, cy + k,
-                           cx - radius, cy, output);
+    err = pdf_curveto_24_8(Draw::Point(cx - k, cy + radius),
+                           Draw::Point(cx - radius, cy + k),
+                           Draw::Point(cx - radius, cy), output);
     if (err) {
         return err;
     }
-    return pdf_curveto_24_8(cx - radius, cy - k,
-                            cx - k, y_bottom,
-                            cx, y_bottom, output);
+    return pdf_curveto_24_8(Draw::Point(cx - radius, cy - k),
+                            Draw::Point(cx - k, y_bottom),
+                            Draw::Point(cx, y_bottom), output);
 }
 
-static MyError plot_output_arc_path(int32_t end_x,
-                                            int32_t end_y,
-                                            int32_t start_x,
-                                            int32_t start_y,
-                                            int32_t centre_x,
-                                            int32_t centre_y,
+static MyError plot_output_arc_path(const Point<OS::Unit>& end,
+                                    const Point<OS::Unit>& start,
+                                    const Point<OS::Unit>& centre,
                                     Output& output)
 {
-    int32_t vx_end = end_x - centre_x;
-    int32_t vy_end = end_y - centre_y;
-    int32_t vx_start = start_x - centre_x;
-    int32_t vy_start = start_y - centre_y;
+    MyError err;
 
-    uint64_t radius_sq_64 = (uint64_t)((int64_t)vx_start * vx_start +
-                                       (int64_t)vy_start * vy_start);
-    uint32_t radius_sq = (radius_sq_64 > 0xFFFFFFFFull) ? 0xFFFFFFFFu : (uint32_t)radius_sq_64;
-    int32_t radius = plot_square_root_scaled(radius_sq);
-    if (radius <= 0) {
-        return pdf_moveto(start_x, start_y, output);
-    }
+    Offset<OS::Unit> vEnd = end - centre;
+    Offset<OS::Unit> vStart = start - centre;
+
+    OS::BigUnit radiusSq64(vStart.dx.mul64(vStart.dx) +
+                           vStart.dy.mul64(vStart.dy));
+    Draw::Unit radius = plot_square_root_scaled(radiusSq64);
+    if (radius <= 0)
+        return pdf_moveto(start, output);
+
     int32_t k_quarter = plot_timesK(radius);
 
-    int32_t bx = plot_scale_coord(vx_end);
-    int32_t by = plot_scale_coord(vy_end);
-    int32_t ax = plot_scale_coord(vx_start);
-    int32_t ay = plot_scale_coord(vy_start);
+    Draw::Unit bx = plot_scale_coord(vEnd.dx);
+    Draw::Unit by = plot_scale_coord(vEnd.dy);
+    Draw::Unit ax = plot_scale_coord(vStart.dx);
+    Draw::Unit ay = plot_scale_coord(vStart.dy);
 
-    uint64_t end_len_sq_64 = (uint64_t)((int64_t)vx_end * vx_end +
-                                        (int64_t)vy_end * vy_end);
-    uint32_t end_len_sq = (end_len_sq_64 > 0xFFFFFFFFull) ? 0xFFFFFFFFu : (uint32_t)end_len_sq_64;
-    int32_t end_len = plot_square_root_scaled(end_len_sq);
+    OS::BigUnit endSq64(vEnd.dx.mul64(vEnd.dx) +
+                         vEnd.dy.mul64(vEnd.dy));
+    Draw::Unit end_len = plot_square_root_scaled(endSq64);
 
     if (end_len == 0) {
         bx = ax;
@@ -373,12 +370,10 @@ static MyError plot_output_arc_path(int32_t end_x,
         }
     }
 
-    int32_t cx = plot_scale_coord(centre_x);
-    int32_t cy = plot_scale_coord(centre_y);
-    MyError err = pdf_moveto_24_8(cx + ax, cy + ay, output);
-    if (err) {
+    Draw::Unit cx = plot_scale_coord(centre.x);
+    Draw::Unit cy = plot_scale_coord(centre.y);
+    if ((err = pdf_moveto_24_8(cx + ax, cy + ay, output)) != nullptr)
         return err;
-    }
 
     for (;;) {
         int32_t seg_x = bx;
