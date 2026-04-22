@@ -145,26 +145,23 @@ static const uint8_t kEightByEightEcfBytes[] = {
 #endif
 #endif
 
-MyError setBackgroundColour(uint32_t bbGGRR00, CoreWS& ws)
+MyError setBackgroundColour(uint32_t bbGGRR00, JobWS& job)
 {
-    JobWS& jobWS(toJobWS(*ws.currentJob()));
-    (void)jobWS;
-
 #ifdef Libra1
-    if (jobWS.config().stripType() == 4 || jobWS.config().stripType() == 5)
-        return XOS_SetColour(16, colour_rgbto256colpixval(bbGGRR00, ws));
+    if (job.config().stripType() == 4 || job.config().stripType() == 5)
+        return XOS_SetColour(16, colour_rgbto256colpixval(bbGGRR00, job));
 #endif
 
 #ifdef MonoBufferOK
-    uint32_t pixval = colour_rgbto256colpixval(bbGGRR00, ws);
+    uint32_t pixval = colour_rgbto256colpixval(bbGGRR00, job);
 
 #ifdef NbppBufferOK
-    if (jobWS.config().outputBpp() != 8)
+    if (job.config().outputBpp() != 8)
     {
         const uint8_t* table = nullptr;
         uint32_t index = 0;
 
-        if (jobWS.output().halftoneX() == 4) {
+        if (job.output().halftoneX() == 4) {
             table = kFourByFourEcfBytes;
 #ifdef PDumperColours
             index = (pixval >> 8) & 0xFFu;
@@ -181,7 +178,7 @@ MyError setBackgroundColour(uint32_t bbGGRR00, CoreWS& ws)
         }
 
         const uint8_t* entry = table + (index * 8u);
-        MyError err = vdu_counted_string(ws, kSetBackgroundColourAndEcf);
+        MyError err = vdu_counted_string(kSetBackgroundColourAndEcf);
         if (err != nullptr)
             return err;
 
@@ -190,16 +187,16 @@ MyError setBackgroundColour(uint32_t bbGGRR00, CoreWS& ws)
         uint32_t word1 = (uint32_t)entry[4] | ((uint32_t)entry[5] << 8) |
                          ((uint32_t)entry[6] << 16) | ((uint32_t)entry[7] << 24);
 
-        err = vdu_pair(ws, word0 & 0xFFFFu);
+        err = vdu_pair(word0 & 0xFFFFu);
         if (err != nullptr)
             return err;
-        err = vdu_pair(ws, word0 >> 16);
+        err = vdu_pair(word0 >> 16);
         if (err != nullptr)
             return err;
-        err = vdu_pair(ws, word1 & 0xFFFFu);
+        err = vdu_pair(word1 & 0xFFFFu);
         if (err != nullptr)
             return err;
-        return vdu_pair(ws, word1 >> 16);
+        return vdu_pair(word1 >> 16);
     }
 #endif
 #else
@@ -458,24 +455,24 @@ static MyError createBufferSprite(JobWS& jobWS,
                           outputBufferMode(jobWS));
 }
 
-static MyError prepareCurrentBuffer(JobWS& jobWS, CoreWS& ws)
+static MyError prepareCurrentBuffer(JobWS& job, CoreWS& ws)
 {
-    MyError err = redirect_output(&jobWS, ws);
+    MyError err = redirect_output(&job, ws);
     if (err != nullptr)
         return err;
 
 #if Libra1
-    err = setBackgroundColour(0xffffff00u, ws);
+    err = setBackgroundColour(0xffffff00u, job);
     if (err != nullptr)
         return err;
 #endif
 
-    err = vdu_counted_string(ws, kSetSpriteOutputState);
+    err = vdu_counted_string(kSetSpriteOutputState);
     if (err != nullptr)
         return err;
 
     ws.currentJob()->disabled = Disabled(ws.currentJob()->disabled | Disabled_NullClip);
-    jobWS.output().setBufferMarked(false);
+    job.output().setBufferMarked(false);
     return nullptr;
 }
 
@@ -603,7 +600,7 @@ static MyError startPage(int32_t copies, JobWS& jobWS, CoreWS& ws)
     call.r6 = jobWS.config().leftMargin();
     call.r7 = jobWS.info.pixelResX() | (jobWS.info.pixelResY() << 16);
 
-    MyError err = CallPDumperForJob(&jobWS, ws, PDumperReason_StartPage, &call);
+    MyError err = CallPDumperForJob(jobWS, PDumperReason_StartPage, call);
     if (err == nullptr)
         jobWS.output().setCurrentLine(-(int32_t)jobWS.output().topMargin());
 
@@ -622,7 +619,7 @@ static MyError endPage(uint32_t copiesIn,
     call.r3 = (uint32_t)(uintptr_t)&jobWS.config().pdumperWord();
     call.r4 = (uint32_t)(uintptr_t)jobWS.config().configBytes();
 
-    MyError err = CallPDumperForJob(&jobWS, ws, PDumperReason_EndPage, &call);
+    MyError err = CallPDumperForJob(jobWS, PDumperReason_EndPage, call);
     if (err != nullptr)
         return err;
 
@@ -1095,7 +1092,7 @@ static MyError dumpOneChunk(JobWS& jobWS,
     call.r7 = (uint32_t)(uintptr_t)jobWS.config().configBytes();
     call.r8 = (uint32_t)(uintptr_t)&jobWS.config().pdumperWord();
 
-    MyError err = CallPDumperForJob(&jobWS, ws, PDumperReason_OutputDump, &call);
+    MyError err = CallPDumperForJob(jobWS, PDumperReason_OutputDump, call);
     if (err != nullptr)
         return err;
 
@@ -1355,14 +1352,14 @@ static MyError prepareRectangle(const UserRectangle& rect,
 }
 
 MyError pagebox_setup(int32_t copies,
-                               uint32_t page_sequence,
-                               const char* page_number,
-                               CoreWS& ws)
+                      uint32_t page_sequence,
+                      const char* page_number,
+                      CoreJobWS& coreJobWS)
 {
     (void)page_sequence;
     (void)page_number;
 
-    CoreJobWS& coreJobWS(*ws.currentJob());
+    CoreWS& ws = CoreWS::instance();
     JobWS& jobWS(toJobWS(coreJobWS));
 
     ws.jpeg_maxmemory = 0u;
@@ -1382,10 +1379,10 @@ MyError pagebox_setup(int32_t copies,
 MyError pagebox_nextbox(uint32_t& copies,
                         uint32_t& rectId,
                         Rect<OS::Unit>& box,
-                        CoreWS& ws)
+                        CoreJobWS& coreJobWS)
 {
     MyError err;
-    CoreJobWS& coreJobWS(*ws.currentJob());
+    CoreWS& ws = CoreWS::instance();
     JobWS& jobWS(toJobWS(coreJobWS));
 
     if (ws.m_countingPass) {
@@ -1424,7 +1421,7 @@ MyError pagebox_nextbox(uint32_t& copies,
                 return err;
 
             if (prepared) {
-                err = pagebox_setmaxbox(ws);
+                err = pagebox_setmaxbox(coreJobWS);
                 if (err != nullptr)
                     return err;
 
@@ -1501,17 +1498,13 @@ MyError pagebox_nextbox(uint32_t& copies,
     }
 }
 
-MyError pagebox_setmaxbox(CoreWS& ws)
+MyError pagebox_setmaxbox(CoreJobWS& coreJobWS)
 {
-    CoreJobWS& jobWS(*ws.currentJob());
+    CoreJobWS& jobWS(coreJobWS);
     Point<OS::Unit> zero(0, 0);
     Rect<OS::Unit> clipBox(zero, jobWS.usersbox);
 
-    return pagebox_setnewbox(clipBox, ws);
-}
-
-static OS::Unit toOSUnit(Draw::Unit v) {
-    return OS::Unit(v.raw() >> 8);
+    return pagebox_setnewbox(clipBox, coreJobWS);
 }
 
 static Rect<OS::Unit> scaleBox(const Rect<OS::Unit>& box, JobWS& job)
@@ -1526,10 +1519,10 @@ static Rect<OS::Unit> scaleBox(const Rect<OS::Unit>& box, JobWS& job)
     Rect<OS::Unit> out(toOSUnit(t.x0), toOSUnit(t.y0), toOSUnit(t.x1), toOSUnit(t.y1));
 }
 
-static OS::Unit scaleBoxY(JobWS& jobWS, OS::Unit y)
+static OS::Unit scaleBoxY(JobWS& job, OS::Unit y)
 {
-    return OS::Unit((YScale(&jobWS, y.raw() << 8) -
-                     (int32_t)jobWS.output().currentYOffset()) >> 8);
+    return OS::Unit((YScale(y.raw() << 8, job) -
+                     (int32_t)job.output().currentOffset().dy.raw()) >> 8);
 }
 
 static void alignBoxEdges(Rect<OS::Unit>& rect)
@@ -1554,9 +1547,10 @@ static void orderBox(Rect<OS::Unit>& box)
     }
 }
 
-MyError pagebox_setnewbox(const Rect<OS::Unit>& box, CoreWS& ws)
+MyError pagebox_setnewbox(const Rect<OS::Unit>& box, CoreJobWS& coreJobWS)
 {
-    JobWS& jobWS(toJobWS(*ws.currentJob()));
+    CoreWS& ws = CoreWS::instance();
+    JobWS& jobWS(toJobWS(coreJobWS));
 
     Rect<OS::Unit> scaledBox(scaleBox(box, jobWS));
 
@@ -1568,36 +1562,37 @@ MyError pagebox_setnewbox(const Rect<OS::Unit>& box, CoreWS& ws)
 
     if (scaledBox.x1 < bounds.x0 || scaledBox.y1 < bounds.y0 ||
         scaledBox.x0 > bounds.x1 || scaledBox.y0 > bounds.y1) {
-        ws.currentJob()->disabled |= Disabled_NullClip;
+        coreJobWS.disabled |= Disabled_NullClip;
         return nullptr;
     }
 
-    ws.currentJob()->disabled &= ~Disabled_NullClip;
+    coreJobWS.disabled &= ~Disabled_NullClip;
     scaledBox.clipWith(bounds);
 
     scaledBox.x1 -= OS::Unit(1);
     scaledBox.y1 -= OS::Unit(1);
 
     MyError err;
-    if ((err = vdu_char(ws, 24)) != nullptr)
+    if ((err = vdu_char(24)) != nullptr)
         return err;
-    if ((err = vdu_pair(ws, (uint32_t)scaledBox.x0.raw())) != nullptr)
+    if ((err = vdu_pair((uint32_t)scaledBox.x0.raw())) != nullptr)
         return err;
-    if ((err = vdu_pair(ws, (uint32_t)scaledBox.y0.raw())) != nullptr)
+    if ((err = vdu_pair((uint32_t)scaledBox.y0.raw())) != nullptr)
         return err;
-    if ((err = vdu_pair(ws, (uint32_t)scaledBox.x1.raw())) != nullptr)
+    if ((err = vdu_pair((uint32_t)scaledBox.x1.raw())) != nullptr)
         return err;
-    return vdu_pair(ws, (uint32_t)scaledBox.y1.raw());
+    return vdu_pair((uint32_t)scaledBox.y1.raw());
 }
 
-MyError pagebox_cleartobg(CoreWS& ws)
+MyError pagebox_cleartobg(CoreJobWS& coreJob)
 {
-    if ((ws.currentJob()->disabled & Disabled_NullClip) != 0)
+    JobWS& job(toJobWS(coreJob));
+    if ((job.disabled & Disabled_NullClip) != 0)
         return nullptr;
 
-    MyError err = setBackgroundColour((uint32_t)ws.currentJob()->usersbg, ws);
+    MyError err = setBackgroundColour((uint32_t)job.usersbg, job);
     if (err != nullptr)
         return err;
 
-    return vdu_char(ws, 16);
+    return vdu_char(16);
 }

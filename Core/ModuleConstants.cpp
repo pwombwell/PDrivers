@@ -2,6 +2,7 @@
 
 #include "Constants.h"
 #include "Intercept.h"
+#include "OS.h"
 
 #include <stdint.h>
 
@@ -28,6 +29,7 @@ _kernel_oserror* PDriver_BadSWI_Handler(int number,
                                         _kernel_swi_regs* r,
                                         void* pw)
 {
+    debugLog("bad swi:%d", number);
     (void)number;
     (void)r;
     (void)pw;

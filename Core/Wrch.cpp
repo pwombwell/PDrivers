@@ -26,7 +26,7 @@ extern void broadcast_vdu5_changed(CoreWS& ws, uint32_t code);
 typedef MyError (*PlotFn)(const Point<OS::Unit>& p0, // new point
                           const Point<OS::Unit>& p1, // old point
                           const Point<OS::Unit>& p2, // older point
-                          CoreWS& ws);
+                          CoreJobWS& coreJob);
 
 typedef struct PlotDispatch {
     PlotFn fn;
@@ -177,7 +177,7 @@ MyError InterceptWrch::clearBox()
     if (err)
         return err;
 
-    return plot_fillclipbox(m_ws);
+    return plot_fillclipbox(m_job);
 }
 
 static void wrch_carriagereturn(CoreJobWS& job)
@@ -436,37 +436,40 @@ MyError InterceptWrch::setClipBox()
 
 #if DoFontSpriteVdu
 static MyError wrch_plot_fontcall_dispatch(const Point<OS::Unit>& p0,
-                                                   const Point<OS::Unit>& p1,
-                                                   const Point<OS::Unit>& p2,
-                                                   CoreWS& ws)
+                                           const Point<OS::Unit>& p1,
+                                           const Point<OS::Unit>& p2,
+                                           CoreJobWS& coreJob)
 {
     (void)p2;
     (void)p1;
     (void)p0;
-    CoreJobWS *core_job_ws = ws.currentJob();
-    uint8_t *queue_end = wrch_queue_end(core_job_ws);
+    uint8_t *queue_end = wrch_queue_end(coreJob);
     uint8_t plot_type = queue_end[-5];
-    core_job_ws->doingfontplot = (uint8_t)(plot_type | 0x10u);
-    core_job_ws->fontplotseqlen = 0;
+    coreJob.doingfontplot = (uint8_t)(plot_type | 0x10u);
+    coreJob.fontplotseqlen = 0;
     return nullptr;
 }
 
-static MyError wrch_plot_spritecall_dispatch(const Point<OS::Unit>& p2,
-                                                     const Point<OS::Unit>& p1,
-                                                     const Point<OS::Unit>& p2,
-                                                     CoreWS& ws)
+static MyError wrch_plot_spritecall_dispatch(const Point<OS::Unit>& p0,
+                                             const Point<OS::Unit>& p1,
+                                             const Point<OS::Unit>& p2,
+                                             CoreJobWS& coreJob)
 {
-    CoreJobWS *core_job_ws = ws.currentJob();
-    uint8_t *queue_end = wrch_queue_end(core_job_ws);
+    (void)p0;
+    (void)p1;
+    (void)p2;
+
+    CoreWS& ws = CoreWS::instance();
+    uint8_t *queue_end = wrch_queue_end(coreJob);
     uint8_t plot_type = queue_end[-5];
     uint8_t action = (uint8_t)(plot_type & 0x03u);
     if (action == 0u) {
         return nullptr;
     }
 
-    uint32_t r0 = core_job_ws->currentsprite[0];
-    uint32_t r1 = core_job_ws->currentsprite[1];
-    uint32_t r2 = core_job_ws->currentsprite[2];
+    uint32_t r0 = coreJob.currentsprite[0];
+    uint32_t r1 = coreJob.currentsprite[1];
+    uint32_t r2 = coreJob.currentsprite[2];
 
     if (r0 == 0u) {
         return ws.messages.lookupError(ErrorBlock_PrintNoCurrentSprite);
@@ -479,10 +482,10 @@ static MyError wrch_plot_spritecall_dispatch(const Point<OS::Unit>& p2,
     uint32_t r5;
     if (action > 2u) {
         r0 += SpriteReason_PlotMask;
-        r5 = (uint32_t)core_job_ws->bgmode;
+        r5 = (uint32_t)coreJob.screenVars.bgmode;
     } else {
         r0 += SpriteReason_PutSprite;
-        r5 = (uint32_t)core_job_ws->fgmode;
+        r5 = (uint32_t)coreJob.screenVars.fgmode;
     }
 
     uint32_t r3 = 0;
@@ -608,7 +611,7 @@ MyError InterceptWrch::plot()
     if (err)
         return err;
 
-    err = dispatch.fn(p0, p1, p2, m_ws);
+    err = dispatch.fn(p0, p1, p2, m_job);
     if (err)
         return err;
 

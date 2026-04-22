@@ -128,11 +128,11 @@ MyError configure_setprinter(CoreWS& ws)
     return ws.messages.lookupError(ErrorBlock_PrintBadSetPrinter);
 }
 
-MyError configure_setdriver(const CoreSetDriverArgs *args,
-                                    CoreWS& ws)
+MyError configure_setdriver(const CoreSetDriverArgs& args,
+                           CoreWS& ws)
 {
     PDriverWS& psWS = *(PDriverWS *)&ws;
-    uint32_t flags = args ? args->r1 : 0;
+    uint32_t flags = args.r1;
     psWS.globalusectrld = (flags & 0x1u) ? 0xFFu : 0;
     psWS.globalverbose = (flags & 0x2u) ? 0xFFu : 0;
     psWS.globalaccents = (flags & 0x4u) ? 0xFFu : 0;

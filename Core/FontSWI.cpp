@@ -841,7 +841,8 @@ MyError InterceptFont::intercept(OS::Regs& regs, CoreWS& ws)
 // cmhg entry point.
 _kernel_oserror* PDriver_FontSWI_Handler(int, _kernel_swi_regs* regs, void* pw)
 {
-    CoreWS* ws = nullptr;
+    CoreWS& ws = CoreWS::instance();
+    debugLog("fontswi reason:%u", regs->r[0]);
     OS::Regs r(regs);
-    return InterceptFont::intercept(r, *ws).toKernelOSError();
+    return InterceptFont::intercept(r, ws).toKernelOSError();
 }

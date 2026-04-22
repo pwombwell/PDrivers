@@ -180,11 +180,12 @@ static MyError pagebox_generateprologue_newstyle(CoreWS& ws)
 }
 
 MyError pagebox_setup(int32_t copies,
-                              uint32_t page_sequence,
-                              const char *page_number,
-                              CoreWS& ws)
+                      uint32_t page_sequence,
+                      const char *page_number,
+                      CoreJobWS& coreJob)
 {
-    JobWS& job = *(JobWS*)ws.currentJob();
+    CoreWS& ws = CoreWS::instance();
+    JobWS& job = *(JobWS*)&coreJob;
     PDriverWS& psWS = *(PDriverWS *)&ws;
     PS::Document& document(job.document());
     (void)copies;
@@ -207,7 +208,7 @@ MyError pagebox_setup(int32_t copies,
         }
     }
 
-    UserRectangle *rect = job.rectlist.head();
+    UserRectangle *rect = coreJob.rectlist.head();
     document.setCurrentRect(rect);
 
     IntRect bounds(0x7FFFFFFF, 0x7FFFFFFF, 0x80000000, 0x80000000);
@@ -283,13 +284,13 @@ MyError pagebox_setup(int32_t copies,
 MyError pagebox_nextbox(uint32_t& copies,
                         uint32_t& rectId,
                         Geometry::Rect<OS::Unit>& box,
-                        CoreWS& ws)
+                        CoreJobWS& coreJob)
 {
     MyError err;
-    CoreJobWS *core_job_ws = ws.currentJob();
-    JobWS *ps_job_ws = (JobWS *)ws.currentJob();
+    CoreWS& ws = CoreWS::instance();
+    JobWS& jobWS = *(JobWS *)&coreJob;
     PDriverWS& psWS = *(PDriverWS *)&ws;
-    PS::Document& document(ps_job_ws->document());
+    PS::Document& document(jobWS.document());
 #if PSDebugPageBox
     MyError err = output_immstring("% pagebox_nextbox\n", psWS);
     if (err) {
@@ -299,17 +300,17 @@ MyError pagebox_nextbox(uint32_t& copies,
 
     const UserRectangle *rect = document.takeCurrentRect();
 
-    UserRectangle *rectlist = core_job_ws->rectlist.head();
+    UserRectangle *rectlist = coreJob.rectlist.head();
 
     if (rect != rectlist) {
-        if ((err = pagebox_setmaxbox(ws)) != nullptr)
+        if ((err = pagebox_setmaxbox(coreJob)) != nullptr)
             return err;
-        if ((err = output_restore(*ps_job_ws, psWS)) != nullptr)
+        if ((err = output_restore(jobWS, psWS)) != nullptr)
             return err;
     }
 
     if (rect == nullptr) {
-        if ((err = output_restore(*ps_job_ws, psWS)) != nullptr)
+        if ((err = output_restore(jobWS, psWS)) != nullptr)
             return err;
         if ((err = output_numberspace(copies, psWS)) != nullptr)
             return err;
@@ -323,15 +324,15 @@ MyError pagebox_nextbox(uint32_t& copies,
         return nullptr;
     }
 
-    vdu5_changed(ws, (uint32_t)-1);
+    vdu5_changed(coreJob, (uint32_t)-1);
 
-    if ((err = output_save(*ps_job_ws, psWS)) != nullptr)
+    if ((err = output_save(jobWS, psWS)) != nullptr)
         return err;
 
-    core_job_ws->usersbg = rect->rectanglebg;
+    coreJob.usersbg = rect->rectanglebg;
 
-    core_job_ws->usersbottomleft.x = rect->rectbottomleft.x;
-    core_job_ws->usersbottomleft.y = rect->rectbottomleft.y;
+    coreJob.usersbottomleft.x = rect->rectbottomleft.x;
+    coreJob.usersbottomleft.y = rect->rectbottomleft.y;
 
     if ((err = output_numberspace(rect->rectbottomleft.x.raw(), psWS)) != nullptr)
         return err;
@@ -342,7 +343,7 @@ MyError pagebox_nextbox(uint32_t& copies,
     if ((err = output_immstring("MP T\n", psWS)) != nullptr)
         return err;
 
-    core_job_ws->userstransform = rect->recttransform;
+    coreJob.userstransform = rect->recttransform;
 
     if ((err = output_coordpair(rect->recttransform.a.raw(), rect->recttransform.b.raw(), psWS)) != nullptr)
         return err;
@@ -352,13 +353,13 @@ MyError pagebox_nextbox(uint32_t& copies,
         return err;
 
 #if PSCoordSpeedUps
-    ps_job_ws->coordsystem = 0;
+    jobWS.coordsystem = 0;
 #endif
 
-    core_job_ws->usersoffset.dx = rect->rectoffset.dx;
-    core_job_ws->usersoffset.dy = rect->rectoffset.dy;
-    core_job_ws->usersbox.width = rect->rectbox.width;
-    core_job_ws->usersbox.height = rect->rectbox.height;
+    coreJob.usersoffset.dx = rect->rectoffset.dx;
+    coreJob.usersoffset.dy = rect->rectoffset.dy;
+    coreJob.usersbox.width = rect->rectbox.width;
+    coreJob.usersbox.height = rect->rectbox.height;
 
     if ((err = output_coordpair(rect->rectbox, psWS)) != nullptr)
         return err;
@@ -374,11 +375,12 @@ MyError pagebox_nextbox(uint32_t& copies,
     return nullptr;
 }
 
-MyError pagebox_setmaxbox(CoreWS& ws)
+MyError pagebox_setmaxbox(CoreJobWS& coreJob)
 {
-    JobWS *ps_job_ws = (JobWS *)ws.currentJob();
+    CoreWS& ws = CoreWS::instance();
+    JobWS& jobWS = *(JobWS *)&coreJob;
     PDriverWS& psWS = *(PDriverWS *)&ws;
-    PS::Document& document(ps_job_ws->document());
+    PS::Document& document(jobWS.document());
 #if PSDebugPageBox
     MyError err = output_immstring("% pagebox_setmaxbox\n", psWS);
     if (err) {
@@ -387,14 +389,14 @@ MyError pagebox_setmaxbox(CoreWS& ws)
 #endif
 
 #if PSCoordSpeedUps
-    MyError err = ensure_OScoords(*ps_job_ws, psWS);
+    MyError err = ensure_OScoords(jobWS, psWS);
     if (err) {
         return err;
     }
 #endif
 
     if (document.clipped()) {
-        MyError err = output_grestore(*ps_job_ws, psWS);
+        MyError err = output_grestore(jobWS, psWS);
         if (err) {
             return err;
         }
@@ -404,9 +406,9 @@ MyError pagebox_setmaxbox(CoreWS& ws)
     return nullptr;
 }
 
-MyError pagebox_cleartobg(CoreWS& ws)
+MyError pagebox_cleartobg(CoreJobWS& coreJob)
 {
-    CoreJobWS *core_job_ws = ws.currentJob();
+    CoreWS& ws = CoreWS::instance();
     PDriverWS& psWS = *(PDriverWS *)&ws;
 #if PSDebugPageBox
     MyError err = output_immstring("% pagebox_cleartobg\n", psWS);
@@ -415,7 +417,7 @@ MyError pagebox_cleartobg(CoreWS& ws)
     }
 #endif
 
-    MyError err = colour_setrealrgb(core_job_ws->usersbg, ws);
+    MyError err = colour_setrealrgb(coreJob.usersbg, coreJob);
     if (err) {
         return err;
     }
@@ -429,11 +431,12 @@ MyError pagebox_cleartobg(CoreWS& ws)
     return output_immstring("CP fill\n", psWS);
 }
 
-MyError pagebox_setnewbox(const Geometry::Rect<OS::Unit>& box, CoreWS& ws)
+MyError pagebox_setnewbox(const Geometry::Rect<OS::Unit>& box, CoreJobWS& coreJob)
 {
-    JobWS *ps_job_ws = (JobWS *)ws.currentJob();
+    CoreWS& ws = CoreWS::instance();
+    JobWS& jobWS = *(JobWS *)&coreJob;
     PDriverWS& psWS = *(PDriverWS *)&ws;
-    PS::Document& document(ps_job_ws->document());
+    PS::Document& document(jobWS.document());
 #if PSDebugPageBox
     MyError err = output_immstring("% pagebox_setnewbox\n", psWS);
     if (err) {
@@ -442,9 +445,9 @@ MyError pagebox_setnewbox(const Geometry::Rect<OS::Unit>& box, CoreWS& ws)
 #endif
 
     MyError err;
-    if ((err = pagebox_setmaxbox(ws)) != nullptr)
+    if ((err = pagebox_setmaxbox(coreJob)) != nullptr)
         return err;
-    if ((err = output_gsave(*ps_job_ws, psWS)) != nullptr)
+    if ((err = output_gsave(jobWS, psWS)) != nullptr)
         return err;
     document.setClipped(true);
 
@@ -524,7 +527,7 @@ MyError pagebox_generateprologue(CoreWS& ws)
                     }
 
                     if (Font::Identifier::compareSegmentCaseless(namePtr, blockNamePtr) == 0) {
-                        (void)font_declare(listfont, 0, ws);
+                        (void)font_declare(listfont, 0, *ws.currentJob());
                         break;
                     }
                     block = block->next();

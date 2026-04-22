@@ -10,20 +10,18 @@
 
 #include <stddef.h>
 
-MyError colour_setrealrgb(uint32_t bbGGRR00, CoreWS& ws)
+MyError colour_setrealrgb(uint32_t bbGGRR00, CoreJobWS& coreJob)
 {
-    CoreJobWS *core_job_ws = ws.currentJob();
-    JobWS& jobWS = (JobWS&)*core_job_ws;
-    PDriverWS& psWS = *(PDriverWS *)&ws;
+    JobWS& jobWS = (JobWS&)coreJob;
 
 #if PSCoordSpeedUps
     jobWS.realcolour = bbGGRR00;
     return nullptr;
 #else
-    Output output(ws);
+    Output output(jobWS);
     GraphicsContext& ctx = jobWS.m_context.current();
 
-    if (!core_job_ws->info.isColour()) {
+    if (!coreJob.info.isColour()) {
         uint8_t grey = ColourUtils_rgbtogrey(bbGGRR00);
         if (ctx.m_colour == (uint32_t)grey) {
             return nullptr;
@@ -73,11 +71,10 @@ MyError colour_ensure(CoreWS& ws)
 #endif
 }
 
-uint8_t colour_rgbtopixval(uint32_t bbGGRR00, CoreWS& ws)
+uint8_t colour_rgbtopixval(uint32_t bbGGRR00, CoreJobWS& coreJob)
 {
-    CoreJobWS *core_job_ws = ws.currentJob();
-    JobWS& jobWS = (JobWS&)*ws.currentJob();
-    if (!core_job_ws->info.isColour())
+    JobWS& jobWS = (JobWS&)coreJob;
+    if (!coreJob.info.isColour())
         return ColourUtils_rgbtogrey(bbGGRR00);
 
     bbGGRR00 &= ~0xFFu;
@@ -129,10 +126,10 @@ uint8_t colour_rgbtopixval(uint32_t bbGGRR00, CoreWS& ws)
 void colour_rgbtopixvalwide(uint32_t bbGGRR00,
                             uint32_t *value_out,
                             uint32_t *bytes_out,
-                            CoreWS& ws)
+                            CoreJobWS& coreJob)
 {
     if (value_out) {
-        *value_out = colour_rgbtopixval(bbGGRR00, ws);
+        *value_out = colour_rgbtopixval(bbGGRR00, coreJob);
     }
     if (bytes_out) {
         *bytes_out = 1;

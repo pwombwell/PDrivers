@@ -7,6 +7,7 @@
 #include "Job.h"
 #include "JPEGSWI.h"
 #include "MsgCode.h"
+#include "OS.h"
 #include "Workspace.h"
 
 #include "RLib/Draw.h"
@@ -131,6 +132,7 @@ extern "C" _kernel_oserror*
 PDriver_JPEGSWI_Handler(int, _kernel_swi_regs* regs, void* pw)
 {
     CoreWS& ws = CoreWS::instance();
+    debugLog("jpegswi reason:%u", regs->r[0]);
     CoreJobWS& job = *ws.currentJob();
 
     InterceptJPEG intercept(ws, job);

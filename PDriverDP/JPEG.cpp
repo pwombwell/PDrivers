@@ -31,12 +31,12 @@ static int32_t jpegDivideOrIdentity(int32_t dividend,
     return Divide(dividend, divisor);
 }
 
-static void jpegScaleCoords(JobWS& jobWS,
+static void jpegScaleCoords(JobWS& job,
                             int32_t& x,
                             int32_t& y)
 {
-    x = (XScale(&jobWS, x << 8) - (int32_t)jobWS.output().currentXOffset()) >> 8;
-    y = (YScale(&jobWS, y << 8) - (int32_t)jobWS.output().currentYOffset()) >> 8;
+    x = (XScale(x << 8, job) - job.output().currentOffset().dx.raw()) >> 8;
+    y = (YScale(y << 8, job) - job.output().currentOffset().dy.raw()) >> 8;
 }
 
 static Base::Fixed<16> jpegAxisScale(const JobWS& job, bool xAxis)
@@ -50,12 +50,13 @@ static Base::Fixed<16> jpegAxisScale(const JobWS& job, bool xAxis)
     return Base::Fixed<16>::fromRaw((int32_t)raw);
 }
 
-static Point<int32_t> jpegOffsetCoords(Point<Draw::Unit> p, JobWS& job)
+static Point<Draw::Unit> jpegOffsetCoords(Point<Draw::Unit> p, JobWS& job)
 {
-    return Point<int32_t>(XScale(&job, p.x.raw()) -
-                              (int32_t)job.output().currentXOffset(),
-                          YScale(&job, p.y.raw()) -
-                              (int32_t)job.output().currentYOffset());
+    Point<Draw::Unit> point(XScale(p.x, job), YScale(p.y, job));
+
+    point -= job.output().currentOffset();
+
+    return point;
 }
 
 static Sprite::ScaleFactor jpegResolveScaleBlock(const Sprite::ScaleFactor* scale)
@@ -159,7 +160,7 @@ MyError jpeg_ctrans_handle(ColourTrans::Block& outTableDescriptor, CoreWS& ws)
                 bbGGRR00 = (grey << 24) | (grey << 16) | (grey << 8);
             }
 
-            entries[value] = colour_rgbtopixval(bbGGRR00, ws);
+            entries[value] = colour_rgbtopixval(bbGGRR00, jobWS);
         }
 
         jobWS.colourTrans32K_4 = type;
@@ -305,7 +306,7 @@ MyError jpeg_plottransformed(const uint8_t* jpeg, uint32_t length,
     if ((err = commonPrologue(ws)) != nullptr)
         return err;
 
-    Point<int32_t> scaledCoords[4] = {
+    Point<Draw::Unit> scaledCoords[4] = {
         jpegOffsetCoords(coords[0], job),
         jpegOffsetCoords(coords[1], job),
         jpegOffsetCoords(coords[2], job),

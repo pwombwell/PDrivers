@@ -272,9 +272,8 @@ void colour_rgbtopixvalwide(uint32_t bbGGRR00,
 MyError NAME(const Point<OS::Unit>& p0, \
              const Point<OS::Unit>& p1, \
              const Point<OS::Unit>& p2, \
-             CoreWS& ws) \
+             CoreJobWS& job) \
 { \
-    JobWS& job = *(JobWS*)ws.currentJob(); \
     return captureLogf(job, #NAME " %ld %ld %ld %ld %ld %ld", \
                        (long)p0.x.raw(), (long)p0.y.raw(), \
                        (long)p1.x.raw(), (long)p1.y.raw(), \
@@ -307,20 +306,18 @@ CAPTURE_STUB_PLOT(plot_fillsector)
 CAPTURE_STUB_PLOT(plot_strokeellipse)
 CAPTURE_STUB_PLOT(plot_fillellipse)
 
-MyError plot_fillclipbox(CoreWS& ws)
+MyError plot_fillclipbox(CoreJobWS& job)
 {
-    JobWS& job = *(JobWS*)ws.currentJob();
     return captureLog(job, "plot_fillclipbox");
 }
 
 MyError draw_boundaryonly(Draw::Path path,
                           const Draw::Matrix* matrix,
                           Draw::Unit flatness,
-                          CoreWS& ws)
+                          CoreJobWS& job)
 {
     UNUSED(path);
     UNUSED(matrix);
-    JobWS& job = *(JobWS*)ws.currentJob();
     return captureLogf(job, "draw_boundaryonly %ld", (long)flatness.raw());
 }
 
@@ -328,11 +325,10 @@ MyError draw_interiornobdry(Draw::Path path,
                             uint32_t flags,
                             const Draw::Matrix* matrix,
                             Draw::Unit flatness,
-                            CoreWS& ws)
+                            CoreJobWS& job)
 {
     UNUSED(path);
     UNUSED(matrix);
-    JobWS& job = *(JobWS*)ws.currentJob();
     return captureLogf(job, "draw_interiornobdry %u %ld",
                        (unsigned)flags,
                        (long)flatness.raw());
@@ -342,11 +338,10 @@ MyError draw_interior(Draw::Path path,
                       uint32_t flags,
                       const Draw::Matrix* matrix,
                       Draw::Unit flatness,
-                      CoreWS& ws)
+                      CoreJobWS& job)
 {
     UNUSED(path);
     UNUSED(matrix);
-    JobWS& job = *(JobWS*)ws.currentJob();
     return captureLogf(job, "draw_interior %u %ld",
                        (unsigned)flags,
                        (long)flatness.raw());
@@ -356,11 +351,10 @@ MyError draw_interiorwithbdry(Draw::Path path,
                               uint32_t flags,
                               const Draw::Matrix* matrix,
                               Draw::Unit flatness,
-                              CoreWS& ws)
+                              CoreJobWS& job)
 {
     UNUSED(path);
     UNUSED(matrix);
-    JobWS& job = *(JobWS*)ws.currentJob();
     return captureLogf(job, "draw_interiorwithbdry %u %ld",
                        (unsigned)flags,
                        (long)flatness.raw());
@@ -372,13 +366,12 @@ MyError draw_strokenobdry(Draw::Path path,
                           Draw::Unit thickness,
                           const Draw::CapJoin* capJoin,
                           const Draw::DashPattern* dash,
-                          CoreWS& ws)
+                          CoreJobWS& job)
 {
     UNUSED(path);
     UNUSED(matrix);
     UNUSED(capJoin);
     UNUSED(dash);
-    JobWS& job = *(JobWS*)ws.currentJob();
     return captureLogf(job, "draw_strokenobdry %ld %ld",
                        (long)flatness.raw(),
                        (long)thickness.raw());
@@ -390,13 +383,12 @@ MyError draw_stroke(Draw::Path path,
                     Draw::Unit thickness,
                     const Draw::CapJoin* capJoin,
                     const Draw::DashPattern* dash,
-                    CoreWS& ws)
+                    CoreJobWS& job)
 {
     UNUSED(path);
     UNUSED(matrix);
     UNUSED(capJoin);
     UNUSED(dash);
-    JobWS& job = *(JobWS*)ws.currentJob();
     return captureLogf(job, "draw_stroke %ld %ld",
                        (long)flatness.raw(),
                        (long)thickness.raw());
@@ -408,13 +400,12 @@ MyError draw_strokewithbdry(Draw::Path path,
                             Draw::Unit thickness,
                             const Draw::CapJoin* capJoin,
                             const Draw::DashPattern* dash,
-                            CoreWS& ws)
+                            CoreJobWS& job)
 {
     UNUSED(path);
     UNUSED(matrix);
     UNUSED(capJoin);
     UNUSED(dash);
-    JobWS& job = *(JobWS*)ws.currentJob();
     return captureLogf(job, "draw_strokewithbdry %ld %ld",
                        (long)flatness.raw(),
                        (long)thickness.raw());
@@ -424,12 +415,11 @@ MyError draw_thinstroke(Draw::Path path,
                         const Draw::Matrix* matrix,
                         Draw::Unit flatness,
                         const Draw::DashPattern* dash,
-                        CoreWS& ws)
+                        CoreJobWS& job)
 {
     UNUSED(path);
     UNUSED(matrix);
     UNUSED(dash);
-    JobWS& job = *(JobWS*)ws.currentJob();
     return captureLogf(job, "draw_thinstroke %ld", (long)flatness.raw());
 }
 
@@ -439,14 +429,13 @@ MyError sprite_put(uint32_t reason,
                    OS::GCOLAction gcolAction,
                    const Sprite::ScaleFactor* scale,
                    const ColourTrans::Block* table,
-                   CoreWS& ws)
+                   CoreJobWS& job)
 {
     // TODO(capture-replay): serialise referenced sprite content to disk
     // (including mask/palette/metadata) and log an asset reference here.
     UNUSED(sprite);
     UNUSED(scale);
     UNUSED(table);
-    JobWS& job = *(JobWS*)ws.currentJob();
     return captureLogf(job, "sprite_put %u %ld %ld %u",
                        (unsigned)reason,
                        (long)point.x.raw(),
@@ -458,13 +447,12 @@ MyError sprite_mask(uint32_t reason,
                     const Sprite::Selector& sprite,
                     const Point<OS::Unit>& point,
                     const Sprite::ScaleFactor* scale,
-                    CoreWS& ws)
+                    CoreJobWS& job)
 {
     // TODO(capture-replay): serialise referenced sprite content to disk
     // (including mask/palette/metadata) and log an asset reference here.
     UNUSED(sprite);
     UNUSED(scale);
-    JobWS& job = *(JobWS*)ws.currentJob();
     return captureLogf(job, "sprite_mask %u %ld %ld",
                        (unsigned)reason,
                        (long)point.x.raw(),
@@ -477,14 +465,13 @@ MyError sprite_plotmasktransformed(uint32_t reason,
                                    const Rect<OS::Unit>* sourceRect,
                                    uint32_t gcolAction,
                                    const Draw::Matrix& matrix,
-                                   CoreWS& ws)
+                                   CoreJobWS& job)
 {
     // TODO(capture-replay): preserve source-rect + transform data with asset
     // IDs so replay can reconstruct exact sprite SWI query behaviour.
     UNUSED(sprite);
     UNUSED(sourceRect);
     UNUSED(matrix);
-    JobWS& job = *(JobWS*)ws.currentJob();
     return captureLogf(job, "sprite_plotmasktransformed %u %u %u",
                        (unsigned)reason,
                        (unsigned)flags,
@@ -497,14 +484,13 @@ MyError sprite_plotmasktransformed(uint32_t reason,
                                    const Rect<OS::Unit>* sourceRect,
                                    uint32_t gcolAction,
                                    const Sprite::Coords& coords,
-                                   CoreWS& ws)
+                                   CoreJobWS& job)
 {
     // TODO(capture-replay): preserve source-rect + transform data with asset
     // IDs so replay can reconstruct exact sprite SWI query behaviour.
     UNUSED(sprite);
     UNUSED(sourceRect);
     UNUSED(coords);
-    JobWS& job = *(JobWS*)ws.currentJob();
     return captureLogf(job, "sprite_plotmasktransformed %u %u %u",
                        (unsigned)reason,
                        (unsigned)flags,
@@ -518,7 +504,7 @@ MyError sprite_plotspritetransformed(uint32_t reason,
                                      uint32_t gcolAction,
                                      const Draw::Matrix& matrix,
                                      const ColourTrans::Block* table,
-                                     CoreWS& ws)
+                                     CoreJobWS& job)
 {
     // TODO(capture-replay): preserve source-rect + transform data with asset
     // IDs so replay can reconstruct exact sprite SWI query behaviour.
@@ -526,7 +512,6 @@ MyError sprite_plotspritetransformed(uint32_t reason,
     UNUSED(sourceRect);
     UNUSED(matrix);
     UNUSED(table);
-    JobWS& job = *(JobWS*)ws.currentJob();
     return captureLogf(job, "sprite_plotspritetransformed %u %u %u",
                        (unsigned)reason,
                        (unsigned)flags,
@@ -540,7 +525,7 @@ MyError sprite_plotspritetransformed(uint32_t reason,
                                      uint32_t gcolAction,
                                      const Sprite::Coords& coords,
                                      const ColourTrans::Block* table,
-                                     CoreWS& ws)
+                                     CoreJobWS& job)
 {
     // TODO(capture-replay): preserve source-rect + transform data with asset
     // IDs so replay can reconstruct exact sprite SWI query behaviour.
@@ -548,7 +533,6 @@ MyError sprite_plotspritetransformed(uint32_t reason,
     UNUSED(sourceRect);
     UNUSED(coords);
     UNUSED(table);
-    JobWS& job = *(JobWS*)ws.currentJob();
     return captureLogf(job, "sprite_plotspritetransformed %u %u %u",
                        (unsigned)reason,
                        (unsigned)flags,

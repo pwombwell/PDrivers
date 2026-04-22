@@ -429,7 +429,7 @@ static MyError sprite_setcolour(uint32_t *colourbounds_base,
         rgb = pixval_lookup(pixval >> 2, job);
     }
 
-    MyError err = colour_setrealrgb(rgb, ws);
+    MyError err = colour_setrealrgb(rgb, job);
     if (err)
         return err;
 
@@ -1892,10 +1892,10 @@ MyError sprite_put(const Sprite::Selector& sprite,
                    Sprite::PlotAction gcolAction,
                    const Sprite::ScaleFactor *scale,
                    const ColourTrans::Block* table,
-                   CoreWS& ws)
+                   CoreJobWS& coreJob)
 {
-    CoreJobWS *core_job_ws = ws.currentJob();
-    JobWS& jobWS = *(JobWS *)ws.currentJob();
+    CoreWS& ws = CoreWS::instance();
+    JobWS& jobWS = toJobWS(coreJob);
     PDriverWS& psWS = *(PDriverWS *)&ws;
     MyError err;
     bool useMask = !!(gcolAction & Sprite::PlotAction_UseMask);
@@ -1967,9 +1967,9 @@ MyError sprite_put(const Sprite::Selector& sprite,
         if (log2bpp == 4u || log2bpp == 5u) {
             // It's a 16bpp or 32bpp sprite.
 
-            if (core_job_ws->info.isColour()) {
+            if (coreJob.info.isColour()) {
                 err = sprite_scaling(spriteInfo.mode().toNumber(),
-                                     scale_factors, core_job_ws, psWS, nullptr);
+                                     scale_factors, &coreJob, psWS, nullptr);
                 if (err) {
                     goto sprite_put_cleanup;
                 }
@@ -2008,7 +2008,7 @@ MyError sprite_put(const Sprite::Selector& sprite,
     }
 #endif
 
-    err = sprite_scaling(spriteInfo.mode(), scale_factors, core_job_ws, psWS, &log2bpc);
+    err = sprite_scaling(spriteInfo.mode(), scale_factors, &coreJob, psWS, &log2bpc);
     if (err) {
         goto sprite_put_cleanup;
     }
@@ -2039,14 +2039,14 @@ MyError sprite_mask(const Sprite::Selector& sprite,
                     uint32_t gcol_action,
                     const Sprite::ScaleFactor *scale,
                     const ColourTrans::Block* table,
-                    CoreWS& ws)
+                    CoreJobWS& coreJob)
 {
     MyError err;
 
-    CoreJobWS *core_job_ws = ws.currentJob();
+    CoreWS& ws = CoreWS::instance();
     (void)gcol_action;
     (void)table;
-    JobWS& jobWS = *(JobWS *)ws.currentJob();
+    JobWS& jobWS = toJobWS(coreJob);
     PDriverWS& psWS = *(PDriverWS *)&ws;
     uint32_t log2bpc = 0;
 
@@ -2085,7 +2085,7 @@ MyError sprite_mask(const Sprite::Selector& sprite,
     }
 
     if ((err = sprite_scaling(spriteInfo.mode().toNumber(),
-                              scale, core_job_ws, psWS, &log2bpc)) != nullptr)
+                              scale, &coreJob, psWS, &log2bpc)) != nullptr)
         goto sprite_mask_cleanup;
 
     if ((err = sprite_mask_commonoutput(sprite, spriteInfo,
@@ -2106,20 +2106,20 @@ MyError sprite_put(uint32_t reason,
                    OS::GCOLAction gcolAction,
                    const Sprite::ScaleFactor *scale,
                    const ColourTrans::Block* table,
-                   CoreWS& ws)
+                   CoreJobWS& coreJob)
 {
     (void)reason;
     return sprite_put(sprite, point, Sprite::PlotAction(gcolAction),
-                      scale, table, ws);
+                      scale, table, coreJob);
 }
 
 MyError sprite_mask(uint32_t reason,
                     const Sprite::Selector& sprite,
                     const Point<OS::Unit>& point,
                     const Sprite::ScaleFactor *scale,
-                    CoreWS& ws)
+                    CoreJobWS& coreJob)
 {
     (void)reason;
     return sprite_mask(sprite, point, OS::GCOLAction_Src,
-                       scale, nullptr, ws);
+                       scale, nullptr, coreJob);
 }

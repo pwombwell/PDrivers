@@ -131,7 +131,7 @@ VectorReturn InterceptSprite::handlePut(uint32_t reason,
     point -= m_job.usersoffset;
 
     MyError err = sprite_put(reason, sprite, point, gcolAction,
-                             scale, colTrans, m_ws);
+                             scale, colTrans, m_job);
 
     return finish(err);
 }
@@ -153,7 +153,7 @@ VectorReturn InterceptSprite::handleMask(uint32_t reason,
     if (err != nullptr)
         return finish(err);
 
-    err = sprite_mask(reason, sprite, point, scale, m_ws);
+    err = sprite_mask(reason, sprite, point, scale, m_job);
 
     return finish(err);
 }
@@ -176,12 +176,12 @@ VectorReturn InterceptSprite::handleSpriteTransformed(uint32_t reason,
         const Sprite::Coords* coords = (const Sprite::Coords*)matrixOrCoords;
 
         err = sprite_plotspritetransformed(reason, sprite, flags, sourceRect,
-                                           gcolAction, *coords, colTrans, m_ws);
+                                           gcolAction, *coords, colTrans, m_job);
     } else {
         const Draw::Matrix* matrix = (const Draw::Matrix*)matrixOrCoords;
 
         err = sprite_plotspritetransformed(reason, sprite, flags, sourceRect,
-                                           gcolAction, *matrix, colTrans, m_ws);
+                                           gcolAction, *matrix, colTrans, m_job);
     }
 
     return finish(err);
@@ -219,14 +219,14 @@ VectorReturn InterceptSprite::handleMaskTransformed(uint32_t reason,
         }
 
         err = sprite_plotmasktransformed(reason, sprite, flags, sourceRect,
-                                         gcolAction, coords, m_ws);
+                                         gcolAction, coords, m_job);
     } else {
         Draw::Matrix matrix = Draw::Matrix::fromRaw6((const int32_t*)matrixOrCoords);
         matrix.e += m_job.origin.dx - m_job.usersoffset.dx;
         matrix.f += m_job.origin.dy - m_job.usersoffset.dy;
 
         err = sprite_plotmasktransformed(reason, sprite, flags, sourceRect,
-                                         gcolAction, matrix, m_ws);
+                                         gcolAction, matrix, m_job);
     }
 
     return finish(err);

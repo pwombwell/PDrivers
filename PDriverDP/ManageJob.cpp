@@ -50,7 +50,7 @@ static MyError losebuffersprite(JobWS& jobWS,
     if (!buffer.hasName())
         return nullptr;
 
-    Sprite::Selector selector(myspriteop(&jobWS, buffer));
+    Sprite::Selector selector(myspriteop(jobWS, buffer));
     MyError err = Sprite::deleteSprite(selector);
     buffer.reset();
     return err;
@@ -88,7 +88,7 @@ static MyError managejob_abortalt(JobWS& jobWS,
         call.r4 = (uint32_t)(uintptr_t)jobWS.config().configBytes();
     }
 #endif
-    err = CallPDumperForJob(&jobWS, ws, PDumperReason_AbortJob, &call);
+    err = CallPDumperForJob(jobWS, PDumperReason_AbortJob, call);
     if (!firstErr && err) {
         firstErr = err;
     }
@@ -199,7 +199,7 @@ MyError managejob_init(const char *title,
     jobWS.output().sAreaChange() = 0;
     jobWS.config().setPass(0);
 
-    (void)font_fontslost(ws);
+    (void)font_fontslost(coreJobWS);
 
     jobWS.output().markSpriteAreaUnavailable();
 
@@ -222,7 +222,7 @@ MyError managejob_init(const char *title,
     call.r1 = (uint32_t)coreJobWS.jobhandle;
     call.r2 = jobWS.config().stripType();
 
-    return CallPDumperForJob(&jobWS, ws, PDumperReason_StartJob, &call);
+    return CallPDumperForJob(jobWS, PDumperReason_StartJob, call);
 }
 
 MyError managejob_finalise(CoreJobWS *coreJobWS,

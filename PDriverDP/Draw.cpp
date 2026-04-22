@@ -57,20 +57,19 @@ static MyError draw_fill(Draw::Path path,
                          uint32_t flags,
                          const Draw::Matrix* matrix,
                          Draw::Unit flatness,
-                         CoreWS& ws)
+                         CoreJobWS& coreJob)
 {
-    CoreJobWS* coreJobWS = ws.currentJob();
-    if (coreJobWS->disabled & Disabled_NullClip) {
+    if (coreJob.disabled & Disabled_NullClip) {
         return nullptr;
     }
 
-    JobWS* jobWS = (JobWS*)ws.currentJob();
-    flatness = compute_flatness(*jobWS, flatness);
-    Draw::Matrix drawMatrix = prepare_draw_matrix(*coreJobWS, *jobWS, matrix);
+    JobWS& jobWS = toJobWS(coreJob);
+    flatness = compute_flatness(jobWS, flatness);
+    Draw::Matrix drawMatrix = prepare_draw_matrix(coreJob, jobWS, matrix);
 
+    CoreWS& ws = CoreWS::instance();
     AutoPassthrough autoPT(ws.m_interceptMgr, Passthrough_Draw);
-    MyError err = XDraw_Fill(path, flags, &drawMatrix, flatness);
-    return err;
+    return XDraw_Fill(path, flags, &drawMatrix, flatness);
 }
 
 static MyError draw_stroke_internal(Draw::Path path,
@@ -80,59 +79,58 @@ static MyError draw_stroke_internal(Draw::Path path,
                                     Draw::Unit thickness,
                                     const Draw::CapJoin* capJoin,
                                     const Draw::DashPattern* dash,
-                                    CoreWS& ws)
+                                    CoreJobWS& coreJob)
 {
-    CoreJobWS* coreJobWS = ws.currentJob();
-    if (coreJobWS->disabled & Disabled_NullClip) {
+    if (coreJob.disabled & Disabled_NullClip) {
         return nullptr;
     }
 
-    JobWS* jobWS = (JobWS*)ws.currentJob();
-    flatness = compute_flatness(*jobWS, flatness);
-    Draw::Matrix drawMatrix = prepare_draw_matrix(*coreJobWS, *jobWS, matrix);
+    JobWS& jobWS = toJobWS(coreJob);
+    flatness = compute_flatness(jobWS, flatness);
+    Draw::Matrix drawMatrix = prepare_draw_matrix(coreJob, jobWS, matrix);
 
+    CoreWS& ws = CoreWS::instance();
     AutoPassthrough autoPT(ws.m_interceptMgr, Passthrough_Draw);
-    MyError err = XDraw_Stroke(path, flags, &drawMatrix, flatness,
-                               thickness, capJoin, dash);
-    return err;
+    return XDraw_Stroke(path, flags, &drawMatrix, flatness,
+                        thickness, capJoin, dash);
 }
 
 MyError draw_boundaryonly(Draw::Path path,
                           const Draw::Matrix* matrix,
                           Draw::Unit flatness,
-                          CoreWS& ws)
+                          CoreJobWS& coreJob)
 {
-    return draw_fill(path, 0x18u, matrix, flatness, ws);
+    return draw_fill(path, 0x18u, matrix, flatness, coreJob);
 }
 
 MyError draw_interiornobdry(Draw::Path path,
                             uint32_t flags,
                             const Draw::Matrix* matrix,
                             Draw::Unit flatness,
-                            CoreWS& ws)
+                            CoreJobWS& coreJob)
 {
     uint32_t fill_flags = flags | 0x20u;
-    return draw_fill(path, fill_flags, matrix, flatness, ws);
+    return draw_fill(path, fill_flags, matrix, flatness, coreJob);
 }
 
 MyError draw_interior(Draw::Path path,
                       uint32_t flags,
                       const Draw::Matrix* matrix,
                       Draw::Unit flatness,
-                      CoreWS& ws)
+                      CoreJobWS& coreJob)
 {
     uint32_t fill_flags = flags | 0x30u;
-    return draw_fill(path, fill_flags, matrix, flatness, ws);
+    return draw_fill(path, fill_flags, matrix, flatness, coreJob);
 }
 
 MyError draw_interiorwithbdry(Draw::Path path,
                               uint32_t flags,
                               const Draw::Matrix* matrix,
                               Draw::Unit flatness,
-                              CoreWS& ws)
+                              CoreJobWS& coreJob)
 {
     uint32_t fill_flags = flags | 0x38u;
-    return draw_fill(path, fill_flags, matrix, flatness, ws);
+    return draw_fill(path, fill_flags, matrix, flatness, coreJob);
 }
 
 MyError draw_strokenobdry(Draw::Path path,
@@ -141,10 +139,10 @@ MyError draw_strokenobdry(Draw::Path path,
                           Draw::Unit thickness,
                           const Draw::CapJoin* capJoin,
                           const Draw::DashPattern* dash,
-                          CoreWS& ws)
+                          CoreJobWS& coreJob)
 {
     return draw_stroke_internal(path, 0x20u, matrix, flatness,
-                                thickness, capJoin, dash, ws);
+                                thickness, capJoin, dash, coreJob);
 }
 
 MyError draw_stroke(Draw::Path path,
@@ -153,10 +151,10 @@ MyError draw_stroke(Draw::Path path,
                     Draw::Unit thickness,
                     const Draw::CapJoin* capJoin,
                     const Draw::DashPattern* dash,
-                    CoreWS& ws)
+                    CoreJobWS& coreJob)
 {
     return draw_stroke_internal(path, 0x30u, matrix, flatness,
-                                thickness, capJoin, dash, ws);
+                                thickness, capJoin, dash, coreJob);
 }
 
 MyError draw_strokewithbdry(Draw::Path path,
@@ -165,18 +163,18 @@ MyError draw_strokewithbdry(Draw::Path path,
                             Draw::Unit thickness,
                             const Draw::CapJoin* capJoin,
                             const Draw::DashPattern* dash,
-                            CoreWS& ws)
+                            CoreJobWS& coreJob)
 {
     return draw_stroke_internal(path, 0x38u, matrix, flatness,
-                                thickness, capJoin, dash, ws);
+                                thickness, capJoin, dash, coreJob);
 }
 
 MyError draw_thinstroke(Draw::Path path,
                         const Draw::Matrix* matrix,
                         Draw::Unit flatness,
                         const Draw::DashPattern* dash,
-                        CoreWS& ws)
+                        CoreJobWS& coreJob)
 {
     return draw_stroke_internal(path, 0u, matrix, flatness, Draw::Unit::zero(),
-                                nullptr, dash, ws);
+                                nullptr, dash, coreJob);
 }

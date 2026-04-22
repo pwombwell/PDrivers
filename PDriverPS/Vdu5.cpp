@@ -20,7 +20,7 @@ static uint8_t *vducharsdefined_bytes(JobWS *ps_job_ws)
 
 static uint8_t *vducharsdefined_base(JobWS& job)
 {
-    return vducharsdefined_bytes(job) - 4;
+    return vducharsdefined_bytes(&job) - 4;
 }
 
 static MyError vdu5_define(uint8_t ch,
@@ -58,7 +58,7 @@ static MyError vdu5_define(uint8_t ch,
         return err;
     }
 
-    uint8_t *base = vducharsdefined_base(&jobWS);
+    uint8_t *base = vducharsdefined_base(jobWS);
     uint32_t index = ch >> 3;
     uint8_t mask = (uint8_t)(1u << (ch & 7u));
     base[index] |= mask;
@@ -91,7 +91,7 @@ static MyError vdu5_emptybuffer(uint32_t count, CoreWS& ws)
 #endif
 
     uint8_t *buf = (uint8_t *)core_job_ws->textbuffer;
-    uint8_t *base = vducharsdefined_base(ps_job_ws);
+    uint8_t *base = vducharsdefined_base(*ps_job_ws);
 
     for (uint32_t i = 0; i < count; ++i) {
         uint8_t ch = buf[i];
@@ -171,10 +171,10 @@ MyError vdu5_delete(Point<OS::Unit> p, CoreWS& ws)
     return output_immstring("0 0 V\n", psWS);
 }
 
-MyError vdu5_flush(CoreWS& ws)
+MyError vdu5_flush(CoreJobWS& coreJob)
 {
-    CoreJobWS *core_job_ws = ws.currentJob();
-    uint8_t count = core_job_ws->wrch().textBufferPos();
+    CoreWS& ws = CoreWS::instance();
+    uint8_t count = coreJob.wrch().textBufferPos();
     if (count == 0) {
         return nullptr;
     }

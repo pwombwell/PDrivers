@@ -88,27 +88,27 @@ VectorReturn InterceptDraw::fill(OS::Regs& regs)
     switch (selector) {
     case 0x00u: /* 2_0000X0 */
         if (fillStyle == 0u)
-            err = draw_interior(path, 0x30u, matrix, flatness, m_ws);
+            err = draw_interior(path, 0x30u, matrix, flatness, m_job);
         break;
 
     case 0x18u: /* 2_0110X0 */
-        err = draw_boundaryonly(path, matrix, flatness, m_ws);
+        err = draw_boundaryonly(path, matrix, flatness, m_job);
         break;
 
     case 0x20u: /* 2_1000X0 */
-        err = draw_interiornobdry(path, fillStyle, matrix, flatness, m_ws);
+        err = draw_interiornobdry(path, fillStyle, matrix, flatness, m_job);
         break;
 
     case 0x30u: /* 2_1100X0 */
-        err = draw_interior(path, fillStyle, matrix, flatness, m_ws);
+        err = draw_interior(path, fillStyle, matrix, flatness, m_job);
         break;
 
     case 0x38u: /* 2_1110X0 */
-        err = draw_interiorwithbdry(path, fillStyle, matrix, flatness, m_ws);
+        err = draw_interiorwithbdry(path, fillStyle, matrix, flatness, m_job);
         break;
 
     case 0x3Cu: /* 2_1111X0 */
-        err = plot_fillclipbox(m_ws);
+        err = plot_fillclipbox(m_job);
         break;
 
     default:
@@ -167,23 +167,23 @@ VectorReturn InterceptDraw::stroke(OS::Regs& regs)
 
         switch (selector) {
         case 0x00u: /* 2_000000 */
-            err = draw_stroke(path, matrix, flatness, thickness, capJoin, dashPattern, m_ws);
+            err = draw_stroke(path, matrix, flatness, thickness, capJoin, dashPattern, m_job);
             break;
 
         case 0x20u: /* 2_100000 */
-            err = draw_strokenobdry(path, matrix, flatness, thickness, capJoin, dashPattern, m_ws);
+            err = draw_strokenobdry(path, matrix, flatness, thickness, capJoin, dashPattern, m_job);
             break;
 
         case 0x30u: /* 2_110000 */
-            err = draw_stroke(path, matrix, flatness, thickness, capJoin, dashPattern, m_ws);
+            err = draw_stroke(path, matrix, flatness, thickness, capJoin, dashPattern, m_job);
             break;
 
         case 0x38u: /* 2_111000 */
-            err = draw_strokewithbdry(path, matrix, flatness, thickness, capJoin, dashPattern, m_ws);
+            err = draw_strokewithbdry(path, matrix, flatness, thickness, capJoin, dashPattern, m_job);
             break;
 
         case 0x3Cu: /* 2_111100 */
-            err = plot_fillclipbox(m_ws);
+            err = plot_fillclipbox(m_job);
             break;
 
         default:
@@ -209,11 +209,11 @@ VectorReturn InterceptDraw::stroke(OS::Regs& regs)
             break;
 
         case 0x08u: /* 2_XX10XX */
-            err = draw_thinstroke(path, matrix, flatness, dashPattern, m_ws);
+            err = draw_thinstroke(path, matrix, flatness, dashPattern, m_job);
             break;
 
         case 0x0Cu: /* 2_XX11XX */
-            err = plot_fillclipbox(m_ws);
+            err = plot_fillclipbox(m_job);
             break;
 
         default:

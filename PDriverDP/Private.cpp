@@ -18,36 +18,35 @@
 #include <swis.h>
 
 // Subroutine to pass the character in R0 through to the real VDU drivers
-MyError vdu_char(CoreWS& ws, uint8_t ch)
+MyError vdu_char(uint8_t ch)
 {
-    AutoPassthrough autoPT(ws.m_interceptMgr, Passthrough_Wrch);
+    AutoPassthrough autoPT(CoreWS::instance().m_interceptMgr, Passthrough_Wrch);
     MyError err = XOS_WriteC(ch);
     return err;
 }
 
-MyError vdu_stringN(CoreWS& ws,
-                            const uint8_t *data,
-                            uint32_t len) {
-    AutoPassthrough autoPT(ws.m_interceptMgr, Passthrough_Wrch);
+MyError vdu_stringN(const uint8_t* data, uint32_t len)
+{
+    AutoPassthrough autoPT(CoreWS::instance().m_interceptMgr, Passthrough_Wrch);
     MyError err = XOS_WriteN(data, len);
     return err;
 }
 
-MyError vdu_pair(CoreWS& ws, uint32_t value) {
-    MyError err = vdu_char(ws, (uint8_t)(value & 0xFFu));
+MyError vdu_pair(uint32_t value) {
+    MyError err = vdu_char((uint8_t)(value & 0xFFu));
     if (err) {
         return err;
     }
-    return vdu_char(ws, (uint8_t)((value >> 8) & 0xFFu));
+    return vdu_char((uint8_t)((value >> 8) & 0xFFu));
 }
 
-MyError vdu_counted_string(CoreWS& ws,
-                                   const uint8_t *data) {
+MyError vdu_counted_string(const uint8_t* data)
+{
     if (!data) {
         return nullptr;
     }
     uint32_t len = data[0];
-    return vdu_stringN(ws, data + 1, len);
+    return vdu_stringN(data + 1, len);
 }
 
 /* ---- Coordinate scaling ---- */
@@ -70,13 +69,13 @@ static int32_t scale_value(int32_t value, int32_t scale) {
     return (int32_t)scaled;
 }
 
-int32_t XScale(JobWS *job_ws, int32_t value) {
-    int32_t scaled = scale_value(value, (int32_t)job_ws->output().currentXScale());
+int32_t XScale(int32_t value, JobWS& job) {
+    int32_t scaled = scale_value(value, (int32_t)job.output().currentXScale());
     return Divide(scaled, 180);
 }
 
-int32_t YScale(JobWS *job_ws, int32_t value) {
-    int32_t scaled = scale_value(value, (int32_t)job_ws->output().currentYScale());
+int32_t YScale(int32_t value, JobWS& job) {
+    int32_t scaled = scale_value(value, (int32_t)job.output().currentYScale());
     return Divide(scaled, 180);
 }
 
@@ -97,8 +96,9 @@ Draw::Unit YScale(Draw::Unit v, JobWS& job) {
 /* ---- PDumper helpers ---- */
 
 static MyError call_pdumper_entry(PDumper* pdumper,
-                                          uint32_t reason,
-                                          PDumperCall *call) {
+                                  uint32_t reason,
+                                  PDumperCall& call)
+{
     if (!pdumper || !pdumper->branch_table) {
         return nullptr;
     }
@@ -107,30 +107,29 @@ static MyError call_pdumper_entry(PDumper* pdumper,
 }
 
 MyError CallPDumper(CoreWS& ws,
-                            uint32_t reason,
-                            PDumperCall *call) {
+                    uint32_t reason,
+                    PDumperCall& call)
+{
+    MyError err;
     PDriverWS *dp_ws = (PDriverWS *)&ws;
-    MyError err = ws.m_escapeState.enable();
-    if (err) {
+
+    ScopedEscapeEnable esc(ws.m_escapeState);
+    if ((err = esc.enable()) != nullptr)
         return err;
-    }
 
     PDumper* pdumper = dp_ws->printer_pdumper_pointer;
 
 #if Libra1
-    if (call) {
-        uint32_t strip_type = 0;
-        if (reason == PDumperReason_SetDriver) {
-            const uint8_t *cfg = (const uint8_t *)(uintptr_t)call->r4;
-            strip_type = cfg ? (uint32_t)cfg[4] : 0u;
-        } else {
-            strip_type = call->r2 & 0xFFu;
-        }
-        uint32_t mask = 1u << strip_type;
-        if ((pdumper->striptypemask & mask) == 0u) {
-            return PDumper::lookupError(ErrorBlock_PDumperBadStrip, "PDriverDP");
-        }
+    uint32_t strip_type = 0;
+    if (reason == PDumperReason_SetDriver) {
+        const uint8_t *cfg = (const uint8_t *)(uintptr_t)call.r4;
+        strip_type = cfg ? (uint32_t)cfg[4] : 0u;
+    } else {
+        strip_type = call.r2 & 0xFFu;
     }
+    uint32_t mask = 1u << strip_type;
+    if ((pdumper->striptypemask & mask) == 0)
+        return PDumper::lookupError(ErrorBlock_PDumperBadStrip, "PDriverDP");
 #endif
 
 #if MakeUpCallsAtEntry
@@ -156,33 +155,32 @@ MyError CallPDumper(CoreWS& ws,
         }
     }
 #endif
+    if (err)
+        return err;
 
-    MyError err2 = ws.m_escapeState.disableAndCheck();
-    return err ? err : err2;
+    return esc.disableAndCheck();
 }
 
-MyError CallPDumperForJob(JobWS *job_ws,
-                                  CoreWS& ws,
-                                  uint32_t reason,
-                                  PDumperCall *call) {
-    if (!job_ws)
-        return nullptr;
+MyError CallPDumperForJob(JobWS& job,
+                          uint32_t reason,
+                          PDumperCall& call)
+{
+    MyError err;
 
-    MyError err = ws.m_escapeState.enable();
-    if (err) {
+    ScopedEscapeEnable esc(CoreWS::instance().m_escapeState);
+    if ((err = esc.enable()) != nullptr)
         return err;
-    }
 
-    PDumper* pdumper = job_ws->config().pdumperPointer();
+    PDumper* pdumper = job.config().pdumperPointer();
 
 #if Libra1
-    if (call && pdumper) {
+    if (pdumper) {
         uint32_t strip_type = 0;
         if (reason == PDumperReason_SetDriver) {
-            const uint8_t *cfg = (const uint8_t *)(uintptr_t)call->r4;
+            const uint8_t *cfg = (const uint8_t *)(uintptr_t)call.r4;
             strip_type = cfg ? (uint32_t)cfg[4] : 0u;
         } else {
-            strip_type = call->r2 & 0xFFu;
+            strip_type = call.r2 & 0xFFu;
         }
         uint32_t mask = 1u << strip_type;
         if ((pdumper->striptypemask & mask) == 0u) {
@@ -204,27 +202,28 @@ MyError CallPDumperForJob(JobWS *job_ws,
 #if MakeUpCallsAtExit
     {
         uint32_t r0 = UpCall_PDumperAction;
-        uint32_t r1 = 1u;
+        uint32_t r1 = 1;
         if (err) {
-            r1 |= 2u;
+            r1 |= 2;
         }
         XOS_UpCall(r0, r1, nullptr);
-        if (r1 & 2u) {
+        if (r1 & 2) {
             /* Preserve error if signalled. */
         }
     }
 #endif
-
-    MyError err2 = ws.m_escapeState.disableAndCheck();
-    return err ? err : err2;
+    if (err)
+        return err;
+    
+    return esc.disableAndCheck();
 }
 
 /* ---- Sprite helpers ---- */
 
 // The original falls into pass_spriteop, which sets Passthrough_Sprite.
-Sprite::Selector myspriteop(JobWS* job_ws, DP::BufferSprite& buffer)
+Sprite::Selector myspriteop(JobWS& job, DP::BufferSprite& buffer)
 {
-    return buffer.selector(job_ws->output().spriteArea());
+    return buffer.selector(job.output().spriteArea());
 }
 
 // swap output to the sprite at the start of the job_currentbuffer sprite area
@@ -269,7 +268,7 @@ MyError redirect_output(JobWS *job_ws, CoreWS& ws)
         // job_savedVDUstate contains the previous VDUContext, for restore_output_state to use.
     }
 
-    if ((err = vdu_char(ws, 5)) != nullptr)
+    if ((err = vdu_char(5)) != nullptr)
         return err;
 
     // we must invalidate ColourTrans's cache, as output bitmap is changing
@@ -467,7 +466,7 @@ static MyError flipCurrentBuffer(JobWS* jobWS,
     if (jobWS->output().currentBuffer() == nullptr)
         return nullptr;
 
-    Sprite::Selector selector = myspriteop(jobWS, *jobWS->output().currentBuffer());
+    Sprite::Selector selector = myspriteop(*jobWS, *jobWS->output().currentBuffer());
 
     AutoPassthrough autoPT(ws.m_interceptMgr, Passthrough_Sprite);
     return _swix(OS_SpriteOp,

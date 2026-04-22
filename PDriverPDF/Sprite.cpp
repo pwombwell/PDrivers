@@ -716,12 +716,12 @@ MyError sprite_put(const Sprite::Selector& sprite,
                    Sprite::TransformAction gcolAction,
                    const Sprite::ScaleFactor *scale,
                    const ColourTrans::Block* table,
-                   CoreWS& ws)
+                   CoreJobWS& coreJob)
 {
-    CoreJobWS *core_job_ws = ws.currentJob();
-    JobWS *ps_job_ws = (JobWS *)ws.currentJob();
+    CoreWS& ws = CoreWS::instance();
+    JobWS& job = toJobWS(coreJob);
     PDriverWS& psWS = *(PDriverWS *)&ws;
-    Output output(*ps_job_ws);
+    Output output(job);
     MyError err;
     bool useMask = !!(gcolAction & Sprite::PlotAction_UseMask);
     const Sprite::ScaleFactor *scale_factors = nullptr;
@@ -735,19 +735,19 @@ MyError sprite_put(const Sprite::Selector& sprite,
     ColourTransBlock32K colourTrans32K;
 #endif
 
-    ps_job_ws->sourceclip_x = 0;
-    ps_job_ws->sourceclip_y = 0;
+    job.sourceclip_x = 0;
+    job.sourceclip_y = 0;
 
     Passthrough old_passthrough = ws.m_interceptMgr.getPassthrough();
     psWS.globaltempws.spritePlotting.sprpassthrough = (uint8_t)old_passthrough;
     ws.m_interceptMgr.addPassthrough(Passthrough_Sprite);
 
 #if PSCoordSpeedUps
-    if ((err = ensure_OScoords(*ps_job_ws, psWS)) != nullptr)
+    if ((err = ensure_OScoords(job, psWS)) != nullptr)
         goto sprite_put_cleanup;
 #endif
 
-    if ((err = output_gsave(*ps_job_ws, psWS)) != nullptr)
+    if ((err = output_gsave(job, psWS)) != nullptr)
         goto sprite_put_cleanup;
 
     if ((err = sprite_translateby(point.x.raw(), point.y.raw(), output)) != nullptr)
@@ -765,7 +765,7 @@ MyError sprite_put(const Sprite::Selector& sprite,
         goto sprite_put_cleanup;
 
     if (spriteInfo.width() == 0 || spriteInfo.height() == 0) {
-        err = output_grestore(*ps_job_ws, psWS);
+        err = output_grestore(job, psWS);
         goto sprite_put_cleanup;
     }
 
@@ -773,7 +773,7 @@ MyError sprite_put(const Sprite::Selector& sprite,
         useMask = false;
 
     if ((gcolAction & Sprite::PlotAction_GCOLMask) != OS::GCOLAction_Src) {
-        err = output_grestore(*ps_job_ws, psWS);
+        err = output_grestore(job, psWS);
         goto sprite_put_cleanup;
     }
 
@@ -784,7 +784,7 @@ MyError sprite_put(const Sprite::Selector& sprite,
 
     if (log2bpp == 4 || log2bpp == 5) {
         // If output is destined for a monochrome printer, fudge the sprite mode.
-        if (!core_job_ws->info.isColour()) {
+        if (!coreJob.info.isColour()) {
             Sprite::ModeWord modeWord(spriteInfo.mode());
     
             if ((err = colourTrans32K.makeColourTable(modeWord)) != nullptr)
@@ -818,8 +818,8 @@ MyError sprite_put(const Sprite::Selector& sprite,
             scale_y_div = (int32_t)scale_factors->divisorY;
         }
 
-        int64_t pixel_scale_x = (int64_t)scale_x * (1 << core_job_ws->screenVars.currxeig);
-        int64_t pixel_scale_y = (int64_t)scale_y * (1 << core_job_ws->screenVars.curryeig);
+        int64_t pixel_scale_x = (int64_t)scale_x * (1 << coreJob.screenVars.currxeig);
+        int64_t pixel_scale_y = (int64_t)scale_y * (1 << coreJob.screenVars.curryeig);
         pixel_scale_x = scale_x_div ? (pixel_scale_x / scale_x_div) : pixel_scale_x;
         pixel_scale_y = scale_y_div ? (pixel_scale_y / scale_y_div) : pixel_scale_y;
 
@@ -849,7 +849,7 @@ MyError sprite_put(const Sprite::Selector& sprite,
         goto sprite_put_cleanup;
     }
 
-    err = output_grestore(*ps_job_ws, psWS);
+    err = output_grestore(job, psWS);
 
 sprite_put_cleanup:
 #if Medusa
@@ -865,27 +865,27 @@ MyError sprite_mask(const Sprite::Selector& sprite,
                     Sprite::TransformAction gcolAction,
                     const Sprite::ScaleFactor *scale,
                     const void *trans_table,
-                    CoreWS& ws)
+                    CoreJobWS& coreJob)
 {
-    CoreJobWS *core_job_ws = ws.currentJob();
+    CoreWS& ws = CoreWS::instance();
     (void)gcolAction;
     (void)trans_table;
-    JobWS *ps_job_ws = (JobWS *)ws.currentJob();
+    JobWS& job = toJobWS(coreJob);
     PDriverWS& psWS = *(PDriverWS *)&ws;
-    Output output(*ps_job_ws);
+    Output output(job);
     MyError err = nullptr;
 
     Sprite::Info spriteInfo;
 
-    ps_job_ws->sourceclip_x = 0;
-    ps_job_ws->sourceclip_y = 0;
+    job.sourceclip_x = 0;
+    job.sourceclip_y = 0;
 
     Passthrough old_passthrough = ws.m_interceptMgr.getPassthrough();
     psWS.globaltempws.spritePlotting.sprpassthrough = (uint8_t)old_passthrough;
     ws.m_interceptMgr.addPassthrough(Passthrough_Sprite);
 
 #if PSCoordSpeedUps
-    err = ensure_OScoords(*ps_job_ws, psWS);
+    err = ensure_OScoords(job, psWS);
     if (err) {
         goto sprite_mask_cleanup;
     }
@@ -894,7 +894,7 @@ MyError sprite_mask(const Sprite::Selector& sprite,
         goto sprite_mask_cleanup;
     }
 #endif
-    err = output_gsave(*ps_job_ws, psWS);
+    err = output_gsave(job, psWS);
     if (err) {
         goto sprite_mask_cleanup;
     }
@@ -908,7 +908,7 @@ MyError sprite_mask(const Sprite::Selector& sprite,
         goto sprite_mask_cleanup;
 
     if (spriteInfo.width() == 0 || spriteInfo.height() == 0) {
-        err = output_grestore(*ps_job_ws, psWS);
+        err = output_grestore(job, psWS);
         goto sprite_mask_cleanup;
     }
 
@@ -927,8 +927,8 @@ MyError sprite_mask(const Sprite::Selector& sprite,
             scale_y_div = (int32_t)scale->divisorY;
         }
 
-        int64_t pixel_scale_x = (int64_t)scale_x * (1 << core_job_ws->screenVars.currxeig);
-        int64_t pixel_scale_y = (int64_t)scale_y * (1 << core_job_ws->screenVars.curryeig);
+        int64_t pixel_scale_x = (int64_t)scale_x * (1 << coreJob.screenVars.currxeig);
+        int64_t pixel_scale_y = (int64_t)scale_y * (1 << coreJob.screenVars.curryeig);
         pixel_scale_x = scale_x_div ? (pixel_scale_x / scale_x_div) : pixel_scale_x;
         pixel_scale_y = scale_y_div ? (pixel_scale_y / scale_y_div) : pixel_scale_y;
 
@@ -956,7 +956,7 @@ MyError sprite_mask(const Sprite::Selector& sprite,
         goto sprite_mask_cleanup;
     }
 
-    err = output_grestore(*ps_job_ws, psWS);
+    err = output_grestore(job, psWS);
 
 sprite_mask_cleanup:
     ws.m_interceptMgr.setPassthrough(old_passthrough);
@@ -969,21 +969,21 @@ MyError sprite_put(uint32_t reason,
                    OS::GCOLAction gcolAction,
                    const Sprite::ScaleFactor *scale,
                    const ColourTrans::Block* table,
-                   CoreWS& ws)
+                   CoreJobWS& coreJob)
 {
     (void)reason;
     return sprite_put(sprite, point, Sprite::TransformAction(gcolAction),
-                      scale, table, ws);
+                      scale, table, coreJob);
 }
 
 MyError sprite_mask(uint32_t reason,
                     const Sprite::Selector& sprite,
                     const Point<OS::Unit>& point,
                     const Sprite::ScaleFactor *scale,
-                    CoreWS& ws)
+                    CoreJobWS& coreJob)
 {
     (void)reason;
     return sprite_mask(sprite, point,
                        Sprite::TransformAction(OS::GCOLAction_Src),
-                       scale, nullptr, ws);
+                       scale, nullptr, coreJob);
 }

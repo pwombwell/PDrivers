@@ -1,12 +1,32 @@
 #ifndef PDRIVERDP_PRIVATE_H
 #define PDRIVERDP_PRIVATE_H
 
+#include "Constants.h"
+
 #include "RLib/Draw.h"
+#include "RLib/Geometry.h"
 #include "RLibX/Sprite.h"
 
 class CoreWS;
 class CoreJobWS;
 class JobWS;
+
+inline OS::Unit toOSUnit(Draw::Unit v) {
+    return OS::Unit(v.raw() >> 8);
+}
+
+inline Offset<OS::Unit> toOSUnit(Offset<Draw::Unit> offset) {
+    return Offset<OS::Unit>(toOSUnit(offset.dx), toOSUnit(offset.dy));
+}
+
+inline void alignToPixel(OS::Unit& u) {
+    u.value &= ~((1 << bufferpix_l2size) - 1);
+}
+
+inline void alignToPixel(Offset<OS::Unit>& offset) {
+    alignToPixel(offset.dx);
+    alignToPixel(offset.dy);
+}
 
 namespace DP { class BufferSprite; }
 
@@ -25,22 +45,19 @@ typedef struct PDumperCall {
     uint32_t r8;
 } PDumperCall;
 
-typedef MyError (*PDumperEntry)(void *workspace,
-                                        uint32_t reason,
-                                        PDumperCall *call);
+typedef MyError (*PDumperEntry)(void* workspace,
+                                uint32_t reason,
+                                PDumperCall& call);
 
 /* Common VDU output helpers (passthrough aware). */
-MyError vdu_char(CoreWS& ws, uint8_t ch);
-MyError vdu_stringN(CoreWS& ws,
-                            const uint8_t *data,
-                            uint32_t len);
-MyError vdu_pair(CoreWS& ws, uint32_t value);
-MyError vdu_counted_string(CoreWS& ws,
-                                   const uint8_t *data);
+MyError vdu_char(uint8_t ch);
+MyError vdu_stringN(const uint8_t *data, uint32_t len);
+MyError vdu_pair(uint32_t value);
+MyError vdu_counted_string(const uint8_t *data);
 
 /* Coordinate scaling helpers. */
-int32_t XScale(JobWS *job_ws, int32_t value);
-int32_t YScale(JobWS *job_ws, int32_t value);
+int32_t XScale(int32_t value, JobWS& job);
+int32_t YScale(int32_t value, JobWS& job);
 int32_t Divide(int32_t value, int32_t divisor);
 
 Draw::Unit XScale(Draw::Unit v, JobWS& job);
@@ -48,16 +65,15 @@ Draw::Unit YScale(Draw::Unit v, JobWS& job);
 
 
 /* Colour / sprite helpers shared across DP files. */
-MyError setBackgroundColour(uint32_t bbGGRR00, CoreWS& ws);
+MyError setBackgroundColour(uint32_t bbGGRR00, JobWS& job);
 
 /* PDumper call helpers. */
 MyError CallPDumper(CoreWS& ws,
-                            uint32_t reason,
-                            PDumperCall *call);
-MyError CallPDumperForJob(JobWS *job_ws,
-                                  CoreWS& ws,
-                                  uint32_t reason,
-                                  PDumperCall *call);
+                    uint32_t reason,
+                    PDumperCall& call);
+MyError CallPDumperForJob(JobWS& job,
+                          uint32_t reason,
+                          PDumperCall& call);
 
 /* Sprite redirection helpers. */
 MyError redirect_output(JobWS *job_ws,
@@ -66,8 +82,8 @@ MyError restore_output_state(JobWS *job_ws,
                                      CoreWS& ws);
 
 // Combine Sprite::Id with Sprite::Header.
-// Retained .s name for clarity, despite different purpose.
-Sprite::Selector myspriteop(JobWS* job_ws, DP::BufferSprite& buffer);
+// Retained .s name for clarity, despite purpose evolving lots.
+Sprite::Selector myspriteop(JobWS& job, DP::BufferSprite& buffer);
 
 /* Geometry helpers used by sprite transformation. */
 void transform_point(const Draw::DimensionlessTransform& matrix,

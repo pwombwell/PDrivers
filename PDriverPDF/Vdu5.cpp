@@ -200,7 +200,7 @@ MyError vdu5_char(uint8_t ch, Point<OS::Unit> p, CoreWS& ws)
 MyError vdu5_delete(Point<OS::Unit> p, CoreWS& ws)
 {
     MyError err;
-    if ((err = vdu5_flush(ws)) != nullptr)
+    if ((err = vdu5_flush(*ws.currentJob())) != nullptr)
         return err;
 
     JobWS *ps_job_ws = (JobWS *)ws.currentJob();
@@ -215,24 +215,24 @@ MyError vdu5_delete(Point<OS::Unit> p, CoreWS& ws)
     return vdu5_plotchar(127, p, ws);
 }
 
-MyError vdu5_flush(CoreWS& ws)
+MyError vdu5_flush(CoreJobWS& coreJob)
 {
-    CoreJobWS *core_job_ws = ws.currentJob();
-    uint8_t count = core_job_ws->wrch().textBufferPos();
+    CoreWS& ws = CoreWS::instance();
+    uint8_t count = coreJob.wrch().textBufferPos();
     if (count == 0)
         return nullptr;
 
     return vdu5_emptybuffer(count, ws);
 }
 
-void vdu5_changed(CoreWS& ws, uint32_t code) {
-    JobWS *ps_job_ws = (JobWS *)ws.currentJob();
+void vdu5_changed(CoreJobWS& coreJob, uint32_t code) {
+    JobWS& jobWS = (JobWS&)coreJob;
     if ((code & ~0xFFu) != 0) {
-        memset(ps_job_ws->vducharsdefined, 0, sizeof(ps_job_ws->vducharsdefined));
+        memset(jobWS.vducharsdefined, 0, sizeof(jobWS.vducharsdefined));
         return;
     }
 
-    uint8_t *base = vducharsdefined_base(ps_job_ws);
+    uint8_t *base = vducharsdefined_base(&jobWS);
     uint32_t index = code >> 3;
     uint8_t mask = (uint8_t)(1u << (code & 7u));
     base[index] &= (uint8_t)~mask;

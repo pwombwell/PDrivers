@@ -67,14 +67,13 @@ static MyError miscop_addpdumper(CoreWS& ws,
         dp_ws->printer_pdumper_pointer = pdumper;
 
         if (dp_ws->pending_info_flag != 0) {
-            CoreSetDriverArgs sd = {
-                dp_ws->printer_pdumper_number,
-                (uint32_t)(uintptr_t)dp_ws->pending_pdumper_command,
-                (uint32_t)(uintptr_t)dp_ws->pending_info_data,
-                (uint32_t)(uintptr_t)&dp_ws->printer_dump_depth,
-                dp_ws->printer_configureword
-            };
-            err = configure_setdriver(&sd, ws);
+            CoreSetDriverArgs sd;
+            sd.r1 = dp_ws->printer_pdumper_number;
+            sd.r2 = (uint32_t)(uintptr_t)dp_ws->pending_pdumper_command;
+            sd.r3 = (uint32_t)(uintptr_t)dp_ws->pending_info_data;
+            sd.r4 = (uint32_t)(uintptr_t)&dp_ws->printer_dump_depth;
+            sd.r5 = dp_ws->printer_configureword;
+            err = configure_setdriver(sd, ws);
             if (err) {
                 return err;
             }
@@ -162,10 +161,10 @@ MyError miscop_decode(uint32_t reason,
 
         MyError err = nullptr;
         if (ws.currentJob() != nullptr)
-{            JobWS *job_ws = (JobWS *)ws.currentJob();
-            err = CallPDumperForJob(job_ws, ws, PDumperReason_MiscOp, &call);
+{            JobWS* job = (JobWS*)ws.currentJob();
+            err = CallPDumperForJob(*job, PDumperReason_MiscOp, call);
         } else {
-            err = CallPDumper(ws, PDumperReason_MiscOp, &call);
+            err = CallPDumper(ws, PDumperReason_MiscOp, call);
         }
 
         if (args) {

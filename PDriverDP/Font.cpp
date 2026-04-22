@@ -89,38 +89,33 @@ static MyError fontSetColours(CoreWS& ws)
                  0u, 0u, 0u, jobWS.m_fontBG, jobWS.m_fontFG, 0u);
 }
 
-static MyError fontSetScaleFactor(JobWS& jobWS)
+static MyError fontSetScaleFactor(JobWS& job)
 {
-    int32_t xFactor = 0;
-    int32_t yFactor = 0;
-    MyError err = _swix(Font_ReadScaleFactor,
-                                 _OUTR(1,2),
-                                 &xFactor, &yFactor);
+    uint32_t scaleX(job.m_prevFontScaleX);
+    uint32_t scaleY(job.m_prevFontScaleY);
+
+    MyError err = _swix(Font_ReadScaleFactor, _OUTR(1,2),
+                        &job.m_prevFontScaleX, &job.m_prevFontScaleY);
     if (err != nullptr)
         return err;
 
-    int32_t* previousScale = jobWS.prevFontScaleWords();
-    previousScale[0] = xFactor;
-    previousScale[1] = yFactor;
+    scaleY = YScale(180, job);
+    scaleY = Divide(72000, scaleY);
+    if (scaleY == 0)
+        scaleY = 1;
 
-    yFactor = YScale(&jobWS, 180);
-    yFactor = Divide(72000, yFactor);
-    if (yFactor == 0)
-        yFactor = 1;
+    scaleX = XScale(180, job);
+    scaleX = Divide(72000, scaleX);
+    if (scaleX == 0)
+        scaleX = 1;
 
-    xFactor = XScale(&jobWS, 180);
-    xFactor = Divide(72000, xFactor);
-    if (xFactor == 0)
-        xFactor = 1;
-
-    return _swix(Font_SetScaleFactor, _INR(1,2), xFactor, yFactor);
+    return _swix(Font_SetScaleFactor, _INR(1,2), scaleX, scaleY);
 }
 
-static MyError fontRestoreScale(JobWS& jobWS)
+static MyError fontRestoreScale(JobWS& job)
 {
-    int32_t* previousScale = jobWS.prevFontScaleWords();
     return _swix(Font_SetScaleFactor, _INR(1,2),
-                 previousScale[0], previousScale[1]);
+                 job.m_prevFontScaleX, job.m_prevFontScaleY);
 }
 
 static void copyWidthValue(uint8_t*& out,
@@ -194,10 +189,10 @@ MyError font_absfg(uint32_t bbGGRR00, CoreJobWS& coreJob)
     return nullptr;
 }
 
-MyError font_bg(uint32_t gcol, CoreWS& ws)
+MyError font_bg(uint32_t gcol, CoreJobWS& coreJob)
 {
-    uint32_t rgb = pixval_lookup(gcol, *ws.currentJob());
-    return font_absbg(rgb, ws);
+    uint32_t rgb = pixval_lookup(gcol, coreJob);
+    return font_absbg(rgb, coreJob);
 }
 
 MyError font_absbg(uint32_t bbGGRR00, CoreJobWS& coreJob)
@@ -214,17 +209,18 @@ MyError font_absbg(uint32_t bbGGRR00, CoreJobWS& coreJob)
     return nullptr;
 }
 
-MyError font_savecolours(CoreWS& ws)
+MyError font_savecolours(CoreJobWS& coreJob)
 {
-    (void)ws;
+    (void)coreJob;
     return nullptr;
 }
 
 MyError font_stringstart(uint32_t* maxCharsMinus1,
                                   uint32_t* passes,
-                                  CoreWS& ws)
+                                  CoreJobWS& coreJob)
 {
-    JobWS& jobWS = currentJobWS(ws);
+    CoreWS& ws = CoreWS::instance();
+    JobWS& jobWS = toJobWS(coreJob);
     Passthrough savedPassthrough = ws.m_interceptMgr.getPassthrough();
     jobWS.m_stashedPassthrough = (uint8_t)savedPassthrough;
     ws.m_interceptMgr.setPassthrough(Passthrough(savedPassthrough | Passthrough_Wrch | Passthrough_Draw));
@@ -247,10 +243,10 @@ MyError font_stringstart(uint32_t* maxCharsMinus1,
     return nullptr;
 }
 
-MyError font_passstart(uint32_t pass, CoreWS& ws)
+MyError font_passstart(uint32_t pass, CoreJobWS& coreJob)
 {
     (void)pass;
-    (void)ws;
+    (void)coreJob;
     return nullptr;
 }
 
@@ -258,32 +254,31 @@ MyError font_paintchunk(const uint8_t* chunk,
                                  const Point<OS::Millipoint>& position,
                                  uint32_t length,
                                  uint32_t pass,
-                                 CoreWS& ws)
+                                 CoreJobWS& coreJob)
 {
+    CoreWS& ws = CoreWS::instance();
+    JobWS& job = toJobWS(coreJob);
     (void)pass;
 
-    if ((ws.currentJob()->disabled & Disabled_NullClip) != 0u)
+    if ((coreJob.disabled & Disabled_NullClip) != 0u)
         return nullptr;
 
-    int32_t x = position.x.raw();
-    int32_t y = position.y.raw();
-    JobWS& jobWS = currentJobWS(ws);
     FontPaintState& fontPaint = ws.fontPaint();
-    MyError err = fontSetScaleFactor(jobWS);
+    MyError err = fontSetScaleFactor(job);
     if (err != nullptr)
         return err;
 
     err = fontSetColours(ws);
     if (err != nullptr) {
-        (void)fontRestoreScale(jobWS);
+        (void)fontRestoreScale(job);
         return err;
     }
 
-    uint8_t* slavedFonts = jobWS.slavedFonts();
+    uint8_t* slavedFonts = job.slavedFonts();
     uint32_t masterFont = fontPaint.m_font & 0xFFu;
     FontHandle slaveFont = slavedFonts[masterFont];
     if (slaveFont == 0u) {
-        uint8_t* buffer = jobWS.plot().fontChunkBuffer();
+        uint8_t* buffer = job.plot().fontChunkBuffer();
         int32_t xSize = 0;
         int32_t ySize = 0;
         err = _swix(Font_ReadDefn,
@@ -294,7 +289,7 @@ MyError font_paintchunk(const uint8_t* chunk,
                     &xSize,
                     &ySize);
         if (err != nullptr) {
-            (void)fontRestoreScale(jobWS);
+            (void)fontRestoreScale(job);
             return err;
         }
 
@@ -304,7 +299,7 @@ MyError font_paintchunk(const uint8_t* chunk,
                     buffer, xSize, ySize, 0u, 0u,
                     &foundFont);
         if (err != nullptr) {
-            (void)fontRestoreScale(jobWS);
+            (void)fontRestoreScale(job);
             return err;
         }
 
@@ -314,13 +309,13 @@ MyError font_paintchunk(const uint8_t* chunk,
 
     err = _swix(Font_SetFont, _IN(0), slaveFont);
     if (err != nullptr) {
-        (void)fontRestoreScale(jobWS);
+        (void)fontRestoreScale(job);
         return err;
     }
 
     uint32_t widthFlags = fontPaint.m_flags &
                           (FontPaintFlag_16bit | FontPaintFlag_32bit);
-    uint8_t* buffer = jobWS.plot().fontChunkBuffer();
+    uint8_t* buffer = job.plot().fontChunkBuffer();
 
     copyWidthValue(buffer, widthFlags, 25, false);
     copyWidthValue(buffer, widthFlags, fontPaint.m_underlinePosition.raw(), true);
@@ -341,31 +336,29 @@ MyError font_paintchunk(const uint8_t* chunk,
         buffer[0] = 0;
     }
 
-    int32_t originX = (int32_t)jobWS.output().currentXOffset();
-    int32_t originY = (int32_t)jobWS.output().currentYOffset();
-    originX &= ~(((1 << bufferpix_l2size) - 1) << 8);
-    originY &= ~(((1 << bufferpix_l2size) - 1) << 8);
-    originX >>= 8;
-    originY >>= 8;
-    err = _swix(Font_Converttopoints,
-                _INR(1,2) | _OUTR(1,2),
-                originX, originY,
-                &originX, &originY);
-    if (err != nullptr) {
-        (void)fontRestoreScale(jobWS);
+    Offset<Draw::Unit> origin(job.output().currentOffset());
+    Offset<OS::Unit> originPix(toOSUnit(origin));
+
+    alignToPixel(originPix);
+
+    Offset<OS::Millipoint> originMS;
+
+    if ((err = _swix(Font_Converttopoints, _INR(1,2) | _OUTR(1,2),
+                     originPix.dx, originPix.dy, &originMS.dx, &originMS.dy)) != nullptr) {
+        (void)fontRestoreScale(job);
         return err;
     }
 
-    DpFontPaintBlock* paintBlock = (DpFontPaintBlock*)(void *)jobWS.fontCoordBlockWords();
+    DpFontPaintBlock* paintBlock = (DpFontPaintBlock*)(void *)job.fontCoordBlockWords();
     paintBlock->spaceAddX = fontPaint.m_adjustments.m_spaceAddX.raw();
     paintBlock->spaceAddY = fontPaint.m_adjustments.m_spaceAddY.raw();
     paintBlock->charAddX = fontPaint.m_adjustments.m_charAddX.raw();
     paintBlock->charAddY = fontPaint.m_adjustments.m_charAddY.raw();
     
-    paintBlock->ruboutX0 = fontPaint.m_ruboutStart.raw() - originX;
-    paintBlock->ruboutY0 = fontPaint.m_ruboutBox.y0.raw() - originY;
-    paintBlock->ruboutX1 = fontPaint.m_ruboutEnd.raw() - originX;
-    paintBlock->ruboutY1 = fontPaint.m_ruboutBox.y1.raw() - originY;
+    paintBlock->ruboutX0 = (fontPaint.m_ruboutStart - originMS.dx).raw();
+    paintBlock->ruboutY0 = (fontPaint.m_ruboutBox.y0 - originMS.dy).raw();
+    paintBlock->ruboutX1 = (fontPaint.m_ruboutEnd - originMS.dx).raw();
+    paintBlock->ruboutY1 = (fontPaint.m_ruboutBox.y1 - originMS.dy).raw();
 
     uint32_t flags = fontPaint.m_flags | FontPaintFlag_CoordsBlk;
     flags &= ~(FontPaintFlag_Justify | FontPaintFlag_Mpoint);
@@ -373,28 +366,29 @@ MyError font_paintchunk(const uint8_t* chunk,
     err = _swix(Font_Paint,
                 _INR(0,7),
                 slaveFont,
-                jobWS.plot().fontChunkBuffer(),
+                job.plot().fontChunkBuffer(),
                 flags,
-                x - originX,
-                y - originY,
+                position.x - originMS.dx,
+                position.y - originMS.dy,
                 paintBlock,
                 fontPaint.m_matrix.raw(),
                 length);
 
-    MyError restoreErr = fontRestoreScale(jobWS);
+    MyError restoreErr = fontRestoreScale(job);
     return err != nullptr ? err : restoreErr;
 }
 
-MyError font_passend(uint32_t pass, CoreWS& ws)
+MyError font_passend(uint32_t pass, CoreJobWS& coreJob)
 {
     (void)pass;
-    (void)ws;
+    (void)coreJob;
     return nullptr;
 }
 
-MyError font_stringend(CoreWS& ws)
+MyError font_stringend(CoreJobWS& coreJob)
 {
-    JobWS& jobWS = currentJobWS(ws);
+    CoreWS& ws = CoreWS::instance();
+    JobWS& jobWS = toJobWS(coreJob);
     ws.m_interceptMgr.setPassthrough((Passthrough)jobWS.m_stashedPassthrough);
     return nullptr;
 }
@@ -426,8 +420,8 @@ MyError font_losefont(FontHandle handle, CoreJobWS& coreJob)
     return nullptr;
 }
 
-void font_fontslost(CoreWS& ws)
+void font_fontslost(CoreJobWS& coreJob)
 {
-    JobWS& jobWS = currentJobWS(ws);
+    JobWS& jobWS = toJobWS(coreJob);
     memset(jobWS.slavedFonts(), 0, 256u);
 }

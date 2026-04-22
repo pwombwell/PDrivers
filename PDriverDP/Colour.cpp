@@ -104,19 +104,17 @@ static const uint8_t eightbyeightECFbytes[] = {
     0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF
 };
 
-uint32_t colour_rgbto256colpixval(uint32_t bbGGRR00,
-                                  CoreWS& ws)
+uint32_t colour_rgbto256colpixval(uint32_t bbGGRR00, JobWS& job)
 {
-    JobWS *job_ws = (JobWS *)ws.currentJob();
     PDumperCall call = {0};
     call.r0 = bbGGRR00;
-    call.r2 = job_ws->config().stripType();
-    call.r3 = (uint32_t)(uintptr_t)&job_ws->config().pdumperWord();
-    call.r4 = job_ws->output().halftoneWord();
+    call.r2 = job.config().stripType();
+    call.r3 = (uint32_t)(uintptr_t)&job.config().pdumperWord();
+    call.r4 = job.output().halftoneWord();
 
-    MyError err = CallPDumperForJob(job_ws, ws,
-                                            PDumperReason_ColourSet,
-                                            &call);
+    MyError err = CallPDumperForJob(job,
+                                    PDumperReason_ColourSet,
+                                    call);
     if (err)
         return 0;
 
@@ -144,15 +142,15 @@ uint8_t colour_rgbtopixval(uint32_t bbGGRR00,
 void colour_rgbtopixvalwide(uint32_t bbGGRR00,
                             uint32_t* value_out,
                             uint32_t* bytes_out,
-                            CoreWS& ws)
+                            CoreJobWS& coreJob)
 {
-    JobWS *job_ws = (JobWS *)ws.currentJob();
+    JobWS& job = toJobWS(coreJob);
 
 #if Libra1
-    if (job_ws->config().stripType() == 4 || job_ws->config().stripType() == 5) {
+    if (job.config().stripType() == 4 || job.config().stripType() == 5) {
         uint32_t mode_word = 0;
         uint32_t bytes = 0;
-        if (job_ws->config().stripType() == 4) {
+        if (job.config().stripType() == 4) {
             mode_word = (SpriteType_New16bpp << 27);
             bytes = 2;
         } else {
@@ -178,7 +176,7 @@ void colour_rgbtopixvalwide(uint32_t bbGGRR00,
 #endif
 
     if (value_out) {
-        *value_out = colour_rgbto256colpixval(bbGGRR00, ws) & 0xFFu;
+        *value_out = colour_rgbto256colpixval(bbGGRR00, job) & 0xFFu;
     }
     if (bytes_out) {
         *bytes_out = 1;
@@ -186,21 +184,22 @@ void colour_rgbtopixvalwide(uint32_t bbGGRR00,
 }
 
 MyError colour_setrealrgb(uint32_t bbGGRR00,
-                                   CoreWS& ws)
+                          CoreJobWS& coreJob)
 {
-    JobWS *job_ws = (JobWS *)ws.currentJob();
+    JobWS& job = toJobWS(coreJob);
+    CoreWS& ws = CoreWS::instance();
 
 #if Libra1
-    if (job_ws->config().stripType() == 4 || job_ws->config().stripType() == 5) {
-        uint32_t pixval = colour_rgbto256colpixval(bbGGRR00, ws);
+    if (job.config().stripType() == 4 || job.config().stripType() == 5) {
+        uint32_t pixval = colour_rgbto256colpixval(bbGGRR00, job);
         return XOS_SetColour(0, pixval);
     }
 #endif
 
-    uint32_t pixval = colour_rgbto256colpixval(bbGGRR00, ws);
+    uint32_t pixval = colour_rgbto256colpixval(bbGGRR00, job);
 
 #if NbppBufferOK
-    if (job_ws->config().outputBpp() == 8) {
+    if (job.config().outputBpp() == 8) {
         MyError err;
 #if Libra1
         if ((err = XOS_SetColour(0, pixval)) != nullptr)
@@ -214,27 +213,27 @@ MyError colour_setrealrgb(uint32_t bbGGRR00,
         if ((err = vdu_char(ws, (uint8_t)(gcol >> 2))) != nullptr)
             return err;
 #endif
-        if ((err = vdu_counted_string(ws, colour_foretint)) != nullptr)
+        if ((err = vdu_counted_string(colour_foretint)) != nullptr)
             return err;
 
-        if ((err = vdu_char(ws, (uint8_t)((pixval << 6) & 0xFFu))) != nullptr)
+        if ((err = vdu_char((uint8_t)((pixval << 6) & 0xFFu))) != nullptr)
             return err;
 
-        if ((err = vdu_pair(ws, 0)) != nullptr)
+        if ((err = vdu_pair(0)) != nullptr)
             return err;
 
-        if ((err = vdu_pair(ws, 0)) != nullptr)
+        if ((err = vdu_pair(0)) != nullptr)
             return err;
 
-        return vdu_pair(ws, 0);
+        return vdu_pair(0);
     }
 #else
-    (void)job_ws;
+    (void)jobWS;
 #endif
 
     const uint8_t *table = nullptr;
     uint32_t idx = 0;
-    if (job_ws->output().halftoneX() == 4) {
+    if (job.output().halftoneX() == 4) {
         table = fourbyfourECFbytes;
         idx = (pixval >> 8) & 0xFFu;
     } else {
@@ -243,7 +242,7 @@ MyError colour_setrealrgb(uint32_t bbGGRR00,
     }
 
     const uint8_t *entry = table + (idx * 8u);
-    MyError err = vdu_counted_string(ws, setcolourandECF);
+    MyError err = vdu_counted_string(setcolourandECF);
     if (err) {
         return err;
     }
@@ -253,17 +252,17 @@ MyError colour_setrealrgb(uint32_t bbGGRR00,
     uint32_t word1 = (uint32_t)entry[4] | ((uint32_t)entry[5] << 8) |
                      ((uint32_t)entry[6] << 16) | ((uint32_t)entry[7] << 24);
 
-    err = vdu_pair(ws, word0 & 0xFFFFu);
+    err = vdu_pair(word0 & 0xFFFFu);
     if (err) {
         return err;
     }
-    err = vdu_pair(ws, (word0 >> 16) & 0xFFFFu);
+    err = vdu_pair((word0 >> 16) & 0xFFFFu);
     if (err) {
         return err;
     }
-    err = vdu_pair(ws, word1 & 0xFFFFu);
+    err = vdu_pair(word1 & 0xFFFFu);
     if (err) {
         return err;
     }
-    return vdu_pair(ws, (word1 >> 16) & 0xFFFFu);
+    return vdu_pair((word1 >> 16) & 0xFFFFu);
 }

@@ -425,7 +425,7 @@ MyError sprite_plotmasktransformed(uint32_t reason,
                                    const Rect<OS::Unit>* sourceRect,
                                    uint32_t gcolAction,
                                    const Draw::Matrix& matrix,
-                                   CoreWS& ws)
+                                   CoreJobWS& coreJob)
 {
     IntRect rawRect;
     int32_t rawMatrix[6];
@@ -433,6 +433,8 @@ MyError sprite_plotmasktransformed(uint32_t reason,
     if (sourceRect == nullptr)
         flags &= ~(1u << 1);
 
+    CoreWS& ws = CoreWS::instance();
+    (void)coreJob;
     return transsprite_plot(reason, sprite, flags & ~1u,
                             transsprite_source_rect(sourceRect, rawRect),
                             gcolAction, rawMatrix, nullptr, ws);
@@ -444,7 +446,7 @@ MyError sprite_plotmasktransformed(uint32_t reason,
                                    const Rect<OS::Unit>* sourceRect,
                                    uint32_t gcolAction,
                                    const Sprite::Coords& coords,
-                                   CoreWS& ws)
+                                   CoreJobWS& coreJob)
 {
     IntRect rawRect;
     int32_t rawCoords[8];
@@ -452,6 +454,8 @@ MyError sprite_plotmasktransformed(uint32_t reason,
     if (sourceRect == nullptr)
         flags &= ~(1u << 1);
 
+    CoreWS& ws = CoreWS::instance();
+    (void)coreJob;
     return transsprite_plot(reason, sprite, flags | 1u,
                             transsprite_source_rect(sourceRect, rawRect),
                             gcolAction, rawCoords, nullptr, ws);
@@ -464,7 +468,7 @@ MyError sprite_plotspritetransformed(uint32_t reason,
                                      uint32_t gcolAction,
                                      const Draw::Matrix& matrix,
                                      const ColourTrans::Block* trans_table,
-                                     CoreWS& ws)
+                                     CoreJobWS& coreJob)
 {
     IntRect rawRect;
     int32_t rawMatrix[6];
@@ -472,6 +476,8 @@ MyError sprite_plotspritetransformed(uint32_t reason,
     if (sourceRect == nullptr)
         flags &= ~(1u << 1);
 
+    CoreWS& ws = CoreWS::instance();
+    (void)coreJob;
     return transsprite_plot(reason, sprite, flags & ~1u,
                             transsprite_source_rect(sourceRect, rawRect),
                             gcolAction, rawMatrix, trans_table, ws);
@@ -484,7 +490,7 @@ MyError sprite_plotspritetransformed(uint32_t reason,
                                      uint32_t gcolAction,
                                      const Sprite::Coords& coords,
                                      const ColourTrans::Block* trans_table,
-                                     CoreWS& ws)
+                                     CoreJobWS& coreJob)
 {
     IntRect rawRect;
     int32_t rawCoords[8];
@@ -492,6 +498,8 @@ MyError sprite_plotspritetransformed(uint32_t reason,
     if (sourceRect == nullptr)
         flags &= ~(1u << 1);
 
+    CoreWS& ws = CoreWS::instance();
+    (void)coreJob;
     return transsprite_plot(reason, sprite, flags | 1u,
                             transsprite_source_rect(sourceRect, rawRect),
                             gcolAction, rawCoords, trans_table, ws);

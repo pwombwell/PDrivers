@@ -31,10 +31,10 @@ static MyError emit_rgb(uint32_t bbGGRR00,
     return output_immstring("C ", ws);
 }
 
-MyError colour_setrealrgb(uint32_t bbGGRR00, CoreWS& ws)
+MyError colour_setrealrgb(uint32_t bbGGRR00, CoreJobWS& coreJob)
 {
-    CoreJobWS *core_job_ws = ws.currentJob();
-    JobWS& jobWS = (JobWS&)*core_job_ws;
+    CoreWS& ws = CoreWS::instance();
+    JobWS& jobWS = (JobWS&)coreJob;
     PDriverWS& psWS = (PDriverWS&)ws;
 
 #if PSCoordSpeedUps
@@ -44,7 +44,7 @@ MyError colour_setrealrgb(uint32_t bbGGRR00, CoreWS& ws)
 #else
     GraphicsContext& ctx = jobWS.m_context.current();
 
-    if ((core_job_ws->info.features & PDriverInfo::Colour_Colour) == 0u) {
+    if ((coreJob.info.features & PDriverInfo::Colour_Colour) == 0u) {
         uint8_t grey = ColourUtils_rgbtogrey(bbGGRR00);
         if (ctx.m_colour == (uint32_t)grey) {
             return nullptr;
@@ -92,11 +92,10 @@ MyError colour_ensure(CoreWS& ws)
 #endif
 }
 
-uint8_t colour_rgbtopixval(uint32_t bbGGRR00, CoreWS& ws)
+uint8_t colour_rgbtopixval(uint32_t bbGGRR00, CoreJobWS& coreJob)
 {
-    CoreJobWS *core_job_ws = ws.currentJob();
-    JobWS& jobWS = (JobWS&)*core_job_ws;
-    if (!(core_job_ws->info.features() & PDriverInfo::Colour_Colour)) {
+    JobWS& jobWS = (JobWS&)coreJob;
+    if (!(coreJob.info.features() & PDriverInfo::Colour_Colour)) {
         return ColourUtils_rgbtogrey(bbGGRR00);
     }
 
@@ -149,10 +148,10 @@ uint8_t colour_rgbtopixval(uint32_t bbGGRR00, CoreWS& ws)
 void colour_rgbtopixvalwide(uint32_t bbGGRR00,
                             uint32_t *value_out,
                             uint32_t *bytes_out,
-                            CoreWS& ws)
+                            CoreJobWS& coreJob)
 {
     if (value_out) {
-        *value_out = colour_rgbtopixval(bbGGRR00, ws);
+        *value_out = colour_rgbtopixval(bbGGRR00, coreJob);
     }
     if (bytes_out) {
         *bytes_out = 1;

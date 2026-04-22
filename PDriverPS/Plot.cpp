@@ -456,8 +456,9 @@ MyError plot_fillellipse(  int32_t x2, int32_t y2,
     return output_immstring("EF\n", psWS);
 }
 
-MyError plot_fillclipbox(  CoreWS& ws)
+MyError plot_fillclipbox(CoreJobWS& coreJob)
 {
+    CoreWS& ws = CoreWS::instance();
     PDriverWS& psWS = *(PDriverWS *)&ws;
 #if PSCoordSpeedUps
     MyError err = colour_ensure(ws);
@@ -471,8 +472,9 @@ MyError plot_fillclipbox(  CoreWS& ws)
 MyError plot_linebothends(const Point<OS::Unit>& p0,
                           const Point<OS::Unit>& p1,
                           const Point<OS::Unit>& p2,
-                          CoreWS& ws)
+                          CoreJobWS& coreJob)
 {
+    CoreWS& ws = CoreWS::instance();
     return plot_linebothends(plot_x(p0), plot_y(p0),
                              plot_x(p1), plot_y(p1),
                              plot_x(p2), plot_y(p2),
@@ -482,8 +484,9 @@ MyError plot_linebothends(const Point<OS::Unit>& p0,
 MyError plot_linestartonly(const Point<OS::Unit>& p0,
                            const Point<OS::Unit>& p1,
                            const Point<OS::Unit>& p2,
-                           CoreWS& ws)
+                           CoreJobWS& coreJob)
 {
+    CoreWS& ws = CoreWS::instance();
     return plot_linestartonly(plot_x(p0), plot_y(p0),
                               plot_x(p1), plot_y(p1),
                               plot_x(p2), plot_y(p2),
@@ -493,8 +496,9 @@ MyError plot_linestartonly(const Point<OS::Unit>& p0,
 MyError plot_lineendonly(const Point<OS::Unit>& p0,
                          const Point<OS::Unit>& p1,
                          const Point<OS::Unit>& p2,
-                         CoreWS& ws)
+                         CoreJobWS& coreJob)
 {
+    CoreWS& ws = CoreWS::instance();
     return plot_lineendonly(plot_x(p0), plot_y(p0),
                             plot_x(p1), plot_y(p1),
                             plot_x(p2), plot_y(p2),
@@ -504,8 +508,9 @@ MyError plot_lineendonly(const Point<OS::Unit>& p0,
 MyError plot_linenoends(const Point<OS::Unit>& p0,
                         const Point<OS::Unit>& p1,
                         const Point<OS::Unit>& p2,
-                        CoreWS& ws)
+                        CoreJobWS& coreJob)
 {
+    CoreWS& ws = CoreWS::instance();
     return plot_linenoends(plot_x(p0), plot_y(p0),
                            plot_x(p1), plot_y(p1),
                            plot_x(p2), plot_y(p2),
@@ -515,8 +520,9 @@ MyError plot_linenoends(const Point<OS::Unit>& p0,
 MyError plot_line(const Point<OS::Unit>& p0,
                   const Point<OS::Unit>& p1,
                   const Point<OS::Unit>& p2,
-                  CoreWS& ws)
+                  CoreJobWS& coreJob)
 {
+    CoreWS& ws = CoreWS::instance();
     return plot_line(0,
                      plot_x(p0), plot_y(p0),
                      plot_x(p1), plot_y(p1),
@@ -528,8 +534,9 @@ MyError plot_line(const Point<OS::Unit>& p0,
 MyError plot_dottedbothends(const Point<OS::Unit>& p0,
                             const Point<OS::Unit>& p1,
                             const Point<OS::Unit>& p2,
-                            CoreWS& ws)
+                            CoreJobWS& coreJob)
 {
+    CoreWS& ws = CoreWS::instance();
     return plot_dottedbothends(plot_x(p0), plot_y(p0),
                                plot_x(p1), plot_y(p1),
                                plot_x(p2), plot_y(p2),
@@ -539,8 +546,9 @@ MyError plot_dottedbothends(const Point<OS::Unit>& p0,
 MyError plot_dottedstartonly(const Point<OS::Unit>& p0,
                              const Point<OS::Unit>& p1,
                              const Point<OS::Unit>& p2,
-                             CoreWS& ws)
+                             CoreJobWS& coreJob)
 {
+    CoreWS& ws = CoreWS::instance();
     return plot_dottedstartonly(plot_x(p0), plot_y(p0),
                                 plot_x(p1), plot_y(p1),
                                 plot_x(p2), plot_y(p2),
@@ -550,8 +558,9 @@ MyError plot_dottedstartonly(const Point<OS::Unit>& p0,
 MyError plot_dottedendonly(const Point<OS::Unit>& p0,
                            const Point<OS::Unit>& p1,
                            const Point<OS::Unit>& p2,
-                           CoreWS& ws)
+                           CoreJobWS& coreJob)
 {
+    CoreWS& ws = CoreWS::instance();
     return plot_dottedendonly(plot_x(p0), plot_y(p0),
                               plot_x(p1), plot_y(p1),
                               plot_x(p2), plot_y(p2),
@@ -561,8 +570,9 @@ MyError plot_dottedendonly(const Point<OS::Unit>& p0,
 MyError plot_dottednoends(const Point<OS::Unit>& p0,
                           const Point<OS::Unit>& p1,
                           const Point<OS::Unit>& p2,
-                          CoreWS& ws)
+                          CoreJobWS& coreJob)
 {
+    CoreWS& ws = CoreWS::instance();
     return plot_dottednoends(plot_x(p0), plot_y(p0),
                              plot_x(p1), plot_y(p1),
                              plot_x(p2), plot_y(p2),
@@ -572,8 +582,9 @@ MyError plot_dottednoends(const Point<OS::Unit>& p0,
 MyError plot_dotted(const Point<OS::Unit>& p0,
                     const Point<OS::Unit>& p1,
                     const Point<OS::Unit>& p2,
-                    CoreWS& ws)
+                    CoreJobWS& coreJob)
 {
+    CoreWS& ws = CoreWS::instance();
     return plot_dotted(plot_x(p0), plot_y(p0),
                        plot_x(p1), plot_y(p1),
                        plot_x(p2), plot_y(p2),
@@ -584,8 +595,9 @@ MyError plot_dotted(const Point<OS::Unit>& p0,
 MyError plot_point(const Point<OS::Unit>& p0,
                    const Point<OS::Unit>& p1,
                    const Point<OS::Unit>& p2,
-                   CoreWS& ws)
+                   CoreJobWS& coreJob)
 {
+    CoreWS& ws = CoreWS::instance();
     return plot_point(plot_x(p0), plot_y(p0),
                       plot_x(p1), plot_y(p1),
                       plot_x(p2), plot_y(p2),
@@ -595,8 +607,9 @@ MyError plot_point(const Point<OS::Unit>& p0,
 MyError plot_triangle(const Point<OS::Unit>& p0,
                       const Point<OS::Unit>& p1,
                       const Point<OS::Unit>& p2,
-                      CoreWS& ws)
+                      CoreJobWS& coreJob)
 {
+    CoreWS& ws = CoreWS::instance();
     return plot_triangle(plot_x(p0), plot_y(p0),
                          plot_x(p1), plot_y(p1),
                          plot_x(p2), plot_y(p2),
@@ -606,8 +619,9 @@ MyError plot_triangle(const Point<OS::Unit>& p0,
 MyError plot_rectangle(const Point<OS::Unit>& p0,
                        const Point<OS::Unit>& p1,
                        const Point<OS::Unit>& p2,
-                       CoreWS& ws)
+                       CoreJobWS& coreJob)
 {
+    CoreWS& ws = CoreWS::instance();
     return plot_rectangle(plot_x(p0), plot_y(p0),
                           plot_x(p1), plot_y(p1),
                           plot_x(p2), plot_y(p2),
@@ -617,8 +631,9 @@ MyError plot_rectangle(const Point<OS::Unit>& p0,
 MyError plot_parallelogram(const Point<OS::Unit>& p0,
                            const Point<OS::Unit>& p1,
                            const Point<OS::Unit>& p2,
-                           CoreWS& ws)
+                           CoreJobWS& coreJob)
 {
+    CoreWS& ws = CoreWS::instance();
     return plot_parallelogram(plot_x(p0), plot_y(p0),
                               plot_x(p1), plot_y(p1),
                               plot_x(p2), plot_y(p2),
@@ -628,8 +643,9 @@ MyError plot_parallelogram(const Point<OS::Unit>& p0,
 MyError plot_strokecircle(const Point<OS::Unit>& p0,
                           const Point<OS::Unit>& p1,
                           const Point<OS::Unit>& p2,
-                          CoreWS& ws)
+                          CoreJobWS& coreJob)
 {
+    CoreWS& ws = CoreWS::instance();
     return plot_strokecircle(plot_x(p0), plot_y(p0),
                              plot_x(p1), plot_y(p1),
                              plot_x(p2), plot_y(p2),
@@ -639,8 +655,9 @@ MyError plot_strokecircle(const Point<OS::Unit>& p0,
 MyError plot_fillcircle(const Point<OS::Unit>& p0,
                         const Point<OS::Unit>& p1,
                         const Point<OS::Unit>& p2,
-                        CoreWS& ws)
+                        CoreJobWS& coreJob)
 {
+    CoreWS& ws = CoreWS::instance();
     return plot_fillcircle(plot_x(p0), plot_y(p0),
                            plot_x(p1), plot_y(p1),
                            plot_x(p2), plot_y(p2),
@@ -650,8 +667,9 @@ MyError plot_fillcircle(const Point<OS::Unit>& p0,
 MyError plot_strokearc(const Point<OS::Unit>& p0,
                        const Point<OS::Unit>& p1,
                        const Point<OS::Unit>& p2,
-                       CoreWS& ws)
+                       CoreJobWS& coreJob)
 {
+    CoreWS& ws = CoreWS::instance();
     return plot_strokearc(plot_x(p0), plot_y(p0),
                           plot_x(p1), plot_y(p1),
                           plot_x(p2), plot_y(p2),
@@ -661,8 +679,9 @@ MyError plot_strokearc(const Point<OS::Unit>& p0,
 MyError plot_fillchord(const Point<OS::Unit>& p0,
                        const Point<OS::Unit>& p1,
                        const Point<OS::Unit>& p2,
-                       CoreWS& ws)
+                       CoreJobWS& coreJob)
 {
+    CoreWS& ws = CoreWS::instance();
     return plot_fillchord(plot_x(p0), plot_y(p0),
                           plot_x(p1), plot_y(p1),
                           plot_x(p2), plot_y(p2),
@@ -672,8 +691,9 @@ MyError plot_fillchord(const Point<OS::Unit>& p0,
 MyError plot_fillsector(const Point<OS::Unit>& p0,
                         const Point<OS::Unit>& p1,
                         const Point<OS::Unit>& p2,
-                        CoreWS& ws)
+                        CoreJobWS& coreJob)
 {
+    CoreWS& ws = CoreWS::instance();
     return plot_fillsector(plot_x(p0), plot_y(p0),
                            plot_x(p1), plot_y(p1),
                            plot_x(p2), plot_y(p2),
@@ -683,8 +703,9 @@ MyError plot_fillsector(const Point<OS::Unit>& p0,
 MyError plot_strokeellipse(const Point<OS::Unit>& p0,
                            const Point<OS::Unit>& p1,
                            const Point<OS::Unit>& p2,
-                           CoreWS& ws)
+                           CoreJobWS& coreJob)
 {
+    CoreWS& ws = CoreWS::instance();
     return plot_strokeellipse(plot_x(p0), plot_y(p0),
                               plot_x(p1), plot_y(p1),
                               plot_x(p2), plot_y(p2),
@@ -694,8 +715,9 @@ MyError plot_strokeellipse(const Point<OS::Unit>& p0,
 MyError plot_fillellipse(const Point<OS::Unit>& p0,
                          const Point<OS::Unit>& p1,
                          const Point<OS::Unit>& p2,
-                         CoreWS& ws)
+                         CoreJobWS& coreJob)
 {
+    CoreWS& ws = CoreWS::instance();
     return plot_fillellipse(plot_x(p0), plot_y(p0),
                             plot_x(p1), plot_y(p1),
                             plot_x(p2), plot_y(p2),

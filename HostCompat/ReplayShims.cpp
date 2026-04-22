@@ -11,12 +11,22 @@
 #include "RLibX/OSGBPB.h"
 
 #include <errno.h>
+#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
 
 static _kernel_oserror g_replayError;
+
+static bool replayDebugEnabled()
+{
+    static int s_enabled = -1;
+    if (s_enabled < 0)
+        s_enabled = getenv("PDRIVER_REPLAY_DEBUG") != nullptr ? 1 : 0;
+
+    return s_enabled != 0;
+}
 
 // TODO(capture-replay): keep host shims here as replay coverage expands.
 // Upcoming work is sprite/JPEG-oriented SWI shims backed by captured assets.
@@ -30,6 +40,38 @@ MyError MyError::OOM()
 }
 
 } // namespace riscos
+
+CoreWS& CoreWS::instance()
+{
+    return PDriverWS::instance();
+}
+
+PDriverWS& CoreWS::toPDriverWS()
+{
+    return (PDriverWS&)*this;
+}
+
+const PDriverWS& CoreWS::toPDriverWS() const
+{
+    return (const PDriverWS&)*this;
+}
+
+void debugLogv(const char* fmt, va_list ap)
+{
+    if (!replayDebugEnabled())
+        return;
+
+    vfprintf(stderr, fmt, ap);
+    fputc('\n', stderr);
+}
+
+void debugLog(const char* fmt, ...)
+{
+    va_list ap;
+    va_start(ap, fmt);
+    debugLogv(fmt, ap);
+    va_end(ap);
+}
 
 static char* duplicateCtrlString(const char* name)
 {

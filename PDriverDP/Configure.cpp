@@ -158,20 +158,16 @@ MyError configure_setprinter(CoreWS& ws)
     return ws.messages.lookupError(ErrorBlock_PrintBadSetPrinter);
 }
 
-MyError configure_setdriver(const CoreSetDriverArgs *args, CoreWS& ws)
+MyError configure_setdriver(const CoreSetDriverArgs& args, CoreWS& ws)
 {
-    if (!args) {
-        return nullptr;
-    }
-
     PDriverWS* dp_ws = (PDriverWS *)&ws;
 
-    uint32_t pdumper_number = args->r1;
-    const char* command = (const char *)(uintptr_t)args->r2;
-    const uint8_t* pdumper_data = (const uint8_t *)(uintptr_t)args->r3;
-    const uint8_t* config_block = (const uint8_t *)(uintptr_t)args->r4;
+    uint32_t pdumper_number = args.r1;
+    const char* command = (const char *)(uintptr_t)args.r2;
+    const uint8_t* pdumper_data = (const uint8_t *)(uintptr_t)args.r3;
+    const uint8_t* config_block = (const uint8_t *)(uintptr_t)args.r4;
 
-    dp_ws->printer_configureword = args->r5;
+    dp_ws->printer_configureword = args.r5;
 
     if (config_block)
         memcpy(&dp_ws->printer_dump_depth, config_block, 256);
@@ -256,7 +252,7 @@ MyError configure_setdriver(const CoreSetDriverArgs *args, CoreWS& ws)
         call.r4 = (uint32_t)(uintptr_t)config_block;
         call.r5 = dp_ws->printer_configureword;
 
-        MyError err = CallPDumper(ws, PDumperReason_SetDriver, &call);
+        MyError err = CallPDumper(ws, PDumperReason_SetDriver, call);
         dp_ws->pending_info_flag = 0;
         return err;
     }

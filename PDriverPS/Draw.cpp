@@ -610,9 +610,10 @@ static MyError draw_outputpathforclosedstroke(Draw::Path path,
 MyError draw_boundaryonly(Draw::Path path,
                                   const Draw::Matrix* matrix,
                                   Draw::Unit flatness,
-                                  CoreWS& ws)
+                                  CoreJobWS& coreJob)
 {
-    JobWS& job(*(JobWS*)ws.currentJob());
+    CoreWS& ws = CoreWS::instance();
+    JobWS& job(toJobWS(coreJob));
     PDriverWS& psWS = *(PDriverWS *)&ws;
     MyError err;
     if ((err = draw_outputtransformandflatness(matrix, flatness, ws)) != nullptr)
@@ -629,18 +630,19 @@ MyError draw_interiornobdry(Draw::Path path,
                                     uint32_t flags,
                                     const Draw::Matrix* matrix,
                                     Draw::Unit flatness,
-                                    CoreWS& ws)
+                                    CoreJobWS& coreJob)
 {
-    return draw_interior(path, flags, matrix, flatness, ws);
+    return draw_interior(path, flags, matrix, flatness, coreJob);
 }
 
 MyError draw_interior(Draw::Path path,
                               uint32_t flags,
                               const Draw::Matrix* matrix,
                               Draw::Unit flatness,
-                              CoreWS& ws)
+                              CoreJobWS& coreJob)
 {
-    JobWS *ps_job_ws = (JobWS *)ws.currentJob();
+    CoreWS& ws = CoreWS::instance();
+    JobWS& job = toJobWS(coreJob);
     PDriverWS& psWS = *(PDriverWS *)&ws;
     MyError err = draw_outputtransformandflatness(matrix, flatness,
                                                           ws);
@@ -661,20 +663,20 @@ MyError draw_interior(Draw::Path path,
     if (err) {
         return err;
     }
-    return output_grestore(*ps_job_ws, psWS);
+    return output_grestore(job, psWS);
 }
 
 MyError draw_interiorwithbdry(Draw::Path path,
                                       uint32_t flags,
                                       const Draw::Matrix* matrix,
                                       Draw::Unit flatness,
-                                      CoreWS& ws)
+                                      CoreJobWS& coreJob)
 {
-    MyError err = draw_interior(path, flags, matrix, flatness, ws);
+    MyError err = draw_interior(path, flags, matrix, flatness, coreJob);
     if (err) {
         return err;
     }
-    return draw_boundaryonly(path, matrix, flatness, ws);
+    return draw_boundaryonly(path, matrix, flatness, coreJob);
 }
 
 static bool draw_stroke_is_easy(const Draw::CapJoin* capJoin)
@@ -693,10 +695,10 @@ MyError draw_strokenobdry(Draw::Path path,
                                   Draw::Unit thickness,
                                   const Draw::CapJoin* capJoin,
                                   const Draw::DashPattern* dash,
-                                  CoreWS& ws)
+                                  CoreJobWS& coreJob)
 {
     return draw_stroke(path, matrix, flatness, thickness, capJoin, dash,
-                       ws);
+                       coreJob);
 }
 
 MyError draw_strokewithbdry(Draw::Path path,
@@ -705,10 +707,10 @@ MyError draw_strokewithbdry(Draw::Path path,
                                     Draw::Unit thickness,
                                     const Draw::CapJoin* capJoin,
                                     const Draw::DashPattern* dash,
-                                    CoreWS& ws)
+                                    CoreJobWS& coreJob)
 {
     return draw_stroke(path, matrix, flatness, thickness, capJoin, dash,
-                       ws);
+                       coreJob);
 }
 
 // `draw_stroke_easy`
@@ -747,9 +749,10 @@ MyError draw_stroke(Draw::Path path,
                             Draw::Unit thickness,
                             const Draw::CapJoin* capJoin,
                             const Draw::DashPattern* dashPattern,
-                            CoreWS& ws)
+                            CoreJobWS& coreJob)
 {
-    JobWS *ps_job_ws = (JobWS *)ws.currentJob();
+    CoreWS& ws = CoreWS::instance();
+    JobWS& job = toJobWS(coreJob);
     PDriverWS& psWS = *(PDriverWS *)&ws;
 
     if (draw_stroke_is_easy(capJoin))
@@ -811,16 +814,17 @@ MyError draw_stroke(Draw::Path path,
     if ((err = draw_outputbysubpaths(flattenedPath, psWS)) != nullptr)
         return err;
 
-    return output_grestore(*ps_job_ws, psWS);
+    return output_grestore(job, psWS);
 }
 
 MyError draw_thinstroke(Draw::Path path,
                                 const Draw::Matrix* matrix,
                                 Draw::Unit flatness,
                                 const Draw::DashPattern* dash,
-                                CoreWS& ws)
+                                CoreJobWS& coreJob)
 {
-    JobWS *ps_job_ws = (JobWS *)ws.currentJob();
+    CoreWS& ws = CoreWS::instance();
+    JobWS& job = toJobWS(coreJob);
     PDriverWS& psWS = *(PDriverWS *)&ws;
     MyError err;
 
@@ -834,5 +838,5 @@ MyError draw_thinstroke(Draw::Path path,
     if ((err = output_immstring("0 LW St ", psWS)) != nullptr)
         return err;
 
-    return output_grestore(*ps_job_ws, psWS);
+    return output_grestore(job, psWS);
 }

@@ -215,94 +215,94 @@ void colour_rgbtopixvalwide(uint32_t bbGGRR00,
 MyError plot_linebothends(const Point<OS::Unit>& p0, // new point.
                           const Point<OS::Unit>& p1, // old point.
                           const Point<OS::Unit>& p2, // older point.
-                          CoreWS& ws);
+                          CoreJobWS& coreJob);
 MyError plot_linestartonly(const Point<OS::Unit>& p0, // new point.
                           const Point<OS::Unit>& p1, // old point.
                           const Point<OS::Unit>& p2, // older point.
-                          CoreWS& ws);
+                          CoreJobWS& coreJob);
 MyError plot_lineendonly(const Point<OS::Unit>& p0, // new point.
                           const Point<OS::Unit>& p1, // old point.
                           const Point<OS::Unit>& p2, // older point.
-                          CoreWS& ws);
+                          CoreJobWS& coreJob);
 MyError plot_linenoends(const Point<OS::Unit>& p0, // new point.
                           const Point<OS::Unit>& p1, // old point.
                           const Point<OS::Unit>& p2, // older point.
-                          CoreWS& ws);
+                          CoreJobWS& coreJob);
 MyError plot_line(const Point<OS::Unit>& p0, // new point.
                           const Point<OS::Unit>& p1, // old point.
                           const Point<OS::Unit>& p2, // older point.
-                          CoreWS& ws);
+                          CoreJobWS& coreJob);
 
 #if defined(RealDottedLines) && RealDottedLines
 MyError plot_dottedbothends(const Point<OS::Unit>& p0, // new point.
                           const Point<OS::Unit>& p1, // old point.
                           const Point<OS::Unit>& p2, // older point.
-                          CoreWS& ws);
+                          CoreJobWS& coreJob);
 MyError plot_dottedstartonly(const Point<OS::Unit>& p0, // new point.
                           const Point<OS::Unit>& p1, // old point.
                           const Point<OS::Unit>& p2, // older point.
-                          CoreWS& ws);
+                          CoreJobWS& coreJob);
 MyError plot_dottedendonly(const Point<OS::Unit>& p0, // new point.
                           const Point<OS::Unit>& p1, // old point.
                           const Point<OS::Unit>& p2, // older point.
-                          CoreWS& ws);
+                          CoreJobWS& coreJob);
 MyError plot_dottednoends(const Point<OS::Unit>& p0, // new point.
                           const Point<OS::Unit>& p1, // old point.
                           const Point<OS::Unit>& p2, // older point.
-                          CoreWS& ws);
+                          CoreJobWS& coreJob);
 MyError plot_dotted(const Point<OS::Unit>& p0, // new point.
                           const Point<OS::Unit>& p1, // old point.
                           const Point<OS::Unit>& p2, // older point.
-                          CoreWS& ws);
+                          CoreJobWS& coreJob);
 #endif
 
 MyError plot_point(const Point<OS::Unit>& p0, // new point.
                           const Point<OS::Unit>& p1, // old point.
                           const Point<OS::Unit>& p2, // older point.
-                          CoreWS& ws);
+                          CoreJobWS& coreJob);
 MyError plot_triangle(const Point<OS::Unit>& p0, // new point.
                           const Point<OS::Unit>& p1, // old point.
                           const Point<OS::Unit>& p2, // older point.
-                          CoreWS& ws);
+                          CoreJobWS& coreJob);
 MyError plot_rectangle(const Point<OS::Unit>& p0, // new point.
                           const Point<OS::Unit>& p1, // old point.
                           const Point<OS::Unit>& p2, // older point.
-                          CoreWS& ws);
+                          CoreJobWS& coreJob);
 MyError plot_parallelogram(const Point<OS::Unit>& p0, // new point.
                           const Point<OS::Unit>& p1, // old point.
                           const Point<OS::Unit>& p2, // older point.
-                          CoreWS& ws);
+                          CoreJobWS& coreJob);
 MyError plot_strokecircle(const Point<OS::Unit>& p0, // new point.
                           const Point<OS::Unit>& p1, // old point.
                           const Point<OS::Unit>& p2, // older point.
-                          CoreWS& ws);
+                          CoreJobWS& coreJob);
 MyError plot_fillcircle(const Point<OS::Unit>& p0, // new point.
                           const Point<OS::Unit>& p1, // old point.
                           const Point<OS::Unit>& p2, // older point.
-                          CoreWS& ws);
+                          CoreJobWS& coreJob);
 MyError plot_strokearc(const Point<OS::Unit>& p0, // new point.
                           const Point<OS::Unit>& p1, // old point.
                           const Point<OS::Unit>& p2, // older point.
-                          CoreWS& ws);
+                          CoreJobWS& coreJob);
 MyError plot_fillchord(const Point<OS::Unit>& p0, // new point.
                           const Point<OS::Unit>& p1, // old point.
                           const Point<OS::Unit>& p2, // older point.
-                          CoreWS& ws);
+                          CoreJobWS& coreJob);
 MyError plot_fillsector(const Point<OS::Unit>& p0, // new point.
                           const Point<OS::Unit>& p1, // old point.
                           const Point<OS::Unit>& p2, // older point.
-                          CoreWS& ws);
+                          CoreJobWS& coreJob);
 MyError plot_strokeellipse(const Point<OS::Unit>& p0, // new point.
                           const Point<OS::Unit>& p1, // old point.
                           const Point<OS::Unit>& p2, // older point.
-                          CoreWS& ws);
+                          CoreJobWS& coreJob);
 MyError plot_fillellipse(const Point<OS::Unit>& p0, // new point.
                           const Point<OS::Unit>& p1, // old point.
                           const Point<OS::Unit>& p2, // older point.
-                          CoreWS& ws);
+                          CoreJobWS& coreJob);
 
 /* Fill the current clipping box. */
-MyError plot_fillclipbox(CoreWS& ws);
+MyError plot_fillclipbox(CoreJobWS& coreJob);
 
 
 /* Draw handling routines. */
@@ -319,48 +319,48 @@ MyError plot_fillclipbox(CoreWS& ws);
 MyError draw_boundaryonly(Draw::Path path,
                           const Draw::Matrix* matrix,
                           Draw::Unit flatness,
-                          CoreWS& ws);
+                          CoreJobWS& coreJob);
 MyError draw_interiornobdry(Draw::Path path,
                             uint32_t flags,
                             const Draw::Matrix* matrix,
                             Draw::Unit flatness,
-                            CoreWS& ws);
+                            CoreJobWS& coreJob);
 MyError draw_interior(Draw::Path path,
                       uint32_t flags,
                       const Draw::Matrix* matrix,
                       Draw::Unit flatness,
-                      CoreWS& ws);
+                      CoreJobWS& coreJob);
 MyError draw_interiorwithbdry(Draw::Path path,
                               uint32_t flags,
                               const Draw::Matrix* matrix,
                               Draw::Unit flatness,
-                              CoreWS& ws);
+                              CoreJobWS& coreJob);
 MyError draw_strokenobdry(Draw::Path path,
                           const Draw::Matrix* matrix,
                           Draw::Unit flatness,
                           Draw::Unit thickness,
                           const Draw::CapJoin* capJoin,
                           const Draw::DashPattern* dashPattern,
-                          CoreWS& ws);
+                          CoreJobWS& coreJob);
 MyError draw_stroke(Draw::Path path,
                     const Draw::Matrix* matrix,
                     Draw::Unit flatness,
                     Draw::Unit thickness,
                     const Draw::CapJoin* capJoin,
                     const Draw::DashPattern* dashPattern,
-                    CoreWS& ws);
+                    CoreJobWS& coreJob);
 MyError draw_strokewithbdry(Draw::Path path,
                             const Draw::Matrix* matrix,
                             Draw::Unit flatness,
                             Draw::Unit thickness,
                             const Draw::CapJoin* capJoin,
                             const Draw::DashPattern* dashPattern,
-                            CoreWS& ws);
+                            CoreJobWS& coreJob);
 MyError draw_thinstroke(Draw::Path path,
                         const Draw::Matrix* matrix,
                         Draw::Unit flatness,
                         const Draw::DashPattern* dashPattern,
-                        CoreWS& ws);
+                        CoreJobWS& coreJob);
 
 
 /* Sprite handling routines. */
@@ -383,12 +383,12 @@ MyError sprite_put(uint32_t reason,
                    OS::GCOLAction gcolAction,
                    const Sprite::ScaleFactor* scale,
                    const ColourTrans::Block* table,
-                   CoreWS& ws);
+                   CoreJobWS& coreJob);
 MyError sprite_mask(uint32_t reason,
                    const Sprite::Selector& sprite,
                    const Point<OS::Unit>& point,
                    const Sprite::ScaleFactor* scale,
-                   CoreWS& ws);
+                   CoreJobWS& coreJob);
 
 /* Transformed sprite handling routines. */
 
@@ -412,7 +412,7 @@ MyError sprite_plotspritetransformed(uint32_t reason,
                                      uint32_t gcolAction,
                                      const Draw::Matrix& matrix,
                                      const ColourTrans::Block* table,
-                                     CoreWS& ws);
+                                     CoreJobWS& coreJob);
 MyError sprite_plotspritetransformed(uint32_t reason,
                                      const Sprite::Selector& sprite,
                                      uint32_t flags,
@@ -420,7 +420,7 @@ MyError sprite_plotspritetransformed(uint32_t reason,
                                      uint32_t gcolAction,
                                      const Sprite::Coords& coords,
                                      const ColourTrans::Block* table,
-                                     CoreWS& ws);
+                                     CoreJobWS& coreJob);
 
 MyError sprite_plotmasktransformed(uint32_t reason,
                                    const Sprite::Selector& sprite,
@@ -428,14 +428,14 @@ MyError sprite_plotmasktransformed(uint32_t reason,
                                    const Rect<OS::Unit>* sourceRect,
                                    uint32_t gcolAction,
                                    const Draw::Matrix& matrix,
-                                   CoreWS& ws);
+                                   CoreJobWS& coreJob);
 MyError sprite_plotmasktransformed(uint32_t reason,
                                    const Sprite::Selector& sprite,
                                    uint32_t flags,
                                    const Rect<OS::Unit>* sourceRect,
                                    uint32_t gcolAction,
                                    const Sprite::Coords& coords,
-                                   CoreWS& ws);
+                                   CoreJobWS& coreJob);
 
 /* VDU 5 character handling routines. */
 
@@ -501,8 +501,8 @@ MyError font_savecolours(CoreJobWS& coreJob);
  * passes receives pass count (>= 1).
  */
 MyError font_stringstart(uint32_t *max_chars_minus1,
-                                 uint32_t *passes,
-                                CoreJobWS& coreJob);
+                         uint32_t *passes,
+                         CoreJobWS& coreJob);
 
 
 /* Start one painting pass (countdown pass number). */
@@ -515,10 +515,10 @@ MyError font_passstart(uint32_t pass, CoreJobWS& coreJob);
  * millipoints relative to lower-left of user's box.
  */
 MyError font_paintchunk(const uint8_t *chunk,
-                                const Geometry::Point<OS::Millipoint>& position,
-                                uint32_t length,
-                                uint32_t pass,
-                                CoreJobWS& coreJob);
+                        const Geometry::Point<OS::Millipoint>& position,
+                        uint32_t length,
+                        uint32_t pass,
+                        CoreJobWS& coreJob);
 
 /* End one painting pass (countdown pass number). */
 MyError font_passend(uint32_t pass, CoreJobWS& coreJob);
@@ -543,7 +543,7 @@ MyError font_declare(const char* name, uint32_t flags, CoreJobWS& coreJob);
 
 /* Called when JPEG ctrans handle is requested. */
 MyError jpeg_ctrans_handle(ColourTrans::Block& outTableDescriptor,
-                                   CoreWS& ws);
+                           CoreWS& ws);
 
 /*
  * Handle intercepted JPEG_PlotScaled calls.

@@ -62,7 +62,6 @@ enum {
     DashEntries = 64 + 2,
     JobSpriteScaleWords = 8,
     JobSlavedFontBytes = 256,
-    JobPrevFontScaleBytes = 8,
     JobFontTranslationBytes = 8
 };
 
@@ -171,9 +170,6 @@ public:
     uint32_t currentYScale() const { return m_currentYScale.raw(); }
     Base::Fixed<16> currentXScaleNEW() const { return m_currentXScale; }
     Base::Fixed<16> currentYScaleNEW() const { return m_currentYScale; }
-
-    uint32_t currentXOffset() const { return m_currentOffset.dx.raw(); }
-    uint32_t currentYOffset() const { return m_currentOffset.dy.raw(); }
 
     Offset<Draw::Unit> currentOffset() const { return m_currentOffset; }
 
@@ -312,7 +308,8 @@ struct JobWS : public CoreJobWS
 
     /* Font handling workspace. */
     uint8_t          m_slavedFonts[DP::JobSlavedFontBytes];
-    uint8_t          m_prevFontScale[DP::JobPrevFontScaleBytes];
+    uint32_t         m_prevFontScaleX;
+    uint32_t         m_prevFontScaleY;
     uint8_t          m_fontTranslation[DP::JobFontTranslationBytes];
 
     uint32_t         m_fontFG;
@@ -333,7 +330,6 @@ struct JobWS : public CoreJobWS
     const DP::PlotWorkspace& plot() const { return m_plot; }
     int32_t* fontCoordBlockWords() { return (int32_t *)(void *)m_fontCoordBlock; }
     uint8_t* slavedFonts() { return m_slavedFonts; }
-    int32_t* prevFontScaleWords() { return (int32_t *)(void *)m_prevFontScale; }
 };
 
 inline JobWS& toJobWS(CoreJobWS& coreJobWS)

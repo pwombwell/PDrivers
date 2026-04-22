@@ -127,6 +127,7 @@ _kernel_oserror* PDriver_CurrentJob_Handler(int number,
                                             _kernel_swi_regs *regs,
                                             void *pw)
 {
+    debugLog("currentjob");
     regs->r[0] = (uintptr_t)PDriver::currentJob();
 
     return nullptr;
@@ -136,6 +137,7 @@ _kernel_oserror* PDriver_EnumerateJobs_Handler(int number,
                                                _kernel_swi_regs *regs,
                                                void *pw)
 {
+    debugLog("enumeratejobs from:%u", regs->r[0]);
 CoreWS& ws = CoreWS::instance();
 return ws.messages.lookupError(ErrorBlock_PrintNotOnePage).toKernelOSError();
 
@@ -155,6 +157,7 @@ _kernel_oserror* PDriver_CheckFeatures_Handler(int number,
                                                _kernel_swi_regs* regs,
                                                void* pw)
 {
+    debugLog("checkfeatures r0:%u r1:%u", regs->r[0], regs->r[1]);
     return PDriver::checkFeatures(OS::Regs(regs)).toKernelOSError();
 }
 
@@ -162,6 +165,7 @@ _kernel_oserror* PDriver_PageSize_Handler(int number,
                                           _kernel_swi_regs* regs,
                                           void* pw)
 {
+    debugLog("pagesize");
     const PDriverPageSize& pageSize = PDriver::pageSize();
 
     regs->r[1] = pageSize.size.width.raw();
@@ -178,6 +182,7 @@ _kernel_oserror* PDriver_SetPageSize_Handler(int number,
                                              _kernel_swi_regs* regs,
                                              void* pw)
 {
+    debugLog("setpagesize %d,%d", regs->r[1], regs->r[2]);
     PDriverPageSize pageSize;
 
     pageSize.size.width = regs->r[1];
@@ -216,7 +221,7 @@ _kernel_oserror* PDriver_EndJob_Handler(int number,
                                         _kernel_swi_regs* regs,
                                         void* pw)
 {
-    debugLog("endjob");
+    debugLog("endjob %u", regs->r[0]);
     return PDriver::endJob(FileHandle(regs->r[0])).toKernelOSError();
 }
 
@@ -235,6 +240,7 @@ _kernel_oserror* PDriver_Reset_Handler(int number,
                                        _kernel_swi_regs* regs,
                                        void* pw)
 {
+    debugLog("reset");
     CoreWS& ws = CoreWS::instance();
 return ws.messages.lookupError(ErrorBlock_PrintNoColour).toKernelOSError();
 
@@ -245,7 +251,7 @@ _kernel_oserror* PDriver_GiveRectangle_Handler(int number,
                                                _kernel_swi_regs* regs,
                                                void* pw)
 {
-    debugLog("giverectangle");
+    debugLog("giverectangle id:%u", regs->r[0]);
 
     uint32_t id = regs->r[0];
     const Rect<OS::Unit>* box = (const Rect<OS::Unit>*)regs->r[1];
@@ -262,7 +268,7 @@ _kernel_oserror* PDriver_DrawPage_Handler(int number,
                                           _kernel_swi_regs* regs,
                                           void* pw)
 {
-    debugLog("drawpage");
+    debugLog("drawpage copies:%u seq:%u", regs->r[0], regs->r[2]);
 
     uint32_t copiesRemaining = regs->r[0];
     Rect<OS::Unit>* rect = (Rect<OS::Unit>*)regs->r[1];
@@ -314,7 +320,7 @@ _kernel_oserror* PDriver_CancelJob_Handler(int number,
                                            _kernel_swi_regs* regs,
                                            void* pw)
 {
-    debugLog("canceljob");
+    debugLog("canceljob %u", regs->r[0]);
 
     return PDriver::cancelJob(OS::Regs(regs)).toKernelOSError();
 }
@@ -323,6 +329,7 @@ _kernel_oserror* PDriver_ScreenDump_Handler(int number,
                                             _kernel_swi_regs* regs,
                                             void* pw)
 {
+    debugLog("screendump r0:%u", regs->r[0]);
     return PDriver::screenDump(OS::Regs(regs)).toKernelOSError();
 }
 
@@ -330,7 +337,7 @@ _kernel_oserror* PDriver_DeclareFont_Handler(int number,
                                              _kernel_swi_regs* regs,
                                              void* pw)
 {
-    debugLog("declarefont");
+    debugLog("declarefont handle:%u flags:%u", regs->r[0], regs->r[2]);
 
     uint32_t fontHandle = regs->r[0];
     const char* name = (const char *)(uintptr_t)regs->r[1];
@@ -361,6 +368,9 @@ _kernel_oserror* PDriver_CancelJobWithError_Handler(int number,
                                                     _kernel_swi_regs *regs,
                                                     void *pw)
 {
+    debugLog("canceljobwitherror file:%u err:%p",
+             regs->r[0],
+             (void*)(uintptr_t)regs->r[1]);
 CoreWS& ws = CoreWS::instance();
 return ws.messages.lookupError(ErrorBlock_PDumperInUse).toKernelOSError();
 
@@ -373,6 +383,7 @@ _kernel_oserror* PDriver_InsertIllustration_Handler(int number,
                                                     _kernel_swi_regs* regs,
                                                     void* pw)
 {
+    debugLog("insertillustration file:%u", regs->r[0]);
     FileHandle handle = regs->r[0];
     const Draw::Path* clipPath = (const Draw::Path*)regs->r[1];
     const Point<OS::Unit> bottomLeft = Point<OS::Unit>(regs->r[2], regs->r[3]);
@@ -387,6 +398,8 @@ _kernel_oserror* PDriver_SetDriver_Handler(int number,
                                            _kernel_swi_regs* regs,
                                            void* pw)
 {
+    debugLog("setdriver %u %u %u %u %u",
+             regs->r[1], regs->r[2], regs->r[3], regs->r[4], regs->r[5]);
     (void)number;
 
     CoreSetDriverArgs args;
@@ -424,6 +437,7 @@ _kernel_oserror* PDriver_MiscOp_Handler(int, _kernel_swi_regs* regs, void* pw)
     CoreWS& ws = CoreWS::instance();
 
     uint32_t reason = regs->r[0];
+    debugLog("miscop op:0x%x", reason);
 
     // If bit 31 set then pass to device specific code
     if ((reason & TopBit) != 0u)
