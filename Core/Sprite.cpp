@@ -232,57 +232,6 @@ VectorReturn InterceptSprite::handleMaskTransformed(uint32_t reason,
     return finish(err);
 }
 
-// SpriteV interception routine to deal with redirection of output to sprites,
-// etc. Unlike the other interception routines, this is around all the time,
-// not just when a print job is active.
-// `monitoroutput` in Header.s
-VectorReturn InterceptSprite::monitor(OS::Regs regs, CoreWS& ws,
-                                      vectortrap_f trap, void *trappw)
-{
-    uint32_t reason = regs[0];
-
-    // FIXME: DEBUG
-    return VectorReturn::pass();
-
-
-    // We are only interested in spriteops 60 and 61, regardless of bits 8, 9.
-    if (reason != SpriteReason_SwitchOutputToSprite &&
-        reason != SpriteReason_SwitchOutputToMask)
-    {
-        return VectorReturn::pass();
-    }
-
-    // Also, don't interfere if there's an error box open
-    if (ws.m_interceptMgr.hasWimpReportError())
-        return VectorReturn::pass();
-
-    // Stored on stack for restoration in `monitoroutput_cont`
-    Sprite::VDUContext original(regs[0], regs[1], regs[2], regs[3]);
-
-    bool isSwitchingToScreen = regs[2] == 0;
-
-    // If job exists & switching output to screen, really switch it to the job's sprite.
-    CoreJobWS* job = ws.currentJob();
-    if (job != nullptr && isSwitchingToScreen) {
-        const Sprite::VDUContext& jobSpriteParams = job->jobspriteparams;
-        regs[0] = jobSpriteParams.rawWord(0);
-        regs[1] = jobSpriteParams.rawWord(1);
-        regs[2] = jobSpriteParams.rawWord(2);
-        regs[3] = jobSpriteParams.rawWord(3);
-    }
-
-    MyError err = (*trap)(regs.toKernel(), trappw);
-    if (err)
-        return err;
-
-    // `monitoroutput_cont` - return from vector.
-
-    // Store original values in global 'spriteparams'.
-    ws.spriteparams = original;
-
-    return ws.m_interceptMgr.adjust(nullptr);
-}
-
 // `interceptsprite`
 VectorReturn InterceptSprite::intercept(OS::Regs& regs, CoreWS& ws)
 {
@@ -373,15 +322,6 @@ VectorReturn InterceptSprite::intercept(OS::Regs& regs, CoreWS& ws)
     default:
         return VectorReturn::pass();
     }
-}
-
-// cmhg entry point.
-_kernel_oserror* monitor_sprite_vector_handler(_kernel_swi_regs* regs, void* pw,
-                                               vectortrap_f trap, void *trappw)
-{
-    VectorReturn ret = InterceptSprite::monitor(OS::Regs(regs), CoreWS::instance(), trap, trappw);
-
-    return ret.toCMHGTrap();
 }
 
 // cmhg entry point.

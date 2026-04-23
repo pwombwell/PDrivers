@@ -1,7 +1,4 @@
 #include "Core/PDriver.h"
-#include "Plot.h"
-
-#include "PlotDraw.h"
 
 #include "Colour.h"
 #include "JobWS.h"
@@ -10,6 +7,7 @@
 #include "Private.h"
 
 #include "Core/Job.h"
+#include "Common/PlotDraw.h"
 
 static MyError plotPrepareOutput(Output& output,
                                  JobWS& job)
@@ -27,28 +25,18 @@ static MyError plotPrepareOutput(Output& output,
 #endif
 }
 
-static MyError ps_stroke(Output& output)
-{
-    return output.write("stroke\n");
-}
-
-static MyError ps_fill(Output& output)
-{
-    return output.write("fill\n");
-}
-
 static MyError ps_fillAndStroke(Output& output,
                                 JobWS& job)
 {
     MyError err = output_gsave(output, job);
     if (err != nullptr)
         return err;
-    if ((err = ps_fill(output)) != nullptr)
+    if ((err = output.write("fill\n")) != nullptr)
         return err;
     if ((err = output_grestore(output, job)) != nullptr)
         return err;
 
-    return ps_stroke(output);
+    return output.write("stroke\n");
 }
 
 MyError plot_draw_start(PlotDrawMode mode,
@@ -97,61 +85,15 @@ MyError plot_draw_finish(PlotDrawMode mode,
 
     switch (mode) {
     case PlotDrawMode_Stroke:
-        return ps_stroke(output);
+        return output.write("stroke\n");
     case PlotDrawMode_FillStroke:
         return ps_fillAndStroke(output, job);
     case PlotDrawMode_FillOnly:
-        return ps_fill(output);
+        return output.write("fill\n");
     }
 
     return nullptr;
 }
-
-#if defined(RealDottedLines) && RealDottedLines
-MyError plot_dottedbothends(const Point<OS::Unit>& p0,
-                            const Point<OS::Unit>& p1,
-                            const Point<OS::Unit>& p2,
-                            CoreJobWS& coreJob)
-{
-    (void)p0;
-    (void)p1;
-    (void)p2;
-    (void)coreJob;
-    return nullptr;
-}
-
-MyError plot_dottedstartonly(const Point<OS::Unit>& p0,
-                             const Point<OS::Unit>& p1,
-                             const Point<OS::Unit>& p2,
-                             CoreJobWS& coreJob)
-{
-    return plot_dottedbothends(p0, p1, p2, coreJob);
-}
-
-MyError plot_dottedendonly(const Point<OS::Unit>& p0,
-                           const Point<OS::Unit>& p1,
-                           const Point<OS::Unit>& p2,
-                           CoreJobWS& coreJob)
-{
-    return plot_dottedbothends(p0, p1, p2, coreJob);
-}
-
-MyError plot_dottednoends(const Point<OS::Unit>& p0,
-                          const Point<OS::Unit>& p1,
-                          const Point<OS::Unit>& p2,
-                          CoreJobWS& coreJob)
-{
-    return plot_dottedbothends(p0, p1, p2, coreJob);
-}
-
-MyError plot_dotted(const Point<OS::Unit>& p0,
-                    const Point<OS::Unit>& p1,
-                    const Point<OS::Unit>& p2,
-                    CoreJobWS& coreJob)
-{
-    return plot_dottedbothends(p0, p1, p2, coreJob);
-}
-#endif
 
 MyError plot_fillclipbox(CoreJobWS& coreJob)
 {

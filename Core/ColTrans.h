@@ -1,8 +1,10 @@
 #ifndef CORE_COLTRANS_H
 #define CORE_COLTRANS_H
 
-#include "RLib/ColourTrans.h"
 #include "Intercept.h"
+
+#include "RLib/ColourTrans.h"
+#include "RLib/OS/Vector.h"
 
 class CoreWS;
 class JobWS;

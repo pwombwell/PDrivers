@@ -16,7 +16,9 @@
 class PDriverWS : public CoreWS
 {
 public:
-    static PDriverWS& instance();
+    PDriverWS(void* pw) : CoreWS(pw) {}
+
+    static PDriverWS& instance() { return *(PDriverWS*)Module::instance(); }
 
     uint8_t printer_dump_depth;
     uint8_t printer_interlace;

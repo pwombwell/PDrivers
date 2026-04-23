@@ -18,6 +18,7 @@ struct SetPDriverInfo;
 using namespace riscos::Geometry;
 
 // Entry points for redirected PDriver SWIs.
+// FIXME: Why not a namespace?
 class PDriver {
 public:
     //  SWI PDriver_Info implementation

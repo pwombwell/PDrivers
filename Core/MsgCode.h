@@ -4,6 +4,7 @@
 #include "kernel.h"
 
 #include "RLib/RLib.h"
+#include "RLib/OS.h"
 #include "RLib/OS/Error.h"
 #include "RLib/MessageTrans.h"
 
@@ -104,7 +105,7 @@ public:
                    const char* param3 = nullptr);
 
     // Entry point for Service_PDriverGetMessages.
-    void serviceMessages(_kernel_swi_regs* r);
+    void serviceMessages(OS::Regs& regs);
 
     // Helper to auto-close messagetrans.
     class ScopedOpen {

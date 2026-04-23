@@ -1,9 +1,11 @@
 #ifndef CORE_WRCH_H
 #define CORE_WRCH_H
 
-#include <stdint.h>
-
 #include "Intercept.h"
+
+#include "RLib/OS/Vector.h"
+
+#include <stdint.h>
 
 class CoreJobWS;
 class CoreWS;

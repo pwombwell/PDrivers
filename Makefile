@@ -87,7 +87,7 @@ $$($(1)_MODULE): $$($(1)_CMHG_OBJ) $$($(1)_OBJS)
 endef
 
 dp_EXCLUDE_SRCS += Common/Ascii85.cpp
-capture_EXCLUDE_SRCS += Common/Ascii85.cpp
+capture_EXCLUDE_SRCS += Common/Ascii85.cpp Common/PlotDraw.cpp
 
 $(eval $(call DEFINE_MODULE,pdf,CPPFLAGS_PDF,CFLAGS_PDF))
 $(eval $(call DEFINE_MODULE,ps,CPPFLAGS_PS,CFLAGS_PS))
@@ -95,7 +95,14 @@ $(eval $(call DEFINE_MODULE,dp,CPPFLAGS_DP,CFLAGS_DP))
 $(eval $(call DEFINE_MODULE,capture,CPPFLAGS_CAPTURE,CFLAGS_CAPTURE))
 
 REPLAY_BIN ?= $(HOST_BUILD_DIR)/device-replay-capture
-REPLAY_SRCS ?= HostCompat/DeviceReplay.cpp HostCompat/ReplayShims.cpp PDriverCapture/Capture.cpp Core/Job.cpp
+REPLAY_SRCS ?= \
+	HostCompat/DeviceReplay.cpp \
+	HostCompat/ReplayShims.cpp \
+	PDriverCapture/Capture.cpp \
+	Core/Job.cpp \
+	Core/Module.cpp \
+	Core/Workspace.cpp
+
 REPLAY_OBJS := $(addprefix $(REPLAY_OBJ_DIR)/,$(REPLAY_SRCS:.cpp=.o))
 REPLAY_DEPS := $(REPLAY_OBJS:.o=.d)
 REPLAY_CPPFLAGS ?= -I. -IHostCompat/include -IPDriverCapture -DPrinterNumber=0 -DVersionNumber=400
@@ -142,7 +149,10 @@ all-objs: $(addsuffix -objs,$(MODULES))
 
 modules: $(MODULES)
 
-all: modules replay
+# Temporarily removed 'replay' from all since it was only able to replay a
+# capture from PDriverCapture to PDriverCapture. Changing the APIs meant
+# regular updating, when this isn't very useful in its current state.
+all: modules
 
 pd-objs: dp-objs
 

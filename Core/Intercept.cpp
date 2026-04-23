@@ -13,16 +13,9 @@
 #include "Workspace.h"
 #include "Wrch.h"
 
-#include "swis.h"
+#include "RLib/OS/Vector.h"
 
 #include <string.h>
-
-extern const uint32_t WrchV;
-
-static const uint32_t ColourV = 0x22u;
-static const uint32_t DrawV = 0x20u;
-static const uint32_t SpriteV = 0x1Fu;
-static const uint32_t ByteV = 0x06u;
 
 void broadcast_vdu5_changed(CoreWS& ws, uint32_t code);
 
@@ -30,43 +23,11 @@ extern VectorReturn interceptcolour(CoreWS* ws, int* r);
 
 static bool outputToCurrentJob(const CoreWS& ws)
 {
-    if (ws.currentJob() == nullptr)
+    CoreJobWS* job = ws.currentJob();
+    if (!job)
         return false;
 
-    if (ws.spriteparams.rawWord(2) == 0u)
-        return true;
-
-    return ws.spriteparams.rawWord(0) == ws.currentJob()->jobspriteparams.rawWord(0) &&
-           ws.spriteparams.rawWord(1) == ws.currentJob()->jobspriteparams.rawWord(1) &&
-           ws.spriteparams.rawWord(2) == ws.currentJob()->jobspriteparams.rawWord(2);
-}
-
-static MyError claimVector(uint32_t vector,
-                                    void (*entry)(void),
-                                    const CoreWS& ws)
-{
-    return _swix(OS_Claim, _INR(0,2),
-                 vector, entry, ws.modulePrivateWord);
-}
-
-static MyError releaseVector(uint32_t vector,
-                                      void (*entry)(void),
-                                      const CoreWS& ws)
-{
-    return _swix(OS_Release, _INR(0,2),
-                 vector, entry, ws.modulePrivateWord);
-}
-
-MyError claimMonitorOutput(CoreWS& ws)
-{
-    return nullptr;
-    return claimVector(SpriteV, monitor_sprite_vector, ws);
-}
-
-MyError releaseMonitorOutput(CoreWS& ws)
-{
-    return nullptr;
-    return releaseVector(SpriteV, monitor_sprite_vector, ws);
+    return ws.spriteMonitor().isRedirectionToJob(*job);
 }
 
 // cmhg entry point.
@@ -108,14 +69,22 @@ int byte_vector_handler(_kernel_swi_regs* regs, void* pw)
     if (ws.m_countingPass)
         return VECTOR_CLAIM;
 
-    if (reason == 0x87u) {
-        uintptr_t id = (uintptr_t)ws.spriteparams.rawWord(2);
-        if (id == 0u)
+    if (reason == 0x87) {
+        // Return screen mode (ModeSpecifier)
+        // https://www.riscosopen.org/wiki/documentation/show/OS_Byte%20135
+
+        // If output is going to the sprite buffer, look up its mode directly.
+        // This is to avoid address exceptions if the sprite is small.
+        SpriteMonitor& spriteMonitor(ws.spriteMonitor());
+
+        if (spriteMonitor.isRedirectionToScreen())
             return VECTOR_PASSON;
 
-        const Sprite::Header* header = (const Sprite::Header*)id;
-        regs->r[1] = 0;
-        regs->r[2] = Sprite::HeaderView(header).mode().toNumber();
+        // Selector id is always be stored in absolute form.
+        Sprite::Id& id = spriteMonitor.currentSpriteId();
+
+        regs->r[1] = 0; // character not recognised
+        regs->r[2] = (uint32_t)id.header();
         return VECTOR_CLAIM;
     }
 
@@ -142,7 +111,7 @@ int byte_vector_handler(_kernel_swi_regs* regs, void* pw)
     AutoPassthrough passthrough(ws.m_interceptMgr, Passthrough_Byte);
     (void)passthrough;
     MyError err =
-        XOS_CallAVector(ByteV, &r0, &r1, &r2, nullptr, nullptr, nullptr, nullptr, nullptr);
+        XOS_CallAVector(OS::Vector_ByteV, &r0, &r1, &r2, nullptr, nullptr, nullptr, nullptr, nullptr);
     if (err != nullptr)
         return VECTOR_ERROR(err);
 
@@ -178,7 +147,7 @@ void InterceptManager::init()
     m_passthrough = Passthrough_None;
     m_wimpReportFlag = false;
 
-    m_ws.spriteparams.setToScreen();
+    m_ws.spriteMonitor().setToScreen();
 }
 
 MyError InterceptManager::adjust(MyError errIn)
@@ -211,13 +180,15 @@ MyError InterceptManager::change(MyError errIn, Intercept wanted, bool recursed)
 // FIXME: No interception!
 return nullptr;
 
+    CoreWS& ws(CoreWS::instance());
+
     if (!!(changed & Intercept_Wrch)) {
         if (!!(wanted & Intercept_Wrch)) {
-            err = claimVector(WrchV, wrch_vector, m_ws);
+            err = ws.claimVector(OS::Vector_WrchV, wrch_vector);
             if (err == nullptr)
                 broadcast_vdu5_changed(m_ws, 0);
         } else {
-            err = releaseVector(WrchV, wrch_vector, m_ws);
+            err = ws.releaseVector(OS::Vector_WrchV, wrch_vector);
         }
         if (err != nullptr)
             goto fail;
@@ -226,9 +197,9 @@ return nullptr;
 
     if (!!(changed & Intercept_ColTrans)) {
         if (!!(wanted & Intercept_ColTrans)) {
-            err = claimVector(ColourV, colour_vector, m_ws);
+            err = ws.claimVector(OS::Vector_ColourV, colour_vector);
         } else {
-            err = releaseVector(ColourV, colour_vector, m_ws);
+            err = ws.releaseVector(OS::Vector_ColourV, colour_vector);
         }
         if (err != nullptr)
             goto fail;
@@ -237,9 +208,9 @@ return nullptr;
 
     if (!!(changed & Intercept_Draw)) {
         if (!!(wanted & Intercept_Draw)) {
-            err = claimVector(DrawV, draw_vector, m_ws);
+            err = ws.claimVector(OS::Vector_DrawV, draw_vector);
         } else {
-            err = releaseVector(DrawV, draw_vector, m_ws);
+            err = ws.releaseVector(OS::Vector_DrawV, draw_vector);
         }
         if (err != nullptr)
             goto fail;
@@ -248,9 +219,9 @@ return nullptr;
 
     if (!!(changed & Intercept_Sprite)) {
         if (!!(wanted & Intercept_Sprite)) {
-            err = claimVector(SpriteV, sprite_vector, m_ws);
+            err = ws.claimVector(OS::Vector_SpriteV, sprite_vector);
         } else {
-            err = releaseVector(SpriteV, sprite_vector, m_ws);
+            err = ws.releaseVector(OS::Vector_SpriteV, sprite_vector);
         }
         if (err != nullptr)
             goto fail;
@@ -259,9 +230,9 @@ return nullptr;
 
     if (!!(changed & Intercept_Byte)) {
         if (!!(wanted & Intercept_Byte)) {
-            err = claimVector(ByteV, byte_vector, m_ws);
+            err = ws.claimVector(OS::Vector_ByteV, byte_vector);
         } else {
-            err = releaseVector(ByteV, byte_vector, m_ws);
+            err = ws.releaseVector(OS::Vector_ByteV, byte_vector);
         }
         if (err != nullptr)
             goto fail;

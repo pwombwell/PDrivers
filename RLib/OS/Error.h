@@ -24,6 +24,9 @@ struct os_error;
 #define RO_OSLIB_INCLUDED
 #endif
 
+// Not compatible with old versions of kernel.h
+struct _kernel_oserror;
+
 namespace riscos {
 namespace OS {
 
@@ -46,12 +49,10 @@ public:
         : m_ptr((const ErrorNumber*)(const void*)&b)
     {}
 
-#ifdef RO_KERNEL_INCLUDED
     ErrorView(const _kernel_oserror* e)
-        : m_ptr((const ErrorNumber*)(e))
+        : m_ptr((const ErrorNumber*)(const void*)(e))
     {
     }
-#endif
 
 #ifdef RO_OSLIB_INCLUDED
     ErrorView(const OSLIB_ERROR* e)

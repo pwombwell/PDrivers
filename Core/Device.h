@@ -201,17 +201,18 @@ void colour_rgbtopixvalwide(uint32_t bbGGRR00,
                             CoreJobWS& coreJob);
 
 
-/* Plotting routines. */
+// VDU/OS_Plot routines.
 
-/*
- * Plot routine coordinate contract:
- * - (x2,y2) = new graphics cursor
- * - (x1,y1) = old graphics cursor
- * - (x0,y0) = older graphics cursor
- * All coordinates are relative to lower-left of user's box.
- *
- * Dotted variants use job_ws dottedpattern/dottedlength.
- */
+// Plot routine coordinates:
+// - Point<OS::Unit> p0 = new graphics cursor
+// - Point<OS::Unit> p1 = old graphics cursor
+// - Point<OS::Unit> p2 = older graphics cursor
+// All coordinates are relative to lower-left of user's box.
+//
+// Dotted variants use coreJob's dottedpattern/dottedlength.
+// 
+// These can be implemented with Common/PlotDraw.cpp, which exposes
+// a Draw-like API.
 MyError plot_linebothends(const Point<OS::Unit>& p0, // new point.
                           const Point<OS::Unit>& p1, // old point.
                           const Point<OS::Unit>& p2, // older point.

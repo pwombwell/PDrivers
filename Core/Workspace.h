@@ -6,10 +6,12 @@
 #include "FontBlock.h"
 #include "FontPaintState.h"
 #include "Intercept.h"
+#include "Module.h"
 #include "JobManager.h"
 #include "MsgCode.h"
 #include "OS.h"
 #include "PDriverInfo.h"
+#include "SpriteMonitor.h"
 
 #include "RLibX/MessageTrans.h"
 
@@ -19,22 +21,30 @@ struct UserRectangle;
 
 class PDriverWS;
 
-class CoreWS {
+class CoreWS : public Module {
 public:
-    static CoreWS& instance();
+    virtual ~CoreWS();
 
-    CoreWS()
-        : modulePrivateWord(nullptr)
-        , ctrans_selgentab_R5(0)
-        , jpeg_ctransflag(false)
-        , jpeg_maxmemory(0)
-        , m_countingPass(false)
-        , counting_nextrect(nullptr)
-        , m_interceptMgr(*this)
-        , m_escapeState(m_interceptMgr, messages)
-        , m_jobManager(*this)
-    {}
+    static CoreWS& instance() { return *(CoreWS*)Module::instance(); }
 
+    SpriteMonitor& spriteMonitor() { return m_spriteMonitor; }
+    const SpriteMonitor& spriteMonitor() const { return m_spriteMonitor; }
+
+private:
+    // Module methods ---------------------------------------------------------
+    // Called from Module_Initialise after create().
+    virtual MyError initialise();
+
+    // Called from Module_Finalise to determine if the module should finalise.
+    // It refuses if there is an existing print job.
+    virtual MyError preFinalise() /*override*/;
+
+    virtual void handleServiceCall(uint32_t service, OS::Regs regs);
+
+private:
+    SpriteMonitor m_spriteMonitor;
+
+public:
     JobManager& jobMgr() { return m_jobManager; }
     const JobManager& jobMgr() const { return m_jobManager; }
     CoreJobWS* currentJob() { return m_jobManager.currentRef(); }
@@ -45,16 +55,11 @@ public:
     PDriverWS& toPDriverWS();
     const PDriverWS& toPDriverWS() const;
 
-    void* modulePrivateWord;
-
     /* current print job handle/workspace and list head */
 
     InterceptManager m_interceptMgr;
 
     MsgCode messages;
-
-    /* Last parameters used to switch output to a sprite. */
-    Sprite::VDUContext spriteparams;
 
     // Global PDriver_Info.
     // Don't bother storing the 'length of name doofer' as it's faff.
@@ -89,6 +94,19 @@ public:
 
     FontPaintState& fontPaint() { return m_fontPaint; }
     const FontPaintState& fontPaint() const { return m_fontPaint; }
+
+protected:
+    CoreWS(void* pw)
+        : Module(pw)
+        , ctrans_selgentab_R5(0)
+        , jpeg_ctransflag(false)
+        , jpeg_maxmemory(0)
+        , m_countingPass(false)
+        , counting_nextrect(nullptr)
+        , m_interceptMgr(*this)
+        , m_escapeState(m_interceptMgr, messages)
+        , m_jobManager(*this)
+    {}
 
 private:
 

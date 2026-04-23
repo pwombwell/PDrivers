@@ -23,7 +23,13 @@ class ColourTransBlock32K;
 class PDriverWS : public CoreWS
 {
 public:
-    static PDriverWS& instance();
+    PDriverWS(void* pw) : CoreWS(pw) {}
+
+    static PDriverWS& instance() { return *(PDriverWS*)Module::instance(); }
+
+
+    // Needs tidying below:
+
 
     char expansionbuffer[256];
 

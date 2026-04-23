@@ -16,14 +16,9 @@
 #include <stdio.h>
 #include <string.h>
 
-PDriverWS* PDriverWS::s_instance = nullptr;
-
-PDriverWS& PDriverWS::instance()
+Module* Module::create(void* pw)
 {
-    if (s_instance == nullptr)
-        s_instance = new PDriverWS;
-
-    return *s_instance;
+    return new PDriverWS(pw);
 }
 
 static MyError captureWrite(const CoreJobWS& job, const char* text)

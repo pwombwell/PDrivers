@@ -3,7 +3,6 @@
 #include "Colour.h"
 #include "Output.h"
 #include "PDriverPDF.h"
-#include "Plot.h"
 #include "Private.h"
 
 #include "Core/Device.h"

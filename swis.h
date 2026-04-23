@@ -30,9 +30,9 @@ extern _kernel_oserror *_swix (int swi_no, unsigned int, ...);
 
 #define _FLAGS     0x10 /*use with _RETURN() or _OUT()*/
 #define _IN(i)     (1U << (i))
-#define _INR(i,j)  (~0 << (i) ^ ~0 << (j) + 1)
-#define _OUT(i)    ((i) != _FLAGS? 1U << 31 - (i): 1U << 21)
-#define _OUTR(i,j) (~0U >> (i) ^ ~0U >> (j) + 1)
+#define _INR(i,j)  (~0U << (i) ^ ~0U << ((j) + 1))
+#define _OUT(i)    ((i) != _FLAGS? 1U << (31 - (i)): 1U << 21)
+#define _OUTR(i,j) (~0U >> (i) ^ ~0U >> ((j) + 1))
 #define _BLOCK(i)  (1U << 11 | (unsigned) (i) << 12)
 #define _RETURN(i) ((i) != _FLAGS? (unsigned) (i) << 16: 0xFU << 16)
 #define _C         (1U << 29)

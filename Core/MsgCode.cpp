@@ -174,10 +174,10 @@ MyError MsgCode::lookup(const char* token, char* buffer, uint32_t bufferLen,
                                 param0, param1, param2, param3);
 }
 
-void MsgCode::serviceMessages(_kernel_swi_regs* r)
+void MsgCode::serviceMessages(OS::Regs& regs)
 {
-    r->r[3] = (int32_t)m_shared;
+    regs[3] = (int32_t)m_shared;
 
     if (m_shared != nullptr)
-        r->r[1] = Service_Serviced;
+        regs[1] = Service_Serviced;
 }

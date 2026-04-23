@@ -179,7 +179,7 @@ public:
     { }
 
     // Select a sprite by pointer in the given sprite area.
-    Selector(Area* area, Header* header)
+    Selector(Area* area, const Header* header)
         : m_areaValue(AreaValue_UserPtr) , m_area(area), m_id(header)
     { }
 
@@ -213,12 +213,12 @@ protected:
 class ResolvedSelector : public Selector {
 public:
     ResolvedSelector() : Selector((Area*)nullptr, (Header*)nullptr) { }
-    ResolvedSelector(Area* area, Header* header)
+    ResolvedSelector(Area* area, const Header* header)
         : Selector(area, header)
     { }
 
     // Will always a pointer or nullptr if it's been invalidated.
-    Header* header() const { return m_id.u.m_header; }
+    const Header* header() const { return m_id.u.m_header; }
 
     // Invalidate, because the sprite area may have been modified.
     void invalidate() { m_id = Id(); }
@@ -419,18 +419,17 @@ public:
     bool operator== (const VDUContext& rhs) const {
         return u.s.reason == rhs.u.s.reason &&
                u.s.area == rhs.u.s.area &&
-               u.s.id == rhs.u.s.id;
+               u.s.id == rhs.u.s.id &&
+               u.s.saveArea == rhs.u.s.saveArea;
     }
 
-    bool isUnset() const { return u.v[0] == 0; }
+    // If there's no Sprite id then it's redirecting to screen (unset).
+    bool isUnset() const { return u.v[2] == 0; }
 
     void unset() { u.v[0] = 0; }
     uint32_t rawWord(uint32_t index) const { return u.v[index]; }
     void setRaw(uint32_t word0, uint32_t word1, uint32_t word2, uint32_t word3) {
-        u.v[0] = word0;
-        u.v[1] = word1;
-        u.v[2] = word2;
-        u.v[3] = word3;
+        u.v[0] = word0; u.v[1] = word1; u.v[2] = word2; u.v[3] = word3;
     }
 
     // Set default "output directed to screen" parameters.
@@ -438,6 +437,9 @@ public:
     void setToScreen();
 
     MyError restore() const;
+
+    // A Sprite::Id is always stored in absolute form in a VDUContext.
+    Sprite::Id spriteId() const { return Sprite::Id((const Sprite::Header*)u.s.id); }
 
 private:
     union {

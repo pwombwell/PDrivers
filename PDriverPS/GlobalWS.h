@@ -22,7 +22,11 @@ class ColourTransBlock32K;
 class PDriverWS : public CoreWS
 {
 public:
-    static PDriverWS& instance();
+    PDriverWS(void* pw) : CoreWS(pw) {}
+
+    static PDriverWS& instance() { return *(PDriverWS*)Module::instance(); }
+
+
 
     char expansionbuffer[256];
 
@@ -30,7 +34,7 @@ public:
     union {
         struct {
             // The use of this temporary workspace during sprite plotting.
-            Sprite::Header* spriteaddress;
+            const Sprite::Header* spriteaddress;
             Sprite::VDUContext oldspritestate;
 #if PSSprRLEncode
             uint8_t sprstringlen;
@@ -76,7 +80,7 @@ public:
     uint8_t globallevel2;
 
 #if Medusa
-    Sprite::Header* spritemskaddress;
+    const Sprite::Header* spritemskaddress;
 #endif
 
     /* Temporary sprite area. */

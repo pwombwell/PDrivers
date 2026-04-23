@@ -19,6 +19,11 @@ extern const uint32_t SpriteType_RISCOS5;
 extern const uint32_t SpriteType_New8bpp;
 #endif
 
+Module* Module::create(void* pw)
+{
+    return new PDriverWS(pw);
+}
+
 #if PSDebugEscapes
 static MyError readescapestate(int *escaped) {
     MyError err = XOS_ReadEscapeState(escaped);

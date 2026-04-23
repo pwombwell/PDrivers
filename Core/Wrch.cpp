@@ -12,13 +12,10 @@
 #include "VDU5.h"
 #include "Workspace.h"
 
-#include "RLib/OS/Error.h"
 #include "RLib/Geometry.h"
+#include "RLib/OS/Error.h"
 
 #define ARRAY_SIZE(a) (sizeof(a) / sizeof((a)[0]))
-
-/* Vector number from Hdr/WrchV. */
-extern const uint32_t WrchV;
 
 /* Helpers from other core modules. */
 extern void broadcast_vdu5_changed(CoreWS& ws, uint32_t code);

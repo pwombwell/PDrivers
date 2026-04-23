@@ -5,6 +5,8 @@
 
 #include "Intercept.h"
 
+#include "RLib/OS/Vector.h"
+
 class CoreJobWS;
 class CoreWS;
 

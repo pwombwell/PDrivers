@@ -1195,7 +1195,7 @@ static MyError sprite_putchunk(const Sprite::Selector& sprite,
     y <<= (int32_t)yEigF;
 
     // Switch output to the sprite pointed to by 'spritehandle'
-    Sprite::Header *hdr = psWS.globaltempws.spritePlotting.spriteaddress;
+    const Sprite::Header *hdr = psWS.globaltempws.spritePlotting.spriteaddress;
     Sprite::Selector tmp(&psWS.sprarea.area, hdr);
 
     Sprite::VDUContext& context = psWS.globaltempws.spritePlotting.oldspritestate;
@@ -1537,7 +1537,7 @@ static MyError sprite_maskchunk(const Sprite::Selector& sprite,
     Sprite::Area* spriteArea = &psWS.sprarea.area;
 
 #if Medusa
-    Sprite::Header* spriteHeader = psWS.spritemskaddress;
+    const Sprite::Header* spriteHeader = psWS.spritemskaddress;
     Sprite::Selector selector(spriteArea, spriteHeader);
     if ((err = Sprite::switchOutputToSprite(selector, nullptr, saveContext)) != nullptr)
         return err;

@@ -41,10 +41,6 @@ MyError MyError::OOM()
 
 } // namespace riscos
 
-CoreWS& CoreWS::instance()
-{
-    return PDriverWS::instance();
-}
 
 PDriverWS& CoreWS::toPDriverWS()
 {

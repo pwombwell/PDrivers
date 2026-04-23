@@ -17,6 +17,11 @@
 #include <string.h>
 #include <swis.h>
 
+Module* Module::create(void* pw)
+{
+    return new PDriverWS(pw);
+}
+
 // Subroutine to pass the character in R0 through to the real VDU drivers
 MyError vdu_char(uint8_t ch)
 {
@@ -447,7 +452,7 @@ uint32_t BigSquareRoot(uint32_t hi, uint32_t lo) {
 static MyError resolveBufferHeader(JobWS* jobWS,
                                             const DP::BufferSprite& buffer,
                                             Sprite::ResolvedSelector& resolved,
-                                            Sprite::Header*& header,
+                                            const Sprite::Header*& header,
                                             CoreWS& ws)
 {
     AutoPassthrough autoPT(ws.m_interceptMgr, Passthrough_Sprite);
@@ -726,8 +731,8 @@ static MyError copySpriteWithRotateGeneric(JobWS* jobWS,
 {
     Sprite::ResolvedSelector sourceResolved;
     Sprite::ResolvedSelector destinationResolved;
-    Sprite::Header* sourceHeaderPtr = nullptr;
-    Sprite::Header* destinationHeaderPtr = nullptr;
+    const Sprite::Header* sourceHeaderPtr = nullptr;
+    const Sprite::Header* destinationHeaderPtr = nullptr;
 
     MyError err = resolveBufferHeader(jobWS, source, sourceResolved, sourceHeaderPtr, ws);
     if (err != nullptr)
@@ -759,8 +764,8 @@ static MyError copySpriteWithRotateFast(JobWS* jobWS,
 {
     Sprite::ResolvedSelector sourceResolved;
     Sprite::ResolvedSelector destinationResolved;
-    Sprite::Header* sourceHeaderPtr = nullptr;
-    Sprite::Header* destinationHeaderPtr = nullptr;
+    const Sprite::Header* sourceHeaderPtr = nullptr;
+    const Sprite::Header* destinationHeaderPtr = nullptr;
 
     MyError err = resolveBufferHeader(jobWS, source, sourceResolved, sourceHeaderPtr, ws);
     if (err != nullptr)
@@ -798,8 +803,8 @@ static FastRotateKind fastRotateKind(JobWS* jobWS,
 {
     Sprite::ResolvedSelector sourceResolved;
     Sprite::ResolvedSelector destinationResolved;
-    Sprite::Header* sourceHeaderPtr = nullptr;
-    Sprite::Header* destinationHeaderPtr = nullptr;
+    const Sprite::Header* sourceHeaderPtr = nullptr;
+    const Sprite::Header* destinationHeaderPtr = nullptr;
 
     MyError err = resolveBufferHeader(jobWS, source, sourceResolved, sourceHeaderPtr, ws);
     if (err != nullptr)

@@ -11,6 +11,7 @@
 #include "OS.h"
 #include "Workspace.h"
 
+#include "RLib/OS/Vector.h"
 #include "RLibX/Utils/ScopedPtr.h"
 
 #include "swis.h"

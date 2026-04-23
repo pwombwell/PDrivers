@@ -1,7 +1,5 @@
 #include "Core/PDriver.h"
 
-#include "PlotCommon.h"
-
 #include "PlotDraw.h"
 
 #include <stdint.h>
@@ -511,6 +509,143 @@ MyError plot_line(const Point<OS::Unit>& p0,
 {
     return plot_linebothends(p0, p1, p2, coreJob);
 }
+
+#if defined(RealDottedLines) && RealDottedLines
+static MyError plot_dotted_path(const Point<OS::Unit>& p0,
+                                const Point<OS::Unit>& p1,
+                                CoreJobWS& coreJob)
+{
+    MyError err = plot_draw_move(Draw::fromOSUnit(p1), coreJob);
+    if (err != nullptr)
+        return err;
+
+    return plot_draw_line(Draw::fromOSUnit(p0), coreJob);
+}
+
+static MyError generateDotDash(JobWS& job)
+{
+    // read dot-dash length
+    uint32_t r0 = 163;
+    uint32_t r1 = 242;
+    uint32_t r2 = 65;
+    MyError err = XOS_Byte(&r0, &r1, &r2);
+    if (err != nullptr)
+        return err;
+
+    uint32_t length = r2 & 0x3f;  // 6 bit length only
+    if (length == 0)
+        length = 64u;
+
+    Draw::DashPattern* pattern = job.plot().dashPattern();
+    Draw::Unit* elements = job.plot().dashPatternElements();
+    job.plot().setDashStyle(pattern);
+
+    // read character defn 6 (dot dash patttern)
+    // Rather than use a 9-byte buffer, use a 3-word buffer and ignore the
+    // first three bytes. This aligns the reads, and avoids over-reading,
+    // which the original ARM code does (harmlessly, as it reuses a buffer).
+    union {
+        uint32_t w[3];
+        uint8_t  b[3 * 4];
+    } buffer;
+    buffer.b[3] = 6;
+    if ((err = XOS_Word(10, &buffer.b[3])) != nullptr)
+        return err;
+
+    uint64_t bits = ((uint64_t)buffer.w[2] << 32) | buffer.w[1];
+
+    uint32_t count = 0;
+    Draw::Unit accum = Draw::Unit(0);
+    int state = 1; // dot
+
+    for (uint32_t i = 0; i < length; ++i) {
+        const int bit = (bits >> 63) & 1;
+        bits <<= 1;
+        if (bit == state) {
+            accum += Draw::Unit(2);
+        } else {
+            elements[count++] = accum;
+            accum = Draw::Unit(2);
+            state ^= 1;
+        }
+    }
+
+    elements[count++] = accum;
+
+    pattern->m_startOffset = Draw::Unit(0); // always start at the beginning(!)
+    if ((count & 1) != 0)       // even pattern length?
+        elements[count++] = Draw::Unit(0);  // force realignment
+
+    pattern->m_elementCount = count;
+
+    return nullptr;
+}
+
+// PDriverPS has an alternative implementation of this that creates
+// a Postscript array. Possibly don't include this function, or just
+// use a common Draw-path implementation.
+MyError plot_dottedbothends(const Point<OS::Unit>& p0,
+                            const Point<OS::Unit>& p1,
+                            const Point<OS::Unit>& p2,
+                            CoreJobWS& coreJob)
+{
+    (void)p2;
+    JobWS& job = toJobWS(coreJob);
+
+    MyError err;
+
+    if ((err = generateDotDash(job)) != nullptr)
+        return err;
+    if ((err = plot_draw_start(PlotDrawMode_Stroke, coreJob)) != nullptr)
+        return err;
+    if ((err = plot_dotted_path(p0, p1, coreJob)) != nullptr)
+        return err;
+
+    err = plot_draw_finish(PlotDrawMode_Stroke, coreJob);
+    job.plot().clearDashStyle();
+    return err;
+}
+
+MyError plot_dottedstartonly(const Point<OS::Unit>& p0,
+                             const Point<OS::Unit>& p1,
+                             const Point<OS::Unit>& p2,
+                             CoreJobWS& coreJob)
+{
+    Point<OS::Unit> q0(p0);
+    plot_noend(q0, p1);
+    return plot_dottedbothends(q0, p1, p2, coreJob);
+}
+
+MyError plot_dottedendonly(const Point<OS::Unit>& p0,
+                           const Point<OS::Unit>& p1,
+                           const Point<OS::Unit>& p2,
+                           CoreJobWS& coreJob)
+{
+    Point<OS::Unit> q1(p1);
+    plot_nostart(q1, p0);
+    return plot_dottedbothends(p0, q1, p2, coreJob);
+}
+
+MyError plot_dottednoends(const Point<OS::Unit>& p0,
+                          const Point<OS::Unit>& p1,
+                          const Point<OS::Unit>& p2,
+                          CoreJobWS& coreJob)
+{
+    Point<OS::Unit> q0(p0);
+    Point<OS::Unit> q1(p1);
+    plot_nostart(q1, q0);
+    plot_noend(q0, q1);
+    return plot_dottedbothends(q0, q1, p2, coreJob);
+}
+
+MyError plot_dotted(const Point<OS::Unit>& p0,
+                    const Point<OS::Unit>& p1,
+                    const Point<OS::Unit>& p2,
+                    CoreJobWS& coreJob)
+{
+    return plot_dottedbothends(p0, p1, p2, coreJob);
+}
+#endif
 
 MyError plot_point(const Point<OS::Unit>& p0,
                    const Point<OS::Unit>& p1,

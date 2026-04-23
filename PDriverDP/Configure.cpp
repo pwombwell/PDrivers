@@ -14,18 +14,6 @@
 
 #include <string.h>
 
-PDriverWS* PDriverWS::s_instance = nullptr;
-
-PDriverWS& PDriverWS::instance()
-{
-    if (s_instance == nullptr)
-        s_instance = new PDriverWS;
-
-    return *s_instance;
-}
-
-CoreWS *g_pdriverdp_ws = nullptr;
-
 static void config_callback(void) {
     // FIXME: cmhg callback
     XOS_ServiceCall(Service_PDumperStarting);
@@ -49,7 +37,6 @@ MyError configure_init(CoreWS& ws)
     dp_ws->pending_pdumper_command[0] = 0;
     dp_ws->printer_pdumper_number = (uint32_t)-1;
 
-    g_pdriverdp_ws = &ws;
     (void)XOS_AddCallBack((void *)config_callback, Service_PDumperStarting);
 
     const uint32_t pixelResX = 120;
@@ -95,8 +82,6 @@ void configure_finalise(CoreWS& ws)
     }
 
     (void)dp_ws->pdumper_list.empty();
-    if (g_pdriverdp_ws == &ws)
-        g_pdriverdp_ws = nullptr;
 }
 
 MyError configure_vetinfo(SetPDriverInfo& info)
@@ -105,10 +90,7 @@ MyError configure_vetinfo(SetPDriverInfo& info)
     PDriverInfo::Features features = info.features;
 
     if (features.isColour()) {
-        if (!g_pdriverdp_ws)
-            return nullptr;
-
-        return g_pdriverdp_ws->messages.lookupError(ErrorBlock_PrintNoColour, title_string);
+        return PDriverWS::instance().messages.lookupError(ErrorBlock_PrintNoColour, title_string);
     }
 #else
     UNUSED(info);

@@ -118,32 +118,6 @@ private:
     Passthrough         m_start;
 };
 
-// Based on cmhg's return values - error pointer or bool.
-class VectorReturn {
-public:
-    VectorReturn(const MyError& error) { m_ret = uint32_t(uintptr_t(error.raw())); }
-
-    static VectorReturn claim() { VectorReturn v; v.m_ret = 0; return v; }
-    static VectorReturn pass() { VectorReturn v; v.m_ret = 1; return v; }
-
-    bool isError() const { return m_ret > 1; }
-    bool isClaim() const { return m_ret == 0; }
-
-    int toCMHG() const { return (int)m_ret; }
-//    MyError toError() const { return MyError((const OS::ErrorBlock<1>&)m_ret); }
-    MyError toError() const { return MyError(*(const OS::ErrorBlock<1>*)m_ret); }
-#ifdef RO_KERNEL_INCLUDED
-    _kernel_oserror* toCMHGTrap() const { return (_kernel_oserror*)m_ret; }
-#endif
-
-private:
-    VectorReturn() {}
-
-    uint32_t m_ret;
-};
-
-MyError claimMonitorOutput(CoreWS& ws);
-MyError releaseMonitorOutput(CoreWS& ws);
 void initintercept(CoreWS& ws);
 MyError adjustintercept(CoreWS& ws);
 MyError changeintercept(CoreWS& ws, Intercept wanted);

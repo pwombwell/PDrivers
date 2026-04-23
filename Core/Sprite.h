@@ -5,6 +5,7 @@
 
 #include "RLib/OS.h"
 #include "RLib/Geometry.h"
+#include "RLib/OS/Vector.h"
 #include "RLibX/Sprite.h"
 
 #include <stdint.h>

@@ -3,6 +3,7 @@
 #define RLIB_OS_SPRITE_H
 
 #include "Mode.h"
+#include "RLib/RLib.h"
 
 #include <stdint.h>
 
@@ -71,14 +72,14 @@ struct Id {
     Id() { u.m_name = nullptr; }
 
     Id(const char* name) { u.m_name = name; }
-    Id(Header* header) { u.m_header = header; }
+    Id(const Header* header) { u.m_header = header; }
 
     const char* name() const { return u.m_name; }
-    Header* header() const { return u.m_header; }
+    const Header* header() const { return u.m_header; }
 
     union {
-        const char* m_name;
-        Header*     m_header;
+        const char*     m_name;
+        const Header*   m_header;
     } u;
 };
 

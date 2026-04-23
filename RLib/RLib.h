@@ -20,6 +20,9 @@ typedef unsigned long long uint64_t;
 #endif
 #endif // CC_NORCROFT
 
+// Not compatible with old versions of kernel.h
+struct _kernel_oserror;
+
 namespace riscos {
 
 // Forward-declare a fixed-size error block (defined in OS/Error.h, if needed).
@@ -53,7 +56,6 @@ public:
     // easy conversions to/from it. This provides a much safer wrapper that
     // is both const-safe and does not assume the size of the return error
     // block is 256 bytes.
-#ifdef RO_KERNEL_INCLUDED
     /*explicit*/ MyError(const _kernel_oserror* error)
         : m_ptr((const OS::ErrorNumber*)(const void*)error)
     { }
@@ -61,15 +63,16 @@ public:
     //  - incorrectly 256 bytes but often points to an object smaller
     //    than that. Bytes after the terminator must not be accessed.
     //  - not const correct.
-    _kernel_oserror* toKernelOSError() const { return (_kernel_oserror*)m_ptr; }
-#endif
+    _kernel_oserror* toKernelOSError() const { return (_kernel_oserror*)(void*)m_ptr; }
 
+#ifdef OSLIB_ERROR
     // OSLib os_error* wrapper.
     // It has the same theoretical problems as _kernel_oserror, above.
     // If these fail to link, you have not included OSLib:os.h before
     // including this header. See RO_OSLIB_INCLUDED below.
     /*explicit*/ MyError(const OSLIB_ERROR* error);
     OSLIB_ERROR* toOSLib() const;
+#endif
 
 private:
     const OS::ErrorNumber* m_ptr;
