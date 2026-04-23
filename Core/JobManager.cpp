@@ -121,10 +121,10 @@ MyError JobManager::selectJob(FileHandle newHandle,
         return nullptr;
 
     CoreJobWS* newJob;
+    ScopedEscapeEnable esc(CoreWS::instance().m_escapeState);
 
     static _kernel_oserror e;
     const char* newname;
-
 
     if (prevJob != nullptr) {
         err = managejob_suspend(*prevJob);
@@ -171,17 +171,6 @@ MyError JobManager::selectJob(FileHandle newHandle,
 //m_current = 0;
 //m_list = 0;
 //return &e;
-    debugLog("select A1");
-    debugLog("select A2");
-    debugLog("select A3");
-    debugLog("select A4");
-    debugLog("select A5");
-    debugLog("select A6");
-    debugLog("select A7");
-    debugLog("select A8");
-    debugLog("select A9");
-    debugLog("select A10");
-    debugLog("select A11");
 
     newJob->joblink = m_list;
     m_list = newJob;
@@ -201,26 +190,10 @@ MyError JobManager::selectJob(FileHandle newHandle,
 //return &e;
 
     err = newJob->screenVars.readForCurrentMode();
-#if 1
-{
-    debugLog("select C1");
-    debugLog("select C1a");
-VDU5* vdu = &newJob->vdu5();
-debugLog("select C2 vdu:%p", vdu);
-uint8_t* cursor = &newJob->m_cursorControl;
-debugLog("select C3 cursor:%p", cursor);
-CoreWS* wsp = &m_ws;
-debugLog("select C4 ws:%p", wsp);
-if (err == nullptr)
-    err = vdu->init(*newJob);
-debugLog("select D");
-}
-#else
     debugLog("select C");
     if (err == nullptr)
         err = newJob->vdu5().init(*newJob);
     debugLog("select D");
-#endif
     if (err != nullptr)
         goto selectJobDeallocateAndPreviousJob;
 
@@ -244,20 +217,16 @@ debugLog("select D");
     if (err != nullptr)
         goto selectJobDeallocateAndPreviousJob;
 
-    {
-        MyError escapeErr = m_ws.m_escapeState.enable();
-        if (err == nullptr && escapeErr != nullptr)
-            err = escapeErr;
-    }
+    if ((err = esc.enable()) != nullptr)
+        goto selectJobDeallocateAndPreviousJob;
+
     if (err == nullptr)
         err = managejob_init(title, *newJob);
     if (err == nullptr)
         err = copyFontList(m_ws, *newJob);
-    {
-        MyError escapeErr = m_ws.m_escapeState.disableAndCheck();
-        if (err == nullptr && escapeErr != nullptr)
-            err = escapeErr;
-    }
+    if (err == nullptr)
+        err = m_ws.m_escapeState.disableAndCheck();
+
     if (err != nullptr)
         goto selectJobDeallocateAndPreviousJob;
 
@@ -285,7 +254,7 @@ selectJobPreviousJob:
 
 MyError JobManager::endJob(FileHandle fileHandle)
 {
-    MyError err, escapeErr;
+    MyError err;
 
     CoreJobWS* jobPtr;
     CoreJobWS** link_ptr;
@@ -317,15 +286,22 @@ MyError JobManager::endJob(FileHandle fileHandle)
     if ((err = managejob_finalise(job)) != nullptr)
         return job.makePersistentError(err);
 
+    debugLog("endJob A");
+
     if ((err = esc.disableAndCheck()) != nullptr)
         return job.makePersistentError(err);
+
+    debugLog("endJob B");
 
     if ((err = deleteJob(&job, link_ptr)) != nullptr)
         return job.makePersistentError(err);
     // Oh, for lambdas... So many makePersistentErrors.
     
+        debugLog("endJob C");
+
     if (wasCurrentJob)
         return adjustintercept(m_ws);
+    debugLog("endJob D");
 
     return nullptr;
 }

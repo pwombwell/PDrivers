@@ -202,7 +202,6 @@ _kernel_oserror* PDriver_SelectJob_Handler(int number,
                                            void* pw)
 {
     debugLog("selectjob  file:%u", regs->r[0]);
-    CoreWS& ws = CoreWS::instance();
     FileHandle fileHandle = FileHandle(regs->r[0]);
     const char* title = (const char*)regs->r[1];
     FileHandle previousHandle;
@@ -222,7 +221,10 @@ _kernel_oserror* PDriver_EndJob_Handler(int number,
                                         void* pw)
 {
     debugLog("endjob %u", regs->r[0]);
-    return PDriver::endJob(FileHandle(regs->r[0])).toKernelOSError();
+    
+    _kernel_oserror* e = PDriver::endJob(FileHandle(regs->r[0])).toKernelOSError();
+
+    debugLog("    endjob returning %p", e);
 }
 
 _kernel_oserror* PDriver_AbortJob_Handler(int number,

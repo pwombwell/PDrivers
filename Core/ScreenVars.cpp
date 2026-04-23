@@ -23,8 +23,7 @@ MyError ScreenVars::readForCurrentMode()
 {
     MyError err;
 
-    int* out = (int*)&fgmode;
-    if ((err = OS::xreadVduVariables(wanted, out)) != nullptr)
+    if ((err = OS::xreadVduVariables(wanted, &fgmode)) != nullptr)
         return err;
 
     // Combine foreground GCOL and TINT into a single word

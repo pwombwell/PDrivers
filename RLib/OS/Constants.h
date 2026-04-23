@@ -31,6 +31,7 @@ enum VDUVar {
     VduExt_GBCOL        = 154, // Graphics background col
     VduExt_GFTint       = 157, // Graphics foreground tint
     VduExt_GBTint       = 158, // Graphics background tint
+    Force_To_32_bit     = 0x7fffffff,
     VduExt_EndList      =  -1
 };
 

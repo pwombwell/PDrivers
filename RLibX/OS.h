@@ -219,7 +219,7 @@ MyError xreadEscapeState(bool& escaped);
 //
 // Calls SWI OS_ReadVduVariables (0x31)
 
-MyError xreadVduVariables(VDUVarList const* varList, int* valueList);
+MyError xreadVduVariables(VDUVarList const* varList, uint32_t* valueList);
 
 // Calls PaletteV vector directly and reads the palette
 //

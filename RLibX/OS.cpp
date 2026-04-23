@@ -98,7 +98,7 @@ MyError xreadEscapeState(bool& escaped)
     return nullptr;
 }
 
-MyError xreadVduVariables(VDUVarList const* varList, int* valueList)
+MyError xreadVduVariables(VDUVarList const* varList, uint32_t* valueList)
 {
     return _swix(OS_ReadVduVariables, _INR(0,1), varList, valueList);
 }

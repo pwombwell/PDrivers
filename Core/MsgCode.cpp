@@ -69,6 +69,7 @@ MyError MsgCode::open()
 {
     MyError err;
 
+    debugLog("MsgCode::open m_shared:%p", m_shared);
     if (m_shared) {
         m_shared->refCount++;
         return nullptr;
@@ -77,11 +78,12 @@ MyError MsgCode::open()
     // Ask other PDrivers to give us m_shared, if they have one.
     uint32_t serviced;
     if ((err = _swix(OS_ServiceCall, _IN(1)|_OUT(1)|_OUT(3),
-                        Service_PDriverGetMessages, &serviced, &m_shared)) != nullptr)
+                     Service_PDriverGetMessages, &serviced, &m_shared)) != nullptr)
         return err;
 
     if (serviced == Service_Serviced && m_shared) {
         m_shared->refCount++;
+        debugLog("    MsgCode::open service returned:%p count:%u", m_shared, m_shared->refCount);
         return nullptr;
     }
 
@@ -95,7 +97,7 @@ MyError MsgCode::open()
     shared->refCount = 0;
 
     if ((err = MessageTrans::xopenFile(*shared,
-            "Resources:$.Resources.PDrivers.Messages")) != nullptr)
+                                       "Resources:$.Resources.PDrivers.Messages")) != nullptr)
     {
         rma_free(shared);
         return err;
@@ -103,6 +105,8 @@ MyError MsgCode::open()
 
     m_shared = shared;
     m_shared->refCount++;
+
+    debugLog("    MsgCode::open allocated:%p count:%u", m_shared, m_shared->refCount);
 
     return nullptr;
 }
@@ -125,51 +129,34 @@ MyError MsgCode::lookupError(OS::ErrorView token,
                              const char* param0, const char* param1,
                              const char* param2, const char* param3)
 {
-    MyError err = open();
-    if (err)
+    MyError err;
+    if ((err = open()) != nullptr)
         return err;
 
-    sprintf(buffer.errmess, "Hello!");
+    debugLog("MsgCode::lookupError: %s", token.message());
 
-    static _kernel_oserror e;
-const uint32_t* raw = (const uint32_t*)token.data();
-sprintf(e.errmess,
-        "tokobj=%p data=%p *data=%08x msg='%.8s'",
-        &token,
-        raw,
-        raw ? *raw : 0,
-        raw ? (const char*)(raw + 1) : "<null>");
-return &e;
-
-    // `translated` could be a pointer to our workspaces's error buffer,
+    // `err` could be a pointer to our workspaces's error buffer,
     // or the passed in 'error' if the lookup failed. Or, potentially,
     // a MessageTrans buffer if there're no shared messages.
-    MyError translated = MessageTrans::xerrorLookup(token,
-                                                    *m_shared,
-                                                    buffer,
-                                                    param0, param1,
-                                                    param2, param3);
-const _kernel_oserror* out = translated.toKernelOSError();
+    err = MessageTrans::xerrorLookup(token,
+                                     *m_shared,
+                                     buffer,
+                                     param0, param1,
+                                     param2, param3);
 
-sprintf(e.errmess,
-        "tok=%p out=%p tok_num=%d tok_msg='%s' out_num=%d out_msg='%s'",
-        token.data(),
-        out,
-        token.errnum(),
-        (token.message()) ? token.message() : "<null>",
-        out ? out->errnum : -1,
-        (out && out->errmess[0]) ? out->errmess : "<null>");
+    debugLog("MsgCode::lookupError: translated %s", err.message());    
 
     close();
 
-    return &e; //translated;
+    return err;
 }
 
 MyError MsgCode::lookupToken(const char* token,
                              const char*& result, uint32_t& resultLen)
 {
-    MyError err = open();
-    if (err)
+    MyError err;
+    
+    if ((err = open()) != nullptr)
         return err;
 
     err = MessageTrans::lookup(*m_shared, token, result, resultLen);

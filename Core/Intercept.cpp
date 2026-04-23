@@ -208,8 +208,8 @@ MyError InterceptManager::change(MyError errIn, Intercept wanted, bool recursed)
     if (changed == Intercept_None)
         return nullptr;
 
-    // FIXME: No interception!
-    return nullptr;
+// FIXME: No interception!
+return nullptr;
 
     if (!!(changed & Intercept_Wrch)) {
         if (!!(wanted & Intercept_Wrch)) {
