@@ -38,7 +38,7 @@ public:
 
 private:
     FontHandle m_font;
-    bool m_utf8;
+    bool       m_utf8;
 };
 
 MyError FontUtf8Cache::lookup(FontHandle font)
@@ -47,7 +47,6 @@ MyError FontUtf8Cache::lookup(FontHandle font)
         return nullptr;
 
     Font::ReadDefn defn;
-
     MyError err = defn.init(font);
     if (err)
         return err;
@@ -733,8 +732,9 @@ MyError InterceptFont::paint(FontHandle font,
 
                     case FontPaintControl_Underline: {
                         int32_t pos = stream.readSigned();
-                        int32_t thick = stream.readUnsigned();
-                        fontPaint.setUnderline(pos, thick);
+                        uint32_t thick = stream.readUnsigned();
+                        fontPaint.setUnderline(Base::Fixed<8>::fromRaw(pos),
+                                               Base::Fixed<8>::fromRaw(thick));
                         break;
                     }
 

@@ -25,10 +25,7 @@ public:
     const uint8_t* current() const { return m_current; }
     void advance(uint32_t bytes) { m_current += bytes; }
 
-    bool atEnd() const
-    {
-        return m_end != nullptr && m_current >= m_end;
-    }
+    bool atEnd() const { return m_end != nullptr && m_current >= m_end; }
 
     bool is16Bit() const;
     bool is32Bit() const;
@@ -41,6 +38,7 @@ public:
     int32_t readDelta();
     uint32_t readColour();
     Draw::Matrix readMatrix(bool hasTranslateTerms);
+    OS::Millipoint readMillipoint();
 
 private:
     uint32_t widthBits() const;

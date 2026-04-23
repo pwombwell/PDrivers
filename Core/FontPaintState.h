@@ -24,16 +24,14 @@ public:
         , m_charAddY(0)
     {}
 
-    void clear()
-    {
+    void clear() {
         m_spaceAddX = 0;
         m_spaceAddY = 0;
         m_charAddX = 0;
         m_charAddY = 0;
     }
 
-    void copyTo(int32_t* coordBlock) const
-    {
+    void copyTo(int32_t* coordBlock) const {
         coordBlock[0] = m_spaceAddX.raw();
         coordBlock[1] = m_spaceAddY.raw();
         coordBlock[2] = m_charAddX.raw();
@@ -58,8 +56,8 @@ public:
         , m_paintEndPosition(0, 0)
         , m_font(0)
         , m_flags(FontPaintFlag_None)
-        , m_underlinePosition(0)
-        , m_underlineThickness(0)
+        , m_underlinePosition(Base::Fixed<8>::fromRaw(0))
+        , m_underlineThickness(Base::Fixed<8>::fromRaw(0))
         , m_adjustments()
         , m_ruboutStart(0)
         , m_ruboutEnd(0)
@@ -73,26 +71,23 @@ public:
         m_ruboutBox.set(0, 0, 0, 0);
     }
 
-    void setPaintEndOffset(OS::Millipoint dx, OS::Millipoint dy)
-    {
+    void setPaintEndOffset(OS::Millipoint dx, OS::Millipoint dy) {
         m_paintEndPosition = FontPoint(m_paintPosition.x + dx,
                                        m_paintPosition.y + dy);
     }
-    void setPaintEndOffset(int32_t dx, int32_t dy)
-    {
+
+    void setPaintEndOffset(int32_t dx, int32_t dy) {
         setPaintEndOffset(OS::Millipoint(dx), OS::Millipoint(dy));
     }
 
-    void setCurrentFlagsFromMatrix()
-    {
+    void setCurrentFlagsFromMatrix() {
         if (m_matrix.isIdentity())
             m_flags = m_initialFlags;
         else
             m_flags = m_initialFlags | FontPaintFlag_Matrix;
     }
 
-    void clipRuboutEndToPaintEnd(FontPaintFlag& initialFlags)
-    {
+    void clipRuboutEndToPaintEnd(FontPaintFlag& initialFlags) {
         if (!(initialFlags & FontPaintFlag_Rubout))
             return;
 
@@ -106,20 +101,17 @@ public:
         m_ruboutEnd = ruboutEnd;
     }
 
-    void finishPrintableChunk(FontPaintFlag initialFlags)
-    {
+    void finishPrintableChunk(FontPaintFlag initialFlags) {
         m_initialFlags = initialFlags;
         m_paintPosition = m_paintEndPosition;
         m_ruboutStart = m_ruboutEnd;
     }
 
-    void clearAdjustments()
-    {
+    void clearAdjustments() {
         m_adjustments.clear();
     }
 
-    void setAdjustments(const FontPaintAdjustments& adjustments)
-    {
+    void setAdjustments(const FontPaintAdjustments& adjustments) {
         m_adjustments = adjustments;
     }
 
@@ -127,13 +119,11 @@ public:
         m_adjustments.m_spaceAddX = spaceAddX;
     }
 
-    void setRuboutBox(const FontRect& ruboutBox)
-    {
+    void setRuboutBox(const FontRect& ruboutBox) {
         m_ruboutBox = ruboutBox;
     }
 
-    void setRuboutBox(int32_t left, int32_t bottom, int32_t right, int32_t top)
-    {
+    void setRuboutBox(int32_t left, int32_t bottom, int32_t right, int32_t top) {
         m_ruboutBox.set(left, bottom, right, top);
     }
 
@@ -146,8 +136,7 @@ public:
         m_spaceCount = (int32_t)spaceCount;
     }
 
-    void setInitialMatrix(const int32_t* rawMatrix)
-    {
+    void setInitialMatrix(const int32_t* rawMatrix) {
         if (rawMatrix == nullptr) {
             m_initialMatrix.setIdentity();
         } else {
@@ -166,29 +155,27 @@ public:
         m_startPosition = startPosition;
     }
 
-    void beginPass()
-    {
+    void beginPass() {
         m_font = m_initialFont;
         m_matrix = m_initialMatrix;
-        m_underlinePosition = 0;
-        m_underlineThickness = 0;
+        m_underlinePosition = Base::Fixed<8>::fromRaw(0);
+        m_underlineThickness = Base::Fixed<8>::fromRaw(0);
         m_paintPosition = m_startPosition;
         m_ruboutStart = m_ruboutBox.x0;
     }
 
-    void setUnderline(int32_t position, int32_t thickness)
-    {
-        m_underlinePosition = OS::Millipoint(position);
-        m_underlineThickness = OS::Millipoint(thickness);
+    void setUnderline(Base::Fixed<8> position, Base::Fixed<8> thickness) {
+        // Unit is 1/256th of the font size when underline was set.
+        // Changing font does not change underline settings.
+        m_underlinePosition = position;
+        m_underlineThickness = thickness;
     }
 
-    void setCurrentFont(FontHandle font)
-    {
+    void setCurrentFont(FontHandle font) {
         m_font = font;
     }
 
-    void setCurrentMatrix(const Draw::Matrix& matrix)
-    {
+    void setCurrentMatrix(const Draw::Matrix& matrix) {
         m_matrix = matrix;
     }
 
@@ -204,8 +191,8 @@ public:
     FontHandle          m_font;
     FontPaintFlag       m_flags;
 
-    OS::Millipoint      m_underlinePosition;
-    OS::Millipoint      m_underlineThickness;
+    Base::Fixed<8>      m_underlinePosition;    // 1/256th of font size when specified.
+    Base::Fixed<8>      m_underlineThickness;
 
     FontPaintAdjustments m_adjustments;
     FontRect            m_ruboutBox;            // Rubout box (if needed) in millipoints

@@ -18,7 +18,7 @@ ReadDefn::ReadDefn()
 
 ReadDefn::~ReadDefn()
 {
-    free(m_buffer);
+    delete m_buffer;
 }
 
 MyError ReadDefn::init(FontHandle handle)
@@ -28,8 +28,8 @@ MyError ReadDefn::init(FontHandle handle)
                         handle, 0, 0x4c4c5546, &size);
     if (err)
         return err;    
-    
-    m_buffer = (char*)malloc(size);
+
+    m_buffer = new char(size);
     if (!m_buffer)
         return MyError::OOM();
 

@@ -4,6 +4,9 @@
 #include "Core/PDriver.h"
 #include "Core/FontBlock.h"
 
+// Norcroft won't let me do 'namespace Font { class Identifier; }'
+#include "RLibX/Font/Identifier.h"
+
 struct FontBlockEnumerationRecord;
 
 class PrinterFontMapping
@@ -52,13 +55,12 @@ public:
     static const char* defaultName();
     static const char* nullName();
 
-    static const char* locateOrDefault(const char* fontDefinition);
-    static const char* locateVerboseOrDefault(char* fontDefinition);
-    static const char* resolveScanlistOrDefault(const char* fontDefinition,
+    static const char* locateVerboseOrDefault(Font::Identifier identifier);
+    static const char* resolveScanlistOrDefault(Font::Identifier identifier,
                                                 FontBlockWord resourceWord,
                                                 FontBlockEnumerationRecord& enumRecord);
     static PrinterFontResolution resolveForHandle(FontHandle handle,
-                                                  char* fontDefinition,
+                                                  Font::Identifier identifier,
                                                   bool verbose,
                                                   PrinterFontMapping& mapping,
                                                   FontBlockEnumerationRecord& enumRecord,

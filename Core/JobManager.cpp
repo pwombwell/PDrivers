@@ -114,27 +114,22 @@ MyError JobManager::selectJob(FileHandle newHandle,
 {
     MyError err;
 
-    CoreJobWS* prevJob = m_current;
-    previous = prevJob ? prevJob->jobhandle : 0;
-
     if (m_current && m_current->jobhandle == newHandle)
         return nullptr;
 
-    CoreJobWS* newJob;
     ScopedEscapeEnable esc(CoreWS::instance().m_escapeState);
+    CoreJobWS* prevJob = m_current;
+    CoreJobWS* newJob;
 
-    static _kernel_oserror e;
-    const char* newname;
+    previous = prevJob ? prevJob->jobhandle : 0;
 
     if (prevJob != nullptr) {
         err = managejob_suspend(*prevJob);
 #ifdef DevelopmentChecks
-#if DevelopmentChecks
         if (err != nullptr) {
             (void)adjustintercept(m_ws);
             return err;
         }
-#endif
 #endif
     }
 
@@ -158,46 +153,18 @@ MyError JobManager::selectJob(FileHandle newHandle,
         goto selectJobPreviousJob;
     }
 
-
     (void)newJob->info.setName(m_ws.globalInfo.printerName());
-    
-    debugLog("select A");
-
-    char sp;
-    debugLog("selectjob newJob:%p vdu5:%p cursor:%u textpos:%u sp:%p",
-                newJob, &newJob->vdu5(), newJob->m_cursorControl, 
-                newJob->wrch().textBufferPos(), &sp);
-
-//m_current = 0;
-//m_list = 0;
-//return &e;
 
     newJob->joblink = m_list;
     m_list = newJob;
     m_current = newJob;
 
-    debugLog("select B");
-//    sprintf(e.errmess, "after setting name to:'%s' '%s'", newname ? newname : "<null>",
-//        newJob->info.printerName());
-//return &e;
-
-//return &e;
-
-//            e.errnum = 56;
-//newname = m_ws.globalInfo.printerName();
-//sprintf(e.errmess, "after setting name to:'%s' '%s'", newname ? newname : "<null>",
-//        newJob->info.printerName());
-//return &e;
-
     err = newJob->screenVars.readForCurrentMode();
-    debugLog("select C");
     if (err == nullptr)
         err = newJob->vdu5().init(*newJob);
-    debugLog("select D");
     if (err != nullptr)
         goto selectJobDeallocateAndPreviousJob;
 
-    debugLog("select E");
     {
         FontHandle font;
         uint32_t currentFg = 0;
@@ -233,12 +200,10 @@ MyError JobManager::selectJob(FileHandle newHandle,
     return adjustintercept(m_ws);
 
 selectJobDeallocateAndPreviousJob:
-    debugLog("selectJobDeallocateAndPreviousJob");
     if (newJob != nullptr)
         (void)deleteJob(newJob, &m_list);
 
 selectJobPreviousJob:
-    debugLog("selectJobPreviousJob");
     m_current = prevJob;
     if (prevJob != nullptr)
         (void)managejob_resume(*prevJob);

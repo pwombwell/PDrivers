@@ -18,6 +18,7 @@ enum FontBlockWord /* uint32_t */ {
     //
     // Since that clashes with the documented flags, this enum is empty
     // and considered opaque. PDrivers are free to interpret it how they wish.
+    ForceToWord = 0x7fffffff
 };
 
 enum FontBlockAddFlag {

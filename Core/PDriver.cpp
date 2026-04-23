@@ -6,7 +6,7 @@
 #include "Workspace.h"
 #include "Wrch.h"
 
-#include "RLibX/Utils/ScopedPtr.h"
+#include "RLibX/Font/ReadDefn.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -384,28 +384,18 @@ MyError PDriver::declareFont(uint32_t fontHandle, const char* name,
 
     debugLog("font_declare %d '%s'", fontHandle, name ? name : "<null>");
 
-    ScopedPtr<char> fontName;
+    // Font's identifier valid until this goes out of scope.
+    // font_declare copies it.
+    Font::ReadDefn defn;
 
     if (fontHandle != 0) {
         MyError err;
         uint32_t size_bytes = 0;
 
-        if ((err = XFont_ReadDefnSize(fontHandle, 0x4C4C5546u, &size_bytes)) != nullptr)
+        if ((err = defn.init(fontHandle)) != nullptr)
             return err;
 
-        if (!fontName.allocate(size_bytes))
-            return MyError::OOM();
-
-        int32_t size_x = 0;
-        int32_t size_y = 0;
-        if ((err = XFont_ReadDefn(fontHandle,
-                             fontName.get(),
-                             0x4C4C5546u,
-                             &size_x,
-                             &size_y)) != nullptr)
-            return err;
-
-        name = (const char *)fontName.get();
+        name = defn.getIdentifier().text();
         debugLog("font_declare ReadDefn '%s'", name);
     }
 

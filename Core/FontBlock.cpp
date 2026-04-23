@@ -8,6 +8,7 @@
 
 FontBlock* FontBlock::create(size_t size, FontBlockWord word)
 {
+    // Can't use 'new' as there's extra data hanging off the end.
     FontBlock* block = (FontBlock*)malloc(size);
     if (!block)
         return nullptr;

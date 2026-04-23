@@ -15,6 +15,8 @@
 #include "Core/OS.h"
 #include "Core/Workspace.h"
 
+#include "RLibX/Font/ReadDefn.h"
+
 #include <stddef.h>
 #include <stdint.h>
 
@@ -108,6 +110,7 @@ static void invalidate_fontstack(FontHandle font,
 }
 
 static PrinterFontResolution font_resolve_printer_name(FontHandle fontHandle,
+                                                       Font::Identifier identifier,
                                                        JobWS& jobWS,
                                                        PDriverWS& psWS)
 {
@@ -440,17 +443,12 @@ MyError font_paintchunk(const uint8_t *chunk,
 #endif
 
     if (font_changed) {
-        int32_t size_x = 0;
-        int32_t size_y = 0;
-        err = XFont_ReadDefn(font_handle,
-                             (char *)psWS.expansionbuffer,
-                             0x4C4C5546u,
-                             &size_x, &size_y);
-        if (err) {
-            return err;
-        }
+        Font::ReadDefn defn;
 
-        PrinterFontResolution resolution = font_resolve_printer_name(font_handle, job, psWS);
+        if ((err = defn.init(font_handle)) != nullptr)
+            return err;
+
+        PrinterFontResolution resolution = font_resolve_printer_name(font_handle, defn.getIdentifier(), job, psWS);
         const char *ps_font_name = resolution.name();
 #if PSDebugFont
         if (resolution.fromCache()) {
@@ -475,27 +473,19 @@ MyError font_paintchunk(const uint8_t *chunk,
         }
         const char *p = ps_font_name;
         while ((unsigned char)*p >= 32) {
-            unsigned char ch = (unsigned char)*p++;
-            if (ch == '*') {
+            char c = *p++;
+            if (c == '*')
                 continue;
-            }
-            err = output.write(ch);
-            if (err) {
+
+            if ((err = output.write(c)) != nullptr)
                 return err;
-            }
         }
-        err = output.write(' ');
-        if (err) {
+        if ((err = output.write(' ')) != nullptr)
             return err;
-        }
-        err = output_coordpair(size_x, size_y, output);
-        if (err) {
+        if ((err = output_coordpair(Point<Draw::Unit>(defn.pointsX(), defn.pointsY()), output)) != nullptr)
             return err;
-        }
-        err = output.write("Fn\n");
-        if (err) {
+        if ((err = output.write("Fn\n")) != nullptr)
             return err;
-        }
     }
 
     uint32_t flags = fontPaint.m_flags;
@@ -505,35 +495,24 @@ MyError font_paintchunk(const uint8_t *chunk,
     } else {
         err = output_PSstring(chunk, length, output);
     }
-    if (err) {
+    if (err)
         return err;
-    }
 
     uint32_t rgb = font_getfgrgb(job);
-    err = colour_setrealrgb(rgb, job);
-    if (err) {
+    if ((err = colour_setrealrgb(rgb, job)) != nullptr)
         return err;
-    }
 #if PSCoordSpeedUps
-    err = colour_ensure(job);
-    if (err) {
+    if ((err = colour_ensure(job)) != nullptr)
         return err;
-    }
 #endif
 
 #if PSDebugFont
-    err = output.write("\n% fontpaint_flags = ");
-    if (err) {
+    if ((err = output.write("\n% fontpaint_flags = ")) != nullptr)
         return err;
-    }
-    err = output.write((int32_t)flags);
-    if (err) {
+    if ((err = output.write((int32_t)flags)) != nullptr)
         return err;
-    }
-    err = output.write('\n');
-    if (err) {
+    if ((err = output.write('\n')) != nullptr)
         return err;
-    }
 #endif
 
     if ((flags & FontPaintFlag_Matrix) != 0) {
@@ -560,15 +539,11 @@ MyError font_paintchunk(const uint8_t *chunk,
             start_x = fontPaint.m_paintEndPosition.x.raw();
             start_y = fontPaint.m_paintEndPosition.y.raw();
         }
-        err = output_coordpair(start_x, start_y, output);
-        if (err) {
+        if ((err = output_coordpair(start_x, start_y, output)) != nullptr)
             return err;
-        }
 
-        err = output.write("T SDM\n");
-        if (err) {
+        if ((err = output.write("T SDM\n")) != nullptr)
             return err;
-        }
     }
 
     int32_t spaceaddX = fontPaint.m_adjustments.m_spaceAddX.raw();
@@ -577,28 +552,20 @@ MyError font_paintchunk(const uint8_t *chunk,
     int32_t charaddY = fontPaint.m_adjustments.m_charAddY.raw();
 
     if ((spaceaddX | spaceaddY | charaddX | charaddY) != 0) {
-        err = output_coordpair(spaceaddX, spaceaddY, output);
-        if (err) {
+        if ((err = output_coordpair(spaceaddX, spaceaddY, output)) != nullptr)
             return err;
-        }
 #if PSAxisAlignedJustification
         if ((flags & FontPaintFlag_Matrix) != 0) {
-            err = output.write("IT ");
-            if (err) {
+            if ((err = output.write("IT ")) != nullptr)
                 return err;
-            }
         }
 #endif
 
-        err = output.write("32 ");
-        if (err) {
+        if ((err = output.write("32 ")) != nullptr)
             return err;
-        }
 
-        err = output_coordpair(charaddX, charaddY, output);
-        if (err) {
+        if ((err = output_coordpair(charaddX, charaddY, output)) != nullptr)
             return err;
-        }
 #if PSAxisAlignedJustification
         if ((flags & FontPaintFlag_Matrix) != 0) {
             err = output.write("IT ");
@@ -615,10 +582,8 @@ MyError font_paintchunk(const uint8_t *chunk,
         if (err) {
             return err;
         }
-        err = output_coordpair(scan_x, scan_y, output);
-        if (err) {
+        if ((err = output_coordpair(scan_x, scan_y, output)) != nullptr)
             return err;
-        }
 
         int32_t ulpos = fontPaint.m_underlinePosition.raw();
         int32_t ulthick = fontPaint.m_underlineThickness.raw();
@@ -637,23 +602,17 @@ MyError font_paintchunk(const uint8_t *chunk,
             }
 
             int32_t ulpos_signed = (int32_t)((int8_t)ulpos);
-            err = output_coordpair(end_x, end_y, output);
-            if (err) {
+            if ((err = output_coordpair(end_x, end_y, output)) != nullptr)
                 return err;
-            }
 #if PSAxisAlignedJustification
             if ((flags & FontPaintFlag_Matrix) != 0) {
-                err = output.write("IT ");
-                if (err) {
+                if ((err = output.write("IT ")) != nullptr)
                     return err;
-                }
             }
 #endif
 
-            err = output_coordpair(ulpos_signed, ulthick, output);
-            if (err) {
+            if ((err = output_coordpair(ulpos_signed, ulthick, output)) != nullptr)
                 return err;
-            }
         }
 
         int32_t start_x = 0;
@@ -667,22 +626,16 @@ MyError font_paintchunk(const uint8_t *chunk,
                 start_y = fontPaint.m_paintEndPosition.y.raw();
             }
         }
-        err = output_coordpair(start_x, start_y, output);
-        if (err) {
+        if ((err = output_coordpair(start_x, start_y, output)) != nullptr)
             return err;
-        }
 
         if (ulthick != 0) {
-            err = output.write("U");
-            if (err) {
+            if ((err = output.write("U")) != nullptr)
                 return err;
-            }
         }
 
-        err = output.write("J");
-        if (err) {
+        if ((err = output.write("J")) != nullptr)
             return err;
-        }
     } else {
         int32_t scan_x = BigNum;
         int32_t scan_y = BigNum;
@@ -691,10 +644,8 @@ MyError font_paintchunk(const uint8_t *chunk,
         if (err) {
             return err;
         }
-        err = output_coordpair(scan_x, scan_y, output);
-        if (err) {
+        if ((err = output_coordpair(scan_x, scan_y, output)) != nullptr)
             return err;
-        }
 
         int32_t start_x = 0;
         int32_t start_y = 0;
@@ -707,19 +658,15 @@ MyError font_paintchunk(const uint8_t *chunk,
                 start_y = fontPaint.m_paintEndPosition.y.raw();
             }
         }
-        err = output_coordpair(start_x, start_y, output);
-        if (err) {
+        if ((err = output_coordpair(start_x, start_y, output)) != nullptr)
             return err;
-        }
 
         int32_t ulpos = fontPaint.m_underlinePosition.raw();
         int32_t ulthick = fontPaint.m_underlineThickness.raw();
         if (ulthick != 0) {
             int32_t ulpos_signed = (int32_t)((int8_t)ulpos);
-            err = output_coordpair(ulpos_signed, ulthick, output);
-            if (err) {
+            if ((err = output_coordpair(ulpos_signed, ulthick, output)) != nullptr)
                 return err;
-            }
 
             if ((flags & FontPaintFlag_Kern) != 0) {
                 int32_t kern_x = BigNum;
@@ -729,36 +676,26 @@ MyError font_paintchunk(const uint8_t *chunk,
                 if (err) {
                     return err;
                 }
-                err = output_coordpair(kern_x, kern_y, output);
-                if (err) {
+                if ((err = output_coordpair(kern_x, kern_y, output)) != nullptr)
                     return err;
-                }
             }
 
-            err = output.write("U");
-            if (err) {
+            if ((err = output.write("U")) != nullptr)
                 return err;
-            }
         }
     }
 
     if ((flags & FontPaintFlag_Kern) != 0) {
-        err = output.write("K");
-        if (err) {
+        if ((err = output.write("K")) != nullptr)
             return err;
-        }
     }
 
-    err = output.write("Tx\n");
-    if (err) {
+    if ((err = output.write("Tx\n")) != nullptr)
         return err;
-    }
 
     if ((flags & FontPaintFlag_Matrix) != 0) {
-        err = output.write("GR\n");
-        if (err) {
+        if ((err = output.write("GR\n")) != nullptr)
             return err;
-        }
     }
 
     return nullptr;

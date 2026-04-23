@@ -49,6 +49,12 @@ const char* Identifier::locateName() const
     return m_text;
 }
 
+char* Identifier::locateName()
+{
+    const Identifier* self(this);
+    return (char*)(self)->locateName();
+}
+
 bool Identifier::fieldEqualsAscii(char letter, const char* text) const
 {
     return compareSegmentCaseless(findField(letter), text) == 0;

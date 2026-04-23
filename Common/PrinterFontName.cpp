@@ -39,29 +39,21 @@ const char* PrinterFontName::nullName()
     return nullString;
 }
 
-const char* PrinterFontName::locateOrDefault(const char* fontDefinition)
+const char* PrinterFontName::locateVerboseOrDefault(Font::Identifier identifier)
 {
-    const char* name = Font::Identifier(fontDefinition).locateName();
-    if (name == nullptr)
+    char* located = identifier.locateName();
+    if (located == nullptr)
         return defaultName();
 
-    return name;
-}
-
-const char* PrinterFontName::locateVerboseOrDefault(char* fontDefinition)
-{
-    char* name = (char*)locateOrDefault(fontDefinition);
-    if (name == defaultName())
-        return name;
-
+    char* name = located;
     while (*name != '\0' && *name != '\\')
         ++name;
 
     *name = '\0';
-    return locateOrDefault(fontDefinition);
+    return located;
 }
 
-const char* PrinterFontName::resolveScanlistOrDefault(const char* fontDefinition,
+const char* PrinterFontName::resolveScanlistOrDefault(Font::Identifier identifier,
                                                       FontBlockWord resourceWord,
                                                       FontBlockEnumerationRecord& enumRecord)
 {
@@ -86,11 +78,11 @@ const char* PrinterFontName::resolveScanlistOrDefault(const char* fontDefinition
         if (enumRecord.word != resourceWord)
             continue;
 
-        const char* local = (const char*)(uintptr_t)enumRecord.riscosName;
-        if (Font::Identifier(local).compareByNameEncodingMatrix(Font::Identifier(fontDefinition)) != 0)
+        const char* local = enumRecord.riscosName;
+        if (Font::Identifier(local).compareByNameEncodingMatrix(identifier) != 0)
             continue;
 
-        return (const char*)(uintptr_t)enumRecord.alienName;
+        return enumRecord.alienName;
     }
 
     return defaultName();
@@ -98,7 +90,7 @@ const char* PrinterFontName::resolveScanlistOrDefault(const char* fontDefinition
 
 // `font_paintchunk_scanlist`
 PrinterFontResolution PrinterFontName::resolveForHandle(FontHandle handle,
-                                                        char* fontDefinition,
+                                                        Font::Identifier identifier,
                                                         bool verbose,
                                                         PrinterFontMapping& mapping,
                                                         FontBlockEnumerationRecord& enumRecord,
@@ -114,12 +106,12 @@ PrinterFontResolution PrinterFontName::resolveForHandle(FontHandle handle,
     }
 
     if (verbose) {
-        resolution.m_name = locateVerboseOrDefault(fontDefinition);
+        resolution.m_name = locateVerboseOrDefault(identifier);
         resolution.m_source = PrinterFontResolution::Source_Verbose;
         return resolution;
     }
 
-    resolution.m_name = resolveScanlistOrDefault(fontDefinition,
+    resolution.m_name = resolveScanlistOrDefault(identifier,
                                                  resourceWord,
                                                  enumRecord);
     resolution.m_source = PrinterFontResolution::Source_Declared;

@@ -17,6 +17,9 @@ public:
     const char* findField(char letter) const;
     const char* locateName() const;
 
+    // Accept the buffer may be modified by caller (to terminate).
+    char* locateName();
+
     bool fieldEqualsAscii(char letter, const char* text) const;
 
     int compareByNameEncodingMatrix(const Identifier& other) const;

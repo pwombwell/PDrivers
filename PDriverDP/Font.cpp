@@ -216,8 +216,8 @@ MyError font_savecolours(CoreJobWS& coreJob)
 }
 
 MyError font_stringstart(uint32_t* maxCharsMinus1,
-                                  uint32_t* passes,
-                                  CoreJobWS& coreJob)
+                         uint32_t* passes,
+                         CoreJobWS& coreJob)
 {
     CoreWS& ws = CoreWS::instance();
     JobWS& jobWS = toJobWS(coreJob);
@@ -251,10 +251,10 @@ MyError font_passstart(uint32_t pass, CoreJobWS& coreJob)
 }
 
 MyError font_paintchunk(const uint8_t* chunk,
-                                 const Point<OS::Millipoint>& position,
-                                 uint32_t length,
-                                 uint32_t pass,
-                                 CoreJobWS& coreJob)
+                        const Point<OS::Millipoint>& position,
+                        uint32_t length,
+                        uint32_t pass,
+                        CoreJobWS& coreJob)
 {
     CoreWS& ws = CoreWS::instance();
     JobWS& job = toJobWS(coreJob);
