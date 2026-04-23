@@ -103,6 +103,44 @@ MyError Output::writeCoordPair(const Point<OS::Unit>& value)
     return writeCoordSpace(value.y);
 }
 
+MyError Output::moveTo(const Draw::Point& point)
+{
+    MyError err = writeCoordPair(point);
+    if (err != nullptr)
+        return err;
+
+    return write("m\n");
+}
+
+MyError Output::lineTo(const Draw::Point& point)
+{
+    MyError err = writeCoordPair(point);
+    if (err != nullptr)
+        return err;
+
+    return write("l\n");
+}
+
+MyError Output::bezierTo(const Draw::Point& control1,
+                         const Draw::Point& control2,
+                         const Draw::Point& endPoint)
+{
+    MyError err = writeCoordPair(control1);
+    if (err != nullptr)
+        return err;
+    if ((err = writeCoordPair(control2)) != nullptr)
+        return err;
+    if ((err = writeCoordPair(endPoint)) != nullptr)
+        return err;
+
+    return write("c\n");
+}
+
+MyError Output::closePath()
+{
+    return write("h\n");
+}
+
 MyError Output::writeReal(int32_t numerator, int32_t denominator)
 {
     if (denominator == 0)

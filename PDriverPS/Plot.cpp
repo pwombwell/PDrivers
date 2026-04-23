@@ -1,6 +1,8 @@
 #include "Core/PDriver.h"
 #include "Plot.h"
 
+#include "PlotDraw.h"
+
 #include "Colour.h"
 #include "JobWS.h"
 #include "Output.h"
@@ -8,457 +10,152 @@
 #include "Private.h"
 
 #include "Core/Job.h"
-#include "Core/Workspace.h"
 
-#include <stddef.h>
-
-static int32_t plot_x(const Point<OS::Unit>& point)
+static MyError plotPrepareOutput(Output& output,
+                                 JobWS& job)
 {
-    return point.x.raw();
-}
-
-static int32_t plot_y(const Point<OS::Unit>& point)
-{
-    return point.y.raw();
-}
-
-static MyError plot_setup2points(int32_t x2, int32_t y2,
-                                 int32_t x1, int32_t y1,
-                                 Output& output,
-                                 JobWS& job,
-                                 CoreWS& ws)
-{
-    MyError err = nullptr;
 #if PSCoordSpeedUps
-    err = ensure_OScoords(output, job);
-    if (err) {
+    MyError err = ensure_OScoords(output, job);
+    if (err != nullptr)
         return err;
-    }
-    err = colour_ensure(job);
-    if (err) {
-        return err;
-    }
-#endif
 
-    err = output_coordpair(x2, y2, output);
-    if (err) {
-        return err;
-    }
-    return output_coordpair(x1, y1, output);
+    return colour_ensure(job);
+#else
+    (void)output;
+    (void)job;
+    return nullptr;
+#endif
 }
 
-static MyError plot_setup3points(int32_t x2, int32_t y2,
-                                 int32_t x1, int32_t y1,
-                                 int32_t x0, int32_t y0,
-                                 Output& output,
-                                 JobWS& job,
-                                 CoreWS& ws)
+static MyError ps_stroke(Output& output)
 {
-    MyError err = nullptr;
-#if PSCoordSpeedUps
-    err = ensure_OScoords(output, job);
-    if (err) {
-        return err;
-    }
-    err = colour_ensure(job);
-    if (err) {
-        return err;
-    }
-#endif
-
-    err = output_coordpair(x2, y2, output);
-    if (err) {
-        return err;
-    }
-    err = output_coordpair(x1, y1, output);
-    if (err) {
-        return err;
-    }
-    return output_coordpair(x0, y0, output);
+    return output.write("stroke\n");
 }
 
-static MyError plot_setupcircle(int32_t x2, int32_t y2,
-                                int32_t x1, int32_t y1,
-                                Output& output,
-                                JobWS& job,
-                                CoreWS& ws)
+static MyError ps_fill(Output& output)
 {
-    MyError err = nullptr;
-#if PSCoordSpeedUps
-    err = ensure_OScoords(output, job);
-    if (err) {
-        return err;
-    }
-    err = colour_ensure(job);
-    if (err) {
-        return err;
-    }
-#endif
-
-    err = output_coordpair(x1, y1, output);
-    if (err) {
-        return err;
-    }
-    return output_coordpair(x2 - x1, y2 - y1, output);
+    return output.write("fill\n");
 }
 
-static MyError plot_setuparc(int32_t x2, int32_t y2,
-                             int32_t x1, int32_t y1,
-                             int32_t x0, int32_t y0,
-                             Output& output,
-                             JobWS& job,
-                             CoreWS& ws)
+static MyError ps_fillAndStroke(Output& output,
+                                JobWS& job)
 {
-    MyError err = nullptr;
-#if PSCoordSpeedUps
-    err = ensure_OScoords(output, job);
-    if (err) {
+    MyError err = output_gsave(output, job);
+    if (err != nullptr)
         return err;
-    }
-    err = colour_ensure(job);
-    if (err) {
+    if ((err = ps_fill(output)) != nullptr)
         return err;
-    }
-#endif
+    if ((err = output_grestore(output, job)) != nullptr)
+        return err;
 
-    err = output_coordpair(x0, y0, output);
-    if (err) {
-        return err;
-    }
-    err = output_coordpair(x2 - x0, y2 - y0, output);
-    if (err) {
-        return err;
-    }
-    return output_coordpair(x1 - x0, y1 - y0, output);
+    return ps_stroke(output);
 }
 
-static MyError plot_setupellipse(int32_t x2, int32_t y2,
-                                 int32_t x1, int32_t y1,
-                                 int32_t x0, int32_t y0,
-                                 Output& output,
-                                 JobWS& job,
-                                 CoreWS& ws)
+MyError plot_draw_start(PlotDrawMode mode,
+                        CoreJobWS& coreJob)
 {
-    MyError err = nullptr;
-#if PSCoordSpeedUps
-    err = ensure_OScoords(output, job);
-    if (err) {
-        return err;
-    }
-    err = colour_ensure(job);
-    if (err) {
-        return err;
-    }
-#endif
-
-    err = output.write(x1 - x0);
-    if (err) {
-        return err;
-    }
-    err = output_coordpair(x2 - x0, y2 - y0, output);
-    if (err) {
-        return err;
-    }
-    return output_coordpair(x0, y0, output);
-}
-
-static MyError plot_line_common(int32_t x2, int32_t y2,
-                                int32_t x1, int32_t y1,
-                                CoreWS& ws)
-{
-    JobWS& job = toJobWS(*ws.currentJob());
+    (void)mode;
+    JobWS& job = toJobWS(coreJob);
     Output output(job);
-    MyError err = plot_setup2points(x2, y2, x1, y1, output, job, ws);
-    if (err) {
-        return err;
+    return plotPrepareOutput(output, job);
+}
+
+MyError plot_draw_move(const Draw::Point& point,
+                       CoreJobWS& coreJob)
+{
+    Output output(toJobWS(coreJob));
+    return output.moveTo(point);
+}
+
+MyError plot_draw_line(const Draw::Point& point,
+                       CoreJobWS& coreJob)
+{
+    Output output(toJobWS(coreJob));
+    return output.lineTo(point);
+}
+
+MyError plot_draw_bezier(const Draw::Point& control1,
+                         const Draw::Point& control2,
+                         const Draw::Point& endPoint,
+                         CoreJobWS& coreJob)
+{
+    Output output(toJobWS(coreJob));
+    return output.bezierTo(control1, control2, endPoint);
+}
+
+MyError plot_draw_close(CoreJobWS& coreJob)
+{
+    Output output(toJobWS(coreJob));
+    return output.closePath();
+}
+
+MyError plot_draw_finish(PlotDrawMode mode,
+                         CoreJobWS& coreJob)
+{
+    JobWS& job = toJobWS(coreJob);
+    Output output(job);
+
+    switch (mode) {
+    case PlotDrawMode_Stroke:
+        return ps_stroke(output);
+    case PlotDrawMode_FillStroke:
+        return ps_fillAndStroke(output, job);
+    case PlotDrawMode_FillOnly:
+        return ps_fill(output);
     }
-    return output.write("Li\n");
-}
 
-MyError plot_linebothends(   int32_t x2, int32_t y2,
-                                  int32_t x1, int32_t y1,
-                                  int32_t x0, int32_t y0,
-                                  CoreWS& ws)
-{
-    (void)x0;
-    (void)y0;
-    return plot_line_common(x2, y2, x1, y1, ws);
-}
-
-MyError plot_linestartonly(    int32_t x2, int32_t y2,
-                                   int32_t x1, int32_t y1,
-                                   int32_t x0, int32_t y0,
-                                   CoreWS& ws)
-{
-    (void)x0;
-    (void)y0;
-    return plot_line_common(x2, y2, x1, y1, ws);
-}
-
-MyError plot_lineendonly(  int32_t x2, int32_t y2,
-                                 int32_t x1, int32_t y1,
-                                 int32_t x0, int32_t y0,
-                                 CoreWS& ws)
-{
-    (void)x0;
-    (void)y0;
-    return plot_line_common(x2, y2, x1, y1, ws);
-}
-
-MyError plot_linenoends( int32_t x2, int32_t y2,
-                                int32_t x1, int32_t y1,
-                                int32_t x0, int32_t y0,
-                                CoreWS& ws)
-{
-    (void)x0;
-    (void)y0;
-    return plot_line_common(x2, y2, x1, y1, ws);
-}
-
-MyError plot_line(int32_t handle,
-                          int32_t x2, int32_t y2,
-                          int32_t x1, int32_t y1,
-                          int32_t x0, int32_t y0,
-                          CoreWS& ws)
-{
-    (void)x0;
-    (void)y0;
-    return plot_line_common(x2, y2, x1, y1, ws);
-}
-
-#if defined(RealDottedLines) && RealDottedLines
-MyError plot_dottedbothends(     int32_t x2, int32_t y2,
-                                    int32_t x1, int32_t y1,
-                                    int32_t x0, int32_t y0,
-                                    CoreWS& ws)
-{
-    (void)handle;
-    (void)x2;
-    (void)y2;
-    (void)x1;
-    (void)y1;
-    (void)x0;
-    (void)y0;
-    (void)ws;
     return nullptr;
 }
 
-MyError plot_dottedstartonly(      int32_t x2, int32_t y2,
-                                     int32_t x1, int32_t y1,
-                                     int32_t x0, int32_t y0,
-                                     CoreWS& ws)
+#if defined(RealDottedLines) && RealDottedLines
+MyError plot_dottedbothends(const Point<OS::Unit>& p0,
+                            const Point<OS::Unit>& p1,
+                            const Point<OS::Unit>& p2,
+                            CoreJobWS& coreJob)
 {
-    return plot_dottedbothends(x2, y2, x1, y1, x0, y0,
-                               ws);
+    (void)p0;
+    (void)p1;
+    (void)p2;
+    (void)coreJob;
+    return nullptr;
 }
 
-MyError plot_dottedendonly(    int32_t x2, int32_t y2,
-                                   int32_t x1, int32_t y1,
-                                   int32_t x0, int32_t y0,
-                                   CoreWS& ws)
+MyError plot_dottedstartonly(const Point<OS::Unit>& p0,
+                             const Point<OS::Unit>& p1,
+                             const Point<OS::Unit>& p2,
+                             CoreJobWS& coreJob)
 {
-    return plot_dottedbothends(x2, y2, x1, y1, x0, y0,
-                               ws);
+    return plot_dottedbothends(p0, p1, p2, coreJob);
 }
 
-MyError plot_dottednoends(   int32_t x2, int32_t y2,
-                                  int32_t x1, int32_t y1,
-                                  int32_t x0, int32_t y0,
-                                  CoreWS& ws)
+MyError plot_dottedendonly(const Point<OS::Unit>& p0,
+                           const Point<OS::Unit>& p1,
+                           const Point<OS::Unit>& p2,
+                           CoreJobWS& coreJob)
 {
-    return plot_dottedbothends(x2, y2, x1, y1, x0, y0,
-                               ws);
+    return plot_dottedbothends(p0, p1, p2, coreJob);
 }
 
-MyError plot_dotted(int32_t handle,
-                            int32_t x2, int32_t y2,
-                            int32_t x1, int32_t y1,
-                            int32_t x0, int32_t y0,
-                            CoreWS& ws)
+MyError plot_dottednoends(const Point<OS::Unit>& p0,
+                          const Point<OS::Unit>& p1,
+                          const Point<OS::Unit>& p2,
+                          CoreJobWS& coreJob)
 {
-    return plot_dottedbothends(x2, y2, x1, y1, x0, y0,
-                               ws);
+    return plot_dottedbothends(p0, p1, p2, coreJob);
+}
+
+MyError plot_dotted(const Point<OS::Unit>& p0,
+                    const Point<OS::Unit>& p1,
+                    const Point<OS::Unit>& p2,
+                    CoreJobWS& coreJob)
+{
+    return plot_dottedbothends(p0, p1, p2, coreJob);
 }
 #endif
-
-MyError plot_point(int32_t x2, int32_t y2,
-                           int32_t x1, int32_t y1,
-                           int32_t x0, int32_t y0,
-                           CoreWS& ws)
-{
-    MyError err;
-    JobWS& job = toJobWS(*ws.currentJob());
-
-    Output output(job);
-
-#if PSCoordSpeedUps
-    err = ensure_OScoords(output, job);
-    if (err) {
-        return err;
-    }
-    err = colour_ensure(job);
-    if (err) {
-        return err;
-    }
-#endif
-
-    err = output_coordpair(x2, y2, output);
-    if (err) {
-        return err;
-    }
-    return output.write("Pt\n");
-}
-
-MyError plot_triangle(int32_t x2, int32_t y2,
-                              int32_t x1, int32_t y1,
-                              int32_t x0, int32_t y0,
-                              CoreWS& ws)
-{
-    JobWS& jobWS = toJobWS(*ws.currentJob());
-    Output output(jobWS);
-    MyError err = plot_setup3points(x2, y2, x1, y1, x0, y0, output, jobWS, ws);
-    if (err) {
-        return err;
-    }
-    return output.write("Tr\n");
-}
-
-MyError plot_rectangle(int32_t x2, int32_t y2,
-                               int32_t x1, int32_t y1,
-                               int32_t x0, int32_t y0,
-                               CoreWS& ws)
-{
-    (void)x0;
-    (void)y0;
-    JobWS& jobWS = toJobWS(*ws.currentJob());
-    Output output(jobWS);
-    MyError err = plot_setup2points(x2, y2, x1, y1, output, jobWS, ws);
-    if (err) {
-        return err;
-    }
-    return output.write("Rc\n");
-}
-
-MyError plot_parallelogram(    int32_t x2, int32_t y2,
-                                   int32_t x1, int32_t y1,
-                                   int32_t x0, int32_t y0,
-                                   CoreWS& ws)
-{
-    JobWS& jobWS = toJobWS(*ws.currentJob());
-    Output output(jobWS);
-    MyError err = plot_setup3points(x2, y2, x1, y1, x0, y0, output, jobWS, ws);
-    if (err) {
-        return err;
-    }
-    return output.write("Pr\n");
-}
-
-MyError plot_strokecircle(   int32_t x2, int32_t y2,
-                                  int32_t x1, int32_t y1,
-                                  int32_t x0, int32_t y0,
-                                  CoreWS& ws)
-{
-    (void)x0;
-    (void)y0;
-    JobWS& jobWS = toJobWS(*ws.currentJob());
-    Output output(jobWS);
-    MyError err = plot_setupcircle(x2, y2, x1, y1, output, jobWS, ws);
-    if (err) {
-        return err;
-    }
-    return output.write("CS\n");
-}
-
-MyError plot_fillcircle( int32_t x2, int32_t y2,
-                                int32_t x1, int32_t y1,
-                                int32_t x0, int32_t y0,
-                                CoreWS& ws)
-{
-    (void)x0;
-    (void)y0;
-    JobWS& jobWS = toJobWS(*ws.currentJob());
-    Output output(jobWS);
-    MyError err = plot_setupcircle(x2, y2, x1, y1, output, jobWS, ws);
-    if (err) {
-        return err;
-    }
-    return output.write("CF\n");
-}
-
-MyError plot_strokearc(int32_t x2, int32_t y2,
-                               int32_t x1, int32_t y1,
-                               int32_t x0, int32_t y0,
-                               CoreWS& ws)
-{
-    JobWS& jobWS = toJobWS(*ws.currentJob());
-    Output output(jobWS);
-    MyError err = plot_setuparc(x2, y2, x1, y1, x0, y0, output, jobWS, ws);
-    if (err) {
-        return err;
-    }
-    return output.write("Ac\n");
-}
-
-MyError plot_fillchord(int32_t x2, int32_t y2,
-                               int32_t x1, int32_t y1,
-                               int32_t x0, int32_t y0,
-                               CoreWS& ws)
-{
-    JobWS& jobWS = toJobWS(*ws.currentJob());
-    Output output(jobWS);
-    MyError err = plot_setuparc(x2, y2, x1, y1, x0, y0, output, jobWS, ws);
-    if (err) {
-        return err;
-    }
-    return output.write("Cd\n");
-}
-
-MyError plot_fillsector( int32_t x2, int32_t y2,
-                                int32_t x1, int32_t y1,
-                                int32_t x0, int32_t y0,
-                                CoreWS& ws)
-{
-    JobWS& jobWS = toJobWS(*ws.currentJob());
-    Output output(jobWS);
-    MyError err = plot_setuparc(x2, y2, x1, y1, x0, y0, output, jobWS, ws);
-    if (err) {
-        return err;
-    }
-    return output.write("Sc\n");
-}
-
-MyError plot_strokeellipse(    int32_t x2, int32_t y2,
-                                   int32_t x1, int32_t y1,
-                                   int32_t x0, int32_t y0,
-                                   CoreWS& ws)
-{
-    JobWS& jobWS = toJobWS(*ws.currentJob());
-    Output output(jobWS);
-    MyError err = plot_setupellipse(x2, y2, x1, y1, x0, y0, output, jobWS, ws);
-    if (err) {
-        return err;
-    }
-    return output.write("ES\n");
-}
-
-MyError plot_fillellipse(  int32_t x2, int32_t y2,
-                                 int32_t x1, int32_t y1,
-                                 int32_t x0, int32_t y0,
-                                 CoreWS& ws)
-{
-    JobWS& jobWS = toJobWS(*ws.currentJob());
-    Output output(jobWS);
-    MyError err = plot_setupellipse(x2, y2, x1, y1, x0, y0, output, jobWS, ws);
-    if (err) {
-        return err;
-    }
-    return output.write("EF\n");
-}
 
 MyError plot_fillclipbox(CoreJobWS& coreJob)
 {
     JobWS& job = toJobWS(coreJob);
-
     Output output(job);
 
 #if PSCoordSpeedUps
@@ -468,259 +165,4 @@ MyError plot_fillclipbox(CoreJobWS& coreJob)
 #endif
 
     return output.write("CP fill\n");
-}
-
-MyError plot_linebothends(const Point<OS::Unit>& p0,
-                          const Point<OS::Unit>& p1,
-                          const Point<OS::Unit>& p2,
-                          CoreJobWS& coreJob)
-{
-    CoreWS& ws = CoreWS::instance();
-    return plot_linebothends(plot_x(p0), plot_y(p0),
-                             plot_x(p1), plot_y(p1),
-                             plot_x(p2), plot_y(p2),
-                             ws);
-}
-
-MyError plot_linestartonly(const Point<OS::Unit>& p0,
-                           const Point<OS::Unit>& p1,
-                           const Point<OS::Unit>& p2,
-                           CoreJobWS& coreJob)
-{
-    CoreWS& ws = CoreWS::instance();
-    return plot_linestartonly(plot_x(p0), plot_y(p0),
-                              plot_x(p1), plot_y(p1),
-                              plot_x(p2), plot_y(p2),
-                              ws);
-}
-
-MyError plot_lineendonly(const Point<OS::Unit>& p0,
-                         const Point<OS::Unit>& p1,
-                         const Point<OS::Unit>& p2,
-                         CoreJobWS& coreJob)
-{
-    CoreWS& ws = CoreWS::instance();
-    return plot_lineendonly(plot_x(p0), plot_y(p0),
-                            plot_x(p1), plot_y(p1),
-                            plot_x(p2), plot_y(p2),
-                            ws);
-}
-
-MyError plot_linenoends(const Point<OS::Unit>& p0,
-                        const Point<OS::Unit>& p1,
-                        const Point<OS::Unit>& p2,
-                        CoreJobWS& coreJob)
-{
-    CoreWS& ws = CoreWS::instance();
-    return plot_linenoends(plot_x(p0), plot_y(p0),
-                           plot_x(p1), plot_y(p1),
-                           plot_x(p2), plot_y(p2),
-                           ws);
-}
-
-MyError plot_line(const Point<OS::Unit>& p0,
-                  const Point<OS::Unit>& p1,
-                  const Point<OS::Unit>& p2,
-                  CoreJobWS& coreJob)
-{
-    CoreWS& ws = CoreWS::instance();
-    return plot_line(0,
-                     plot_x(p0), plot_y(p0),
-                     plot_x(p1), plot_y(p1),
-                     plot_x(p2), plot_y(p2),
-                     ws);
-}
-
-#if defined(RealDottedLines) && RealDottedLines
-MyError plot_dottedbothends(const Point<OS::Unit>& p0,
-                            const Point<OS::Unit>& p1,
-                            const Point<OS::Unit>& p2,
-                            CoreJobWS& coreJob)
-{
-    CoreWS& ws = CoreWS::instance();
-    return plot_dottedbothends(plot_x(p0), plot_y(p0),
-                               plot_x(p1), plot_y(p1),
-                               plot_x(p2), plot_y(p2),
-                               ws);
-}
-
-MyError plot_dottedstartonly(const Point<OS::Unit>& p0,
-                             const Point<OS::Unit>& p1,
-                             const Point<OS::Unit>& p2,
-                             CoreJobWS& coreJob)
-{
-    CoreWS& ws = CoreWS::instance();
-    return plot_dottedstartonly(plot_x(p0), plot_y(p0),
-                                plot_x(p1), plot_y(p1),
-                                plot_x(p2), plot_y(p2),
-                                ws);
-}
-
-MyError plot_dottedendonly(const Point<OS::Unit>& p0,
-                           const Point<OS::Unit>& p1,
-                           const Point<OS::Unit>& p2,
-                           CoreJobWS& coreJob)
-{
-    CoreWS& ws = CoreWS::instance();
-    return plot_dottedendonly(plot_x(p0), plot_y(p0),
-                              plot_x(p1), plot_y(p1),
-                              plot_x(p2), plot_y(p2),
-                              ws);
-}
-
-MyError plot_dottednoends(const Point<OS::Unit>& p0,
-                          const Point<OS::Unit>& p1,
-                          const Point<OS::Unit>& p2,
-                          CoreJobWS& coreJob)
-{
-    CoreWS& ws = CoreWS::instance();
-    return plot_dottednoends(plot_x(p0), plot_y(p0),
-                             plot_x(p1), plot_y(p1),
-                             plot_x(p2), plot_y(p2),
-                             ws);
-}
-
-MyError plot_dotted(const Point<OS::Unit>& p0,
-                    const Point<OS::Unit>& p1,
-                    const Point<OS::Unit>& p2,
-                    CoreJobWS& coreJob)
-{
-    CoreWS& ws = CoreWS::instance();
-    return plot_dotted(plot_x(p0), plot_y(p0),
-                       plot_x(p1), plot_y(p1),
-                       plot_x(p2), plot_y(p2),
-                       ws);
-}
-#endif
-
-MyError plot_point(const Point<OS::Unit>& p0,
-                   const Point<OS::Unit>& p1,
-                   const Point<OS::Unit>& p2,
-                   CoreJobWS& coreJob)
-{
-    CoreWS& ws = CoreWS::instance();
-    return plot_point(plot_x(p0), plot_y(p0),
-                      plot_x(p1), plot_y(p1),
-                      plot_x(p2), plot_y(p2),
-                      ws);
-}
-
-MyError plot_triangle(const Point<OS::Unit>& p0,
-                      const Point<OS::Unit>& p1,
-                      const Point<OS::Unit>& p2,
-                      CoreJobWS& coreJob)
-{
-    CoreWS& ws = CoreWS::instance();
-    return plot_triangle(plot_x(p0), plot_y(p0),
-                         plot_x(p1), plot_y(p1),
-                         plot_x(p2), plot_y(p2),
-                         ws);
-}
-
-MyError plot_rectangle(const Point<OS::Unit>& p0,
-                       const Point<OS::Unit>& p1,
-                       const Point<OS::Unit>& p2,
-                       CoreJobWS& coreJob)
-{
-    CoreWS& ws = CoreWS::instance();
-    return plot_rectangle(plot_x(p0), plot_y(p0),
-                          plot_x(p1), plot_y(p1),
-                          plot_x(p2), plot_y(p2),
-                          ws);
-}
-
-MyError plot_parallelogram(const Point<OS::Unit>& p0,
-                           const Point<OS::Unit>& p1,
-                           const Point<OS::Unit>& p2,
-                           CoreJobWS& coreJob)
-{
-    CoreWS& ws = CoreWS::instance();
-    return plot_parallelogram(plot_x(p0), plot_y(p0),
-                              plot_x(p1), plot_y(p1),
-                              plot_x(p2), plot_y(p2),
-                              ws);
-}
-
-MyError plot_strokecircle(const Point<OS::Unit>& p0,
-                          const Point<OS::Unit>& p1,
-                          const Point<OS::Unit>& p2,
-                          CoreJobWS& coreJob)
-{
-    CoreWS& ws = CoreWS::instance();
-    return plot_strokecircle(plot_x(p0), plot_y(p0),
-                             plot_x(p1), plot_y(p1),
-                             plot_x(p2), plot_y(p2),
-                             ws);
-}
-
-MyError plot_fillcircle(const Point<OS::Unit>& p0,
-                        const Point<OS::Unit>& p1,
-                        const Point<OS::Unit>& p2,
-                        CoreJobWS& coreJob)
-{
-    CoreWS& ws = CoreWS::instance();
-    return plot_fillcircle(plot_x(p0), plot_y(p0),
-                           plot_x(p1), plot_y(p1),
-                           plot_x(p2), plot_y(p2),
-                           ws);
-}
-
-MyError plot_strokearc(const Point<OS::Unit>& p0,
-                       const Point<OS::Unit>& p1,
-                       const Point<OS::Unit>& p2,
-                       CoreJobWS& coreJob)
-{
-    CoreWS& ws = CoreWS::instance();
-    return plot_strokearc(plot_x(p0), plot_y(p0),
-                          plot_x(p1), plot_y(p1),
-                          plot_x(p2), plot_y(p2),
-                          ws);
-}
-
-MyError plot_fillchord(const Point<OS::Unit>& p0,
-                       const Point<OS::Unit>& p1,
-                       const Point<OS::Unit>& p2,
-                       CoreJobWS& coreJob)
-{
-    CoreWS& ws = CoreWS::instance();
-    return plot_fillchord(plot_x(p0), plot_y(p0),
-                          plot_x(p1), plot_y(p1),
-                          plot_x(p2), plot_y(p2),
-                          ws);
-}
-
-MyError plot_fillsector(const Point<OS::Unit>& p0,
-                        const Point<OS::Unit>& p1,
-                        const Point<OS::Unit>& p2,
-                        CoreJobWS& coreJob)
-{
-    CoreWS& ws = CoreWS::instance();
-    return plot_fillsector(plot_x(p0), plot_y(p0),
-                           plot_x(p1), plot_y(p1),
-                           plot_x(p2), plot_y(p2),
-                           ws);
-}
-
-MyError plot_strokeellipse(const Point<OS::Unit>& p0,
-                           const Point<OS::Unit>& p1,
-                           const Point<OS::Unit>& p2,
-                           CoreJobWS& coreJob)
-{
-    CoreWS& ws = CoreWS::instance();
-    return plot_strokeellipse(plot_x(p0), plot_y(p0),
-                              plot_x(p1), plot_y(p1),
-                              plot_x(p2), plot_y(p2),
-                              ws);
-}
-
-MyError plot_fillellipse(const Point<OS::Unit>& p0,
-                         const Point<OS::Unit>& p1,
-                         const Point<OS::Unit>& p2,
-                         CoreJobWS& coreJob)
-{
-    CoreWS& ws = CoreWS::instance();
-    return plot_fillellipse(plot_x(p0), plot_y(p0),
-                            plot_x(p1), plot_y(p1),
-                            plot_x(p2), plot_y(p2),
-                            ws);
 }

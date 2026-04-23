@@ -38,7 +38,12 @@ public:
     MyError writeCoordPair(Point<Draw::Unit> value);
     MyError writeCoordPair(Point<PS::Unit> value);
 
-private:
+    MyError moveTo(const Draw::Point& point);
+    MyError lineTo(const Draw::Point& point);
+    MyError bezierTo(const Draw::Point& control1,
+                     const Draw::Point& control2,
+                     const Draw::Point& endPoint);
+    MyError closePath();
 };
 
 #endif

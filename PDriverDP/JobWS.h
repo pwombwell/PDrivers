@@ -256,7 +256,11 @@ private:
 class PlotWorkspace
 {
 public:
-    PlotWorkspace() { u.d.m_dashStyle = nullptr; }
+    PlotWorkspace()
+    {
+        u.d.m_dashStyle = nullptr;
+        m_pathPtr = u.d.m_path;
+    }
 
     Draw::Path path() { return Draw::Path(u.d.m_path); }
     uint8_t* fontChunkBuffer() { return u.fontChunkData; }
@@ -269,6 +273,12 @@ public:
     const Draw::DashPattern& dashPattern() { return u.d.m_dashPattern; }
     Draw::Unit* dashPatternElements() { return &u.d.m_dashPattern.m_element[0]; }
     const Draw::DashPattern* dashStyle() const { return u.d.m_dashStyle; }
+    Draw::PathComponent*& pathCursor() { return m_pathPtr; }
+
+    void resetPathCursor()
+    {
+        m_pathPtr = u.d.m_path;
+    }
 
     void setDashStyle(const Draw::DashPattern* dashStyle) {
        u.d.m_dashStyle = dashStyle;
@@ -288,6 +298,7 @@ private:
         ColourTrans::Block colourTrans;
     } u;
     uint8_t  m_spriteScale[4 * DP::JobSpriteScaleWords];
+    Draw::PathComponent* m_pathPtr;
 };
 
 } // namespace DP

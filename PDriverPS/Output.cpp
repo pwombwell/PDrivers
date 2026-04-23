@@ -142,3 +142,41 @@ MyError Output::writeCoordPair(Point<PS::Unit> value)
 
     return writeCoordSpace(value.y);
 }
+
+MyError Output::moveTo(const Draw::Point& point)
+{
+    MyError err = writeCoordPair(point);
+    if (err != nullptr)
+        return err;
+
+    return write("M\n");
+}
+
+MyError Output::lineTo(const Draw::Point& point)
+{
+    MyError err = writeCoordPair(point);
+    if (err != nullptr)
+        return err;
+
+    return write("L\n");
+}
+
+MyError Output::bezierTo(const Draw::Point& control1,
+                         const Draw::Point& control2,
+                         const Draw::Point& endPoint)
+{
+    MyError err = writeCoordPair(control1);
+    if (err != nullptr)
+        return err;
+    if ((err = writeCoordPair(control2)) != nullptr)
+        return err;
+    if ((err = writeCoordPair(endPoint)) != nullptr)
+        return err;
+
+    return write("B\n");
+}
+
+MyError Output::closePath()
+{
+    return write("Cl\n");
+}

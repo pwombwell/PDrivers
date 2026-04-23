@@ -38,6 +38,13 @@ public:
     MyError writeRGB(uint32_t bbggrr00);
 
     MyError writeRect(const Rect<OS::Unit>& rect);
+
+    MyError moveTo(const Draw::Point& point);
+    MyError lineTo(const Draw::Point& point);
+    MyError bezierTo(const Draw::Point& control1,
+                     const Draw::Point& control2,
+                     const Draw::Point& endPoint);
+    MyError closePath();
 };
 
 #endif
