@@ -18,14 +18,8 @@
 
 extern const char epilogue_filename[];
 
-static bool varExists(const char* name) {
-    int32_t len, context;
-    OS::VarType type = OS::VarType_String;
-    MyError err = OS::xreadVarValSize(name, 0, type, len, context, type);
-    if (err)
-        return 0;
-
-    return len != 0;
+inline bool varExists(const char* name) {
+    return OS::readVarValSize(name, OS::VarType_String) != 0;
 }
 
 /* Subroutine to initialise the 'pixelvalues' table if necessary.
@@ -303,7 +297,7 @@ MyError managejob_finalise(CoreJobWS& coreJob)
 
     /* Output the Epilogue file (if present) - ignore errors. */
     if (err == nullptr) {
-        (void)pagebox_insertfile(epilogue_filename, ws);
+        (void)pagebox_insertfile(epilogue_filename, job);
     }
 
     /* And terminate with a CTRL-D if required. */
@@ -339,5 +333,5 @@ MyError managejob_resume(CoreJobWS& job)
 MyError managejob_abort(CoreJobWS& job)
 {
     /* Set the output stream to 0 if the job is aborted. */
-    return XOS_Args(3, job.jobhandle, 0);
+    return nullptr;// FIXME:  XOS_Args(3, job.jobhandle, 0);
 }

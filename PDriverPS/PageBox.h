@@ -3,7 +3,7 @@
 
 #include "Core/Device.h"
 
-/* Page control entry points are declared in Core/Device.h. */
+class JobWS;
 
 extern const char prologue_filename[];
 extern const char prologue2_filename[];
@@ -11,6 +11,6 @@ extern const char epilogue_filename[];
 extern const char psfeed_filename[];
 extern const char pspaper_filename[];
 
-MyError pagebox_insertfile(const char *filename, CoreWS& ws);
+MyError pagebox_insertfile(const char* filename, JobWS& job);
 
 #endif

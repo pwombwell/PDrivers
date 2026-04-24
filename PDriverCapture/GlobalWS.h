@@ -15,6 +15,13 @@ public:
         , m_captureSequence(0)
     {}
 
+private:
+    PDriverWS(const PDriverWS&);
+    PDriverWS& operator=(const PDriverWS&);
+
+
+
+public:
     uint32_t m_captureSequence;
 };
 

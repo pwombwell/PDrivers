@@ -45,7 +45,6 @@ CoreWS::initialise()
 {
     MyError err;
 
-    debugLog("In intialise()");
     // Device.h call.
     if ((err = configure_init(*this)) != nullptr)
         return err;
@@ -80,10 +79,10 @@ void CoreWS::handleServiceCall(uint32_t service, OS::Regs regs)
 {
     switch (service) {
     case Service_Reset:
-//        m_interceptMgr.init();
+        m_interceptMgr.init();
         (void)m_spriteMonitor.start();
-//        notifyFontsLost(*this);
-//        (void)PDriver::reset();
+        notifyFontsLost(*this);
+        (void)PDriver::reset();
         break;
 
     case Service_PDriverStarting:
@@ -98,14 +97,14 @@ void CoreWS::handleServiceCall(uint32_t service, OS::Regs regs)
     case Service_WimpReportError:
         m_interceptMgr.setWimpReportError(bool(regs[0]));
 
-//        if (ws.currentJob() != nullptr) {
-//            if (r->r[0] != 0)
-//                err = managejob_suspend(ws.currentJob(), ws);
-//            else
-//                err = managejob_resume(ws.currentJob(), ws);
-//        }
+        if (currentJob() != nullptr) {
+            if (regs[0] != 0)
+                (void)managejob_suspend(*CoreWS::instance().currentJob());
+            else
+                (void)managejob_resume(*CoreWS::instance().currentJob());
+        }
 
-//        (void)ws.m_interceptMgr.adjust(err);
+        (void)m_interceptMgr.adjust();
         break;
 
     case Service_PDriverGetMessages:

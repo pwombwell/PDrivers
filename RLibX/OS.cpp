@@ -6,6 +6,8 @@
 
 #include "swis.h"
 
+#include "RLibX/Utils/Debug.h"
+
 namespace riscos {
 namespace OS {
 
@@ -30,26 +32,24 @@ Unit64::sqrt() const
     return (uint32_t)res;
 }
 
-void xreadVarValSize(char const* var, int context, VarType varType,
-                     int& used, int& contextOut, VarType& varTypeOut)
+uint32_t readVarValSize(char const* var, VarType varType)
 {
     // Note: this can not be implemented with _swix() as it returns an error
     // if the buffer size is negative... which is how you get the size.
 
     _kernel_swi_regs r;
     r.r[0] = (int)var;
-    r.r[1] = 0;
-    r.r[2] = -1;
-    r.r[3] = context;
+    r.r[1] = 0;     // buffer
+    r.r[2] = -1;    // buffer size (ie. read)
+    r.r[3] = 0;     // context
     r.r[4] = varType;
 
-    (void)_kernel_swi(OS_ReadVarVal, &r, &r);
+    (void)_kernel_swi(OS_ReadVarVal | XOS_Bit, &r, &r);
 
-    used = -r.r[2]; // negate result.
-    contextOut = r.r[3];
-    varTypeOut = VarType(r.r[4]);
+    int32_t size = r.r[2];
 
-    // Return no error.
+    // Return negated result, ignoring inevitable error.
+    return (varType != 3) ? -size : size;
 }
 
 MyError xreadVarVal(char const* var, char* value, int size, int context,
@@ -61,12 +61,10 @@ MyError xreadVarVal(char const* var, char* value, int size, int context,
                  &used, &contextOut, &varTypeOut);
 }
 
-MyError xsetVarVal(char const* var, void const* value, int size, int context,
-                      VarType varType, int& contextOut, VarType& varTypeOut)
+MyError setVarVal(char const* var, void const* value, int size, VarType varType)
 {
-    return _swix(OS_SetVarVal, _INR(0,4) | _OUTR(3,4),
-                 var, value, size, context, varType,
-                 &contextOut, &varTypeOut);
+    return _swix(OS_SetVarVal, _INR(0,4),
+                 var, value, size, 0, varType);
 }
 
 MyError xgsTrans(char const* in, char* out, int32_t& len, uint32_t flags, int& truncated)

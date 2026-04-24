@@ -7,6 +7,8 @@
 #include <stdint.h>
 
 namespace riscos {
+namespace OS { class Unit; }
+
 namespace Base {
 
 template<uint8_t Shift> class Fixed64;
@@ -85,6 +87,9 @@ public:
     // Norcroft can't cope with the templated variant.
     Fixed64<16> mul64(const Fixed<8>& rhs) const;
     Fixed64<16> mul64(const Fixed<16>& rhs) const;
+
+    // Norcroft can't do Fixed64<Shift> mul64(int i) const;
+    Fixed64<16> mul64(int i) const;
 
 protected:
     int32_t m_v;
@@ -171,11 +176,18 @@ Fixed<Shift1 - Shift2> operator/(const Fixed64<Shift1>& a, const Fixed<Shift2>& 
 #endif
 
 template<> inline Fixed64<16> Fixed<8>::mul64(const Fixed<8>& rhs) const {
-    return Fixed64<16>::fromRaw((int64_t)m_v * rhs.raw());
+    return Fixed64<16>::fromRaw(int64_t(m_v) * rhs.raw());
 }
 
 template<> inline Fixed64<16> Fixed<8>::mul64(const Fixed<16>& rhs) const {
-    return Fixed64<16>::fromRaw((int64_t)m_v * rhs.raw() >> 8);
+    return Fixed64<16>::fromRaw(int64_t(m_v) * rhs.raw() >> 8);
+}
+
+//template<uint8_t Shift> inline Fixed64<Shift> Fixed<Shift>::mul64(int i) const {
+//    return Fixed64<Shift>::fromRaw(int64_t(m_v) * i);
+//}
+template<> inline Fixed64<16> Fixed<16>::mul64(int i) const {
+    return Fixed64<16>::fromRaw(int64_t(m_v) * i);
 }
 
 inline Fixed<8> operator/(const Fixed64<16>& a, const Fixed<8>& b) {

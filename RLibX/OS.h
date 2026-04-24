@@ -167,11 +167,11 @@ typedef int DynamicAreaNo;
 //          r3 - contextOut (X version only)
 //          r4 - varTypeOut
 //
-// Returns: r3 - contextOut (non-X version only)
+// Returns: r2 (always positive)
 //
 // Calls SWI OS_ReadVarValSize (0x23) with R2 = 0x80000000, R1 = 0
 
-MyError xreadVarValSize(char const* var, int context, VarType varType, int& used, int& contextOut, VarType& varTypeOut);
+uint32_t readVarValSize(char const* var, VarType varType);
 
 // Reads a variable value (PRM 1-309, 5a-661) - Prefer OS_ReadVarValSize to read size of
 // variable
@@ -197,17 +197,17 @@ MyError xreadVarVal(char const* var, char* value, int size, int context, VarType
 // In:      r0 - var
 //          r1 - value
 //          r2 - size
-//          r3 - context
+//          //r3 - context
 //          r4 - varType
 //
-// Out:     r3 - contextOut (X version only)
-//          r4 - varTypeOut
-//
-// Returns: r3 - contextOut (non-X version only)
+// Out:     //r3 - contextOut
+//          //r4 - varTypeOut
 //
 // Calls SWI OS_SetVarVal (0x24)
 
-MyError xsetVarVal(char const* var, void const* value, int size, int context, VarType varType, int& contextOut, VarType& varTypeOut);
+MyError setVarVal(char const* var, void const* value, int size, VarType varType);
+
+
 MyError xgsTrans(char const* in, char* out, int32_t& len, uint32_t flags, int& truncated);
 MyError xbinaryToDecimal(int32_t value, char* buffer, int32_t& len);
 MyError xreadEscapeState(bool& escaped);

@@ -71,19 +71,18 @@ MyError InterceptManager::change(Intercept wanted)
 
 MyError InterceptManager::change(Intercept wanted, bool recursed)
 {
-    debugLog("[InterceptManager change] wanted:%x", wanted);
-
     MyError err;
     Intercept active = m_intercepting;
 
+    Intercept requested = wanted;
     if (wanted && (m_wimpReportFlag || !canInterceptOutput(m_ws)))
         wanted = Intercept_None;
 
+    debugLog("[InterceptManager change] requested:%x effective:%x active:%x", requested, wanted, active);
+
     Intercept changed = wanted ^ active;
-    if (changed == Intercept_None) {
-        debugLog("[InterceptManager change] no change");
+    if (changed == Intercept_None)
         return nullptr;
-    }
 
     CoreWS& ws(CoreWS::instance());
 
@@ -161,8 +160,6 @@ MyError InterceptManager::change(Intercept wanted, bool recursed)
         active ^= Intercept_JPEG;
     }
 
-    debugLog("[InterceptManager change] return intercepting:%x", active);
-
     m_intercepting = active;
     return nullptr;
 
@@ -176,8 +173,6 @@ fail:
 
         (void)change(Intercept_None, true);
     }
-
-    debugLog("[InterceptManager change] error intercepting:%x", m_intercepting);
 
     return err;
 }

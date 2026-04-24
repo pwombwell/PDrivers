@@ -18,6 +18,16 @@ class PDriverWS : public CoreWS
 public:
     PDriverWS(void* pw) : CoreWS(pw) {}
 
+private:
+    PDriverWS(const PDriverWS&);
+    PDriverWS& operator=(const PDriverWS&);
+
+
+
+public:
+
+
+
     static PDriverWS& instance() { return *(PDriverWS*)Module::instance(); }
 
     uint8_t printer_dump_depth;

@@ -13,35 +13,41 @@
 
 /* Page control and box generation routines for the PDF printer driver. */
 
-static MyError output_realspace(Base::Fixed<16> v, Output& output)
-{
-    MyError err = output.writeReal(v.raw(), 65536);
-    if (err) {
-        return err;
-    }
-    return output.write(' ');
-}
-
 static MyError pagebox_clearclips(JobWS& jobWS)
 {
     MyError err = nullptr;
     Output output(jobWS);
 
+    if ((err = ensure_OScoords(output, jobWS)) != nullptr)
+        return err;
+
     if (jobWS.jobclipped) {
-        err = output.write("Q\n");
-        if (err) {
+        if ((err = output.write("Q\n")) != nullptr)
             return err;
-        }
+
         jobWS.jobclipped = false;
     }
     while (jobWS.jobbaseclip != 0) {
-        err = output.write("Q\n");
-        if (err) {
+        if ((err = output.write("Q\n")) != nullptr)
             return err;
-        }
+
         jobWS.jobbaseclip -= 1;
     }
     return nullptr;
+}
+
+
+static MyError output_transformed_user_clip(CoreJobWS& coreJob,
+                                            Output& output)
+{
+    Offset<OS::Unit> origin(coreJob.usersbottomleft.x.toOSUnit(),
+                            coreJob.usersbottomleft.y.toOSUnit());
+    Rect<OS::Unit> box(origin, coreJob.usersbox);
+
+    MyError err;
+    if ((err = output.writeRect(box)) != nullptr)
+        return err;
+    return output.write("W\nn\n");
 }
 
 MyError pagebox_setup(int32_t copies,
@@ -51,7 +57,6 @@ MyError pagebox_setup(int32_t copies,
 {
     CoreWS& ws = CoreWS::instance();
     JobWS& jobWS = (JobWS&)coreJob;
-    PDriverWS& psWS = *(PDriverWS *)&ws;
     (void)copies;
     (void)page_sequence;
     (void)page_number;
@@ -69,6 +74,7 @@ MyError pagebox_setup(int32_t copies,
     jobWS.currentrect = coreJob.rectlist.head();
     jobWS.jobbaseclip = 0;
     jobWS.jobclipped = false;
+    jobWS.coordsystem = 0;
 
     return pdf_begin_page(Rect<PDF::Point>(0, 0,
                                            coreJob.pageSize.size.width,
@@ -114,9 +120,6 @@ MyError pagebox_nextbox(uint32_t& copies,
     job.usersoffset = rect->rectoffset;
     job.usersbox = rect->rectbox;
 
-    if ((err = pagebox_setmaxbox(coreJob)) != nullptr)
-        return err;
-
     rectId = rect->rectangleid;
     box = Geometry::Rect<OS::Unit>(Offset<OS::Unit>(0,0), rect->rectbox);
 
@@ -125,24 +128,19 @@ MyError pagebox_nextbox(uint32_t& copies,
 
 MyError pagebox_setmaxbox(CoreJobWS& coreJob)
 {
+    MyError err;
     JobWS& jobWS = (JobWS&)coreJob;
     Output output(jobWS);
 #if PSDebugPageBox
-    MyError err = output.write("% pagebox_setmaxbox\n");
-    if (err) {
+    if ((err = output.write("% pagebox_setmaxbox\n")) != nullptr)
         return err;
-    }
 #endif
 
-    MyError err = pagebox_clearclips(jobWS);
-    if (err) {
+    if ((err = pagebox_clearclips(jobWS)) != nullptr)
         return err;
-    }
 
-    err = output.write("q\n");
-    if (err) {
+    if ((err = output.write("q\n")) != nullptr)
         return err;
-    }
 
     Rect<OS::Millipoint> rect(coreJob.pageSize.rect);
 
@@ -156,31 +154,7 @@ MyError pagebox_setmaxbox(CoreJobWS& coreJob)
     if ((err = output.write("q\n")) != nullptr)
         return err;
 
-    if ((err = output_realspace(coreJob.userstransform.a, output)) != nullptr)
-        return err;
-    if ((err = output_realspace(coreJob.userstransform.b, output)) != nullptr)
-        return err;
-    if ((err = output_realspace(coreJob.userstransform.c, output)) != nullptr)
-        return err;
-    if ((err = output_realspace(coreJob.userstransform.d, output)) != nullptr)
-        return err;
-
-    Point<OS::Millipoint>& trans(coreJob.usersbottomleft);
-    if ((err = output.writeSpace(trans.x.toOSUnit())) != nullptr)
-        return err;
-    if ((err = output.writeSpace(trans.y.toOSUnit())) != nullptr)
-        return err;
-    if ((err = output.write("cm\n")) != nullptr)
-        return err;
-
-    // Norcroft doesn't like the temporary in this one liner.
-    // Rect<OS::Unit> box(Point<OS::Unit>(0, 0), core_job_ws->usersbox);
-
-    Point<OS::Unit> zero(0, 0);
-    Rect<OS::Unit> box(zero, coreJob.usersbox);
-    if ((err = output.writeRect(box)) != nullptr)
-        return err;
-    if ((err = output.write("W\nn\n")) != nullptr)
+    if ((err = output_transformed_user_clip(coreJob, output)) != nullptr)
         return err;
 
     jobWS.jobbaseclip = 2;
@@ -189,44 +163,49 @@ MyError pagebox_setmaxbox(CoreJobWS& coreJob)
 
 MyError pagebox_cleartobg(CoreJobWS& coreJob)
 {
+    MyError err;
 #if PSDebugPageBox
     JobWS& job = (JobWS&)coreJob;
     Output output(job);
-    MyError err = output.write("% pagebox_cleartobg\n");
-    if (err) {
+    if ((err = output.write("% pagebox_cleartobg\n")) != nullptr)
         return err;
-    }
 #endif
 
-    MyError err = colour_setrealrgb(coreJob.usersbg, coreJob);
-    if (err) {
+    if ((err = colour_setrealrgb(coreJob.usersbg, coreJob)) != nullptr)
         return err;
-    }
+
     return plot_fillclipbox(coreJob);
 }
 
 MyError pagebox_setnewbox(const Rect<OS::Unit>& box, CoreJobWS& coreJob)
 {
     JobWS& jobWS = (JobWS&)coreJob;
-    Output output(jobWS);
 #if PSDebugPageBox
-    MyError err = output.write("% pagebox_setnewbox\n");
-    if (err) {
-        return err;
+    {
+        Output output(jobWS);
+        MyError err = output.write("% pagebox_setnewbox\n");
+        if (err) {
+            return err;
+        }
     }
 #endif
 
     MyError err;
-    
+
     if ((err = pagebox_setmaxbox(coreJob)) != nullptr)
         return err;
+
+    Output output(jobWS);
     if ((err = output.write("q\n")) != nullptr)
         return err;
-    jobWS.jobclipped = true;
 
     if ((err = output.writeRect(box)) != nullptr)
         return err;
-    return output.write("W\nn\n");
+    if ((err = output.write("W\nn\n")) != nullptr)
+        return err;
+
+    jobWS.jobclipped = true;
+    return nullptr;
 }
 
 /* PDF backend does not emit PS prologues. */

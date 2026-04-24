@@ -52,9 +52,9 @@ MyError OutputBuffer::write(char c)
 MyError OutputBuffer::write(int32_t value)
 {
     char out[12]; // "-2147483648\0"
-    uint32_t len = sizeof(out);
+    uint32_t len;
 
-    MyError err = OS::binaryToDecimal(value, out, &len);
+    MyError err = OS::binaryToDecimal(value, out, sizeof(out), len);
     if (err)
         return err;
 

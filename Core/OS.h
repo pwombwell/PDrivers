@@ -2,6 +2,7 @@
 #define CORE_OS_H
 
 #include "RLib/MessageTrans.h"
+#include "RLibX/Utils/Debug.h"
 
 #include "RLibX/ColourTrans.h"
 #include "RLib/Draw.h"
@@ -12,11 +13,6 @@
 #include "RLibX/Sprite.h"
 
 typedef void* EnvironmentHandler[3];
-
-#include <stdarg.h>
-
-void debugLog(const char* text, ...);
-void debugLogv(const char* fmt, va_list ap);
 
 // Note no constructors are called with rma_claim*().
 MyError rma_claim(size_t size, void*& block);
@@ -32,8 +28,6 @@ MyError OS_CallPaletteV(uint32_t logical, uint32_t type,
 MyError XOS_Args(uint32_t reason, int32_t handle, uint32_t value);
 MyError XOS_Module(uint32_t reason, void *r2, uint32_t r3, void **r2_out);
 MyError XOS_ModuleRMADesc(uint32_t& largestFree, uint32_t& totalFree);
-MyError XOS_GSTrans(const char *in, char *out, int32_t *len,
-                            uint32_t flags, int *truncated);
 MyError XOS_Find(uint32_t reason, const void *name_or_handle, int32_t *handle_out);
 MyError XOS_BGet(int32_t handle, uint8_t *byte_out, int *eof_out);
 MyError XOS_ReadEscapeState(int *escaped);

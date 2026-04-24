@@ -26,8 +26,11 @@ public:
 
     static PDriverWS& instance() { return *(PDriverWS*)Module::instance(); }
 
+private:
+    PDriverWS(const PDriverWS&);
+    PDriverWS& operator=(const PDriverWS&);
 
-
+public:
     char expansionbuffer[256];
 
     /* Temporary workspace (overlaid for sprites, JPEGs, fonts, VDU 5). */

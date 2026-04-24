@@ -27,7 +27,13 @@ public:
 
     static PDriverWS& instance() { return *(PDriverWS*)Module::instance(); }
 
+private:
+    PDriverWS(const PDriverWS&);
+    PDriverWS& operator=(const PDriverWS&);
 
+
+
+public:
     // Needs tidying below:
 
 

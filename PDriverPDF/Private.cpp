@@ -10,6 +10,7 @@
 #include "Core/Workspace.h"
 
 #include "RLib/OS.h"
+#include "RLib/OS/Convert.h"
 
 #include <stddef.h>
 #include <string.h>
@@ -288,17 +289,16 @@ MyError output_gstring(const char* s, Output& output)
 {
     PDriverWS& ws(PDriverWS::instance());
 
-    int32_t len = (int32_t)sizeof(ws.expansionbuffer);
-    int truncated = 0;
-    MyError err = XOS_GSTrans(s, (char*)ws.expansionbuffer, &len, 0, &truncated);
+    size_t size = sizeof(ws.expansionbuffer);
+    uint32_t written;
+    MyError err = OS::gsTrans(s, (char*)ws.expansionbuffer, size, written);
     if (err)
         return err;
 
-    if (truncated && len > 0) {
-        len -= 1;
-    }
+    if (written > 0)
+        written -= 1;
 
-    return output_expansionbuffer(ws, len, output);
+    return output_expansionbuffer(ws, written, output);
 }
 
 MyError output_bytes(const uint8_t* data,

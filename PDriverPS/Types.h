@@ -5,6 +5,9 @@
 
 namespace PS {
 
+// A Postscript point is 1/72th of an inch.
+// OS::Unit = 1/180th of an inch = 2/5 point
+// OS::Millipoint = 1/1000 point
 struct Unit {
     Unit() : m_value(0) {}
     Unit(int32_t value) : m_value(value) {}

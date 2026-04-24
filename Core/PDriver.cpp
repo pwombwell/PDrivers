@@ -159,6 +159,8 @@ static MyError getrectangle_shared(Rect<OS::Unit>& rect,
 {
     MyError err;
 
+    debugLog("[getrectangle_shared] copiedRemaining:%d countingPass:%d", copiesRemaining, CoreWS::instance().isCountingPass());
+
     if ((err = pagebox_nextbox(copiesRemaining, rectId, rect, job)) != nullptr)
         return job.makePersistentError(err);
 
@@ -175,7 +177,7 @@ static MyError getrectangle_shared(Rect<OS::Unit>& rect,
         return nullptr;
     }
 
-    if (CoreWS::instance().m_countingPass) {
+    if (CoreWS::instance().isCountingPass()) {
         job.disabled = Disabled_None;
         job.copiestodo = copiesRemaining;
         copiesRemaining |= (1u<<24);
@@ -206,13 +208,15 @@ static MyError getrectangle_shared(Rect<OS::Unit>& rect,
     job.disabled = Disabled_None;
     job.copiestodo = copiesRemaining;
 
+    debugLog("get_rectangle returns [%d,%d][%d,%d]", rect.x0, rect.y0, rect.x1, rect.y1);
+
     return nullptr;
 }
 
-MyError PDriver::drawPage(uint32_t& copiesRemaining,
+MyError PDriver::drawPage(uint32_t& copiesLeft,
                           Rect<OS::Unit>& rect,
-                          uint32_t sequenceNumber,
-                          const char* realPageNumber,
+                          uint32_t sequence,
+                          const char* pageName,
                           uint32_t& rectId)
 {
     MyError err;
@@ -221,18 +225,18 @@ MyError PDriver::drawPage(uint32_t& copiesRemaining,
     if (ws.currentJob() == nullptr)
         return ws.messages.lookupError(ErrorBlock_PrintNoJobSelected);
 
-    CoreJobWS& job = *ws.currentJob();
+        CoreJobWS& job = *ws.currentJob();
     if (job.hasPersistentError())
         return job.getPersistentError();
 
     if (job.copiestodo != 0)
         return job.makePersistentError(OS::ErrorView(ErrorBlock_PrintPrintingPage));
 
-    if ((copiesRemaining & 0xfe000000u) != 0)
+    if ((copiesLeft & 0xfe000000u) != 0)
         return job.makePersistentError(OS::ErrorView(ErrorBlock_PrintInvalidCopies));
 
-    uint32_t flags = copiesRemaining & 0xFF000000u;
-    copiesRemaining &= 0x00FFFFFFu;
+    uint32_t flags = copiesLeft & 0xFF000000u;
+    copiesLeft &= 0x00FFFFFFu;
     ws.m_countingPass = (flags & 0x01000000u) ? true : false;
 
     uint32_t pages = job.numberofpages + 1;
@@ -244,11 +248,13 @@ MyError PDriver::drawPage(uint32_t& copiesRemaining,
     if ((err = esc.enable()) != nullptr)
         return job.makePersistentError(err);
 
-    if ((err = pagebox_setup(copiesRemaining, sequenceNumber,
-                             realPageNumber, job)) != nullptr)
+        debugLog("[drawpage] 7");
+    if ((err = pagebox_setup(copiesLeft, sequence, pageName, job)) != nullptr)
         return job.makePersistentError(err);
 
-    return getrectangle_shared(rect, copiesRemaining, rectId, esc, job);
+    debugLog("[drawpage] 8");
+
+    return getrectangle_shared(rect, copiesLeft, rectId, esc, job);
 }
 
 // `getrectangle`
@@ -269,12 +275,15 @@ MyError PDriver::getRectangle(Rect<OS::Unit>& rect,
     if (job.copiestodo == 0)
         return job.makePersistentError(OS::ErrorView(ErrorBlock_PrintNoCurrentPage));
 
+debugLog("getRectangle 1");
     if ((err = vdu5_flush(job)) != nullptr)
         return job.makePersistentError(err);
+debugLog("getRectangle 2");
 
     ScopedEscapeEnable esc(ws.m_escapeState);
     if ((err = esc.enable()) != nullptr)
         return job.makePersistentError(err);
+debugLog("getRectangle 3");
 
     copiesRemaining = job.copiestodo;
 

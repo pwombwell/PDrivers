@@ -18,37 +18,11 @@
 #define JPEG_PDriverIntercept 0x00049986
 #endif
 
-extern const uint32_t OSFind_ReadFile = 0x40u;
 extern const uint32_t SpriteType_New16bpp = 5u;
 extern const uint32_t SpriteType_New32bpp = 6u;
 extern const uint32_t UpCall_PDumperAction = 23u;
 
 static const uint32_t OSChangeEnvironment_EscapeHandler = 9u;
-
-#define PDRIVER_DEBUG_LOG 1
-#if PDRIVER_DEBUG_LOG
-#include <stdarg.h>
-#include <stdio.h>
-void debugLogv(const char* fmt, va_list ap)
-{
-    FILE* f = fopen("$.DEBUG", "a");
-    if (f == 0)
-        return;
-
-    vfprintf(f, fmt, ap);
-    fputc('\n', f);
-    fflush(f);
-    fclose(f);
-}
-
-void debugLog(const char* fmt, ...)
-{
-    va_list ap;
-    va_start(ap, fmt);
-    debugLogv(fmt, ap);
-    va_end(ap);
-}
-#endif
 
 MyError rma_claim(size_t size, void*& block)
 {
@@ -118,29 +92,6 @@ MyError XOS_ModuleRMADesc(uint32_t& largestFree, uint32_t& totalFree)
                  ModHandReason_RMADesc, &largestFree, &totalFree);
 }
 
-
-MyError XOS_GSTrans(const char *in, char *out, int32_t *len,
-                            uint32_t flags, int *truncated) {
-    uint32_t r2 = (len != nullptr) ? (uint32_t)(*len) : 0u;
-    int psr = 0;
-    MyError err = _swix(OS_GSTrans,
-                                 _INR(0,3) | _OUT(2) | _OUT(_FLAGS),
-                                 uint32_t(in),
-                                 uint32_t(out),
-                                 r2,
-                                 flags,
-                                 &r2,
-                                 &psr);
-    if (!err) {
-        if (len != nullptr) {
-            *len = (int32_t)r2;
-        }
-        if (truncated != nullptr) {
-            *truncated = ((psr & _C) != 0) ? 1 : 0;
-        }
-    }
-    return err;
-}
 
 MyError XOS_Find(uint32_t reason, const void *name_or_handle, int32_t *handle_out) {
     uint32_t r0 = reason;

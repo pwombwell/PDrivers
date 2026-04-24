@@ -100,17 +100,19 @@ public:
 protected:
     CoreWS(void* pw)
         : Module(pw)
+        , m_interceptMgr(*this)
+        , m_escapeState(m_interceptMgr, messages)
+        , m_jobManager(*this)
         , ctrans_selgentab_R5(0)
         , jpeg_ctransflag(false)
         , jpeg_maxmemory(0)
         , m_countingPass(false)
         , counting_nextrect(nullptr)
-        , m_interceptMgr(*this)
-        , m_escapeState(m_interceptMgr, messages)
-        , m_jobManager(*this)
     {}
 
 private:
+    CoreWS(const CoreWS&);
+    CoreWS& operator=(const CoreWS&);
 
     JobManager m_jobManager;
 };

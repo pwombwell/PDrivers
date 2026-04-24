@@ -34,17 +34,14 @@ static const char extra_val[] = "";
 
 static const char title_string[] = "PDriverPDF";
 
-static MyError ensure_var_default(const char *name, const char *value)
+static MyError ensureSystemVariable(const char *name, const char *value)
 {
     // Test if a var is set, if not, set it.
-    int len, context;
-    OS::VarType type;
-    OS::xreadVarValSize(name, 0, OS::VarType_String,
-                        len, context, type);
+    uint32_t len = OS::readVarValSize(name, OS::VarType_String);
 
+    // If not set, set it to the default.
     if (len == 0)
-        return OS::xsetVarVal(name, value, strlen(value), 0, OS::VarType_String,
-                              context, type);
+        return OS::setVarVal(name, value, strlen(value), OS::VarType_String);
 
         return nullptr;
 }
@@ -92,13 +89,13 @@ MyError configure_init(CoreWS& ws)
     psWS->globalverbose = 0;
 
     /* Set up default values (if necessary) for the environment variables. */
-    if ((err = ensure_var_default(prologue_name, prologue_val)) != nullptr)
+    if ((err = ensureSystemVariable(prologue_name, prologue_val)) != nullptr)
         return err;
-    if ((err = ensure_var_default(prologue2_name, prologue2_val)) != nullptr)
+    if ((err = ensureSystemVariable(prologue2_name, prologue2_val)) != nullptr)
         return err;
-    if ((err = ensure_var_default(epilogue_name, epilogue_val)) != nullptr)
+    if ((err = ensureSystemVariable(epilogue_name, epilogue_val)) != nullptr)
         return err;
-    if ((err = ensure_var_default(extra_name, extra_val)) != nullptr)
+    if ((err = ensureSystemVariable(extra_name, extra_val)) != nullptr)
         return err;
 
     /* Initialise the temporary sprite area. */

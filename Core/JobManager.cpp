@@ -251,22 +251,15 @@ MyError JobManager::endJob(FileHandle fileHandle)
     if ((err = managejob_finalise(job)) != nullptr)
         return job.makePersistentError(err);
 
-    debugLog("endJob A");
-
     if ((err = esc.disableAndCheck()) != nullptr)
         return job.makePersistentError(err);
-
-    debugLog("endJob B");
 
     if ((err = deleteJob(&job, link_ptr)) != nullptr)
         return job.makePersistentError(err);
     // Oh, for lambdas... So many makePersistentErrors.
     
-        debugLog("endJob C");
-
     if (wasCurrentJob)
         return m_ws.interceptMgr().adjust();
-    debugLog("endJob D");
 
     return nullptr;
 }

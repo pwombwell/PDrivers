@@ -13,11 +13,13 @@
 #include "Core/OS.h"
 #include "Core/Workspace.h"
 
+#include "RLib/OS/CharInput.h"
+#include "RLib/OS/Convert.h"
+#include "RLib/OS/File.h"
+
 #include <stddef.h>
 
-extern const uint32_t OSFind_ReadFile;
-
-MyError pagebox_generateprologue(CoreWS& ws);
+static MyError pagebox_generateprologue(JobWS& job);
 
 /* Page control and box generation routines for the PostScript printer driver. */
 
@@ -32,8 +34,34 @@ static MyError readescapestate(int *escaped) {
 }
 #endif
 
-static MyError pagebox_insertfile_close(int32_t file_handle) {
-    return XOS_Find(0, (const void *)(uintptr_t)file_handle, nullptr);
+static void floorCeilDiv(const Base::Fixed64<12>& numerator,
+                         const Base::Fixed<12>& divisor,
+                         PS::Unit& floorValue,
+                         PS::Unit& ceilValue)
+{
+    int64_t quotient = numerator.raw() / divisor.raw();
+    int64_t remainder = numerator.raw() % divisor.raw();
+
+    if (remainder < 0) {
+        remainder += divisor.raw();
+        quotient -= 1;
+    }
+
+    floorValue = PS::Unit((int32_t)quotient);
+    ceilValue = PS::Unit((int32_t)(remainder == 0 ? quotient : quotient + 1));
+}
+
+inline Base::Fixed64<12> millipointToFixed12(const OS::Millipoint& mp) {
+    int64_t raw = mp.raw();
+    return Base::Fixed64<12>::fromRaw(raw << 12);
+}
+
+// 400 millipoints in an OS unit (1000 * 2/5).
+// Our OS unit is in [:16], and we want the result in [:12], so
+// multiply by (400/16) = 25 and return in the new unit.
+inline Base::Fixed64<12> osunit16ToMillipoint12(const Base::Fixed64<16>& os) {
+    int64_t raw = os.raw();
+    return Base::Fixed64<12>::fromRaw(raw * 25);
 }
 
 // Subroutine to merge a point specified in the rectangle co-ordinate system
@@ -66,6 +94,48 @@ static void pagebox_mergepointintopagebbox(OS::Unit x,
                                            const UserRectangle& rect,
                                            Rect<PS::Unit>& out)
 {
+#if 0
+    // Norcroft refuses to pass structs with methods in regs.
+
+    // OS::Units are 1/180th inch. PS::Units are 1/72th inch.
+    // 400 Millipoints in an OS::Unit. 
+
+    // OS::Unit * [16:16] scale factor = OS::Unit at [:16]
+    Base::Fixed64<16> ax = rect.recttransform.a.mul64(x.raw());
+    Base::Fixed64<16> bx = rect.recttransform.b.mul64(x.raw());
+    Base::Fixed64<16> cy = rect.recttransform.c.mul64(y.raw());
+    Base::Fixed64<16> dy = rect.recttransform.d.mul64(y.raw());
+
+    // (Add and) convert OS::Unit [:16] to millipoints ([:12]).
+    Base::Fixed64<12> scaledX = osunit16ToMillipoint12(ax + cy);
+    Base::Fixed64<12> scaledY = osunit16ToMillipoint12(bx + dy);
+
+    // Convert location from millipoint, to millipoint [:12], and add.
+    scaledX += millipointToFixed12(rect.rectbottomleft.x);
+    scaledY += millipointToFixed12(rect.rectbottomleft.y);
+
+    // Scale millipoints [:12] to PS::Unit [:0]
+    // ie. divide by 1000, then >> 12, or divide by (1000 << 12).
+    // The latter gives us a more accurate remainder.
+
+    Base::Fixed<12> divisor = Base::Fixed<12>::fromInt(1000);
+
+    PS::Unit lowerX, lowerY, upperX, upperY;
+    floorCeilDiv(scaledX, divisor, lowerX, upperX);
+    floorCeilDiv(scaledY, divisor, lowerY, upperY);
+
+    if (out.x0 > lowerX)
+        out.x0 = lowerX;
+
+    if (out.y0 > lowerY)
+        out.y0 = lowerY;
+
+    if (out.x1 < upperX)
+        out.x1 = upperX;
+
+    if (out.y1 < upperY)
+        out.y1 = upperY;
+#else
     int64_t ax, bx, cy, dy;
 
     ax = rect.recttransform.a.raw() * x.raw();
@@ -113,11 +183,12 @@ static void pagebox_mergepointintopagebbox(OS::Unit x,
 
     if (out.y1 < qY)
         out.y1 = PS::Unit((int32_t)qY);
+#endif
 }
 
-static MyError pagebox_generateprologue_newstyle(CoreWS& ws)
+static MyError pagebox_generateprologue_newstyle(JobWS& job)
 {
-    JobWS& job = *(JobWS*)ws.currentJob();
+    MyError err;
     Output output(job);
     PS::Document& document(job.document());
     PS::FontCatalogue& fonts(document.fonts());
@@ -131,21 +202,16 @@ static MyError pagebox_generateprologue_newstyle(CoreWS& ws)
 
     document.setVerbose(false);
 
-    MyError err = pagebox_insertfile(prologue2_filename, ws);
-    if (err) {
+    if ((err = pagebox_insertfile(prologue2_filename, job)) != nullptr)
         return err;
-    }
 
-    DeclaredFont *node = fonts.firstDeclaredFont();
+    DeclaredFont* node = fonts.firstDeclaredFont();
+debugLog("declaring fonts list %p", node);
     if (node != nullptr) {
-        err = output.write('\n');
-        if (err) {
+        if ((err = output.write('\n')) != nullptr)
             return err;
-        }
-        err = output.write("PDdict begin userdict begin\n");
-        if (err) {
+        if ((err = output.write("PDdict begin userdict begin\n")) != nullptr)
             return err;
-        }
     }
 
     while (node != nullptr) {
@@ -171,10 +237,8 @@ static MyError pagebox_generateprologue_newstyle(CoreWS& ws)
     }
 
     if (fonts.hasDeclaredFontEntries()) {
-        err = output.write("end end\n");
-        if (err) {
+        if ((err = output.write("end end\n")) != nullptr)
             return err;
-        }
     }
 
     return output.write('\n');
@@ -185,6 +249,7 @@ MyError pagebox_setup(int32_t copies,
                       const char *page_number,
                       CoreJobWS& coreJob)
 {
+    MyError err;
     CoreWS& ws = CoreWS::instance();
     JobWS& job = *(JobWS*)&coreJob;
     Output output(job);
@@ -203,12 +268,12 @@ MyError pagebox_setup(int32_t copies,
 
     if (document.shouldSendPrologue()) {
         document.markPrologueSent();
-        MyError err = pagebox_generateprologue(ws);
-        if (err) {
+
+        if ((err = pagebox_generateprologue(job)) != nullptr)
             return err;
-        }
     }
 
+    debugLog("[pagebox_setup] generated prologue");
     UserRectangle *rect = coreJob.rectlist.head();
     document.setCurrentRect(rect);
 
@@ -224,11 +289,10 @@ MyError pagebox_setup(int32_t copies,
     }
 
     document.includeBoundingBox(bounds);
-
-    MyError err;
-    
+    debugLog("lost");
     if ((err = output.write("%%Page: ")) != nullptr)
         return err;
+    debugLog("lost1");
     if (page_number != nullptr) {
         if ((err = output_string(page_number, 33, 126, output)) != nullptr)
             return err;
@@ -236,12 +300,16 @@ MyError pagebox_setup(int32_t copies,
         if ((err = output.write('?')) != nullptr)
             return err;
     }
+    debugLog("lost2");
     if ((err = output.write(' ')) != nullptr)
         return err;
+    debugLog("lost3");
     if ((err = output.write((int32_t)job.numberofpages)) != nullptr)
         return err;
+    debugLog("lost4");
     if ((err = output.write('\n')) != nullptr)
         return err;
+    debugLog("lost5");
 
     if (bounds.isEmpty())
         bounds.set(0, 0, 0, 0);
@@ -259,6 +327,7 @@ MyError pagebox_setup(int32_t copies,
 
     if ((err = output.write("PDdict begin\n")) != nullptr)
         return err;
+    debugLog("lost7");
 
     if ((err = output_save(output, job)) != nullptr)
         return err;
@@ -279,6 +348,8 @@ MyError pagebox_setup(int32_t copies,
         return err;
     if ((err = output.write("MP \n")) != nullptr)
         return err;
+
+    debugLog("lost9");
 
     return output.write("PS\n");
 }
@@ -459,33 +530,31 @@ MyError pagebox_setnewbox(const Geometry::Rect<OS::Unit>& box, CoreJobWS& coreJo
     return output.write("Cp\n");
 }
 
-MyError pagebox_generateprologue(CoreWS& ws)
+MyError pagebox_generateprologue(JobWS& job)
 {
-    CoreJobWS *core_job_ws = ws.currentJob();
-    JobWS *ps_job_ws = (JobWS *)ws.currentJob();
-    PS::Document& document(ps_job_ws->document());
+    PS::Document& document(job.document());
     PS::FontCatalogue& fonts(document.fonts());
-    Output output(*ps_job_ws);
-    MyError err = output.write("%%BeginProlog\n");
-    if (err) {
-        return err;
-    }
+    Output output(job);
 
-    if (core_job_ws->illustrationjob == 0) {
-        if ((err = pagebox_insertfile(psfeed_filename, ws)) != nullptr)
+    MyError err = output.write("%%BeginProlog\n");
+    if (err)
+        return err;
+
+    if (!job.illustrationjob) {
+        if ((err = pagebox_insertfile(psfeed_filename, job)) != nullptr)
             return err;
     }
 
     if (fonts.hasDeclaredFonts()) {
         /* New style. */
-        if ((err = pagebox_generateprologue_newstyle(ws)) != nullptr)
+        if ((err = pagebox_generateprologue_newstyle(job)) != nullptr)
             return err;
     } else {
         /* Old style application. */
         if (document.verbose()) {
-            if ((err = pagebox_insertfile(prologue_filename, ws)) != nullptr)
+            if ((err = pagebox_insertfile(prologue_filename, job)) != nullptr)
                 return err;
-            if ((err = pagebox_insertfile(prologue2_filename, ws)) != nullptr)
+            if ((err = pagebox_insertfile(prologue2_filename, job)) != nullptr)
                 return err;
         } else {
 #if PSDebugPageBox
@@ -514,7 +583,7 @@ MyError pagebox_generateprologue(CoreWS& ws)
                     continue;
                 }
 
-                const FontBlock* block = core_job_ws->jobfontlist.head();
+                const FontBlock* block = job.jobfontlist.head();
                 while (block != nullptr) {
                     if (block->word() != PDriverMiscOp_PS_Font) {
                         block = block->next();
@@ -528,13 +597,13 @@ MyError pagebox_generateprologue(CoreWS& ws)
                     }
 
                     if (Font::Identifier::compareSegmentCaseless(namePtr, blockNamePtr) == 0) {
-                        (void)font_declare(listfont, 0, *ws.currentJob());
+                        (void)font_declare(listfont, 0, job);
                         break;
                     }
                     block = block->next();
                 }
             }
-            if ((err = pagebox_generateprologue_newstyle(ws)) != nullptr)
+            if ((err = pagebox_generateprologue_newstyle(job)) != nullptr)
                 return err;
         }
     }
@@ -544,14 +613,13 @@ MyError pagebox_generateprologue(CoreWS& ws)
     if ((err = output.write('\n')) != nullptr)
         return err;
 
-    if (core_job_ws->illustrationjob != 0) {
+    if (job.illustrationjob)
         return nullptr;
-    }
 
     if ((err = output.write("%%BeginSetup\n")) != nullptr)
         return err;
 
-    if ((err = pagebox_insertfile(pspaper_filename, ws)) != nullptr)
+    if ((err = pagebox_insertfile(pspaper_filename, job)) != nullptr)
         return err;
 
     if ((err = output_immgstring("<PDriver$PSextra>", output)) != nullptr)
@@ -564,170 +632,163 @@ MyError pagebox_generateprologue(CoreWS& ws)
     return output.write('\n');
 }
 
+// Scoped file lifetype handler, for reading files. Close ignores errors, but
+//  they're unlikely for reads (the original asm ignored close errors too).
+class ScopedReadFile {
+public:
+    /*explicit*/ ScopedReadFile(FileHandle file) : m_file(file) {}
+
+    ~ScopedReadFile() {
+        if (m_file != 0) {
+            (void)OS::closeFile(m_file);
+        }
+    }
+
+    FileHandle get() const { return m_file; }
+
+private:
+    ScopedReadFile(const ScopedReadFile&);
+    ScopedReadFile& operator=(const ScopedReadFile&);
+
+    FileHandle m_file;
+};
+
 const char prologue_filename[] = "<PDriver$PSprologue>";
 const char prologue2_filename[] = "<PDriver$PSprologue2>";
 const char epilogue_filename[] = "<PDriver$PSepilogue>";
 const char psfeed_filename[] = "<PDriver$PSFeed>";
 const char pspaper_filename[] = "<PDriver$PSPaper>";
 
-MyError pagebox_insertfile(const char *filename,
-                                   CoreWS& ws)
+// Subroutine to insert a file into the PostScript output. Strips comments
+// and compresses multiple new lines. Rules:
+//   (a) Lines starting "%%" or "%!" are copied verbatim.
+//   (b) Lines starting "%" but not "%%" or "%!" are removed completely.
+//   (c) If a "%" appears in a line that doesn't start "%%" or "%!", it and
+//       all characters up to but not including the next new line are removed.
+// This is done using a finite state machine driven by the characters read.
+// Entry: R0 -> name of variable holding file name (relative to <PDriver$Dir>
+//              or PDriver:).
+// Exit:  All registers preserved
+// `pagebox_insertfile`
+MyError pagebox_insertfile(const char* filename, JobWS& job)
 {
-    PDriverWS& psWS = *(PDriverWS *)&ws;
-    Output output(toJobWS(*ws.currentJob()));
-    MyError err = nullptr;
+    MyError err;
+    PDriverWS& ws = (PDriverWS&)CoreWS::instance();
+    Output output(job);
 
-    int32_t len = (int32_t)sizeof(psWS.expansionbuffer);
-    int truncated = 0;
-    err = XOS_GSTrans(filename, (char *)psWS.expansionbuffer, &len, 0, &truncated);
-    if (err)
+    debugLog("[pagebox_insertfile] filename:%s", filename);
+
+    char* buffer = ws.expansionbuffer;
+    size_t bufferSize = sizeof(ws.expansionbuffer);
+
+    uint32_t written;
+    if ((err = OS::gsTrans(filename, buffer, bufferSize, written)) != nullptr)
         return err;
 
-    if (len == 0)
+    if (written == 0)
         return nullptr;
 
-    if (len >= (int32_t)sizeof(psWS.expansionbuffer)) {
-        len = (int32_t)sizeof(psWS.expansionbuffer) - 1;
-    }
-    psWS.expansionbuffer[len] = '\0';
+    // Make certain result is zero-terminated
+    buffer[written] = '\0';
 
-    int32_t file_handle = 0;
-    err = XOS_Find(OSFind_ReadFile, psWS.expansionbuffer, &file_handle);
-    if (err) {
+    FileHandle file;
+    if ((err = OS::openFile(buffer, file)) != nullptr) {
+        debugLog("    errored:%s", err.message());
         return err;
     }
 
-    for (;;) {
-        int escaped = 0;
-#if PSDebugEscapes
-        err = readescapestate(&escaped);
-#else
-        err = XOS_ReadEscapeState(&escaped);
-#endif
-        if (err) {
-            goto close_and_error;
-        }
-        if (escaped) {
-            err = MyError(ErrorBlock_Escape);
-            goto close_and_error;
-        }
+    ScopedReadFile scopedFile(file);
 
-        uint8_t ch = 0;
-        int eof = 0;
-        err = XOS_BGet(file_handle, &ch, &eof);
-        if (err) {
-            goto close_and_error;
-        }
-        if (eof) {
-            goto close_and_return;
-        }
-        if (ch == '\n') {
+    for (;;) {
+        // `pagebox_insertfile_linestart`
+        if (OS::readEscapeState())
+            return MyError(ErrorBlock_Escape);
+
+        char c;
+        bool eof;
+        if ((err = OS::bget(file, c, eof)) != nullptr)
+            return err;
+        if (eof)
+            return nullptr;
+
+        if (c == '\n')
             continue;
-        }
-        if (ch == '%') {
+
+        if (c == '%')
             goto linestartpercent;
-        }
-        err = output.write(ch);
-        if (err) {
-            goto close_and_error;
-        }
+
+        if ((err = output.write(c)) != nullptr)
+            return err;
 
 copy:
-        err = XOS_BGet(file_handle, &ch, &eof);
-        if (err) {
-            goto close_and_error;
-        }
-        if (eof) {
-            goto close_and_return;
-        }
-        if (ch == '%') {
+        if ((err = OS::bget(file, c, eof)) != nullptr)
+            return err;
+        if (eof)
+            return nullptr;
+
+        if (c == '%')
             goto ignoreuptonewline;
-        }
-        err = output.write(ch);
-        if (err) {
-            goto close_and_error;
-        }
-        if (ch != '\n') {
+
+        if ((err = output.write(c)) != nullptr)
+            return err;
+        if (c != '\n')
             goto copy;
-        }
+
         continue;
 
 linestartpercent:
-        err = XOS_BGet(file_handle, &ch, &eof);
-        if (err) {
-            goto close_and_error;
-        }
-        if (eof) {
-            goto close_and_return;
-        }
-        if (ch == '\n') {
+        if ((err = OS::bget(file, c, eof)) != nullptr)
+            return err;
+        if (eof)
+            return nullptr;
+
+        if (c == '\n')
             continue;
-        }
-        if (ch != '%' && ch != '!') {
+
+        if (c != '%' && c != '!')
             goto ignoreline;
-        }
-        err = output.write('%');
-        if (err) {
-            goto close_and_error;
-        }
-        err = output.write(ch);
-        if (err) {
-            goto close_and_error;
-        }
+
+        if ((err = output.write('%')) != nullptr)
+            return err;
+        if ((err = output.write(c)) != nullptr)
+            return err;
 
 copyverbatim:
-        err = XOS_BGet(file_handle, &ch, &eof);
-        if (err) {
-            goto close_and_error;
-        }
-        if (eof) {
-            goto close_and_return;
-        }
-        err = output.write(ch);
-        if (err) {
-            goto close_and_error;
-        }
-        if (ch != '\n') {
+        if ((err = OS::bget(file, c, eof)) != nullptr)
+            return err;
+        if (eof)
+            return nullptr;
+
+        if ((err = output.write(c)) != nullptr)
+            return err;
+        if (c != '\n')
             goto copyverbatim;
-        }
         continue;
 
 ignoreuptonewline:
-        err = XOS_BGet(file_handle, &ch, &eof);
-        if (err) {
-            goto close_and_error;
-        }
-        if (eof) {
-            goto close_and_return;
-        }
-        if (ch != '\n') {
+        if ((err = OS::bget(file, c, eof)) != nullptr)
+            return err;
+        if (eof)
+            return nullptr;
+
+        if (c != '\n')
             goto ignoreuptonewline;
-        }
-        err = output.write(ch);
-        if (err) {
-            goto close_and_error;
-        }
+
+        if ((err = output.write(c)) != nullptr)
+            return err;
         continue;
 
 ignoreline:
-        err = XOS_BGet(file_handle, &ch, &eof);
-        if (err) {
-            goto close_and_error;
-        }
-        if (eof) {
-            goto close_and_return;
-        }
-        if (ch != '\n') {
+        if ((err = OS::bget(file, c, eof)) != nullptr)
+            return err;
+        if (eof)
+            return nullptr;
+
+        if (c != '\n')
             goto ignoreline;
-        }
+
         continue;
     }
 
-close_and_error:
-    (void)pagebox_insertfile_close(file_handle);
     return err;
-
-close_and_return:
-    (void)pagebox_insertfile_close(file_handle);
-    return nullptr;
 }

@@ -143,6 +143,9 @@ public:
     };
 
 private:
+    MsgCode(const MsgCode& rhs) {}
+
+private:
 #if 0
     // MessageTrans workspace (4 words + bool to flag if open - in BlockState)
     // Only used if PrivMesssages <> "" (or, in C++, #ifndef). However, this

@@ -12,6 +12,8 @@
 #include "Core/OS.h"
 #include "Core/Workspace.h"
 
+#include "RLib/OS/Convert.h"
+
 #include <stddef.h>
 
 #if Medusa
@@ -280,16 +282,19 @@ MyError output_string(const char* s, uint8_t min, uint8_t max, Output& output)
 MyError output_stringN(const char* s, int32_t len, uint8_t min, uint8_t max,
                        Output& output)
 {
-    const uint8_t range = (uint8_t)(max - min);
+    MyError err;
+    const uint8_t range = max - min;
+
     for (int32_t i = 0; i < len; ++i) {
-        uint8_t ch = (uint8_t)s[i];
-        if ((uint8_t)(ch - min) <= range) {
-            MyError err = output.write(ch);
-            if (err) {
-                return err;
-            }
-        }
+        char c = s[i];
+
+        if (uint8_t(c) - min > range)
+            continue;
+
+        if ((err = output.write(c)) != nullptr)
+            return err;
     }
+
     return nullptr;
 }
 
@@ -301,16 +306,17 @@ MyError output_immgstring(const char* s, Output& output)
 MyError output_gstring(const char* s, Output& output)
 {
     PDriverWS& ws(PDriverWS::instance());
-    int32_t len = (int32_t)sizeof(ws.expansionbuffer);
-    int truncated = 0;
-    MyError err = XOS_GSTrans(s, (char*)ws.expansionbuffer, &len, 0, &truncated);
-    if (err) {
+
+    size_t size = sizeof(ws.expansionbuffer);
+    uint32_t written;
+    MyError err = OS::gsTrans(s, (char*)ws.expansionbuffer, size, written);
+    if (err)
         return err;
-    }
-    if (truncated && len > 0) {
-        len -= 1;
-    }
-    return output_expansionbuffer(ws, len, output);
+
+    if (written > 0)
+        written -= 1;
+
+    return output_expansionbuffer(ws, written, output);
 }
 
 MyError output_coordpair(int32_t x, int32_t y, Output& output)
@@ -345,15 +351,14 @@ MyError output_coordpair(Point<Draw::Unit> value, Output& output)
 
 MyError output_rgbvalue(uint32_t bbGGRR00, Output& output)
 {
-    MyError err = output.writeSpace((int32_t)((bbGGRR00 >> 8) & 0xFF));
-    if (err) {
+    MyError err;
+
+    if ((err = output.writeSpace((bbGGRR00 >> 8) & 0xff)) != nullptr)
         return err;
-    }
-    err = output.writeSpace((int32_t)((bbGGRR00 >> 16) & 0xFF));
-    if (err) {
+    if ((err = output.writeSpace((bbGGRR00 >> 16) & 0xff)) != nullptr)
         return err;
-    }
-    return output.writeSpace((int32_t)((bbGGRR00 >> 24) & 0xFF));
+
+    return output.writeSpace((bbGGRR00 >> 24) & 0xff);
 }
 
 /* Read the value of a system variable and print it to the output stream.

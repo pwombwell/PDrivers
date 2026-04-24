@@ -38,13 +38,11 @@ MyError CoreJobWS::makePersistentError(MyError srcError)
     if (m_persistentError)
         return srcError;
 
-    MsgCode::ScopedOpen msgs(CoreWS::instance().messages);
-    if ((err = msgs.open()) != nullptr)
-        return err;
+    MsgCode& msgCode = CoreWS::instance().messages;
 
     const char* suffix;
     uint32_t suffixLen;
-    if ((err = (*msgs).lookupToken(s_cancelSuffixToken, suffix, suffixLen)) != nullptr)
+    if ((err = msgCode.lookupToken(s_cancelSuffixToken, suffix, suffixLen)) != nullptr)
         return err;
 
     // We want srcError's string to be copied and terminated with the
@@ -94,6 +92,10 @@ MyError CoreJobWS::makePersistentError(MyError srcError)
     temp[copied] = '\0';
 
     OS::MaxErrorBlock& dst = s_errorBuffer;
+
+    MsgCode::ScopedOpen msgs(CoreWS::instance().messages);
+    if ((err = msgs.open()) != nullptr)
+        return err;
 
     dst.errnum = srcError.number();
     if ((err = (*msgs).lookup(s_cancelSuffixToken,

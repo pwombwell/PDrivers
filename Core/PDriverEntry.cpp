@@ -312,6 +312,8 @@ _kernel_oserror* PDriver_GetRectangle_Handler(int number,
     if (err)
         return err.toKernelOSError();
 
+    debugLog("getrectangle returning copies remaining:%x", copiesRemaining);
+
     regs->r[0] = copiesRemaining;
     regs->r[2] = rectId;
 
