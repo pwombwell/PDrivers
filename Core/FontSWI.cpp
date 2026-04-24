@@ -5,7 +5,7 @@
 #include "FontSWI.h"
 #include "FontPaint.h"
 #include "FontPaintStream.h"
-#include "Intercept.h"
+#include "InterceptManager.h"
 #include "Job.h"
 #include "MsgCode.h"
 #include "OS.h"
@@ -475,7 +475,7 @@ MyError InterceptFont::paintNoCoordsBlock(FontPaintFlag flags,
 
 MyError InterceptFont::finishPaint(MyError err)
 {
-    MyError adj_err = m_ws.m_interceptMgr.change(nullptr, Intercept_All);
+    MyError adj_err = m_ws.m_interceptMgr.change(Intercept_All);
     if (!err && adj_err)
         err = adj_err;
 
@@ -544,8 +544,7 @@ MyError InterceptFont::paint(FontHandle font,
     if (!err)
         err = vdu5_flush(m_job);
     if (!err)
-        err = m_ws.m_interceptMgr.change(nullptr,
-                                        (Intercept)(Intercept_All & ~Intercept_Font));
+        err = m_ws.m_interceptMgr.change(Intercept_All & ~Intercept_Font);
     if (err)
         return finishPaint(err);
 

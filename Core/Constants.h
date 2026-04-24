@@ -53,17 +53,6 @@ DEFINE_ENUM_BITWISE_OPERATORS(FontPaintFlag);
 #define globalerrorbufferlen 256u
 #define textbufferlen 256u
 
-// OS Constants - not really best place for these. RLib?
-#define Service_Serviced            0
-#define Service_Print               0x41u
-#define Service_ModeChange          0x46u
-#define Service_WimpReportError     0x57u
-#define Service_PDriverStarting     0x65u
-#define Service_PDumperStarting     0x66u
-#define Service_PDumperDying        0x67u
-#define Service_PDriverGetMessages  0x78u
-#define Service_Reset               0x27u
-
 #define XPDriver_DeclareDriver      0xA0156u
 #define XPDriver_RemoveDriver       0xA0157u
 

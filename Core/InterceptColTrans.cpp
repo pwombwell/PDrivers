@@ -1,15 +1,14 @@
-#include "kernel.h" // for XColourTrans_GenerateTable...
-
 #include "PDriver.h"
-#include "ColTrans.h"
+#include "InterceptColTrans.h"
 
 #include "Constants.h"
 #include "Device.h"
-#include "Intercept.h"
+#include "InterceptManager.h"
 #include "Job.h"
 #include "MsgCode.h"
 #include "OS.h"
 #include "Workspace.h"
+#include "cmhg.h"
 
 #include "RLib/OS/Vector.h"
 #include "RLibX/Utils/ScopedPtr.h"
@@ -547,4 +546,12 @@ VectorReturn InterceptColTrans::intercept(OS::Regs& regs, CoreWS& ws)
         return ret;
 
     return VectorReturn(err);
+}
+
+// cmhg entry point.
+int colour_vector_handler(_kernel_swi_regs* kernelRegs, void* pw)
+{
+    OS::Regs regs(kernelRegs);
+
+    return InterceptColTrans::intercept(regs, CoreWS::instance()).toCMHG();
 }

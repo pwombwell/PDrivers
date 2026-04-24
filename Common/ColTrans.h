@@ -1,7 +1,5 @@
 #pragma once
 
-#include "Core/ColTrans.h"
-
 #include "RLib/ColourTrans.h"
 #include "RLib/Geometry/Size.h"
 #include "RLib/Geometry/Rect.h"

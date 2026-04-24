@@ -1,14 +1,5 @@
-#ifndef CORE_DRAW_H
-#define CORE_DRAW_H
-
-#include <stdint.h>
-
-#include "Intercept.h"
-
-#include "RLib/OS/Vector.h"
-
-class CoreJobWS;
-class CoreWS;
+#ifndef RLIB_CONSTANTS_DRAW_H
+#define RLIB_CONSTANTS_DRAW_H
 
 /* Constants from Hdr/Draw. */
 #define Draw_LgScalingFactor 8u
@@ -60,25 +51,5 @@ class CoreWS;
 #define ProcessPath_Thicken 0x20000000u
 #define ProcessPath_Reflatten 0x40000000u
 #define ProcessPath_Float 0x80000000u
-
-class InterceptDraw : public InterceptorBase {
-public:
-    static VectorReturn intercept(OS::Regs& regs, CoreWS& ws);
-
-private:
-    InterceptDraw(CoreWS& ws, CoreJobWS& job)
-        : m_ws(ws), m_job(job)
-    { }
-
-    VectorReturn fill(OS::Regs& regs);
-    VectorReturn stroke(OS::Regs& regs);
-    VectorReturn processPath(OS::Regs& regs);
-    VectorReturn pass();
-    VectorReturn drawReturn(MyError err);
-
-private:
-    CoreWS&    m_ws;
-    CoreJobWS& m_job;
-};
 
 #endif

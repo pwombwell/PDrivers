@@ -6,7 +6,8 @@
 #include "Constants.h"
 #include "CtrlString.h"
 #include "Device.h"
-#include "Intercept.h"
+#include "InterceptManager.h"
+#include "InterceptWrch.h"
 #include "Job.h"
 #include "JobManager.h"
 #include "MsgCode.h"
@@ -15,7 +16,6 @@
 #include "UserRectangle.h"
 #include "VDU5.h"
 #include "Workspace.h"
-#include "Wrch.h"
 
 #include "RLib/OS/Error.h"
 
@@ -270,7 +270,7 @@ _kernel_oserror* PDriver_DrawPage_Handler(int number,
                                           _kernel_swi_regs* regs,
                                           void* pw)
 {
-    debugLog("drawpage copies:%u seq:%u", regs->r[0], regs->r[2]);
+    debugLog("drawpage copies:%u seq:%u", regs->r[0] & 0xffffff, regs->r[2]);
 
     uint32_t copiesRemaining = regs->r[0];
     Rect<OS::Unit>* rect = (Rect<OS::Unit>*)regs->r[1];

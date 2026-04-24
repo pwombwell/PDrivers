@@ -1,7 +1,7 @@
 #include "cmhg.h"
 
 #include "Constants.h"
-#include "Intercept.h"
+#include "InterceptManager.h"
 #include "OS.h"
 
 #include <stdint.h>

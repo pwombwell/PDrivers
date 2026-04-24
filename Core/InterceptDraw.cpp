@@ -1,5 +1,5 @@
 #include "PDriver.h"
-#include "Core/Draw.h"
+#include "InterceptDraw.h"
 
 #include "Colour.h"
 #include "Constants.h"
@@ -7,7 +7,9 @@
 #include "Job.h"
 #include "MsgCode.h"
 #include "Workspace.h"
+#include "cmhg.h"
 
+#include "RLib/Constants/Draw.h"
 #include "RLib/OS/Error.h"
 
 VectorReturn InterceptDraw::pass()
@@ -225,7 +227,7 @@ VectorReturn InterceptDraw::stroke(OS::Regs& regs)
     return drawReturn(err);
 }
 
-VectorReturn InterceptDraw::intercept(OS::Regs& regs, CoreWS& ws)
+VectorReturn InterceptDraw::intercept(OS::Regs regs, CoreWS& ws)
 {
     /* Is this Draw output we're not interested in? */
     if (ws.m_interceptMgr.hasPassthrough(Passthrough_Draw))
@@ -251,4 +253,14 @@ VectorReturn InterceptDraw::intercept(OS::Regs& regs, CoreWS& ws)
         return draw.processPath(regs);
 
     return VectorReturn::pass();
+}
+
+// cmhg entry point.
+int draw_vector_handler(_kernel_swi_regs* kernelRegs, void* pw)
+{
+    OS::Regs regs(kernelRegs);
+
+    debugLog("draw_vector_handler");
+
+    return InterceptDraw::intercept(regs, CoreWS::instance()).toCMHG();
 }

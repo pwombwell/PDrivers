@@ -11,7 +11,7 @@
 #include "Common/Sprite.h"
 
 #include "Core/Constants.h"
-#include "Core/Intercept.h"
+#include "Core/InterceptManager.h"
 #include "Core/Job.h"
 #include "Core/OS.h"
 #include "Core/Workspace.h"

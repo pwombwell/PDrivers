@@ -13,9 +13,9 @@
 
 #include "Core/Colour.h"
 #include "Core/ColourUtils.h"
-#include "Core/ColTrans.h"
+#include "Core/InterceptColTrans.h"
 #include "Core/Constants.h"
-#include "Core/Intercept.h"
+#include "Core/InterceptManager.h"
 #include "Core/Job.h"
 #include "Core/OS.h"
 #include "Core/Workspace.h"

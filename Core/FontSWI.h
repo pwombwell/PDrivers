@@ -2,7 +2,7 @@
 #define CORE_FONTSWI_H
 
 #include "FontPaint.h"
-#include "Intercept.h"
+#include "InterceptManager.h"
 
 class CoreJobWS;
 class CoreWS;

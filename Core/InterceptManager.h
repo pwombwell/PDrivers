@@ -5,7 +5,7 @@
 #include "RLibX/Utils/EnumBitmaskOps.h"
 
 // Values for the 'intercepting' and 'shouldintercept' flags.
-enum Intercept { // FIXME: Rename InterceptFlag(s)?
+enum Intercept /* uint8_t */ { // FIXME: Rename InterceptFlag(s)?
     Intercept_None      = 0,
     Intercept_Wrch      = 1u<<0,
     Intercept_ColTrans  = 1u<<1,
@@ -59,7 +59,7 @@ public:
     // to clear all interceptions. The error will be reported only if V was clear
     // on entry (i.e. there was no error). Under all other circumstances, the
     // routine preserves all registers and flags.
-    MyError adjust(MyError errIn);
+    MyError adjust();
 
     // Routine to change the current interceptions to fit the circumstances. The
     // rules are:
@@ -75,7 +75,7 @@ public:
     // to clear all interceptions. The error will be reported only if V was clear
     // on entry (i.e. there was no error). Under all other circumstances, the
     // routine preserves all registers and flags.
-    MyError change(MyError errIn, Intercept wanted);
+    MyError change(Intercept wanted);
 
     Passthrough getPassthrough() const { return m_passthrough; }
     void setPassthrough(Passthrough v) { m_passthrough = v; }
@@ -86,7 +86,7 @@ public:
     bool hasWimpReportError() const { return m_wimpReportFlag; }
 
 private:
-    MyError change(MyError errIn, Intercept wanted, bool recursed);
+    MyError change(Intercept wanted, bool recursed);
 
 private:
     CoreWS&     m_ws;
@@ -117,9 +117,5 @@ private:
     InterceptManager&   m_manager;
     Passthrough         m_start;
 };
-
-void initintercept(CoreWS& ws);
-MyError adjustintercept(CoreWS& ws);
-MyError changeintercept(CoreWS& ws, Intercept wanted);
 
 #endif

@@ -12,7 +12,7 @@
 #include "Common/Sprite.h"
 
 #include "Core/Colour.h"
-#include "Core/ColTrans.h"
+#include "Core/InterceptColTrans.h"
 #include "Core/Constants.h"
 #include "Core/Job.h"
 #include "Core/OS.h"

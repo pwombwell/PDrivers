@@ -1,15 +1,15 @@
-#include "cmhg.h"
-
 #include "PDriver.h"
-#include "Sprite.h"
+#include "InterceptSprite.h"
 
 #include "Colour.h"
 #include "Constants.h"
 #include "Device.h"
+#include "InterceptWrch.h"
 #include "Job.h"
 #include "MsgCode.h"
 #include "Workspace.h"
-#include "Wrch.h"
+
+#include "cmhg.h"
 
 #include "RLib/Constants/Sprite.h"
 #include "RLib/OS/Sprite.h"
@@ -268,7 +268,7 @@ VectorReturn InterceptSprite::intercept(OS::Regs& regs, CoreWS& ws)
     if (!ws.m_countingPass)
         return VectorReturn::claim();
 
-    InterceptSprite intercept(ws, job);
+    InterceptSprite handler(ws, job);
 
     Sprite::Selector sprite(regs[0],
                             (const void*)(uintptr_t)regs[1],
@@ -276,45 +276,45 @@ VectorReturn InterceptSprite::intercept(OS::Regs& regs, CoreWS& ws)
 
     switch (reason) {
     case SpriteReason_SelectSprite:
-        return intercept.handleSelect(regs);
+        return handler.handleSelect(regs);
 
     case SpriteReason_PutSprite:
         // Deal with PutSprite by converting it to PutSpriteScaled.
-        return intercept.handlePut(regs[0], sprite, job.oldpoint,
+        return handler.handlePut(regs[0], sprite, job.oldpoint,
                                    OS::GCOLAction(regs[5]), nullptr, nullptr);
 
     case SpriteReason_PutSpriteUserCoords:
         // Deal with PutSpriteUserCoords by converting it to PutSpriteScaled
-        return intercept.handlePut(regs[0], sprite, Point<OS::Unit>(regs[3], regs[4]),
+        return handler.handlePut(regs[0], sprite, Point<OS::Unit>(regs[3], regs[4]),
                                    OS::GCOLAction(regs[5]), nullptr, nullptr);
 
     case SpriteReason_PutSpriteScaled:
-        return intercept.handlePut(regs[0], sprite, Point<OS::Unit>(regs[3], regs[4]),
+        return handler.handlePut(regs[0], sprite, Point<OS::Unit>(regs[3], regs[4]),
                                    OS::GCOLAction(regs[5]),
                                    (const Sprite::ScaleFactor*)(int32_t(regs[6]) <= 0 ? 0 : regs[6]),
                                    (const ColourTrans::Block*)(int32_t(regs[7]) <= 0 ? 0 : regs[7]));
 
     case SpriteReason_PlotMask:
-        return intercept.handleMask(regs[0], sprite, ws.currentJob()->oldpoint, 
+        return handler.handleMask(regs[0], sprite, ws.currentJob()->oldpoint, 
                                     nullptr);
 
     case SpriteReason_PlotMaskUserCoords:
-        return intercept.handleMask(regs[0], sprite, Point<OS::Unit>(regs[3], regs[4]),
+        return handler.handleMask(regs[0], sprite, Point<OS::Unit>(regs[3], regs[4]),
                                     nullptr);
 
     case SpriteReason_PlotMaskScaled:
-        return intercept.handleMask(regs[0], sprite, Point<OS::Unit>(regs[3], regs[4]),
+        return handler.handleMask(regs[0], sprite, Point<OS::Unit>(regs[3], regs[4]),
                                     (const Sprite::ScaleFactor*)(int32_t(regs[6]) <= 0 ? 0 : regs[6]));
 
     case SpriteReason_PutSpriteTransformed:
-        return intercept.handleSpriteTransformed(regs[0] & 0xff, sprite, regs[3],
+        return handler.handleSpriteTransformed(regs[0] & 0xff, sprite, regs[3],
                                                 (const Rect<OS::Unit>*)(regs[3] & (1u<<1) ? regs[4] : 0),
                                                  OS::GCOLAction(regs[5]),
                                                  (const uint32_t*)uintptr_t(regs[6]),
                                                  (const ColourTrans::Block*)uintptr_t(regs[7]));
 
     case SpriteReason_PlotMaskTransformed:
-        return intercept.handleMaskTransformed(regs[0] & 0xff, sprite, regs[3],
+        return handler.handleMaskTransformed(regs[0] & 0xff, sprite, regs[3],
                                                (const Rect<OS::Unit>*)(regs[3] & (1u<<1) ? regs[4] : 0),
                                                OS::GCOLAction(regs[5]),
                                                (const uint32_t*)uintptr_t(regs[6]));

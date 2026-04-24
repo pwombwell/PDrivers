@@ -1,7 +1,7 @@
 #ifndef CORE_WRCH_H
 #define CORE_WRCH_H
 
-#include "Intercept.h"
+#include "InterceptManager.h"
 
 #include "RLib/OS/Vector.h"
 

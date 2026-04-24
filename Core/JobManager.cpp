@@ -6,7 +6,7 @@
 
 #include "Device.h"
 #include "FontBlock.h"
-#include "Intercept.h"
+#include "InterceptManager.h"
 #include "Job.h"
 #include "OS.h"
 #include "Workspace.h"
@@ -125,9 +125,9 @@ MyError JobManager::selectJob(FileHandle newHandle,
 
     if (prevJob != nullptr) {
         err = managejob_suspend(*prevJob);
-#ifdef DevelopmentChecks
+#if DevelopmentChecks
         if (err != nullptr) {
-            (void)adjustintercept(m_ws);
+            (void)ws.interceptMgr().adjust();
             return err;
         }
 #endif
@@ -135,7 +135,7 @@ MyError JobManager::selectJob(FileHandle newHandle,
 
     if (newHandle == 0) {
         m_current = nullptr;
-        return adjustintercept(m_ws);
+        return m_ws.interceptMgr().adjust();
     }
 
 
@@ -144,7 +144,7 @@ MyError JobManager::selectJob(FileHandle newHandle,
     if (existingJob != nullptr) {
         m_current = existingJob;
         (void)managejob_resume(*existingJob);
-        return adjustintercept(m_ws);
+        return m_ws.interceptMgr().adjust();
     }
 
     newJob = managejob_allocate(newHandle, illustration, m_ws);
@@ -197,7 +197,7 @@ MyError JobManager::selectJob(FileHandle newHandle,
     if (err != nullptr)
         goto selectJobDeallocateAndPreviousJob;
 
-    return adjustintercept(m_ws);
+    return m_ws.interceptMgr().adjust();
 
 selectJobDeallocateAndPreviousJob:
     if (newJob != nullptr)
@@ -209,7 +209,7 @@ selectJobPreviousJob:
         (void)managejob_resume(*prevJob);
 
     {
-        MyError adjustErr = adjustintercept(m_ws);
+        MyError adjustErr = m_ws.interceptMgr().adjust();
         if (err == nullptr && adjustErr != nullptr)
             err = adjustErr;
     }
@@ -226,7 +226,7 @@ MyError JobManager::endJob(FileHandle fileHandle)
 
     jobPtr = findJob(fileHandle, &link_ptr);
     if (jobPtr == nullptr) {
-        (void)adjustintercept(m_ws);
+        (void)m_ws.interceptMgr().adjust();
 
         return m_ws.messages.lookupError(ErrorBlock_PrintNoSuchJob);
     }
@@ -265,7 +265,7 @@ MyError JobManager::endJob(FileHandle fileHandle)
         debugLog("endJob C");
 
     if (wasCurrentJob)
-        return adjustintercept(m_ws);
+        return m_ws.interceptMgr().adjust();
     debugLog("endJob D");
 
     return nullptr;
@@ -294,7 +294,7 @@ MyError JobManager::abortJob(FileHandle fileHandle)
     if (!err)
         m_ws.m_countingPass = false;
 
-    MyError adjustErr = adjustintercept(m_ws);
+    MyError adjustErr = m_ws.interceptMgr().adjust();
     debugLog("abortJob returning with err:%p adjustErr:%p", err.message(), adjustErr.message());
 
     if (!err && adjustErr)
@@ -318,7 +318,7 @@ MyError JobManager::reset()
 
     m_current = nullptr;
 
-    MyError adjustErr = adjustintercept(m_ws);
+    MyError adjustErr = m_ws.interceptMgr().adjust();
     if (!err && adjustErr)
         err = adjustErr;
 

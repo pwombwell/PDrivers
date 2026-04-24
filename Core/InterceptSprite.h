@@ -1,7 +1,7 @@
 #ifndef CORE_SPRITE_H
 #define CORE_SPRITE_H
 
-#include "Intercept.h"
+#include "InterceptManager.h"
 
 #include "RLib/OS.h"
 #include "RLib/Geometry.h"
@@ -19,8 +19,6 @@ class InterceptSprite : public InterceptorBase
 {
 public:
     static VectorReturn intercept(OS::Regs& regs, CoreWS& ws);
-    static VectorReturn monitor(OS::Regs regs, CoreWS& ws,
-                                vectortrap_f trap, void *trappw);
 
 private:
     InterceptSprite(CoreWS& ws, CoreJobWS& job)

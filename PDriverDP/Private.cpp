@@ -5,7 +5,7 @@
 #include "PDriverDP.h"
 
 #include "Core/Constants.h"
-#include "Core/Intercept.h"
+#include "Core/InterceptManager.h"
 #include "Core/Job.h"
 #include "Core/MsgCode.h"
 #include "Core/Workspace.h"

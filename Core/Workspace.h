@@ -5,7 +5,7 @@
 #include "EscapeState.h"
 #include "FontBlock.h"
 #include "FontPaintState.h"
-#include "Intercept.h"
+#include "InterceptManager.h"
 #include "Module.h"
 #include "JobManager.h"
 #include "MsgCode.h"
@@ -29,6 +29,8 @@ public:
 
     SpriteMonitor& spriteMonitor() { return m_spriteMonitor; }
     const SpriteMonitor& spriteMonitor() const { return m_spriteMonitor; }
+
+    bool isCountingPass() const { return m_countingPass; }
 
 private:
     // Module methods ---------------------------------------------------------

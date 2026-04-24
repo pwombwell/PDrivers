@@ -6,12 +6,12 @@
 #include "PDriverPS.h"
 #include "Private.h"
 
-#include "Core/Draw.h"
 #include "Core/Job.h"
 #include "Core/MsgCode.h"
 #include "Core/OS.h"
 #include "Core/Workspace.h"
 
+#include "RLib/Constants/Draw.h"
 #include "RLib/OS/Error.h"
 #include "RLibX/Draw.h"
 #include "RLibX/Utils/ScopedPtr.h"

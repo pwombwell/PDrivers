@@ -2,7 +2,7 @@
 #include "cmhg.h"
 
 #include "EscapeState.h"
-#include "Intercept.h"
+#include "InterceptManager.h"
 #include "MsgCode.h"
 #include "OS.h"
 #include "Workspace.h"

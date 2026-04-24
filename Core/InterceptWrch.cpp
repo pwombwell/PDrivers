@@ -1,7 +1,5 @@
 #include "PDriver.h"
-#include "Wrch.h"
-
-#include <string.h>
+#include "InterceptWrch.h"
 
 #include "Colour.h"
 #include "Constants.h"
@@ -11,6 +9,7 @@
 #include "OS.h"
 #include "VDU5.h"
 #include "Workspace.h"
+#include "cmhg.h"
 
 #include "RLib/Geometry.h"
 #include "RLib/OS/Error.h"
@@ -868,4 +867,12 @@ VectorReturn InterceptWrch::handler()
     wrch_autoadvance(m_job);
 
     return finish(VectorReturn::pass());
+}
+
+// cmhg entry point.
+int wrch_vector_handler(_kernel_swi_regs* kernelRegs, void* pw)
+{
+    OS::Regs regs(kernelRegs);
+
+    return InterceptWrch::handler(regs, CoreWS::instance()).toCMHG();
 }

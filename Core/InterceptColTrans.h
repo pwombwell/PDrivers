@@ -1,7 +1,7 @@
 #ifndef CORE_COLTRANS_H
 #define CORE_COLTRANS_H
 
-#include "Intercept.h"
+#include "InterceptManager.h"
 
 #include "RLib/ColourTrans.h"
 #include "RLib/OS/Vector.h"

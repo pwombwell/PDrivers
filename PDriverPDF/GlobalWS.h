@@ -6,7 +6,7 @@
 #include "PDriverPDF.h"
 #include "Core/Workspace.h"
 
-#include "Core/ColTrans.h"
+#include "Core/InterceptColTrans.h"
 #include "RLib/OS/Sprite.h"
 #include "RLibX/OS.h"
 

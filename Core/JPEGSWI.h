@@ -1,7 +1,7 @@
 #ifndef CORE_JPEGSWI_H
 #define CORE_JPEGSWI_H
 
-#include "Intercept.h"
+#include "InterceptManager.h"
 
 class CoreWS;
 class CoreJobWS;

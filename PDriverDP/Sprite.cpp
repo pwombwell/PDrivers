@@ -10,7 +10,7 @@
 
 #include "Core/Colour.h"
 #include "Core/Constants.h"
-#include "Core/Intercept.h"
+#include "Core/InterceptManager.h"
 #include "Core/OS.h"
 #include "Core/Workspace.h"
 

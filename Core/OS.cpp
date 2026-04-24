@@ -284,14 +284,6 @@ MyError XOS_ServiceCall(uint32_t code)
     return _swix(OS_ServiceCall, _IN(1), code);
 }
 
-MyError XOS_ServicePrint(bool interceptFont)
-{
-    // Undocumented, but Intercept.s sends r2 dependent on intercept_font, and
-    // the font manager is more explicit: R2 = 0 or -1 (off or on)
-    return _swix(OS_ServiceCall, _INR(1,2), Service_Print,
-                 interceptFont ? -1 : 0);
-}
-
 MyError XOS_WriteI(uint32_t value) {
     return _swix((int)(OS_WriteI + (value & 0xFFu)), 0);
 }

@@ -54,7 +54,6 @@ MyError XOS_Byte(uint32_t *r0, uint32_t *r1, uint32_t *r2);
 
 
 MyError XOS_ServiceCall(uint32_t code);
-MyError XOS_ServicePrint(bool interceptFont);
 
 MyError XOS_WriteI(uint32_t value);
 MyError XOS_ReadDynamicArea(int32_t area, void **address_out);

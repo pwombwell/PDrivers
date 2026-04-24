@@ -7,6 +7,8 @@
 
 #include "cmhg.h"
 
+#include "RLib/Constants/Service.h"
+
 #include <string.h>
 
 extern "C" void pdriver_entry(void);
@@ -56,7 +58,6 @@ CoreWS::initialise()
     // Intercept SpriteV so that we can maintain information about where output
     // is redirected. Note that this is completely independent of the interception
     // done during a print job.
-
     if ((err = m_spriteMonitor.start()) != nullptr) {
         (void)_swix(XPDriver_RemoveDriver, _IN(0), PrinterNumber);
         configure_finalise(*this);
@@ -91,12 +92,12 @@ void CoreWS::handleServiceCall(uint32_t service, OS::Regs regs)
 
     case Service_ModeChange:
         m_spriteMonitor.setToScreen();
-//        (void)adjustintercept(ws);
+        (void)m_interceptMgr.adjust();
         break;
 
     case Service_WimpReportError:
-//        ws.m_interceptMgr.setWimpReportError(bool(r->r[0]));
-//
+        m_interceptMgr.setWimpReportError(bool(regs[0]));
+
 //        if (ws.currentJob() != nullptr) {
 //            if (r->r[0] != 0)
 //                err = managejob_suspend(ws.currentJob(), ws);

@@ -10,6 +10,7 @@
 #include "Core/OS.h"
 #include "Core/Workspace.h"
 
+#include "RLib/Constants/Service.h"
 #include "RLib/OS/Error.h"
 
 #include <string.h>

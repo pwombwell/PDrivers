@@ -8,28 +8,7 @@
 
 MyError VDU5::init(CoreJobWS& job)
 {
-#if 1
-debugLog("VDU5::init A");
-
-debugLog("VDU5::init B job:%p", &job);
-
-debugLog("VDU5::init C");
-WrchState& wr = job.wrch();
-debugLog("VDU5::init D");
-
-uint32_t pos = wr.textBufferPos();
-debugLog("VDU5::init E pos:%u", pos);
-
-wr.setTextBufferPos(0);
-debugLog("VDU5::init F");
-#else
-    debugLog("VDU5::init pos:%u", ws.currentJob()->wrch().textBufferPos());
-ws.currentJob()->wrch().setTextBufferPos(0);
-    debugLog("init 2");
-#endif
-
     MyError err = vdu5_flush(job);
-    debugLog("init 3");
     if (err)
         return err;
 
@@ -38,8 +17,6 @@ ws.currentJob()->wrch().setTextBufferPos(0);
     m_charSize.height = 32;
     m_charSpacing.dx = 16;
     m_charSpacing.dy = 32;
-
-        debugLog("init 5");
 
     job.m_cursorControl = 0x40;
     //adjustAdvances(cursorControl);
@@ -65,7 +42,7 @@ void VDU5::adjustAdvances(uint8_t cursorControl)
     Offset<OS::Unit> lineAdvance = charAdvance;
 
     // Make appropriate movement horizontal and vertical.
-    if ((cursorControl & 0x08u) == 0u) {
+    if ((cursorControl & 8) == 0) {
         charAdvance.dy = 0;
         lineAdvance.dx = 0;
     } else {
@@ -77,7 +54,7 @@ void VDU5::adjustAdvances(uint8_t cursorControl)
     Offset<OS::Unit> autoAdvance(charAdvance);
 
     // Then disable automatic advance if required.
-    if ((cursorControl & 0x20u) != 0u)
+    if ((cursorControl & 0x20) != 0u)
         autoAdvance = Offset<OS::Unit>(0, 0);
 
     m_charAdvance = charAdvance;

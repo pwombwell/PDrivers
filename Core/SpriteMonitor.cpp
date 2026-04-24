@@ -70,7 +70,7 @@ VectorReturn SpriteMonitor::monitor(OS::Regs regs,
     // Store original values in global 'spriteparams'.
     m_context = original;
 
-    return ws.m_interceptMgr.adjust(nullptr);
+    return ws.m_interceptMgr.adjust();
 }
 
 MyError SpriteMonitor::start()
