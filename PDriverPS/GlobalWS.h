@@ -33,8 +33,8 @@ private:
 public:
     char expansionbuffer[256];
 
-    /* Temporary workspace (overlaid for sprites, JPEGs, fonts, VDU 5). */
-    union {
+    /* Temporary workspace for sprites, JPEGs, fonts, VDU 5. */
+    struct GlobalTempWS {
         struct {
             // The use of this temporary workspace during sprite plotting.
             const Sprite::Header* spriteaddress;

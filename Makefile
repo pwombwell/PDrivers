@@ -87,34 +87,74 @@ $$($(1)_MODULE): $$($(1)_CMHG_OBJ) $$($(1)_OBJS)
 endef
 
 dp_EXCLUDE_SRCS += Common/Ascii85.cpp
-capture_EXCLUDE_SRCS += Common/Ascii85.cpp Common/PlotDraw.cpp
+capture_EXCLUDE_SRCS += Common/Ascii85.cpp
 
 $(eval $(call DEFINE_MODULE,pdf,CPPFLAGS_PDF,CFLAGS_PDF))
 $(eval $(call DEFINE_MODULE,ps,CPPFLAGS_PS,CFLAGS_PS))
 $(eval $(call DEFINE_MODULE,dp,CPPFLAGS_DP,CFLAGS_DP))
 $(eval $(call DEFINE_MODULE,capture,CPPFLAGS_CAPTURE,CFLAGS_CAPTURE))
 
-REPLAY_BIN ?= $(HOST_BUILD_DIR)/device-replay-capture
-REPLAY_SRCS ?= \
-	HostCompat/DeviceReplay.cpp \
+REPLAY_COMMON_SRCS ?= \
+	HostCompat/Replay.cpp \
 	HostCompat/ReplayShims.cpp \
-	PDriverCapture/Capture.cpp \
+	Common/PlotDraw.cpp \
+	Common/Sprite.cpp \
+	Core/Colour.cpp \
+	Core/ColourUtils.cpp \
 	Core/Job.cpp \
 	Core/Module.cpp \
-	Core/Workspace.cpp
+	Core/Workspace.cpp \
+	RLibX/Draw.cpp \
+	RLibX/Font/Identifier.cpp \
+	RLibX/JPEG.cpp \
+	RLibX/Sprite.cpp \
+	ROSLib/OSSpriteOp.cpp
 
-REPLAY_OBJS := $(addprefix $(REPLAY_OBJ_DIR)/,$(REPLAY_SRCS:.cpp=.o))
-REPLAY_DEPS := $(REPLAY_OBJS:.o=.d)
-REPLAY_CPPFLAGS ?= -I. -IHostCompat/include -IPDriverCapture -DPrinterNumber=0 -DVersionNumber=400
+REPLAY_CPPFLAGS_COMMON ?= -I. -IHostCompat/include -DPrinterNumber=0 -DVersionNumber=400
 REPLAY_CXXFLAGS ?= -std=c++17 -Wall -Wextra -Wpedantic -fdiagnostics-color=always
 REPLAY_LDFLAGS ?=
 REPLAY_LDLIBS ?=
+
+capture_REPLAY_SRCS := $(REPLAY_COMMON_SRCS) PDriverCapture/Capture.cpp
+pdf_REPLAY_SRCS := $(REPLAY_COMMON_SRCS) $(filter-out PDriverPDF/PDriverPDF.cpp,$(sort $(wildcard PDriverPDF/*.cpp))) Common/Ascii85.cpp Common/ColTrans.cpp Common/OutputBuffer.cpp Common/PrinterFontName.cpp Common/Font.cpp
+ps_REPLAY_SRCS := $(REPLAY_COMMON_SRCS) $(filter-out PDriverPS/PDriverPS.cpp,$(sort $(wildcard PDriverPS/*.cpp))) Common/Ascii85.cpp Common/ColTrans.cpp Common/OutputBuffer.cpp Common/PrinterFontName.cpp Common/Font.cpp
+dp_REPLAY_SRCS := $(REPLAY_COMMON_SRCS) $(filter-out PDriverDP/PDriverDP.cpp,$(sort $(wildcard PDriverDP/*.cpp))) Common/ColTrans.cpp Common/OutputBuffer.cpp Common/PrinterFontName.cpp Common/Font.cpp
+
+capture_REPLAY_CPPFLAGS_EXTRA := -DREPLAY_BACKEND_CAPTURE=1
+
+define DEFINE_REPLAY
+$(1)_REPLAY_BIN ?= $(HOST_BUILD_DIR)/device-replay-$(1)
+$(1)_REPLAY_OBJ_DIR := $(REPLAY_OBJ_DIR)/$(1)
+$(1)_REPLAY_OBJS := $$(addprefix $$($(1)_REPLAY_OBJ_DIR)/,$$($(1)_REPLAY_SRCS:.cpp=.o))
+$(1)_REPLAY_DEPS := $$($(1)_REPLAY_OBJS:.o=.d)
+$(1)_REPLAY_CPPFLAGS ?= $(REPLAY_CPPFLAGS_COMMON) -I$$($(1)_CMHG_DIR) -I$$($(1)_DIR) $$($(1)_REPLAY_CPPFLAGS_EXTRA)
+
+$$($(1)_REPLAY_OBJ_DIR)/%.o: %.cpp $$($(1)_CMHG_HDR)
+	@mkdir -p "$$(@D)"
+	$(GXX) $(REPLAY_CXXFLAGS) $$($(1)_REPLAY_CPPFLAGS) -MMD -MP -c "$$<" -o "$$@"
+
+$$($(1)_REPLAY_BIN): $$($(1)_REPLAY_OBJS)
+	@mkdir -p "$$(@D)"
+	$(GXX) $(REPLAY_CXXFLAGS) $(REPLAY_LDFLAGS) $$^ $(REPLAY_LDLIBS) -o "$$@"
+
+replay-$(1): check-gxx $$($(1)_REPLAY_BIN)
+	@echo "Built host replay binary: $$($(1)_REPLAY_BIN)"
+endef
+
+$(eval $(call DEFINE_REPLAY,capture))
+$(eval $(call DEFINE_REPLAY,pdf))
+$(eval $(call DEFINE_REPLAY,ps))
+$(eval $(call DEFINE_REPLAY,dp))
+
+REPLAY_BIN ?= $(capture_REPLAY_BIN)
+REPLAY_OBJS := $(capture_REPLAY_OBJS)
+REPLAY_DEPS := $(capture_REPLAY_DEPS)
 
 MODULE_DEPS := $(foreach module,$(MODULES),$($(module)_DEPS) $($(module)_CMHG_GEN_DEP) $($(module)_CMHG_OBJ_DEP))
 
 .DEFAULT_GOAL := pdf
 
-.PHONY: help all all-objs modules replay replay-capture clean         check-cc check-as check-cmunge check-drlink check-module-tools check-gxx         $(MODULES) $(addsuffix -objs,$(MODULES)) pd pd-objs
+.PHONY: help all all-objs modules replay replay-capture replay-pdf replay-ps replay-dp clean         check-cc check-as check-cmunge check-drlink check-module-tools check-gxx         $(MODULES) $(addsuffix -objs,$(MODULES)) pd pd-objs
 
 help:
 	@echo "Targets:"
@@ -127,8 +167,11 @@ help:
 	@echo "  pd            Alias for dp"
 	@echo "  capture-objs  Compile Core/Common/RLib + PDriverCapture objects"
 	@echo "  capture       Run cmunge, assemble, and link the PDriverCapture module"
-	@echo "  replay        Build the host replay binary with g++"
-	@echo "  replay-capture Alias for replay"
+	@echo "  replay        Build the host replay binary with g++ (capture backend)"
+	@echo "  replay-capture Build the host replay binary for PDriverCapture"
+	@echo "  replay-pdf    Build the host replay binary for PDriverPDF"
+	@echo "  replay-ps     Build the host replay binary for PDriverPS"
+	@echo "  replay-dp     Build the host replay binary for PDriverDP"
 	@echo "  all-objs      Compile all four RISC OS variants"
 	@echo "  modules       Link all four RISC OS modules"
 	@echo "  all           Build all modules, then replay"
@@ -152,7 +195,7 @@ modules: $(MODULES)
 # Temporarily removed 'replay' from all since it was only able to replay a
 # capture from PDriverCapture to PDriverCapture. Changing the APIs meant
 # regular updating, when this isn't very useful in its current state.
-all: modules
+all: modules replay
 
 pd-objs: dp-objs
 
@@ -160,8 +203,6 @@ pd: dp
 
 replay: check-gxx $(REPLAY_BIN)
 	@echo "Built host replay binary: $(REPLAY_BIN)"
-
-replay-capture: replay
 
 check-cc:
 	@command -v "$(CPP)" >/dev/null 2>&1 || { 		echo "error: compiler '$(CPP)' not found in PATH"; 		exit 1; 	}
@@ -180,15 +221,7 @@ check-module-tools: check-cc check-as check-cmunge check-drlink
 check-gxx:
 	@command -v "$(GXX)" >/dev/null 2>&1 || { 		echo "error: compiler '$(GXX)' not found in PATH"; 		exit 1; 	}
 
-$(REPLAY_OBJ_DIR)/%.o: %.cpp
-	@mkdir -p "$(@D)"
-	$(GXX) $(REPLAY_CXXFLAGS) $(REPLAY_CPPFLAGS) -MMD -MP -c "$<" -o "$@"
-
-$(REPLAY_BIN): $(REPLAY_OBJS)
-	@mkdir -p "$(@D)"
-	$(GXX) $(REPLAY_CXXFLAGS) $(REPLAY_LDFLAGS) $^ $(REPLAY_LDLIBS) -o "$@"
-
 clean:
 	rm -rf "$(BUILD_DIR)"
 
--include $(MODULE_DEPS) $(REPLAY_DEPS)
+-include $(MODULE_DEPS) $(capture_REPLAY_DEPS) $(pdf_REPLAY_DEPS) $(ps_REPLAY_DEPS) $(dp_REPLAY_DEPS)

@@ -287,8 +287,9 @@ public:
     void clearDashStyle() { u.d.m_dashStyle = nullptr; }
 
 private:
-    // FIXME: Should Sprite be in this union?
-    union {
+    // This was a union in the original module to save memory. Host replay is
+    // more useful when these C++ members can be default-constructed normally.
+    struct {
         struct {
             Draw::PathComponent m_path[DP::JobPathWords];
             Draw::SizedDashPattern<DashEntries> m_dashPattern;

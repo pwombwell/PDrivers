@@ -62,7 +62,7 @@ VectorReturn InterceptOSByte::handle135(OS::Regs regs)
         return VectorReturn::pass();
 
     // Selector id is always be stored in absolute form.
-    Sprite::Id& id = spriteMonitor.currentSpriteId();
+    Sprite::Id id = spriteMonitor.currentSpriteId();
 
     regs[1] = 0; // character not recognised
     regs[2] = (uint32_t)id.header();

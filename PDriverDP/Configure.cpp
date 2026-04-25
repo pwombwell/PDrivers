@@ -76,7 +76,7 @@ void configure_finalise(CoreWS& ws)
     XOS_ServiceCall(Service_PDumperDying);
 
     if (dp_ws->printer_stringblocksize != 0) {
-        void *block = (void *)(uintptr_t)dp_ws->printer_stringblockptr;
+        void *block = dp_ws->printer_stringblockptr;
         (void)rma_free(block);
         dp_ws->printer_stringblocksize = 0;
         dp_ws->printer_stringblockptr = nullptr;
@@ -178,18 +178,18 @@ MyError configure_setdriver(const CoreSetDriverArgs& args, CoreWS& ws)
     if (total_len != 0) {
         if (total_len > dp_ws->printer_stringblocksize) {
             if (dp_ws->printer_stringblocksize != 0) {
-            (void)rma_free((const void *)(uintptr_t)dp_ws->printer_stringblockptr);
+            (void)rma_free(dp_ws->printer_stringblockptr);
             }
             void *block;
             MyError err = rma_claim(total_len, block);
             if (err) {
                 return err;
             }
-        dp_ws->printer_stringblockptr = (uint32_t)(uintptr_t)block;
+        dp_ws->printer_stringblockptr = block;
             dp_ws->printer_stringblocksize = total_len;
         }
 
-        uint8_t *dest = (uint8_t *)(uintptr_t)dp_ws->printer_stringblockptr;
+        uint8_t *dest = (uint8_t *)dp_ws->printer_stringblockptr;
         for (size_t i = 0; i < sizeof(setdriver_table); ++i) {
             uint8_t offset = setdriver_table[i];
             if (offset == 255) {

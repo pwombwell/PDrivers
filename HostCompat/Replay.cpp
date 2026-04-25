@@ -3,6 +3,8 @@
 #include "Core/Device.h"
 #include "Core/Job.h"
 #include "Core/Workspace.h"
+#include "Common/PlotDraw.h"
+#include "GlobalWS.h"
 
 #include "RLib/Constants/Sprite.h"
 #include "RLibX/ColourTrans.h"
@@ -16,12 +18,18 @@
 #include <string>
 #include <vector>
 
+struct ReplayDrawBlock;
+
 struct ReplayState
 {
     CoreWS& m_ws;
     bool m_configured;
+    bool m_jobFinalised;
     uint32_t m_dispatched;
     uint32_t m_skipped;
+    ReplayDrawBlock* m_drawBlock;
+    std::string m_drawOp;
+    std::vector<std::string> m_drawBeginTokens;
 };
 
 // TODO(capture-replay): this dispatcher currently replays scalar arguments
@@ -102,6 +110,7 @@ static MyError allocateReplayJob(ReplayState& replay)
         return MyError::OOM();
 
     replay.m_ws.jobMgr().currentRef() = job;
+    replay.m_jobFinalised = false;
     return nullptr;
 }
 
@@ -115,6 +124,238 @@ static Draw::Unit drawUnitArg(const std::vector<std::string>& tokens,
                               int32_t fallback)
 {
     return Draw::Unit::fromRaw(argSigned(tokens, index, fallback));
+}
+
+struct ReplayDash
+{
+    std::vector<uint32_t> m_storage;
+
+    const Draw::DashPattern* pattern() const {
+        if (m_storage.empty())
+            return nullptr;
+
+        return (const Draw::DashPattern*)(const void*)&m_storage[0];
+    }
+
+    bool set(Draw::Unit startOffset, uint32_t elementCount) {
+        m_storage.assign(elementCount + 2, 0);
+        m_storage[0] = (uint32_t)startOffset.raw();
+        m_storage[1] = elementCount;
+        return true;
+    }
+
+    bool setElement(uint32_t index, Draw::Unit value) {
+        if (m_storage.empty() || index + 2 >= m_storage.size())
+            return false;
+
+        m_storage[index + 2] = (uint32_t)value.raw();
+        return true;
+    }
+};
+
+struct ReplayDrawBlock
+{
+    std::vector<Draw::PathComponent> m_path;
+    Draw::Matrix                     m_matrix;
+    Draw::CapJoin                    m_capJoin;
+    ReplayDash                       m_dash;
+    bool                             m_hasMatrix;
+    bool                             m_hasCapJoin;
+    uint32_t                         m_dashIndex;
+
+    ReplayDrawBlock()
+        : m_matrix(Draw::Matrix::identity())
+        , m_hasMatrix(false)
+        , m_hasCapJoin(false)
+        , m_dashIndex(0)
+    {
+        m_capJoin.m_capJoinWord = 0;
+        m_capJoin.m_miterLimit = Draw::Unit::zero();
+    }
+
+    Draw::Path path() {
+        if (m_path.empty())
+            m_path.push_back(Draw::DrawOp_End);
+
+        return Draw::Path(&m_path[0]);
+    }
+
+    const Draw::Matrix* matrix() const {
+        return m_hasMatrix ? &m_matrix : nullptr;
+    }
+
+    const Draw::CapJoin* capJoin() const {
+        return &m_capJoin;
+    }
+
+    const Draw::DashPattern* dash() const {
+        return m_dash.pattern();
+    }
+};
+
+static bool pushDrawPoint(std::vector<Draw::PathComponent>& path,
+                          Draw::DrawOp op,
+                          const std::vector<std::string>& tokens)
+{
+    if (tokens.size() < 3)
+        return false;
+
+    path.push_back(op);
+    path.push_back(Draw::Unit::fromRaw(argSigned(tokens, 1, 0)));
+    path.push_back(Draw::Unit::fromRaw(argSigned(tokens, 2, 0)));
+    return true;
+}
+
+static bool isDrawBeginOp(const std::string& op)
+{
+    return op == "draw_boundaryonly_begin" ||
+           op == "draw_interiornobdry_begin" ||
+           op == "draw_interior_begin" ||
+           op == "draw_interiorwithbdry_begin" ||
+           op == "draw_strokenobdry_begin" ||
+           op == "draw_stroke_begin" ||
+           op == "draw_strokewithbdry_begin" ||
+           op == "draw_thinstroke_begin";
+}
+
+static MyError dispatchDrawBlock(ReplayDrawBlock& block,
+                                 const std::string& op,
+                                 const std::vector<std::string>& beginTokens,
+                                 CoreJobWS& job)
+{
+    if (op == "draw_boundaryonly_begin")
+        return draw_boundaryonly(block.path(),
+                                 block.matrix(),
+                                 drawUnitArg(beginTokens, 1, 0),
+                                 job);
+
+    if (op == "draw_interiornobdry_begin" ||
+        op == "draw_interior_begin" ||
+        op == "draw_interiorwithbdry_begin") {
+        uint32_t flags = argUnsigned(beginTokens, 1, 0);
+        Draw::Unit flatness = drawUnitArg(beginTokens, 2, 0);
+        if (op == "draw_interiornobdry_begin")
+            return draw_interiornobdry(block.path(), flags, block.matrix(), flatness, job);
+        if (op == "draw_interior_begin")
+            return draw_interior(block.path(), flags, block.matrix(), flatness, job);
+        return draw_interiorwithbdry(block.path(), flags, block.matrix(), flatness, job);
+    }
+
+    if (op == "draw_strokenobdry_begin" ||
+        op == "draw_stroke_begin" ||
+        op == "draw_strokewithbdry_begin") {
+        Draw::Unit flatness = drawUnitArg(beginTokens, 1, 0);
+        Draw::Unit thickness = drawUnitArg(beginTokens, 2, 0);
+        if (op == "draw_strokenobdry_begin")
+            return draw_strokenobdry(block.path(), block.matrix(), flatness, thickness,
+                                     block.capJoin(), block.dash(), job);
+        if (op == "draw_stroke_begin")
+            return draw_stroke(block.path(), block.matrix(), flatness, thickness,
+                               block.capJoin(), block.dash(), job);
+        return draw_strokewithbdry(block.path(), block.matrix(), flatness, thickness,
+                                   block.capJoin(), block.dash(), job);
+    }
+
+    return draw_thinstroke(block.path(),
+                           block.matrix(),
+                           drawUnitArg(beginTokens, 1, 0),
+                           block.dash(),
+                           job);
+}
+
+static bool collectDrawBlockLine(const std::vector<std::string>& tokens,
+                                 uint32_t lineNumber,
+                                 ReplayState& replay,
+                                 MyError& err)
+{
+    ReplayDrawBlock& block = *replay.m_drawBlock;
+    const std::string& op = tokens[0];
+
+    if (op == "draw_matrix") {
+        if (tokens.size() > 1 && tokens[1] == "null") {
+            block.m_hasMatrix = false;
+            return true;
+        }
+
+        int32_t raw[6];
+        for (size_t i = 0; i < 6; i++)
+            raw[i] = argSigned(tokens, i + 1, i == 0 || i == 3 ? 65536 : 0);
+        block.m_matrix = Draw::Matrix::fromRaw6(raw);
+        block.m_hasMatrix = true;
+        return true;
+    }
+
+    if (op == "draw_capjoin") {
+        if (tokens.size() > 1 && tokens[1] == "null") {
+            block.m_hasCapJoin = false;
+            return true;
+        }
+
+        block.m_capJoin.m_capJoinWord = argUnsigned(tokens, 1, 0);
+        block.m_capJoin.m_miterLimit = drawUnitArg(tokens, 2, 0);
+        block.m_hasCapJoin = true;
+        return true;
+    }
+
+    if (op == "draw_dash") {
+        if (tokens.size() > 1 && tokens[1] == "null") {
+            block.m_dash.m_storage.clear();
+            return true;
+        }
+
+        block.m_dash.set(drawUnitArg(tokens, 1, 0), argUnsigned(tokens, 2, 0));
+        block.m_dashIndex = 0;
+        return true;
+    }
+
+    if (op == "draw_dash_element") {
+        if (!block.m_dash.setElement(block.m_dashIndex, drawUnitArg(tokens, 1, 0)))
+            fprintf(stderr, "Ignoring stray dash element at line %u\n", lineNumber);
+        else
+            block.m_dashIndex++;
+        return true;
+    }
+
+    if (op == "draw_path_begin")
+        return true;
+    if (op == "draw_path_end") {
+        block.m_path.push_back(Draw::DrawOp_End);
+        return true;
+    }
+    if (op == "draw_path_move")
+        return pushDrawPoint(block.m_path, Draw::DrawOp_Move, tokens);
+    if (op == "draw_path_move_internal")
+        return pushDrawPoint(block.m_path, Draw::DrawOp_MoveInternal, tokens);
+    if (op == "draw_path_gap")
+        return pushDrawPoint(block.m_path, Draw::DrawOp_Gap, tokens);
+    if (op == "draw_path_line")
+        return pushDrawPoint(block.m_path, Draw::DrawOp_Line, tokens);
+    if (op == "draw_path_close_gap") {
+        block.m_path.push_back(Draw::DrawOp_CloseWithGap);
+        return true;
+    }
+    if (op == "draw_path_close_line") {
+        block.m_path.push_back(Draw::DrawOp_CloseWithLine);
+        return true;
+    }
+    if (op == "draw_path_bezier") {
+        block.m_path.push_back(Draw::DrawOp_Bezier);
+        for (size_t i = 1; i <= 6; i++)
+            block.m_path.push_back(Draw::Unit::fromRaw(argSigned(tokens, i, 0)));
+        return true;
+    }
+
+    if (op == "draw_end") {
+        err = dispatchDrawBlock(block, replay.m_drawOp, replay.m_drawBeginTokens, currentJob(replay));
+        delete replay.m_drawBlock;
+        replay.m_drawBlock = nullptr;
+        replay.m_drawOp.clear();
+        replay.m_drawBeginTokens.clear();
+        return true;
+    }
+
+    fprintf(stderr, "Skipping unknown draw block op at line %u: %s\n", lineNumber, op.c_str());
+    return true;
 }
 
 static MyError ensureConfigured(ReplayState& replay)
@@ -156,6 +397,14 @@ static std::vector<std::string> splitTokens(const std::string& line)
     return tokens;
 }
 
+static std::string stripCaptureQuotes(const std::string& token)
+{
+    if (token.size() >= 2 && token[0] == '\'' && token[token.size() - 1] == '\'')
+        return token.substr(1, token.size() - 2);
+
+    return token;
+}
+
 static bool dispatch(const std::vector<std::string>& tokens,
                      uint32_t lineNumber,
                      ReplayState& replay)
@@ -166,7 +415,23 @@ static bool dispatch(const std::vector<std::string>& tokens,
     const std::string& op = tokens[0];
     MyError err = nullptr;
 
-    if (op == "configure_init") {
+    if (replay.m_drawBlock != nullptr) {
+        if (!collectDrawBlockLine(tokens, lineNumber, replay, err)) {
+            replay.m_skipped++;
+            return true;
+        }
+    } else if (isDrawBeginOp(op)) {
+        err = ensureJob(replay);
+        if (err == nullptr) {
+            replay.m_drawBlock = new ReplayDrawBlock;
+            if (replay.m_drawBlock == nullptr)
+                err = MyError::OOM();
+            else {
+                replay.m_drawOp = op;
+                replay.m_drawBeginTokens = tokens;
+            }
+        }
+    } else if (op == "configure_init") {
         err = configure_init(replay.m_ws);
         if (err == nullptr)
             replay.m_configured = true;
@@ -213,11 +478,19 @@ static bool dispatch(const std::vector<std::string>& tokens,
         if (err == nullptr && replay.m_ws.currentJob() == nullptr)
             err = allocateReplayJob(replay);
     } else if (op == "managejob_init") {
-        err = ensureJob(replay);
+        err = ensureConfigured(replay);
+        if (err == nullptr && replay.m_ws.currentJob() == nullptr)
+            err = allocateReplayJob(replay);
+        if (err == nullptr) {
+            err = managejob_init(nullptr, *replay.m_ws.currentJob());
+            replay.m_jobFinalised = false;
+        }
     } else if (op == "managejob_finalise") {
         err = ensureJob(replay);
-        if (err == nullptr)
+        if (err == nullptr) {
             err = managejob_finalise(*replay.m_ws.currentJob());
+            replay.m_jobFinalised = true;
+        }
     } else if (op == "managejob_suspend") {
         err = ensureJob(replay);
         if (err == nullptr)
@@ -230,6 +503,12 @@ static bool dispatch(const std::vector<std::string>& tokens,
         err = ensureJob(replay);
         if (err == nullptr)
             err = managejob_abort(*replay.m_ws.currentJob());
+    } else if (op == "managejob_destroy") {
+        if (replay.m_ws.currentJob() != nullptr) {
+            managejob_destroy(replay.m_ws.currentJob());
+            replay.m_ws.jobMgr().currentRef() = nullptr;
+            replay.m_jobFinalised = true;
+        }
     } else if (op == "pagebox_setup") {
         err = ensureJob(replay);
         if (err == nullptr) {
@@ -332,6 +611,40 @@ static bool dispatch(const std::vector<std::string>& tokens,
         err = ensureJob(replay);
         if (err == nullptr)
             err = plot_fillclipbox(currentJob(replay));
+    } else if (op == "plot_draw_start") {
+        err = ensureJob(replay);
+        if (err == nullptr)
+            err = plot_draw_start((PlotDrawMode)argUnsigned(tokens, 1, 0), currentJob(replay));
+    } else if (op == "plot_draw_move") {
+        err = ensureJob(replay);
+        if (err == nullptr)
+            err = plot_draw_move(Draw::Point(drawUnitArg(tokens, 1, 0),
+                                             drawUnitArg(tokens, 2, 0)),
+                                 currentJob(replay));
+    } else if (op == "plot_draw_line") {
+        err = ensureJob(replay);
+        if (err == nullptr)
+            err = plot_draw_line(Draw::Point(drawUnitArg(tokens, 1, 0),
+                                             drawUnitArg(tokens, 2, 0)),
+                                 currentJob(replay));
+    } else if (op == "plot_draw_bezier") {
+        err = ensureJob(replay);
+        if (err == nullptr)
+            err = plot_draw_bezier(Draw::Point(drawUnitArg(tokens, 1, 0),
+                                               drawUnitArg(tokens, 2, 0)),
+                                   Draw::Point(drawUnitArg(tokens, 3, 0),
+                                               drawUnitArg(tokens, 4, 0)),
+                                   Draw::Point(drawUnitArg(tokens, 5, 0),
+                                               drawUnitArg(tokens, 6, 0)),
+                                   currentJob(replay));
+    } else if (op == "plot_draw_close") {
+        err = ensureJob(replay);
+        if (err == nullptr)
+            err = plot_draw_close(currentJob(replay));
+    } else if (op == "plot_draw_finish") {
+        err = ensureJob(replay);
+        if (err == nullptr)
+            err = plot_draw_finish((PlotDrawMode)argUnsigned(tokens, 1, 0), currentJob(replay));
     } else if (op == "draw_boundaryonly") {
         err = ensureJob(replay);
         if (err == nullptr)
@@ -422,8 +735,11 @@ static bool dispatch(const std::vector<std::string>& tokens,
             vdu5_changed(currentJob(replay), argUnsigned(tokens, 1, 0));
     } else if (op == "font_declare") {
         err = ensureJob(replay);
-        if (err == nullptr)
-            err = font_declare("ReplayFont", argUnsigned(tokens, 1, 0), currentJob(replay));
+        if (err == nullptr) {
+            std::string name = tokens.size() >= 2 ? stripCaptureQuotes(tokens[1]) : std::string();
+            const char* namePtr = name == "<null>" ? nullptr : name.c_str();
+            err = font_declare(namePtr, argUnsigned(tokens, tokens.size() - 1, 0), currentJob(replay));
+        }
     } else if (op == "font_losefont") {
         err = ensureJob(replay);
         if (err == nullptr)
@@ -570,13 +886,17 @@ int main(int argc, char** argv)
         return 1;
     }
 
-    PDriverWS& wsStorage = PDriverWS::instance();
+    static PDriverWS wsStorage(nullptr);
 
     ReplayState replay = {
         wsStorage,
         false,
+        true,
         0,
-        0
+        0,
+        nullptr,
+        std::string(),
+        std::vector<std::string>()
     };
 
     std::string line;
@@ -597,13 +917,19 @@ int main(int argc, char** argv)
     }
 
     if (replay.m_ws.currentJob() != nullptr) {
-        (void)managejob_finalise(*replay.m_ws.currentJob());
+        if (!replay.m_jobFinalised)
+            (void)managejob_finalise(*replay.m_ws.currentJob());
         managejob_destroy(replay.m_ws.currentJob());
         replay.m_ws.jobMgr().currentRef() = nullptr;
     }
 
     if (replay.m_configured)
         configure_finalise(replay.m_ws);
+
+    if (replay.m_drawBlock != nullptr) {
+        delete replay.m_drawBlock;
+        replay.m_drawBlock = nullptr;
+    }
 
     fprintf(stderr,
             "Replay complete: dispatched=%u skipped=%u\n",

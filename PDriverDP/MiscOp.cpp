@@ -110,10 +110,7 @@ static MyError miscop_removepdumper(CoreWS& ws,
     if (!iter)
         return ws.messages.lookupError(ErrorBlock_PDumperUndeclared);
 
-    MyError err = dp_ws->pdumper_list.remove(iter);
-    if (err) {
-        return err;
-    }
+    dp_ws->pdumper_list.remove(iter);
 
     if (dp_ws->printer_pdumper_number == pdumper_number) {
         dp_ws->printer_pdumper_number = (uint32_t)-1;

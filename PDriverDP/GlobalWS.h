@@ -51,7 +51,7 @@ public:
     uint32_t dummy_leftmargin;
 
     uint32_t printer_stringblocksize;
-    uint32_t printer_stringblockptr;
+    void* printer_stringblockptr;
 
     uint8_t pending_pdumper_command[256];
     uint32_t pending_info_flag;

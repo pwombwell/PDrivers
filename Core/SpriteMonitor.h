@@ -25,7 +25,7 @@ public:
     bool isRedirectionToJob(CoreJobWS& job) const;
 
     // Sprite::Id is always stored in absolute form.
-    Sprite::Id& currentSpriteId() const { return m_context.spriteId(); }
+    Sprite::Id currentSpriteId() const { return m_context.spriteId(); }
 
     // To reset the state, after an appropriate service call.
     void setToScreen() { m_context.setToScreen(); }

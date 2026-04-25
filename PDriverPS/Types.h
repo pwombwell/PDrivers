@@ -38,12 +38,14 @@ private:
 namespace riscos {
 namespace Base {
 
-inline PS::Unit numericMax(PS::Unit*)
+template<>
+inline PS::Unit numericMax<PS::Unit>(PS::Unit*)
 {
     return PS::Unit(0x7fffffff);
 }
 
-inline PS::Unit numericLowest(PS::Unit*)
+template<>
+inline PS::Unit numericLowest<PS::Unit>(PS::Unit*)
 {
     return PS::Unit((int32_t)0x80000000u);
 }

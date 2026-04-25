@@ -2,15 +2,26 @@
 
 #include "Core/PDriver.h"
 
+#include "Core/Constants.h"
+#include "Core/InterceptColTrans.h"
+#include "Core/InterceptManager.h"
+#include "Core/Job.h"
 #include "Core/JobManager.h"
+#include "Core/MsgCode.h"
 #include "Core/OS.h"
 #include "Core/PDriverInfo.h"
+#include "Core/SpriteMonitor.h"
 #include "Core/Workspace.h"
+#include "GlobalWS.h"
 
 #include "RLib/Constants/Sprite.h"
+#include "RLib/OS/Convert.h"
+#include "RLibX/Font/ReadDefn.h"
+#include "RLibX/OSArgs.h"
 #include "RLibX/OSGBPB.h"
 
 #include <errno.h>
+#include <fcntl.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -18,6 +29,47 @@
 #include <unistd.h>
 
 static _kernel_oserror g_replayError;
+
+extern const uint32_t Module_Version = 465u;
+extern const uint32_t PDriverMiscOp_DriverSpecific = 0x80000000u;
+extern const uint32_t PDumperMiscOp_DumperSpecific =
+    PDriverMiscOp_DriverSpecific + 0x100u;
+
+extern const uint32_t PDumperReason_SetDriver = 0u;
+extern const uint32_t PDumperReason_OutputDump = 1u;
+extern const uint32_t PDumperReason_ColourSet = 2u;
+extern const uint32_t PDumperReason_StartPage = 3u;
+extern const uint32_t PDumperReason_EndPage = 4u;
+extern const uint32_t PDumperReason_StartJob = 5u;
+extern const uint32_t PDumperReason_AbortJob = 6u;
+extern const uint32_t PDumperReason_MiscOp = 7u;
+
+extern const uint32_t SpriteType_New16bpp = 5u;
+extern const uint32_t SpriteType_New32bpp = 6u;
+extern const uint32_t UpCall_PDumperAction = 23u;
+
+MAKE_INTERNAT_ERROR_BLOCK(PrintInUse, "PDrUsed");
+MAKE_INTERNAT_ERROR_BLOCK(Escape, "Escape");
+MAKE_INTERNAT_ERROR_BLOCK(HeapFail_Alloc, "HeapFailAlloc");
+MAKE_INTERNAT_ERROR_BLOCK(PrintBadFeatures, "BadFeat");
+MAKE_INTERNAT_ERROR_BLOCK(PrintBadMiscOp, "BadMOp");
+MAKE_INTERNAT_ERROR_BLOCK(PrintColourNotConfig, "NotConf");
+MAKE_INTERNAT_ERROR_BLOCK(PrintNoScreenDump, "NoSDump");
+MAKE_INTERNAT_ERROR_BLOCK(PrintNoIncludedFiles, "NoIncl");
+MAKE_INTERNAT_ERROR_BLOCK(PrintBadSetPrinter, "NoPDSet");
+MAKE_INTERNAT_ERROR_BLOCK(PrintBadHalftone, "BadHton");
+MAKE_INTERNAT_ERROR_BLOCK(PrintBadTransform, "BadTran");
+MAKE_INTERNAT_ERROR_BLOCK(PrintNoColour, "NoCol");
+MAKE_INTERNAT_ERROR_BLOCK(PrintNoFreeMemory, "NoMem");
+MAKE_INTERNAT_ERROR_BLOCK(PrintOverflow, "BufOFlo");
+MAKE_INTERNAT_ERROR_BLOCK(PrintRectanglesMiss, "RecMiss");
+MAKE_INTERNAT_ERROR_BLOCK(PDumperUndeclared, "PDUndec");
+MAKE_INTERNAT_ERROR_BLOCK(PDumperTooOld, "TooOld");
+MAKE_INTERNAT_ERROR_BLOCK(PDumperDuplicateModule, "DupPDNo");
+MAKE_INTERNAT_ERROR_BLOCK(PDumperBadStrip, "BadStrp");
+MAKE_INTERNAT_ERROR_BLOCK(PDumperInUse, "PDuUsed");
+MAKE_INTERNAT_ERROR_BLOCK(BadPathElement, "PathEl");
+MAKE_INTERNAT_ERROR_BLOCK(BadPathSequence, "PathSeq");
 
 static bool replayDebugEnabled()
 {
@@ -33,6 +85,31 @@ static bool replayDebugEnabled()
 
 namespace riscos {
 
+namespace OS {
+
+Unit64 Unit64::sqrt() const
+{
+    uint64_t v = value;
+    uint64_t res = 0;
+    uint64_t bit = 1ull << 62;
+    while (bit > v)
+        bit >>= 2;
+
+    while (bit != 0) {
+        if (v >= res + bit) {
+            v -= res + bit;
+            res = (res >> 1) + bit;
+        } else {
+            res >>= 1;
+        }
+        bit >>= 2;
+    }
+
+    return (uint32_t)res;
+}
+
+} // namespace OS
+
 MyError MyError::OOM()
 {
     static const OS::ErrorBlock<sizeof("OutOfMem")> error = {0, "OutOfMem"};
@@ -41,16 +118,6 @@ MyError MyError::OOM()
 
 } // namespace riscos
 
-
-PDriverWS& CoreWS::toPDriverWS()
-{
-    return (PDriverWS&)*this;
-}
-
-const PDriverWS& CoreWS::toPDriverWS() const
-{
-    return (const PDriverWS&)*this;
-}
 
 void debugLogv(const char* fmt, va_list ap)
 {
@@ -138,6 +205,129 @@ JobManager::JobManager(CoreWS& ws)
 {
 }
 
+#if defined(REPLAY_BACKEND_CAPTURE)
+PDriverWS& PDriverWS::instance()
+{
+    return *(PDriverWS*)Module::instance();
+}
+#endif
+
+extern "C" void __cpp_initialise(void)
+{
+}
+
+extern "C" void __cpp_finalise(void)
+{
+}
+
+extern "C" void pdriver_entry(void)
+{
+}
+
+extern "C" _kernel_oserror* _swix(int swiNo, unsigned int flags, ...)
+{
+    UNUSED(swiNo);
+    UNUSED(flags);
+    return nullptr;
+}
+
+MyError PDriver::reset()
+{
+    return nullptr;
+}
+
+SpriteMonitor::~SpriteMonitor()
+{
+}
+
+MyError SpriteMonitor::start()
+{
+    setToScreen();
+    return nullptr;
+}
+
+MyError SpriteMonitor::stop()
+{
+    return nullptr;
+}
+
+MyError InterceptManager::adjust()
+{
+    return nullptr;
+}
+
+MyError InterceptManager::change(Intercept wanted)
+{
+    UNUSED(wanted);
+    return nullptr;
+}
+
+MyError EscapeState::enable()
+{
+    return nullptr;
+}
+
+MyError EscapeState::disableAndCheck()
+{
+    return nullptr;
+}
+
+MyError CoreJobWS::makePersistentError(MyError srcError)
+{
+    m_persistentError = true;
+    return srcError;
+}
+
+MyError CoreJobWS::makePersistentError(OS::ErrorView token)
+{
+    return makePersistentError(CoreWS::instance().messages.lookupError(token));
+}
+
+MyError CoreJobWS::makePersistentNoSuffix(MyError err)
+{
+    m_persistentError = err != nullptr;
+    return err;
+}
+
+uint32_t InterceptColTrans::readPalette(uint32_t pixval, uint32_t type)
+{
+    UNUSED(type);
+    return pixval << 8;
+}
+
+MyError MsgCode::open()
+{
+    return nullptr;
+}
+
+void MsgCode::close()
+{
+}
+
+MyError MsgCode::lookupError(OS::ErrorView error,
+                             const char* param0,
+                             const char* param1,
+                             const char* param2,
+                             const char* param3)
+{
+    UNUSED(param0);
+    UNUSED(param1);
+    UNUSED(param2);
+    UNUSED(param3);
+
+    g_replayError.errnum = (int)error.errnum();
+    snprintf(g_replayError.errmess,
+             sizeof(g_replayError.errmess),
+             "%s",
+             error.message());
+    return &g_replayError;
+}
+
+void MsgCode::serviceMessages(OS::Regs& regs)
+{
+    UNUSED(regs);
+}
+
 void InterceptManager::init()
 {
     m_intercepting = Intercept_None;
@@ -145,26 +335,8 @@ void InterceptManager::init()
     m_passthrough = Passthrough_None;
     m_wimpReportFlag = false;
 
-    m_ws.spriteparams.setToScreen();
+    m_ws.spriteMonitor().setToScreen();
 }
-
-namespace riscos {
-namespace Sprite {
-
-Selector::Selector()
-    : m_areaValue(AreaValue_System)
-    , m_area(nullptr)
-    , m_id((Header*)nullptr)
-{
-}
-
-void VDUContext::setToScreen()
-{
-    setRaw(AreaValue_UserPtr + SpriteReason_SwitchOutputToSprite, 0, 0, 1);
-}
-
-} // namespace Sprite
-} // namespace riscos
 
 static MyError makePosixError(const char* where)
 {
@@ -195,13 +367,549 @@ MyError rma_free(const void* block)
     return nullptr;
 }
 
+MyError XOS_ReadEscapeState(int* escaped)
+{
+    if (escaped != nullptr)
+        *escaped = 0;
+    return nullptr;
+}
+
+MyError XOS_WriteI(uint32_t value)
+{
+    return XOS_WriteC(value);
+}
+
+MyError XOS_WriteC(uint32_t value)
+{
+    uint8_t c = (uint8_t)value;
+    if (write(STDOUT_FILENO, &c, 1) < 0)
+        return makePosixError("write");
+    return nullptr;
+}
+
+MyError XOS_WriteN(const void* buffer, uint32_t len)
+{
+    if (len == 0 || buffer == nullptr)
+        return nullptr;
+
+    if (write(STDOUT_FILENO, buffer, len) < 0)
+        return makePosixError("write");
+    return nullptr;
+}
+
+MyError XOS_SetColour(uint32_t flags, uint32_t colour)
+{
+    UNUSED(flags);
+    UNUSED(colour);
+    return nullptr;
+}
+
+MyError XOS_CLI(const char* command)
+{
+    UNUSED(command);
+    return nullptr;
+}
+
+MyError XOS_AddCallBack(void* callback, uint32_t service)
+{
+    UNUSED(callback);
+    UNUSED(service);
+    return nullptr;
+}
+
+MyError XOS_UpCall(uint32_t r0, uint32_t r1, void* r2)
+{
+    UNUSED(r0);
+    UNUSED(r1);
+    UNUSED(r2);
+    return nullptr;
+}
+
+MyError XOS_ServiceCall(uint32_t code)
+{
+    UNUSED(code);
+    return nullptr;
+}
+
+MyError XOS_Byte(uint32_t* r0, uint32_t* r1, uint32_t* r2)
+{
+    UNUSED(r0);
+    UNUSED(r1);
+    UNUSED(r2);
+    return nullptr;
+}
+
+MyError XOS_ModuleRMADesc(uint32_t& largestFree, uint32_t& totalFree)
+{
+    largestFree = 16u * 1024u * 1024u;
+    totalFree = largestFree;
+    return nullptr;
+}
+
+MyError XOS_ReadMemMapInfo(uint32_t& pageSize)
+{
+    pageSize = 4096;
+    return nullptr;
+}
+
+MyError XOS_ReadUnsigned(uint32_t base, const char* text, uint32_t& value)
+{
+    char* end = nullptr;
+    errno = 0;
+    unsigned long parsed = strtoul(text != nullptr ? text : "", &end, base);
+    if (errno != 0 || end == text)
+        value = 0;
+    else
+        value = (uint32_t)parsed;
+    return nullptr;
+}
+
+MyError XOS_ReadDynamicArea(int32_t area, void** addressOut)
+{
+    UNUSED(area);
+    if (addressOut != nullptr)
+        *addressOut = nullptr;
+    return nullptr;
+}
+
+MyError XOS_ChangeDynamicArea(int32_t area, int32_t change)
+{
+    UNUSED(area);
+    UNUSED(change);
+    return nullptr;
+}
+
+MyError XWimp_ClaimFreeMemory(uint32_t reason, uint32_t& bytesInOut, uint32_t& slotOut)
+{
+    UNUSED(reason);
+    slotOut = 1;
+    if (bytesInOut == 0)
+        bytesInOut = 16u * 1024u * 1024u;
+    return nullptr;
+}
+
+MyError XColourTrans_InvalidateCache()
+{
+    return nullptr;
+}
+
+MyError XColourTrans_ReturnGCOLForMode(uint32_t* r0, uint32_t* r1, uint32_t* r2)
+{
+    if (r0 != nullptr)
+        *r0 = 0;
+    if (r1 != nullptr)
+        *r1 = 0;
+    if (r2 != nullptr)
+        *r2 = 0;
+    return nullptr;
+}
+
+MyError XOS_Args(uint32_t reason, int32_t handle, uint32_t value)
+{
+    UNUSED(value);
+    if (reason == OSArgs::Reason_SetExt)
+        return nullptr;
+
+    if (reason == OSArgs::Reason_SetPtr) {
+        if (lseek(handle, (off_t)value, SEEK_SET) < 0)
+            return makePosixError("lseek");
+        return nullptr;
+    }
+
+    return nullptr;
+}
+
+MyError XOS_Word(uint32_t reason, void* block)
+{
+    UNUSED(reason);
+    UNUSED(block);
+    return nullptr;
+}
+
+MyError XFont_ReadScaleFactor(int32_t& x, int32_t& y)
+{
+    x = 400;
+    y = 400;
+    return nullptr;
+}
+
+MyError XFont_ReadDefn(FontHandle handle,
+                       char* buffer,
+                       uint32_t flags,
+                       int32_t* xOut,
+                       int32_t* yOut)
+{
+    UNUSED(handle);
+    UNUSED(flags);
+
+    static const char font[] = "Homerton.Medium";
+    if (buffer != nullptr)
+        strcpy(buffer, font);
+    if (xOut != nullptr)
+        *xOut = 12 * 1000;
+    if (yOut != nullptr)
+        *yOut = 12 * 1000;
+    return nullptr;
+}
+
+MyError XFont_ListFonts(char* buffer, int32_t* context, int32_t path)
+{
+    UNUSED(path);
+
+    if (context == nullptr)
+        return nullptr;
+
+    if (*context < 0) {
+        *context = 0;
+        if (buffer != nullptr)
+            strcpy(buffer, "Homerton.Medium");
+    } else {
+        *context = -1;
+        if (buffer != nullptr)
+            *buffer = '\0';
+    }
+
+    return nullptr;
+}
+
+MyError XFont_ScanString(FontHandle handle,
+                         const uint8_t* str,
+                         uint32_t flags,
+                         int32_t* xInOut,
+                         int32_t* yInOut,
+                         const void* coordBlock,
+                         uint32_t length,
+                         uint32_t* splitOut)
+{
+    UNUSED(handle);
+    UNUSED(str);
+    UNUSED(flags);
+    UNUSED(coordBlock);
+
+    if (xInOut != nullptr)
+        *xInOut += (int32_t)length * 10000;
+    if (yInOut != nullptr)
+        *yInOut = 0;
+    if (splitOut != nullptr)
+        *splitOut = length;
+    return nullptr;
+}
+
+MyError XMakePSFont_MakeFont(FileHandle outputHandle,
+                             const char* fontName,
+                             char* returnNameBuffer,
+                             uint32_t* bufferSizeInOut,
+                             uint32_t flags)
+{
+    UNUSED(outputHandle);
+    UNUSED(flags);
+
+    const char* name = fontName != nullptr ? fontName : "Helvetica";
+    size_t needed = strlen(name) + 1;
+    if (bufferSizeInOut != nullptr) {
+        if (returnNameBuffer != nullptr && *bufferSizeInOut > 0) {
+            size_t copy = needed < *bufferSizeInOut ? needed : *bufferSizeInOut;
+            memcpy(returnNameBuffer, name, copy);
+            returnNameBuffer[*bufferSizeInOut - 1] = '\0';
+        }
+        *bufferSizeInOut = (uint32_t)needed;
+    }
+    return nullptr;
+}
+
+MyError XPDriver_MiscOp(uint32_t reason,
+                        void* buffer,
+                        uint32_t* sizeInOut,
+                        uint32_t* handleInOut,
+                        uint32_t* flagsInOut)
+{
+    UNUSED(reason);
+    UNUSED(buffer);
+    UNUSED(sizeInOut);
+    UNUSED(handleInOut);
+    UNUSED(flagsInOut);
+    return nullptr;
+}
+
+MyError XOS_SpriteInitArea(Sprite::Area* area)
+{
+    if (area != nullptr)
+        area->view().initialiseCheekily(area->size);
+    return nullptr;
+}
+
+MyError XJPEG_PlotScaled(const void* jpeg,
+                         int32_t x,
+                         int32_t y,
+                         const int32_t* scale,
+                         uint32_t length,
+                         uint32_t flags)
+{
+    UNUSED(jpeg);
+    UNUSED(x);
+    UNUSED(y);
+    UNUSED(scale);
+    UNUSED(length);
+    UNUSED(flags);
+    return nullptr;
+}
+
+MyError XJPEG_PDriverIntercept(uint32_t on)
+{
+    UNUSED(on);
+    return nullptr;
+}
+
+MyError XDraw_Fill(Draw::Path path,
+                   uint32_t flags,
+                   const Draw::Matrix* matrix,
+                   Draw::Unit flatness)
+{
+    UNUSED(path);
+    UNUSED(flags);
+    UNUSED(matrix);
+    UNUSED(flatness);
+    return nullptr;
+}
+
+MyError XDraw_Stroke(Draw::Path path,
+                     uint32_t flags,
+                     const Draw::Matrix* matrix,
+                     Draw::Unit flatness,
+                     Draw::Unit thickness,
+                     const Draw::CapJoin* capJoin,
+                     const Draw::DashPattern* dashPattern)
+{
+    UNUSED(path);
+    UNUSED(flags);
+    UNUSED(matrix);
+    UNUSED(flatness);
+    UNUSED(thickness);
+    UNUSED(capJoin);
+    UNUSED(dashPattern);
+    return nullptr;
+}
+
+MyError OSArgs::xargs(Reason reason,
+                      FileHandle file,
+                      uint32_t value,
+                      uint32_t& valueOut)
+{
+    if (reason == Reason_ReadPtr) {
+        off_t pos = lseek(file, 0, SEEK_CUR);
+        if (pos < 0)
+            return makePosixError("lseek");
+        valueOut = (uint32_t)pos;
+        return nullptr;
+    }
+
+    if (reason == Reason_SetPtr) {
+        if (lseek(file, (off_t)value, SEEK_SET) < 0)
+            return makePosixError("lseek");
+        valueOut = value;
+        return nullptr;
+    }
+
+    valueOut = 0;
+    return nullptr;
+}
+
+MyError OSArgs::xargs(Reason reason, FileHandle file, uint32_t value)
+{
+    uint32_t ignored;
+    return xargs(reason, file, value, ignored);
+}
+
+MyError OSArgs::xsetExtW(FileHandle file, int ext)
+{
+    return xargs(Reason_SetExt, file, (uint32_t)ext);
+}
+
+namespace riscos {
+namespace OS {
+
+MyError openFile(const char* filename, FileHandle& file)
+{
+    int fd = open(filename, O_RDONLY);
+    if (fd < 0)
+        return makePosixError("open");
+
+    file = fd;
+    return nullptr;
+}
+
+MyError closeFile(FileHandle file)
+{
+    if (file >= 0 && close(file) < 0)
+        return makePosixError("close");
+
+    return nullptr;
+}
+
+MyError bget(FileHandle file, char& c, bool& eof)
+{
+    ssize_t got = read(file, &c, 1);
+    if (got < 0)
+        return makePosixError("read");
+
+    eof = got == 0;
+    return nullptr;
+}
+
+bool readEscapeState()
+{
+    return false;
+}
+
+} // namespace OS
+
+namespace Font {
+
+ReadDefn::ReadDefn()
+    : m_buffer(nullptr)
+    , m_pointsX(Draw::Unit::fromInt(12))
+    , m_pointsY(Draw::Unit::fromInt(12))
+    , m_dpiX(400)
+    , m_dpiY(400)
+    , m_age(0)
+    , m_usageCount(0)
+{
+}
+
+ReadDefn::~ReadDefn()
+{
+    delete[] m_buffer;
+}
+
+MyError ReadDefn::init(FontHandle handle)
+{
+    UNUSED(handle);
+
+    delete[] m_buffer;
+    static const char font[] = "Homerton.Medium";
+    m_buffer = new char[sizeof(font)];
+    if (m_buffer == nullptr)
+        return MyError::OOM();
+
+    memcpy(m_buffer, font, sizeof(font));
+    return nullptr;
+}
+
+} // namespace Font
+
+namespace OS {
+
+uint32_t readVarValSize(char const* var, VarType varType)
+{
+    UNUSED(var);
+    UNUSED(varType);
+    return 0;
+}
+
+MyError xreadVarVal(char const* var,
+                    char* value,
+                    int size,
+                    int context,
+                    VarType varType,
+                    int& used,
+                    int& contextOut,
+                    VarType& varTypeOut)
+{
+    UNUSED(var);
+    UNUSED(value);
+    UNUSED(size);
+    UNUSED(varType);
+    used = 0;
+    contextOut = context;
+    varTypeOut = VarType_String;
+    return nullptr;
+}
+
+MyError setVarVal(char const* var, void const* value, int size, VarType varType)
+{
+    UNUSED(var);
+    UNUSED(value);
+    UNUSED(size);
+    UNUSED(varType);
+    return nullptr;
+}
+
+MyError gsTrans(const char* string, char* buffer, size_t size, uint32_t& written)
+{
+    if (string == nullptr || buffer == nullptr || size == 0) {
+        written = 0;
+        return nullptr;
+    }
+
+    size_t len = strlen(string);
+    if (len >= size)
+        len = size - 1;
+
+    memcpy(buffer, string, len);
+    buffer[len] = '\0';
+    written = (uint32_t)len;
+    return nullptr;
+}
+
+MyError binaryToDecimal(int32_t value, char* buffer, size_t size, uint32_t& written)
+{
+    int count = snprintf(buffer, size, "%d", value);
+    if (count < 0)
+        return makePosixError("snprintf");
+    written = (uint32_t)count;
+    return nullptr;
+}
+
+MyError convertCardinal4(uint32_t value, char* buffer, uint32_t size)
+{
+    if (snprintf(buffer, size, "%u", value) < 0)
+        return makePosixError("snprintf");
+    return nullptr;
+}
+
+MyError xreadModeVariable(Mode mode, ModeVar var, uint32_t& value)
+{
+    UNUSED(mode);
+    switch (var) {
+    case ModeVar_ModeFlags:
+        value = 0;
+        break;
+    case ModeVar_NColour:
+        value = 255;
+        break;
+    case ModeVar_Log2BPP:
+        value = 3;
+        break;
+    case ModeVar_Log2BPC:
+        value = 3;
+        break;
+    case ModeVar_XEigFactor:
+    case ModeVar_YEigFactor:
+        value = 1;
+        break;
+    }
+    return nullptr;
+}
+
+MyError xreadDynamicArea(DynamicAreaNo area, void*& address, int& size, int& sizeLimit)
+{
+    UNUSED(area);
+    address = nullptr;
+    size = 0;
+    sizeLimit = 0;
+    return nullptr;
+}
+
+} // namespace OS
+} // namespace riscos
+
 MyError OSGBPB::xwrite(FileHandle file,
                        const void* data,
                        uint32_t size,
                        uint32_t& unwritten)
 {
     // Capture backend currently writes line traces to the active output
-    // handle. Asset dumping will likely use additional files here too.
+    // handle.
     if (size == 0 || data == nullptr) {
         unwritten = 0;
         return nullptr;

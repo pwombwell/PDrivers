@@ -141,7 +141,7 @@ MyError putSpriteScaled(Sprite::AreaValue areaValue,
                         int x, int y,
                         OS::GCOLAction action,
                         Sprite::ScaleFactor const* factors,
-                        const ColourTrans::Block* colTrans);
+                        const ::ColourTrans::Block* colTrans);
 
 // Switches output to sprite
 //

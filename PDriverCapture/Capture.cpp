@@ -9,6 +9,7 @@
 #include "Core/Job.h"
 #include "Core/UserRectangle.h"
 #include "Core/Workspace.h"
+#include "Common/PlotDraw.h"
 
 #include "RLibX/OSGBPB.h"
 
@@ -64,6 +65,140 @@ static MyError captureLogf(const CoreJobWS& job, const char* format, ...)
 static MyError captureLog(const CoreJobWS& job, const char* name)
 {
     return captureLogf(job, "%s", name);
+}
+
+static MyError captureDrawMatrix(const Draw::Matrix* matrix, const CoreJobWS& job)
+{
+    if (matrix == nullptr)
+        return captureLog(job, "draw_matrix null");
+
+    return captureLogf(job, "draw_matrix %ld %ld %ld %ld %ld %ld",
+                       (long)matrix->a.raw(),
+                       (long)matrix->b.raw(),
+                       (long)matrix->c.raw(),
+                       (long)matrix->d.raw(),
+                       (long)matrix->e.raw(),
+                       (long)matrix->f.raw());
+}
+
+static MyError captureDrawDash(const Draw::DashPattern* dash, const CoreJobWS& job)
+{
+    if (dash == nullptr)
+        return captureLog(job, "draw_dash null");
+
+    MyError err = captureLogf(job, "draw_dash %ld %u",
+                              (long)dash->startOffset().raw(),
+                              (unsigned)dash->elementCount());
+    if (err != nullptr)
+        return err;
+
+    for (uint32_t i = 0; i < dash->elementCount(); i++) {
+        err = captureLogf(job, "draw_dash_element %ld",
+                          (long)dash->element(i).raw());
+        if (err != nullptr)
+            return err;
+    }
+
+    return nullptr;
+}
+
+static MyError captureDrawCapJoin(const Draw::CapJoin* capJoin, const CoreJobWS& job)
+{
+    if (capJoin == nullptr)
+        return captureLog(job, "draw_capjoin null");
+
+    return captureLogf(job, "draw_capjoin %u %ld",
+                       (unsigned)capJoin->m_capJoinWord,
+                       (long)capJoin->miterLimit().raw());
+}
+
+static MyError captureDrawPath(Draw::Path path, const CoreJobWS& job)
+{
+    MyError err = captureLog(job, "draw_path_begin");
+    if (err != nullptr)
+        return err;
+
+    for (;;) {
+        Draw::DrawOp op = path.readOp();
+
+        if (op > Draw::DrawOp_Line)
+            return captureLogf(job, "draw_path_badop %u", (unsigned)op);
+
+        switch (op) {
+        case Draw::DrawOp_End:
+            return captureLog(job, "draw_path_end");
+
+        case Draw::DrawOp_Continue:
+            path.continueAt();
+            break;
+
+        case Draw::DrawOp_Move:
+        case Draw::DrawOp_MoveInternal:
+        case Draw::DrawOp_Gap:
+        case Draw::DrawOp_Line: {
+            Draw::Point point = path.readPoint();
+            const char* name = "draw_path_line";
+            if (op == Draw::DrawOp_Move)
+                name = "draw_path_move";
+            else if (op == Draw::DrawOp_MoveInternal)
+                name = "draw_path_move_internal";
+            else if (op == Draw::DrawOp_Gap)
+                name = "draw_path_gap";
+
+            err = captureLogf(job, "%s %ld %ld",
+                              name,
+                              (long)point.x.raw(),
+                              (long)point.y.raw());
+            if (err != nullptr)
+                return err;
+            break;
+        }
+
+        case Draw::DrawOp_CloseWithGap:
+            err = captureLog(job, "draw_path_close_gap");
+            if (err != nullptr)
+                return err;
+            break;
+
+        case Draw::DrawOp_CloseWithLine:
+            err = captureLog(job, "draw_path_close_line");
+            if (err != nullptr)
+                return err;
+            break;
+
+        case Draw::DrawOp_Bezier: {
+            Draw::Point c1 = path.readPoint();
+            Draw::Point c2 = path.readPoint();
+            Draw::Point end = path.readPoint();
+            err = captureLogf(job, "draw_path_bezier %ld %ld %ld %ld %ld %ld",
+                              (long)c1.x.raw(),
+                              (long)c1.y.raw(),
+                              (long)c2.x.raw(),
+                              (long)c2.y.raw(),
+                              (long)end.x.raw(),
+                              (long)end.y.raw());
+            if (err != nullptr)
+                return err;
+            break;
+        }
+        }
+    }
+}
+
+static MyError captureDrawCommon(Draw::Path path,
+                                 const Draw::Matrix* matrix,
+                                 const Draw::DashPattern* dash,
+                                 const CoreJobWS& job)
+{
+    MyError err = captureDrawMatrix(matrix, job);
+    if (err != nullptr)
+        return err;
+    if ((err = captureDrawDash(dash, job)) != nullptr)
+        return err;
+    if ((err = captureDrawPath(path, job)) != nullptr)
+        return err;
+
+    return captureLog(job, "draw_end");
 }
 
 MyError configure_init(CoreWS& ws)
@@ -259,43 +394,48 @@ void colour_rgbtopixvalwide(uint32_t bbGGRR00,
         *bytes_out = 3;
 }
 
-#define CAPTURE_STUB_PLOT(NAME) \
-MyError NAME(const Point<OS::Unit>& p0, \
-             const Point<OS::Unit>& p1, \
-             const Point<OS::Unit>& p2, \
-             CoreJobWS& job) \
-{ \
-    return captureLogf(job, #NAME " %ld %ld %ld %ld %ld %ld", \
-                       (long)p0.x.raw(), (long)p0.y.raw(), \
-                       (long)p1.x.raw(), (long)p1.y.raw(), \
-                       (long)p2.x.raw(), (long)p2.y.raw()); \
+MyError plot_draw_start(PlotDrawMode mode, CoreJobWS& job)
+{
+    return captureLogf(job, "plot_draw_start %u", (unsigned)mode);
 }
 
-CAPTURE_STUB_PLOT(plot_linebothends)
-CAPTURE_STUB_PLOT(plot_linestartonly)
-CAPTURE_STUB_PLOT(plot_lineendonly)
-CAPTURE_STUB_PLOT(plot_linenoends)
-CAPTURE_STUB_PLOT(plot_line)
+MyError plot_draw_move(const Draw::Point& point, CoreJobWS& job)
+{
+    return captureLogf(job, "plot_draw_move %ld %ld",
+                       (long)point.x.raw(),
+                       (long)point.y.raw());
+}
 
-#if defined(RealDottedLines) && RealDottedLines
-CAPTURE_STUB_PLOT(plot_dottedbothends)
-CAPTURE_STUB_PLOT(plot_dottedstartonly)
-CAPTURE_STUB_PLOT(plot_dottedendonly)
-CAPTURE_STUB_PLOT(plot_dottednoends)
-CAPTURE_STUB_PLOT(plot_dotted)
-#endif
+MyError plot_draw_line(const Draw::Point& point, CoreJobWS& job)
+{
+    return captureLogf(job, "plot_draw_line %ld %ld",
+                       (long)point.x.raw(),
+                       (long)point.y.raw());
+}
 
-CAPTURE_STUB_PLOT(plot_point)
-CAPTURE_STUB_PLOT(plot_triangle)
-CAPTURE_STUB_PLOT(plot_rectangle)
-CAPTURE_STUB_PLOT(plot_parallelogram)
-CAPTURE_STUB_PLOT(plot_strokecircle)
-CAPTURE_STUB_PLOT(plot_fillcircle)
-CAPTURE_STUB_PLOT(plot_strokearc)
-CAPTURE_STUB_PLOT(plot_fillchord)
-CAPTURE_STUB_PLOT(plot_fillsector)
-CAPTURE_STUB_PLOT(plot_strokeellipse)
-CAPTURE_STUB_PLOT(plot_fillellipse)
+MyError plot_draw_bezier(const Draw::Point& control1,
+                         const Draw::Point& control2,
+                         const Draw::Point& endPoint,
+                         CoreJobWS& job)
+{
+    return captureLogf(job, "plot_draw_bezier %ld %ld %ld %ld %ld %ld",
+                       (long)control1.x.raw(),
+                       (long)control1.y.raw(),
+                       (long)control2.x.raw(),
+                       (long)control2.y.raw(),
+                       (long)endPoint.x.raw(),
+                       (long)endPoint.y.raw());
+}
+
+MyError plot_draw_close(CoreJobWS& job)
+{
+    return captureLog(job, "plot_draw_close");
+}
+
+MyError plot_draw_finish(PlotDrawMode mode, CoreJobWS& job)
+{
+    return captureLogf(job, "plot_draw_finish %u", (unsigned)mode);
+}
 
 MyError plot_fillclipbox(CoreJobWS& job)
 {
@@ -307,9 +447,11 @@ MyError draw_boundaryonly(Draw::Path path,
                           Draw::Unit flatness,
                           CoreJobWS& job)
 {
-    UNUSED(path);
-    UNUSED(matrix);
-    return captureLogf(job, "draw_boundaryonly %ld", (long)flatness.raw());
+    MyError err = captureLogf(job, "draw_boundaryonly_begin %ld", (long)flatness.raw());
+    if (err != nullptr)
+        return err;
+
+    return captureDrawCommon(path, matrix, nullptr, job);
 }
 
 MyError draw_interiornobdry(Draw::Path path,
@@ -318,11 +460,13 @@ MyError draw_interiornobdry(Draw::Path path,
                             Draw::Unit flatness,
                             CoreJobWS& job)
 {
-    UNUSED(path);
-    UNUSED(matrix);
-    return captureLogf(job, "draw_interiornobdry %u %ld",
-                       (unsigned)flags,
-                       (long)flatness.raw());
+    MyError err = captureLogf(job, "draw_interiornobdry_begin %u %ld",
+                              (unsigned)flags,
+                              (long)flatness.raw());
+    if (err != nullptr)
+        return err;
+
+    return captureDrawCommon(path, matrix, nullptr, job);
 }
 
 MyError draw_interior(Draw::Path path,
@@ -331,11 +475,13 @@ MyError draw_interior(Draw::Path path,
                       Draw::Unit flatness,
                       CoreJobWS& job)
 {
-    UNUSED(path);
-    UNUSED(matrix);
-    return captureLogf(job, "draw_interior %u %ld",
-                       (unsigned)flags,
-                       (long)flatness.raw());
+    MyError err = captureLogf(job, "draw_interior_begin %u %ld",
+                              (unsigned)flags,
+                              (long)flatness.raw());
+    if (err != nullptr)
+        return err;
+
+    return captureDrawCommon(path, matrix, nullptr, job);
 }
 
 MyError draw_interiorwithbdry(Draw::Path path,
@@ -344,11 +490,13 @@ MyError draw_interiorwithbdry(Draw::Path path,
                               Draw::Unit flatness,
                               CoreJobWS& job)
 {
-    UNUSED(path);
-    UNUSED(matrix);
-    return captureLogf(job, "draw_interiorwithbdry %u %ld",
-                       (unsigned)flags,
-                       (long)flatness.raw());
+    MyError err = captureLogf(job, "draw_interiorwithbdry_begin %u %ld",
+                              (unsigned)flags,
+                              (long)flatness.raw());
+    if (err != nullptr)
+        return err;
+
+    return captureDrawCommon(path, matrix, nullptr, job);
 }
 
 MyError draw_strokenobdry(Draw::Path path,
@@ -359,13 +507,15 @@ MyError draw_strokenobdry(Draw::Path path,
                           const Draw::DashPattern* dash,
                           CoreJobWS& job)
 {
-    UNUSED(path);
-    UNUSED(matrix);
-    UNUSED(capJoin);
-    UNUSED(dash);
-    return captureLogf(job, "draw_strokenobdry %ld %ld",
-                       (long)flatness.raw(),
-                       (long)thickness.raw());
+    MyError err = captureLogf(job, "draw_strokenobdry_begin %ld %ld",
+                              (long)flatness.raw(),
+                              (long)thickness.raw());
+    if (err != nullptr)
+        return err;
+    if ((err = captureDrawCapJoin(capJoin, job)) != nullptr)
+        return err;
+
+    return captureDrawCommon(path, matrix, dash, job);
 }
 
 MyError draw_stroke(Draw::Path path,
@@ -376,13 +526,15 @@ MyError draw_stroke(Draw::Path path,
                     const Draw::DashPattern* dash,
                     CoreJobWS& job)
 {
-    UNUSED(path);
-    UNUSED(matrix);
-    UNUSED(capJoin);
-    UNUSED(dash);
-    return captureLogf(job, "draw_stroke %ld %ld",
-                       (long)flatness.raw(),
-                       (long)thickness.raw());
+    MyError err = captureLogf(job, "draw_stroke_begin %ld %ld",
+                              (long)flatness.raw(),
+                              (long)thickness.raw());
+    if (err != nullptr)
+        return err;
+    if ((err = captureDrawCapJoin(capJoin, job)) != nullptr)
+        return err;
+
+    return captureDrawCommon(path, matrix, dash, job);
 }
 
 MyError draw_strokewithbdry(Draw::Path path,
@@ -393,13 +545,15 @@ MyError draw_strokewithbdry(Draw::Path path,
                             const Draw::DashPattern* dash,
                             CoreJobWS& job)
 {
-    UNUSED(path);
-    UNUSED(matrix);
-    UNUSED(capJoin);
-    UNUSED(dash);
-    return captureLogf(job, "draw_strokewithbdry %ld %ld",
-                       (long)flatness.raw(),
-                       (long)thickness.raw());
+    MyError err = captureLogf(job, "draw_strokewithbdry_begin %ld %ld",
+                              (long)flatness.raw(),
+                              (long)thickness.raw());
+    if (err != nullptr)
+        return err;
+    if ((err = captureDrawCapJoin(capJoin, job)) != nullptr)
+        return err;
+
+    return captureDrawCommon(path, matrix, dash, job);
 }
 
 MyError draw_thinstroke(Draw::Path path,
@@ -408,10 +562,11 @@ MyError draw_thinstroke(Draw::Path path,
                         const Draw::DashPattern* dash,
                         CoreJobWS& job)
 {
-    UNUSED(path);
-    UNUSED(matrix);
-    UNUSED(dash);
-    return captureLogf(job, "draw_thinstroke %ld", (long)flatness.raw());
+    MyError err = captureLogf(job, "draw_thinstroke_begin %ld", (long)flatness.raw());
+    if (err != nullptr)
+        return err;
+
+    return captureDrawCommon(path, matrix, dash, job);
 }
 
 MyError sprite_put(uint32_t reason,

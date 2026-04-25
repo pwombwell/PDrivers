@@ -12,7 +12,7 @@ MyError PDumper::lookupError(const OS::ErrorView& errBlock,
 {
     MyError translatedError = nullptr;
     MyError err = _swix(PDumper_LookupError, _INR(0,4) | _OUT(0),
-                        errBlock, param0, param1, param2, param3,
+                        errBlock.data(), param0, param1, param2, param3,
                         &translatedError);
     if (err != nullptr)
         return err;
