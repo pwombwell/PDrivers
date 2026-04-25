@@ -14,6 +14,7 @@
 #include "Core/Workspace.h"
 
 #include "RLib/OS/Error.h"
+#include "RLib/OS/File.h"
 #include "RLibX/Sprite.h"
 
 #if Medusa
@@ -92,9 +93,8 @@ static MyError managejob_abortalt(JobWS& job, uint32_t fatalityFlags)
 #if Libra1
     {
         uint32_t fatality = fatalityFlags & ~(1u << 24);
-        if (fatality == 2u) {
-            (void)XOS_Args(3, (int32_t)job.jobhandle, 0);
-        }
+        if (fatality == 2)
+            OS::setExtent(job.jobhandle, 0);
     }
 #endif
 

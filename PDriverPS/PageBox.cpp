@@ -189,7 +189,7 @@ static void pagebox_mergepointintopagebbox(OS::Unit x,
 static MyError pagebox_generateprologue_newstyle(JobWS& job)
 {
     MyError err;
-    Output output(job);
+    Output& output(job.output());
     PS::Document& document(job.document());
     PS::FontCatalogue& fonts(document.fonts());
 
@@ -252,7 +252,7 @@ MyError pagebox_setup(int32_t copies,
     MyError err;
     CoreWS& ws = CoreWS::instance();
     JobWS& job = *(JobWS*)&coreJob;
-    Output output(job);
+    Output& output(job.output());
     PS::Document& document(job.document());
     (void)copies;
     (void)page_sequence;
@@ -362,7 +362,7 @@ MyError pagebox_nextbox(uint32_t& copies,
     MyError err;
     CoreWS& ws = CoreWS::instance();
     JobWS& jobWS = *(JobWS *)&coreJob;
-    Output output(jobWS);
+    Output& output(jobWS.output());
     PS::Document& document(jobWS.document());
 #if PSDebugPageBox
     MyError err = output.write("% pagebox_nextbox\n");
@@ -452,7 +452,7 @@ MyError pagebox_setmaxbox(CoreJobWS& coreJob)
 {
     CoreWS& ws = CoreWS::instance();
     JobWS& jobWS = *(JobWS *)&coreJob;
-    Output output(jobWS);
+    Output& output(jobWS.output());
     PS::Document& document(jobWS.document());
 #if PSDebugPageBox
     MyError err = output.write("% pagebox_setmaxbox\n");
@@ -484,7 +484,7 @@ MyError pagebox_cleartobg(CoreJobWS& coreJob)
     MyError err;
     JobWS& job(toJobWS(coreJob));
 
-    Output output(job);
+    Output& output(job.output());
 
 #if PSDebugPageBox
     MyError err = output.write("% pagebox_cleartobg\n");
@@ -507,7 +507,7 @@ MyError pagebox_setnewbox(const Geometry::Rect<OS::Unit>& box, CoreJobWS& coreJo
 {
     CoreWS& ws = CoreWS::instance();
     JobWS& jobWS = *(JobWS *)&coreJob;
-    Output output(jobWS);
+    Output& output(jobWS.output());
     PS::Document& document(jobWS.document());
 #if PSDebugPageBox
     MyError err = output.write("% pagebox_setnewbox\n");
@@ -534,7 +534,7 @@ MyError pagebox_generateprologue(JobWS& job)
 {
     PS::Document& document(job.document());
     PS::FontCatalogue& fonts(document.fonts());
-    Output output(job);
+    Output& output(job.output());
 
     MyError err = output.write("%%BeginProlog\n");
     if (err)
@@ -674,7 +674,7 @@ MyError pagebox_insertfile(const char* filename, JobWS& job)
 {
     MyError err;
     PDriverWS& ws = (PDriverWS&)CoreWS::instance();
-    Output output(job);
+    Output& output(job.output());
 
     debugLog("[pagebox_insertfile] filename:%s", filename);
 

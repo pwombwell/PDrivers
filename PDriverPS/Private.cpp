@@ -377,19 +377,6 @@ MyError output_variable(const char* name, Output& output)
     return output_stringN(ws.expansionbuffer, used, 32, 126, output);
 }
 
-// buffered byte output
-MyError bput(char c, PDriverWS& ws)
-{
-    Output output(toJobWS(*ws.currentJob()));
-    return output.write(c);
-}
-
-MyError bput_flush(PDriverWS& ws)
-{
-    Output output(toJobWS(*ws.currentJob()));
-    return output.flush();
-}
-
 /* Subroutine to multiply two single precision signed numbers together and
  * get a double precision result.
  */

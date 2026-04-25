@@ -18,7 +18,7 @@ using namespace riscos::Geometry;
 class InterceptSprite : public InterceptorBase
 {
 public:
-    static VectorReturn intercept(OS::Regs& regs, CoreWS& ws);
+    static VectorReturn intercept(OS::Regs regs, CoreWS& ws);
 
 private:
     InterceptSprite(CoreWS& ws, CoreJobWS& job)

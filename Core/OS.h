@@ -22,14 +22,8 @@ MyError OS_CallPaletteV(uint32_t logical, uint32_t type,
                                  uint32_t &firstFlash, uint32_t &secondFlash,
                                  bool &complete);
 
-/* SWI wrapper declarations. Implementations can map to kernel_swi or a library. */
-//MyError XOS_SetVarVal(const char *name, const char *value,
-//                              int32_t len, uint32_t type);
-MyError XOS_Args(uint32_t reason, int32_t handle, uint32_t value);
 MyError XOS_Module(uint32_t reason, void *r2, uint32_t r3, void **r2_out);
 MyError XOS_ModuleRMADesc(uint32_t& largestFree, uint32_t& totalFree);
-MyError XOS_Find(uint32_t reason, const void *name_or_handle, int32_t *handle_out);
-MyError XOS_BGet(int32_t handle, uint8_t *byte_out, int *eof_out);
 MyError XOS_ReadEscapeState(int *escaped);
 MyError XOS_CallAVector(uint32_t vector,
                                 uint32_t *r0, uint32_t *r1, uint32_t *r2, uint32_t *r3,

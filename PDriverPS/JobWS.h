@@ -4,13 +4,15 @@
 #include <stdint.h>
 
 #include "PDriverPS.h"
+#include "Document.h"
+#include "Output.h"
+
 #include "Common/Ascii85.h"
 #include "Common/ColTrans.h"
 #include "Common/GraphicsContext.h"
 #include "Common/Font.h"
 #include "Common/FontColours.h"
 #include "Core/Job.h"
-#include "PDriverPS/Document.h"
 
 /* PDriverPS.JobWS -> C */
 
@@ -22,21 +24,27 @@ struct JobWS : public CoreJobWS
 public:
     JobWS(FileHandle file, bool illustration, CoreWS& ws)
         : CoreJobWS(file, illustration, ws)
+        , m_output(file)
         , m_document(false, false, false, false)
     {
     }
 
     bool hasPixelValuesTable() const { return info.isColour(); }
-
     uint32_t* getPixelValuesTable() const;
 
-public:
     PS::Document& document() { return m_document; }
     const PS::Document& document() const { return m_document; }
 
     FontColourContext& fontColours() { return m_fontColours; }
     const FontColourContext& fontColours() const { return m_fontColours; }
 
+    Output& output() { return m_output; }
+
+
+
+
+
+public:
 #if PSCoordSpeedUps
     uint32_t realcolour;
 #endif
@@ -64,6 +72,7 @@ public:
 #endif
 
 private:
+    Output              m_output;
     PS::Document        m_document;
     FontColourContext   m_fontColours;
 };
@@ -77,6 +86,10 @@ struct ColourJobWS : public JobWS
 
     uint32_t m_pixelValues[256];
 };
+
+
+
+
 
 inline JobWS& toJobWS(CoreJobWS& coreJobWS)
 {

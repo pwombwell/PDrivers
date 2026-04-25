@@ -134,13 +134,13 @@ MyError ObjectTable::ensureOffsetCapacity(ObjectId objectId)
         (void)rma_free(m_offsets);
     }
 
-    m_offsets = (uint32_t*)newBlock;
+    m_offsets = (size_t*)newBlock;
     m_offsetsCap = newCap;
     m_offsetsCount = needed;
     return nullptr;
 }
 
-void ObjectTable::setObjectOffset(ObjectId objectId, uint32_t offset)
+void ObjectTable::setObjectOffset(ObjectId objectId, size_t offset)
 {
     m_offsets[objectId.value()] = offset;
 }
@@ -163,14 +163,14 @@ void Page::beginNewPage(ObjectTable& objectTable)
     m_lengthObject = LengthObjectId(objectTable.newObject());
 }
 
-void Page::beginStream(uint32_t fileOffset)
+void Page::beginStream(size_t fileOffset)
 {
     m_streamStartOffset = fileOffset;
     m_streamLength = 0;
     m_inPage = true;
 }
 
-void Page::closeStream(uint32_t fileOffset)
+void Page::closeStream(size_t fileOffset)
 {
     m_streamLength = fileOffset - m_streamStartOffset;
 }

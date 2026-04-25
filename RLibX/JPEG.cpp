@@ -19,39 +19,39 @@ namespace JPEG {
 
 MyError Info::parse(const void* jpeg, uint32_t len)
 {
-    MyError err = _swix(JPEG_Info,
-                        _INR(0, 2) | _OUT(0), _OUTR(2,6),
-                        1u<<0, jpeg, len,
-                        &m_flags, &m_width, &m_height,
-                        &m_dpiX, m_dpiY, &m_workspace);
+    return _swix(JPEG_Info,
+                 _INR(0, 2) | _OUT(0), _OUTR(2,6),
+                 1u<<0, jpeg, len,
+                 &m_flags, &m_width, &m_height,
+                 &m_dpiX, m_dpiY, &m_workspace);
 }
 
-MyError JPEG::xinfoDimensions(const void* image,
-                             int size,
-                             InfoFlags& infoFlags,
-                             int& width,
-                             int& height,
-                             int& xdpi,
-                             int& ydpi,
-                             int& workspaceSize)
+MyError infoDimensions(const void* image,
+                      int size,
+                      InfoFlags& infoFlags,
+                      int& width,
+                      int& height,
+                      int& xdpi,
+                      int& ydpi,
+                      int& workspaceSize)
 {
     return _swix(JPEG_Info, _INR(0,2) | _OUT(0) | _OUTR(2,6),
                  1, image, size,
                  &infoFlags, &width, &height, &xdpi, &ydpi, &workspaceSize);
 }
 
-MyError JPEG::xplotScaled(const void* image,
-                         int x,
-                         int y,
-                         const int32_t* scale,
-                         uint32_t length,
-                         ScaleFlags flags)
+MyError plotScaled(const void* image,
+                  int x,
+                  int y,
+                  const int32_t* scale,
+                  uint32_t length,
+                  ScaleFlags flags)
 {
     return _swix(JPEG_PlotScaled, _INR(0,5),
                  image, x, y, scale, length, flags);
 }
 
-MyError JPEG::xpDriverIntercept(PrintFlags flags, PrintFlags* flagsOut)
+MyError pdriverIntercept(PrintFlags flags, PrintFlags* flagsOut)
 {
     PrintFlags oldFlags;
     MyError err = _swix(JPEG_PDriverIntercept, _IN(0) | _OUT(0),

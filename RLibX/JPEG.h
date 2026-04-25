@@ -49,22 +49,22 @@ private:
     uint32_t    m_workspace;
 };
 
-static MyError xinfoDimensions(const void* image,
-                                int size,
-                                InfoFlags& infoFlags,
-                                int& width,
-                                int& height,
-                                int& xdpi,
-                                int& ydpi,
-                                int& workspaceSize);
+MyError infoDimensions(const void* image,
+                       int size,
+                       InfoFlags& infoFlags,
+                       int& width,
+                       int& height,
+                       int& xdpi,
+                       int& ydpi,
+                       int& workspaceSize);
 
-static MyError xplotScaled(const void* image,
-                            int x,
-                            int y,
-                            const int32_t* scale,
-                            uint32_t length,
-                            ScaleFlags flags);
+MyError plotScaled(const void* image,
+                   int x,
+                   int y,
+                   const int32_t* scale,
+                   uint32_t length,
+                   ScaleFlags flags);
 
-static MyError xpDriverIntercept(PrintFlags flags, PrintFlags* flagsOut);
+MyError pdriverIntercept(PrintFlags flags, PrintFlags* flagsOut);
 
 } } // namespace riscos::JPEG

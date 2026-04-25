@@ -233,7 +233,7 @@ VectorReturn InterceptSprite::handleMaskTransformed(uint32_t reason,
 }
 
 // `interceptsprite`
-VectorReturn InterceptSprite::intercept(OS::Regs& regs, CoreWS& ws)
+VectorReturn InterceptSprite::intercept(OS::Regs regs, CoreWS& ws)
 {
     if (ws.m_interceptMgr.hasPassthrough(Passthrough_Sprite))
         return VectorReturn::pass();

@@ -16,10 +16,10 @@ public:
     const char* text() const { return m_str; }
     bool isNull() const { return m_str == nullptr; }
 
-    uint32_t length() const { return m_len; }
+    size_t length() const { return m_len; }
 
     // Size includes terminator.
-    uint32_t size() const { return m_str == nullptr ? 0 : length() + 1; }
+    size_t size() const { return m_str == nullptr ? 0 : length() + 1; }
 
     void copyAsNul(char* dst) const
     {

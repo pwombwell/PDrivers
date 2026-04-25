@@ -90,9 +90,9 @@ static MyError transsprite_plot(uint32_t reason,
                                          CoreWS& ws)
 {
     CoreJobWS *core_job_ws = ws.currentJob();
-    JobWS *ps_job_ws = (JobWS *)ws.currentJob();
+    JobWS& job(*(JobWS*)ws.currentJob());
     PDriverWS& psWS = *(PDriverWS *)&ws;
-    Output output(*ps_job_ws);
+    Output& output(job.output());
     MyError err;
     int gsave_active = 0;
     Sprite::Palette palette;
@@ -149,13 +149,13 @@ static MyError transsprite_plot(uint32_t reason,
         if (spriteHeight < 0) srcRect.y0 = srcRect.y1 + 1;
 
         // srcRect.x0/srcRect.y0 is now the bottom-left point in the source sprite.
-        ps_job_ws->sourceclip_x = srcRect.x0;
-        ps_job_ws->sourceclip_y = srcRect.y0;
+        job.sourceclip_x = srcRect.x0;
+        job.sourceclip_y = srcRect.y0;
     } else {
         // Transform case (flip vertically)
         spriteHeight = -spriteHeight;
-        ps_job_ws->sourceclip_x = 0;
-        ps_job_ws->sourceclip_y = 0;
+        job.sourceclip_x = 0;
+        job.sourceclip_y = 0;
     }
 
     // Flipped only applies to the parallelogram case, not transform case.
@@ -167,19 +167,19 @@ static MyError transsprite_plot(uint32_t reason,
     Geometry::Size<uint32_t> clip(spriteWidth, spriteHeight); // potentially clipped size
 
 #if PSCoordSpeedUps
-    err = ensure_OScoords(output, *ps_job_ws);
+    err = ensure_OScoords(output, job);
     if (err) {
         goto transsprite_cleanup;
     }
 #endif
-    err = output_gsave(output, *ps_job_ws);
+    err = output_gsave(output, job);
     if (err) {
         goto transsprite_cleanup;
     }
     gsave_active = true;
 
     if (spriteWidth == 0 || spriteHeight == 0) {
-        err = output_grestore(output, *ps_job_ws);
+        err = output_grestore(output, job);
         gsave_active = false;
         goto transsprite_cleanup;
     }
@@ -193,7 +193,7 @@ static MyError transsprite_plot(uint32_t reason,
             useMask = false;
 
         if ((gcolAction & Sprite::PlotAction_GCOLMask) != OS::GCOLAction_Src) {
-            err = output_grestore(output, *ps_job_ws);
+            err = output_grestore(output, job);
             gsave_active = false;
             goto transsprite_cleanup;
         }
@@ -301,10 +301,10 @@ static MyError transsprite_plot(uint32_t reason,
         if ((err = transsprite_output_integer_cm(eigScaleX, 0, 0, eigScaleY, 0, 0, output)) != nullptr)
             goto transsprite_cleanup;
 
-        if (ps_job_ws->sourceclip_x != 0 || ps_job_ws->sourceclip_y != 0) {
+        if (job.sourceclip_x != 0 || job.sourceclip_y != 0) {
             if ((err = transsprite_output_integer_cm(1, 0, 0, 1,
-                                                     ps_job_ws->sourceclip_x,
-                                                     ps_job_ws->sourceclip_y, output)) != nullptr)
+                                                     job.sourceclip_x,
+                                                     job.sourceclip_y, output)) != nullptr)
                 goto transsprite_cleanup;
         }
 
@@ -323,12 +323,12 @@ static MyError transsprite_plot(uint32_t reason,
         goto transsprite_cleanup;
     }
 
-    err = output_grestore(output, *ps_job_ws);
+    err = output_grestore(output, job);
     gsave_active = false;
 
 transsprite_cleanup:
     if (gsave_active) {
-        MyError grestore_err = output_grestore(output, *ps_job_ws);
+        MyError grestore_err = output_grestore(output, job);
         if (!err) {
             err = grestore_err;
         }

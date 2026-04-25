@@ -58,19 +58,15 @@ MyError XOS_SetVarVal(const char *name, const char *value,
                               int32_t len, uint32_t type) {
     return _swix(OS_SetVarVal,
                  _INR(0,4),
-                 uint32_t(name),
-                 uint32_t(value),
+                 name,
+                 value,
                  (uint32_t)len,
                  0u,
                  type);
 }
 
-MyError XOS_Args(uint32_t reason, int32_t handle, uint32_t value) {
-    return _swix(OS_Args, _INR(0,2), reason, (uint32_t)handle, value);
-}
-
 MyError XOS_Module(uint32_t reason, void *r2, uint32_t r3, void **r2_out) {
-    uint32_t r2v = uint32_t(r2);
+    uintptr_t r2v = uintptr_t(r2);
     MyError err = _swix(OS_Module,
                                  _INR(0,3) | _OUT(2),
                                  reason,
@@ -92,19 +88,6 @@ MyError XOS_ModuleRMADesc(uint32_t& largestFree, uint32_t& totalFree)
                  ModHandReason_RMADesc, &largestFree, &totalFree);
 }
 
-
-MyError XOS_Find(uint32_t reason, const void *name_or_handle, int32_t *handle_out) {
-    uint32_t r0 = reason;
-    MyError err = _swix(OS_Find,
-                                 _INR(0,1) | _OUT(0),
-                                 r0,
-                                 uint32_t(name_or_handle),
-                                 &r0);
-    if (!err && handle_out != nullptr) {
-        *handle_out = (int32_t)r0;
-    }
-    return err;
-}
 
 MyError XOS_BGet(int32_t handle, uint8_t *byte_out, int *eof_out) {
     uint32_t r0 = 0;
@@ -197,7 +180,7 @@ MyError XOS_ReadMemMapInfo(uint32_t& pageSize)
 MyError XOS_ReadUnsigned(uint32_t base, const char *text, uint32_t& value)
 {
     return _swix(OS_ReadUnsigned, _INR(0,1) | _OUT(2),
-                 base, uint32_t(text), &value);
+                 base, text, &value);
 }
 
 MyError XWimp_ClaimFreeMemory(uint32_t reason,
@@ -253,15 +236,15 @@ MyError XOS_ChangeDynamicArea(int32_t area, int32_t change) {
 }
 
 MyError XOS_CLI(const char *command) {
-    return _swix(OS_CLI, _IN(0), uint32_t(command));
+    return _swix(OS_CLI, _IN(0), command);
 }
 
 MyError XOS_AddCallBack(void *callback, uint32_t service) {
-    return _swix(OS_AddCallBack, _INR(0,1), uint32_t(callback), service);
+    return _swix(OS_AddCallBack, _INR(0,1), callback, service);
 }
 
 MyError XOS_UpCall(uint32_t r0, uint32_t r1, void *r2) {
-    return _swix(OS_UpCall, _INR(0,2), r0, r1, uint32_t(r2));
+    return _swix(OS_UpCall, _INR(0,2), r0, r1, r2);
 }
 
 MyError XOS_WriteC(uint32_t value) {
@@ -269,7 +252,7 @@ MyError XOS_WriteC(uint32_t value) {
 }
 
 MyError XOS_WriteN(const void *buffer, uint32_t len) {
-    return _swix(OS_WriteN, _INR(0,1), uint32_t(buffer), len);
+    return _swix(OS_WriteN, _INR(0,1), buffer, len);
 }
 
 MyError XOS_SetColour(uint32_t flags, uint32_t colour) {
@@ -312,7 +295,7 @@ MyError XFont_ReadDefn(FontHandle handle, char *buffer, uint32_t flags,
     MyError err = _swix(Font_ReadDefn,
                                  _IN(0) | _IN(1) | _IN(3) | _OUT(2) | _OUT(4) | _OUT(5),
                                  (uint32_t)handle,
-                                 uint32_t(buffer),
+                                 buffer,
                                  flags,
                                  &r2,
                                  &r4,
@@ -374,11 +357,11 @@ MyError XFont_ScanString(FontHandle handle, const uint8_t *str,
     MyError err = _swix(Font_ScanString,
                                  _INR(0,6) | _OUT(3) | _OUT(4) | _OUT(7),
                                  (uint32_t)handle,
-                                 uint32_t(str),
+                                 str,
                                  flags,
                                  r3,
                                  r4,
-                                 uint32_t(coord_block),
+                                 coord_block,
                                  length,
                                  &r3,
                                  &r4,
@@ -402,18 +385,18 @@ MyError XFont_SetFont(FontHandle font) {
 }
 
 MyError XFont_ListFonts(char *buffer, int32_t *context, int32_t path) {
-    uint32_t r1 = uint32_t(buffer);
+    const char* r1 = buffer;
     uint32_t r2 = (context != nullptr) ? (uint32_t)(*context) : 0u;
     MyError err = _swix(Font_ListFonts,
                                  _INR(1,3) | _OUT(1) | _OUT(2),
-                                 r1,
+                                 buffer,
                                  r2,
                                  (uint32_t)path,
                                  &r1,
                                  &r2);
-    if (!err && context != nullptr) {
+    if (!err)
         *context = (int32_t)r2;
-    }
+
     return err;
 }
 
@@ -437,7 +420,7 @@ MyError XPDriver_MiscOp(uint32_t reason, void *buffer, uint32_t *size_in_out,
     MyError err = _swix(PDriver_MiscOp,
                                  _INR(0,4) | _OUT(2) | _OUT(3) | _OUT(4),
                                  reason,
-                                 uint32_t(buffer),
+                                 buffer,
                                  r2,
                                  r3,
                                  r4,
@@ -511,9 +494,9 @@ MyError XDraw_Fill(Draw::Path path, uint32_t flags,
 {
     return _swix(Draw_Fill,
                  _INR(0,3),
-                 uint32_t(path.components()),
+                 path.components(),
                  flags,
-                 uint32_t(matrix),
+                 matrix,
                  (uint32_t)flatness.raw());
 }
 
@@ -524,13 +507,13 @@ MyError XDraw_Stroke(Draw::Path path, uint32_t flags,
 {
     return _swix(Draw_Stroke,
                  _INR(0,6),
-                 uint32_t(path.components()),
+                 path.components(),
                  flags,
-                 uint32_t(matrix),
+                 matrix,
                  (uint32_t)flatness.raw(),
                  (uint32_t)thickness.raw(),
-                 uint32_t(capJoin),
-                 uint32_t(dashPattern));
+                 capJoin,
+                 dashPattern);
 }
 
 MyError XMessageTrans_OpenFile(MessageTrans::Block *block,
@@ -575,7 +558,7 @@ MyError XJPEG_Info(uint32_t reason, const void *jpeg, uint32_t length,
     MyError err = _swix(JPEG_Info,
                                  _INR(0,2) | _OUT(0) | _OUT(2) | _OUT(3) | _OUT(4) | _OUT(5),
                                  reason,
-                                 uint32_t(jpeg),
+                                 jpeg,
                                  length,
                                  &r0,
                                  &r2,
@@ -607,10 +590,10 @@ MyError XJPEG_PlotScaled(const void *jpeg, int32_t x, int32_t y,
                                  uint32_t flags) {
     return _swix(JPEG_PlotScaled,
                  _INR(0,5),
-                 uint32_t(jpeg),
+                 jpeg,
                  (uint32_t)x,
                  (uint32_t)y,
-                 uint32_t(scale),
+                 scale,
                  length,
                  flags);
 }
@@ -620,7 +603,7 @@ MyError XJPEG_PDriverIntercept(uint32_t on) {
 }
 
 MyError XOS_Word(uint32_t reason, void *block) {
-    return _swix(OS_Word, _INR(0,1), reason, uint32_t(block));
+    return _swix(OS_Word, _INR(0,1), reason, block);
 }
 
 MyError XDraw_ProcessPath(const void *path, uint32_t flags,
@@ -630,9 +613,9 @@ MyError XDraw_ProcessPath(const void *path, uint32_t flags,
     uint32_t r5 = (size_out != nullptr) ? *size_out : 0u;
     MyError err = _swix(Draw_ProcessPath,
                         _INR(0,5) | _OUT(5),
-                        uint32_t(path),
+                        path,
                         flags,
-                        uint32_t(matrix),
+                        matrix,
                         flatness.raw(),
                         reason_or_buffer,
                         r5,

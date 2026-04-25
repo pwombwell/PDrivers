@@ -14,7 +14,7 @@ using namespace riscos::Geometry;
 class Output : public OutputBuffer
 {
 public:
-    Output(JobWS& job);
+    Output(FileHandle fileHandle) : OutputBuffer(fileHandle) {}
 
     MyError filePosition(uint32_t& position);
 

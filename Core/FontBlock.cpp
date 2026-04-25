@@ -14,7 +14,7 @@ FontBlock* FontBlock::create(size_t size, FontBlockWord word)
         return nullptr;
 
     block->m_next = nullptr;
-    block->m_size = size;
+    block->m_size = (uint32_t)size;
     block->m_word = word;
 
     return block;
@@ -24,9 +24,9 @@ FontBlock* FontBlock::create(CtrlString riscos,
                              CtrlString alien,
                              FontBlockWord word)
 {
-    uint32_t riscosLen = riscos.size();
-    uint32_t alienLen = alien.size();
-    uint32_t total = (uint32_t)sizeof(FontBlock) + riscosLen + alienLen;
+    size_t riscosLen = riscos.size();
+    size_t alienLen = alien.size();
+    size_t total = sizeof(FontBlock) + riscosLen + alienLen;
 
     FontBlock* block = create(total, word);
     if (!block)

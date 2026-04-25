@@ -95,20 +95,21 @@ $(eval $(call DEFINE_MODULE,dp,CPPFLAGS_DP,CFLAGS_DP))
 $(eval $(call DEFINE_MODULE,capture,CPPFLAGS_CAPTURE,CFLAGS_CAPTURE))
 
 REPLAY_COMMON_SRCS ?= \
-	HostCompat/Replay.cpp \
-	HostCompat/ReplayShims.cpp \
-	Common/PlotDraw.cpp \
-	Common/Sprite.cpp \
-	Core/Colour.cpp \
-	Core/ColourUtils.cpp \
-	Core/Job.cpp \
-	Core/Module.cpp \
-	Core/Workspace.cpp \
-	RLibX/Draw.cpp \
-	RLibX/Font/Identifier.cpp \
-	RLibX/JPEG.cpp \
-	RLibX/Sprite.cpp \
-	ROSLib/OSSpriteOp.cpp
+ HostCompat/Replay.cpp \
+ HostCompat/ReplayShims.cpp \
+ Common/PlotDraw.cpp \
+ Common/Sprite.cpp \
+ Core/Colour.cpp \
+ Core/ColourUtils.cpp \
+ Core/ErrorBlocks.cpp \
+ Core/Job.cpp \
+ Core/Module.cpp \
+ Core/Workspace.cpp \
+ RLibX/Draw.cpp \
+ RLibX/Font/Identifier.cpp \
+ RLibX/JPEG.cpp \
+ RLibX/Sprite.cpp \
+ ROSLib/OSSpriteOp.cpp
 
 REPLAY_CPPFLAGS_COMMON ?= -I. -IHostCompat/include -DPrinterNumber=0 -DVersionNumber=400
 REPLAY_CXXFLAGS ?= -std=c++17 -Wall -Wextra -Wpedantic -fdiagnostics-color=always
@@ -123,7 +124,7 @@ dp_REPLAY_SRCS := $(REPLAY_COMMON_SRCS) $(filter-out PDriverDP/PDriverDP.cpp,$(s
 capture_REPLAY_CPPFLAGS_EXTRA := -DREPLAY_BACKEND_CAPTURE=1
 
 define DEFINE_REPLAY
-$(1)_REPLAY_BIN ?= $(HOST_BUILD_DIR)/device-replay-$(1)
+$(1)_REPLAY_BIN ?= $(HOST_BUILD_DIR)/replay-$(1)
 $(1)_REPLAY_OBJ_DIR := $(REPLAY_OBJ_DIR)/$(1)
 $(1)_REPLAY_OBJS := $$(addprefix $$($(1)_REPLAY_OBJ_DIR)/,$$($(1)_REPLAY_SRCS:.cpp=.o))
 $(1)_REPLAY_DEPS := $$($(1)_REPLAY_OBJS:.o=.d)
@@ -146,15 +147,15 @@ $(eval $(call DEFINE_REPLAY,pdf))
 $(eval $(call DEFINE_REPLAY,ps))
 $(eval $(call DEFINE_REPLAY,dp))
 
-REPLAY_BIN ?= $(capture_REPLAY_BIN)
-REPLAY_OBJS := $(capture_REPLAY_OBJS)
-REPLAY_DEPS := $(capture_REPLAY_DEPS)
+REPLAY_TARGETS := $(addprefix replay-,$(MODULES))
+REPLAY_BINS := $(foreach module,$(MODULES),$($(module)_REPLAY_BIN))
+REPLAY_DEPS := $(foreach module,$(MODULES),$($(module)_REPLAY_DEPS))
 
 MODULE_DEPS := $(foreach module,$(MODULES),$($(module)_DEPS) $($(module)_CMHG_GEN_DEP) $($(module)_CMHG_OBJ_DEP))
 
 .DEFAULT_GOAL := pdf
 
-.PHONY: help all all-objs modules replay replay-capture replay-pdf replay-ps replay-dp clean         check-cc check-as check-cmunge check-drlink check-module-tools check-gxx         $(MODULES) $(addsuffix -objs,$(MODULES)) pd pd-objs
+.PHONY: help all all-objs modules replay replay-capture replay-pdf replay-ps replay-dp clean         check-cc check-as check-cmunge check-drlink check-module-tools check-gxx         $(MODULES) $(addsuffix -objs,$(MODULES))
 
 help:
 	@echo "Targets:"
@@ -164,10 +165,9 @@ help:
 	@echo "  ps            Run cmunge, assemble, and link the PDriverPS module"
 	@echo "  dp-objs       Compile Core/Common/RLib + PDriverDP objects"
 	@echo "  dp            Run cmunge, assemble, and link the PDriverDP module"
-	@echo "  pd            Alias for dp"
 	@echo "  capture-objs  Compile Core/Common/RLib + PDriverCapture objects"
 	@echo "  capture       Run cmunge, assemble, and link the PDriverCapture module"
-	@echo "  replay        Build the host replay binary with g++ (capture backend)"
+	@echo "  replay        Build all host replay binaries with g++"
 	@echo "  replay-capture Build the host replay binary for PDriverCapture"
 	@echo "  replay-pdf    Build the host replay binary for PDriverPDF"
 	@echo "  replay-ps     Build the host replay binary for PDriverPS"
@@ -197,31 +197,27 @@ modules: $(MODULES)
 # regular updating, when this isn't very useful in its current state.
 all: modules replay
 
-pd-objs: dp-objs
-
-pd: dp
-
-replay: check-gxx $(REPLAY_BIN)
-	@echo "Built host replay binary: $(REPLAY_BIN)"
+replay: $(REPLAY_TARGETS)
+	@echo "Built host replay binaries: $(REPLAY_BINS)"
 
 check-cc:
-	@command -v "$(CPP)" >/dev/null 2>&1 || { 		echo "error: compiler '$(CPP)' not found in PATH"; 		exit 1; 	}
+	@command -v "$(CPP)" >/dev/null 2>&1 || {         echo "error: compiler '$(CPP)' not found in PATH";         exit 1;     }
 
 check-as:
-	@command -v "$(AS)" >/dev/null 2>&1 || { 		echo "error: assembler '$(AS)' not found in PATH"; 		exit 1; 	}
+	@command -v "$(AS)" >/dev/null 2>&1 || {         echo "error: assembler '$(AS)' not found in PATH";         exit 1;     }
 
 check-cmunge:
-	@command -v "$(CMUNGE)" >/dev/null 2>&1 || { 		echo "error: cmunge '$(CMUNGE)' not found in PATH"; 		exit 1; 	}
+	@command -v "$(CMUNGE)" >/dev/null 2>&1 || {         echo "error: cmunge '$(CMUNGE)' not found in PATH";         exit 1;     }
 
 check-drlink:
-	@command -v "$(DRLINK)" >/dev/null 2>&1 || { 		echo "error: linker '$(DRLINK)' not found in PATH"; 		exit 1; 	}
+	@command -v "$(DRLINK)" >/dev/null 2>&1 || {         echo "error: linker '$(DRLINK)' not found in PATH";         exit 1;     }
 
 check-module-tools: check-cc check-as check-cmunge check-drlink
 
 check-gxx:
-	@command -v "$(GXX)" >/dev/null 2>&1 || { 		echo "error: compiler '$(GXX)' not found in PATH"; 		exit 1; 	}
+	@command -v "$(GXX)" >/dev/null 2>&1 || {         echo "error: compiler '$(GXX)' not found in PATH";         exit 1;     }
 
 clean:
 	rm -rf "$(BUILD_DIR)"
 
--include $(MODULE_DEPS) $(capture_REPLAY_DEPS) $(pdf_REPLAY_DEPS) $(ps_REPLAY_DEPS) $(dp_REPLAY_DEPS)
+-include $(MODULE_DEPS) $(REPLAY_DEPS)

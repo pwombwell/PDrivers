@@ -4,6 +4,8 @@
 #include <stdint.h>
 
 #include "PDriverPDF.h"
+#include "Document.h"
+#include "Output.h"
 
 #include "Common/Ascii85.h"
 #include "Common/ColTrans.h"
@@ -12,7 +14,6 @@
 #include "Common/FontColours.h"
 #include "Common/PrinterFontName.h"
 #include "Core/Job.h"
-#include "PDriverPDF/Document.h"
 
 /* PDriverPDF.JobWS -> C */
 
@@ -23,8 +24,8 @@ struct JobWS : public CoreJobWS
 public:
     JobWS(FileHandle file, bool illustration, CoreWS& ws)
         : CoreJobWS(file, illustration, ws)
-    {
-    }
+        , m_output(file)
+    { }
 
     bool hasPixelValuesTable() const { return info.isColour(); }
 
@@ -35,10 +36,14 @@ public:
 
     PrinterFontMapping& fontMapping() { return m_fontMapping; }
     const PrinterFontMapping& fontMapping() const { return m_fontMapping; }
+
     const char* mappedFont(FontHandle handle) const { return m_fontMapping.lookup(handle); }
     void setMappedFont(FontHandle handle, const char* psFontName) { m_fontMapping.remember(handle, psFontName); }
+
     void clearMappedFont(FontHandle handle) { m_fontMapping.forget(handle); }
     void clearMappedFonts() { m_fontMapping.clear(); }
+
+    Output& output() { return m_output; }
 
 public:
     UserRectangle *currentrect;
@@ -85,9 +90,18 @@ public:
 #endif
 
 private:
-    PrinterFontMapping   m_fontMapping;
+    // Attempt to block copy, Norcroft style.
+    JobWS(const JobWS&);
+    JobWS& operator=(const JobWS&);
+
+private:
+    Output              m_output;
+    PrinterFontMapping  m_fontMapping;
     FontColourContext   m_fontColours;
 };
+
+
+
 
 inline JobWS& toJobWS(CoreJobWS& coreJobWS)
 {
@@ -107,6 +121,10 @@ struct ColourJobWS : public JobWS
     }
 
     uint32_t m_pixelValues[256];
+
+private:
+    ColourJobWS(const ColourJobWS&);
+    ColourJobWS& operator=(const ColourJobWS&);
 };
 
 inline ColourJobWS& toColourJobWS(JobWS& jobWS)

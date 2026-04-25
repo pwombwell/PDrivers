@@ -26,8 +26,6 @@ MyError Ascii85::begin()
 
 MyError Ascii85::encode(uint32_t value, uint32_t count)
 {
-    char* buffer = OutputBuffer::bytes();
-
     if (value == 0 && count == 4) {
         append('z');
     } else {

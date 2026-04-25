@@ -93,15 +93,15 @@ typedef ErrorBlock<252> MaxErrorBlock;
 //
 // Creates ErrorBlock_##Name as the real storage object.
 #define MAKE_INTERNAT_ERROR_BLOCK(Name,Tag) \
-    const OS::ErrorBlock<sizeof(Tag)> ErrorBlock_##Name = \
+    const riscos::OS::ErrorBlock<sizeof(Tag)> ErrorBlock_##Name = \
         { { ErrorNumber_##Name }, Tag }
 
 #define DECLARE_INTERNAT_ERROR_BLOCK(Name,Tag) \
-    extern const OS::ErrorBlock<sizeof(Tag)> ErrorBlock_##Name
+    extern const riscos::OS::ErrorBlock<sizeof(Tag)> ErrorBlock_##Name
 
 static_assert(offsetof(ErrorBlock<8>, errnum) == 0, "errnum not first");
 static_assert(offsetof(ErrorBlock<8>, errmess) == 4, "errmess not at +4");
 
-} } // namespace RLib::OS
+} } // namespace riscos::OS
 
 #endif

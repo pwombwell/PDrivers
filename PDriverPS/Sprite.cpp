@@ -950,7 +950,7 @@ static MyError sprite_fillboundingbox(uint32_t *colourbounds_base,
     CoreJobWS *core_job_ws = ws.currentJob();
     JobWS& jobWS = *(JobWS *)ws.currentJob();
     PDriverWS& psWS = *(PDriverWS *)&ws;
-    Output output(jobWS);
+    Output& output(jobWS.output());
 
     MyError err = sprite_setcolour(colourbounds_base, colourbounds_entry,
                                            table, palette, ws);
@@ -1003,7 +1003,7 @@ static MyError sprite_putplane(const uint8_t *data_base,
     CoreJobWS *core_job_ws = ws.currentJob();
     JobWS& jobWS = *(JobWS *)ws.currentJob();
     PDriverWS& psWS = *(PDriverWS *)&ws;
-    Output output(jobWS);
+    Output& output(jobWS.output());
 
     MyError err = sprite_setcolour(colourbounds_base, colourbounds_entry,
                                            table, palette, ws);
@@ -1162,7 +1162,7 @@ static MyError sprite_putchunk(const Sprite::Selector& sprite,
     CoreJobWS *core_job_ws = ws.currentJob();
     JobWS& jobWS = *(JobWS *)ws.currentJob();
     PDriverWS& psWS = *(PDriverWS *)&ws;
-    Output output(jobWS);
+    Output& output(jobWS.output());
     int colour_count = 0;
 
     // Convert R3,R4 to bottom left corner of chunk.
@@ -1483,7 +1483,7 @@ static MyError sprite_maskchunk(const Sprite::Selector& sprite,
     CoreJobWS *core_job_ws = ws.currentJob();
     JobWS& jobWS = *(JobWS *)ws.currentJob();
     PDriverWS& psWS = *(PDriverWS *)&ws;
-    Output output(jobWS);
+    Output& output(jobWS.output());
     MyError err;
 
     int32_t left = right_edge - width_pixels;
@@ -1907,7 +1907,7 @@ MyError sprite_put(const Sprite::Selector& sprite,
     CoreWS& ws = CoreWS::instance();
     JobWS& jobWS = toJobWS(coreJob);
     PDriverWS& psWS = *(PDriverWS *)&ws;
-    Output output(jobWS);
+    Output& output(jobWS.output());
     MyError err;
     bool useMask = !!(gcolAction & Sprite::PlotAction_UseMask);
     Sprite::PlotAction action =
@@ -2059,7 +2059,7 @@ MyError sprite_mask(const Sprite::Selector& sprite,
     (void)table;
     JobWS& jobWS = toJobWS(coreJob);
     PDriverWS& psWS = *(PDriverWS *)&ws;
-    Output output(jobWS);
+    Output& output(jobWS.output());
     uint32_t log2bpc = 0;
 
     Sprite::Info spriteInfo;

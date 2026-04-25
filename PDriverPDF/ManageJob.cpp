@@ -81,7 +81,7 @@ MyError managejob_init(const char* title, CoreJobWS& coreJob)
     MyError err;
 
 #if PSDebugManageJ
-    Output output(job);
+    Output& output(job.output());
 
     if ((err = output.write("% managejob_init\n")) != nullptr)
         return err;
@@ -110,9 +110,6 @@ MyError managejob_init(const char* title, CoreJobWS& coreJob)
     memset(job.vducharsdefined, 0, sizeof(job.vducharsdefined));
     memset(job.vduchardata, 0, sizeof(job.vduchardata));
 
-    /* Initialise bput workspace. */
-    OutputBuffer::reset();
-
     if ((err = pdf_begin_document(job, title)) != nullptr)
         return err;
 
@@ -125,7 +122,7 @@ MyError managejob_finalise(CoreJobWS& coreJob)
     JobWS& job(toJobWS(coreJob));
 
 #if PSDebugManageJ
-    Output output(job);
+    Output& output(job.output());
     if ((err = output.write("% managejob_finalise\n")) != nullptr)
         return err;
 #endif
@@ -141,7 +138,7 @@ MyError managejob_finalise(CoreJobWS& coreJob)
 
 MyError managejob_suspend(CoreJobWS& job)
 {
-    Output output(toJobWS(job));
+    Output& output(toJobWS(job).output());
     return output.flush();
 }
 
@@ -152,6 +149,6 @@ MyError managejob_resume(CoreJobWS& job)
 
 MyError managejob_abort(CoreJobWS& job)
 {
-    // Set the output stream to 0 if the job is aborted.
-    return XOS_Args(3, job.jobhandle, 0);
+    // Set the file extent to 0 if the job is aborted.
+    return nullptr; // FIXME: OS::setExtent(job.jobhandle, 0);
 }

@@ -17,7 +17,6 @@
 #include "RLib/Constants/Sprite.h"
 #include "RLib/OS/Convert.h"
 #include "RLibX/Font/ReadDefn.h"
-#include "RLibX/OSArgs.h"
 #include "RLibX/OSGBPB.h"
 
 #include <errno.h>
@@ -47,29 +46,6 @@ extern const uint32_t PDumperReason_MiscOp = 7u;
 extern const uint32_t SpriteType_New16bpp = 5u;
 extern const uint32_t SpriteType_New32bpp = 6u;
 extern const uint32_t UpCall_PDumperAction = 23u;
-
-MAKE_INTERNAT_ERROR_BLOCK(PrintInUse, "PDrUsed");
-MAKE_INTERNAT_ERROR_BLOCK(Escape, "Escape");
-MAKE_INTERNAT_ERROR_BLOCK(HeapFail_Alloc, "HeapFailAlloc");
-MAKE_INTERNAT_ERROR_BLOCK(PrintBadFeatures, "BadFeat");
-MAKE_INTERNAT_ERROR_BLOCK(PrintBadMiscOp, "BadMOp");
-MAKE_INTERNAT_ERROR_BLOCK(PrintColourNotConfig, "NotConf");
-MAKE_INTERNAT_ERROR_BLOCK(PrintNoScreenDump, "NoSDump");
-MAKE_INTERNAT_ERROR_BLOCK(PrintNoIncludedFiles, "NoIncl");
-MAKE_INTERNAT_ERROR_BLOCK(PrintBadSetPrinter, "NoPDSet");
-MAKE_INTERNAT_ERROR_BLOCK(PrintBadHalftone, "BadHton");
-MAKE_INTERNAT_ERROR_BLOCK(PrintBadTransform, "BadTran");
-MAKE_INTERNAT_ERROR_BLOCK(PrintNoColour, "NoCol");
-MAKE_INTERNAT_ERROR_BLOCK(PrintNoFreeMemory, "NoMem");
-MAKE_INTERNAT_ERROR_BLOCK(PrintOverflow, "BufOFlo");
-MAKE_INTERNAT_ERROR_BLOCK(PrintRectanglesMiss, "RecMiss");
-MAKE_INTERNAT_ERROR_BLOCK(PDumperUndeclared, "PDUndec");
-MAKE_INTERNAT_ERROR_BLOCK(PDumperTooOld, "TooOld");
-MAKE_INTERNAT_ERROR_BLOCK(PDumperDuplicateModule, "DupPDNo");
-MAKE_INTERNAT_ERROR_BLOCK(PDumperBadStrip, "BadStrp");
-MAKE_INTERNAT_ERROR_BLOCK(PDumperInUse, "PDuUsed");
-MAKE_INTERNAT_ERROR_BLOCK(BadPathElement, "PathEl");
-MAKE_INTERNAT_ERROR_BLOCK(BadPathSequence, "PathSeq");
 
 static bool replayDebugEnabled()
 {
@@ -504,21 +480,6 @@ MyError XColourTrans_ReturnGCOLForMode(uint32_t* r0, uint32_t* r1, uint32_t* r2)
     return nullptr;
 }
 
-MyError XOS_Args(uint32_t reason, int32_t handle, uint32_t value)
-{
-    UNUSED(value);
-    if (reason == OSArgs::Reason_SetExt)
-        return nullptr;
-
-    if (reason == OSArgs::Reason_SetPtr) {
-        if (lseek(handle, (off_t)value, SEEK_SET) < 0)
-            return makePosixError("lseek");
-        return nullptr;
-    }
-
-    return nullptr;
-}
-
 MyError XOS_Word(uint32_t reason, void* block)
 {
     UNUSED(reason);
@@ -690,41 +651,6 @@ MyError XDraw_Stroke(Draw::Path path,
     return nullptr;
 }
 
-MyError OSArgs::xargs(Reason reason,
-                      FileHandle file,
-                      uint32_t value,
-                      uint32_t& valueOut)
-{
-    if (reason == Reason_ReadPtr) {
-        off_t pos = lseek(file, 0, SEEK_CUR);
-        if (pos < 0)
-            return makePosixError("lseek");
-        valueOut = (uint32_t)pos;
-        return nullptr;
-    }
-
-    if (reason == Reason_SetPtr) {
-        if (lseek(file, (off_t)value, SEEK_SET) < 0)
-            return makePosixError("lseek");
-        valueOut = value;
-        return nullptr;
-    }
-
-    valueOut = 0;
-    return nullptr;
-}
-
-MyError OSArgs::xargs(Reason reason, FileHandle file, uint32_t value)
-{
-    uint32_t ignored;
-    return xargs(reason, file, value, ignored);
-}
-
-MyError OSArgs::xsetExtW(FileHandle file, int ext)
-{
-    return xargs(Reason_SetExt, file, (uint32_t)ext);
-}
-
 namespace riscos {
 namespace OS {
 
@@ -753,6 +679,12 @@ MyError bget(FileHandle file, char& c, bool& eof)
         return makePosixError("read");
 
     eof = got == 0;
+    return nullptr;
+}
+
+MyError setExtent(FileHandle file, int ext)
+{
+    // This is only used to blank the output file on error.
     return nullptr;
 }
 

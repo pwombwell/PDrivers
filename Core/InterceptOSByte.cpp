@@ -65,7 +65,7 @@ VectorReturn InterceptOSByte::handle135(OS::Regs regs)
     Sprite::Id id = spriteMonitor.currentSpriteId();
 
     regs[1] = 0; // character not recognised
-    regs[2] = (uint32_t)id.header();
+    regs[2] = (uint32_t)(uintptr_t)id.header();
 
     // Don't pass it on.
     return VectorReturn::claim();

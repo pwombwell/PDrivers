@@ -292,7 +292,7 @@ MyError jpeg_plotscaled(const uint8_t *jpeg,
     CoreJobWS *core_job_ws = ws.currentJob();
     JobWS& job = (JobWS&)*ws.currentJob();
     PDriverWS& psWS = *(PDriverWS *)&ws;
-    Output output(job);
+    Output& output(job.output());
     PS_JPEG_Flags psFlags = PS_JPEG_Flags_None;
     MyError err = nullptr;
 
@@ -367,7 +367,7 @@ MyError jpeg_plottransformed(const uint8_t *jpeg, uint32_t length,
     MyError err;
     PDriverWS& psWS = (PDriverWS&)ws;
     JobWS& job = (JobWS&)*ws.currentJob();
-    Output output(job);
+    Output& output(job.output());
 
     if (ws.m_countingPass)
         return nullptr;
@@ -409,7 +409,7 @@ MyError jpeg_plottransformed(const uint8_t *jpeg, uint32_t length,
     MyError err;
     PDriverWS& psWS = *(PDriverWS *)&ws;
     JobWS& job = (JobWS&)*ws.currentJob();
-    Output output(job);
+    Output& output(job.output());
 
     if (ws.m_countingPass)
         return nullptr;

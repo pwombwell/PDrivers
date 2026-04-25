@@ -352,11 +352,6 @@ MyError output_variable(const char* name, Output& output)
     return output_stringN((const char*)ws.expansionbuffer, used, 32, 126, output);
 }
 
-static MyError pdf_file_position(Output& output, uint32_t& position)
-{
-    return output.filePosition(position);
-}
-
 static MyError pdf_begin_obj(JobWS& job, PDF::ObjectId objectId)
 {
     MyError err;
@@ -365,12 +360,9 @@ static MyError pdf_begin_obj(JobWS& job, PDF::ObjectId objectId)
     if ((err = objectTable.ensureOffsetCapacity(objectId)) != nullptr)
         return err;
 
-    Output output(job);
-    uint32_t fileOffset = 0;
-    if ((err = pdf_file_position(output, fileOffset)) != nullptr)
-        return err;
+    Output& output(job.output());
 
-    objectTable.setObjectOffset(objectId, fileOffset);
+    objectTable.setObjectOffset(objectId, output.written());
 
     if ((err = output.write((int32_t)objectId.value())) != nullptr)
         return err;
@@ -397,15 +389,12 @@ static MyError pdf_output_offset10(uint32_t value, Output& output)
 MyError pdf_begin_document(JobWS& job, const char *title)
 {
     PDF::Document& pdf(job.m_pdfDocument);
-    Output output(job);
+    Output& output(job.output());
 
     (void)title;
     pdf.init();
 
-    uint32_t fileOffset = 0;
-    MyError err = pdf_file_position(output, fileOffset);
-    if (err)
-        return err;
+    uint32_t fileOffset = output.written();
 
     return output.write("%PDF-1.4\n");
 }
@@ -416,7 +405,7 @@ MyError pdf_begin_page(const Rect<PDF::Point>& mediaBox,
     PDF::Document& pdf(job.m_pdfDocument);
     PDF::Page& page(pdf.currentPage());
 
-    Output output(job);
+    Output& output(job.output());
 
     MyError err;
     if ((err = pdf.createNewPage()) != nullptr)
@@ -460,11 +449,7 @@ MyError pdf_begin_page(const Rect<PDF::Point>& mediaBox,
     if ((err = output.write(" 0 R >>\nstream\n")) != nullptr)
         return err;
 
-    uint32_t streamStart = 0;
-    if ((err = pdf_file_position(output, streamStart)) != nullptr)
-        return err;
-
-    page.beginStream(streamStart);
+    page.beginStream(output.written());
 
     /* Scale OS units to points: 1/180 inch -> 0.4 pt. */
     if ((err = output.write("q\n0.4 0 0 0.4 0 0 cm\n")) != nullptr)
@@ -477,7 +462,7 @@ MyError pdf_end_page(JobWS& job)
     PDF::Document& pdf(job.m_pdfDocument);
     PDF::Page& page(pdf.currentPage());
 
-    Output output(job);
+    Output& output(job.output());
 
     if (!page.inPage())
         return nullptr;
@@ -486,9 +471,7 @@ MyError pdf_end_page(JobWS& job)
     if ((err = output.write("Q\n")) != nullptr)
         return err;
 
-    uint32_t streamEnd = 0;
-    if ((err = pdf_file_position(output, streamEnd)) != nullptr)
-        return err;
+    uint32_t streamEnd = output.written();
 
     page.closeStream(streamEnd);
     if ((err = output.write("endstream\nendobj\n")) != nullptr)
@@ -511,7 +494,7 @@ static MyError pdf_output_images(JobWS& job)
 {
     PDF::Document& pdf(job.m_pdfDocument);
     PDF::ImageRecord* rec = pdf.firstImage();
-    Output output(job);
+    Output& output(job.output());
 
     while (rec) {
         MyError err;
@@ -556,7 +539,7 @@ static MyError pdf_output_fonts(JobWS& job)
 {
     PDF::Document& pdf(job.m_pdfDocument);
     PDF::FontRecord* rec = pdf.firstFont();
-    Output output(job);
+    Output& output(job.output());
 
     while (rec) {
         MyError err;
@@ -583,7 +566,7 @@ static MyError pdf_output_fonts(JobWS& job)
 static MyError pdf_output_resources(JobWS& job)
 {
     PDF::Document& pdf(job.m_pdfDocument);
-    Output output(job);
+    Output& output(job.output());
 
     MyError err;
     if ((err = pdf_begin_obj(job, pdf.resourcesObject().objectId())) != nullptr)
@@ -651,7 +634,7 @@ MyError pdf_end_document(JobWS& job)
             return err;
     }
 
-    Output output(job);
+    Output& output(job.output());
 
     MyError err;
     if ((err = pdf_output_images(job)) != nullptr)
@@ -693,9 +676,8 @@ MyError pdf_end_document(JobWS& job)
     if ((err = pdf_end_obj(output)) != nullptr)
         return err;
 
-    uint32_t xrefStart = 0;
-    if ((err = pdf_file_position(output, xrefStart)) != nullptr)
-        return err;
+    uint32_t xrefStart = output.written();
+
     if ((err = output.write("xref\n0 ")) != nullptr)
         return err;
     uint32_t objCount = objectTable.objectCount();

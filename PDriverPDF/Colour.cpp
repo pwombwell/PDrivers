@@ -18,7 +18,7 @@ MyError colour_setrealrgb(uint32_t bbGGRR00, CoreJobWS& coreJob)
     jobWS.realcolour = bbGGRR00;
     return nullptr;
 #else
-    Output output(jobWS);
+    Output& output(jobWS.output());
     GraphicsContext& ctx = jobWS.m_context.current();
 
     if (!coreJob.info.isColour()) {
@@ -41,7 +41,7 @@ MyError colour_setrealrgb(uint32_t bbGGRR00, CoreJobWS& coreJob)
 
 MyError colour_ensure(JobWS& job)
 {
-    Output output(job);
+    Output& output(job.output());
 
 #if PSCoordSpeedUps
     uint32_t rgb = job.realcolour;

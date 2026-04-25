@@ -44,21 +44,21 @@ MyError plot_draw_start(PlotDrawMode mode,
 {
     (void)mode;
     JobWS& job = toJobWS(coreJob);
-    Output output(job);
+    Output& output(job.output());
     return plotPrepareOutput(output, job);
 }
 
 MyError plot_draw_move(const Draw::Point& point,
                        CoreJobWS& coreJob)
 {
-    Output output(toJobWS(coreJob));
+    Output& output(toJobWS(coreJob).output());
     return output.moveTo(point);
 }
 
 MyError plot_draw_line(const Draw::Point& point,
                        CoreJobWS& coreJob)
 {
-    Output output(toJobWS(coreJob));
+    Output& output(toJobWS(coreJob).output());
     return output.lineTo(point);
 }
 
@@ -67,13 +67,13 @@ MyError plot_draw_bezier(const Draw::Point& control1,
                          const Draw::Point& endPoint,
                          CoreJobWS& coreJob)
 {
-    Output output(toJobWS(coreJob));
+    Output& output(toJobWS(coreJob).output());
     return output.bezierTo(control1, control2, endPoint);
 }
 
 MyError plot_draw_close(CoreJobWS& coreJob)
 {
-    Output output(toJobWS(coreJob));
+    Output& output(toJobWS(coreJob).output());
     return output.closePath();
 }
 
@@ -81,7 +81,7 @@ MyError plot_draw_finish(PlotDrawMode mode,
                          CoreJobWS& coreJob)
 {
     JobWS& job = toJobWS(coreJob);
-    Output output(job);
+    Output& output(job.output());
 
     switch (mode) {
     case PlotDrawMode_Stroke:
@@ -98,7 +98,7 @@ MyError plot_draw_finish(PlotDrawMode mode,
 MyError plot_fillclipbox(CoreJobWS& coreJob)
 {
     JobWS& job = toJobWS(coreJob);
-    Output output(job);
+    Output& output(job.output());
 
 #if PSCoordSpeedUps
     MyError err;

@@ -217,8 +217,8 @@ VectorReturn InterceptColTrans::tableGenerate(OS::Regs& regs)
                                             size);
 
     // Attempt to claim a buffer big enough to put all the physical palette entries into
-    if (!err)
-        err = tempTable.allocate(size / sizeof(uint32_t));
+    if (!err && !tempTable.allocate(size / sizeof(uint32_t)))
+        return MyError::OOM();
 
     if (!err) {
         // Fill the buffer with the physical colours for converting to pixel values

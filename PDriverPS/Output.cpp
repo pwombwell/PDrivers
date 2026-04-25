@@ -5,11 +5,6 @@
 
 #include "Core/Job.h"
 
-Output::Output(JobWS& job)
-    : OutputBuffer(job.jobhandle)
-{
-}
-
 MyError Output::writeCoord(int32_t value)
 {
     return write(value);

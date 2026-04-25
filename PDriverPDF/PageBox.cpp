@@ -16,7 +16,7 @@
 static MyError pagebox_clearclips(JobWS& jobWS)
 {
     MyError err = nullptr;
-    Output output(jobWS);
+    Output& output(jobWS.output());
 
     if ((err = ensure_OScoords(output, jobWS)) != nullptr)
         return err;
@@ -64,7 +64,7 @@ MyError pagebox_setup(int32_t copies,
     ws.m_countingPass = false;
 
 #if PSDebugPageBox
-    Output output(jobWS);
+    Output& output(jobWS.output());
     MyError err = output.write("% pagebox_setup\n");
     if (err) {
         return err;
@@ -90,7 +90,7 @@ MyError pagebox_nextbox(uint32_t& copies,
     MyError err;
     JobWS& job = (JobWS&)coreJob;
 #if PSDebugPageBox
-    Output output(job);
+    Output& output(job.output());
     if ((err = output.write("% pagebox_nextbox\n")) != nullptr)
         return err;
 #endif
@@ -130,7 +130,7 @@ MyError pagebox_setmaxbox(CoreJobWS& coreJob)
 {
     MyError err;
     JobWS& jobWS = (JobWS&)coreJob;
-    Output output(jobWS);
+    Output& output(jobWS.output());
 #if PSDebugPageBox
     if ((err = output.write("% pagebox_setmaxbox\n")) != nullptr)
         return err;
@@ -166,7 +166,7 @@ MyError pagebox_cleartobg(CoreJobWS& coreJob)
     MyError err;
 #if PSDebugPageBox
     JobWS& job = (JobWS&)coreJob;
-    Output output(job);
+    Output& output(job.output());
     if ((err = output.write("% pagebox_cleartobg\n")) != nullptr)
         return err;
 #endif
@@ -182,7 +182,7 @@ MyError pagebox_setnewbox(const Rect<OS::Unit>& box, CoreJobWS& coreJob)
     JobWS& jobWS = (JobWS&)coreJob;
 #if PSDebugPageBox
     {
-        Output output(jobWS);
+        Output& output(jobWS.output());
         MyError err = output.write("% pagebox_setnewbox\n");
         if (err) {
             return err;
@@ -195,7 +195,7 @@ MyError pagebox_setnewbox(const Rect<OS::Unit>& box, CoreJobWS& coreJob)
     if ((err = pagebox_setmaxbox(coreJob)) != nullptr)
         return err;
 
-    Output output(jobWS);
+    Output& output(jobWS.output());
     if ((err = output.write("q\n")) != nullptr)
         return err;
 

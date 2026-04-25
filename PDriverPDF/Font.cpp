@@ -578,7 +578,7 @@ MyError font_stringstart(uint32_t *max_chars_minus1,
     JobWS& jobWS = (JobWS&)coreJob;
 #if PDF_FONT_STUB
     PDriverWS& psWS = (PDriverWS&)ws;
-    Output output(jobWS);
+    Output& output(jobWS.output());
     if (max_chars_minus1) {
         *max_chars_minus1 = 0xFF00u;
     }
@@ -748,7 +748,7 @@ MyError font_passend(uint32_t pass, CoreJobWS& coreJob)
     JobWS& job = (JobWS&)coreJob;
     PDriverWS& psWS = PDriverWS::instance();
     const FontPaintState& fontPaint = psWS.fontPaint();
-    Output output(job);
+    Output& output(job.output());
 
 #if PDF_FONT_STUB
     if (pass != 2) {
@@ -800,7 +800,7 @@ MyError font_paintchunk(const uint8_t *chunk,
         return nullptr;
     }
 
-    Output output(job);
+    Output& output(job.output());
 
     if (pass == 2) {
         uint32_t new_rgb = font_getbgrgb(job);

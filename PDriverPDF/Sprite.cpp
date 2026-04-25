@@ -140,7 +140,7 @@ static MyError sprite_output32bpp_inline(const Sprite::ResolvedSelector& sprite,
                                                  JobWS& jobWS)
 {
     MyError err;
-    Output output(jobWS);
+    Output& output(jobWS.output());
     
     const Sprite::HeaderView hdr = sprite.header();
     const uint8_t* image = hdr.imagePtr();
@@ -269,7 +269,7 @@ static MyError sprite_output16bpp_inline(const Sprite::ResolvedSelector& sprite,
                                                   JobWS& jobWS)
 {
     MyError err;
-    Output output(jobWS);
+    Output& output(jobWS.output());
  
     const Sprite::HeaderView hdr = sprite.header();
     const uint8_t* image = hdr.imagePtr();
@@ -451,7 +451,7 @@ static MyError sprite_output_paletted_inline(const Sprite::ResolvedSelector& spr
     JobWS& job = *(JobWS *)ws.currentJob();
 
     MyError err;
-    Output output(job);
+    Output& output(job.output());
 
     const Sprite::HeaderView hdr = sprite.header();
     const uint8_t* image = hdr.imagePtr();
@@ -577,8 +577,8 @@ MyError sprite_mask_commonoutput(const Sprite::Selector& spriteIn,
                                           const Geometry::Size<uint32_t>& clip,
                                           CoreWS& ws)
 {
-    JobWS *ps_job_ws = (JobWS *)ws.currentJob();
-    Output output(*ps_job_ws);
+    JobWS& job(*(JobWS*)ws.currentJob());
+    Output& output(job.output());
 
     if (!spriteInfo.hasMask())
         return output.write("0 0 1 1 re\nf\n");
@@ -596,7 +596,7 @@ MyError sprite_mask_commonoutput(const Sprite::Selector& spriteIn,
     // Calulate mask's width from the sprite's pixel width.
     uint32_t mask_row_bytes = ((spriteInfo.width() + 31u) >> 5) * 4u;
 
-    uint32_t row_index = hdr.height() - 1 - (uint32_t)ps_job_ws->sourceclip_y;
+    uint32_t row_index = hdr.height() - 1 - (uint32_t)job.sourceclip_y;
     mask += row_index * mask_row_bytes;
 
     if ((err = sprite_inline_mask_begin(spriteInfo.width(), spriteInfo.height(), output)) != nullptr)
@@ -609,7 +609,7 @@ MyError sprite_mask_commonoutput(const Sprite::Selector& spriteIn,
             return err;
         }
 
-        uint32_t pixel_index = (uint32_t)ps_job_ws->sourceclip_x;
+        uint32_t pixel_index = (uint32_t)job.sourceclip_x;
         uint32_t word_index = pixel_index >> 5;
         const uint8_t *mask_ptr = mask + (word_index << 2);
         uint32_t mask_word = *(const uint32_t *)mask_ptr;
@@ -687,7 +687,7 @@ MyError sprite_commonoutput(const Sprite::Selector& spriteIn,
 {
     (void)log2bpc;
 
-    JobWS *ps_job_ws = (JobWS *)ws.currentJob();
+    JobWS& job(*(JobWS*)ws.currentJob());
 
     MyError err;
     uint32_t log2bpp;
@@ -700,11 +700,11 @@ MyError sprite_commonoutput(const Sprite::Selector& spriteIn,
 
     if (log2bpp == 5u) {
         return sprite_output32bpp_inline(sprite, spriteInfo,
-                                         useMask, *ps_job_ws);
+                                         useMask, job);
     }
     if (log2bpp == 4u) {
         return sprite_output16bpp_inline(sprite, spriteInfo,
-                                         useMask, *ps_job_ws);
+                                         useMask, job);
     }
 
     return sprite_output_paletted_inline(sprite, spriteInfo,
@@ -721,7 +721,7 @@ MyError sprite_put(const Sprite::Selector& sprite,
     CoreWS& ws = CoreWS::instance();
     JobWS& job = toJobWS(coreJob);
     PDriverWS& psWS = *(PDriverWS *)&ws;
-    Output output(job);
+    Output& output(job.output());
     MyError err;
     bool useMask = !!(gcolAction & Sprite::PlotAction_UseMask);
     const Sprite::ScaleFactor *scale_factors = nullptr;
@@ -872,7 +872,7 @@ MyError sprite_mask(const Sprite::Selector& sprite,
     (void)trans_table;
     JobWS& job = toJobWS(coreJob);
     PDriverWS& psWS = *(PDriverWS *)&ws;
-    Output output(job);
+    Output& output(job.output());
     MyError err = nullptr;
 
     Sprite::Info spriteInfo;

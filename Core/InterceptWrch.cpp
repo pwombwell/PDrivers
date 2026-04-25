@@ -77,9 +77,9 @@ static OS::Unit wrch_verticalcharorg(const CoreJobWS& job)
     pixel <<= job.screenVars.curryeig;
 
     if ((job.m_cursorControl & 0x04u) == 0)
-        return job.graphicswindow.y1 - pixel;
+        return job.graphicswindow.y1 - OS::Unit(pixel);
 
-    return job.graphicswindow.y0 - pixel + job.vdu5().charSize().height;
+    return job.graphicswindow.y0 - OS::Unit(pixel) + job.vdu5().charSize().height;
 }
 
 static void wrch_tabcursor_common(CoreJobWS& job,

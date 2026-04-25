@@ -47,15 +47,15 @@ public:
 
     MyError ensureOffsetCapacity(ObjectId objectId);
 
-    void setObjectOffset(ObjectId objectId, uint32_t offset);
-    uint32_t objectOffset(ObjectId objectId) const { return m_offsets[objectId.value()]; }
-    uint32_t objectCount() const { return m_nextObject - 1; }
+    void setObjectOffset(ObjectId objectId, size_t offset);
+    size_t objectOffset(ObjectId objectId) const { return m_offsets[objectId.value()]; }
+    size_t objectCount() const { return m_nextObject - 1; }
 
 private:
-    uint32_t  m_nextObject;
-    uint32_t  m_offsetsCap;
-    uint32_t  m_offsetsCount;
-    uint32_t* m_offsets;
+    uint32_t m_nextObject;
+    uint32_t m_offsetsCap;
+    uint32_t m_offsetsCount;
+    size_t*  m_offsets;
 };
 
 class Page
@@ -67,10 +67,10 @@ public:
     PageObjectId pageObject() const { return m_pageObject; }
     ContentsObjectId contentsObject() const { return m_contentsObject; }
     LengthObjectId lengthObject() const { return m_lengthObject; }
-    uint32_t streamLength() const { return m_streamLength; }
+    size_t streamLength() const { return m_streamLength; }
 
-    void beginStream(uint32_t fileOffset);
-    void closeStream(uint32_t fileOffset);
+    void beginStream(size_t fileOffset);
+    void closeStream(size_t fileOffset);
     void endStream();
 
     bool inPage() const { return m_inPage; }
@@ -79,8 +79,8 @@ private:
     PageObjectId     m_pageObject;
     ContentsObjectId m_contentsObject;
     LengthObjectId   m_lengthObject;
-    uint32_t         m_streamStartOffset;
-    uint32_t         m_streamLength;
+    size_t           m_streamStartOffset;
+    size_t           m_streamLength;
     bool             m_inPage;
 };
 

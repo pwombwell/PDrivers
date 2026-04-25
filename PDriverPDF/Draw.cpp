@@ -564,7 +564,7 @@ MyError draw_boundaryonly(Draw::Path path,
     JobWS& job = toJobWS(coreJob);
     PDriverWS& psWS = *(PDriverWS *)&ws;
     MyError err;
-    Output output(job);
+    Output& output(job.output());
 
     if ((err = draw_outputtransformandflatness(matrix, flatness, output, job, psWS)) != nullptr)
         return err;
@@ -596,7 +596,7 @@ MyError draw_interior(Draw::Path path,
     JobWS& job = toJobWS(coreJob);
     PDriverWS& psWS = *(PDriverWS *)&ws;
     MyError err;
-    Output output(job);
+    Output& output(job.output());
     
     if ((err = draw_outputtransformandflatness(matrix, flatness, output, job, psWS)) != nullptr)
         return err;
@@ -671,7 +671,7 @@ static MyError draw_stroke_easy(Draw::Path path,
     MyError err;
     JobWS& job(*(JobWS*)ws.currentJob());
 
-    Output output(job);
+    Output& output(job.output());
 
     if ((err = draw_outputtransformandflatness(matrix, flatness, output, job, ws)) != nullptr)
         return err;
@@ -745,7 +745,7 @@ MyError draw_stroke(Draw::Path path,
     if (err)
         return err;
 
-    Output output(job);
+    Output& output(job.output());
 
     if ((err = draw_outputtransformandflatness(matrix, flatness, output, job, psWS)) != nullptr)
         return err;
@@ -770,7 +770,7 @@ MyError draw_thinstroke(Draw::Path path,
     PDriverWS& psWS = *(PDriverWS *)&ws;
     MyError err;
 
-    Output output(job);
+    Output& output(job.output());
     
     if ((err = draw_outputtransformandflatness(matrix, flatness, output, job, psWS)) != nullptr)
         return err;

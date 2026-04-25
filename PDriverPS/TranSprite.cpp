@@ -129,10 +129,10 @@ static MyError transsprite_plot(uint32_t reason,
                                         CoreWS& ws)
 {
     CoreJobWS *core_job_ws = ws.currentJob();
-    JobWS *ps_job_ws = (JobWS *)ws.currentJob();
+    JobWS& job(*(JobWS*)ws.currentJob());
     PDriverWS& psWS = *(PDriverWS *)&ws;
-    Output output(*ps_job_ws);
-    PS::Document& document(ps_job_ws->document());
+    Output& output(job.output());
+    PS::Document& document(job.document());
     MyError err = nullptr;
     bool gsave_active = false;
     Sprite::Palette palette;
@@ -191,15 +191,15 @@ static MyError transsprite_plot(uint32_t reason,
     }
 
 #if PSCoordSpeedUps
-    if ((err = ensure_OScoords(output, *ps_job_ws)) != nullptr)
+    if ((err = ensure_OScoords(output, job)) != nullptr)
         goto transsprite_cleanup;
 #endif
-    if ((err = output_gsave(output, *ps_job_ws)) != nullptr)
+    if ((err = output_gsave(output, job)) != nullptr)
         goto transsprite_cleanup;
     gsave_active = true;
 
     if (srcWidth == 0 || srcHeight == 0) {
-        err = output_grestore(output, *ps_job_ws);
+        err = output_grestore(output, job);
         gsave_active = false;
         goto transsprite_cleanup;
     }
@@ -227,7 +227,7 @@ static MyError transsprite_plot(uint32_t reason,
                 useMask = false;
             
             if ((gcolAction & Sprite::PlotAction_GCOLMask) != OS::GCOLAction_Src) {
-                err = output_grestore(output, *ps_job_ws);
+                err = output_grestore(output, job);
                 gsave_active = false;
                 goto transsprite_cleanup;
             }
@@ -247,17 +247,17 @@ static MyError transsprite_plot(uint32_t reason,
                         err = output.write("1 32 1 1 SS  32 SM\n");
                         if (!err) {
                             err = sprite_output32bpp(sprite, spriteInfo,
-                                                     srcWidth, srcHeight, useMask, *ps_job_ws, output);
+                                                     srcWidth, srcHeight, useMask, job, output);
                         }
                     } else {
                         err = output.write("1 16 1 1 SS  16 SM\n");
                         if (!err) {
                             err = sprite_output16bpp(sprite, spriteInfo,
-                                                     srcWidth, srcHeight, useMask, *ps_job_ws, output);
+                                                     srcWidth, srcHeight, useMask, job, output);
                         }
                     }
                     {
-                        MyError grestore_err = output_grestore(output, *ps_job_ws);
+                        MyError grestore_err = output_grestore(output, job);
                         gsave_active = false;
                         if (!err) err = grestore_err;
                     }
@@ -292,7 +292,7 @@ static MyError transsprite_plot(uint32_t reason,
         if (err)
             goto transsprite_cleanup;
 
-        err = output_grestore(output, *ps_job_ws);
+        err = output_grestore(output, job);
         gsave_active = false;
         goto transsprite_cleanup;
     }
@@ -315,7 +315,7 @@ static MyError transsprite_plot(uint32_t reason,
             useMask = false;
 
     if ((gcolAction & Sprite::PlotAction_GCOLMask) != OS::GCOLAction_Src) {
-            err = output_grestore(output, *ps_job_ws);
+            err = output_grestore(output, job);
             gsave_active = false;
             goto transsprite_cleanup;
         }
@@ -329,17 +329,17 @@ static MyError transsprite_plot(uint32_t reason,
         if (log2bpp == 4u || log2bpp == 5u) {
             if (core_job_ws->info.isColour()) {
                 uint32_t tmpLog2bpc = 0;
-                if ((err = transsprite_outputscaling(spriteMode, &tmpLog2bpc, *ps_job_ws, output)) != nullptr)
+                if ((err = transsprite_outputscaling(spriteMode, &tmpLog2bpc, job, output)) != nullptr)
                     goto transsprite_cleanup;
                 if (log2bpp == 5u) {
                     err = sprite_output32bpp(sprite, spriteInfo,
-                                             srcWidth, srcHeight, useMask, *ps_job_ws, output);
+                                             srcWidth, srcHeight, useMask, job, output);
                 } else {
                     err = sprite_output16bpp(sprite, spriteInfo,
-                                             srcWidth, srcHeight, useMask, *ps_job_ws, output);
+                                             srcWidth, srcHeight, useMask, job, output);
                 }
                 {
-                    MyError grestore_err = output_grestore(output, *ps_job_ws);
+                    MyError grestore_err = output_grestore(output, job);
                     gsave_active = false;
                     if (!err) err = grestore_err;
                 }
@@ -359,7 +359,7 @@ static MyError transsprite_plot(uint32_t reason,
     }
 #endif
 
-    if ((err = transsprite_outputscaling(spriteMode, &log2bpc, *ps_job_ws, output)) != nullptr)
+    if ((err = transsprite_outputscaling(spriteMode, &log2bpc, job, output)) != nullptr)
         goto transsprite_cleanup;
 
     if (is_mask) {
@@ -375,12 +375,12 @@ static MyError transsprite_plot(uint32_t reason,
     if (err)
         goto transsprite_cleanup;
 
-    err = output_grestore(output, *ps_job_ws);
+    err = output_grestore(output, job);
     gsave_active = false;
 
 transsprite_cleanup:
     if (gsave_active) {
-        MyError grestore_err = output_grestore(output, *ps_job_ws);
+        MyError grestore_err = output_grestore(output, job);
         if (!err)
             err = grestore_err;
     }

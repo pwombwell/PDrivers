@@ -16,7 +16,7 @@ using namespace riscos::Geometry;
 class Output : public OutputBuffer
 {
 public:
-    Output(JobWS& job);
+    Output(FileHandle fileHandle) : OutputBuffer(fileHandle) {}
 
     MyError writeCoord(int32_t value);
     MyError writeCoord(OS::Unit value);

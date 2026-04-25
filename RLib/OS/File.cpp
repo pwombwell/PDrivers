@@ -37,4 +37,19 @@ MyError bget(FileHandle file, char& c, bool& eof)
     return nullptr;
 }
 
+MyError setExtent(FileHandle file, int ext)
+{
+    return args(Args_SetExt, file, ext);
+}
+
+MyError args(ArgsReason reason, FileHandle file, uint32_t value, uint32_t& valueOut)
+{
+    return _swix(OS_Args, _INR(0,2) | _OUT(2), reason, file, value, &valueOut);
+}
+
+MyError args(ArgsReason reason, FileHandle file, uint32_t value)
+{
+    return _swix(OS_Args, _INR(0,2), reason, file, value);
+}
+
 } } // namespace riscos::OS

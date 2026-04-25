@@ -81,7 +81,7 @@ MyError jpeg_plotscaled(const uint8_t *jpeg,
     int32_t draw_x = x.raw();
     int32_t draw_y = y.raw();
 
-    Output output(job);
+    Output& output(job.output());
 
     if ((err = output.write("q\n")) != nullptr)
         return err;
@@ -159,7 +159,7 @@ MyError jpeg_plottransformed(const uint8_t* jpeg, uint32_t length,
     if (ws.m_countingPass)
         return nullptr;
 
-    Output output(job);
+    Output& output(job.output());
 
     if ((err = commonPrologue(jpeg, length, imageRecord, job, output)) != nullptr)
         return err;
@@ -228,7 +228,7 @@ MyError jpeg_plottransformed(const uint8_t* jpeg, uint32_t length,
     if (ws.m_countingPass)
         return nullptr;
 
-    Output output(job);
+    Output& output(job.output());
 
     if ((err = commonPrologue(jpeg, length, imageRecord, job, output)) != nullptr)
         return err;

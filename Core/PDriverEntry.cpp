@@ -49,7 +49,7 @@ static MyError miscop_removefonts(CoreWS& ws)
     return nullptr;
 }
 
-static MyError miscop_enumfonts(OS::Regs& regs, CoreWS& ws)
+static MyError miscop_enumfonts(OS::Regs regs, CoreWS& ws)
 {
     FontBlockEnumeration enumeration;
     enumeration.buffer = (FontBlockEnumerationRecord*)(uintptr_t)regs[1];
@@ -75,7 +75,7 @@ _kernel_oserror* PDriver_Info_Handler(int number, _kernel_swi_regs *regs, void *
     regs->r[1] = info.pixelResX();
     regs->r[2] = info.pixelResY();
     regs->r[3] = info.features();
-    regs->r[4] = (uintptr_t)info.printerName();
+    regs->r[4] = (uint32_t)(uintptr_t)info.printerName();
     regs->r[5] = info.htoneResX();
     regs->r[6] = info.htoneResY();
     regs->r[7] = info.printer();
@@ -225,6 +225,8 @@ _kernel_oserror* PDriver_EndJob_Handler(int number,
     _kernel_oserror* e = PDriver::endJob(FileHandle(regs->r[0])).toKernelOSError();
 
     debugLog("    endjob returning %p", e);
+
+    return e;
 }
 
 _kernel_oserror* PDriver_AbortJob_Handler(int number,

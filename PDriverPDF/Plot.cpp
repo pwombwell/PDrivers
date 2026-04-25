@@ -39,21 +39,21 @@ MyError plot_draw_start(PlotDrawMode mode,
 {
     (void)mode;
     JobWS& job = toJobWS(coreJob);
-    Output output(job);
+    Output& output(job.output());
     return plotPrepareOutput(output, job);
 }
 
 MyError plot_draw_move(const Draw::Point& point,
                        CoreJobWS& coreJob)
 {
-    Output output(toJobWS(coreJob));
+    Output& output(toJobWS(coreJob).output());
     return output.moveTo(point);
 }
 
 MyError plot_draw_line(const Draw::Point& point,
                        CoreJobWS& coreJob)
 {
-    Output output(toJobWS(coreJob));
+    Output& output(toJobWS(coreJob).output());
     return output.lineTo(point);
 }
 
@@ -62,20 +62,20 @@ MyError plot_draw_bezier(const Draw::Point& control1,
                          const Draw::Point& endPoint,
                          CoreJobWS& coreJob)
 {
-    Output output(toJobWS(coreJob));
+    Output& output(toJobWS(coreJob).output());
     return output.bezierTo(control1, control2, endPoint);
 }
 
 MyError plot_draw_close(CoreJobWS& coreJob)
 {
-    Output output(toJobWS(coreJob));
+    Output& output(toJobWS(coreJob).output());
     return output.closePath();
 }
 
 MyError plot_draw_finish(PlotDrawMode mode,
                          CoreJobWS& coreJob)
 {
-    Output output(toJobWS(coreJob));
+    Output& output(toJobWS(coreJob).output());
 
     switch (mode) {
     case PlotDrawMode_Stroke:
@@ -143,7 +143,7 @@ MyError plot_dottedbothends(const Point<OS::Unit>& p0,
 {
     (void)p2;
     JobWS& job = toJobWS(coreJob);
-    Output output(job);
+    Output& output(job.output());
 
     MyError err = plot_draw_start(PlotDrawMode_Stroke, coreJob);
     if (err != nullptr)
@@ -174,7 +174,7 @@ MyError plot_fillclipbox(CoreJobWS& coreJob)
         return nullptr;
 
     JobWS& job = toJobWS(coreJob);
-    Output output(job);
+    Output& output(job.output());
 
     MyError err = plotPrepareOutput(output, job);
     if (err != nullptr)

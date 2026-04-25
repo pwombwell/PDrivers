@@ -153,11 +153,7 @@ MyError managejob_init(const char *title, CoreJobWS& coreJobWS)
                                   psWS.globalaccents != 0,
                                   psWS.globallevel2 != 0);
 
-    // Initialise bput and ASCII85 workspaces. ARM just reset its column
-    // counter to zero.
-    OutputBuffer::reset();
-
-    Output output(job);
+    Output& output(job.output());
 
 #if PSDebugManageJ
     err = output.write("% managejob_init\n");
@@ -250,7 +246,7 @@ MyError managejob_finalise(CoreJobWS& coreJob)
     PS::Document& document(job.document());
     MyError err;
 
-    Output output(job);
+    Output& output(job.output());
 
 #if PSDebugManageJ
     err = output.write("% managejob_finalise\n");
@@ -320,7 +316,7 @@ MyError managejob_finalise(CoreJobWS& coreJob)
 MyError managejob_suspend(CoreJobWS& job)
 {
     // Must not produce printer output, yet this clearly can...
-    Output output(toJobWS(job));
+    Output& output(toJobWS(job).output());
 
     return output.flush();
 }
@@ -332,6 +328,6 @@ MyError managejob_resume(CoreJobWS& job)
 
 MyError managejob_abort(CoreJobWS& job)
 {
-    /* Set the output stream to 0 if the job is aborted. */
-    return nullptr;// FIXME:  XOS_Args(3, job.jobhandle, 0);
+    // Set the file extent to 0 if the job is aborted.
+    return nullptr; // FIXME: OS::setExtent(job.jobhandle, 0);
 }

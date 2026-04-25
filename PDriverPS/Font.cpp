@@ -132,7 +132,7 @@ MyError font_declare(const char *name, uint32_t flags, CoreJobWS& coreJob)
     CoreWS& ws = CoreWS::instance();
     JobWS& jobWS = (JobWS&)coreJob;
     PDriverWS& psWS = (PDriverWS&)ws;
-    Output output(jobWS);
+    Output& output(jobWS.output());
     PS::FontCatalogue& fonts(jobWS.document().fonts());
 
 #if BeingDeveloped
@@ -244,7 +244,7 @@ MyError font_stringstart(uint32_t *max_chars_minus1,
     JobWS& jobWS = (JobWS&)coreJob;
     const FontPaintState& fontPaint = ws.fontPaint();
     PDriverWS& psWS = (PDriverWS&)ws;
-    Output output(jobWS);
+    Output& output(jobWS.output());
     MyError err = nullptr;
 #if PSDebugFont
     err = output.write("% font_stringstart\n");
@@ -298,7 +298,7 @@ MyError font_stringend(CoreJobWS& coreJob)
 {
     CoreWS& ws = CoreWS::instance();
     JobWS& jobWS = (JobWS&)coreJob;
-    Output output(jobWS);
+    Output& output(jobWS.output());
 #if PSCoordSpeedUps
 #if PSDebugFont
     MyError err = output.write("% font_stringend\n");
@@ -326,7 +326,7 @@ MyError font_passstart(uint32_t pass, CoreJobWS& coreJob)
     JobWS& jobWS = (JobWS&)coreJob;
     const FontPaintState& fontPaint = ws.fontPaint();
     PDriverWS& psWS = (PDriverWS&)ws;
-    Output output(jobWS);
+    Output& output(jobWS.output());
     MyError err = nullptr;
 #if PSDebugFont
     err = output.write("% font_passstart\n");
@@ -363,7 +363,7 @@ MyError font_passend(uint32_t pass, CoreJobWS& coreJob)
     JobWS& job = (JobWS&)coreJob;
     PDriverWS& psWS = PDriverWS::instance();
     const FontPaintState& fontPaint = psWS.fontPaint();
-    Output output(job);
+    Output& output(job.output());
     if (pass != 2) {
         return nullptr;
     }
@@ -399,7 +399,7 @@ MyError font_paintchunk(const uint8_t *chunk,
     const FontPaintState& fontPaint = ws.fontPaint();
     PDriverWS& psWS = (PDriverWS&)ws;
 
-    Output output(job);
+    Output& output(job.output());
     
 #if PSDebugFont
     err = output.write("% font_paintchunk\n");
@@ -706,7 +706,7 @@ MyError font_bg(uint32_t gcol,
                 CoreJobWS& coreJob)
 {
     JobWS& jobWS = (JobWS&)coreJob;
-    Output output(jobWS);
+    Output& output(jobWS.output());
 #if PSDebugFont
     MyError err = output.write("% font_bg\n");
     if (err) {
@@ -724,7 +724,7 @@ MyError font_fg(uint32_t gcol,
                 CoreJobWS& coreJob)
 {
     JobWS& jobWS = (JobWS&)coreJob;
-    Output output(jobWS);
+    Output& output(jobWS.output());
 #if PSDebugFont
     MyError err = output.write("%! font_fg\n");
     if (err) {
@@ -742,7 +742,7 @@ MyError font_absbg(uint32_t bbGGRR00,
                    CoreJobWS& coreJob)
 {
     JobWS& jobWS = (JobWS&)coreJob;
-    Output output(jobWS);
+    Output& output(jobWS.output());
 #if PSDebugFont
     MyError err = output.write("% font_absbg\n");
     if (err) {
@@ -760,7 +760,7 @@ MyError font_absfg(uint32_t bbGGRR00,
                    CoreJobWS& coreJob)
 {
     JobWS& jobWS = (JobWS&)coreJob;
-    Output output(jobWS);
+    Output& output(jobWS.output());
 #if PSDebugFont
     MyError err = output.write("% font_absfg\n");
     if (err) {
@@ -779,7 +779,7 @@ MyError font_coloffset(int32_t offset,
 {
     CoreWS& ws = CoreWS::instance();
     JobWS& jobWS = (JobWS&)coreJob;
-    Output output(jobWS);
+    Output& output(jobWS.output());
 #if PSDebugFont
     MyError err = output.write("% font_coloffset\n");
     if (err) {
@@ -797,7 +797,7 @@ MyError font_savecolours(CoreJobWS& coreJob)
 {
     CoreWS& ws = CoreWS::instance();
     JobWS& jobWS = (JobWS&)coreJob;
-    Output output(jobWS);
+    Output& output(jobWS.output());
 #if PSDebugFont
     MyError err = output.write("% font_savecolours\n");
     if (err) {

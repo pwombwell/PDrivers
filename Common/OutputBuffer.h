@@ -9,7 +9,7 @@
 class OutputBuffer
 {
 public:
-    OutputBuffer(FileHandle file) : m_file(file) { }
+    OutputBuffer(FileHandle file) : m_file(file), m_col(0), m_written(0) { }
 
     MyError write(const char* s);   // `output_immstring`
     MyError write(const char* s, size_t len);
@@ -34,22 +34,24 @@ public:
 //    MyError writeVariable(const char* v); // `output_variable`
 
     MyError flush();
-    static void reset() { s_col = 0; }
-    static uint8_t col() { return s_col; }
-    static void append(char c) { s_bytes[s_col++] = c; }
+    uint8_t col() const { return m_col; }
+    size_t written() const { return m_written; }
+    void append(char c) { m_bytes[m_col++] = c; }
 
 protected:
     FileHandle file() const { return m_file; }
-    static char* bytes() { return s_bytes; }
+    char* bytes() { return m_bytes; }
 
 private:
     MyError bput(char c);   //`bput`
 
 private:
-    static char         s_bytes[93];
-    static uint8_t      s_col;
-
     const FileHandle    m_file;
+
+    char                m_bytes[93];
+    uint8_t             m_col;
+
+    size_t              m_written;
 };
 
 #endif
