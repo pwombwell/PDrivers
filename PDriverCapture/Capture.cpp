@@ -172,10 +172,12 @@ MyError pagebox_setup(int32_t copies,
                               CoreJobWS& coreJob)
 {
     UNUSED(page_number);
+    CoreWS& ws = CoreWS::instance();
 
     JobWS& job = (JobWS&)coreJob;
 
     job.m_currentRect = job.rectlist.head();
+    ws.m_countingPass = false;
 
     return captureLogf(job, "pagebox_setup %ld %u",
                        (long)copies,

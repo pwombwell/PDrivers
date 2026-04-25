@@ -1,4 +1,5 @@
 #include "Core/PDriver.h"
+#include "PDriverPDF.h"
 #include "Output.h"
 
 #include "GlobalWS.h"
