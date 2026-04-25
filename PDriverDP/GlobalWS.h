@@ -59,9 +59,6 @@ public:
     uint8_t pending_info_data[256]; // FIXME: Similarly, this is set by configure_setdriver().
 
     PDumperList pdumper_list;
-
-private:
-    static PDriverWS* s_instance;
 };
 
 #endif

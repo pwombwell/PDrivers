@@ -114,9 +114,6 @@ public:
     // the word containing the left, bottom, right and top bounds in most to
     // least significant order.
     uint32_t colourbounds[0x101];
-
-private:
-    static PDriverWS* s_instance;
 };
 
 #endif

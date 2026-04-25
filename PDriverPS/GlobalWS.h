@@ -107,9 +107,6 @@ public:
 
     /* Bounds for the position of each colour in current sprite chunk. */
     uint32_t colourbounds[0x101];
-
-private:
-    static PDriverWS* s_instance;
 };
 
 #endif

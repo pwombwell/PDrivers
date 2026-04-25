@@ -3,7 +3,7 @@
 #include "GlobalWS.h"
 #include "JobWS.h"
 #include "PDriverCapture.h"
-#include "cmhg.h"
+//#include "cmhg.h"
 
 #include "Core/Device.h"
 #include "Core/Job.h"
@@ -65,6 +65,11 @@ static MyError captureLogf(const CoreJobWS& job, const char* format, ...)
 static MyError captureLog(const CoreJobWS& job, const char* name)
 {
     return captureLogf(job, "%s", name);
+}
+
+static const char* capturePrintableOrNull(const char* text)
+{
+    return text != nullptr ? text : "<null>";
 }
 
 static MyError captureDrawMatrix(const Draw::Matrix* matrix, const CoreJobWS& job)
@@ -216,7 +221,7 @@ MyError configure_init(CoreWS& ws)
                                            PDriverInfo::Features_SetDevice |
                                            PDriverInfo::Features_DeclareFont;
     ws.globalInfo = SetPDriverInfo(pixelResX, pixelResY, features,
-                                   Module_Title, pixelResX, pixelResY, 0);
+                                   "PDriverCapture", pixelResX, pixelResY, 0);
 
     ws.pageSize.size.width = 594960;
     ws.pageSize.size.height = 841920;
@@ -224,6 +229,8 @@ MyError configure_init(CoreWS& ws)
     ws.pageSize.rect.y0 = 36000;
     ws.pageSize.rect.x1 = 577680;
     ws.pageSize.rect.y1 = 805920;
+
+    return nullptr;
 }
 
 void configure_finalise(CoreWS& ws)
@@ -306,7 +313,6 @@ MyError pagebox_setup(int32_t copies,
                               const char* page_number,
                               CoreJobWS& coreJob)
 {
-    UNUSED(page_number);
     CoreWS& ws = CoreWS::instance();
 
     JobWS& job = (JobWS&)coreJob;
@@ -314,9 +320,10 @@ MyError pagebox_setup(int32_t copies,
     job.m_currentRect = job.rectlist.head();
     ws.m_countingPass = false;
 
-    return captureLogf(job, "pagebox_setup %ld %u",
+    return captureLogf(job, "pagebox_setup %ld %u '%s'",
                        (long)copies,
-                       (unsigned)page_sequence);
+                       (unsigned)page_sequence,
+                       capturePrintableOrNull(page_number));
 }
 
 MyError pagebox_nextbox(uint32_t& copies,
@@ -325,15 +332,13 @@ MyError pagebox_nextbox(uint32_t& copies,
                         CoreJobWS& coreJob)
 {
     JobWS& job = (JobWS&)coreJob;
-
-    MyError err = captureLogf(job, "pagebox_nextbox %u", (unsigned)copies);
-    if (err != nullptr)
-        return err;
+    const uint32_t copiesIn = copies;
 
     UserRectangle* rect = job.m_currentRect;
     if (rect == nullptr) {
         copies = 0;
-        return nullptr;
+        return captureLogf(job, "pagebox_nextbox_result %u 0",
+                           (unsigned)copiesIn);
     }
 
     job.m_currentRect = rect->next();
@@ -347,7 +352,27 @@ MyError pagebox_nextbox(uint32_t& copies,
     rectId = rect->rectangleid;
     box = Rect<OS::Unit>(Offset<OS::Unit>(0, 0), rect->rectbox);
 
-    return nullptr;
+    return captureLogf(job,
+                       "pagebox_nextbox_result %u %u %u {{%d %d} {%d %d}} "
+                       "%x {%d %d} {%d %d} {%d %d} {%ld %ld %ld %ld}",
+                       copiesIn,
+                       copies,
+                       rectId,
+                       box.x0.raw(),
+                       box.y0.raw(),
+                       box.x1.raw(),
+                       box.y1.raw(),
+                       job.usersbg,
+                       job.usersbottomleft.x.raw(),
+                       job.usersbottomleft.y.raw(),
+                       job.usersoffset.dx.raw(),
+                       job.usersoffset.dy.raw(),
+                       job.usersbox.width.raw(),
+                       job.usersbox.height.raw(),
+                       job.userstransform.a.raw(),
+                       job.userstransform.b.raw(),
+                       job.userstransform.c.raw(),
+                       job.userstransform.d.raw());
 }
 
 MyError pagebox_setmaxbox(CoreJobWS& coreJob)
@@ -864,6 +889,7 @@ MyError jpeg_plottransformed(const uint8_t* jpeg,
 
 MyError screendump_dump(int32_t handle)
 {
+    return nullptr;
 }
 
 MyError picture_insert(FileHandle insertFrom,

@@ -1515,7 +1515,7 @@ static Rect<OS::Unit> scaleBox(const Rect<OS::Unit>& box, JobWS& job)
                        XScale(Draw::fromOSUnit(box.x1), job) - currentOffset.dx,
                        YScale(Draw::fromOSUnit(box.y1), job) - currentOffset.dy);
     
-    Rect<OS::Unit> out(toOSUnit(t.x0), toOSUnit(t.y0), toOSUnit(t.x1), toOSUnit(t.y1));
+    return Rect<OS::Unit>(toOSUnit(t.x0), toOSUnit(t.y0), toOSUnit(t.x1), toOSUnit(t.y1));
 }
 
 static OS::Unit scaleBoxY(JobWS& job, OS::Unit y)

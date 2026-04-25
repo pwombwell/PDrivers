@@ -91,11 +91,11 @@ static Draw::Unit scale(Draw::Unit v, Base::Fixed<16> scale) {
 }
 
 Draw::Unit XScale(Draw::Unit v, JobWS& job) {
-    Draw::Unit scaled = scale(v, job.output().currentXScaleNEW());
+    return scale(v, job.output().currentXScaleNEW());
 }
 
 Draw::Unit YScale(Draw::Unit v, JobWS& job) {
-    Draw::Unit scaled = scale(v, job.output().currentYScaleNEW());
+    return scale(v, job.output().currentYScaleNEW());
 }
 
 /* ---- PDumper helpers ---- */
