@@ -39,7 +39,6 @@ static MyError ensureSystemVariable(const char* name, const char*value)
     // Test if a var is set, if not, set it.
     uint32_t len = OS::readVarValSize(name, OS::VarType_String);
 
-debugLog("[ensureSystemVariable] %s  size:%d", name, len);
     // If not set, set it to the default.
     if (len == 0)
         return OS::setVarVal(name, value, strlen(value), OS::VarType_String);

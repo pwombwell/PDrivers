@@ -11,8 +11,8 @@ struct Offset {
     T dy;
 
     Offset() {}
-    Offset(const Offset& rhs) : dx(rhs.dx), dy(rhs.dy) {}
-    Offset(const T& dx, const T& dy) : dx(dx), dy(dy) {}
+//    Offset(const Offset& rhs) : dx(rhs.dx), dy(rhs.dy) {}
+    Offset(const T dx, const T dy) : dx(dx), dy(dy) {}
 
     Offset& operator+=(const Offset& rhs) { dx += rhs.dx; dy += rhs.dy; return *this; }
     Offset& operator-=(const Offset& rhs) { dx -= rhs.dx; dy -= rhs.dy; return *this; }
@@ -20,6 +20,8 @@ struct Offset {
     Offset operator+(const Offset& rhs) const { return Offset(dx + rhs.dx, dy + rhs.dy); }
     Offset operator-(const Offset& rhs) const { return Offset(dx - rhs.dx, dy - rhs.dy); }
     Offset operator-() const { return Offset(-dx, -dy); }
+
+    bool operator==(const Offset& rhs) const { return dx == rhs.dx && dy == rhs.dy; }
 };
 
 } } // namsepace riscos::Geometry

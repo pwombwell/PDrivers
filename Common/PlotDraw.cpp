@@ -7,6 +7,7 @@
 static Draw::Unit plotTimesK(Draw::Unit value)
 {
     // 4*(sqrt(2)-1)/3 = &8D6289/2^24
+    return Draw::Unit::fromRaw((int64_t(value.raw()) * 0x8D6289) >> 24);
     int32_t tmp = value.raw() * 0x8d;
     int32_t accum = tmp >> 8;
     tmp = value.raw() * 0x62;
@@ -44,48 +45,39 @@ static Draw::Unit scaleAndSqrt(const OS::Unit64& value)
     return Draw::Unit::fromRaw((value << 16).sqrt().raw());
 }
 
-static Draw::Point addDrawPoints(const Draw::Point& a,
-                                 const Draw::Point& b)
-{
-    return Draw::Point(a.x + b.x, a.y + b.y);
-}
-
 enum Quadrant {
-    Q0,
-    Q1,
-    Q2,
-    Q3
+    Q0, Q1, Q2, Q3
 };
 
-static Quadrant quadrant(const Draw::Point& point)
+static Quadrant quadrant(const Draw::Offset& point)
 {
-    if (point.x < Draw::Unit::zero())
-        return (point.y > Draw::Unit::zero()) ? Q1 : Q2;
-    if (point.y < Draw::Unit::zero())
+    if (point.dx < Draw::Unit::zero())
+        return (point.dy > Draw::Unit::zero()) ? Q1 : Q2;
+    if (point.dy < Draw::Unit::zero())
         return Q3;
-    if (point.x == Draw::Unit::zero())
+    if (point.dx == Draw::Unit::zero())
         return Q1;
 
     return Q0;
 }
 
-static Draw::Point boundaryForQuadrant(Quadrant quadrant,
+static Draw::Offset boundaryForQuadrant(Quadrant quadrant,
                                        const Draw::Unit& radius)
 {
     const Draw::Unit zero = Draw::Unit::zero();
 
     switch (quadrant) {
     case Q0:
-        return Draw::Point(zero, radius);
+        return Draw::Offset(zero, radius);
     case Q1:
-        return Draw::Point(-radius, zero);
+        return Draw::Offset(-radius, zero);
     case Q2:
-        return Draw::Point(zero, -radius);
+        return Draw::Offset(zero, -radius);
     case Q3:
-        return Draw::Point(radius, zero);
+        return Draw::Offset(radius, zero);
     }
 
-    return Draw::Point();
+    return Draw::Offset();
 }
 
 // Given two points A and B on the same circle, determine whether the
@@ -96,63 +88,63 @@ static Draw::Point boundaryForQuadrant(Quadrant quadrant,
 // before it reaches B.
 // true: you must first go to the axis boundary for A's quadrant. `07`
 // false: you can go straight from A to B. `06`
-static bool needsBoundaryBefore(const Draw::Point& a,
-                                const Draw::Point& b)
+static bool needsBoundaryBefore(const Draw::Offset& a,
+                                const Draw::Offset& b)
 {
     const Draw::Unit zero = Draw::Unit::zero();
 
     // `04`
-    if (b.x >= zero) {
+    if (b.dx >= zero) {
         // b is in Q0 or Q3, or on the y-axis
-        if (b.x == zero && a.x == zero)
+        if (b.dx == zero && a.dx == zero)
             return false;
-        if (a.y > b.y)
+        if (a.dy > b.dy)
             return true;         // need Ay < By
     } else {
         // `41`
         // b is in Q1 or Q2.
-        if (a.y < b.y)
+        if (a.dy < b.dy)
             return true;         // need Ay > By
-        if (a.y == zero)
+        if (a.dy == zero)
             return false;
     }
 
     // `42`
-    if (b.y >= zero)
-        return a.x < b.x;        // need Ax > Bx
+    if (b.dy >= zero)
+        return a.dx < b.dx;        // need Ax > Bx
 
     // `43`
-    return a.x > b.x;            // need Ax < Bx
+    return a.dx > b.dx;            // need Ax < Bx
 }
 
 // `03`. Only entered if a.x == 0 || a.y == 0.
-static void quarterControls(const Draw::Point& a,
+static void quarterControls(const Draw::Offset& a,
                             const Draw::Unit& radius,
                             const Draw::Unit& k,
-                            Draw::Point& control1,
-                            Draw::Point& control2)
+                            Draw::Offset& control1,
+                            Draw::Offset& control2)
 {
     const Draw::Unit zero = Draw::Unit::zero();
 
-    if (a.x != zero) {
+    if (a.dx != zero) {
         // Ay == 0: control points determined by sign of Ax
-        if (a.x > zero) {
-            control1 = Draw::Point(radius, k);
-            control2 = Draw::Point(k, radius);
+        if (a.dx > zero) {
+            control1 = Draw::Offset(radius, k);
+            control2 = Draw::Offset(k, radius);
         } else {
-            control1 = Draw::Point(-radius, -k);
-            control2 = Draw::Point(-k, -radius);
+            control1 = Draw::Offset(-radius, -k);
+            control2 = Draw::Offset(-k, -radius);
         }
         return;
     }
 
     // Ax == 0: control points determined by sign of Ay
-    if (a.y > zero) {
-        control1 = Draw::Point(-k, radius);
-        control2 = Draw::Point(-radius, k);
+    if (a.dy > zero) {
+        control1 = Draw::Offset(-k, radius);
+        control2 = Draw::Offset(-radius, k);
     } else {
-        control1 = Draw::Point(k, -radius);
-        control2 = Draw::Point(radius, -k);
+        control1 = Draw::Offset(k, -radius);
+        control2 = Draw::Offset(radius, -k);
     }
 }
 
@@ -226,9 +218,8 @@ static MyError plotPathCircle(const Point<OS::Unit>& edge,
                               CoreJobWS& coreJob)
 {
     const Offset<OS::Unit> diff(centre - edge);
-    const OS::Unit64 radiusSq(diff.dx.mul64(diff.dx) +
-                              diff.dy.mul64(diff.dy));
 
+    const OS::Unit64 radiusSq(diff.dx.mul64(diff.dx) + diff.dy.mul64(diff.dy));
     const Draw::Unit radius = scaleAndSqrt(radiusSq);
     const Draw::Unit k = plotTimesK(radius);
 
@@ -241,8 +232,8 @@ static MyError plotPathCircle(const Point<OS::Unit>& edge,
     const Draw::Unit yTop = centrePoint.y + radius;
     const Draw::Unit yBottom = centrePoint.y - radius;
 
-    MyError err = plot_draw_move(Draw::Point(centrePoint.x, yBottom), coreJob);
-    if (err != nullptr)
+    MyError err;
+    if ((err = plot_draw_move(Draw::Point(centrePoint.x, yBottom), coreJob)) != nullptr)
         return err;
     if ((err = plot_draw_bezier(Draw::Point(centrePoint.x + k, yBottom),
                                 Draw::Point(xRight, centrePoint.y - k),
@@ -259,58 +250,59 @@ static MyError plotPathCircle(const Point<OS::Unit>& edge,
                                 Draw::Point(xLeft, centrePoint.y),
                                 coreJob)) != nullptr)
         return err;
-
     return plot_draw_bezier(Draw::Point(xLeft, centrePoint.y - k),
                             Draw::Point(centrePoint.x - k, yBottom),
                             Draw::Point(centrePoint.x, yBottom),
                             coreJob);
 }
 
+// `plot_GenerateArcPath`
 static MyError plotPathArc(const Point<OS::Unit>& end,
                            const Point<OS::Unit>& start,
                            const Point<OS::Unit>& centre,
                            CoreJobWS& coreJob)
 {
+    MyError err;
+
     const Draw::Unit zero = Draw::Unit::zero();
 
-    const Offset<OS::Unit> centreOffset(centre.toOffset());
-    const Point<OS::Unit> endRel = end - centreOffset;
-    const Point<OS::Unit> startRel = start - centreOffset;
+    const Offset<OS::Unit> endRel(end - centre);
+    const Offset<OS::Unit> startRel(start - centre);
 
-    const OS::Unit64 angleSq(endRel.x.mul64(endRel.x) +
-                             endRel.y.mul64(endRel.y));
-    const OS::Unit64 radiusSq(startRel.x.mul64(startRel.x) +
-                              startRel.y.mul64(startRel.y));
-
+    const OS::Unit64 angleSq(endRel.dx.mul64(endRel.dx) +
+                             endRel.dy.mul64(endRel.dy));
     const Draw::Unit angleLen = scaleAndSqrt(angleSq);
+
+    const OS::Unit64 radiusSq(startRel.dx.mul64(startRel.dx) +
+                              startRel.dy.mul64(startRel.dy));
     const Draw::Unit radius = scaleAndSqrt(radiusSq);
+
     if (radius == zero)
         return plot_draw_move(Draw::fromOSUnit(start), coreJob);
 
     const Draw::Unit kQuarter = plotTimesK(radius);
 
     const Draw::Point centrePoint(Draw::fromOSUnit(centre));
-    Draw::Point pointA(Draw::fromOSUnit(startRel));
-    Draw::Point pointB(Draw::fromOSUnit(endRel));
+    Draw::Offset pointA(Draw::fromOSUnit(startRel));
+    Draw::Offset pointB(Draw::fromOSUnit(endRel));
 
     if (angleLen == zero) {
         pointB = pointA;
     } else {
-        pointB = Draw::Point(plotDivide(pointB.x.mul64(radius), angleLen),
-                             plotDivide(pointB.y.mul64(radius), angleLen));
+        pointB = Draw::Offset(plotDivide(pointB.dx.mul64(radius), angleLen),
+                                    plotDivide(pointB.dy.mul64(radius), angleLen));
 
-        if (pointB.y == zero)
-            pointB.x = radius;
-        if (pointB.x == zero)
-            pointB.y = radius;
+        if (pointB.dy == zero)
+            pointB.dx = radius;
+        if (pointB.dx == zero)
+            pointB.dy = radius;
     }
 
-    MyError err = plot_draw_move(addDrawPoints(centrePoint, pointA), coreJob);
-    if (err != nullptr)
+    if ((err = plot_draw_move(centrePoint + pointA, coreJob)) != nullptr)
         return err;
 
     for (;;) {
-        Draw::Point segment(pointB);
+        Draw::Offset segment(pointB);
 
         const Quadrant quadA = quadrant(pointA);
         const Quadrant quadB = quadrant(pointB);
@@ -318,24 +310,22 @@ static MyError plotPathArc(const Point<OS::Unit>& end,
         if (quadA != quadB || needsBoundaryBefore(pointA, segment))
             segment = boundaryForQuadrant(quadA, radius);
 
-        if (pointA.x == zero || pointA.y == zero) {
-            Draw::Point control1;
-            Draw::Point control2;
+        if (pointA.dx == zero || pointA.dy == zero) {
+            Draw::Offset control1;
+            Draw::Offset control2;
             quarterControls(pointA, radius, kQuarter, control1, control2);
 
-            err = plot_draw_bezier(addDrawPoints(centrePoint, control1),
-                                   addDrawPoints(centrePoint, control2),
-                                   addDrawPoints(centrePoint, segment),
+            err = plot_draw_bezier(centrePoint + control1,
+                                   centrePoint + control2,
+                                   centrePoint + segment,
                                    coreJob);
         } else {
-            const Point<OS::Unit> a(pointA.x.toIntTruncated(),
-                                    pointA.y.toIntTruncated());
-            const Point<OS::Unit> b(segment.x.toIntTruncated(),
-                                    segment.y.toIntTruncated());
+            const Point<OS::Unit> a(pointA.dx.toIntTruncated(),
+                                    pointA.dy.toIntTruncated());
+            const Point<OS::Unit> b(segment.dx.toIntTruncated(),
+                                    segment.dy.toIntTruncated());
 
-            const OS::Unit64 r9(radiusSq +
-                                a.x.mul64(b.x) +
-                                a.y.mul64(b.y));
+            const OS::Unit64 r9(radiusSq + a.x.mul64(b.x) + a.y.mul64(b.y));
             const OS::Unit64 doubled(r9.mul(radiusSq) * 2);
             const OS::Unit64 numerator((doubled.sqrt() - r9) * 4);
             OS::Unit64 divisor((a.x.mul64(b.y) - a.y.mul64(b.x)) * 3);
@@ -349,14 +339,14 @@ static MyError plotPathArc(const Point<OS::Unit>& end,
             if (k.raw() < 0)
                 k = -k;
 
-            const Draw::Point control1(pointA.x - pointA.y.mul(k),
-                                       pointA.y + pointA.x.mul(k));
-            const Draw::Point control2(segment.x + segment.y.mul(k),
-                                       segment.y - segment.x.mul(k));
+            const Draw::Offset control1(pointA.dx - pointA.dy.mul(k),
+                                              pointA.dy + pointA.dx.mul(k));
+            const Draw::Offset control2(segment.dx + segment.dy.mul(k),
+                                              segment.dy - segment.dx.mul(k));
 
-            err = plot_draw_bezier(addDrawPoints(centrePoint, control1),
-                                   addDrawPoints(centrePoint, control2),
-                                   addDrawPoints(centrePoint, segment),
+            err = plot_draw_bezier(centrePoint + control1,
+                                   centrePoint + control2,
+                                   centrePoint + segment,
                                    coreJob);
         }
 
@@ -373,48 +363,52 @@ static MyError plotPathArc(const Point<OS::Unit>& end,
 
 static MyError plotPathEllipse(const Point<OS::Unit>& p0,
                                const Point<OS::Unit>& p1,
-                               const Point<OS::Unit>& centre,
+                               const Point<OS::Unit>& c,
                                CoreJobWS& coreJob)
 {
-    const Draw::Point s0(Draw::fromOSUnit(p0));
-    const Draw::Point s1(Draw::fromOSUnit(p1));
-    const Draw::Point centrePoint(Draw::fromOSUnit(centre));
+    const Draw::Unit zero(Draw::Unit::zero());
+    const Draw::Point centre(Draw::fromOSUnit(c));
 
-    const Draw::Unit z = s0.x - centrePoint.x;
-    const Draw::Unit y = s0.y - centrePoint.y;
-    const Draw::Unit x = s1.x - centrePoint.x;
-    const Draw::Unit ky = plotTimesK(y);
-    const Draw::Unit kx = plotTimesK(x);
-    const Draw::Unit kz = plotTimesK(z);
+    const Draw::Unit xRadius = Draw::fromOSUnit(p1.x) - centre.x; // p1.y unused
 
-    MyError err = plot_draw_move(Draw::Point(centrePoint.x + x, centrePoint.y),
-                                 coreJob);
-    if (err != nullptr)
+    const Draw::Offset yAxis(Draw::fromOSUnit(p0) - centre);
+
+    const Draw::Unit yAxisXK = plotTimesK(yAxis.dx);
+    const Draw::Unit yAxisYK = plotTimesK(yAxis.dy);
+    const Draw::Unit xAxisK = plotTimesK(xRadius);
+
+    const Draw::Offset rightControl(xRadius + yAxisXK, yAxisYK);
+    const Draw::Offset topControl1(yAxis.dx + xAxisK, yAxis.dy);
+    const Draw::Offset topControl2(-yAxis.dx + xAxisK, -yAxis.dy);
+    const Draw::Offset leftControl(xRadius - yAxisXK, -yAxisYK);
+
+    MyError err;
+    // Move to right, curve to top, to left, to bottom, to right.
+    if ((err = plot_draw_move(centre + Draw::Offset(xRadius, zero), coreJob)) != nullptr)
         return err;
-    if ((err = plot_draw_bezier(Draw::Point(centrePoint.x + x + kz, centrePoint.y + ky),
-                                Draw::Point(centrePoint.x + z + kx, centrePoint.y + y),
-                                Draw::Point(centrePoint.x + z, centrePoint.y + y),
+    if ((err = plot_draw_bezier(centre + rightControl,
+                                centre + topControl1,
+                                centre + yAxis,
                                 coreJob)) != nullptr)
         return err;
-    if ((err = plot_draw_bezier(Draw::Point(centrePoint.x + z - kx, centrePoint.y + y),
-                                Draw::Point(centrePoint.x - x + kz, centrePoint.y + ky),
-                                Draw::Point(centrePoint.x - x, centrePoint.y),
+    if ((err = plot_draw_bezier(centre - topControl2,
+                                centre - leftControl,
+                                centre - Draw::Offset(xRadius, zero),
                                 coreJob)) != nullptr)
         return err;
-    if ((err = plot_draw_bezier(Draw::Point(centrePoint.x - x - kz, centrePoint.y - ky),
-                                Draw::Point(centrePoint.x - z - kx, centrePoint.y - y),
-                                Draw::Point(centrePoint.x - z, centrePoint.y - y),
+    if ((err = plot_draw_bezier(centre - rightControl,
+                                centre - topControl1,
+                                centre - yAxis,
                                 coreJob)) != nullptr)
         return err;
 
-    return plot_draw_bezier(Draw::Point(centrePoint.x - z + kx, centrePoint.y - y),
-                            Draw::Point(centrePoint.x + x - kz, centrePoint.y - ky),
-                            Draw::Point(centrePoint.x + x, centrePoint.y),
+    return plot_draw_bezier(centre + topControl2,
+                            centre + leftControl,
+                            centre + Draw::Offset(xRadius, zero),
                             coreJob);
 }
 
-static void plot_noend(Point<OS::Unit>& p0,
-                       const Point<OS::Unit>& p1)
+static void plot_noend(Point<OS::Unit>& p0, const Point<OS::Unit>& p1)
 {
     if (p0.x < p1.x)
         p0.x += OS::Unit(2);
@@ -427,8 +421,7 @@ static void plot_noend(Point<OS::Unit>& p0,
         p0.y -= OS::Unit(2);
 }
 
-static void plot_nostart(Point<OS::Unit>& p1,
-                         const Point<OS::Unit>& p0)
+static void plot_nostart(Point<OS::Unit>& p1, const Point<OS::Unit>& p0)
 {
     if (p1.x < p0.x)
         p1.x += OS::Unit(2);

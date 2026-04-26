@@ -5,11 +5,13 @@
 #include "PDriverCapture.h"
 //#include "cmhg.h"
 
+#include "Common/OutputBuffer.h"
+#include "Common/PlotDraw.h"
 #include "Core/Device.h"
+#include "Core/FontBlock.h"
 #include "Core/Job.h"
 #include "Core/UserRectangle.h"
 #include "Core/Workspace.h"
-#include "Common/PlotDraw.h"
 
 #include "RLibX/OSGBPB.h"
 
@@ -31,12 +33,13 @@ static MyError captureWrite(const CoreJobWS& job, const char* text)
     return OSGBPB::xwrite(job.jobhandle, text, (uint32_t)strlen(text), unwritten);
 }
 
+static MyError captureLog(const CoreJobWS& job, const char* name);
+
 static MyError captureLogv(const CoreJobWS& job, const char* format, va_list args)
 {
     debugLog("captureLogv file:%u fmt:'%s'", job.jobhandle, format);
-    // TODO(capture-replay): move to a structured trace format with a sidecar
-    // asset index. Sprite/JPEG/Image operations need stable asset IDs, not
-    // just scalar arguments.
+    // TODO(capture-replay): move to a structured trace format. Sprite/JPEG/Image
+    // operations need inline binary payload records, not just scalar arguments.
     static char line[320];
     int count = vsnprintf(line, sizeof(line), format, args);
     if (count < 0)
@@ -60,6 +63,193 @@ static MyError captureLogf(const CoreJobWS& job, const char* format, ...)
     MyError err = captureLogv(job, format, args);
     va_end(args);
     return err;
+}
+
+static void captureQuoteString(const char* text, char* line, size_t& out, size_t size)
+{
+    if (out < size)
+        line[out++] = '\'';
+
+    if (text != nullptr) {
+        while (*text != '\0' && out + 2 < size) {
+            unsigned char ch = (unsigned char)*text++;
+            if (ch == '\\' || ch == '\'') {
+                line[out++] = '\\';
+                line[out++] = (char)ch;
+            } else if (ch >= 32 && ch < 127) {
+                line[out++] = (char)ch;
+            }
+        }
+    }
+
+    if (out < size)
+        line[out++] = '\'';
+}
+
+static MyError captureWriteQuotedBytes(OutputBuffer& out,
+                                       const uint8_t* bytes,
+                                       uint32_t length)
+{
+    MyError err = out.write('\'');
+    for (uint32_t i = 0; i < length; i++) {
+        if (err == nullptr)
+            err = out.write("\\x");
+        if (err == nullptr)
+            err = out.writeHexByte(bytes != nullptr ? bytes[i] : 0);
+    }
+    if (err == nullptr)
+        err = out.write('\'');
+    return err;
+}
+
+static MyError captureEndLine(OutputBuffer& out)
+{
+    MyError err = out.write('\n');
+    if (err == nullptr)
+        err = out.flush();
+    return err;
+}
+
+static MyError captureWriteSpritePayload(OutputBuffer& out,
+                                          const Sprite::Selector& sprite)
+{
+    Sprite::ResolvedSelector resolved;
+    MyError err = sprite.resolve(resolved);
+    if (err != nullptr)
+        return err;
+
+    const Sprite::Header* header = resolved.header();
+    if (header == nullptr)
+        return MyError::OOM();
+
+    uint32_t length = header->next;
+    if (length < sizeof(Sprite::Header)) {
+        const Sprite::Area* area = resolved.area().ptr();
+        if (area != nullptr) {
+            const uint8_t* areaBytes = (const uint8_t*)area;
+            const uint8_t* headerBytes = (const uint8_t*)header;
+            if (headerBytes >= areaBytes && headerBytes < areaBytes + area->used)
+                length = (uint32_t)((areaBytes + area->used) - headerBytes);
+        }
+    }
+
+    if (length < sizeof(Sprite::Header))
+        return MyError::OOM();
+
+    return captureWriteQuotedBytes(out, (const uint8_t*)header, length);
+}
+
+static MyError captureWriteScale(OutputBuffer& out, const Sprite::ScaleFactor* scale)
+{
+    MyError err = out.write(' ');
+    if (err == nullptr)
+        err = out.write(scale != nullptr ? scale->multiplierX : 1);
+    if (err == nullptr)
+        err = out.write(' ');
+    if (err == nullptr)
+        err = out.write(scale != nullptr ? scale->multiplierY : 1);
+    if (err == nullptr)
+        err = out.write(' ');
+    if (err == nullptr)
+        err = out.write(scale != nullptr ? scale->divisorX : 1);
+    if (err == nullptr)
+        err = out.write(' ');
+    if (err == nullptr)
+        err = out.write(scale != nullptr ? scale->divisorY : 1);
+    return err;
+}
+
+static MyError captureWriteSourceRect(OutputBuffer& out, const Rect<OS::Unit>* sourceRect)
+{
+    MyError err = out.write(' ');
+    if (err == nullptr)
+        err = out.write(sourceRect != nullptr ? uint32_t(1) : uint32_t(0));
+    if (err == nullptr)
+        err = out.write(' ');
+    if (err == nullptr)
+        err = out.writeSpace(sourceRect != nullptr ? sourceRect->x0.raw() : 0);
+    if (err == nullptr)
+        err = out.writeSpace(sourceRect != nullptr ? sourceRect->y0.raw() : 0);
+    if (err == nullptr)
+        err = out.writeSpace(sourceRect != nullptr ? sourceRect->x1.raw() : 0);
+    if (err == nullptr)
+        err = out.write(sourceRect != nullptr ? sourceRect->y1.raw() : 0);
+    return err;
+}
+
+static MyError captureLogFontMappings(CoreJobWS& job)
+{
+    if (job.jobfontlist.head() == nullptr)
+        debugLog("No font mappings to output.");
+
+    for (const FontBlock* block = job.jobfontlist.head();
+         block != nullptr;
+         block = block->next()) {
+        if (block->riscos() == nullptr || block->alien() == nullptr)
+            continue;
+
+        char line[320];
+        int count = snprintf(line, sizeof(line),
+                             "font_map %u ",
+                             (unsigned)block->word());
+        if (count < 0)
+            continue;
+
+        size_t out = (size_t)count;
+        captureQuoteString(block->riscos(), line, out, sizeof(line));
+        if (out + 1 < sizeof(line))
+            line[out++] = ' ';
+        captureQuoteString(block->alien(), line, out, sizeof(line));
+        if (out >= sizeof(line))
+            out = sizeof(line) - 1;
+        line[out] = '\0';
+
+        MyError err;
+        if ((err = captureLog(job, line)) != nullptr)
+            return err;
+    }
+
+    return nullptr;
+}
+
+static MyError captureLogFontState(CoreJobWS& job)
+{
+    const FontPaintState& fontPaint = CoreWS::instance().fontPaint();
+
+    char fontName[128];
+    fontName[0] = '\0';
+    int32_t sizeX = 0;
+    int32_t sizeY = 0;
+    (void)XFont_ReadDefn(fontPaint.m_font,
+                         fontName,
+                         0x4C4C5546u,
+                         &sizeX,
+                         &sizeY);
+
+    char line[512];
+    int count = snprintf(line, sizeof(line),
+                         "font_state %u %u %ld %ld %ld %ld %ld %ld %ld %ld %ld %ld ",
+                         (unsigned)fontPaint.m_font,
+                         (unsigned)fontPaint.m_flags,
+                         (long)fontPaint.m_paintEndPosition.x.raw(),
+                         (long)fontPaint.m_paintEndPosition.y.raw(),
+                         (long)fontPaint.m_matrix.a.raw(),
+                         (long)fontPaint.m_matrix.b.raw(),
+                         (long)fontPaint.m_matrix.c.raw(),
+                         (long)fontPaint.m_matrix.d.raw(),
+                         (long)fontPaint.m_matrix.e.raw(),
+                         (long)fontPaint.m_matrix.f.raw(),
+                         (long)sizeX,
+                         (long)sizeY);
+    if (count < 0)
+        return nullptr;
+
+    size_t out = (size_t)count;
+    captureQuoteString(fontName, line, out, sizeof(line));
+    if (out >= sizeof(line))
+        out = sizeof(line) - 1;
+    line[out] = '\0';
+    return captureLog(job, line);
 }
 
 static MyError captureLog(const CoreJobWS& job, const char* name)
@@ -319,6 +509,10 @@ MyError pagebox_setup(int32_t copies,
 
     job.m_currentRect = job.rectlist.head();
     ws.m_countingPass = false;
+
+    MyError err = captureLogFontMappings(job);
+    if (err != nullptr)
+        return err;
 
     return captureLogf(job, "pagebox_setup %ld %u '%s'",
                        (long)copies,
@@ -602,16 +796,28 @@ MyError sprite_put(uint32_t reason,
                    const ColourTrans::Block* table,
                    CoreJobWS& job)
 {
-    // TODO(capture-replay): serialise referenced sprite content to disk
-    // (including mask/palette/metadata) and log an asset reference here.
-    UNUSED(sprite);
-    UNUSED(scale);
+    // Colour capture records the translated sprite bytes and the table pointer
+    // presence.  Monochrome capture can be added by generating a second table
+    // here and recording both variants; the capture size is not a concern.
     UNUSED(table);
-    return captureLogf(job, "sprite_put %u %ld %ld %u",
-                       (unsigned)reason,
-                       (long)point.x.raw(),
-                       (long)point.y.raw(),
-                       (unsigned)gcolAction);
+    char prefix[160];
+    snprintf(prefix, sizeof(prefix),
+             "sprite_put %u %ld %ld %u",
+             (unsigned)reason,
+             (long)point.x.raw(),
+             (long)point.y.raw(),
+             (unsigned)gcolAction);
+    OutputBuffer out(job.jobhandle);
+    MyError err = out.write(prefix);
+    if (err == nullptr)
+        err = captureWriteScale(out, scale);
+    if (err == nullptr)
+        err = out.write(' ');
+    if (err == nullptr)
+        err = captureWriteSpritePayload(out, sprite);
+    if (err == nullptr)
+        err = captureEndLine(out);
+    return err;
 }
 
 MyError sprite_mask(uint32_t reason,
@@ -620,14 +826,23 @@ MyError sprite_mask(uint32_t reason,
                     const Sprite::ScaleFactor* scale,
                     CoreJobWS& job)
 {
-    // TODO(capture-replay): serialise referenced sprite content to disk
-    // (including mask/palette/metadata) and log an asset reference here.
-    UNUSED(sprite);
-    UNUSED(scale);
-    return captureLogf(job, "sprite_mask %u %ld %ld",
-                       (unsigned)reason,
-                       (long)point.x.raw(),
-                       (long)point.y.raw());
+    char prefix[128];
+    snprintf(prefix, sizeof(prefix),
+             "sprite_mask %u %ld %ld",
+             (unsigned)reason,
+             (long)point.x.raw(),
+             (long)point.y.raw());
+    OutputBuffer out(job.jobhandle);
+    MyError err = out.write(prefix);
+    if (err == nullptr)
+        err = captureWriteScale(out, scale);
+    if (err == nullptr)
+        err = out.write(' ');
+    if (err == nullptr)
+        err = captureWriteSpritePayload(out, sprite);
+    if (err == nullptr)
+        err = captureEndLine(out);
+    return err;
 }
 
 MyError sprite_plotmasktransformed(uint32_t reason,
@@ -638,15 +853,31 @@ MyError sprite_plotmasktransformed(uint32_t reason,
                                    const Draw::Matrix& matrix,
                                    CoreJobWS& job)
 {
-    // TODO(capture-replay): preserve source-rect + transform data with asset
-    // IDs so replay can reconstruct exact sprite SWI query behaviour.
-    UNUSED(sprite);
-    UNUSED(sourceRect);
-    UNUSED(matrix);
-    return captureLogf(job, "sprite_plotmasktransformed %u %u %u",
-                       (unsigned)reason,
-                       (unsigned)flags,
-                       (unsigned)gcolAction);
+    char prefix[256];
+    snprintf(prefix, sizeof(prefix),
+             "sprite_plotmasktransformed_matrix %u %u %u",
+             (unsigned)reason,
+             (unsigned)flags,
+             (unsigned)gcolAction);
+    OutputBuffer out(job.jobhandle);
+    MyError err = out.write(prefix);
+    if (err == nullptr)
+        err = captureWriteSourceRect(out, sourceRect);
+    snprintf(prefix, sizeof(prefix),
+             " %ld %ld %ld %ld %ld %ld ",
+             (long)matrix.a.raw(),
+             (long)matrix.b.raw(),
+             (long)matrix.c.raw(),
+             (long)matrix.d.raw(),
+             (long)matrix.e.raw(),
+             (long)matrix.f.raw());
+    if (err == nullptr)
+        err = out.write(prefix);
+    if (err == nullptr)
+        err = captureWriteSpritePayload(out, sprite);
+    if (err == nullptr)
+        err = captureEndLine(out);
+    return err;
 }
 
 MyError sprite_plotmasktransformed(uint32_t reason,
@@ -657,15 +888,33 @@ MyError sprite_plotmasktransformed(uint32_t reason,
                                    const Sprite::Coords& coords,
                                    CoreJobWS& job)
 {
-    // TODO(capture-replay): preserve source-rect + transform data with asset
-    // IDs so replay can reconstruct exact sprite SWI query behaviour.
-    UNUSED(sprite);
-    UNUSED(sourceRect);
-    UNUSED(coords);
-    return captureLogf(job, "sprite_plotmasktransformed %u %u %u",
-                       (unsigned)reason,
-                       (unsigned)flags,
-                       (unsigned)gcolAction);
+    char prefix[320];
+    snprintf(prefix, sizeof(prefix),
+             "sprite_plotmasktransformed_coords %u %u %u",
+             (unsigned)reason,
+             (unsigned)flags,
+             (unsigned)gcolAction);
+    OutputBuffer out(job.jobhandle);
+    MyError err = out.write(prefix);
+    if (err == nullptr)
+        err = captureWriteSourceRect(out, sourceRect);
+    snprintf(prefix, sizeof(prefix),
+             " %ld %ld %ld %ld %ld %ld %ld %ld ",
+             (long)coords[0].x.raw(),
+             (long)coords[0].y.raw(),
+             (long)coords[1].x.raw(),
+             (long)coords[1].y.raw(),
+             (long)coords[2].x.raw(),
+             (long)coords[2].y.raw(),
+             (long)coords[3].x.raw(),
+             (long)coords[3].y.raw());
+    if (err == nullptr)
+        err = out.write(prefix);
+    if (err == nullptr)
+        err = captureWriteSpritePayload(out, sprite);
+    if (err == nullptr)
+        err = captureEndLine(out);
+    return err;
 }
 
 MyError sprite_plotspritetransformed(uint32_t reason,
@@ -677,16 +926,35 @@ MyError sprite_plotspritetransformed(uint32_t reason,
                                      const ColourTrans::Block* table,
                                      CoreJobWS& job)
 {
-    // TODO(capture-replay): preserve source-rect + transform data with asset
-    // IDs so replay can reconstruct exact sprite SWI query behaviour.
-    UNUSED(sprite);
-    UNUSED(sourceRect);
-    UNUSED(matrix);
+    // For now replay relies on the sprite palette and normal colour output.
+    // Capturing both colour and monochrome translation tables can be added here
+    // if we need exact monochrome printer output later.
     UNUSED(table);
-    return captureLogf(job, "sprite_plotspritetransformed %u %u %u",
-                       (unsigned)reason,
-                       (unsigned)flags,
-                       (unsigned)gcolAction);
+    char prefix[256];
+    snprintf(prefix, sizeof(prefix),
+             "sprite_plotspritetransformed_matrix %u %u %u",
+             (unsigned)reason,
+             (unsigned)flags,
+             (unsigned)gcolAction);
+    OutputBuffer out(job.jobhandle);
+    MyError err = out.write(prefix);
+    if (err == nullptr)
+        err = captureWriteSourceRect(out, sourceRect);
+    snprintf(prefix, sizeof(prefix),
+             " %ld %ld %ld %ld %ld %ld ",
+             (long)matrix.a.raw(),
+             (long)matrix.b.raw(),
+             (long)matrix.c.raw(),
+             (long)matrix.d.raw(),
+             (long)matrix.e.raw(),
+             (long)matrix.f.raw());
+    if (err == nullptr)
+        err = out.write(prefix);
+    if (err == nullptr)
+        err = captureWriteSpritePayload(out, sprite);
+    if (err == nullptr)
+        err = captureEndLine(out);
+    return err;
 }
 
 MyError sprite_plotspritetransformed(uint32_t reason,
@@ -698,16 +966,35 @@ MyError sprite_plotspritetransformed(uint32_t reason,
                                      const ColourTrans::Block* table,
                                      CoreJobWS& job)
 {
-    // TODO(capture-replay): preserve source-rect + transform data with asset
-    // IDs so replay can reconstruct exact sprite SWI query behaviour.
-    UNUSED(sprite);
-    UNUSED(sourceRect);
-    UNUSED(coords);
+    // See matrix overload: colour capture is the default initial format.
     UNUSED(table);
-    return captureLogf(job, "sprite_plotspritetransformed %u %u %u",
-                       (unsigned)reason,
-                       (unsigned)flags,
-                       (unsigned)gcolAction);
+    char prefix[320];
+    snprintf(prefix, sizeof(prefix),
+             "sprite_plotspritetransformed_coords %u %u %u",
+             (unsigned)reason,
+             (unsigned)flags,
+             (unsigned)gcolAction);
+    OutputBuffer out(job.jobhandle);
+    MyError err = out.write(prefix);
+    if (err == nullptr)
+        err = captureWriteSourceRect(out, sourceRect);
+    snprintf(prefix, sizeof(prefix),
+             " %ld %ld %ld %ld %ld %ld %ld %ld ",
+             (long)coords[0].x.raw(),
+             (long)coords[0].y.raw(),
+             (long)coords[1].x.raw(),
+             (long)coords[1].y.raw(),
+             (long)coords[2].x.raw(),
+             (long)coords[2].y.raw(),
+             (long)coords[3].x.raw(),
+             (long)coords[3].y.raw());
+    if (err == nullptr)
+        err = out.write(prefix);
+    if (err == nullptr)
+        err = captureWriteSpritePayload(out, sprite);
+    if (err == nullptr)
+        err = captureEndLine(out);
+    return err;
 }
 
 MyError vdu5_char(uint8_t ch, Point<OS::Unit> p, CoreWS& ws)
@@ -796,12 +1083,43 @@ MyError font_paintchunk(const uint8_t* chunk,
                                 uint32_t pass,
                                 CoreJobWS& job)
 {
-    UNUSED(chunk);
-    return captureLogf(job, "font_paintchunk %u %ld %ld %u",
-                       (unsigned)length,
-                       (long)position.x.raw(),
-                       (long)position.y.raw(),
-                       (unsigned)pass);
+    MyError err = captureLogFontState(job);
+    if (err != nullptr)
+        return err;
+
+    static char line[768];
+
+    int count = snprintf(line, sizeof(line),
+                         "font_paintchunk %u %ld %ld %u '",
+                         (unsigned)length,
+                         (long)position.x.raw(),
+                         (long)position.y.raw(),
+                         (unsigned)pass);
+    if (count < 0)
+        return nullptr;
+
+    size_t out = (size_t)count;
+    for (uint32_t i = 0; i < length && chunk != nullptr && out + 2 < sizeof(line); i++) {
+        uint8_t ch = chunk[i];
+        if (ch == '\\' || ch == '\'') {
+            line[out++] = '\\';
+            line[out++] = (char)ch;
+        } else if (ch >= 32 && ch < 127) {
+            line[out++] = (char)ch;
+        } else if (out + 4 < sizeof(line)) {
+            static const char hex[] = "0123456789abcdef";
+            line[out++] = '\\';
+            line[out++] = 'x';
+            line[out++] = hex[ch >> 4];
+            line[out++] = hex[ch & 0x0fu];
+        }
+    }
+
+    if (out + 2 >= sizeof(line))
+        out = sizeof(line) - 2;
+    line[out++] = '\'';
+    line[out] = '\0';
+    return captureLog(job, line);
 }
 
 MyError font_bg(uint32_t gcol, CoreJobWS& job)
@@ -845,16 +1163,28 @@ MyError jpeg_plotscaled(const uint8_t* jpeg,
                         const Sprite::ScaleFactor* scale,
                         CoreWS& ws)
 {
-    // TODO(capture-replay): write JPEG bytes to disk and log a content ID.
-    // Replay should load by ID rather than passing synthetic buffers.
-    UNUSED(jpeg);
-    UNUSED(scale);
     JobWS& job = *(JobWS*)ws.currentJob();
-    return captureLogf(job, "jpeg_plotscaled %ld %ld %u %u",
-                       (long)x.raw(),
-                       (long)y.raw(),
-                       (unsigned)length,
-                       (unsigned)flags);
+    char prefix[160];
+    uint32_t mulX = scale != nullptr ? scale->multiplierX : 1;
+    uint32_t mulY = scale != nullptr ? scale->multiplierY : 1;
+    uint32_t divX = scale != nullptr ? scale->divisorX : 1;
+    uint32_t divY = scale != nullptr ? scale->divisorY : 1;
+    snprintf(prefix, sizeof(prefix),
+             "jpeg_plotscaled %ld %ld %u %u %u %u %u ",
+             (long)x.raw(),
+             (long)y.raw(),
+             (unsigned)flags,
+             (unsigned)mulX,
+             (unsigned)mulY,
+             (unsigned)divX,
+             (unsigned)divY);
+    OutputBuffer out(job.jobhandle);
+    MyError err = out.write(prefix);
+    if (err == nullptr)
+        err = captureWriteQuotedBytes(out, jpeg, length);
+    if (err == nullptr)
+        err = captureEndLine(out);
+    return err;
 }
 
 MyError jpeg_plottransformed(const uint8_t* jpeg,
@@ -862,14 +1192,23 @@ MyError jpeg_plottransformed(const uint8_t* jpeg,
                              const Draw::Matrix& matrix,
                              CoreWS& ws)
 {
-    // TODO(capture-replay): write JPEG bytes to disk and log a content ID.
-    // Replay should load by ID rather than passing synthetic buffers.
-    UNUSED(jpeg);
-    UNUSED(matrix);
     JobWS& job = *(JobWS*)ws.currentJob();
-    return captureLogf(job, "jpeg_plottransformed %u %u",
-                       0u,
-                       (unsigned)length);
+    char prefix[192];
+    snprintf(prefix, sizeof(prefix),
+             "jpeg_plottransformed_matrix %ld %ld %ld %ld %ld %ld ",
+             (long)matrix.a.raw(),
+             (long)matrix.b.raw(),
+             (long)matrix.c.raw(),
+             (long)matrix.d.raw(),
+             (long)matrix.e.raw(),
+             (long)matrix.f.raw());
+    OutputBuffer out(job.jobhandle);
+    MyError err = out.write(prefix);
+    if (err == nullptr)
+        err = captureWriteQuotedBytes(out, jpeg, length);
+    if (err == nullptr)
+        err = captureEndLine(out);
+    return err;
 }
 
 MyError jpeg_plottransformed(const uint8_t* jpeg,
@@ -877,14 +1216,25 @@ MyError jpeg_plottransformed(const uint8_t* jpeg,
                              const Sprite::Coords& coords,
                              CoreWS& ws)
 {
-    // TODO(capture-replay): write JPEG bytes to disk and log a content ID.
-    // Replay should load by ID rather than passing synthetic buffers.
-    UNUSED(jpeg);
-    UNUSED(coords);
     JobWS& job = *(JobWS*)ws.currentJob();
-    return captureLogf(job, "jpeg_plottransformed %u %u",
-                       0u,
-                       (unsigned)length);
+    char prefix[256];
+    snprintf(prefix, sizeof(prefix),
+             "jpeg_plottransformed_coords %ld %ld %ld %ld %ld %ld %ld %ld ",
+             (long)coords[0].x.raw(),
+             (long)coords[0].y.raw(),
+             (long)coords[1].x.raw(),
+             (long)coords[1].y.raw(),
+             (long)coords[2].x.raw(),
+             (long)coords[2].y.raw(),
+             (long)coords[3].x.raw(),
+             (long)coords[3].y.raw());
+    OutputBuffer out(job.jobhandle);
+    MyError err = out.write(prefix);
+    if (err == nullptr)
+        err = captureWriteQuotedBytes(out, jpeg, length);
+    if (err == nullptr)
+        err = captureEndLine(out);
+    return err;
 }
 
 MyError screendump_dump(int32_t handle)

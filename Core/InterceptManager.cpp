@@ -78,8 +78,6 @@ MyError InterceptManager::change(Intercept wanted, bool recursed)
     if (wanted && (m_wimpReportFlag || !canInterceptOutput(m_ws)))
         wanted = Intercept_None;
 
-    debugLog("[InterceptManager change] requested:%x effective:%x active:%x", requested, wanted, active);
-
     Intercept changed = wanted ^ active;
     if (changed == Intercept_None)
         return nullptr;
@@ -146,10 +144,9 @@ MyError InterceptManager::change(Intercept wanted, bool recursed)
     if (!!(changed & Intercept_Font)) {
         // Undocumented, but Intercept.s sends r2 dependent on intercept_font,
         // and the font manager is more explicit: R2 = 0 or -1 (off or on).
+        // Asm doesn't check for error after service call.
         int32_t r2 = !!(wanted & Intercept_Font) ? -1 : 0;
-        err = _swix(OS_ServiceCall, _INR(1,2), Service_Print, r2);
-        if (err != nullptr)
-            goto fail;
+        _swix(OS_ServiceCall, _INR(1,2), Service_Print, r2);
         active ^= Intercept_Font;
     }
 

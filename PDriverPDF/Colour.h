@@ -5,7 +5,8 @@
 
 class JobWS;
 
-/* Ensure the correct colour is set in the PDF output. */
+// Routine to make certain the correct colour is set in the PDF
+// output
 MyError colour_ensure(JobWS& job);
 
 #endif

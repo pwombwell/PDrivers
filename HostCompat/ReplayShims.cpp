@@ -1,8 +1,10 @@
 #include "kernel.h"
+#include "swis.h"
 
 #include "Core/PDriver.h"
 
 #include "Core/Constants.h"
+#include "Core/FontBlock.h"
 #include "Core/InterceptColTrans.h"
 #include "Core/InterceptManager.h"
 #include "Core/Job.h"
@@ -27,7 +29,61 @@
 #include <string.h>
 #include <unistd.h>
 
+#include <string>
+#include <vector>
+
 static _kernel_oserror g_replayError;
+
+struct ReplayFontDefinition
+{
+    FontHandle  m_handle;
+    std::string m_name;
+    int32_t     m_sizeX;
+    int32_t     m_sizeY;
+};
+
+struct ReplayFontMap
+{
+    std::string m_riscosName;
+    std::string m_alienName;
+    uint32_t    m_word;
+};
+
+static std::vector<ReplayFontDefinition> g_replayFontDefinitions;
+static std::vector<ReplayFontMap> g_replayFontMaps;
+
+extern "C" void HostReplay_SetFontDefn(FontHandle handle,
+                                        const char* name,
+                                        int32_t sizeX,
+                                        int32_t sizeY)
+{
+    for (size_t i = 0; i < g_replayFontDefinitions.size(); i++) {
+        if (g_replayFontDefinitions[i].m_handle == handle) {
+            g_replayFontDefinitions[i].m_name = name != nullptr ? name : "";
+            g_replayFontDefinitions[i].m_sizeX = sizeX;
+            g_replayFontDefinitions[i].m_sizeY = sizeY;
+            return;
+        }
+    }
+
+    ReplayFontDefinition definition;
+    definition.m_handle = handle;
+    definition.m_name = name != nullptr ? name : "";
+    definition.m_sizeX = sizeX;
+    definition.m_sizeY = sizeY;
+    g_replayFontDefinitions.push_back(definition);
+}
+
+extern "C" void HostReplay_AddFontMap(const char* riscosName,
+                                       const char* alienName,
+                                       uint32_t word)
+{
+    ReplayFontMap map;
+    map.m_riscosName = riscosName != nullptr ? riscosName : "";
+    map.m_alienName = alienName != nullptr ? alienName : "";
+    map.m_word = word;
+    g_replayFontMaps.push_back(map);
+}
 
 extern const uint32_t Module_Version = 465u;
 extern const uint32_t PDriverMiscOp_DriverSpecific = 0x80000000u;
@@ -202,8 +258,84 @@ extern "C" void pdriver_entry(void)
 
 extern "C" _kernel_oserror* _swix(int swiNo, unsigned int flags, ...)
 {
-    UNUSED(swiNo);
     UNUSED(flags);
+    va_list args;
+    va_start(args, flags);
+
+    if (swiNo == OS_SpriteOp) {
+        uint32_t reason = va_arg(args, uint32_t);
+        const Sprite::Area* area = va_arg(args, const Sprite::Area*);
+        Sprite::Header* header = va_arg(args, Sprite::Header*);
+        uint32_t baseReason = reason & 0xffu;
+
+        if (baseReason == SpriteReason_SelectSprite) {
+            Sprite::Header** outHeader = va_arg(args, Sprite::Header**);
+            if (outHeader != nullptr)
+                *outHeader = header;
+            va_end(args);
+            return nullptr;
+        }
+
+        if (baseReason == SpriteReason_ReadSpriteSize) {
+            int* outWidth = va_arg(args, int*);
+            int* outHeight = va_arg(args, int*);
+            bool* outMask = va_arg(args, bool*);
+            OS::Mode* outMode = va_arg(args, OS::Mode*);
+            if (header != nullptr) {
+                Sprite::HeaderView view(header);
+                uint32_t bpp = 8;
+                switch (Sprite::ModeWord(header->mode).type()) {
+                case Sprite::Type_Bpp1: bpp = 1; break;
+                case Sprite::Type_Bpp2: bpp = 2; break;
+                case Sprite::Type_Bpp4: bpp = 4; break;
+                case Sprite::Type_Bpp8: bpp = 8; break;
+                case Sprite::Type_Bpp16:
+                case Sprite::Type_Bpp16_565: bpp = 16; break;
+                case Sprite::Type_Bpp32:
+                case Sprite::Type_Packed24: bpp = 32; break;
+                default: bpp = 8; break;
+                }
+                if (outWidth != nullptr)
+                    *outWidth = (int)view.width((uint8_t)bpp);
+                if (outHeight != nullptr)
+                    *outHeight = (int)view.height();
+                if (outMask != nullptr)
+                    *outMask = view.hasMask();
+                if (outMode != nullptr)
+                    *outMode = header->mode;
+            }
+            va_end(args);
+            return nullptr;
+        }
+
+        if (baseReason == SpriteReason_CreateRemovePalette) {
+            UNUSED(area);
+            (void)va_arg(args, int);
+            int* outSize = va_arg(args, int*);
+            OS::PaletteBase** outPalette = va_arg(args, OS::PaletteBase**);
+            OS::Mode* outMode = va_arg(args, OS::Mode*);
+            if (header != nullptr) {
+                uint32_t paletteEnd = header->imageOffset < header->maskOffset
+                                    ? header->imageOffset
+                                    : header->maskOffset;
+                int paletteSize = paletteEnd > sizeof(Sprite::Header)
+                                ? (int)(paletteEnd - sizeof(Sprite::Header))
+                                : 0;
+                if (outSize != nullptr)
+                    *outSize = paletteSize;
+                if (outPalette != nullptr)
+                    *outPalette = paletteSize != 0
+                                ? (OS::PaletteBase*)((uint8_t*)header + sizeof(Sprite::Header))
+                                : nullptr;
+                if (outMode != nullptr)
+                    *outMode = header->mode;
+            }
+            va_end(args);
+            return nullptr;
+        }
+    }
+
+    va_end(args);
     return nullptr;
 }
 
@@ -500,16 +632,27 @@ MyError XFont_ReadDefn(FontHandle handle,
                        int32_t* xOut,
                        int32_t* yOut)
 {
-    UNUSED(handle);
     UNUSED(flags);
 
-    static const char font[] = "Homerton.Medium";
+    const char* font = "Homerton.Medium";
+    int32_t sizeX = 12 * 1000;
+    int32_t sizeY = 12 * 1000;
+
+    for (size_t i = 0; i < g_replayFontDefinitions.size(); i++) {
+        if (g_replayFontDefinitions[i].m_handle == handle) {
+            font = g_replayFontDefinitions[i].m_name.c_str();
+            sizeX = g_replayFontDefinitions[i].m_sizeX;
+            sizeY = g_replayFontDefinitions[i].m_sizeY;
+            break;
+        }
+    }
+
     if (buffer != nullptr)
         strcpy(buffer, font);
     if (xOut != nullptr)
-        *xOut = 12 * 1000;
+        *xOut = sizeX;
     if (yOut != nullptr)
-        *yOut = 12 * 1000;
+        *yOut = sizeY;
     return nullptr;
 }
 
@@ -584,11 +727,41 @@ MyError XPDriver_MiscOp(uint32_t reason,
                         uint32_t* handleInOut,
                         uint32_t* flagsInOut)
 {
-    UNUSED(reason);
-    UNUSED(buffer);
-    UNUSED(sizeInOut);
-    UNUSED(handleInOut);
-    UNUSED(flagsInOut);
+    if (reason == 0) {
+        UNUSED(buffer);
+        UNUSED(sizeInOut);
+        UNUSED(handleInOut);
+        UNUSED(flagsInOut);
+        return nullptr;
+    }
+
+    if (reason == 1) {
+        g_replayFontMaps.clear();
+        return nullptr;
+    }
+
+    if (reason == 2) {
+        if (buffer == nullptr || sizeInOut == nullptr || handleInOut == nullptr ||
+            *sizeInOut < sizeof(FontBlockEnumerationRecord)) {
+            return nullptr;
+        }
+
+        uint32_t index = *handleInOut;
+        if (index >= g_replayFontMaps.size()) {
+            *handleInOut = 0;
+            return nullptr;
+        }
+
+        FontBlockEnumerationRecord* record = (FontBlockEnumerationRecord*)buffer;
+        record->riscosName = g_replayFontMaps[index].m_riscosName.c_str();
+        record->alienName = g_replayFontMaps[index].m_alienName.c_str();
+        record->word = (FontBlockWord)g_replayFontMaps[index].m_word;
+        *sizeInOut = 0;
+        *handleInOut = (index + 1 < g_replayFontMaps.size()) ? index + 1 : 0;
+        if (flagsInOut != nullptr)
+            *flagsInOut = g_replayFontMaps[index].m_word;
+    }
+
     return nullptr;
 }
 

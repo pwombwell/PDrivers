@@ -40,13 +40,19 @@ static MyError font_output_realspace(int32_t numerator,
     return output.write(' ');
 }
 
+static MyError font_output_millipoint_space(OS::Millipoint value,
+                                            Output& output)
+{
+    return font_output_realspace(value.raw(), 400, output);
+}
+
 static MyError font_output_text_matrix(const Draw::Matrix& matrix,
-                                       int32_t tx,
-                                       int32_t ty,
+                                       OS::Millipoint tx,
+                                       OS::Millipoint ty,
                                        Output& output)
 {
     MyError err;
-    
+
     if ((err = font_output_realspace(matrix.a.raw(), 65536, output)) != nullptr)
         return err;
     if ((err = font_output_realspace(matrix.b.raw(), 65536, output)) != nullptr)
@@ -55,9 +61,9 @@ static MyError font_output_text_matrix(const Draw::Matrix& matrix,
         return err;
     if ((err = font_output_realspace(matrix.d.raw(), 65536, output)) != nullptr)
         return err;
-    if ((err = output.writeSpace(tx)) != nullptr)
+    if ((err = font_output_millipoint_space(tx, output)) != nullptr)
         return err;
-    if ((err = output.writeSpace(ty)) != nullptr)
+    if ((err = font_output_millipoint_space(ty, output)) != nullptr)
         return err;
     return output.write("Tm\n");
 }
@@ -91,16 +97,16 @@ static const char *font_makepsfont_resolve_name(const char *name,
     return buffer;
 }
 
-static MyError font_output_identity_text_matrix(int32_t tx,
-                                                int32_t ty,
+static MyError font_output_identity_text_matrix(OS::Millipoint tx,
+                                                OS::Millipoint ty,
                                                 Output& output)
 {
     MyError err;
     if ((err = output.write("1 0 0 1 ")) != nullptr)
         return err;
-    if ((err = output.writeSpace(tx)) != nullptr)
+    if ((err = font_output_millipoint_space(tx, output)) != nullptr)
         return err;
-    if ((err = output.writeSpace(ty)) != nullptr)
+    if ((err = font_output_millipoint_space(ty, output)) != nullptr)
         return err;
     return output.write("Tm\n");
 }
@@ -296,21 +302,21 @@ static MyError font_draw_underline(Output& output,
         return err;
     }
 
-    if ((err = output.writeSpace(line_width)) != nullptr)
+    if ((err = font_output_millipoint_space(OS::Millipoint(line_width), output)) != nullptr)
         return err;
     if ((err = output.write("w\n")) != nullptr)
         return err;
 
-    if ((err = output.writeSpace(sx)) != nullptr)
+    if ((err = font_output_millipoint_space(OS::Millipoint(sx), output)) != nullptr)
         return err;
-    if ((err = output.writeSpace(sy)) != nullptr)
+    if ((err = font_output_millipoint_space(OS::Millipoint(sy), output)) != nullptr)
         return err;
     if ((err = output.write("m\n")) != nullptr)
         return err;
 
-    if ((err = output.writeSpace(ex)) != nullptr)
+    if ((err = font_output_millipoint_space(OS::Millipoint(ex), output)) != nullptr)
         return err;
-    if ((err = output.writeSpace(ey)) != nullptr)
+    if ((err = font_output_millipoint_space(OS::Millipoint(ey), output)) != nullptr)
         return err;
     if ((err = output.write("l\nS\n")) != nullptr)
         return err;
@@ -383,13 +389,13 @@ static MyError font_dorubout(Output& output,
     if (width <= 0 || height <= 0)
         return nullptr;
 
-    if ((err = output.writeSpace(left)) != nullptr)
+    if ((err = font_output_millipoint_space(left, output)) != nullptr)
         return err;
-    if ((err = output.writeSpace(box.y0)) != nullptr)
+    if ((err = font_output_millipoint_space(box.y0, output)) != nullptr)
         return err;
-    if ((err = output.writeSpace(width)) != nullptr)
+    if ((err = font_output_millipoint_space(width, output)) != nullptr)
         return err;
-    if ((err = output.writeSpace(height)) != nullptr)
+    if ((err = font_output_millipoint_space(height, output)) != nullptr)
         return err;
 
     return output.write("re\nf\n");
@@ -823,6 +829,24 @@ MyError font_paintchunk(const uint8_t *chunk,
     uint32_t flags = fontPaint.m_flags;
     int32_t size_x = 0;
     int32_t size_y = 0;
+
+    /*
+     * Keep the text chunk out of expansionbuffer lifetime hazards.  The PDF
+     * font path uses expansionbuffer while resolving/registering the font, and
+     * some callers hand us transient chunk storage.  Copy the bytes up front so
+     * the eventual Tj output is the same bytes FontSWI delivered.
+     */
+    uint8_t *chunk_copy = nullptr;
+    if (chunk != nullptr && length != 0u) {
+        void *block = nullptr;
+        err = rma_claim(length, block);
+        if (err)
+            return err;
+        chunk_copy = (uint8_t *)block;
+        memcpy(chunk_copy, chunk, length);
+        chunk = chunk_copy;
+    }
+
     err = XFont_ReadDefn(font_handle,
                          (char *)psWS.expansionbuffer,
                          0x4C4C5546u,
@@ -841,11 +865,10 @@ MyError font_paintchunk(const uint8_t *chunk,
                                                               (uint32_t)sizeof(makepsfont_name));
     const char *pdf_base_name = PrinterFontName::trimName(resolved_name, name_buf, sizeof(name_buf));
     bool symbolic = PrinterFontName::isPdfSymbolic(pdf_base_name);
-    const char *mapped_name = PrinterFontName::mapToPdfBase14(pdf_base_name, &symbolic);
     PDF::FontEncoding fontEncoding = symbolic ? PDF::FontEncoding_BuiltIn
                                               : PDF::FontEncoding_WinAnsi;
     PDF::FontRecord* fontRecord = nullptr;
-    err = job.m_pdfDocument.registerFont(mapped_name, fontEncoding, psWS, fontRecord);
+    err = job.m_pdfDocument.registerFont(pdf_base_name, fontEncoding, psWS, fontRecord);
     if (err) {
         return err;
     }
@@ -861,15 +884,15 @@ MyError font_paintchunk(const uint8_t *chunk,
     if ((err = ensure_OScoords(output, job)) != nullptr)
         return err;
 
-    int32_t start_x = position.x.raw();
-    int32_t start_y = position.y.raw();
-    int32_t end_x = fontPaint.m_paintEndPosition.x.raw();
-    int32_t end_y = fontPaint.m_paintEndPosition.y.raw();
+    OS::Millipoint start_x = position.x;
+    OS::Millipoint start_y = position.y;
+    OS::Millipoint end_x = fontPaint.m_paintEndPosition.x;
+    OS::Millipoint end_y = fontPaint.m_paintEndPosition.y;
     if ((flags & FontPaintFlag_Reversed) != 0u) {
-        start_x = fontPaint.m_paintEndPosition.x.raw();
-        start_y = fontPaint.m_paintEndPosition.y.raw();
-        end_x = position.x.raw();
-        end_y = position.y.raw();
+        start_x = fontPaint.m_paintEndPosition.x;
+        start_y = fontPaint.m_paintEndPosition.y;
+        end_x = position.x;
+        end_y = position.y;
     }
 
     int32_t spaceaddX = fontPaint.m_adjustments.m_spaceAddX.raw();
@@ -915,6 +938,11 @@ MyError font_paintchunk(const uint8_t *chunk,
     if (font_size_16 <= 0) {
         font_size_16 = 160;
     }
+    /* Built-in PDF fonts use a baseline origin; the RISC OS paint position
+       passed here is the top of the character cell. */
+    OS::Millipoint font_height(font_size_16 * 25);
+    start_y += font_height;
+    end_y += font_height;
 
     if ((err = output.write("BT\n/F")) != nullptr)
         goto font_stub_cleanup;
@@ -930,8 +958,8 @@ MyError font_paintchunk(const uint8_t *chunk,
     if (!needs_positioning) {
         if ((flags & FontPaintFlag_Matrix) != 0u) {
             const Draw::Matrix& m = fontPaint.m_matrix;
-            int32_t tx = start_x + (m.e.raw() >> 8);
-            int32_t ty = start_y + (m.f.raw() >> 8);
+            OS::Millipoint tx = start_x + OS::Millipoint(m.e.raw() >> 8);
+            OS::Millipoint ty = start_y + OS::Millipoint(m.f.raw() >> 8);
             err = font_output_text_matrix(m, tx, ty, output);
         } else {
             err = font_output_identity_text_matrix(start_x, start_y, output);
@@ -973,12 +1001,12 @@ MyError font_paintchunk(const uint8_t *chunk,
                 }
             }
 
-            int32_t glyph_x = start_x + offset_x;
-            int32_t glyph_y = start_y + offset_y;
+            OS::Millipoint glyph_x = start_x + OS::Millipoint(offset_x);
+            OS::Millipoint glyph_y = start_y + OS::Millipoint(offset_y);
             if ((flags & FontPaintFlag_Matrix) != 0u) {
                 const Draw::Matrix& m = fontPaint.m_matrix;
-                int32_t tx = glyph_x + (m.e.raw() >> 8);
-                int32_t ty = glyph_y + (m.f.raw() >> 8);
+                OS::Millipoint tx = glyph_x + OS::Millipoint(m.e.raw() >> 8);
+                OS::Millipoint ty = glyph_y + OS::Millipoint(m.f.raw() >> 8);
                 err = font_output_text_matrix(m, tx, ty, output);
             } else {
                 err = font_output_identity_text_matrix(glyph_x, glyph_y, output);
@@ -1000,8 +1028,8 @@ MyError font_paintchunk(const uint8_t *chunk,
 
     if (ulthick != 0) {
         err = font_draw_underline(output, flags,
-                                  start_x, start_y,
-                                  end_x, end_y,
+                                  start_x.raw(), start_y.raw(),
+                                  end_x.raw(), end_y.raw(),
                                   ulpos_signed, ulthick,
                                   job, psWS);
         if (err) {
@@ -1012,6 +1040,9 @@ MyError font_paintchunk(const uint8_t *chunk,
 font_stub_cleanup:
     if (render_alloc != nullptr) {
         (void)rma_free(render_alloc);
+    }
+    if (chunk_copy != nullptr) {
+        (void)rma_free(chunk_copy);
     }
     return err;
 #else

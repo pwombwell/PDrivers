@@ -12,7 +12,7 @@ MyError OutputBuffer::flush()
 
     uint8_t count = m_col;
     m_col = 0;
- 
+
     uint32_t unwritten;
     return OSGBPB::xwrite(m_file, m_bytes, count, unwritten);
 }

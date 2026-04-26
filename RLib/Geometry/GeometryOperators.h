@@ -9,17 +9,17 @@
 namespace riscos {
 namespace Geometry {
 
-template<typename T>
-inline Point<T> operator+(const Point<T>& point, const Offset<T>& offset)
-{
-    return Point<T>(point.x + offset.dx, point.y + offset.dy);
-}
+//template<typename T>
+//inline Point<T> operator+(const Point<T>& point, const Offset<T>& offset)
+//{
+//    return Point<T>(point.x + offset.dx, point.y + offset.dy);
+//}
 
-template<typename T>
-inline Point<T> operator-(const Point<T>& point, const Offset<T>& offset)
-{
-    return Point<T>(point.x - offset.dx, point.y - offset.dy);
-}
+//template<typename T>
+//inline Point<T> operator-(const Point<T>& point, const Offset<T>& offset)
+//{
+//    return Point<T>(point.x - offset.dx, point.y - offset.dy);
+//}
 
 // ambiguity with member operator-. Seems to be a C++ spec bug?
 // template<typename T>

@@ -394,8 +394,6 @@ MyError pdf_begin_document(JobWS& job, const char *title)
     (void)title;
     pdf.init();
 
-    uint32_t fileOffset = output.written();
-
     return output.write("%PDF-1.4\n");
 }
 

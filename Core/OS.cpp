@@ -350,38 +350,26 @@ MyError XFont_Converttopoints(int32_t *x_in_out, int32_t *y_in_out) {
 MyError XFont_ScanString(FontHandle handle, const uint8_t *str,
                                  uint32_t flags, int32_t *x_in_out,
                                  int32_t *y_in_out, const void *coord_block,
-                                 uint32_t length, uint32_t *split_out) {
-    uint32_t r3 = (x_in_out != nullptr) ? (uint32_t)(*x_in_out) : 0u;
-    uint32_t r4 = (y_in_out != nullptr) ? (uint32_t)(*y_in_out) : 0u;
-    uint32_t r7 = 0;
+                                 uint32_t length, uint32_t *split_out)
+{
+    uint32_t split;
     MyError err = _swix(Font_ScanString,
-                                 _INR(0,6) | _OUT(3) | _OUT(4) | _OUT(7),
-                                 (uint32_t)handle,
-                                 str,
-                                 flags,
-                                 r3,
-                                 r4,
-                                 coord_block,
-                                 length,
-                                 &r3,
-                                 &r4,
-                                 &r7);
-    if (!err) {
-        if (x_in_out != nullptr) {
-            *x_in_out = (int32_t)r3;
-        }
-        if (y_in_out != nullptr) {
-            *y_in_out = (int32_t)r4;
-        }
-        if (split_out != nullptr) {
-            *split_out = r7;
-        }
-    }
+                        _INR(0,5) | _IN(7) | _OUT(3) | _OUT(4) | _OUT(7),
+                        handle, str, flags, *x_in_out, *y_in_out,
+                        coord_block,
+                        length,
+                        x_in_out,
+                        y_in_out,
+                        &split);
+
+    if (!err && split_out)
+        *split_out = split;
+
     return err;
 }
 
 MyError XFont_SetFont(FontHandle font) {
-    return _swix(Font_SetFont, _IN(1), font);
+    return _swix(Font_SetFont, _IN(0), font);
 }
 
 MyError XFont_ListFonts(char *buffer, int32_t *context, int32_t path) {

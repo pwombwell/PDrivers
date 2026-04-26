@@ -27,6 +27,7 @@ typedef Base::Fixed<8> Unit;
 typedef Base::Fixed<16> TransformUnit;
 typedef Geometry::Rect<Unit> Rect;
 typedef Geometry::Point<Unit> Point;
+typedef Geometry::Offset<Unit> Offset;
 
 struct Matrix {
     TransformUnit a, b, c, d;

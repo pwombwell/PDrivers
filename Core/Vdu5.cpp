@@ -19,7 +19,7 @@ MyError VDU5::init(CoreJobWS& job)
     m_charSpacing.dy = 32;
 
     job.m_cursorControl = 0x40;
-    //adjustAdvances(cursorControl);
+    adjustAdvances(job.m_cursorControl);
     debugLog("init 6");
 
     return nullptr;

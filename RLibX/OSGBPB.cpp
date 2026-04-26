@@ -4,6 +4,8 @@
 
 #include "swis.h"
 
+#include "RLibX/Utils/Debug.h"
+
 MyError OSGBPB::xwrite(FileHandle file, const void* data, uint32_t size,
                       uint32_t& unwritten)
 {

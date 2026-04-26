@@ -38,15 +38,47 @@ struct ReplayState
 
 static const FileHandle kReplayFile = 1;
 
+extern "C" void HostReplay_SetFontDefn(FontHandle handle,
+                                        const char* name,
+                                        int32_t sizeX,
+                                        int32_t sizeY);
+extern "C" void HostReplay_AddFontMap(const char* riscosName,
+                                       const char* alienName,
+                                       uint32_t word);
+
+
 static void usage(const char* argv0)
 {
     fprintf(stderr, "Usage: %s <capture-trace>\n", argv0);
 }
 
+static std::string numericToken(const std::string& token)
+{
+    size_t begin = 0;
+    size_t end = token.size();
+
+    while (begin < end &&
+           (token[begin] == '{' || token[begin] == '}' ||
+            token[begin] == '[' || token[begin] == ']' ||
+            token[begin] == '(' || token[begin] == ')' ||
+            token[begin] == '\'' || token[begin] == '"'))
+        begin++;
+
+    while (end > begin &&
+           (token[end - 1] == '{' || token[end - 1] == '}' ||
+            token[end - 1] == '[' || token[end - 1] == ']' ||
+            token[end - 1] == '(' || token[end - 1] == ')' ||
+            token[end - 1] == '\'' || token[end - 1] == '"'))
+        end--;
+
+    return token.substr(begin, end - begin);
+}
+
 static bool parseSigned(const std::string& token, int32_t& out)
 {
+    const std::string numeric = numericToken(token);
     char* end = nullptr;
-    long long value = strtoll(token.c_str(), &end, 0);
+    long long value = strtoll(numeric.c_str(), &end, 0);
     if (end == nullptr || *end != '\0')
         return false;
 
@@ -56,10 +88,15 @@ static bool parseSigned(const std::string& token, int32_t& out)
 
 static bool parseUnsigned(const std::string& token, uint32_t& out)
 {
+    const std::string numeric = numericToken(token);
     char* end = nullptr;
-    unsigned long long value = strtoull(token.c_str(), &end, 0);
-    if (end == nullptr || *end != '\0')
-        return false;
+    unsigned long long value = strtoull(numeric.c_str(), &end, 0);
+    if (end == nullptr || *end != '\0') {
+        end = nullptr;
+        value = strtoull(numeric.c_str(), &end, 16);
+        if (end == nullptr || *end != '\0')
+            return false;
+    }
 
     out = (uint32_t)value;
     return true;
@@ -370,6 +407,7 @@ static MyError ensureConfigured(ReplayState& replay)
     return err;
 }
 
+
 static MyError ensureJob(ReplayState& replay)
 {
     MyError err = ensureConfigured(replay);
@@ -384,6 +422,44 @@ static MyError ensureJob(ReplayState& replay)
         return err;
 
     return managejob_init(nullptr, *replay.m_ws.currentJob());
+}
+
+static MyError applyCapturedPageboxNextboxResult(const std::vector<std::string>& tokens,
+                                                 ReplayState& replay)
+{
+    MyError err = ensureJob(replay);
+    if (err != nullptr)
+        return err;
+
+    if (tokens.size() < 3)
+        return nullptr;
+
+    // pagebox_nextbox_result is the captured result of the Device.h call, not a
+    // request to invoke the selected backend's pagebox_nextbox() again. Calling
+    // the PDF backend here makes it believe there are no real rectangles in the
+    // host replay job and it closes the page stream before subsequent drawing.
+    const uint32_t copiesOut = argUnsigned(tokens, 2, 0);
+    if (copiesOut == 0)
+        return nullptr;
+
+    if (tokens.size() < 19)
+        return nullptr;
+
+    CoreJobWS& job = currentJob(replay);
+
+    job.usersbg = argUnsigned(tokens, 8, job.usersbg);
+    job.usersbottomleft.x = OS::Millipoint(argSigned(tokens, 9, job.usersbottomleft.x.raw()));
+    job.usersbottomleft.y = OS::Millipoint(argSigned(tokens, 10, job.usersbottomleft.y.raw()));
+    job.usersoffset.dx = OS::Unit(argSigned(tokens, 11, job.usersoffset.dx.raw()));
+    job.usersoffset.dy = OS::Unit(argSigned(tokens, 12, job.usersoffset.dy.raw()));
+    job.usersbox.width = OS::Unit(argSigned(tokens, 13, job.usersbox.width.raw()));
+    job.usersbox.height = OS::Unit(argSigned(tokens, 14, job.usersbox.height.raw()));
+    job.userstransform.a = Draw::TransformUnit::fromRaw(argSigned(tokens, 15, job.userstransform.a.raw()));
+    job.userstransform.b = Draw::TransformUnit::fromRaw(argSigned(tokens, 16, job.userstransform.b.raw()));
+    job.userstransform.c = Draw::TransformUnit::fromRaw(argSigned(tokens, 17, job.userstransform.c.raw()));
+    job.userstransform.d = Draw::TransformUnit::fromRaw(argSigned(tokens, 18, job.userstransform.d.raw()));
+
+    return nullptr;
 }
 
 static std::vector<std::string> splitTokens(const std::string& line)
@@ -403,6 +479,101 @@ static std::string stripCaptureQuotes(const std::string& token)
         return token.substr(1, token.size() - 2);
 
     return token;
+}
+
+static void addReplayFontMap(const char* riscosName,
+                             const char* alienName,
+                             uint32_t word)
+{
+    HostReplay_AddFontMap(riscosName, alienName, word);
+}
+
+static uint8_t hexNibble(char ch)
+{
+    if (ch >= '0' && ch <= '9')
+        return (uint8_t)(ch - '0');
+    if (ch >= 'a' && ch <= 'f')
+        return (uint8_t)(ch - 'a' + 10);
+    if (ch >= 'A' && ch <= 'F')
+        return (uint8_t)(ch - 'A' + 10);
+    return 0;
+}
+
+static std::string joinTokensFrom(const std::vector<std::string>& tokens, size_t first)
+{
+    std::string out;
+    for (size_t i = first; i < tokens.size(); i++) {
+        if (i != first)
+            out += ' ';
+        out += tokens[i];
+    }
+    return out;
+}
+
+static void decodeQuotedBytes(const std::string& text, std::vector<uint8_t>& out)
+{
+    size_t begin = 0;
+    size_t end = text.size();
+    if (begin < end && text[begin] == '\'')
+        begin++;
+    if (end > begin && text[end - 1] == '\'')
+        end--;
+
+    out.clear();
+    for (size_t i = begin; i < end; i++) {
+        unsigned char ch = (unsigned char)text[i];
+        if (ch == '\\' && i + 1 < end) {
+            char next = text[++i];
+            if (next == 'x' && i + 2 < end) {
+                uint8_t value = (uint8_t)((hexNibble(text[i + 1]) << 4) |
+                                          hexNibble(text[i + 2]));
+                out.push_back(value);
+                i += 2;
+            } else {
+                out.push_back((uint8_t)next);
+            }
+        } else {
+            out.push_back((uint8_t)ch);
+        }
+    }
+}
+
+static Sprite::Selector spriteSelectorFromPayload(const std::vector<uint8_t>& payload,
+                                                  std::vector<uint8_t>& areaStorage)
+{
+    if (payload.size() < sizeof(Sprite::Header)) {
+        areaStorage.clear();
+        return Sprite::Selector(SpriteReason_SelectSprite, nullptr, nullptr);
+    }
+
+    uint32_t totalSize = (uint32_t)(sizeof(Sprite::Area) + payload.size());
+    areaStorage.assign(totalSize, 0);
+    Sprite::Area* area = (Sprite::Area*)areaStorage.data();
+    area->size = totalSize;
+    area->spriteCount = 1;
+    area->first = sizeof(Sprite::Area);
+    area->used = totalSize;
+
+    Sprite::Header* header = (Sprite::Header*)(areaStorage.data() + area->first);
+    memcpy(header, payload.data(), payload.size());
+    if (header->next < sizeof(Sprite::Header) || header->next > payload.size())
+        header->next = (uint32_t)payload.size();
+
+    return Sprite::Selector(area, header);
+}
+
+static const Rect<OS::Unit>* sourceRectFromTokens(const std::vector<std::string>& tokens,
+                                                  size_t first,
+                                                  Rect<OS::Unit>& rect)
+{
+    if (argUnsigned(tokens, first, 0) == 0)
+        return nullptr;
+
+    rect.x0 = OS::Unit(argSigned(tokens, first + 1, 0));
+    rect.y0 = OS::Unit(argSigned(tokens, first + 2, 0));
+    rect.x1 = OS::Unit(argSigned(tokens, first + 3, 0));
+    rect.y1 = OS::Unit(argSigned(tokens, first + 4, 0));
+    return &rect;
 }
 
 static bool dispatch(const std::vector<std::string>& tokens,
@@ -501,8 +672,12 @@ static bool dispatch(const std::vector<std::string>& tokens,
             err = managejob_resume(*replay.m_ws.currentJob());
     } else if (op == "managejob_abort") {
         err = ensureJob(replay);
-        if (err == nullptr)
-            err = managejob_abort(*replay.m_ws.currentJob());
+        if (err == nullptr) {
+            /* In real use an abort discards the job.  For host replay, close
+               the partially captured PDF so broken captures remain inspectable. */
+            err = managejob_finalise(*replay.m_ws.currentJob());
+            replay.m_jobFinalised = true;
+        }
     } else if (op == "managejob_destroy") {
         if (replay.m_ws.currentJob() != nullptr) {
             managejob_destroy(replay.m_ws.currentJob());
@@ -516,13 +691,17 @@ static bool dispatch(const std::vector<std::string>& tokens,
             uint32_t sequence = argUnsigned(tokens, 2, 0);
             err = pagebox_setup(copies, sequence, nullptr, currentJob(replay));
         }
-    } else if (op == "pagebox_nextbox") {
-        err = ensureJob(replay);
-        if (err == nullptr) {
-            uint32_t copies = argUnsigned(tokens, 1, 1);
-            uint32_t rectId = 0;
-            Rect<OS::Unit> box;
-            err = pagebox_nextbox(copies, rectId, box, currentJob(replay));
+    } else if (op == "pagebox_nextbox" || op == "pagebox_nextbox_result") {
+        if (op == "pagebox_nextbox_result")
+            err = applyCapturedPageboxNextboxResult(tokens, replay);
+        else {
+            err = ensureJob(replay);
+            if (err == nullptr) {
+                uint32_t copies = argUnsigned(tokens, 1, 1);
+                uint32_t rectId = 0;
+                Rect<OS::Unit> box;
+                err = pagebox_nextbox(copies, rectId, box, currentJob(replay));
+            }
         }
     } else if (op == "pagebox_setmaxbox") {
         err = ensureJob(replay);
@@ -686,31 +865,70 @@ static bool dispatch(const std::vector<std::string>& tokens,
             uint32_t reason = argUnsigned(tokens, 1, 0);
             int32_t x = argSigned(tokens, 2, 0);
             int32_t y = argSigned(tokens, 3, 0);
+            size_t scaleIndex = op == "sprite_put" ? 5 : 4;
+            size_t payloadIndex = op == "sprite_put" ? 9 : 8;
             OS::GCOLAction gcol = (OS::GCOLAction)argUnsigned(tokens, 4, 0);
+            Sprite::ScaleFactor scale;
+            scale.multiplierX = argUnsigned(tokens, scaleIndex, 1);
+            scale.multiplierY = argUnsigned(tokens, scaleIndex + 1, 1);
+            scale.divisorX = argUnsigned(tokens, scaleIndex + 2, 1);
+            scale.divisorY = argUnsigned(tokens, scaleIndex + 3, 1);
+            std::vector<uint8_t> spriteBytes;
+            std::vector<uint8_t> areaStorage;
+            decodeQuotedBytes(joinTokensFrom(tokens, payloadIndex), spriteBytes);
+            Sprite::Selector sprite = spriteSelectorFromPayload(spriteBytes, areaStorage);
             CoreJobWS& job = currentJob(replay);
-            // TODO(capture-replay): replace synthetic selector with one backed
-            // by captured sprite assets and shimmed OS_SpriteOp queries.
-            Sprite::Selector sprite(SpriteReason_SelectSprite, nullptr, nullptr);
             if (op == "sprite_put")
-                err = sprite_put(reason, sprite, Point<OS::Unit>(x, y), gcol, nullptr, nullptr, job);
+                err = sprite_put(reason, sprite, Point<OS::Unit>(x, y), gcol, &scale, nullptr, job);
             else
-                err = sprite_mask(reason, sprite, Point<OS::Unit>(x, y), nullptr, job);
+                err = sprite_mask(reason, sprite, Point<OS::Unit>(x, y), &scale, job);
         }
-    } else if (op == "sprite_plotmasktransformed" || op == "sprite_plotspritetransformed") {
+    } else if (op == "sprite_plotmasktransformed_matrix" ||
+               op == "sprite_plotspritetransformed_matrix") {
         err = ensureJob(replay);
         if (err == nullptr) {
             uint32_t reason = argUnsigned(tokens, 1, 0);
             uint32_t flags = argUnsigned(tokens, 2, 0);
             uint32_t gcol = argUnsigned(tokens, 3, 0);
+            Rect<OS::Unit> rect;
+            const Rect<OS::Unit>* sourceRect = sourceRectFromTokens(tokens, 4, rect);
+            int32_t raw[6];
+            for (size_t i = 0; i < 6; i++)
+                raw[i] = argSigned(tokens, 9 + i, i == 0 || i == 3 ? 65536 : 0);
+            Draw::Matrix matrix = Draw::Matrix::fromRaw6(raw);
+            std::vector<uint8_t> spriteBytes;
+            std::vector<uint8_t> areaStorage;
+            decodeQuotedBytes(joinTokensFrom(tokens, 15), spriteBytes);
+            Sprite::Selector sprite = spriteSelectorFromPayload(spriteBytes, areaStorage);
             CoreJobWS& job = currentJob(replay);
-            // TODO(capture-replay): reconstruct captured source rectangles and
-            // matrices/coords instead of passing nullptr placeholders.
-            Sprite::Selector sprite(SpriteReason_SelectSprite, nullptr, nullptr);
-            Draw::Matrix matrix = Draw::Matrix::identity();
-            if (op == "sprite_plotmasktransformed")
-                err = sprite_plotmasktransformed(reason, sprite, flags, nullptr, gcol, matrix, job);
+            if (op == "sprite_plotmasktransformed_matrix")
+                err = sprite_plotmasktransformed(reason, sprite, flags, sourceRect, gcol, matrix, job);
             else
-                err = sprite_plotspritetransformed(reason, sprite, flags, nullptr, gcol, matrix, nullptr, job);
+                err = sprite_plotspritetransformed(reason, sprite, flags, sourceRect, gcol, matrix, nullptr, job);
+        }
+    } else if (op == "sprite_plotmasktransformed_coords" ||
+               op == "sprite_plotspritetransformed_coords") {
+        err = ensureJob(replay);
+        if (err == nullptr) {
+            uint32_t reason = argUnsigned(tokens, 1, 0);
+            uint32_t flags = argUnsigned(tokens, 2, 0);
+            uint32_t gcol = argUnsigned(tokens, 3, 0);
+            Rect<OS::Unit> rect;
+            const Rect<OS::Unit>* sourceRect = sourceRectFromTokens(tokens, 4, rect);
+            Sprite::Coords coords;
+            for (size_t i = 0; i < 4; i++) {
+                coords[i].x = Draw::Unit::fromRaw(argSigned(tokens, 9 + i * 2, 0));
+                coords[i].y = Draw::Unit::fromRaw(argSigned(tokens, 10 + i * 2, 0));
+            }
+            std::vector<uint8_t> spriteBytes;
+            std::vector<uint8_t> areaStorage;
+            decodeQuotedBytes(joinTokensFrom(tokens, 17), spriteBytes);
+            Sprite::Selector sprite = spriteSelectorFromPayload(spriteBytes, areaStorage);
+            CoreJobWS& job = currentJob(replay);
+            if (op == "sprite_plotmasktransformed_coords")
+                err = sprite_plotmasktransformed(reason, sprite, flags, sourceRect, gcol, coords, job);
+            else
+                err = sprite_plotspritetransformed(reason, sprite, flags, sourceRect, gcol, coords, nullptr, job);
         }
     } else if (op == "vdu5_char") {
         err = ensureJob(replay);
@@ -733,6 +951,33 @@ static bool dispatch(const std::vector<std::string>& tokens,
         err = ensureJob(replay);
         if (err == nullptr)
             vdu5_changed(currentJob(replay), argUnsigned(tokens, 1, 0));
+    } else if (op == "font_map") {
+        if (tokens.size() >= 4) {
+            std::string riscosName = stripCaptureQuotes(tokens[2]);
+            std::string alienName = stripCaptureQuotes(tokens[3]);
+            addReplayFontMap(riscosName.c_str(),
+                             alienName.c_str(),
+                             argUnsigned(tokens, 1, 0));
+        }
+    } else if (op == "font_state") {
+        err = ensureJob(replay);
+        if (err == nullptr && tokens.size() >= 14) {
+            FontPaintState& fontPaint = replay.m_ws.fontPaint();
+            fontPaint.m_font = (FontHandle)argUnsigned(tokens, 1, 0);
+            fontPaint.m_flags = (FontPaintFlag)argUnsigned(tokens, 2, 0);
+            fontPaint.m_paintEndPosition.x = OS::Millipoint(argSigned(tokens, 3, 0));
+            fontPaint.m_paintEndPosition.y = OS::Millipoint(argSigned(tokens, 4, 0));
+            int32_t matrix[6];
+            for (size_t i = 0; i < 6; i++)
+                matrix[i] = argSigned(tokens, 5 + i, i == 0 || i == 3 ? 65536 : 0);
+            fontPaint.m_matrix = Draw::Matrix::fromRaw6(matrix);
+
+            std::string name = stripCaptureQuotes(joinTokensFrom(tokens, 13));
+            HostReplay_SetFontDefn(fontPaint.m_font,
+                                   name.c_str(),
+                                   argSigned(tokens, 11, 12000),
+                                   argSigned(tokens, 12, 12000));
+        }
     } else if (op == "font_declare") {
         err = ensureJob(replay);
         if (err == nullptr) {
@@ -776,6 +1021,10 @@ static bool dispatch(const std::vector<std::string>& tokens,
         if (err == nullptr) {
             uint32_t length = argUnsigned(tokens, 1, 0);
             std::vector<uint8_t> chunk(length, 0);
+            if (tokens.size() >= 6) {
+                decodeQuotedBytes(joinTokensFrom(tokens, 5), chunk);
+                length = (uint32_t)chunk.size();
+            }
             err = font_paintchunk(length ? &chunk[0] : nullptr,
                                   Point<OS::Millipoint>(argSigned(tokens, 2, 0),
                                                         argSigned(tokens, 3, 0)),
@@ -812,27 +1061,48 @@ static bool dispatch(const std::vector<std::string>& tokens,
     } else if (op == "jpeg_plotscaled") {
         err = ensureJob(replay);
         if (err == nullptr) {
-            uint32_t length = argUnsigned(tokens, 3, 0);
-            // TODO(capture-replay): load captured JPEG payload by asset ID.
-            std::vector<uint8_t> jpeg(length, 0);
-            err = jpeg_plotscaled(length ? &jpeg[0] : nullptr,
-                                  length,
-                                  argUnsigned(tokens, 4, 0),
+            std::vector<uint8_t> jpeg;
+            decodeQuotedBytes(joinTokensFrom(tokens, 8), jpeg);
+            Sprite::ScaleFactor scale;
+            scale.multiplierX = argUnsigned(tokens, 4, 1);
+            scale.multiplierY = argUnsigned(tokens, 5, 1);
+            scale.divisorX = argUnsigned(tokens, 6, 1);
+            scale.divisorY = argUnsigned(tokens, 7, 1);
+            err = jpeg_plotscaled(jpeg.empty() ? nullptr : &jpeg[0],
+                                  (uint32_t)jpeg.size(),
+                                  argUnsigned(tokens, 3, 0),
                                   OS::Unit(argSigned(tokens, 1, 0)),
                                   OS::Unit(argSigned(tokens, 2, 0)),
-                                  nullptr,
+                                  &scale,
                                   replay.m_ws);
         }
-    } else if (op == "jpeg_plottransformed") {
+    } else if (op == "jpeg_plottransformed_matrix") {
         err = ensureJob(replay);
         if (err == nullptr) {
-            uint32_t length = argUnsigned(tokens, 2, 0);
-            // TODO(capture-replay): load captured JPEG payload by asset ID.
-            std::vector<uint8_t> jpeg(length, 0);
-            Draw::Matrix matrix = Draw::Matrix::identity();
-            err = jpeg_plottransformed(length ? &jpeg[0] : nullptr,
-                                       length,
+            std::vector<uint8_t> jpeg;
+            decodeQuotedBytes(joinTokensFrom(tokens, 7), jpeg);
+            int32_t raw[6];
+            for (size_t i = 0; i < 6; i++)
+                raw[i] = argSigned(tokens, 1 + i, i == 0 || i == 3 ? 65536 : 0);
+            Draw::Matrix matrix = Draw::Matrix::fromRaw6(raw);
+            err = jpeg_plottransformed(jpeg.empty() ? nullptr : &jpeg[0],
+                                       (uint32_t)jpeg.size(),
                                        matrix,
+                                       replay.m_ws);
+        }
+    } else if (op == "jpeg_plottransformed_coords") {
+        err = ensureJob(replay);
+        if (err == nullptr) {
+            std::vector<uint8_t> jpeg;
+            decodeQuotedBytes(joinTokensFrom(tokens, 9), jpeg);
+            Sprite::Coords coords;
+            for (size_t i = 0; i < 4; i++) {
+                coords[i].x = Draw::Unit::fromRaw(argSigned(tokens, 1 + i * 2, 0));
+                coords[i].y = Draw::Unit::fromRaw(argSigned(tokens, 2 + i * 2, 0));
+            }
+            err = jpeg_plottransformed(jpeg.empty() ? nullptr : &jpeg[0],
+                                       (uint32_t)jpeg.size(),
+                                       coords,
                                        replay.m_ws);
         }
     } else if (op == "screendump_dump") {

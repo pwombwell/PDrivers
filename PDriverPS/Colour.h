@@ -7,9 +7,8 @@
 
 class JobWS;
 
-/* Colour handling routines for the PostScript printer driver. */
-
-/* Ensure the correct colour is set in the PostScript output. */
+// Routine to make certain the correct colour is set in the PostScript
+// output
 MyError colour_ensure(JobWS& job);
 
 #endif

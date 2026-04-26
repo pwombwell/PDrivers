@@ -33,6 +33,7 @@ public:
     FontUtf8Cache() : m_font(0), m_utf8(false) {}
 
     MyError lookup(FontHandle font);
+    MyError readNextChar(FontPaintStream& stream, FontHandle font, uint32_t& ch);
 
     bool isUtf8() const { return m_utf8; }
 
@@ -59,6 +60,23 @@ MyError FontUtf8Cache::lookup(FontHandle font)
     return nullptr;
 }
 
+MyError FontUtf8Cache::readNextChar(FontPaintStream& stream, FontHandle font, uint32_t& ch)
+{
+    uint32_t raw = stream.peekUnsigned();
+
+    // This mirrors FontSWI.s: readnextchar only inspects the font definition
+    // when the raw character value is above &7F. For ASCII text, the encoding
+    // is immaterial and no Font_ReadDefn call is made.
+    if (raw > 0x7fu) {
+        MyError err = lookup(font);
+        if (err)
+            return err;
+    }
+
+    ch = stream.nextChar(isUtf8());
+    return nullptr;
+}
+
 static MyError fontswi_paint_scanstring(FontPaintFlag flags,
                                         const uint8_t* string,
                                         uint32_t length,
@@ -66,7 +84,7 @@ static MyError fontswi_paint_scanstring(FontPaintFlag flags,
                                         OS::Millipoint& scan_y,
                                         uint32_t& split_count)
 {
-    uint32_t scan_flags = 0x140120u;
+    uint32_t scan_flags = 0x140120;
 #if UCSText
     scan_flags |= flags & (FontPaintFlag_16bit | FontPaintFlag_32bit);
 #endif
@@ -75,10 +93,17 @@ static MyError fontswi_paint_scanstring(FontPaintFlag flags,
 
     int32_t raw_scan_x = scan_x.raw();
     int32_t raw_scan_y = scan_y.raw();
-    int32_t scan_block[5] = {0, 0, 0, 0, ' '};
+    int32_t scan_block[9] = {0, 0, 0, 0, ' '};
     MyError err = XFont_ScanString(0, string, scan_flags,
                                    &raw_scan_x, &raw_scan_y, scan_block,
                                    length, &split_count);
+
+    // Use the 'string width' (offset after printing) rather than the bounding box
+    // when calculating the justification.  This is because the bounding box returned
+    // from Font_ScanString does NOT include any embedded movement sequences at the
+    // start or end of the string (it *does* count ones in the middle).  The string
+    // width includes ALL the movement caused by escape sequences.
+
     if (!err) {
         scan_x = OS::Millipoint(raw_scan_x);
         scan_y = OS::Millipoint(raw_scan_y);
@@ -334,7 +359,7 @@ MyError InterceptFont::setPaletteSWI(int32_t bg_index,
     MyError err;
     if ((err = m_job.checkPersistentError()) != nullptr)
         return err;
-        
+
     if ((err = m_ws.m_escapeState.enable()) == nullptr)
         err = vdu5_flush(m_job);
 
@@ -346,7 +371,7 @@ MyError InterceptFont::setPaletteSWI(int32_t bg_index,
 
 MyError InterceptFont::loseFont(FontHandle font, CoreWS& ws)
 {
-    MyError err;
+    MyError err = nullptr;
     JobManager& jobMgr(ws.jobMgr());
 
     CoreJobWS* job = jobMgr.list();
@@ -381,9 +406,20 @@ MyError InterceptFont::paintNextPosition(const uint8_t *chunk, uint32_t length)
 
     int32_t scan_x = BigNum;
     int32_t scan_y = BigNum;
+    debugLog("paint nextposition scanstring font:%u flags:%08x length:%u",
+
+             handle, flags, length);
+
     MyError err = XFont_ScanString((int32_t)handle, chunk, flags,
-                                           &scan_x, &scan_y, coordBlock,
-                                           length, nullptr);
+
+                                   &scan_x, &scan_y, coordBlock,
+
+                                   length, nullptr);
+
+    debugLog("paint nextposition scanstring result font:%u err:%p x:%d y:%d",
+
+             handle, err.raw(), scan_x, scan_y);
+
     if (err)
         return err;
 
@@ -475,8 +511,10 @@ MyError InterceptFont::paintNoCoordsBlock(FontPaintFlag flags,
 
 MyError InterceptFont::finishPaint(MyError err)
 {
+    debugLog("paint finishPaint entry err:%p", err.raw());
     MyError adj_err = m_ws.m_interceptMgr.change(Intercept_All);
-    if (!err && adj_err)
+    debugLog("paint finishPaint change err:%p", adj_err.raw());
+    if (!err)
         err = adj_err;
 
     return finish(err);
@@ -506,7 +544,7 @@ MyError InterceptFont::paint()
         return err;
 
     // Ensure passed in X, Y are millipoints.
-    FontPoint position; 
+    FontPoint position;
     if ((flags & FontPaintFlag_Mpoint) == 0) {
         Point<OS::Unit> posOS;
         posOS.x = OS::Unit(pos.x);
@@ -548,8 +586,13 @@ MyError InterceptFont::paint(FontHandle font,
     if (err)
         return finishPaint(err);
 
+    debugLog("paint before initial scanstring font:%u flags:%08x length:%u",
+             font, flags, length);
     err = fontswi_paint_scanstring(flags, string, length,
                                    scan_x, scan_y, split_count);
+    debugLog("paint after initial scanstring err:%p scan:%d,%d splits:%u",
+             err.raw(), scan_x.raw(), scan_y.raw(), split_count);
+
     if (err)
         return finishPaint(err);
 
@@ -608,6 +651,12 @@ MyError InterceptFont::paint(FontHandle font,
     if (!err) {
         uint32_t max_chars_minus1 = 0;
         uint32_t passes = 0;
+
+        debugLog("paint entry r0/font:%u flags:%08x usehandle:%u",
+                 font, flags, !!(flags & FontPaintFlag_UseHandle));
+
+        debugLog("resolved font_handle:%u current before paint", font_handle);
+
         err = font_stringstart(&max_chars_minus1, &passes, m_job);
         (void)max_chars_minus1;
         if (!err) {
@@ -616,27 +665,18 @@ MyError InterceptFont::paint(FontHandle font,
                 fontPaint.beginPass();
 
                 err = font_passstart(pass, m_job);
-                if (err) {
+                if (err)
                     break;
-                }
+
                 FontPaintStream stream(string, fontPaint.m_initialFlags, string_end);
                 while (!stream.atEnd()) {
                     FontPaintStream next(stream);
-                    uint32_t c = next.peekUnsigned();
-                    if (c > 0x7f) {
-                        err = utf8Cache.lookup(fontPaint.m_font);
-                        if (err != nullptr)
-                            break;
-                    }
+                    uint32_t c = 0;
+                    err = utf8Cache.readNextChar(next, fontPaint.m_font, c);
+                    if (err != nullptr)
+                        break;
 
-                    c = next.nextChar(utf8Cache.isUtf8());
                     if (c >= 32) {
-                        if (!utf8Cache.isUtf8()) {
-                            err = utf8Cache.lookup(fontPaint.m_font);
-                            if (err != nullptr)
-                                break;
-                        }
-
                         err = paintPrintable(stream, utf8Cache.isUtf8(), pass);
                         if (err != nullptr)
                             break;
@@ -677,7 +717,7 @@ MyError InterceptFont::paint(FontHandle font,
                             fg = colour & 0xf;
                         else
                             bg = colour & 0xf;
-                        
+
                         if ((err = setColours(bg, fg, offset)) != nullptr)
                             break;
 
@@ -703,7 +743,7 @@ MyError InterceptFont::paint(FontHandle font,
                         uint32_t bgRgb = stream.readColour();
                         if ((err = font_absbg(bgRgb, m_job)) != nullptr)
                             break;
-                    
+
                         uint32_t fgRgb = stream.readColour();
                         if ((err = font_absfg(fgRgb, m_job)) != nullptr)
                             break;
@@ -716,7 +756,7 @@ MyError InterceptFont::paint(FontHandle font,
                         if ((err = font_coloffset(offset, m_job)) != nullptr)
 
                             break;
-                        
+
                         break;
                     }
 
@@ -776,8 +816,15 @@ fontswi_paint_passdone:
     }
 
     {
+        debugLog("paint restore font %u initial %u", fontPaint.m_font, font_handle);
+
         MyError set_err = XFont_SetFont(fontPaint.m_font);
-        if (set_err)
+        debugLog("paint restore setfont font:%u err:%p",
+
+                 fontPaint.m_font, set_err.raw());
+
+
+        if (!err)
             err = set_err;
     }
 
@@ -831,9 +878,6 @@ MyError InterceptFont::intercept(OS::Regs& regs, CoreWS& ws)
         break;
     }
 
-    if (err) {
-        regs[0] = (uint32_t)(uintptr_t)err.raw();
-    }
     return err;
 }
 
@@ -841,7 +885,7 @@ MyError InterceptFont::intercept(OS::Regs& regs, CoreWS& ws)
 _kernel_oserror* PDriver_FontSWI_Handler(int, _kernel_swi_regs* regs, void* pw)
 {
     CoreWS& ws = CoreWS::instance();
-    debugLog("fontswi reason:%u", regs->r[0]);
+    debugLog("fontswi reason:%u r0:%u", regs->r[8], regs->r[0]);
     OS::Regs r(regs);
     return InterceptFont::intercept(r, ws).toKernelOSError();
 }

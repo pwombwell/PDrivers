@@ -37,17 +37,34 @@ static MyError pagebox_clearclips(JobWS& jobWS)
 }
 
 
-static MyError output_transformed_user_clip(CoreJobWS& coreJob,
-                                            Output& output)
+static MyError output_user_transform(CoreJobWS& coreJob,
+                                     Output& output)
 {
-    Offset<OS::Unit> origin(coreJob.usersbottomleft.x.toOSUnit(),
-                            coreJob.usersbottomleft.y.toOSUnit());
-    Rect<OS::Unit> box(origin, coreJob.usersbox);
-
+    /* Match the user rectangle transform established by pagebox_nextbox. */
     MyError err;
-    if ((err = output.writeRect(box)) != nullptr)
+    if ((err = output.writeReal(coreJob.userstransform.a.raw(), 65536)) != nullptr)
         return err;
-    return output.write("W\nn\n");
+    if ((err = output.write(' ')) != nullptr)
+        return err;
+    if ((err = output.writeReal(coreJob.userstransform.b.raw(), 65536)) != nullptr)
+        return err;
+    if ((err = output.write(' ')) != nullptr)
+        return err;
+    if ((err = output.writeReal(coreJob.userstransform.c.raw(), 65536)) != nullptr)
+        return err;
+    if ((err = output.write(' ')) != nullptr)
+        return err;
+    if ((err = output.writeReal(coreJob.userstransform.d.raw(), 65536)) != nullptr)
+        return err;
+    if ((err = output.write(' ')) != nullptr)
+        return err;
+    if ((err = output.writeReal(coreJob.usersbottomleft.x.raw(), 400)) != nullptr)
+        return err;
+    if ((err = output.write(' ')) != nullptr)
+        return err;
+    if ((err = output.writeReal(coreJob.usersbottomleft.y.raw(), 400)) != nullptr)
+        return err;
+    return output.write(" cm\n");
 }
 
 MyError pagebox_setup(int32_t copies,
@@ -142,22 +159,13 @@ MyError pagebox_setmaxbox(CoreJobWS& coreJob)
     if ((err = output.write("q\n")) != nullptr)
         return err;
 
-    Rect<OS::Millipoint> rect(coreJob.pageSize.rect);
-
-    Rect<OS::Unit> rectOS(rect.x0.toOSUnit(), rect.y0.toOSUnit(),
-                          rect.x1.toOSUnit(), rect.y1.toOSUnit());
-    if ((err = output.writeRect(rectOS)) != nullptr)
-        return err;
-    if ((err = output.write("W\nn\n")) != nullptr)
+    /* The PS backend treats setmaxbox as a clip reset.  Keep explicit
+       pagebox_setnewbox clips separate so ordinary output is not cropped
+       to the often-tight user rectangle. */
+    if ((err = output_user_transform(coreJob, output)) != nullptr)
         return err;
 
-    if ((err = output.write("q\n")) != nullptr)
-        return err;
-
-    if ((err = output_transformed_user_clip(coreJob, output)) != nullptr)
-        return err;
-
-    jobWS.jobbaseclip = 2;
+    jobWS.jobbaseclip = 1;
     return nullptr;
 }
 

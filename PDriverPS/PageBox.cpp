@@ -289,10 +289,8 @@ MyError pagebox_setup(int32_t copies,
     }
 
     document.includeBoundingBox(bounds);
-    debugLog("lost");
     if ((err = output.write("%%Page: ")) != nullptr)
         return err;
-    debugLog("lost1");
     if (page_number != nullptr) {
         if ((err = output_string(page_number, 33, 126, output)) != nullptr)
             return err;
@@ -300,16 +298,12 @@ MyError pagebox_setup(int32_t copies,
         if ((err = output.write('?')) != nullptr)
             return err;
     }
-    debugLog("lost2");
     if ((err = output.write(' ')) != nullptr)
         return err;
-    debugLog("lost3");
     if ((err = output.write((int32_t)job.numberofpages)) != nullptr)
         return err;
-    debugLog("lost4");
     if ((err = output.write('\n')) != nullptr)
         return err;
-    debugLog("lost5");
 
     if (bounds.isEmpty())
         bounds.set(0, 0, 0, 0);
@@ -327,7 +321,6 @@ MyError pagebox_setup(int32_t copies,
 
     if ((err = output.write("PDdict begin\n")) != nullptr)
         return err;
-    debugLog("lost7");
 
     if ((err = output_save(output, job)) != nullptr)
         return err;
@@ -348,8 +341,6 @@ MyError pagebox_setup(int32_t copies,
         return err;
     if ((err = output.write("MP \n")) != nullptr)
         return err;
-
-    debugLog("lost9");
 
     return output.write("PS\n");
 }
