@@ -87,8 +87,7 @@ MyError sprite_output32bpp(const Sprite::Selector& spriteSel,
                            int32_t widthPixels,
                            int32_t heightPixels,
                            bool useMask,
-                           JobWS& jobWS,
-                           Output& output)
+                           JobWS& job)
 {
     const uint32_t clippedWidth = (uint32_t)widthPixels;
     const uint32_t clippedHeight = (uint32_t)heightPixels;
@@ -99,9 +98,9 @@ MyError sprite_output32bpp(const Sprite::Selector& spriteSel,
 
     // ASCII85 encoding only used with PS Level 2, but the constructor
     // doesn't do anything much, so fine to always construct.
-    Ascii85 ascii85(jobWS);
+    Ascii85 ascii85(job);
 
-    if (jobWS.document().level2()) {
+    if (job.document().level2()) {
         // Flush BPUT so ASCII85 can reuse its buffers.
         if ((err = ascii85.begin()) != nullptr)
             return err;
@@ -127,11 +126,13 @@ MyError sprite_output32bpp(const Sprite::Selector& spriteSel,
     if (mask)
         mask_row_bytes = ((spriteInfo.width() + 31u) >> 5) * 4u;
 
-    uint32_t row_index = hdr.height() - 1u - (uint32_t)jobWS.document().sourceClipY();
+    uint32_t row_index = hdr.height() - 1u - (uint32_t)job.document().sourceClipY();
     image += row_index * image_row_bytes;
     if (mask) {
         mask += row_index * mask_row_bytes;
     }
+
+    Output& output(job.output());
 
     if ((err = output_coordpair(widthPixels, heightPixels, output)) != nullptr)
         return err;
@@ -142,7 +143,7 @@ MyError sprite_output32bpp(const Sprite::Selector& spriteSel,
         if ((err = sprite_check_escape()) != nullptr)
             return err;
 
-        uint32_t pixel_index = (uint32_t)jobWS.document().sourceClipX();
+        uint32_t pixel_index = (uint32_t)job.document().sourceClipX();
         const uint8_t *img_ptr = image + (pixel_index << 2);
         const uint8_t *mask_ptr = mask;
         uint32_t mask_word = 0;
@@ -179,7 +180,7 @@ MyError sprite_output32bpp(const Sprite::Selector& spriteSel,
                 pixel |= sprite_ror(lr, 24u);
             }
 
-            if (jobWS.document().level2()) {
+            if (job.document().level2()) {
                 if ((err = ascii85.output(uint8_t(pixel & 0xFFu))) != nullptr)
                     return err;
                 if ((err = ascii85.output(uint8_t((pixel >> 8) & 0xFFu))) != nullptr)
@@ -201,7 +202,7 @@ MyError sprite_output32bpp(const Sprite::Selector& spriteSel,
                 mask_ptr += 4;
             }
 
-            if (!jobWS.document().level2() && (pixel_index & 31u) == 0u) {
+            if (!job.document().level2() && (pixel_index & 31u) == 0u) {
                 if ((err = output.write('\n')) != nullptr)
                     return err;
             }
@@ -213,7 +214,7 @@ MyError sprite_output32bpp(const Sprite::Selector& spriteSel,
         }
     }
 
-    if (jobWS.document().level2()) {
+    if (job.document().level2()) {
         return ascii85.end();
     }
     return output.write('\n');
@@ -224,8 +225,7 @@ MyError sprite_output16bpp(const Sprite::Selector& spriteSel,
                            int32_t widthPixels,
                            int32_t heightPixels,
                            bool useMask,
-                           JobWS& jobWS,
-                           Output& output)
+                           JobWS& job)
 {
     const uint32_t clippedWidth = (uint32_t)widthPixels;
     const uint32_t clippedHeight = (uint32_t)heightPixels;
@@ -234,11 +234,13 @@ MyError sprite_output16bpp(const Sprite::Selector& spriteSel,
     if ((err = spriteSel.resolve(sprite)) != nullptr)
         return err;
 
+    Output& output(job.output());
+
     // ASCII85 encoding only used with PS Level 2, but the constructor
     // doesn't do anything much, so fine to always construct.
-    Ascii85 ascii85(jobWS);
+    Ascii85 ascii85(job);
 
-    if (jobWS.document().level2()) {
+    if (job.document().level2()) {
         // Flush BPUT so ASCII85 can reuse its buffers.
         if ((err = ascii85.begin()) != nullptr)
             return err;
@@ -281,7 +283,7 @@ MyError sprite_output16bpp(const Sprite::Selector& spriteSel,
     if (mask)
         mask_row_bytes = ((spriteInfo.width() + 31u) >> 5) * 4u;
 
-    uint32_t row_index = hdr.height() - 1u - (uint32_t)jobWS.document().sourceClipY();
+    uint32_t row_index = hdr.height() - 1u - (uint32_t)job.document().sourceClipY();
     image += row_index * image_row_bytes;
     if (mask) {
         mask += row_index * mask_row_bytes;
@@ -296,7 +298,7 @@ MyError sprite_output16bpp(const Sprite::Selector& spriteSel,
         if ((err = sprite_check_escape()) != nullptr)
             return err;
 
-        uint32_t pixel_index = (uint32_t)jobWS.document().sourceClipX();
+        uint32_t pixel_index = (uint32_t)job.document().sourceClipX();
         const uint8_t *img_ptr = image + (pixel_index << 1);
         img_ptr = (const uint8_t *)((uintptr_t)img_ptr & ~3u);
         uint32_t pixel_word = *(const uint32_t *)img_ptr;
@@ -330,7 +332,7 @@ MyError sprite_output16bpp(const Sprite::Selector& spriteSel,
 
             uint32_t pixel = map_fn(packed_pixel, rgb);
 
-            if (jobWS.document().level2()) {
+            if (job.document().level2()) {
                 if ((err = ascii85.output(uint8_t(pixel & 0xFFu))) != nullptr)
                     return err;
                 if ((err = ascii85.output(uint8_t((pixel >> 8) & 0xFFu))) != nullptr)
@@ -359,7 +361,7 @@ MyError sprite_output16bpp(const Sprite::Selector& spriteSel,
                 mask_ptr += 4;
             }
 
-            if (!jobWS.document().level2() && (pixel_index & 31u) == 0u) {
+            if (!job.document().level2() && (pixel_index & 31u) == 0u) {
                 if ((err = output.write('\n')) != nullptr)
                     return err;
             }
@@ -371,7 +373,7 @@ MyError sprite_output16bpp(const Sprite::Selector& spriteSel,
         }
     }
 
-    if (jobWS.document().level2()) {
+    if (job.document().level2()) {
         return ascii85.end();
     }
     return output.write('\n');
@@ -382,12 +384,10 @@ static MyError sprite_setcolour(uint32_t *colourbounds_base,
                                         uint32_t *colourbounds_entry,
                                         const ColourTrans::Block* table,
                                         const Sprite::Palette& palette,
-                                        CoreWS& ws)
+                                        JobWS& job)
 {
     // FIXME: Share with (at least PDF)
     (void)colourbounds_base;
-    JobWS& job(*(JobWS*)ws.currentJob());
-    PDriverWS& psWS = (PDriverWS&)ws;
 
     uint32_t pixval = (uint32_t)((uintptr_t)colourbounds_entry -
                                  (uintptr_t)colourbounds_base);
@@ -427,8 +427,7 @@ static MyError sprite_setcolour(uint32_t *colourbounds_base,
 
 static MyError sprite_scaling(OS::Mode spriteMode,
                               const Sprite::ScaleFactor *scale_factors,
-                              CoreJobWS *core_job_ws,
-                              Output& output,
+                              JobWS &job,
                               uint32_t *log2bpc_out)
 {
     int32_t scale_x = 1;
@@ -455,8 +454,10 @@ static MyError sprite_scaling(OS::Mode spriteMode,
         *log2bpc_out = log2bpc;
     }
 
-    scale_x <<= core_job_ws->screenVars.currxeig;
-    scale_y <<= core_job_ws->screenVars.curryeig;
+    scale_x <<= job.screenVars.currxeig;
+    scale_y <<= job.screenVars.curryeig;
+
+    Output& output(job.output());
 
     if ((err = output_coordpair(scale_x, scale_x_div, output)) != nullptr)
         return err;
@@ -479,6 +480,7 @@ static MyError sprite_createtempsprite(OS::Mode spriteMode,
                                                uint32_t log2bpc,
                                                PDriverWS& psWS)
 {
+    SpriteWorkspace& spriteWS(psWS.globaltempws.spritePlotting);
     uint32_t widthPixels = 256 >> log2bpc;
     MyError err;
 
@@ -512,15 +514,19 @@ static MyError sprite_createtempsprite(OS::Mode spriteMode,
     if ((err = tmp.resolve(tmpAddress)) != nullptr)
         return err;
 
-    psWS.globaltempws.spritePlotting.spriteaddress = tmpAddress.id().header();
+    spriteWS.spriteaddress = tmpAddress.id().header();
 
     return nullptr;
 }
 
 #if PSSprRLEncode
-static MyError sprite_outputstring(Output& output, PDriverWS& psWS)
+static MyError sprite_outputstring(JobWS& job)
 {
-    uint32_t length = psWS.globaltempws.spritePlotting.sprstringlen;
+    Output& output(job.output());
+    PDriverWS& psWS(PDriverWS::instance());
+    SpriteWorkspace& spriteWS(psWS.globaltempws.spritePlotting);
+
+    uint32_t length = spriteWS.sprstringlen;
     if (length == 0)
         return nullptr;
 
@@ -529,7 +535,7 @@ static MyError sprite_outputstring(Output& output, PDriverWS& psWS)
         return err;
     }
 
-    const char *str = psWS.globaltempws.spritePlotting.sprstring;
+    const char *str = spriteWS.sprstring;
 #if PSSprRLMaxStr > 32
     uint32_t line_count = 33;
 #endif
@@ -554,7 +560,7 @@ static MyError sprite_outputstring(Output& output, PDriverWS& psWS)
     if ((err = sprite_check_escape()) != nullptr)
         return err;
 
-    psWS.globaltempws.spritePlotting.sprstringlen = 0;
+    spriteWS.sprstringlen = 0;
     return nullptr;
 }
 
@@ -575,9 +581,9 @@ static MyError sprite_outputrun(uint8_t value,
 }
 
 static MyError sprite_outputstring_L2(Ascii85& ascii85,
-                                               PDriverWS& psWS)
+                                      SpriteWorkspace& spriteWS)
 {
-    uint32_t length = psWS.globaltempws.spritePlotting.sprstringlen;
+    uint32_t length = spriteWS.sprstringlen;
     if (length == 0)
         return nullptr;
 
@@ -585,26 +591,25 @@ static MyError sprite_outputstring_L2(Ascii85& ascii85,
     if (err)
         return err;
 
-    if ((err = ascii85.output((const uint8_t*)psWS.globaltempws.spritePlotting.sprstring,
+    if ((err = ascii85.output((const uint8_t*)spriteWS.sprstring,
                               length)) != nullptr)
         return err;
 
-    psWS.globaltempws.spritePlotting.sprstringlen = 0;
+    spriteWS.sprstringlen = 0;
     return nullptr;
 }
 
 static MyError sprite_outputrun_L2(uint8_t value,
                                            uint32_t count,
-                                           Ascii85& ascii85,
-                                           PDriverWS& psWS)
+                                           Ascii85& ascii85)
 {
+    MyError err;
+
     while (count > 0u) {
         uint32_t run = count > 128u ? 128u : count;
         uint8_t len_byte = (uint8_t)(257u - run);
-        MyError err = ascii85.output(len_byte);
-        if (err) {
+        if ((err = ascii85.output(len_byte)) != nullptr)
             return err;
-        }
         if ((err = ascii85.output(value)) != nullptr)
             return err;
         count -= run;
@@ -613,12 +618,18 @@ static MyError sprite_outputrun_L2(uint8_t value,
 }
 
 static MyError sprite_outputbyte_L2(uint32_t value,
-                                            Ascii85& ascii85,
-                                            PDriverWS& psWS)
+                                    Ascii85& ascii85,
+                                    JobWS& job)
 {
-    char last = psWS.globaltempws.spritePlotting.sprlastbyte;
-    uint8_t stringlen = psWS.globaltempws.spritePlotting.sprstringlen;
-    uint32_t repeatcount = psWS.globaltempws.spritePlotting.sprrepeatcount;
+    PDriverWS& psWS(PDriverWS::instance());
+    SpriteWorkspace& spriteWS(psWS.globaltempws.spritePlotting);
+
+    // Maybe the SpritePlotting object should be static global in here?
+    // Is it used by other PDrivers?
+
+    char last = spriteWS.sprlastbyte;
+    uint8_t stringlen = spriteWS.sprstringlen;
+    uint32_t repeatcount = spriteWS.sprrepeatcount;
 
     if (value == last) {
         repeatcount += 1u;
@@ -628,7 +639,7 @@ static MyError sprite_outputbyte_L2(uint32_t value,
             goto sprite_outputbyte_L2_extend;
         }
 
-        MyError err = sprite_outputstring_L2(ascii85, psWS);
+        MyError err = sprite_outputstring_L2(ascii85, spriteWS);
         if (err) {
             return err;
         }
@@ -638,7 +649,7 @@ static MyError sprite_outputbyte_L2(uint32_t value,
             goto sprite_outputbyte_L2_extend;
         }
 
-        if ((err = sprite_outputrun_L2(last, repeatcount, ascii85, psWS)) != nullptr)
+        if ((err = sprite_outputrun_L2(last, repeatcount, ascii85)) != nullptr)
             return err;
 
         last = (uint8_t)value;
@@ -649,7 +660,7 @@ static MyError sprite_outputbyte_L2(uint32_t value,
     goto sprite_outputbyte_L2_store;
 
 sprite_outputbyte_L2_extend: {
-        char *str = psWS.globaltempws.spritePlotting.sprstring;
+        char *str = spriteWS.sprstring;
         while (repeatcount > 0u) {
             str[stringlen++] = last;
             repeatcount -= 1u;
@@ -659,28 +670,30 @@ sprite_outputbyte_L2_extend: {
     }
 
 sprite_outputbyte_L2_store:
-    psWS.globaltempws.spritePlotting.sprlastbyte = last;
-    psWS.globaltempws.spritePlotting.sprstringlen = stringlen;
-    psWS.globaltempws.spritePlotting.sprrepeatcount = repeatcount;
+    spriteWS.sprlastbyte = last;
+    spriteWS.sprstringlen = stringlen;
+    spriteWS.sprrepeatcount = repeatcount;
     return nullptr;
 }
 
 static MyError sprite_outputbyte(uint32_t value,
                                  Ascii85& ascii85,
-                                 JobWS& jobWS,
-                                 Output& output,
-                                 PDriverWS& psWS)
+                                 JobWS& job)
 {
-    if (jobWS.document().level2()) {
-        return sprite_outputbyte_L2(value, ascii85, psWS);
-    }
+    MyError err;
 
-    uint8_t last = psWS.globaltempws.spritePlotting.sprlastbyte;
-    uint8_t stringlen = psWS.globaltempws.spritePlotting.sprstringlen;
-    uint32_t repeatcount = psWS.globaltempws.spritePlotting.sprrepeatcount;
+    if (job.document().level2())
+        return sprite_outputbyte_L2(value, ascii85, job);
+
+    PDriverWS& psWS(PDriverWS::instance());
+    SpriteWorkspace& spriteWS(psWS.globaltempws.spritePlotting);
+
+    uint8_t last = spriteWS.sprlastbyte;
+    uint8_t stringlen = spriteWS.sprstringlen;
+    uint32_t repeatcount = spriteWS.sprrepeatcount;
 
     if (value == last) {
-        repeatcount += 1u;
+        repeatcount++;
         goto sprite_outputbyte_store;
     }
 
@@ -691,31 +704,22 @@ static MyError sprite_outputbyte(uint32_t value,
         }
     }
 
-    {
-        MyError err = sprite_outputstring(output, psWS);
-        if (err) {
-            return err;
-        }
-        stringlen = 0;
-    }
+    if ((err = sprite_outputstring(job)) != nullptr)
+        return err;
+    stringlen = 0;
 
-    if (repeatcount < PSSprRLMinRun) {
+    if (repeatcount < PSSprRLMinRun)
         goto sprite_outputbyte_extend;
-    }
 
-    {
-        MyError err = sprite_outputrun(last, repeatcount, output);
-        if (err) {
-            return err;
-        }
-    }
+    if ((err = sprite_outputrun(last, repeatcount, job.output())) != nullptr)
+        return err;
 
     last = (char)value;
     repeatcount = 1u;
     goto sprite_outputbyte_store;
 
 sprite_outputbyte_extend: {
-        char *str = psWS.globaltempws.spritePlotting.sprstring;
+        char *str = spriteWS.sprstring;
         while (repeatcount > 0u) {
             str[stringlen++] = last;
             repeatcount -= 1u;
@@ -725,18 +729,16 @@ sprite_outputbyte_extend: {
     }
 
 sprite_outputbyte_store:
-    psWS.globaltempws.spritePlotting.sprlastbyte = last;
-    psWS.globaltempws.spritePlotting.sprstringlen = stringlen;
-    psWS.globaltempws.spritePlotting.sprrepeatcount = repeatcount;
+    spriteWS.sprlastbyte = last;
+    spriteWS.sprstringlen = stringlen;
+    spriteWS.sprrepeatcount = repeatcount;
 
     return nullptr;
 }
 
 static MyError sprite_putmaskbyte(uint32_t *outbits,
                                   Ascii85& ascii85,
-                                  JobWS& jobWS,
-                                  Output& output,
-                                  PDriverWS& psWS)
+                                  JobWS& job)
 {
     uint8_t value = (uint8_t)((*outbits >> 24) & 0xFFu);
 #if PSSprInverted
@@ -744,38 +746,36 @@ static MyError sprite_putmaskbyte(uint32_t *outbits,
 #endif
     *outbits &= 0x00FFFFFFu;
     *outbits |= 0x01000000u;
-    return sprite_outputbyte(value, ascii85, jobWS, output, psWS);
+    return sprite_outputbyte(value, ascii85, job);
 }
 
 static MyError sprite_endoutput(Ascii85& ascii85,
-                                JobWS& jobWS,
-                                Output& output,
-                                PDriverWS& psWS)
+                                JobWS& job)
 {
     MyError err;
-    if (jobWS.document().level2()) {
-        if ((err = sprite_outputbyte(0x100u, ascii85, jobWS, output, psWS)) != nullptr)
+    SpriteWorkspace& spriteWS(PDriverWS::instance().globaltempws.spritePlotting);
+
+    if (job.document().level2()) {
+        if ((err = sprite_outputbyte(0x100u, ascii85, job)) != nullptr)
             return err;
-        if ((err = sprite_outputstring_L2(ascii85, psWS)) != nullptr)
+        if ((err = sprite_outputstring_L2(ascii85, spriteWS)) != nullptr)
             return err;
         if ((err = ascii85.output(128u)) != nullptr)
             return err;
         return ascii85.end();
     }
 
-    if ((err = sprite_outputbyte(0x100u, ascii85, jobWS, output, psWS)) != nullptr)
+    if ((err = sprite_outputbyte(0x100u, ascii85, job)) != nullptr)
         return err;
-    return sprite_outputstring(output, psWS);
+    return sprite_outputstring(job);
 }
 #else
 static MyError sprite_putmaskbyte(uint32_t *outbits,
                                   Ascii85& ascii85,
-                                  JobWS& jobWS,
-                                  Output& output,
-                                  PDriverWS& psWS)
+                                  JobWS& job)
 {
     (void)ascii85;
-    (void)jobWS;
+    (void)job;
     uint8_t value = (uint8_t)((*outbits >> 24) & 0xFFu);
 #if PSSprInverted
     value ^= 0xFFu;
@@ -793,18 +793,18 @@ static MyError sprite_putchunk_allatonce(const uint8_t *data_base,
                                          const Sprite::Palette& palette,
                                          uint32_t pixel_mask,
                                          int32_t height,
-                                         CoreJobWS *core_job_ws,
-                                         JobWS& job,
-                                         Output& output,
-                                         PDriverWS& psWS)
+                                         JobWS& job)
 {
-    uint32_t log2bpp = psWS.globaltempws.spritePlotting.spritelog2bpp;
+    MyError err;
+    PDriverWS& psWS(PDriverWS::instance());
+    Output& output(job.output());
+    SpriteWorkspace& spriteWS(psWS.globaltempws.spritePlotting);
+
+    uint32_t log2bpp = spriteWS.spritelog2bpp;
     int32_t width_pixels = width_bits >> (int32_t)log2bpp;
 
-    MyError err = output_coordpair(width_pixels, height, output);
-    if (err) {
+    if ((err = output_coordpair(width_pixels, height, output)) != nullptr)
         return err;
-    }
     if ((err = output.write("SN\n")) != nullptr)
         return err;
 
@@ -816,8 +816,8 @@ static MyError sprite_putchunk_allatonce(const uint8_t *data_base,
         if ((err = ascii85.begin()) != nullptr)
             return err;
     }
-    psWS.globaltempws.spritePlotting.sprstringlen = 0;
-    psWS.globaltempws.spritePlotting.sprrepeatcount = 0;
+    spriteWS.sprstringlen = 0;
+    spriteWS.sprrepeatcount = 0;
 #endif
 
     const uint8_t *row = data_base;
@@ -847,12 +847,12 @@ static MyError sprite_putchunk_allatonce(const uint8_t *data_base,
                 uint32_t rgb = ((const uint32_t*)table)[pixval * 2u];
                 grey = ColourUtils_rgbtogrey(rgb);
             } else {
-                uint32_t rgb = pixval_lookup(pixval, *core_job_ws);
+                uint32_t rgb = pixval_lookup(pixval, job);
                 grey = ColourUtils_rgbtogrey(rgb);
             }
 
 #if PSSprRLEncode
-            if ((err = sprite_outputbyte(grey, ascii85, job, output, psWS)) != nullptr)
+            if ((err = sprite_outputbyte(grey, ascii85, job)) != nullptr)
                 return err;
 #else
             if (--line_count == 0) {
@@ -881,29 +881,27 @@ static MyError sprite_putchunk_allatonce(const uint8_t *data_base,
     }
 
 #if PSSprRLEncode
-    if ((err = sprite_endoutput(ascii85, job, output, psWS)) != nullptr)
+    if ((err = sprite_endoutput(ascii85, job)) != nullptr)
         return err;
 #endif
     return nullptr;
 }
 
 static MyError sprite_fillboundingbox(uint32_t *colourbounds_base,
-                                              uint32_t *colourbounds_entry,
-                                              const ColourTrans::Block* table,
-                                        const Sprite::Palette& palette,
-                                            CoreWS& ws)
+                                      uint32_t *colourbounds_entry,
+                                      const ColourTrans::Block* table,
+                                      const Sprite::Palette& palette,
+                                      JobWS& job)
 {
-    CoreJobWS *core_job_ws = ws.currentJob();
-    JobWS& jobWS = *(JobWS *)ws.currentJob();
-    PDriverWS& psWS = *(PDriverWS *)&ws;
-    Output& output(jobWS.output());
+    MyError err;
+    Output& output(job.output());
+    PDriverWS& psWS(PDriverWS::instance());
+    SpriteWorkspace& spriteWS(psWS.globaltempws.spritePlotting);
 
-    MyError err = sprite_setcolour(colourbounds_base, colourbounds_entry,
-                                           table, palette, ws);
-    if (err) {
+    if ((err = sprite_setcolour(colourbounds_base, colourbounds_entry,
+                                           table, palette, job)) != nullptr)
         return err;
-    }
-    if ((err = output_gsave(output, jobWS)) != nullptr)
+    if ((err = output_gsave(job)) != nullptr)
         return err;
 
     uint32_t entry = *colourbounds_entry;
@@ -917,14 +915,14 @@ static MyError sprite_fillboundingbox(uint32_t *colourbounds_base,
 
     int32_t height = top - bottom + 1;
     int32_t width_bits = right - left;
-    uint32_t log2bpp = psWS.globaltempws.spritePlotting.spritelog2bpp;
+    uint32_t log2bpp = spriteWS.spritelog2bpp;
     int32_t width_pixels = (width_bits >> (int32_t)log2bpp) + 1;
 
     if ((err = output_coordpair(width_pixels, height, output)) != nullptr)
         return err;
     if ((err = output.write("SF ")) != nullptr)
         return err;
-    return output_grestore(output, jobWS);
+    return output_grestore(job);
 }
 
 static MyError sprite_putplane(const uint8_t *data_base,
@@ -936,19 +934,17 @@ static MyError sprite_putplane(const uint8_t *data_base,
                                        Sprite::TransformAction action,
                                        const ColourTrans::Block* table,
                                        const Sprite::Palette& palette,
-                                       CoreWS& ws)
+                                       JobWS& job)
 {
-    CoreJobWS *core_job_ws = ws.currentJob();
-    JobWS& jobWS = *(JobWS *)ws.currentJob();
-    PDriverWS& psWS = *(PDriverWS *)&ws;
-    Output& output(jobWS.output());
+    MyError err;
+    PDriverWS& psWS = PDriverWS::instance();
+    Output& output(job.output());
+    SpriteWorkspace& spriteWS(psWS.globaltempws.spritePlotting);
 
-    MyError err = sprite_setcolour(colourbounds_base, colourbounds_entry,
-                                           table, palette, ws);
-    if (err) {
+    if ((err = sprite_setcolour(colourbounds_base, colourbounds_entry,
+                                table, palette, job)) != nullptr)
         return err;
-    }
-    if ((err = output_gsave(output, jobWS)) != nullptr)
+    if ((err = output_gsave(job)) != nullptr)
         return err;
 
     uint32_t pixval = (uint32_t)(colourbounds_entry - colourbounds_base);
@@ -967,7 +963,7 @@ static MyError sprite_putplane(const uint8_t *data_base,
 
     int32_t height = top - bottom + 1;
     int32_t width_bits = right - left;
-    uint32_t log2bpp = psWS.globaltempws.spritePlotting.spritelog2bpp;
+    uint32_t log2bpp = spriteWS.spritelog2bpp;
     int32_t width_pixels = (width_bits >> (int32_t)log2bpp) + 1;
 
     if ((err = output_coordpair(width_pixels, height, output)) != nullptr)
@@ -975,16 +971,16 @@ static MyError sprite_putplane(const uint8_t *data_base,
     if ((err = output.write("S1\n")) != nullptr)
         return err;
 
-    Ascii85 ascii85(jobWS);
+    Ascii85 ascii85(job);
 
 #if PSSprRLEncode
-    if (jobWS.document().level2()) {
+    if (job.document().level2()) {
         // Flush bput buffers before ASCII85 encoding.
         if ((err = ascii85.begin()) != nullptr)
             return err;
     }
-    psWS.globaltempws.spritePlotting.sprstringlen = 0;
-    psWS.globaltempws.spritePlotting.sprrepeatcount = 0;
+    spriteWS.sprstringlen = 0;
+    spriteWS.sprrepeatcount = 0;
 #endif
 
     for (int32_t row = 0; row < height; ++row) {
@@ -1023,7 +1019,7 @@ static MyError sprite_putplane(const uint8_t *data_base,
             uint32_t carry = outbits & 0x80000000u;
             outbits <<= 1;
             if (carry != 0u) {
-                if ((err = sprite_putmaskbyte(&outbits, ascii85, jobWS, output, psWS)) != nullptr)
+                if ((err = sprite_putmaskbyte(&outbits, ascii85, job)) != nullptr)
                     return err;
             }
 
@@ -1036,7 +1032,7 @@ static MyError sprite_putplane(const uint8_t *data_base,
             uint32_t carry = outbits & 0x80000000u;
             outbits <<= 1;
             if (carry != 0u) {
-                if ((err = sprite_putmaskbyte(&outbits, ascii85, jobWS, output, psWS)) != nullptr)
+                if ((err = sprite_putmaskbyte(&outbits, ascii85, job)) != nullptr)
                     return err;
                 break;
             }
@@ -1054,11 +1050,11 @@ static MyError sprite_putplane(const uint8_t *data_base,
     }
 
 #if PSSprRLEncode
-    if ((err = sprite_endoutput(ascii85, jobWS, output, psWS)) != nullptr)
+    if ((err = sprite_endoutput(ascii85, job)) != nullptr)
         return err;
-    return output_grestore(output, jobWS);
+    return output_grestore(job);
 #else
-    return output_grestore(output, jobWS);
+    return output_grestore(job);
 #endif
 }
 
@@ -1077,12 +1073,9 @@ static MyError sprite_putchunk(const Sprite::Selector& sprite,
                                         const Sprite::Palette& palette,
                                        Sprite::PlotAction action,
                                        int32_t height_pixels, // of chunk
-                                       CoreWS& ws)
+                                       JobWS& job)
 {
-    CoreJobWS *core_job_ws = ws.currentJob();
-    JobWS& jobWS = *(JobWS *)ws.currentJob();
-    PDriverWS& psWS = *(PDriverWS *)&ws;
-    Output& output(jobWS.output());
+    Output& output(job.output());
     int colour_count = 0;
 
     // Convert R3,R4 to bottom left corner of chunk.
@@ -1100,8 +1093,8 @@ static MyError sprite_putchunk(const Sprite::Selector& sprite,
     // source clipping.  Simply subtract this offset from the bottom-left
     // position in R3,R4.  Note that this is only used for obtaining the source data -
     // the real values of R3,R4 have been pushed.
-    int32_t x = -left - jobWS.document().sourceClipX();
-    int32_t y = -bottom - jobWS.document().sourceClipY();
+    int32_t x = -left - job.document().sourceClipX();
+    int32_t y = -bottom - job.document().sourceClipY();
 
     MyError err;
 
@@ -1115,10 +1108,13 @@ static MyError sprite_putchunk(const Sprite::Selector& sprite,
     y <<= (int32_t)yEigF;
 
     // Switch output to the sprite pointed to by 'spritehandle'
-    const Sprite::Header *hdr = psWS.globaltempws.spritePlotting.spriteaddress;
+    PDriverWS& psWS(PDriverWS::instance());
+    SpriteWorkspace& spriteWS(psWS.globaltempws.spritePlotting);
+
+    const Sprite::Header *hdr = spriteWS.spriteaddress;
     Sprite::Selector tmp(&psWS.sprarea.area, hdr);
 
-    Sprite::VDUContext& context = psWS.globaltempws.spritePlotting.oldspritestate;
+    Sprite::VDUContext& context = spriteWS.oldspritestate;
     if ((err = Sprite::switchOutputToSprite(tmp, nullptr, context)) != nullptr)
         return err;
 
@@ -1174,11 +1170,11 @@ sprite_putchunk_restore:
     if ((err = OS::xreadModeVariable(spriteMode, OS::ModeVar_Log2BPP, log2bpp)) != nullptr)
         return err;
 
-    psWS.globaltempws.spritePlotting.spritelog2bpp = log2bpp;
+    spriteWS.spritelog2bpp = log2bpp;
     uint32_t bits_per_pixel = 1u << log2bpp;
     uint32_t pixel_mask = bits_per_pixel >= 32u ? 0xFFFFFFFFu : ((1u << bits_per_pixel) - 1u);
 
-    if ((err = output_gsave(output, jobWS)) != nullptr)
+    if ((err = output_gsave(job)) != nullptr)
         return err;
     if ((err = sprite_translateby(left_bits, bottom, output)) != nullptr)
         return err;
@@ -1283,7 +1279,7 @@ sprite_putchunk_restore:
         goto sprite_putchunk_fillandcols;
     }
 
-    if (core_job_ws->info.isColour()) {
+    if (job.info.isColour()) {
 #if PSSprFillChunk
         goto sprite_putchunk_fillandcols;
 #else
@@ -1301,10 +1297,10 @@ sprite_putchunk_restore:
 
     err = sprite_putchunk_allatonce(image_base, width_bits, bits_per_pixel,
                                     table, palette, pixel_mask, height_pixels,
-                                    core_job_ws, jobWS, output, psWS);
+                                    job);
     if (err)
         return err;
-    return output_grestore(output, jobWS);
+    return output_grestore(job);
 #endif
 
 sprite_putchunk_fillandcols: {
@@ -1339,7 +1335,7 @@ sprite_putchunk_fillandcols: {
 #else
         for (int i = 0x100; i >= 0; --i) {
             if ((colourbounds[i] & 0x00800000u) == 0u) {
-                if ((err = sprite_fillboundingbox(colourbounds, &colourbounds[i], table, palette, ws)) != nullptr)
+                if ((err = sprite_fillboundingbox(colourbounds, &colourbounds[i], table, palette, job)) != nullptr)
                     return err;
                 skip_entry = &colourbounds[i];
                 break;
@@ -1357,11 +1353,11 @@ sprite_putchunk_fillandcols: {
             }
             err = sprite_putplane(image_base, mask_base, colourbounds,
                                   entry_ptr, bits_per_pixel, pixel_mask,
-                                  analysis_flags, table, palette, ws);
+                                  analysis_flags, table, palette, job);
             if (err)
                 return err;
         }
-        return output_grestore(output, jobWS);
+        return output_grestore(job);
     }
 
 sprite_putchunk_colourbycolour:
@@ -1372,12 +1368,12 @@ sprite_putchunk_colourbycolour:
         }
         err = sprite_putplane(image_base, mask_base, colourbounds,
                               entry_ptr, bits_per_pixel, pixel_mask,
-                              analysis_flags, table, palette, ws);
+                              analysis_flags, table, palette, job);
         if (err) {
             return err;
         }
     }
-    return output_grestore(output, jobWS);
+    return output_grestore(job);
 }
 
 static MyError sprite_maskchunk(const Sprite::Selector& sprite,
@@ -1387,13 +1383,12 @@ static MyError sprite_maskchunk(const Sprite::Selector& sprite,
                                         OS::Mode spriteMode,
                                         bool mask_exists,
                                         int32_t height_pixels,
-                                        CoreWS& ws)
+                                        JobWS& job)
 {
     // FIXME: Check with comments in Sprite.s (and copy them here!)
-    CoreJobWS *core_job_ws = ws.currentJob();
-    JobWS& jobWS = *(JobWS *)ws.currentJob();
-    PDriverWS& psWS = *(PDriverWS *)&ws;
-    Output& output(jobWS.output());
+    PDriverWS& psWS(PDriverWS::instance());
+    SpriteWorkspace& spriteWS(psWS.globaltempws.spritePlotting);
+    Output& output(job.output());
     MyError err;
 
     int32_t left = right_edge - width_pixels;
@@ -1411,9 +1406,9 @@ static MyError sprite_maskchunk(const Sprite::Selector& sprite,
         if ((err = OS::xreadModeVariable(spriteMode, OS::ModeVar_Log2BPP, log2bpp)) != nullptr)
             return err;
 
-        psWS.globaltempws.spritePlotting.spritelog2bpp = log2bpp;
+        spriteWS.spritelog2bpp = log2bpp;
 
-        if ((err = output_gsave(output, jobWS)) != nullptr)
+        if ((err = output_gsave(job)) != nullptr)
             return err;
         if ((err = sprite_translateby(left_bits, bottom, output)) != nullptr)
             return err;
@@ -1425,11 +1420,11 @@ static MyError sprite_maskchunk(const Sprite::Selector& sprite,
         if ((err = output.write("SF ")) != nullptr)
             return err;
 
-        return output_grestore(output, jobWS);
+        return output_grestore(job);
     }
 
-    int32_t plot_x = -left - jobWS.document().sourceClipX();
-    int32_t plot_y = -bottom - jobWS.document().sourceClipY();
+    int32_t plot_x = -left - job.document().sourceClipX();
+    int32_t plot_y = -bottom - job.document().sourceClipY();
 
     uint32_t xEigF, yEigF;
     if ((err = OS::xreadModeVariable(spriteMode, OS::ModeVar_XEigFactor, xEigF)) != nullptr)
@@ -1443,7 +1438,7 @@ static MyError sprite_maskchunk(const Sprite::Selector& sprite,
     // Transfer the mask data. Technique: switch output to the mask of the sprite
     //  pointed to by 'spriteaddress'. Clear it to zeroes, then plot the mask of
     // the given sprite, using the inverting action.
-    Sprite::VDUContext& saveContext = psWS.globaltempws.spritePlotting.oldspritestate;
+    Sprite::VDUContext& saveContext = spriteWS.oldspritestate;
     Sprite::Area* spriteArea = &psWS.sprarea.area;
 
 #if Medusa
@@ -1452,7 +1447,7 @@ static MyError sprite_maskchunk(const Sprite::Selector& sprite,
     if ((err = Sprite::switchOutputToSprite(selector, nullptr, saveContext)) != nullptr)
         return err;
 #else
-    Sprite::Header* spriteHeader = psWS.globaltempws.spritePlotting.spriteaddress;
+    Sprite::Header* spriteHeader = spriteWS.spriteaddress;
     Sprite::Selector selector(spriteArea, spriteHeader);
     if ((err = OSSpriteOp::x
         switchOutputToMask(selector, nullptr, saveContext)) != nullptr)
@@ -1491,9 +1486,9 @@ sprite_maskchunk_restore:
     uint32_t log2bpp;
     if ((err = OS::xreadModeVariable(spriteMode, OS::ModeVar_Log2BPP, log2bpp)) != nullptr)
         return err;
-    psWS.globaltempws.spritePlotting.spritelog2bpp = log2bpp;
+    spriteWS.spritelog2bpp = log2bpp;
 
-    if ((err = output_gsave(output, jobWS)) != nullptr)
+    if ((err = output_gsave(job)) != nullptr)
         return err;
     if ((err = sprite_translateby(left_bits, bottom, output)) != nullptr)
         return err;
@@ -1506,7 +1501,7 @@ sprite_maskchunk_restore:
     // The mask data is actually in the image
     const uint8_t* maskBase = header.imagePtr();
 #else
-    const Sprite::HeaderView header = psWS.globaltempws.spritePlotting.spriteaddress;
+    const Sprite::HeaderView header = spriteWS.spriteaddress;
     // Get transparency mask pointer.
     const uint8_t *maskBase = header.maskPtr();
 #endif
@@ -1572,7 +1567,7 @@ sprite_maskchunk_restore:
     }
 
     if (high_x < low_x) {
-        return output_grestore(output, jobWS);
+        return output_grestore(job);
     }
 
     int32_t box_left = low_x;
@@ -1617,7 +1612,7 @@ sprite_maskchunk_restore:
         y -= 1;
     }
     if (opaque == 0u) {
-        return output_grestore(output, jobWS);
+        return output_grestore(job);
     }
     int32_t box_left = 0;
     int32_t box_bottom = 0;
@@ -1638,22 +1633,22 @@ sprite_maskchunk_restore:
     if (transparent == 0u) {
         if ((err = output.write("SF ")) != nullptr)
             return err;
-        return output_grestore(output, jobWS);
+        return output_grestore(job);
     }
 
     if ((err = output.write("S1\n")) != nullptr)
         return err;
 
-    Ascii85 ascii85(jobWS);
+    Ascii85 ascii85(job);
 
 #if PSSprRLEncode
-    if (jobWS.document().level2()) {
+    if (job.document().level2()) {
         // Flush bput buffers before ASCII85 encoding.
         if ((err = ascii85.begin()) != nullptr)
             return err;
     }
-    psWS.globaltempws.spritePlotting.sprstringlen = 0;
-    psWS.globaltempws.spritePlotting.sprrepeatcount = 0;
+    spriteWS.sprstringlen = 0;
+    spriteWS.sprrepeatcount = 0;
 #endif
 
     for (int32_t row = 0; row < height; ++row) {
@@ -1677,7 +1672,7 @@ sprite_maskchunk_restore:
             uint32_t carry = outbits & 0x80000000u;
             outbits <<= 1;
             if (carry != 0u) {
-                if ((err = sprite_putmaskbyte(&outbits, ascii85, jobWS, output, psWS)) != nullptr)
+                if ((err = sprite_putmaskbyte(&outbits, ascii85, job)) != nullptr)
                     return err;
             }
 
@@ -1689,7 +1684,7 @@ sprite_maskchunk_restore:
             uint32_t carry = outbits & 0x80000000u;
             outbits <<= 1;
             if (carry != 0u) {
-                if ((err = sprite_putmaskbyte(&outbits, ascii85, jobWS, output, psWS)) != nullptr)
+                if ((err = sprite_putmaskbyte(&outbits, ascii85, job)) != nullptr)
                     return err;
                 break;
             }
@@ -1706,10 +1701,10 @@ sprite_maskchunk_restore:
     }
 
 #if PSSprRLEncode
-    if ((err = sprite_endoutput(ascii85, jobWS, output, psWS)) != nullptr)
+    if ((err = sprite_endoutput(ascii85, job)) != nullptr)
         return err;
 #endif
-    return output_grestore(output, jobWS);
+    return output_grestore(job);
 }
 
 MyError sprite_commonoutput(const Sprite::Selector& sprite,
@@ -1720,13 +1715,13 @@ MyError sprite_commonoutput(const Sprite::Selector& sprite,
                                      const Sprite::Palette& palette,
                                     Sprite::PlotAction action,
                                     uint32_t log2bpc,
-                                    CoreWS& ws)
+                                    JobWS& job)
 {
-    PDriverWS& psWS = *(PDriverWS *)&ws;
-    MyError err = sprite_createtempsprite(spriteInfo.mode(), log2bpc, psWS);
-    if (err) {
+    MyError err;
+
+    if ((err = sprite_createtempsprite(spriteInfo.mode(), log2bpc, PDriverWS::instance())) != nullptr)
         return err;
-    }
+
 
     int32_t remaining_width = width_pixels;
     int32_t remaining_height = height_pixels;
@@ -1740,7 +1735,7 @@ MyError sprite_commonoutput(const Sprite::Selector& sprite,
             err = sprite_putchunk(sprite, spriteInfo,
                                   remaining_width, height, width, spriteInfo.mode().toNumber(),
                                   table, palette, action, chunk_height,
-                                  ws);
+                                  job);
             if (err)
                 return err;
 
@@ -1757,13 +1752,13 @@ MyError sprite_mask_commonoutput(const Sprite::Selector& sprite,
                                          int32_t width_pixels,
                                          int32_t height_pixels,
                                          uint32_t log2bpc,
-                                         CoreWS& ws)
+                                         JobWS& job)
 {
-    PDriverWS& psWS = *(PDriverWS *)&ws;
-    MyError err = sprite_createtempsprite(spriteInfo.mode().toNumber(), log2bpc, psWS);
-    if (err) {
+    MyError err;
+    PDriverWS& psWS = PDriverWS::instance();
+
+    if ((err = sprite_createtempsprite(spriteInfo.mode().toNumber(), log2bpc, psWS)) != nullptr)
         return err;
-    }
 
     int32_t remaining_width = width_pixels;
     int32_t remaining_height = height_pixels;
@@ -1777,7 +1772,7 @@ MyError sprite_mask_commonoutput(const Sprite::Selector& sprite,
             err = sprite_maskchunk(sprite,
                                    remaining_width, height, width, spriteInfo.mode().toNumber(),
                                    spriteInfo.hasMask(), chunk_height,
-                                   ws);
+                                   job);
             if (err) {
                 return err;
             }
@@ -1789,18 +1784,17 @@ MyError sprite_mask_commonoutput(const Sprite::Selector& sprite,
     return nullptr;
 }
 
-MyError sprite_put(const Sprite::Selector& sprite,
-                   const Point<OS::Unit>& point,
-                   Sprite::PlotAction gcolAction,
-                   const Sprite::ScaleFactor *scale,
-                   const ColourTrans::Block* table,
-                   CoreJobWS& coreJob)
+static MyError sprite_put(const Sprite::Selector& sprite,
+                          const Point<OS::Unit>& point,
+                          Sprite::PlotAction gcolAction,
+                          const Sprite::ScaleFactor *scale,
+                          const ColourTrans::Block* table,
+                          JobWS& job)
 {
-    CoreWS& ws = CoreWS::instance();
-    JobWS& jobWS = toJobWS(coreJob);
-    PDriverWS& psWS = *(PDriverWS *)&ws;
-    Output& output(jobWS.output());
     MyError err;
+    CoreWS& ws = CoreWS::instance();
+    PDriverWS& psWS = *(PDriverWS *)&ws;
+    Output& output(job.output());
     bool useMask = !!(gcolAction & Sprite::PlotAction_UseMask);
     Sprite::PlotAction action =
         Sprite::PlotAction(gcolAction & Sprite::PlotAction_GCOLMask);
@@ -1819,15 +1813,15 @@ MyError sprite_put(const Sprite::Selector& sprite,
     ColourTransBlock32K colourTrans32K;
 #endif
 
-    jobWS.document().clearSourceClip();
+    job.document().clearSourceClip();
 
     AutoPassthrough autoPT(ws.m_interceptMgr, Passthrough_Sprite);
 
 #if PSCoordSpeedUps
-    if ((err = ensure_OScoords(output, jobWS)) != nullptr)
+    if ((err = ensure_OScoords(output, job)) != nullptr)
         goto sprite_put_cleanup;
 #endif
-    if ((err = output_gsave(output, jobWS)) != nullptr)
+    if ((err = output_gsave(job)) != nullptr)
         goto sprite_put_cleanup;
 
     if ((err = sprite_translateby(point.x.raw(), point.y.raw(), output)) != nullptr)
@@ -1842,7 +1836,7 @@ MyError sprite_put(const Sprite::Selector& sprite,
         goto sprite_put_cleanup;
 
     if (spriteInfo.width() == 0 || spriteInfo.height() == 0) {
-        err = output_grestore(output, jobWS);
+        err = output_grestore(job);
         goto sprite_put_cleanup;
     }
 
@@ -1850,7 +1844,7 @@ MyError sprite_put(const Sprite::Selector& sprite,
         useMask = false;
 
     if ((gcolAction & Sprite::PlotAction_GCOLMask) != OS::GCOLAction_Src) {
-        err = output_grestore(output, jobWS);
+        err = output_grestore(job);
         goto sprite_put_cleanup;
     }
 
@@ -1864,24 +1858,24 @@ MyError sprite_put(const Sprite::Selector& sprite,
         if (log2bpp == 4u || log2bpp == 5u) {
             // It's a 16bpp or 32bpp sprite.
 
-            if (coreJob.info.isColour()) {
+            if (job.info.isColour()) {
                 err = sprite_scaling(spriteInfo.mode().toNumber(),
-                                     scale_factors, &coreJob, output, nullptr);
+                                     scale_factors, job, nullptr);
                 if (err)
                     goto sprite_put_cleanup;
                 if (log2bpp == 5u) {
                     err = sprite_output32bpp(sprite, spriteInfo,
                                              (int32_t)spriteInfo.width(),
                                              (int32_t)spriteInfo.height(),
-                                             useMask, jobWS, output);
+                                             useMask, job);
                 } else {
                     err = sprite_output16bpp(sprite, spriteInfo,
                                              (int32_t)spriteInfo.width(),
                                              (int32_t)spriteInfo.height(),
-                                             useMask, jobWS, output);
+                                             useMask, job);
                 }
                 {
-                    MyError grestore_err = output_grestore(output, jobWS);
+                    MyError grestore_err = output_grestore(job);
                     if (!err) {
                         err = grestore_err;
                     }
@@ -1904,7 +1898,7 @@ MyError sprite_put(const Sprite::Selector& sprite,
     }
 #endif
 
-    if ((err = sprite_scaling(spriteInfo.mode(), scale_factors, &coreJob, output, &log2bpc)) != nullptr)
+    if ((err = sprite_scaling(spriteInfo.mode(), scale_factors, job, &log2bpc)) != nullptr)
         goto sprite_put_cleanup;
 
     if (useMask) {
@@ -1914,11 +1908,11 @@ MyError sprite_put(const Sprite::Selector& sprite,
     err = sprite_commonoutput(sprite, spriteInfo,
                               spriteInfo.width(), spriteInfo.height(),
                               table, palette, action, log2bpc,
-                              ws);
+                              job);
     if (err)
         goto sprite_put_cleanup;
 
-    err = output_grestore(output, jobWS);
+    err = output_grestore(job);
 
 sprite_put_cleanup:
     // colourTrans32K will be auto-freed.
@@ -1932,31 +1926,30 @@ MyError sprite_mask(const Sprite::Selector& sprite,
                     uint32_t gcol_action,
                     const Sprite::ScaleFactor *scale,
                     const ColourTrans::Block* table,
-                    CoreJobWS& coreJob)
+                    JobWS& job)
 {
     MyError err;
 
     CoreWS& ws = CoreWS::instance();
     (void)gcol_action;
     (void)table;
-    JobWS& jobWS = toJobWS(coreJob);
     PDriverWS& psWS = *(PDriverWS *)&ws;
-    Output& output(jobWS.output());
+    Output& output(job.output());
     uint32_t log2bpc = 0;
 
     Sprite::Info spriteInfo;
 
-    jobWS.document().clearSourceClip();
+    job.document().clearSourceClip();
 
     AutoPassthrough autoPT(ws.m_interceptMgr, Passthrough_Sprite);
 
 #if PSCoordSpeedUps
-    if ((err = ensure_OScoords(output, jobWS)) != nullptr)
+    if ((err = ensure_OScoords(output, job)) != nullptr)
         goto sprite_mask_cleanup;
-    if ((err = colour_ensure(jobWS)) != nullptr)
+    if ((err = colour_ensure(job)) != nullptr)
         goto sprite_mask_cleanup;
 #endif
-    if ((err = output_gsave(output, jobWS)) != nullptr)
+    if ((err = output_gsave(job)) != nullptr)
         goto sprite_mask_cleanup;
 
     if ((err = sprite_translateby(point.x.raw(), point.y.raw(), output)) != nullptr)
@@ -1966,20 +1959,20 @@ MyError sprite_mask(const Sprite::Selector& sprite,
         goto sprite_mask_cleanup;
         
     if (spriteInfo.width() == 0 || spriteInfo.height() == 0) {
-        err = output_grestore(output, jobWS);
+        err = output_grestore(job);
         goto sprite_mask_cleanup;
     }
 
     if ((err = sprite_scaling(spriteInfo.mode().toNumber(),
-                              scale, &coreJob, output, &log2bpc)) != nullptr)
+                              scale, job, &log2bpc)) != nullptr)
         goto sprite_mask_cleanup;
 
     if ((err = sprite_mask_commonoutput(sprite, spriteInfo,
                                         spriteInfo.width(), spriteInfo.height(),
-                                        log2bpc, ws)) != nullptr)
+                                        log2bpc, job)) != nullptr)
         goto sprite_mask_cleanup;
 
-    err = output_grestore(output, jobWS);
+    err = output_grestore(job);
 
 sprite_mask_cleanup:
     // autoPT will be auto-freed.
@@ -1996,7 +1989,7 @@ MyError sprite_put(uint32_t reason,
 {
     (void)reason;
     return sprite_put(sprite, point, Sprite::PlotAction(gcolAction),
-                      scale, table, coreJob);
+                      scale, table, toJobWS(coreJob));
 }
 
 MyError sprite_mask(uint32_t reason,
@@ -2007,5 +2000,5 @@ MyError sprite_mask(uint32_t reason,
 {
     (void)reason;
     return sprite_mask(sprite, point, OS::GCOLAction_Src,
-                       scale, nullptr, coreJob);
+                       scale, nullptr, toJobWS(coreJob));
 }

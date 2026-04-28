@@ -166,7 +166,7 @@ MyError ensure_OScoords(Output& output, JobWS& job)
 {
     if (job.coordsystem != 0) {
         job.coordsystem = 0;
-        return output_grestore(output, job);
+        return output_grestore(job);
     }
 
     return nullptr;
@@ -196,7 +196,7 @@ MyError ensure_textcoords(Output& output, JobWS& job)
     job.coordscaleX = scale_x;
     job.coordscaleY = scale_y;
 
-    if ((err = output_gsave(output, job)) != nullptr)
+    if ((err = output_gsave(job)) != nullptr)
         return err;
 
     if ((err = output_coordpair(scale_x, scale_y, output)) != nullptr)
@@ -216,18 +216,18 @@ static MyError output_savecommon(JobWS& jobWS)
     return nullptr;
 }
 
-MyError output_save(Output& output, JobWS& job)
+MyError output_save(JobWS& job)
 {
-    MyError err = output.write("q\n");
+    MyError err = job.output().write("q\n");
     if (err)
         return err;
 
     return output_savecommon(job);
 }
 
-MyError output_gsave(Output& output, JobWS& job)
+MyError output_gsave(JobWS& job)
 {
-    MyError err = output.write("q\n");
+    MyError err = job.output().write("q\n");
     if (err)
         return err;
 
@@ -245,18 +245,18 @@ static MyError output_restorecommon(JobWS& job)
     return nullptr;
 }
 
-MyError output_restore(Output& output, JobWS& job)
+MyError output_restore(JobWS& job)
 {
-    MyError err = output.write("Q\n");
+    MyError err = job.output().write("Q\n");
     if (err)
         return err;
 
     return output_restorecommon(job);
 }
 
-MyError output_grestore(Output& output, JobWS& job)
+MyError output_grestore(JobWS& job)
 {
-    MyError err = output.write("Q\n");
+    MyError err = job.output().write("Q\n");
     if (err)
         return err;
 

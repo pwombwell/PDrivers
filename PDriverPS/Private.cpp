@@ -186,7 +186,7 @@ MyError ensure_OScoords(Output& output,
 {
     if (jobWS.coordsystem != 0) {
         jobWS.coordsystem = 0;
-        return output_grestore(output, jobWS);
+        return output_grestore(jobWS);
     }
     return nullptr;
 }
@@ -216,7 +216,7 @@ MyError ensure_textcoords(Output& output,
     jobWS.coordscaleX = scale_x;
     jobWS.coordscaleY = scale_y;
 
-    if ((err = output_gsave(output, jobWS)) != nullptr)
+    if ((err = output_gsave(jobWS)) != nullptr)
         return err;
 
     if ((err = output_coordpair(scale_x, scale_y, output)) != nullptr)
@@ -225,44 +225,40 @@ MyError ensure_textcoords(Output& output,
 }
 
 // Output a "save" and update the (font and) colour control information accordingly.
-MyError output_save(Output& output,
-                    JobWS& jobWS)
+MyError output_save(JobWS& job)
 {
-    MyError err = output.write("S\n");
+    MyError err = job.output().write("S\n");
     if (err)
         return err;
 
-    return context_push(jobWS);
+    return context_push(job);
 }
 
-MyError output_gsave(Output& output,
-                     JobWS& jobWS)
+MyError output_gsave(JobWS& job)
 {
-    MyError err = output.write("GS\n");
+    MyError err = job.output().write("GS\n");
     if (err)
         return err;
 
-    return context_push(jobWS);
+    return context_push(job);
 }
 
-MyError output_restore(Output& output,
-                       JobWS& jobWS)
+MyError output_restore(JobWS& job)
 {
-    MyError err = output.write("R\n");
-    if (err) {
+    MyError err = job.output().write("R\n");
+    if (err)
         return err;
-    }
-    return context_pop(jobWS);
+
+    return context_pop(job);
 }
 
-MyError output_grestore(Output& output,
-                        JobWS& jobWS)
+MyError output_grestore(JobWS& job)
 {
-    MyError err = output.write("GR\n");
-    if (err) {
+    MyError err = job.output().write("GR\n");
+    if (err)
         return err;
-    }
-    return context_pop(jobWS);
+
+    return context_pop(job);
 }
 
 MyError output_string(const char* s, uint8_t min, uint8_t max, Output& output)

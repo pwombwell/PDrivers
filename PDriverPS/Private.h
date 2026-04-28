@@ -40,10 +40,10 @@ MyError ensure_OScoords(Output& output, JobWS& jobWS);
 MyError ensure_textcoords(Output& output, JobWS& jobWS);
 
 /* Output save/restore and update the colour control information accordingly. */
-MyError output_save(Output& output, JobWS& jobWS);
-MyError output_gsave(Output& output, JobWS& jobWS);
-MyError output_restore(Output& output, JobWS& jobWS);
-MyError output_grestore(Output& output, JobWS& jobWS);
+MyError output_save(JobWS& jobWS);
+MyError output_gsave(JobWS& jobWS);
+MyError output_restore(JobWS& jobWS);
+MyError output_grestore(JobWS& jobWS);
 
 /* Send the string pointed to by s and terminated by any character not
  * between min and max (inclusive).

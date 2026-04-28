@@ -73,7 +73,7 @@ public:
 
     // Returns a pointer to a mask, or nullptr if none (mask offset == image offset).
     uint8_t* maskPtr() const { return hasMask() ? (uint8_t*)&m_header + m_header.maskOffset : nullptr; }
-    size_t rowBytes() const { return (m_header.widthWordsM1 + 1) * 4; }
+    uint32_t rowBytes() const { return (m_header.widthWordsM1 + 1) * 4; }
 
     const OS::Mode& mode() const { return m_header.mode; }
 

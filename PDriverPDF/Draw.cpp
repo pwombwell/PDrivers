@@ -195,10 +195,10 @@ static MyError draw_outputtransformandflatness(const Draw::Matrix* matrix,
         return err;
     if ((err = colour_ensure(job)) != nullptr)
         return err;
-    if ((err = output_gsave(output, job)) != nullptr)
+    if ((err = output_gsave(job)) != nullptr)
         return err;
 #else
-    if ((err = output_gsave(output, job)) != nullptr)
+    if ((err = output_gsave(job)) != nullptr)
         return err;
 #endif
 
@@ -574,7 +574,7 @@ MyError draw_boundaryonly(Draw::Path path,
         return err;
     if ((err = pdf_stroke(output)) != nullptr)
         return err;
-    return output_grestore(output, job);
+    return output_grestore(job);
 }
 
 MyError draw_interiornobdry(Draw::Path path,
@@ -610,7 +610,7 @@ MyError draw_interior(Draw::Path path,
         if ((err = pdf_fill(output)) != nullptr)
             return err;
     }
-    return output_grestore(output, job);
+    return output_grestore(job);
 }
 
 MyError draw_interiorwithbdry(Draw::Path path,
@@ -686,7 +686,7 @@ static MyError draw_stroke_easy(Draw::Path path,
     if ((err = pdf_stroke(output)) != nullptr)
         return err;
 
-    return output_grestore(output, job);
+    return output_grestore(job);
 }
 
 MyError draw_stroke(Draw::Path path,
@@ -753,7 +753,7 @@ MyError draw_stroke(Draw::Path path,
     if ((err = draw_outputbysubpaths(output, flattenedPath, psWS)) != nullptr)
         return err;
 
-    if ((err = output_grestore(output, job)) != nullptr)
+    if ((err = output_grestore(job)) != nullptr)
         return err;
 
     return nullptr;
@@ -783,5 +783,5 @@ MyError draw_thinstroke(Draw::Path path,
     if ((err = pdf_stroke(output)) != nullptr)
         return err;
 
-    return output_grestore(output, job);
+    return output_grestore(job);
 }

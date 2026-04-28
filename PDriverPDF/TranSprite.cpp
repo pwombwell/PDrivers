@@ -77,11 +77,8 @@ static MyError transsprite_plot(uint32_t reason,
                                          Sprite::TransformAction gcolAction,
                                          const int32_t *transformWords,
                                          const ColourTrans::Block* table,
-                                         CoreWS& ws)
+                                         JobWS& job)
 {
-    CoreJobWS *core_job_ws = ws.currentJob();
-    JobWS& job(*(JobWS*)ws.currentJob());
-    PDriverWS& psWS = *(PDriverWS *)&ws;
     Output& output(job.output());
     MyError err;
     int gsave_active = 0;
@@ -106,9 +103,7 @@ static MyError transsprite_plot(uint32_t reason,
     ColourTransBlock32K colourTrans32K;
 #endif
 
-    Passthrough old_passthrough = ws.m_interceptMgr.getPassthrough();
-    psWS.globaltempws.spritePlotting.sprpassthrough = (uint8_t)old_passthrough;
-    ws.m_interceptMgr.addPassthrough(Passthrough_Sprite);
+    AutoPassthrough passthrough(CoreWS::instance().interceptMgr(), Passthrough_Sprite);
 
     int32_t spriteWidth = spriteInfo.width();
     int32_t spriteHeight = spriteInfo.height();
@@ -160,12 +155,12 @@ static MyError transsprite_plot(uint32_t reason,
     if ((err = ensure_OScoords(output, job)) != nullptr)
         goto transsprite_cleanup;
 #endif
-    if ((err = output_gsave(output, job)) != nullptr)
+    if ((err = output_gsave(job)) != nullptr)
         goto transsprite_cleanup;
     gsave_active = true;
 
     if (spriteWidth == 0 || spriteHeight == 0) {
-        err = output_grestore(output, job);
+        err = output_grestore(job);
         gsave_active = false;
         goto transsprite_cleanup;
     }
@@ -179,7 +174,7 @@ static MyError transsprite_plot(uint32_t reason,
             useMask = false;
 
         if ((gcolAction & Sprite::PlotAction_GCOLMask) != OS::GCOLAction_Src) {
-            err = output_grestore(output, job);
+            err = output_grestore(job);
             gsave_active = false;
             goto transsprite_cleanup;
         }
@@ -191,7 +186,7 @@ static MyError transsprite_plot(uint32_t reason,
         if ((err = OS::xreadModeVariable(spriteInfo.mode(), OS::ModeVar_Log2BPP, log2bpp)) != nullptr)
             goto transsprite_cleanup;
 
-        bool isMono = !core_job_ws->info.isColour();
+        bool isMono = !job.info.isColour();
         if (isMono && (log2bpp == 4 || log2bpp == 5)) {
             Sprite::ModeWord modeWord(spriteInfo.mode());
 
@@ -299,22 +294,22 @@ static MyError transsprite_plot(uint32_t reason,
     }
 
     if (is_mask) {
-        err = sprite_mask_commonoutput(sprite, spriteInfo, clip, ws);
+        err = sprite_mask_commonoutput(sprite, spriteInfo, clip, job);
     } else {
         err = sprite_commonoutput(sprite, spriteInfo, clip,
                                   table, palette, useMask, 0,
-                                  ws);
+                                  job);
     }
     if (err) {
         goto transsprite_cleanup;
     }
 
-    err = output_grestore(output, job);
+    err = output_grestore(job);
     gsave_active = false;
 
 transsprite_cleanup:
     if (gsave_active) {
-        MyError grestore_err = output_grestore(output, job);
+        MyError grestore_err = output_grestore(job);
         if (!err) {
             err = grestore_err;
         }
@@ -322,7 +317,7 @@ transsprite_cleanup:
 #if Medusa
     // colourTrans32K will free up in its destructor.
 #endif
-    ws.m_interceptMgr.setPassthrough(old_passthrough);
+
     return err;
 }
 
@@ -374,7 +369,7 @@ MyError sprite_plotmasktransformed(uint32_t reason,
     return transsprite_plot(reason, sprite, flags & ~1u,
                             transsprite_source_rect(sourceRect, rawRect),
                             Sprite::TransformAction(gcolAction),
-                            rawMatrix, nullptr, ws);
+                            rawMatrix, nullptr, toJobWS(coreJob));
 }
 
 MyError sprite_plotmasktransformed(uint32_t reason,
@@ -391,12 +386,10 @@ MyError sprite_plotmasktransformed(uint32_t reason,
     if (sourceRect == nullptr)
         flags &= ~(1u << 1);
 
-    CoreWS& ws = CoreWS::instance();
-    (void)coreJob;
     return transsprite_plot(reason, sprite, flags | 1u,
                             transsprite_source_rect(sourceRect, rawRect),
                             Sprite::TransformAction(gcolAction),
-                            rawCoords, nullptr, ws);
+                            rawCoords, nullptr, toJobWS(coreJob));
 }
 
 MyError sprite_plotspritetransformed(uint32_t reason,
@@ -414,12 +407,10 @@ MyError sprite_plotspritetransformed(uint32_t reason,
     if (sourceRect == nullptr)
         flags &= ~(1u << 1);
 
-    CoreWS& ws = CoreWS::instance();
-    (void)coreJob;
     return transsprite_plot(reason, sprite, flags & ~1u,
                             transsprite_source_rect(sourceRect, rawRect),
                             Sprite::TransformAction(gcolAction),
-                            rawMatrix, table, ws);
+                            rawMatrix, table, toJobWS(coreJob));
 }
 
 MyError sprite_plotspritetransformed(uint32_t reason,
@@ -437,10 +428,8 @@ MyError sprite_plotspritetransformed(uint32_t reason,
     if (sourceRect == nullptr)
         flags &= ~(1u << 1);
 
-    CoreWS& ws = CoreWS::instance();
-    (void)coreJob;
     return transsprite_plot(reason, sprite, flags | 1u,
                             transsprite_source_rect(sourceRect, rawRect),
                             Sprite::TransformAction(gcolAction),
-                            rawCoords, table, ws);
+                            rawCoords, table, toJobWS(coreJob));
 }

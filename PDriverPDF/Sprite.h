@@ -19,11 +19,11 @@ MyError sprite_commonoutput(const Sprite::Selector& spriteIn,
                             const Sprite::Palette& palette,
                             bool useMask,
                             uint32_t log2bpc,
-                            CoreWS& ws);
+                            JobWS& job);
 
 MyError sprite_mask_commonoutput(const Sprite::Selector& spriteIn,
                                  const Sprite::Info& spriteInfo,
                                  const Geometry::Size<uint32_t>& clip,
-                                 CoreWS& ws);
+                                 JobWS& job);
 
 #endif

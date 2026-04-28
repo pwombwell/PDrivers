@@ -322,7 +322,7 @@ MyError pagebox_setup(int32_t copies,
     if ((err = output.write("PDdict begin\n")) != nullptr)
         return err;
 
-    if ((err = output_save(output, job)) != nullptr)
+    if ((err = output_save(job)) != nullptr)
         return err;
 
     if ((err = output.write(job.pageSize.rect.x0)) != nullptr)
@@ -352,14 +352,13 @@ MyError pagebox_nextbox(uint32_t& copies,
 {
     MyError err;
     CoreWS& ws = CoreWS::instance();
-    JobWS& jobWS = *(JobWS *)&coreJob;
-    Output& output(jobWS.output());
-    PS::Document& document(jobWS.document());
+    JobWS& job = toJobWS(coreJob);
+
+    Output& output(job.output());
+    PS::Document& document(job.document());
 #if PSDebugPageBox
-    MyError err = output.write("% pagebox_nextbox\n");
-    if (err) {
+    if ((err = output.write("% pagebox_nextbox\n")) != nullptr)
         return err;
-    }
 #endif
 
     const UserRectangle *rect = document.takeCurrentRect();
@@ -367,14 +366,14 @@ MyError pagebox_nextbox(uint32_t& copies,
     UserRectangle *rectlist = coreJob.rectlist.head();
 
     if (rect != rectlist) {
-        if ((err = pagebox_setmaxbox(coreJob)) != nullptr)
+        if ((err = pagebox_setmaxbox(job)) != nullptr)
             return err;
-        if ((err = output_restore(output, jobWS)) != nullptr)
+        if ((err = output_restore(job)) != nullptr)
             return err;
     }
 
     if (rect == nullptr) {
-        if ((err = output_restore(output, jobWS)) != nullptr)
+        if ((err = output_restore(job)) != nullptr)
             return err;
         if ((err = output.write(copies)) != nullptr)
             return err;
@@ -390,7 +389,7 @@ MyError pagebox_nextbox(uint32_t& copies,
 
     vdu5_changed(coreJob, (uint32_t)-1);
 
-    if ((err = output_save(output, jobWS)) != nullptr)
+    if ((err = output_save(job)) != nullptr)
         return err;
 
     coreJob.usersbg = rect->rectanglebg;
@@ -417,7 +416,7 @@ MyError pagebox_nextbox(uint32_t& copies,
         return err;
 
 #if PSCoordSpeedUps
-    jobWS.coordsystem = 0;
+    job.coordsystem = 0;
 #endif
 
     coreJob.usersoffset.dx = rect->rectoffset.dx;
@@ -442,9 +441,9 @@ MyError pagebox_nextbox(uint32_t& copies,
 MyError pagebox_setmaxbox(CoreJobWS& coreJob)
 {
     CoreWS& ws = CoreWS::instance();
-    JobWS& jobWS = *(JobWS *)&coreJob;
-    Output& output(jobWS.output());
-    PS::Document& document(jobWS.document());
+    JobWS& job = *(JobWS *)&coreJob;
+    Output& output(job.output());
+    PS::Document& document(job.document());
 #if PSDebugPageBox
     MyError err = output.write("% pagebox_setmaxbox\n");
     if (err) {
@@ -453,14 +452,14 @@ MyError pagebox_setmaxbox(CoreJobWS& coreJob)
 #endif
 
 #if PSCoordSpeedUps
-    MyError err = ensure_OScoords(output, jobWS);
+    MyError err = ensure_OScoords(output, job);
     if (err) {
         return err;
     }
 #endif
 
     if (document.clipped()) {
-        MyError err = output_grestore(output, jobWS);
+        MyError err = output_grestore(job);
         if (err) {
             return err;
         }
@@ -497,9 +496,9 @@ MyError pagebox_cleartobg(CoreJobWS& coreJob)
 MyError pagebox_setnewbox(const Geometry::Rect<OS::Unit>& box, CoreJobWS& coreJob)
 {
     CoreWS& ws = CoreWS::instance();
-    JobWS& jobWS = *(JobWS *)&coreJob;
-    Output& output(jobWS.output());
-    PS::Document& document(jobWS.document());
+    JobWS& job = *(JobWS *)&coreJob;
+    Output& output(job.output());
+    PS::Document& document(job.document());
 #if PSDebugPageBox
     MyError err = output.write("% pagebox_setnewbox\n");
     if (err) {
@@ -508,9 +507,9 @@ MyError pagebox_setnewbox(const Geometry::Rect<OS::Unit>& box, CoreJobWS& coreJo
 #endif
 
     MyError err;
-    if ((err = pagebox_setmaxbox(coreJob)) != nullptr)
+    if ((err = pagebox_setmaxbox(job)) != nullptr)
         return err;
-    if ((err = output_gsave(output, jobWS)) != nullptr)
+    if ((err = output_gsave(job)) != nullptr)
         return err;
     document.setClipped(true);
 

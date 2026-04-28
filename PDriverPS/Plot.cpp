@@ -28,12 +28,12 @@ static MyError plotPrepareOutput(Output& output,
 static MyError ps_fillAndStroke(Output& output,
                                 JobWS& job)
 {
-    MyError err = output_gsave(output, job);
+    MyError err = output_gsave(job);
     if (err != nullptr)
         return err;
     if ((err = output.write("fill\n")) != nullptr)
         return err;
-    if ((err = output_grestore(output, job)) != nullptr)
+    if ((err = output_grestore(job)) != nullptr)
         return err;
 
     return output.write("stroke\n");

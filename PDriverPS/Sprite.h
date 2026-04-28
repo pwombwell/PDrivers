@@ -16,13 +16,13 @@ MyError sprite_commonoutput(const Sprite::Selector& sprite,
                                      const Sprite::Palette& palette,
                                      Sprite::PlotAction action,
                                      uint32_t log2bpc,
-                                     CoreWS& ws);
+                                     JobWS& job);
 MyError sprite_mask_commonoutput(const Sprite::Selector& sprite,
                                           const Sprite::Info& spriteInfo,
                                          int32_t width_pixels,
                                          int32_t height_pixels,
                                          uint32_t log2bpc,
-                                         CoreWS& ws);
+                                         JobWS& job);
 
 #if Medusa
 MyError sprite_output32bpp(const Sprite::Selector& sprite,
@@ -30,15 +30,13 @@ MyError sprite_output32bpp(const Sprite::Selector& sprite,
                            int32_t widthPixels,
                            int32_t heightPixels,
                            bool useMask,
-                           JobWS& jobWS,
-                           Output& output);
+                           JobWS& job);
 MyError sprite_output16bpp(const Sprite::Selector& sprite,
                            const Sprite::Info& spriteInfo,
                            int32_t widthPixels,
                            int32_t heightPixels,
                            bool useMask,
-                           JobWS& jobWS,
-                           Output& output);
+                           JobWS& job);
 #endif
 
 #endif

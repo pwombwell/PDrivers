@@ -297,7 +297,7 @@ static MyError font_draw_underline(Output& output,
         return nullptr;
     }
 
-    MyError err = output_save(output, jobWS);
+    MyError err = output_save(jobWS);
     if (err) {
         return err;
     }
@@ -321,7 +321,7 @@ static MyError font_draw_underline(Output& output,
     if ((err = output.write("l\nS\n")) != nullptr)
         return err;
 
-    return output_restore(output, jobWS);
+    return output_restore(jobWS);
 }
 
 /* Routines to get the correct RGB value for the foreground/background font colours. */
@@ -420,7 +420,6 @@ MyError font_declare(const char *name,
                              uint32_t flags,
                              CoreJobWS& coreJob)
 {
-    CoreWS& ws = CoreWS::instance();
     JobWS& jobWS = (JobWS&)coreJob;
 #if PDF_FONT_STUB
     if (name == nullptr) {
@@ -1467,7 +1466,6 @@ MyError font_restorecolours(int32_t handle,
                                     CoreWS& ws)
 {
 #if PDF_FONT_STUB
-    CoreJobWS *core_job_ws = ws.currentJob();
     JobWS& jobWS = (JobWS&)*ws.currentJob();
     (void)handle;
     jobWS.fontColours().restore();
