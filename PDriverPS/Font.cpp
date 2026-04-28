@@ -551,8 +551,10 @@ MyError font_paintchunk(const uint8_t *chunk,
 
         int32_t scan_x = BigNum;
         int32_t scan_y = BigNum;
-$1if ((err = $2) != nullptr)
-$1    return $3;
+        err = XFont_ScanString(font_handle, chunk, 0x180u,
+                               &scan_x, &scan_y, nullptr, length, nullptr);
+        if (err)
+            return err;
         if ((err = output_coordpair(scan_x, scan_y, output)) != nullptr)
             return err;
 
@@ -610,8 +612,10 @@ $1    return $3;
     } else {
         int32_t scan_x = BigNum;
         int32_t scan_y = BigNum;
-$1if ((err = $2) != nullptr)
-$1    return $3;
+        err = XFont_ScanString(font_handle, chunk, 0x180u,
+                               &scan_x, &scan_y, nullptr, length, nullptr);
+        if (err)
+            return err;
         if ((err = output_coordpair(scan_x, scan_y, output)) != nullptr)
             return err;
 
@@ -639,8 +643,10 @@ $1    return $3;
             if ((flags & FontPaintFlag_Kern) != 0) {
                 int32_t kern_x = BigNum;
                 int32_t kern_y = BigNum;
-$1if ((err = $2) != nullptr)
-$1    return $3;
+                err = XFont_ScanString(font_handle, chunk, 0x380u,
+                                       &kern_x, &kern_y, nullptr, length, nullptr);
+                if (err)
+                    return err;
                 if ((err = output_coordpair(kern_x, kern_y, output)) != nullptr)
                     return err;
             }

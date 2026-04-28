@@ -1299,8 +1299,11 @@ sprite_putchunk_restore:
 #endif
     }
 
-$1if ((err = $2) != nullptr)
-$1    return $3;
+    err = sprite_putchunk_allatonce(image_base, width_bits, bits_per_pixel,
+                                    table, palette, pixel_mask, height_pixels,
+                                    core_job_ws, jobWS, output, psWS);
+    if (err)
+        return err;
     return output_grestore(output, jobWS);
 #endif
 
@@ -1352,8 +1355,11 @@ sprite_putchunk_fillandcols: {
             if ((*entry_ptr & 0x00800000u) != 0u) {
                 continue;
             }
-$1if ((err = $2) != nullptr)
-$1    return $3;
+            err = sprite_putplane(image_base, mask_base, colourbounds,
+                                  entry_ptr, bits_per_pixel, pixel_mask,
+                                  analysis_flags, table, palette, ws);
+            if (err)
+                return err;
         }
         return output_grestore(output, jobWS);
     }
@@ -1364,8 +1370,12 @@ sprite_putchunk_colourbycolour:
         if ((*entry_ptr & 0x00800000u) != 0u) {
             continue;
         }
-$1if ((err = $2) != nullptr)
-$1    return $3;
+        err = sprite_putplane(image_base, mask_base, colourbounds,
+                              entry_ptr, bits_per_pixel, pixel_mask,
+                              analysis_flags, table, palette, ws);
+        if (err) {
+            return err;
+        }
     }
     return output_grestore(output, jobWS);
 }
@@ -1727,8 +1737,13 @@ MyError sprite_commonoutput(const Sprite::Selector& sprite,
         int32_t height = remaining_height;
         while (height > 0) {
             int32_t chunk_height = height < 64 ? height : 64;
-$1if ((err = $2) != nullptr)
-$1    return $3;
+            err = sprite_putchunk(sprite, spriteInfo,
+                                  remaining_width, height, width, spriteInfo.mode().toNumber(),
+                                  table, palette, action, chunk_height,
+                                  ws);
+            if (err)
+                return err;
+
             height -= chunk_height;
         }
         remaining_width -= width;
@@ -1759,8 +1774,13 @@ MyError sprite_mask_commonoutput(const Sprite::Selector& sprite,
         int32_t height = remaining_height;
         while (height > 0) {
             int32_t chunk_height = height < 64 ? height : 64;
-$1if ((err = $2) != nullptr)
-$1    return $3;
+            err = sprite_maskchunk(sprite,
+                                   remaining_width, height, width, spriteInfo.mode().toNumber(),
+                                   spriteInfo.hasMask(), chunk_height,
+                                   ws);
+            if (err) {
+                return err;
+            }
             height -= chunk_height;
         }
         remaining_width -= width;
@@ -1845,8 +1865,10 @@ MyError sprite_put(const Sprite::Selector& sprite,
             // It's a 16bpp or 32bpp sprite.
 
             if (coreJob.info.isColour()) {
-$1if ((err = $2) != nullptr)
-$1    goto $3;
+                err = sprite_scaling(spriteInfo.mode().toNumber(),
+                                     scale_factors, &coreJob, output, nullptr);
+                if (err)
+                    goto sprite_put_cleanup;
                 if (log2bpp == 5u) {
                     err = sprite_output32bpp(sprite, spriteInfo,
                                              (int32_t)spriteInfo.width(),
@@ -1889,8 +1911,12 @@ $1    goto $3;
         action = Sprite::PlotAction(action | Sprite::PlotAction_UseMask);
     }
 
-$1if ((err = $2) != nullptr)
-$1    goto $3;
+    err = sprite_commonoutput(sprite, spriteInfo,
+                              spriteInfo.width(), spriteInfo.height(),
+                              table, palette, action, log2bpc,
+                              ws);
+    if (err)
+        goto sprite_put_cleanup;
 
     err = output_grestore(output, jobWS);
 

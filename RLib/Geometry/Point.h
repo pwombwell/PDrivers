@@ -20,10 +20,10 @@ struct Point {
 //    Point(const Point& rhs) : x(rhs.x), y(rhs.y) {}
     Point(const T& x, const T& y) : x(x), y(y) {}
 
-    template<typename U> Point& operator+=(const Offset<U> rhs) {
+    template<typename U> Point& operator+=(const Offset<U>& rhs) {
         x += rhs.dx; y += rhs.dy; return *this;
     }
-    template<typename U> Point& operator-=(const Offset<U> rhs) {
+    template<typename U> Point& operator-=(const Offset<U>& rhs) {
         x -= rhs.dx; y -= rhs.dy; return *this;
     }
 
