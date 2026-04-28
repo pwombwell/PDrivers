@@ -54,9 +54,12 @@ private:
 /* Deal with a VDU 26 sequence (set default box and cursors). */
 MyError wrch_defaultbox(CoreJobWS& job);
 
-/* Deal with OS_SpriteOp reason code &18 (select sprite for VDU code). */
-MyError wrch_selectsprite(CoreWS& ws,
-                                  const void *sprite_area,
-                                  const void *sprite_name);
+namespace riscos { namespace Sprite { class Selector; } }
+
+// Deal with OS_SpriteOp reason code &18 (24) (select sprite for VDU code).
+// https://www.riscosopen.org/wiki/documentation/show/OS_SpriteOp%2024
+//
+// Sprite Area is always System Sprite area.
+MyError wrch_selectsprite(const Sprite::Selector& sprite, CoreJobWS& job);
 
 #endif

@@ -750,16 +750,15 @@ MyError wrch_defaultbox(CoreJobWS& job)
     return pagebox_setmaxbox(job);
 }
 
-MyError wrch_selectsprite(CoreWS& ws,
-                                  const void *sprite_area,
-                                  const void *sprite_name) {
-    (void)sprite_area;
-    (void)sprite_name;
+MyError wrch_selectsprite(const Sprite::Selector& sprite, CoreJobWS& job)
+{
+    (void)sprite;
 #if DoFontSpriteVdu
-    (void)ws;
     /* TODO: still to be implemented. */
     return nullptr;
 #else
+    CoreWS& ws(CoreWS::instance());
+
     return ws.messages.lookupError(ErrorBlock_PrintCantFontSpriteVDU);
 #endif
 }
@@ -818,8 +817,7 @@ VectorReturn InterceptWrch::handler()
     }
 
     // No. Start by separating out control characters and DELETEs.
-
-    if (c < 32u) {
+    if (c < 32) {
         static const uint8_t wrch_lengths[] = {
             0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
             0, 1, 2, 5, 0, 0, 1, 9, 8, 5, 0, 0, 4, 4, 0, 2

@@ -95,13 +95,12 @@ VectorReturn InterceptSprite::handleSelect(OS::Regs& regs)
     if (err != nullptr)
         return err;
 
-    err = wrch_selectsprite(m_ws,
-                            (const void*)(uintptr_t)regs[1],
-                            (const void*)(uintptr_t)regs[2]);
-    if (err != nullptr) {
-        err = m_job.makePersistentError(err);
-        return err;
-    }
+    Sprite::Selector sprite(regs[0],
+                            (const void*)uintptr_t(regs[1]),
+                            (const void*)uintptr_t(regs[2]));
+
+    if ((err = wrch_selectsprite(sprite, m_job)) != nullptr)
+        return m_job.makePersistentError(err);
 
     return VectorReturn::claim();
 }
