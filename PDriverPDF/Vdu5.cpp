@@ -77,10 +77,8 @@ static MyError vdu5_plotchar(uint8_t ch, Point<OS::Unit> p, CoreWS& ws)
     if (!vdu5_glyph_cached(ch, job)) {
         uint8_t *block = (uint8_t *)psWS.globaltempws.vdu5Plotting.chardefnblock;
         block[0] = ch;
-        err = XOS_Word(0x0A, block);
-        if (err) {
+        if ((err = XOS_Word(0x0A, block)) != nullptr)
             return err;
-        }
 
         for (int row = 0; row < 8; ++row) {
             job.vduchardata[ch][row] = block[8 - row];

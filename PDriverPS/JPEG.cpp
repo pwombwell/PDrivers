@@ -166,10 +166,8 @@ static MyError jpeg_psimage_output_from_sprite(const uint8_t *jpeg, uint32_t len
             if ((index & (31u * 4u)) != 0 && index != (info.width() << 2)) {
                 continue;
             }
-            err = output.write("\n");
-            if (err) {
+            if ((err = output.write("\n")) != nullptr)
                 return err;
-            }
             if (index != (info.width() << 2)) {
                 continue;
             }

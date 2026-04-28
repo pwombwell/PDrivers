@@ -496,10 +496,8 @@ MyError font_declare(const char *name,
     }
 
 #if PSDebugFont
-    err = output.write("% Declare font '");
-    if (err) {
+    if ((err = output.write("% Declare font '")) != nullptr)
         return err;
-    }
 #endif
 
     uint8_t *bytes = (uint8_t *)block;
@@ -515,19 +513,15 @@ MyError font_declare(const char *name,
         }
         bytes[8 + idx] = (uint8_t)ch;
 #if PSDebugFont
-        err = output.write((uint8_t)ch);
-        if (err) {
+        if ((err = output.write((uint8_t)ch)) != nullptr)
             return err;
-        }
 #endif
         idx++;
     }
 
 #if PSDebugFont
-    err = output.write("'\n");
-    if (err) {
+    if ((err = output.write("'\n")) != nullptr)
         return err;
-    }
 #endif
 
     DeclaredFont *node = (DeclaredFont *)block;
@@ -607,10 +601,8 @@ MyError font_stringstart(uint32_t *max_chars_minus1,
     PDriverWS& psWS = *(PDriverWS *)&ws;
     MyError err = nullptr;
 #if PSDebugFont
-    err = output.write("% font_stringstart\n");
-    if (err) {
+    if ((err = output.write("% font_stringstart\n")) != nullptr)
         return err;
-    }
 #endif
 
     if (max_chars_minus1) {
@@ -637,18 +629,12 @@ MyError font_stringstart(uint32_t *max_chars_minus1,
     }
 
     int32_t scale_x, scale_y;
-    err = XFont_ReadScaleFactor(scale_x, scale_y);
-    if (err) {
+    if ((err = XFont_ReadScaleFactor(scale_x, scale_y)) != nullptr)
         return err;
-    }
-    err = output_gsave(jobWS, psWS);
-    if (err) {
+    if ((err = output_gsave(jobWS, psWS)) != nullptr)
         return err;
-    }
-    err = output_coordpair(scale_x, scale_y, psWS);
-    if (err) {
+    if ((err = output_coordpair(scale_x, scale_y, psWS)) != nullptr)
         return err;
-    }
     return output.write("TS\n");
 #endif
 #endif
@@ -720,10 +706,8 @@ MyError font_passstart(uint32_t pass,
     PDriverWS& psWS = *(PDriverWS *)&ws;
     MyError err = nullptr;
 #if PSDebugFont
-    err = output.write("% font_passstart\n");
-    if (err) {
+    if ((err = output.write("% font_passstart\n")) != nullptr)
         return err;
-    }
 #endif
 
 #if !PSTextSpeedUps
@@ -733,10 +717,8 @@ MyError font_passstart(uint32_t pass,
     }
 #endif
 
-    err = font_restorecolours(handle, ws);
-    if (err) {
+    if ((err = font_restorecolours(handle, ws)) != nullptr)
         return err;
-    }
     if (pass == 1) {
         return nullptr;
     }
@@ -814,10 +796,8 @@ MyError font_paintchunk(const uint8_t *chunk,
         int32_t pending_left = psWS.globaltempws.fontPlotting.pendingrubout_left.raw();
 
         if (new_rgb != pending_rgb) {
-            err = font_dorubout(output, pending_rgb, pending_left, position.x, job);
-            if (err) {
+            if ((err = font_dorubout(output, pending_rgb, pending_left, position.x, job)) != nullptr)
                 return err;
-            }
             psWS.globaltempws.fontPlotting.pendingrubout_rgb = new_rgb;
             psWS.globaltempws.fontPlotting.pendingrubout_left = position.x;
         }
@@ -868,10 +848,8 @@ MyError font_paintchunk(const uint8_t *chunk,
     PDF::FontEncoding fontEncoding = symbolic ? PDF::FontEncoding_BuiltIn
                                               : PDF::FontEncoding_WinAnsi;
     PDF::FontRecord* fontRecord = nullptr;
-    err = job.m_pdfDocument.registerFont(pdf_base_name, fontEncoding, psWS, fontRecord);
-    if (err) {
+    if ((err = job.m_pdfDocument.registerFont(pdf_base_name, fontEncoding, psWS, fontRecord)) != nullptr)
         return err;
-    }
 
     uint32_t rgb = font_getfgrgb(job);
     if ((err = colour_setrealrgb(rgb, job)) != nullptr)
@@ -1021,10 +999,8 @@ MyError font_paintchunk(const uint8_t *chunk,
         }
     }
 
-    err = output.write("ET\n");
-    if (err) {
+    if ((err = output.write("ET\n")) != nullptr)
         goto font_stub_cleanup;
-    }
 
     if (ulthick != 0) {
         err = font_draw_underline(output, flags,

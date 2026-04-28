@@ -73,10 +73,8 @@ static MyError draw_moveto(Draw::Point p, Output& output)
     if (err) {
         return err;
     }
-    err = output.write("M\n");
-    if (err) {
+    if ((err = output.write("M\n")) != nullptr)
         return err;
-    }
     return draw_check_escape();
 }
 
@@ -86,10 +84,8 @@ static MyError draw_lineto(Draw::Point p, Output& output)
     if (err) {
         return err;
     }
-    err = output.write("L\n");
-    if (err) {
+    if ((err = output.write("L\n")) != nullptr)
         return err;
-    }
     return draw_check_escape();
 }
 
@@ -151,21 +147,15 @@ static MyError draw_outputdashpattern(const Draw::DashPattern* dash,
 
     uint32_t count = dash->elementCount();
     for (uint32_t i = 0; i < count; ++i) {
-        err = output.write(dash->element(i).raw());
-        if (err) {
+        if ((err = output.write(dash->element(i).raw())) != nullptr)
             return err;
-        }
     }
 
-    err = output.write("] ");
-    if (err) {
+    if ((err = output.write("] ")) != nullptr)
         return err;
-    }
 
-    err = output.write(dash->startOffset().raw());
-    if (err) {
+    if ((err = output.write(dash->startOffset().raw())) != nullptr)
         return err;
-    }
 
     return output.write("setdash\n");
 }
@@ -180,10 +170,8 @@ static MyError draw_outputcapandjoin(const Draw::CapJoin* capJoin,
     if (err) {
         return err;
     }
-    err = output.write(capJoin->miterLimit().raw());
-    if (err) {
+    if ((err = output.write(capJoin->miterLimit().raw())) != nullptr)
         return err;
-    }
     return output.write("CJ\n");
 }
 
@@ -225,27 +213,19 @@ static MyError draw_outputtransformandflatness(const Draw::Matrix* matrix,
         return err;
 
     Offset<OS::Unit> t = job.origin - job.usersoffset;
-    err = output_coordpair(t, output);
-    if (err) {
+    if ((err = output_coordpair(t, output)) != nullptr)
         return err;
-    }
-    err = output.write("T DM\n");
-    if (err) {
+    if ((err = output.write("T DM\n")) != nullptr)
         return err;
-    }
 
 #if !PSFreeFlatness
     if (flatness == Draw::Unit::zero()) {
         flatness = Draw::Unit::fromRaw(0x200);
     }
-    err = output.write(flatness.raw());
-    if (err) {
+    if ((err = output.write(flatness.raw())) != nullptr)
         return err;
-    }
-    err = output.write("DF\n");
-    if (err) {
+    if ((err = output.write("DF\n")) != nullptr)
         return err;
-    }
 #else
     (void)flatness;
 #endif
@@ -656,20 +636,14 @@ MyError draw_interior(Draw::Path path,
     if (err) {
         return err;
     }
-    err = draw_outputpathforfill(path, psWS, output);
-    if (err) {
+    if ((err = draw_outputpathforfill(path, psWS, output)) != nullptr)
         return err;
-    }
     if ((flags & 2u) != 0) {
-        err = output.write("eo");
-        if (err) {
+        if ((err = output.write("eo")) != nullptr)
             return err;
-        }
     }
-    err = output.write("fill ");
-    if (err) {
+    if ((err = output.write("fill ")) != nullptr)
         return err;
-    }
     return output_grestore(output, job);
 }
 

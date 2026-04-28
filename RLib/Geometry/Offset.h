@@ -12,7 +12,7 @@ struct Offset {
 
     Offset() {}
 //    Offset(const Offset& rhs) : dx(rhs.dx), dy(rhs.dy) {}
-    Offset(const T dx, const T dy) : dx(dx), dy(dy) {}
+    Offset(const T& dx, const T& dy) : dx(dx), dy(dy) {}
 
     Offset& operator+=(const Offset& rhs) { dx += rhs.dx; dy += rhs.dy; return *this; }
     Offset& operator-=(const Offset& rhs) { dx -= rhs.dx; dy -= rhs.dy; return *this; }

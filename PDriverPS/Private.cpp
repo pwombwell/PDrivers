@@ -209,24 +209,18 @@ MyError ensure_textcoords(Output& output,
         return nullptr;
     }
 
-    err = ensure_OScoords(output, jobWS);
-    if (err) {
+    if ((err = ensure_OScoords(output, jobWS)) != nullptr)
         return err;
-    }
 
     jobWS.coordsystem = 1;
     jobWS.coordscaleX = scale_x;
     jobWS.coordscaleY = scale_y;
 
-    err = output_gsave(output, jobWS);
-    if (err) {
+    if ((err = output_gsave(output, jobWS)) != nullptr)
         return err;
-    }
 
-    err = output_coordpair(scale_x, scale_y, output);
-    if (err) {
+    if ((err = output_coordpair(scale_x, scale_y, output)) != nullptr)
         return err;
-    }
     return output.write("TS\n");
 }
 

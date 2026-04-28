@@ -549,10 +549,8 @@ MyError pagebox_generateprologue(JobWS& job)
                 return err;
         } else {
 #if PSDebugPageBox
-            err = output.write("XXXX Entered pagebox_generateprologue_oldstyle\n");
-            if (err) {
+            if ((err = output.write("XXXX Entered pagebox_generateprologue_oldstyle\n")) != nullptr)
                 return err;
-            }
 #endif
 
             char buffer[48];

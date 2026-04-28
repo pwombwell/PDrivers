@@ -9,7 +9,7 @@ namespace Geometry {
 template<typename T>
 struct Size {
     Size() { (void)this; }
-    Size(T width, T height) : width(width), height(height) { }
+    Size(const T width, const T height) : width(width), height(height) { }
     Size(const Size& size) : width(size.width), height(size.height) { }
 
     T width, height;

@@ -57,26 +57,16 @@ static MyError transsprite_output_integer_cm(int32_t a,
     if (err) {
         return err;
     }
-    err = output.writeSpace(b);
-    if (err) {
+    if ((err = output.writeSpace(b)) != nullptr)
         return err;
-    }
-    err = output.writeSpace(c);
-    if (err) {
+    if ((err = output.writeSpace(c)) != nullptr)
         return err;
-    }
-    err = output.writeSpace(d);
-    if (err) {
+    if ((err = output.writeSpace(d)) != nullptr)
         return err;
-    }
-    err = output.writeSpace(e);
-    if (err) {
+    if ((err = output.writeSpace(e)) != nullptr)
         return err;
-    }
-    err = output.writeSpace(f);
-    if (err) {
+    if ((err = output.writeSpace(f)) != nullptr)
         return err;
-    }
     return output.write("cm\n");
 }
 
@@ -167,15 +157,11 @@ static MyError transsprite_plot(uint32_t reason,
     Geometry::Size<uint32_t> clip(spriteWidth, spriteHeight); // potentially clipped size
 
 #if PSCoordSpeedUps
-    err = ensure_OScoords(output, job);
-    if (err) {
+    if ((err = ensure_OScoords(output, job)) != nullptr)
         goto transsprite_cleanup;
-    }
 #endif
-    err = output_gsave(output, job);
-    if (err) {
+    if ((err = output_gsave(output, job)) != nullptr)
         goto transsprite_cleanup;
-    }
     gsave_active = true;
 
     if (spriteWidth == 0 || spriteHeight == 0) {

@@ -73,10 +73,8 @@ static MyError miscop_addpdumper(CoreWS& ws,
             sd.r3 = (uint32_t)(uintptr_t)dp_ws->pending_info_data;
             sd.r4 = (uint32_t)(uintptr_t)&dp_ws->printer_dump_depth;
             sd.r5 = dp_ws->printer_configureword;
-            err = configure_setdriver(sd, ws);
-            if (err) {
+            if ((err = configure_setdriver(sd, ws)) != nullptr)
                 return err;
-            }
             dp_ws->pending_info_flag = 0;
         }
     }

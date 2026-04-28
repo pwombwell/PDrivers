@@ -148,16 +148,12 @@ MyError Output::writeReal(int32_t numerator, int32_t denominator)
 
     MyError err = nullptr;
     if (sign) {
-        err = write('-');
-        if (err) {
+        if ((err = write('-')) != nullptr)
             return err;
-        }
     }
 
-    err = write(integer);
-    if (err) {
+    if ((err = write(integer)) != nullptr)
         return err;
-    }
 
     if (rem == 0) {
         return nullptr;

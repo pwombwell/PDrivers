@@ -37,28 +37,20 @@ static MyError vdu5_define(uint8_t ch,
     if (err) {
         return err;
     }
-    err = output.write("DC ");
-    if (err) {
+    if ((err = output.write("DC ")) != nullptr)
         return err;
-    }
 
     uint8_t *block = (uint8_t *)psWS.globaltempws.vdu5Plotting.chardefnblock;
     block[0] = ch;
-    err = XOS_Word(0x0A, block);
-    if (err) {
+    if ((err = XOS_Word(0x0A, block)) != nullptr)
         return err;
-    }
 
     for (int i = 8; i >= 1; --i) {
-        err = output.writeHexByte(block[i]);
-        if (err) {
+        if ((err = output.writeHexByte(block[i])) != nullptr)
             return err;
-        }
     }
-    err = output.write("\n");
-    if (err) {
+    if ((err = output.write("\n")) != nullptr)
         return err;
-    }
 
     uint8_t *base = vducharsdefined_base(jobWS);
     uint32_t index = ch >> 3;
@@ -150,28 +142,18 @@ MyError vdu5_delete(Point<OS::Unit> p, CoreWS& ws)
     Output& output(job.output());
     MyError err = nullptr;
 #if PSCoordSpeedUps
-    err = ensure_OScoords(output, job);
-    if (err) {
+    if ((err = ensure_OScoords(output, job)) != nullptr)
         return err;
-    }
-    err = colour_ensure(job);
-    if (err) {
+    if ((err = colour_ensure(job)) != nullptr)
         return err;
-    }
 #endif
 
-    err = output.write("(\\177) ");
-    if (err) {
+    if ((err = output.write("(\\177) ")) != nullptr)
         return err;
-    }
-    err = output_coordpair(p, output);
-    if (err) {
+    if ((err = output_coordpair(p, output)) != nullptr)
         return err;
-    }
-    err = output_coordpair(core_job_ws->vdu5().charSize(), output);
-    if (err) {
+    if ((err = output_coordpair(core_job_ws->vdu5().charSize(), output)) != nullptr)
         return err;
-    }
     return output.write("0 0 V\n");
 }
 

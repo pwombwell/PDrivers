@@ -156,10 +156,8 @@ MyError managejob_init(const char *title, CoreJobWS& coreJobWS)
     Output& output(job.output());
 
 #if PSDebugManageJ
-    err = output.write("% managejob_init\n");
-    if (err) {
+    if ((err = output.write("% managejob_init\n")) != nullptr)
         return err;
-    }
 #endif
 
     /* Output print job header comments. */
@@ -249,10 +247,8 @@ MyError managejob_finalise(CoreJobWS& coreJob)
     Output& output(job.output());
 
 #if PSDebugManageJ
-    err = output.write("% managejob_finalise\n");
-    if (err) {
+    if ((err = output.write("% managejob_finalise\n")) != nullptr)
         return err;
-    }
 #endif
 
     /* Start the trailer section. */
@@ -298,10 +294,8 @@ MyError managejob_finalise(CoreJobWS& coreJob)
 
     /* And terminate with a CTRL-D if required. */
     if (document.useCtrlD()) {
-        err = output.write(4);
-        if (err) {
+        if ((err = output.write(4)) != nullptr)
             return err;
-        }
     }
 
     /* Now free the list of declared fonts. */

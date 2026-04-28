@@ -170,10 +170,8 @@ MyError font_declare(const char *name, uint32_t flags, CoreJobWS& coreJob)
     }
 
 #if PSDebugFont
-    err = output.write("% Declare font '");
-    if (err) {
+    if ((err = output.write("% Declare font '")) != nullptr)
         return err;
-    }
 #endif
 
     uint8_t *bytes = (uint8_t *)block;
@@ -189,19 +187,15 @@ MyError font_declare(const char *name, uint32_t flags, CoreJobWS& coreJob)
         }
         bytes[8 + idx] = (uint8_t)ch;
 #if PSDebugFont
-        err = output.write(c);
-        if (err) {
+        if ((err = output.write(c)) != nullptr)
             return err;
-        }
 #endif
         idx++;
     }
 
 #if PSDebugFont
-    err = output.write("'\n");
-    if (err) {
+    if ((err = output.write("'\n")) != nullptr)
         return err;
-    }
 #endif
 
     DeclaredFont *node = (DeclaredFont *)block;
@@ -247,10 +241,8 @@ MyError font_stringstart(uint32_t *max_chars_minus1,
     Output& output(jobWS.output());
     MyError err = nullptr;
 #if PSDebugFont
-    err = output.write("% font_stringstart\n");
-    if (err) {
+    if ((err = output.write("% font_stringstart\n")) != nullptr)
         return err;
-    }
 #endif
 
     if (max_chars_minus1) {
@@ -277,18 +269,12 @@ MyError font_stringstart(uint32_t *max_chars_minus1,
     }
 
     int32_t scale_x, scale_y;
-    err = XFont_ReadScaleFactor(scale_x, scale_y);
-    if (err) {
+    if ((err = XFont_ReadScaleFactor(scale_x, scale_y)) != nullptr)
         return err;
-    }
-    err = output_gsave(output, jobWS);
-    if (err) {
+    if ((err = output_gsave(output, jobWS)) != nullptr)
         return err;
-    }
-    err = output_coordpair(scale_x, scale_y, output);
-    if (err) {
+    if ((err = output_coordpair(scale_x, scale_y, output)) != nullptr)
         return err;
-    }
     return output.write("TS\n");
 #endif
 }
@@ -329,10 +315,8 @@ MyError font_passstart(uint32_t pass, CoreJobWS& coreJob)
     Output& output(jobWS.output());
     MyError err = nullptr;
 #if PSDebugFont
-    err = output.write("% font_passstart\n");
-    if (err) {
+    if ((err = output.write("% font_passstart\n")) != nullptr)
         return err;
-    }
 #endif
 
 #if !PSTextSpeedUps
@@ -342,10 +326,8 @@ MyError font_passstart(uint32_t pass, CoreJobWS& coreJob)
     }
 #endif
 
-    err = font_restorecolours(ws);
-    if (err) {
+    if ((err = font_restorecolours(ws)) != nullptr)
         return err;
-    }
     if (pass == 1) {
         return nullptr;
     }
@@ -402,10 +384,8 @@ MyError font_paintchunk(const uint8_t *chunk,
     Output& output(job.output());
     
 #if PSDebugFont
-    err = output.write("% font_paintchunk\n");
-    if (err) {
+    if ((err = output.write("% font_paintchunk\n")) != nullptr)
         return err;
-    }
 #endif
 
     if (pass == 2) {
@@ -415,10 +395,8 @@ MyError font_paintchunk(const uint8_t *chunk,
         int32_t pending_left = (int32_t)pending[1];
 
         if (new_rgb != pending_rgb) {
-            err = font_dorubout(output, pending_rgb, pending_left, x, job);
-            if (err) {
+            if ((err = font_dorubout(output, pending_rgb, pending_left, x, job)) != nullptr)
                 return err;
-            }
             pending[0] = new_rgb;
             pending[1] = (uint32_t)x;
         }
@@ -467,10 +445,8 @@ MyError font_paintchunk(const uint8_t *chunk,
         }
 #endif
 
-        err = output.write('/');
-        if (err) {
+        if ((err = output.write('/')) != nullptr)
             return err;
-        }
         const char *p = ps_font_name;
         while ((unsigned char)*p >= 32) {
             char c = *p++;
@@ -568,20 +544,15 @@ MyError font_paintchunk(const uint8_t *chunk,
             return err;
 #if PSAxisAlignedJustification
         if ((flags & FontPaintFlag_Matrix) != 0) {
-            err = output.write("IT ");
-            if (err) {
+            if ((err = output.write("IT ")) != nullptr)
                 return err;
-            }
         }
 #endif
 
         int32_t scan_x = BigNum;
         int32_t scan_y = BigNum;
-        err = XFont_ScanString(font_handle, chunk, 0x180u,
-                               &scan_x, &scan_y, nullptr, length, nullptr);
-        if (err) {
-            return err;
-        }
+$1if ((err = $2) != nullptr)
+$1    return $3;
         if ((err = output_coordpair(scan_x, scan_y, output)) != nullptr)
             return err;
 
@@ -639,11 +610,8 @@ MyError font_paintchunk(const uint8_t *chunk,
     } else {
         int32_t scan_x = BigNum;
         int32_t scan_y = BigNum;
-        err = XFont_ScanString(font_handle, chunk, 0x180u,
-                               &scan_x, &scan_y, nullptr, length, nullptr);
-        if (err) {
-            return err;
-        }
+$1if ((err = $2) != nullptr)
+$1    return $3;
         if ((err = output_coordpair(scan_x, scan_y, output)) != nullptr)
             return err;
 
@@ -671,11 +639,8 @@ MyError font_paintchunk(const uint8_t *chunk,
             if ((flags & FontPaintFlag_Kern) != 0) {
                 int32_t kern_x = BigNum;
                 int32_t kern_y = BigNum;
-                err = XFont_ScanString(font_handle, chunk, 0x380u,
-                                       &kern_x, &kern_y, nullptr, length, nullptr);
-                if (err) {
-                    return err;
-                }
+$1if ((err = $2) != nullptr)
+$1    return $3;
                 if ((err = output_coordpair(kern_x, kern_y, output)) != nullptr)
                     return err;
             }

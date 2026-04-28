@@ -252,17 +252,11 @@ MyError colour_setrealrgb(uint32_t bbGGRR00,
     uint32_t word1 = (uint32_t)entry[4] | ((uint32_t)entry[5] << 8) |
                      ((uint32_t)entry[6] << 16) | ((uint32_t)entry[7] << 24);
 
-    err = vdu_pair(word0 & 0xFFFFu);
-    if (err) {
+    if ((err = vdu_pair(word0 & 0xFFFFu)) != nullptr)
         return err;
-    }
-    err = vdu_pair((word0 >> 16) & 0xFFFFu);
-    if (err) {
+    if ((err = vdu_pair((word0 >> 16) & 0xFFFFu)) != nullptr)
         return err;
-    }
-    err = vdu_pair(word1 & 0xFFFFu);
-    if (err) {
+    if ((err = vdu_pair(word1 & 0xFFFFu)) != nullptr)
         return err;
-    }
     return vdu_pair((word1 >> 16) & 0xFFFFu);
 }

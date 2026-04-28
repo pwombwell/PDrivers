@@ -98,10 +98,8 @@ MyError OutputBuffer::write(Draw::Unit value)
 
     MyError err = nullptr;
     if (sign) {
-        err = write('-');
-        if (err) {
+        if ((err = write('-')) != nullptr)
             return err;
-        }
     }
 
     if ((err = write(int32_t(integer))) != nullptr)
