@@ -595,8 +595,7 @@ MyError font_stringstart(uint32_t *max_chars_minus1,
     (void)psWS;
     return ensure_OScoords(output, jobWS);
 #else
-    CoreJobWS *core_job_ws = ws.currentJob();
-    JobWS& jobWS = (JobWS&)*ws.currentJob();
+    JobWS& jobWS = (JobWS&)coreJob;
     PDriverWS& psWS = *(PDriverWS *)&ws;
     MyError err = nullptr;
 #if PSDebugFont
@@ -973,9 +972,8 @@ MyError font_paintchunk(const uint8_t *chunk,
                                              spaceaddX, spaceaddY,
                                              charaddX, charaddY,
                                              &offset_x, &offset_y);
-                if (err) {
+                if (err)
                     goto font_stub_cleanup;
-                }
             }
 
             OS::Millipoint glyph_x = start_x + OS::Millipoint(offset_x);
@@ -1021,7 +1019,7 @@ font_stub_cleanup:
     }
     return err;
 #else
-    CoreJobWS *core_job_ws = &coreJob;
+    CoreJobWS& coreJob = &coreJob;
     MyError err = nullptr;
 #if PSDebugFont
     if ((err = output.write("% font_paintchunk\n")) != nullptr)
@@ -1029,14 +1027,13 @@ font_stub_cleanup:
 #endif
 
     if (pass == 2) {
-        uint32_t new_rgb = font_getbgrgb(core_job_ws, jobWS);
+        uint32_t new_rgb = font_getbgrgb(job);
         uint32_t *pending = &psWS.globaltempws.fontPlotting.pendingrubout_rgb;
         uint32_t pending_rgb = pending[0];
         int32_t pending_left = (int32_t)pending[1];
 
         if (new_rgb != pending_rgb) {
-            err = font_dorubout(handle, ws, core_job_ws,
-                                jobWS, psWS,
+            err = font_dorubout(handle, job,
                                 pending_rgb, pending_left, x);
             if (err) {
                 return err;
@@ -1124,11 +1121,11 @@ font_stub_cleanup:
         return err;
     }
 
-    uint32_t rgb = font_getfgrgb(core_job_ws, jobWS);
-    if ((err = colour_setrealrgb(rgb, *core_job_ws)) != nullptr)
+    uint32_t rgb = font_getfgrgb(job);
+    if ((err = colour_setrealrgb(rgb, job)) != nullptr)
         return err;
 #if PSCoordSpeedUps
-    if ((err = colour_ensure(jobWS)) != nullptr)
+    if ((err = colour_ensure(job)) != nullptr)
         return err;
 #endif
 
@@ -1471,7 +1468,6 @@ MyError font_restorecolours(int32_t handle,
     jobWS.fontColours().restore();
     return nullptr;
 #else
-    CoreJobWS *core_job_ws = ws.currentJob();
     JobWS& jobWS = (JobWS&)*ws.currentJob();
     PDriverWS& psWS = *(PDriverWS *)&ws;
     (void)handle;

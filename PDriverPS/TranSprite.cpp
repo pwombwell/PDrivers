@@ -128,7 +128,6 @@ static MyError transsprite_plot(uint32_t reason,
                                         const ColourTrans::Block* table,
                                         CoreWS& ws)
 {
-    CoreJobWS *core_job_ws = ws.currentJob();
     JobWS& job(*(JobWS*)ws.currentJob());
     PDriverWS& psWS = *(PDriverWS *)&ws;
     Output& output(job.output());
@@ -242,7 +241,7 @@ static MyError transsprite_plot(uint32_t reason,
             if (log2bpp == 4u || log2bpp == 5u) {
                 Sprite::ModeWord modeWord(spriteInfo.mode());
 
-                if (core_job_ws->info.isColour()) {
+                if (job.info.isColour()) {
                     if (log2bpp == 5u) {
                         err = output.write("1 32 1 1 SS  32 SM\n");
                         if (!err) {
@@ -327,7 +326,7 @@ static MyError transsprite_plot(uint32_t reason,
         if ((err = OS::xreadModeVariable(spriteMode, OS::ModeVar_Log2BPP, log2bpp)) != nullptr)
             goto transsprite_cleanup;
         if (log2bpp == 4u || log2bpp == 5u) {
-            if (core_job_ws->info.isColour()) {
+            if (job.info.isColour()) {
                 uint32_t tmpLog2bpc = 0;
                 if ((err = transsprite_outputscaling(spriteMode, &tmpLog2bpc, job)) != nullptr)
                     goto transsprite_cleanup;

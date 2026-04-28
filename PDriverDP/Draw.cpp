@@ -39,16 +39,15 @@ static Base::Fixed<16> draw_axis_scale(const JobWS& job_ws, bool x_axis)
     return Base::Fixed<16>::fromRaw((int32_t)raw);
 }
 
-static Draw::Matrix prepare_draw_matrix(const CoreJobWS& core_job_ws,
-                                        const JobWS& job_ws,
+static Draw::Matrix prepare_draw_matrix(const JobWS& job,
                                         const Draw::Matrix* matrixPtr)
 {
     Draw::Matrix matrix = matrixPtr ? *matrixPtr : Draw::Matrix::identity();
 
-    matrix.translate(-Draw::fromOSUnit(core_job_ws.usersoffset));
-    matrix.scaleX(draw_axis_scale(job_ws, true));
-    matrix.scaleY(draw_axis_scale(job_ws, false));
-    matrix.translate(-job_ws.output().currentOffset());
+    matrix.translate(-Draw::fromOSUnit(job.usersoffset));
+    matrix.scaleX(draw_axis_scale(job, true));
+    matrix.scaleY(draw_axis_scale(job, false));
+    matrix.translate(-job.output().currentOffset());
 
     return matrix;
 }
@@ -63,9 +62,9 @@ static MyError draw_fill(Draw::Path path,
         return nullptr;
     }
 
-    JobWS& jobWS = toJobWS(coreJob);
-    flatness = compute_flatness(jobWS, flatness);
-    Draw::Matrix drawMatrix = prepare_draw_matrix(coreJob, jobWS, matrix);
+    JobWS& job = toJobWS(coreJob);
+    flatness = compute_flatness(job, flatness);
+    Draw::Matrix drawMatrix = prepare_draw_matrix(job, matrix);
 
     CoreWS& ws = CoreWS::instance();
     AutoPassthrough autoPT(ws.m_interceptMgr, Passthrough_Draw);
@@ -81,13 +80,13 @@ static MyError draw_stroke_internal(Draw::Path path,
                                     const Draw::DashPattern* dash,
                                     CoreJobWS& coreJob)
 {
-    if (coreJob.disabled & Disabled_NullClip) {
-        return nullptr;
-    }
+    JobWS& job = toJobWS(coreJob);
 
-    JobWS& jobWS = toJobWS(coreJob);
-    flatness = compute_flatness(jobWS, flatness);
-    Draw::Matrix drawMatrix = prepare_draw_matrix(coreJob, jobWS, matrix);
+    if (job.disabled & Disabled_NullClip)
+        return nullptr;
+
+    flatness = compute_flatness(job, flatness);
+    Draw::Matrix drawMatrix = prepare_draw_matrix(job, matrix);
 
     CoreWS& ws = CoreWS::instance();
     AutoPassthrough autoPT(ws.m_interceptMgr, Passthrough_Draw);

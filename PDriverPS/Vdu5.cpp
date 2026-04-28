@@ -66,15 +66,14 @@ static MyError vdu5_emptybuffer(uint32_t count, CoreWS& ws)
 
     MyError err;
 
-    CoreJobWS *core_job_ws = ws.currentJob();
     JobWS& job(*(JobWS*)ws.currentJob());
     PDriverWS& psWS = (PDriverWS&)ws;
     Output& output(job.output());
 
-    const Size<OS::Unit>& size(core_job_ws->vdu5().charSize());
+    const Size<OS::Unit>& size(job.vdu5().charSize());
 
     if (size.width == 0 || size.height == 0) {
-        core_job_ws->wrch().setTextBufferPos(0);
+        job.wrch().setTextBufferPos(0);
         return nullptr;
     }
 
@@ -85,7 +84,7 @@ static MyError vdu5_emptybuffer(uint32_t count, CoreWS& ws)
         return err;
 #endif
 
-    uint8_t *buf = (uint8_t *)core_job_ws->textbuffer;
+    uint8_t *buf = (uint8_t *)job.textbuffer;
     uint8_t *base = vducharsdefined_base(job);
 
     for (uint32_t i = 0; i < count; ++i) {
@@ -106,27 +105,26 @@ static MyError vdu5_emptybuffer(uint32_t count, CoreWS& ws)
         return err;
     if ((err = output_coordpair(size, output)) != nullptr)
         return err;
-    if ((err = output_coordpair(core_job_ws->vdu5().autoAdvance(), output)) != nullptr)
+    if ((err = output_coordpair(job.vdu5().autoAdvance(), output)) != nullptr)
         return err;
     if ((err = output.write("V\n")) != nullptr)
         return err;
 
-    core_job_ws->wrch().setTextBufferPos(0);
+    job.wrch().setTextBufferPos(0);
     return nullptr;
 }
 
 MyError vdu5_char(uint8_t ch, Point<OS::Unit> p, CoreWS& ws)
 {
-    CoreJobWS *core_job_ws = ws.currentJob();
     JobWS& job(*(JobWS*)ws.currentJob());
-    uint32_t pos = core_job_ws->wrch().textBufferPos();
+    uint32_t pos = job.wrch().textBufferPos();
     if (pos == 0)
         job.startofvdu5str = p;
 
-    uint8_t *buf = (uint8_t *)core_job_ws->textbuffer;
+    uint8_t *buf = (uint8_t *)job.textbuffer;
     buf[pos] = ch;
     pos++;
-    core_job_ws->wrch().setTextBufferPos((uint8_t)pos);
+    job.wrch().setTextBufferPos((uint8_t)pos);
 
     if (pos >= textbufferlen) {
         return vdu5_emptybuffer(pos, ws);
@@ -136,7 +134,6 @@ MyError vdu5_char(uint8_t ch, Point<OS::Unit> p, CoreWS& ws)
 
 MyError vdu5_delete(Point<OS::Unit> p, CoreWS& ws)
 {
-    CoreJobWS *core_job_ws = ws.currentJob();
     JobWS& job(*(JobWS*)ws.currentJob());
     PDriverWS& psWS = (PDriverWS&)ws;
     Output& output(job.output());
@@ -152,7 +149,7 @@ MyError vdu5_delete(Point<OS::Unit> p, CoreWS& ws)
         return err;
     if ((err = output_coordpair(p, output)) != nullptr)
         return err;
-    if ((err = output_coordpair(core_job_ws->vdu5().charSize(), output)) != nullptr)
+    if ((err = output_coordpair(job.vdu5().charSize(), output)) != nullptr)
         return err;
     return output.write("0 0 V\n");
 }

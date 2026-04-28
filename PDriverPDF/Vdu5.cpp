@@ -63,12 +63,12 @@ static MyError vdu5_fill_rect(Rect<OS::Unit> rect, Output& output)
 
 static MyError vdu5_plotchar(uint8_t ch, Point<OS::Unit> p, CoreWS& ws)
 {
-    CoreJobWS *core_job_ws = ws.currentJob();
+    CoreJobWS& coreJob = *ws.currentJob();
     JobWS& job(*(JobWS*)ws.currentJob());
     PDriverWS& psWS = *(PDriverWS *)&ws;
     Output& output(job.output());
 
-    const Size<OS::Unit>& size(core_job_ws->vdu5().charSize());
+    const Size<OS::Unit>& size(coreJob.vdu5().charSize());
     if (size.width == 0 || size.height == 0)
         return nullptr;
 
@@ -139,15 +139,15 @@ static MyError vdu5_plotchar(uint8_t ch, Point<OS::Unit> p, CoreWS& ws)
 static MyError vdu5_emptybuffer(uint32_t count, CoreWS& ws)
 {
     MyError err;
-    CoreJobWS *core_job_ws = ws.currentJob();
+    CoreJobWS& coreJob = *ws.currentJob();
     JobWS& job(*(JobWS*)ws.currentJob());
     Output& output(job.output());
     if (count == 0)
         return nullptr;
 
-    const Size<OS::Unit>& size(core_job_ws->vdu5().charSize());
+    const Size<OS::Unit>& size(coreJob.vdu5().charSize());
     if (size.width == 0 || size.height == 0) {
-        core_job_ws->wrch().setTextBufferPos(0);
+        coreJob.wrch().setTextBufferPos(0);
         return nullptr;
     }
 
@@ -158,10 +158,10 @@ static MyError vdu5_emptybuffer(uint32_t count, CoreWS& ws)
         return err;
 #endif
 
-    uint8_t *buf = (uint8_t *)core_job_ws->textbuffer;
+    uint8_t *buf = (uint8_t *)coreJob.textbuffer;
 
     Point<OS::Unit> p(job.startofvdu5str);
-    Offset<OS::Unit> advance(core_job_ws->vdu5().autoAdvance());
+    Offset<OS::Unit> advance(coreJob.vdu5().autoAdvance());
 
     for (uint32_t i = 0; i < count; ++i) {
         if ((err = vdu5_plotchar(buf[i], p, ws)) != nullptr)
@@ -170,23 +170,23 @@ static MyError vdu5_emptybuffer(uint32_t count, CoreWS& ws)
         p += advance;
     }
 
-    core_job_ws->wrch().setTextBufferPos(0);
+    coreJob.wrch().setTextBufferPos(0);
 
     return nullptr;
 }
 
 MyError vdu5_char(uint8_t ch, Point<OS::Unit> p, CoreWS& ws)
 {
-    CoreJobWS *core_job_ws = ws.currentJob();
+    CoreJobWS& coreJob = *ws.currentJob();
     JobWS& job(*(JobWS*)ws.currentJob());
-    uint32_t pos = core_job_ws->wrch().textBufferPos();
+    uint32_t pos = coreJob.wrch().textBufferPos();
     if (pos == 0)
         job.startofvdu5str = p;
 
-    uint8_t *buf = (uint8_t *)core_job_ws->textbuffer;
+    uint8_t *buf = (uint8_t *)coreJob.textbuffer;
     buf[pos] = ch;
     pos++;
-    core_job_ws->wrch().setTextBufferPos((uint8_t)pos);
+    coreJob.wrch().setTextBufferPos((uint8_t)pos);
 
     if (pos >= textbufferlen) {
         return vdu5_emptybuffer(pos, ws);
@@ -201,7 +201,6 @@ MyError vdu5_delete(Point<OS::Unit> p, CoreWS& ws)
         return err;
 
     JobWS& job(*(JobWS*)ws.currentJob());
-    PDriverWS& psWS = *(PDriverWS *)&ws;
     Output& output(job.output());
 #if PSCoordSpeedUps
     if ((err = ensure_OScoords(output, job)) != nullptr)

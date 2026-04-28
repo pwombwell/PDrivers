@@ -129,38 +129,38 @@ MyError InterceptWrch::noVDU4Chars()
     return m_ws.messages.lookupError(ErrorBlock_PrintCantVDU4);
 }
 
-static void wrch_enable(CoreJobWS *core_job_ws)
+static void wrch_enable(CoreJobWS& coreJob)
 {
-    core_job_ws->disabled = Disabled(core_job_ws->disabled & ~Disabled_VDU);
+    coreJob.disabled = Disabled(coreJob.disabled & ~Disabled_VDU);
 }
 
-static void wrch_disable(CoreJobWS *core_job_ws)
+static void wrch_disable(CoreJobWS& coreJob)
 {
-    core_job_ws->disabled = Disabled(core_job_ws->disabled | Disabled_VDU);
+    coreJob.disabled = Disabled(coreJob.disabled | Disabled_VDU);
 }
 
-static void wrch_backspace(CoreJobWS *core_job_ws)
+static void wrch_backspace(CoreJobWS& coreJob)
 {
-    const Offset<OS::Unit>& advance(core_job_ws->vdu5().charAdvance());
-    wrch_updatecursor(*core_job_ws, -advance);
+    const Offset<OS::Unit>& advance(coreJob.vdu5().charAdvance());
+    wrch_updatecursor(coreJob, -advance);
 }
 
-static void wrch_forwardspace(CoreJobWS *core_job_ws)
+static void wrch_forwardspace(CoreJobWS& coreJob)
 {
-    const Offset<OS::Unit>& advance(core_job_ws->vdu5().charAdvance());
-    wrch_updatecursor(*core_job_ws, advance);
+    const Offset<OS::Unit>& advance(coreJob.vdu5().charAdvance());
+    wrch_updatecursor(coreJob, advance);
 }
 
-static void wrch_linefeed(CoreJobWS *core_job_ws)
+static void wrch_linefeed(CoreJobWS& coreJob)
 {
-    const Offset<OS::Unit>& advance(core_job_ws->vdu5().lineAdvance());
-    wrch_updatecursor(*core_job_ws, advance);
+    const Offset<OS::Unit>& advance(coreJob.vdu5().lineAdvance());
+    wrch_updatecursor(coreJob, advance);
 }
 
-static void wrch_lineback(CoreJobWS *core_job_ws)
+static void wrch_lineback(CoreJobWS& coreJob)
 {
-    const Offset<OS::Unit>& advance(core_job_ws->vdu5().lineAdvance());
-    wrch_updatecursor(*core_job_ws, -advance);
+    const Offset<OS::Unit>& advance(coreJob.vdu5().lineAdvance());
+    wrch_updatecursor(coreJob, -advance);
 }
 
 MyError InterceptWrch::clearBox()
@@ -186,9 +186,9 @@ static void wrch_carriagereturn(CoreJobWS& job)
     }
 }
 
-static void wrch_setgcol(CoreJobWS *job, uint8_t colour, uint8_t action)
+static void wrch_setgcol(CoreJobWS& job, uint8_t colour, uint8_t action)
 {
-    job->screenVars.setGCOLandColour(OS::GCOLAction(action), colour);
+    job.screenVars.setGCOLandColour(OS::GCOLAction(action), colour);
 }
 
 MyError InterceptWrch::noModeChanges()
@@ -648,21 +648,21 @@ VectorReturn InterceptWrch::controlSequence(uint8_t initial)
     case 5:
         return VectorReturn::pass();
     case 6:
-        wrch_enable(&job);
+        wrch_enable(job);
         return VectorReturn::pass();
     case 7:
         return passControlSeq(initial);
     case 8:
-        wrch_backspace(&job);
+        wrch_backspace(job);
         return VectorReturn::pass();
     case 9:
-        wrch_forwardspace(&job);
+        wrch_forwardspace(job);
         return VectorReturn::pass();
     case 10:
-        wrch_linefeed(&job);
+        wrch_linefeed(job);
         return VectorReturn::pass();
     case 11:
-        wrch_lineback(&job);
+        wrch_lineback(job);
         return VectorReturn::pass();
     case 12:
         return clearBox();
@@ -678,14 +678,14 @@ VectorReturn InterceptWrch::controlSequence(uint8_t initial)
         return VectorReturn::pass();
     case 18: {
         uint8_t *queue_end = wrch_queue_end(job);
-        wrch_setgcol(&job, queue_end[-1], queue_end[-2]);
+        wrch_setgcol(job, queue_end[-1], queue_end[-2]);
         return VectorReturn::pass();
     }
     case 19:
     case 20:
         return passControlSeq(initial);
     case 21:
-        wrch_disable(&m_job);
+        wrch_disable(m_job);
         return VectorReturn::pass();
     case 22:
         return noModeChanges();

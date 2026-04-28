@@ -12,12 +12,11 @@ static const uint8_t set_text_width_string[] = {4, 23, 17, 7, 6};
 
 MyError vdu5_char(uint8_t ch, Point<OS::Unit>p, CoreWS& ws)
 {
-    CoreJobWS* core_job_ws = ws.currentJob();
-    if (core_job_ws->disabled & Disabled_NullClip) {
-        return nullptr;
-    }
+    JobWS& job = toJobWS(*ws.currentJob());
 
-    JobWS& job = *(JobWS*)ws.currentJob();
+    if (job.disabled & Disabled_NullClip)
+        return nullptr;
+
     AutoPassthrough autoPT(ws.m_interceptMgr, Passthrough_Sprite);
 
     MyError err;

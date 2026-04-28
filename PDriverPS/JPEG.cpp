@@ -293,7 +293,6 @@ MyError jpeg_plotscaled(const uint8_t *jpeg,
                         const Sprite::ScaleFactor *scale,
                         CoreWS& ws)
 {
-    CoreJobWS *core_job_ws = ws.currentJob();
     JobWS& job = (JobWS&)*ws.currentJob();
     PDriverWS& psWS = *(PDriverWS *)&ws;
     Output& output(job.output());
@@ -324,7 +323,7 @@ MyError jpeg_plotscaled(const uint8_t *jpeg,
 
     if (info.monochrome())
         psFlags |= PS_JPEG_Flags_Image_Grey;
-    if (!core_job_ws->info.isColour())
+    if (!job.info.isColour())
         psFlags |= PS_JPEG_Flags_Printer_Grey;
 
     err = jpeg_do_output(jpeg, length, info, psFlags, job);
