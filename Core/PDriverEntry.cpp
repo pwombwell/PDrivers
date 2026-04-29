@@ -34,13 +34,12 @@ static FontBlockList& miscop_fontList(CoreWS& ws);
 
 static MyError miscop_addfont(const OS::Regs& regs, CoreWS& ws)
 {
-    FontBlockAddRequest request;
-    request.riscosName = CtrlString((const char *)(uintptr_t)regs[1]);
-    request.alienName = CtrlString((const char *)(uintptr_t)regs[2]);
-    request.word = FontBlockWord(regs[3]);
-    request.addFlags = FontBlockAddFlag(regs[4]);
+    CtrlString riscosName((const char *)(uintptr_t)regs[1]);
+    CtrlString alienName((const char *)(uintptr_t)regs[2]);
+    FontBlockWord word = FontBlockWord(regs[3]);
+    FontBlockAddFlag addFlags = FontBlockAddFlag(regs[4]);
 
-    return miscop_fontList(ws).addFont(ws, request);
+    return miscop_fontList(ws).addFont(riscosName, alienName, word, addFlags);
 }
 
 static MyError miscop_removefonts(CoreWS& ws)
@@ -51,16 +50,17 @@ static MyError miscop_removefonts(CoreWS& ws)
 
 static MyError miscop_enumfonts(OS::Regs regs, CoreWS& ws)
 {
-    FontBlockEnumeration enumeration;
-    enumeration.buffer = (FontBlockEnumerationRecord*)(uintptr_t)regs[1];
-    enumeration.remainingSize = regs[2];
-    enumeration.handle = regs[3];
+    FontBlockEnumerationRecord* buffer = (FontBlockEnumerationRecord*)(uintptr_t)regs[1];
+    uint32_t size = regs[2];
+    uint32_t handle = regs[3]; // enumeration handle
 
-    miscop_fontList(ws).enumerate(enumeration);
+    miscop_fontList(ws).enumerate(buffer, size, handle);
 
-    regs[1] = (uint32_t)(uintptr_t)enumeration.buffer;
-    regs[2] = enumeration.remainingSize;
-    regs[3] = enumeration.handle;
+    regs[1] = (uint32_t)(uintptr_t)buffer;
+    regs[2] = size;
+    regs[3] = handle;
+
+    debugLog("enumfonts - returning handle: %u", handle);
     return nullptr;
 }
 

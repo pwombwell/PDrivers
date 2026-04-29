@@ -34,8 +34,8 @@ DEFINE_ENUM_BITWISE_OPERATORS(FontBlockAddFlag);
  */
 class FontBlock {
 public:
-    static FontBlock* create(CtrlString riscos,
-                             CtrlString alien,
+    static FontBlock* create(const CtrlString& riscos,
+                             const CtrlString& alien,
                              FontBlockWord word);
 
     FontBlock* clone() const;
@@ -44,18 +44,19 @@ public:
     const char* alien() const { return m_alienName; }
 
     FontBlockWord word() const { return m_word; }
-    uint32_t size() const { return m_size; }
+    size_t size() const { return m_size; }
 
-    bool matchesRiscosName(CtrlString riscosName) const;
+    bool matchesRiscosName(const CtrlString& riscosName) const;
 
     FontBlock* next() const { return m_next; }
     FontBlock* m_next;
 
 private:
-    static FontBlock* create(size_t size, FontBlockWord flags);
+    static void* operator new(size_t objectSize, size_t totalSize);
+    FontBlock(size_t size, FontBlockWord flags);
 
 private:
-    uint32_t        m_size;
+    size_t          m_size;
     FontBlockWord   m_word;
     char*           m_alienName;
 };
@@ -66,25 +67,20 @@ struct FontBlockEnumerationRecord {
     FontBlockWord   word;
 };
 
-struct FontBlockAddRequest {
-    CtrlString          riscosName;
-    CtrlString          alienName;
-    FontBlockWord       word;
-    FontBlockAddFlag    addFlags;
-};
-
-struct FontBlockEnumeration {
-    FontBlockEnumerationRecord* buffer;
-    uint32_t                    remainingSize;
-    uint32_t                    handle;
-};
-
 class FontBlockList : public Utils::List<FontBlock>
 {
 public:
-    FontBlock* findByRiscosName(CtrlString riscosName) const;
-    MyError addFont(CoreWS& ws, const FontBlockAddRequest& request);
-    void enumerate(FontBlockEnumeration& enumeration) const;
+    FontBlock* findByRiscosName(const CtrlString& riscosName) const;
+
+    MyError addFont(const CtrlString& riscosName,
+                    const CtrlString& alienName,
+                    FontBlockWord word,
+                    FontBlockAddFlag addFlags);
+
+    void removeFonts();
+
+    void enumerate(FontBlockEnumerationRecord*& buffer,
+                   uint32_t& size, uint32_t& handle) const;
 };
 
 #endif

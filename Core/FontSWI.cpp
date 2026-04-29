@@ -317,7 +317,7 @@ MyError InterceptFont::setPalette(uint32_t bg_index,
 MyError InterceptFont::finish(MyError err)
 {
     MyError escape_err = m_ws.m_escapeState.disableAndCheck();
-    if (!err && escape_err)
+    if (!err)
         err = escape_err;
 
     if (err)
@@ -383,6 +383,7 @@ MyError InterceptFont::loseFont(FontHandle font, CoreWS& ws)
         job = jobMgr.nextJob(job);
     }
 
+    debugLog("loseFont err:%s", err ? err.message() : "<null>");
     return err;
 }
 
@@ -837,45 +838,44 @@ MyError InterceptFont::intercept(OS::Regs& regs, CoreWS& ws)
         return nullptr;
 
     MyError err = nullptr;
+    CoreJobWS* job = ws.currentJob();
     uint32_t reason = regs[8];
 
     switch (reason) {
-    case FontReason_Paint: {
-        CoreJobWS* job = ws.currentJob();
-        if (job != nullptr) {
-            InterceptFont self(regs, ws, *job);
-            err = self.paint();
-        }
-        break;
-    }
-    case FontReason_LoseFont:
-        err = loseFont(regs[0], ws);
-        break;
-    case FontReason_SetPalette: {
-        CoreJobWS* job = ws.currentJob();
-        if (job != nullptr) {
-            InterceptFont self(regs, ws, *job);
-            err = self.setPaletteSWI((int32_t)regs[1],
-                                     (int32_t)regs[2],
-                                     (int32_t)regs[3],
-                                     regs[4],
-                                     regs[5]);
-        }
-        break;
-    }
-    case FontReason_SetFontColours: {
-        CoreJobWS* job = ws.currentJob();
-        if (job != nullptr) {
-            InterceptFont self(regs, ws, *job);
-            err = self.setFontColours((int32_t)regs[1],
-                                      (int32_t)regs[2],
-                                      (int32_t)regs[3]);
-        }
-        break;
-    }
-    default:
-        err = nullptr;
-        break;
+        case FontReason_Paint:
+            if (job != nullptr) {
+                InterceptFont self(regs, ws, *job);
+                err = self.paint();
+            }
+            break;
+
+        case FontReason_LoseFont:
+            err = loseFont(regs[0], ws);
+            break;
+
+        case FontReason_SetPalette:
+            if (job != nullptr) {
+                InterceptFont self(regs, ws, *job);
+                err = self.setPaletteSWI((int32_t)regs[1],
+                                         (int32_t)regs[2],
+                                         (int32_t)regs[3],
+                                         regs[4],
+                                         regs[5]);
+            }
+            break;
+
+        case FontReason_SetFontColours:
+            if (job != nullptr) {
+                InterceptFont self(regs, ws, *job);
+                err = self.setFontColours((int32_t)regs[1],
+                                          (int32_t)regs[2],
+                                          (int32_t)regs[3]);
+            }
+            break;
+
+        default:
+            err = nullptr;
+            break;
     }
 
     return err;
@@ -887,5 +887,8 @@ _kernel_oserror* PDriver_FontSWI_Handler(int, _kernel_swi_regs* regs, void* pw)
     CoreWS& ws = CoreWS::instance();
     debugLog("fontswi reason:%u r0:%u", regs->r[8], regs->r[0]);
     OS::Regs r(regs);
-    return InterceptFont::intercept(r, ws).toKernelOSError();
+    _kernel_oserror* e = InterceptFont::intercept(r, ws).toKernelOSError();
+
+    debugLog("fontswi %u returning... err=%s %p", regs->r[8], e ? e->errmess : "<null>", e);
+    return e;
 }

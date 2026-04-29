@@ -396,24 +396,29 @@ MyError font_stringend(CoreJobWS& coreJob)
 
 MyError font_losefont(FontHandle handle, CoreJobWS& coreJob)
 {
+    MyError err;
     JobWS& job = toJobWS(coreJob);
+
     uint8_t* slavedFonts = job.slavedFonts();
 
     if (handle != 0) {
-        uint32_t index = handle & 0xFFu;
-        FontHandle slave = slavedFonts[index];
-        slavedFonts[index] = 0;
-        if (slave != 0u)
+        FontHandle slave = slavedFonts[handle];
+
+        if (slave != 0)
+            slavedFonts[handle] = 0;
             return _swix(Font_LoseFont, _IN(0), slave);
+
         return nullptr;
     }
 
-    for (uint32_t index = 255u; index != 0u; --index) {
+    // No handle given - free all fonts.
+    for (uint32_t index = 255; index != 0u; --index) {
         FontHandle slave = slavedFonts[index];
-        slavedFonts[index] = 0;
-        if (slave != 0u) {
-            MyError err = _swix(Font_LoseFont, _IN(0), slave);
-            if (err != nullptr)
+
+        if (slave != 0) {
+            slavedFonts[index] = 0;
+
+            if ((err = _swix(Font_LoseFont, _IN(0), slave)) != nullptr)
                 return err;
         }
     }

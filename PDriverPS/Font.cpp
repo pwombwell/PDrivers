@@ -203,12 +203,12 @@ MyError font_declare(const char *name, uint32_t flags, CoreJobWS& coreJob)
     return nullptr;
 }
 
-/* Invalidate any references to the font handle in the font stack. */
+// Invalidate any references to the font handle in the font stack.
 MyError font_losefont(FontHandle handle, CoreJobWS& coreJob)
 {
     PDriverWS& ws = (PDriverWS&)CoreWS::instance();
     JobWS& job = (JobWS&)coreJob;
-    const FontPaintState& fontPaint = ws.fontPaint();
+
     if (handle == 0) {
         font_fontslost(coreJob);
         return nullptr;

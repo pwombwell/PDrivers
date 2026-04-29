@@ -6,29 +6,22 @@
 
 #include <string.h>
 
-FontBlock* FontBlock::create(size_t size, FontBlockWord word)
-{
-    // Can't use 'new' as there's extra data hanging off the end.
-    FontBlock* block = (FontBlock*)malloc(size);
-    if (!block)
-        return nullptr;
+FontBlock::FontBlock(size_t size, FontBlockWord word)
+    : m_size(size)
+    , m_word(word)
+    , m_alienName(nullptr)
+    , m_next(nullptr)
+{ }
 
-    block->m_next = nullptr;
-    block->m_size = (uint32_t)size;
-    block->m_word = word;
-
-    return block;
-}
-
-FontBlock* FontBlock::create(CtrlString riscos,
-                             CtrlString alien,
+FontBlock* FontBlock::create(const CtrlString& riscos,
+                             const CtrlString& alien,
                              FontBlockWord word)
 {
     size_t riscosLen = riscos.size();
     size_t alienLen = alien.size();
     size_t total = sizeof(FontBlock) + riscosLen + alienLen;
 
-    FontBlock* block = create(total, word);
+    FontBlock* block = new (total) FontBlock(total, word);
     if (!block)
         return nullptr;
 
@@ -51,11 +44,11 @@ FontBlock* FontBlock::create(CtrlString riscos,
 FontBlock* FontBlock::clone() const
 {
     // FontBlock has two strings appended past it.
-    FontBlock* block = create(m_size, m_word);
+    FontBlock* block = new (m_size) FontBlock(m_size, m_word);
     if (!block)
         return nullptr;
 
-    uint32_t dataLen = m_size - sizeof(FontBlock);
+    size_t dataLen = m_size - sizeof(FontBlock);
     memcpy(block + 1, this + 1, dataLen);
 
     if (m_alienName == nullptr) {
@@ -68,12 +61,12 @@ FontBlock* FontBlock::clone() const
     return block;
 }
 
-bool FontBlock::matchesRiscosName(CtrlString riscosName) const
+bool FontBlock::matchesRiscosName(const CtrlString& riscosName) const
 {
     return CtrlString(riscos()).equalsIgnoreCase(riscosName);
 }
 
-FontBlock* FontBlockList::findByRiscosName(CtrlString riscosName) const
+FontBlock* FontBlockList::findByRiscosName(const CtrlString& riscosName) const
 {
     FontBlock* block = head();
     while (block != nullptr) {
@@ -86,60 +79,65 @@ FontBlock* FontBlockList::findByRiscosName(CtrlString riscosName) const
     return nullptr;
 }
 
-MyError FontBlockList::addFont(CoreWS& ws, const FontBlockAddRequest& request)
+MyError FontBlockList::addFont(const CtrlString& riscosName,
+                               const CtrlString& alienName,
+                               FontBlockWord word,
+                               FontBlockAddFlag addFlags)
 {
-    FontBlock* existing = findByRiscosName(request.riscosName);
+    FontBlock* existing = findByRiscosName(riscosName);
+
     if (existing != nullptr) {
-        if (!!(request.addFlags & FontBlockAddFlag_OverwriteExisting)) {
-            // Attempt to release the block containing duplicate.
+        if (!!(addFlags & FontBlockAddFlag_OverwriteExisting)) {
+            // Remove existing entry from from list, and free it.
             remove(existing);
+            delete(existing);
+
             // Attempt to add again and hope that it.
-            return addFont(ws, request);
+            return addFont(riscosName, alienName, word, addFlags);
         }
 
-        return ws.messages.lookupError(ErrorBlock_PrintNoDuplicates);
+        MsgCode& msgs(CoreWS::instance().messages);
+        return msgs.lookupError(ErrorBlock_PrintNoDuplicates);
     }
 
-    FontBlock* newBlock = nullptr;
-    newBlock = FontBlock::create(request.riscosName,
-                                 request.alienName,
-                                 request.word);
+    FontBlock* newBlock = FontBlock::create(riscosName, alienName, word);
     if (newBlock == nullptr)
         return MyError::OOM();
 
     addHead(newBlock);
+
     return nullptr;
 }
 
-void FontBlockList::enumerate(FontBlockEnumeration& enumeration) const
+void FontBlockList::removeFonts()
 {
-    uint32_t handle = enumeration.handle;
+}
+
+void FontBlockList::enumerate(FontBlockEnumerationRecord*& buffer,
+                              uint32_t& size, uint32_t& handle) const
+{
     FontBlock* block = head();
     uint32_t skip = handle;
 
-    while (skip > 0 && block != nullptr) {
+    // `miscop_enumfontsskip`
+    while (skip != 0 && block != nullptr) {
         block = block->next();
         skip--;
     }
-    if (skip > 0)
-        return;
 
-    if (block == nullptr) {
-        enumeration.handle = 0;
+    // The assembler returns immediately if asked to skip past the end,
+    // leaving handle unchanged.
+    if (skip != 0)
         return;
-    }
-
-    FontBlockEnumerationRecord* buffer = enumeration.buffer;
-    uint32_t size = enumeration.remainingSize;
 
     if (buffer == nullptr) {
         while (block != nullptr) {
             size += sizeof(FontBlockEnumerationRecord);
-            handle += 1;
             block = block->next();
         }
-        enumeration.remainingSize = size;
-        enumeration.handle = 0;
+
+        handle = 0;
+
         return;
     }
 
@@ -148,13 +146,12 @@ void FontBlockList::enumerate(FontBlockEnumeration& enumeration) const
         buffer->alienName = block->alien();
         buffer->word = block->word();
 
-        buffer += 1;
+        buffer++;
         size -= sizeof(FontBlockEnumerationRecord);
-        handle += 1;
+        handle++;
         block = block->next();
     }
 
-    enumeration.buffer = buffer;
-    enumeration.remainingSize = size;
-    enumeration.handle = (block != nullptr) ? handle : 0;
+    if (block == nullptr)
+        handle = 0;
 }

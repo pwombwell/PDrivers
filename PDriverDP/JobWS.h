@@ -323,7 +323,7 @@ struct JobWS : public CoreJobWS
     DP::FontWorkspace  m_fontWS;
 
     /* Font handling workspace. */
-    uint8_t          m_slavedFonts[DP::JobSlavedFontBytes];
+    uint8_t          m_slavedFonts[DP::JobSlavedFontBytes]; // `job_slaved_fonts`
     uint32_t         m_prevFontScaleX;
     uint32_t         m_prevFontScaleY;
     uint8_t          m_fontTranslation[DP::JobFontTranslationBytes];
