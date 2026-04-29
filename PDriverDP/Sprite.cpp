@@ -63,15 +63,18 @@ static int32_t spriteDivideOrIdentity(int32_t dividend,
     return Divide(dividend, divisor);
 }
 
+
+
 static void spriteBuildScaledDestination(JobWS& job,
                                          uint32_t widthPixels,
                                          uint32_t heightPixels,
                                          int32_t x,
                                          int32_t y,
                                          const Sprite::ScaleFactor& scale,
-                                         int32_t* destCoordsOut)
+                                         Sprite::Coords& destCoords)
 {
     uint32_t eigMask = (1u << job.screenVars.currxeig) - 1u;
+
     int32_t right = x + spriteDivideOrIdentity((int32_t)widthPixels *
                                                (int32_t)scale.multiplierX *
                                                (((int32_t)scale.divisorX & (int32_t)eigMask) == 0 ?
@@ -93,25 +96,23 @@ static void spriteBuildScaledDestination(JobWS& job,
 
     spriteScaleCoords(job, right, top);
     right >>= bufferpix_l2size;
-    right <<= (8 + bufferpix_l2size);
-    top >>= bufferpix_l2size;
-    top <<= (8 + bufferpix_l2size);
+    Draw::Unit unitRight = Draw::Unit::fromRaw(right << bufferpix_l2size);
 
-    destCoordsOut[2] = right;
-    destCoordsOut[4] = right;
-    destCoordsOut[1] = top;
-    destCoordsOut[3] = top;
+    top >>= bufferpix_l2size;
+    Draw::Unit unitTop = Draw::Unit::fromRaw(top << bufferpix_l2size);
+
 
     spriteScaleCoords(job, x, y);
     x >>= bufferpix_l2size;
-    x <<= (8 + bufferpix_l2size);
-    y >>= bufferpix_l2size;
-    y <<= (8 + bufferpix_l2size);
+    Draw::Unit unitX = Draw::Unit::fromRaw(x << bufferpix_l2size);
 
-    destCoordsOut[0] = x;
-    destCoordsOut[6] = x;
-    destCoordsOut[7] = y;
-    destCoordsOut[5] = y;
+    y >>= bufferpix_l2size;
+    Draw::Unit unitY = Draw::Unit::fromRaw(y << bufferpix_l2size);
+
+    destCoords[0] = Point<Draw::Unit>(unitX,     unitTop);
+    destCoords[0] = Point<Draw::Unit>(unitRight, unitTop);
+    destCoords[0] = Point<Draw::Unit>(unitRight, unitY);
+    destCoords[0] = Point<Draw::Unit>(unitX,     unitY);
 }
 
 static MyError spriteNormaliseSelector(const Sprite::Selector& sprite,
@@ -169,7 +170,7 @@ static MyError spritePrepareTranslationTable(const Sprite::Info& spriteInfo,
     if (spriteHasTranslationTable(tableOut))
         return nullptr;
 
-    ColourTrans::Block* temporaryTable = &job.plot().colourTransBlock();
+    ColourTrans::Block* temporaryTable = &job.spriteWS().colourTransBlock();
     err = _swix(ColourTrans_SelectTable,
                 _INR(0, 5),
                 -1,
@@ -198,10 +199,10 @@ static MyError spritePassTransformed(uint32_t reason,
     Sprite::Area* area = nullptr;
     const void* nameOrPtr = nullptr;
     MyError err = spriteNormaliseSelector(sprite,
-                                                   reason,
-                                                   normalisedReason,
-                                                   area,
-                                                   nameOrPtr);
+                                          reason,
+                                          normalisedReason,
+                                          area,
+                                          nameOrPtr);
     if (err != nullptr)
         return err;
 
@@ -214,6 +215,36 @@ static MyError spritePassTransformed(uint32_t reason,
                  normalisedReason, area, nameOrPtr, flags,
                  sourceRect, gcolAction, transform, table);
 }
+
+// FIXME: Duplicates the above for type-safety of parallogram. Have a think!
+static MyError spritePassTransformed(uint32_t reason,
+                                     const Sprite::Selector& sprite,
+                                     const int32_t* sourceRect,
+                                     uint32_t gcolAction,
+                                     const Sprite::Coords& parallelogram,
+                                     const ColourTrans::Block* table,
+                                     JobWS& job)
+{
+    uint32_t normalisedReason = 0;
+    Sprite::Area* area = nullptr;
+    const void* nameOrPtr = nullptr;
+    MyError err = spriteNormaliseSelector(sprite,
+                                          reason,
+                                          normalisedReason,
+                                          area,
+                                          nameOrPtr);
+    if (err != nullptr)
+        return err;
+
+    InterceptManager& interceptMgr(CoreWS::instance().interceptMgr());
+
+    AutoPassthrough autoPT(interceptMgr, Passthrough_Sprite);
+
+    return _swix(OS_SpriteOp, _INR(0, 7),
+                 normalisedReason, area, nameOrPtr, 1,
+                 sourceRect, gcolAction, &parallelogram, table);
+}
+
 
 static const int32_t* spriteRawSourceRect(const Rect<OS::Unit>* sourceRect,
                                           int32_t* raw)
@@ -281,21 +312,20 @@ static MyError spritePutCommon(uint32_t reason,
     if (err != nullptr)
         return err;
 
-    int32_t* destCoords = (int32_t*)job.plot().spriteScaleWords();
+    Sprite::Coords parallelogram;
     spriteBuildScaledDestination(job,
                                  spriteInfo.width(),
                                  spriteInfo.height(),
                                  point.x.raw(),
                                  point.y.raw(),
                                  spriteResolveScaleBlock(scale),
-                                 destCoords);
+                                 parallelogram);
 
     return spritePassTransformed(reason,
                                  sprite,
-                                 1u,
                                  nullptr,
                                  gcolAction,
-                                 destCoords,
+                                 parallelogram,
                                  effectiveTable,
                                  job);
 }
@@ -380,8 +410,6 @@ MyError sprite_put(uint32_t reason,
                    const ColourTrans::Block* table,
                    CoreJobWS& coreJob)
 {
-    CoreWS& ws = CoreWS::instance();
-
     return spritePutCommon((reason & ~0xffu) | SpriteReason_PutSpriteTransformed,
                            sprite,
                            point,

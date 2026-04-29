@@ -18,12 +18,12 @@ static const uint8_t plot_clgstring[] = {
 
 static inline Draw::Path plot_path(JobWS& job)
 {
-    return job.plot().path();
+    return job.plotWS().path();
 }
 
 static inline Draw::PathComponent*& plot_path_cursor(JobWS& job)
 {
-    return job.plot().pathCursor();
+    return job.plotWS().pathCursor();
 }
 
 // `buildDrawMatrix`
@@ -43,7 +43,7 @@ static MyError plot_strokeit(Draw::Path path,
 #endif
 
     Draw::Matrix matrix = buildDrawMatrix(job);
-    const Draw::DashPattern* dash = job.plot().dashStyle();
+    const Draw::DashPattern* dash = job.plotWS().dashStyle();
     const Draw::CapJoin* capJoin = (const Draw::CapJoin*)(const void*)joinstyles;
     return XDraw_Stroke(path, flags, &matrix,
                         Draw::Unit::zero(), Draw::Unit::fromRaw(512),
@@ -77,7 +77,7 @@ MyError plot_draw_start(PlotDrawMode mode,
 {
     (void)mode;
     JobWS& job = toJobWS(coreJob);
-    job.plot().resetPathCursor();
+    job.plotWS().resetPathCursor();
     return nullptr;
 }
 

@@ -253,100 +253,57 @@ private:
     bool                    m_bufferMarked;
 };
 
+class FontWorkspace
+{
+public:
+    FontWorkspace() = default;
+
+    uint8_t* chunkBuffer() { return fontChunkData; }
+    uint32_t chunkBufferBytes() const { return sizeof(fontChunkData); }
+
+private:
+    uint8_t fontChunkData[DP::JobPathWords*4];
+};
+
 class PlotWorkspace
 {
 public:
     PlotWorkspace()
-    {
-        u.d.m_dashStyle = nullptr;
-        m_pathPtr = u.d.m_path;
-    }
+        : m_dashStyle(nullptr)
+        , m_pathPtr(m_path)
+    {}
 
-    Draw::Path path() { return Draw::Path(u.d.m_path); }
-    uint8_t* fontChunkBuffer() { return u.fontChunkData; }
-    uint32_t fontChunkBufferBytes() const { return sizeof(u); }
+    Draw::Path path() { return Draw::Path(m_path); }
 
-    ColourTrans::Block& colourTransBlock() { return u.colourTrans; }
-
-    uint32_t* spriteScaleWords() { return (uint32_t *)(void *)m_spriteScale; }
-
-    const Draw::DashPattern& dashPattern() { return u.d.m_dashPattern; }
-    Draw::Unit* dashPatternElements() { return &u.d.m_dashPattern.m_element[0]; }
-    const Draw::DashPattern* dashStyle() const { return u.d.m_dashStyle; }
+    const Draw::DashPattern& dashPattern() { return m_dashPattern; }
+    Draw::Unit* dashPatternElements() { return &m_dashPattern.m_element[0]; }
+    const Draw::DashPattern* dashStyle() const { return m_dashStyle; }
     Draw::PathComponent*& pathCursor() { return m_pathPtr; }
 
-    void resetPathCursor() {
-        m_pathPtr = u.d.m_path;
-    }
+    void resetPathCursor() { m_pathPtr = m_path; }
+    void clearDashStyle() { m_dashStyle = nullptr; }
 
     void setDashStyle(const Draw::DashPattern* dashStyle) {
-       u.d.m_dashStyle = dashStyle;
+        m_dashStyle = dashStyle;
     }
 
-    void clearDashStyle() { u.d.m_dashStyle = nullptr; }
-
 private:
-    // This was a union in the original module to save memory. Host replay is
-    // more useful when these C++ members can be default-constructed normally.
-    struct {
-        struct {
-            Draw::PathComponent m_path[DP::JobPathWords];
-            Draw::SizedDashPattern<DashEntries> m_dashPattern;
-            const Draw::DashPattern* m_dashStyle;
-        } d;
-        uint8_t fontChunkData[DP::JobPathWords*4];
-        ColourTrans::Block colourTrans;
-    } u;
-    uint8_t  m_spriteScale[4 * DP::JobSpriteScaleWords];
+    Draw::PathComponent                 m_path[DP::JobPathWords];
+    Draw::SizedDashPattern<DashEntries> m_dashPattern;
+    const Draw::DashPattern*            m_dashStyle;
+
     Draw::PathComponent* m_pathPtr;
 };
 
-class BigWorkspace
+class SpriteWorkspace
 {
 public:
-    BigWorkspace()
-    {
-        u.d.m_dashStyle = nullptr;
-        m_pathPtr = u.d.m_path;
-    }
+    SpriteWorkspace() = default;
 
-    Draw::Path path() { return Draw::Path(u.d.m_path); }
-    uint8_t* fontChunkBuffer() { return u.fontChunkData; }
-    uint32_t fontChunkBufferBytes() const { return sizeof(u); }
-
-    ColourTrans::Block& colourTransBlock() { return u.colourTrans; }
-
-    uint32_t* spriteScaleWords() { return (uint32_t *)(void *)m_spriteScale; }
-
-    const Draw::DashPattern& dashPattern() { return u.d.m_dashPattern; }
-    Draw::Unit* dashPatternElements() { return &u.d.m_dashPattern.m_element[0]; }
-    const Draw::DashPattern* dashStyle() const { return u.d.m_dashStyle; }
-    Draw::PathComponent*& pathCursor() { return m_pathPtr; }
-
-    void resetPathCursor() {
-        m_pathPtr = u.d.m_path;
-    }
-
-    void setDashStyle(const Draw::DashPattern* dashStyle) {
-       u.d.m_dashStyle = dashStyle;
-    }
-
-    void clearDashStyle() { u.d.m_dashStyle = nullptr; }
+    ColourTrans::Block& colourTransBlock() { return m_colourTrans; }
 
 private:
-    // This was a union in the original module to save memory. Host replay is
-    // more useful when these C++ members can be default-constructed normally.
-    struct {
-        struct {
-            Draw::PathComponent m_path[DP::JobPathWords];
-            Draw::SizedDashPattern<DashEntries> m_dashPattern;
-            const Draw::DashPattern* m_dashStyle;
-        } d;
-        uint8_t fontChunkData[DP::JobPathWords*4];
-        ColourTrans::Block colourTrans;
-    } u;
-    uint8_t  m_spriteScale[4 * DP::JobSpriteScaleWords];
-    Draw::PathComponent* m_pathPtr;
+    ColourTrans::Block m_colourTrans;
 };
 
 } // namespace DP
@@ -363,7 +320,7 @@ struct JobWS : public CoreJobWS
 
     /* Font coordinate block used at paint time. */
     uint8_t            m_fontCoordBlock[DP::JobFontCoordBlockBytes];
-    DP::BigWorkspace  m_big;
+    DP::FontWorkspace  m_fontWS;
 
     /* Font handling workspace. */
     uint8_t          m_slavedFonts[DP::JobSlavedFontBytes];
@@ -377,9 +334,17 @@ struct JobWS : public CoreJobWS
     uint8_t          m_fontColourOffset;
     uint8_t          m_stashedPassthrough;
 
+    // FontWorkspace, PlotWorkspace and SpriteWorkspare were a union in the
+    // original module to save memory. Constructors make this unworkable, but
+    // we could remove our constructors, potentially - though memory's cheap
+    // (until AI came along).
+    DP::PlotWorkspace  m_plotWS;
+    DP::SpriteWorkspace  m_spriteWS;
+
     /* ColourTrans 32K table (4 words). */
     ColourTransBlock32K colourTrans32K; // ours are three... What's the extra for?
     StripType           colourTrans32K_4;
+
 
     DP::JobConfig& config() { return m_config; }
     const DP::JobConfig& config() const { return m_config; }
@@ -387,11 +352,14 @@ struct JobWS : public CoreJobWS
     DP::OutputState& output() { return m_output; }
     const DP::OutputState& output() const { return m_output; }
 
-//    DP::PlotWorkspace& plot() { return m_plot; }
-//    const DP::PlotWorkspace& plot() const { return m_plot; }
+    DP::FontWorkspace& fontWS() { return m_fontWS; }
+    const DP::FontWorkspace& fontWS() const { return m_fontWS; }
 
-    DP::BigWorkspace& plot() { return m_big; }
-    const DP::BigWorkspace& plot() const { return m_big; }
+    DP::PlotWorkspace& plotWS() { return m_plotWS; }
+    const DP::PlotWorkspace& plotWS() const { return m_plotWS; }
+
+    DP::SpriteWorkspace& spriteWS() { return m_spriteWS; }
+    const DP::SpriteWorkspace& spriteWS() const { return m_spriteWS; }
 
     int32_t* fontCoordBlockWords() { return (int32_t *)(void *)m_fontCoordBlock; }
     uint8_t* slavedFonts() { return m_slavedFonts; }

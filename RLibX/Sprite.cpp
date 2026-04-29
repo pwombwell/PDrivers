@@ -107,6 +107,20 @@ bool Selector::isSystemSprite() const
     return m_areaValue == AreaValue_System;
 }
 
+MyError Selector::resolve(uint32_t& reason)
+{
+    // Start of `sprite_put_altentry`
+
+    // Is this a system sprite operation? (system sprite + name)
+    if (reason >= 0x100)
+        return nullptr;
+
+    // Convert to an op with name.
+    reason |= 0x100;
+
+    return getSystemBase(m_area);
+}
+
 MyError Selector::resolve(ResolvedSelector& out) const
 {
     Area* area = m_area;
@@ -120,14 +134,10 @@ MyError Selector::resolve(ResolvedSelector& out) const
 
     // System sprite area? Get address of it.
     if (isSystemSprite()) {
-        void* sysArea;
-        int size;
-        int sizeLimit;
-        MyError err = OS::xreadDynamicArea(3, sysArea, size, sizeLimit);
+        MyError err = getSystemBase(area);
         if (err != nullptr)
             return err;
 
-        area = (Area*)sysArea;
         areaValue = AreaValue_UserName;
     }
 
@@ -175,6 +185,23 @@ MyError VDUContext::restore() const
         return nullptr;
 
     return _swix(OS_SpriteOp, _INR(0,3), u.v[0], u.v[1], u.v[2], u.v[3]);
+}
+
+// ----------------------------------------------------------------------------
+MyError getSystemInfo(Area*& base, size_t& size, size_t& sizeLimit)
+{
+      return _swix(OS_ReadDynamicArea, _IN(0) | _OUTR(0,2), 3,
+                   &base, &size, &sizeLimit);
+}
+
+MyError getSystemBase(Area*& base)
+{
+    return _swix(OS_ReadDynamicArea, _IN(0) | _OUT(0), 3, &base);
+}
+
+MyError getSystemSize(size_t& size)
+{
+    return _swix(OS_ReadDynamicArea, _IN(0) | _OUT(1), 3, &size);
 }
 
 // ----------------------------------------------------------------------------

@@ -195,6 +195,10 @@ public:
 
     bool isSystemSprite() const;
 
+    // Resolve this selector's area only (if system sprites), and update the
+    // supplied reason code to point to a user area.
+    MyError resolve(uint32_t& reason);
+
     // Create a new selector that points directly at a sprite in a sprite area.
     //
     // If given a system sprite area, it sets the area to the start of the
@@ -453,7 +457,8 @@ private:
     } u;
 };
 
-// Coords block for PlotTransformed.
+// Coords block for PlotTransformed. Entries are the screen coordinates of a
+// parallelogram to transform the sprite, in OS::Units [24:8].
 // Note that Fixed<8> is the same type as a Draw::Unit.
 // https://www.riscosopen.org/wiki/documentation/show/OS_SpriteOp%2056
 struct Coords {
@@ -463,7 +468,13 @@ struct Coords {
     const Geometry::Point<Base::Fixed<8> >& operator[](size_t i) const { return points[i]; }
 };
 
-// ----------------------------------------------------------------------------
+// OS calls related to Sprites -------------------------------------------------
+// Read System Sprite area information (OS_ReadDynamicArea 3)
+MyError getSystemInfo(Area*& base, size_t& size, size_t& sizeLimit);
+MyError getSystemBase(Area*& base);
+MyError getSystemSize(size_t& size);
+
+// OS_SpriteOp calls -----------------------------------------------------------
 // Initialises sprite area
 //
 // In:      r0 - areaValue

@@ -754,13 +754,9 @@ static bool tryExpandSystemSpriteArea(uint32_t minimumBytes,
 
     claimBytes -= ws.jpeg_maxmemory;
 
-    void* areaStart = nullptr;
-    int currentSize = 0;
-    int sizeLimit = 0;
-    if (OS::xreadDynamicArea(3, areaStart, currentSize, sizeLimit) != nullptr)
+    size_t currentSize;
+    if (Sprite::getSystemSize(currentSize) != nullptr)
         return false;
-    (void)areaStart;
-    (void)sizeLimit;
 
     if ((uint32_t)currentSize >= kMaxSystemSpriteAreaBytes)
         return false;
@@ -772,8 +768,8 @@ static bool tryExpandSystemSpriteArea(uint32_t minimumBytes,
     if (XOS_ChangeDynamicArea(3, (int32_t)claimBytes) != nullptr)
         return false;
 
-    int grownSize = 0;
-    if (OS::xreadDynamicArea(3, areaStart, grownSize, sizeLimit) != nullptr)
+    size_t grownSize;
+    if (Sprite::getSystemSize(grownSize) != nullptr)
         return false;
 
     uint32_t actualChange = grownSize > currentSize ? (uint32_t)(grownSize - currentSize) : 0u;
@@ -1548,7 +1544,6 @@ static void orderBox(Rect<OS::Unit>& box)
 
 MyError pagebox_setnewbox(const Rect<OS::Unit>& box, CoreJobWS& coreJobWS)
 {
-    CoreWS& ws = CoreWS::instance();
     JobWS& jobWS(toJobWS(coreJobWS));
 
     Rect<OS::Unit> scaledBox(scaleBox(box, jobWS));

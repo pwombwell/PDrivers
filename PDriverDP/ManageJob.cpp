@@ -189,7 +189,7 @@ MyError managejob_init(const char *title, CoreJobWS& coreJobWS)
     for (uint32_t i = 0; i < max_passes + 1; ++i)
         job.output().dumpPassImages()[i] = nullptr;
     job.output().setBufferMarked(false);
-    job.plot().clearDashStyle();
+    job.plotWS().clearDashStyle();
     job.output().sAreaChange() = 0;
     job.config().setPass(0);
 

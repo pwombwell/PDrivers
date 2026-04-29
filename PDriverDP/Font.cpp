@@ -221,13 +221,14 @@ MyError font_stringstart(uint32_t* maxCharsMinus1,
 {
     CoreWS& ws = CoreWS::instance();
     JobWS& jobWS = toJobWS(coreJob);
+
     Passthrough savedPassthrough = ws.m_interceptMgr.getPassthrough();
     jobWS.m_stashedPassthrough = (uint8_t)savedPassthrough;
     ws.m_interceptMgr.setPassthrough(Passthrough(savedPassthrough | Passthrough_Wrch | Passthrough_Draw));
 
     uint32_t widthFlags = ws.fontPaint().m_initialFlags &
                           (FontPaintFlag_16bit | FontPaintFlag_32bit);
-    uint32_t available = jobWS.plot().fontChunkBufferBytes();
+    uint32_t available = jobWS.fontWS().chunkBufferBytes();
     if (widthFlags == FontPaintFlag_16bit)
         available -= 8u;
     else if (widthFlags == FontPaintFlag_32bit)
@@ -278,7 +279,7 @@ MyError font_paintchunk(const uint8_t* chunk,
     uint32_t masterFont = fontPaint.m_font & 0xFFu;
     FontHandle slaveFont = slavedFonts[masterFont];
     if (slaveFont == 0u) {
-        uint8_t* buffer = job.plot().fontChunkBuffer();
+        uint8_t* buffer = job.fontWS().chunkBuffer();
         int32_t xSize = 0;
         int32_t ySize = 0;
         err = _swix(Font_ReadDefn,
@@ -315,7 +316,7 @@ MyError font_paintchunk(const uint8_t* chunk,
 
     uint32_t widthFlags = fontPaint.m_flags &
                           (FontPaintFlag_16bit | FontPaintFlag_32bit);
-    uint8_t* buffer = job.plot().fontChunkBuffer();
+    uint8_t* buffer = job.fontWS().chunkBuffer();
 
     copyWidthValue(buffer, widthFlags, 25, false);
     copyWidthValue(buffer, widthFlags, fontPaint.m_underlinePosition.raw(), true);
@@ -366,7 +367,7 @@ MyError font_paintchunk(const uint8_t* chunk,
     err = _swix(Font_Paint,
                 _INR(0,7),
                 slaveFont,
-                job.plot().fontChunkBuffer(),
+                job.fontWS().chunkBuffer(),
                 flags,
                 position.x - originMS.dx,
                 position.y - originMS.dy,

@@ -240,16 +240,6 @@ MyError redirect_output(JobWS *job_ws, CoreWS& ws)
     // need to get redirection params in sprite pointer form for recognition by main code
     DP::BufferSprite* spriteId = job_ws->output().currentBuffer();
 
-    if (spriteArea == nullptr) {
-        // Get info about the system sprite area
-        void* areaStart = nullptr;
-        int areaSize, areaLimit;
-        if ((err = OS::xreadDynamicArea(3, areaStart, areaSize, areaLimit)) != nullptr)
-            return err;
-
-        spriteArea = (Sprite::Area*)areaStart;
-    }
-
     Sprite::ResolvedSelector resolved;
     Sprite::Selector selector(spriteArea, spriteId->name());
 

@@ -238,8 +238,8 @@ MyError xword(uint32_t reason, void* block)
     return _swix(OS_Word, _INR(0,1), reason, block);
 }
 
-MyError xreadDynamicArea(DynamicAreaNo area, void*& areaStart,
-                            int& size, int& sizeLimit)
+MyError readDynamicArea(DynamicAreaNo area, void*& areaStart,
+                        int& size, int& sizeLimit)
 {
     return _swix(OS_ReadDynamicArea, _IN(0) | _OUTR(0,2),
                  area, &areaStart, &size, &sizeLimit);

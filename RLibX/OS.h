@@ -299,7 +299,7 @@ MyError xword(uint32_t reason, void* block);
 //
 // Calls SWI OS_ReadDynamicArea (0x5C)
 
-MyError xreadDynamicArea(DynamicAreaNo area, void*& areaStart, int& size, int& sizeLimit);
+MyError readDynamicArea(DynamicAreaNo area, void*& areaStart, int& size, int& sizeLimit);
 
 } } // namespace riscos::OS
 
