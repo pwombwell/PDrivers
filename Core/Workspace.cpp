@@ -38,8 +38,6 @@ CoreWS::~CoreWS()
     (void)_swix(XPDriver_RemoveDriver, _IN(0), PrinterNumber);
     configure_finalise(*this);
     messages.close();
-
-    fontlist.empty();
 }
 
 MyError

@@ -44,23 +44,22 @@ static MyError miscop_addfont(const OS::Regs& regs, CoreWS& ws)
 
 static MyError miscop_removefonts(CoreWS& ws)
 {
-    miscop_fontList(ws).empty();
+    miscop_fontList(ws).removeFonts();
     return nullptr;
 }
 
 static MyError miscop_enumfonts(OS::Regs regs, CoreWS& ws)
 {
     FontBlockEnumerationRecord* buffer = (FontBlockEnumerationRecord*)(uintptr_t)regs[1];
-    uint32_t size = regs[2];
-    uint32_t handle = regs[3]; // enumeration handle
+    uint32_t& size = regs[2];
+    uint32_t& handle = regs[3]; // enumeration handle (aliases into regs)
 
     miscop_fontList(ws).enumerate(buffer, size, handle);
 
+    // Update buffer (size and handle are updated, too).
     regs[1] = (uint32_t)(uintptr_t)buffer;
-    regs[2] = size;
-    regs[3] = handle;
 
-    debugLog("enumfonts - returning handle: %u", handle);
+    debugLog("enumfonts - returning handle: %u size:%u", handle, size);
     return nullptr;
 }
 
@@ -221,7 +220,7 @@ _kernel_oserror* PDriver_EndJob_Handler(int number,
                                         void* pw)
 {
     debugLog("endjob %u", regs->r[0]);
-    
+
     _kernel_oserror* e = PDriver::endJob(FileHandle(regs->r[0])).toKernelOSError();
 
     debugLog("    endjob returning %p", e);
@@ -417,24 +416,24 @@ _kernel_oserror* PDriver_SetDriver_Handler(int number,
 }
 
 // ----------------------------------------------------------------------------
-// 
+//
 //  SWI PDriver_MiscOp implementation
-// 
+//
 //    Entry: R0  = reason code
 //                        0 => add font
 //                        1 => remove fonts
 //                        2 => enumerate fonts
-// 
+//
 //    Exit:  V set, r0 -> error block.
 //           V clear, depends on reason code.
-// 
+//
 //  This code allows the handling of the MiscOp operations supported by the printer
 //  drivers.  All reason codes with bit 31 clear are processed by the printer independant
 //  code, others are passed to the printer dependant code to be processed.
-// 
+//
 //  When a job is selected then these functions take effect on that job, otherwise
 //  they effect the current global settings.
-// 
+//
 // ----------------------------------------------------------------------------
 _kernel_oserror* PDriver_MiscOp_Handler(int, _kernel_swi_regs* regs, void* pw)
 {

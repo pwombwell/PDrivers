@@ -4,6 +4,7 @@
 #include "MsgCode.h"
 #include "Workspace.h"
 
+#include <stdlib.h>
 #include <string.h>
 
 FontBlock::FontBlock(size_t size, FontBlockWord word)
@@ -13,6 +14,16 @@ FontBlock::FontBlock(size_t size, FontBlockWord word)
     , m_next(nullptr)
 { }
 
+void* FontBlock::operator new(size_t, size_t totalSize)
+{
+    return malloc(totalSize);
+}
+
+void FontBlock::operator delete(void* p)
+{
+    free(p);
+}
+
 FontBlock* FontBlock::create(const CtrlString& riscos,
                              const CtrlString& alien,
                              FontBlockWord word)
@@ -20,6 +31,7 @@ FontBlock* FontBlock::create(const CtrlString& riscos,
     size_t riscosLen = riscos.size();
     size_t alienLen = alien.size();
     size_t total = sizeof(FontBlock) + riscosLen + alienLen;
+    total = (total + 3) & ~size_t(3);
 
     FontBlock* block = new (total) FontBlock(total, word);
     if (!block)
@@ -66,6 +78,12 @@ bool FontBlock::matchesRiscosName(const CtrlString& riscosName) const
     return CtrlString(riscos()).equalsIgnoreCase(riscosName);
 }
 
+// FontBlockList ---------------------------------------------------------------
+FontBlockList::~FontBlockList()
+{
+    removeFonts();
+}
+
 FontBlock* FontBlockList::findByRiscosName(const CtrlString& riscosName) const
 {
     FontBlock* block = head();
@@ -90,7 +108,7 @@ MyError FontBlockList::addFont(const CtrlString& riscosName,
         if (!!(addFlags & FontBlockAddFlag_OverwriteExisting)) {
             // Remove existing entry from from list, and free it.
             remove(existing);
-            delete(existing);
+            delete existing;
 
             // Attempt to add again and hope that it.
             return addFont(riscosName, alienName, word, addFlags);
@@ -111,12 +129,21 @@ MyError FontBlockList::addFont(const CtrlString& riscosName,
 
 void FontBlockList::removeFonts()
 {
+    FontBlock* block;
+
+    while ((block = detachHead()) != nullptr) {
+        debugLog("remotefonts %p", block);
+        delete block;
+    }
 }
 
+// `miscop_enumfonts` (but caller is responsible for determining which list.
 void FontBlockList::enumerate(FontBlockEnumerationRecord*& buffer,
                               uint32_t& size, uint32_t& handle) const
 {
-    FontBlock* block = head();
+//    FontBlock* block = List::head(); <- Norcroft doesn't like the shorthand.
+
+    FontBlock* block = Utils::List<FontBlock>::head();
     uint32_t skip = handle;
 
     // `miscop_enumfontsskip`
@@ -133,15 +160,20 @@ void FontBlockList::enumerate(FontBlockEnumerationRecord*& buffer,
     if (buffer == nullptr) {
         while (block != nullptr) {
             size += sizeof(FontBlockEnumerationRecord);
+            handle++;
             block = block->next();
         }
 
-        handle = 0;
+        if (block == nullptr)
+            handle = 0;
 
         return;
     }
 
-    while (block != nullptr && size >= sizeof(FontBlockEnumerationRecord)) {
+    while (block != nullptr) {
+        if (size < sizeof(FontBlockEnumerationRecord))
+            return;
+
         buffer->riscosName = block->riscos();
         buffer->alienName = block->alien();
         buffer->word = block->word();
@@ -152,6 +184,33 @@ void FontBlockList::enumerate(FontBlockEnumerationRecord*& buffer,
         block = block->next();
     }
 
-    if (block == nullptr)
-        handle = 0;
+    handle = 0;
+}
+
+FontBlock*
+FontBlockList::head() const
+{
+    // Norcroft doesn't like the shorthand (see enumerate)
+    return Utils::List<FontBlock>::head();
+}
+
+// `selectjob_copyfontlist`
+// Copy the current global font list and allocate it to the current job,
+// this is required so that the global list can be removed and not disturb
+// the local one to this job.  Copying the blocks results in them being linked
+// in the wrong order.
+MyError FontBlockList::duplicate(FontBlockList& other)
+{
+    for (const FontBlock* block = other.head();
+         block != nullptr;
+         block = block->next())
+    {
+        FontBlock* clone = block->clone();
+        if (clone == nullptr)
+            return MyError::OOM();
+
+        addTail(clone);
+    }
+
+    return nullptr;
 }

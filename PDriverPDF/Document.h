@@ -12,8 +12,9 @@ namespace PDF {
 class ImageRegistry
 {
 public:
-    void init();
-    void freeDynamicStorage();
+    ImageRegistry() : m_head(nullptr) {}
+    ~ImageRegistry();
+
     void addHead(ImageRecord* image);
 
     ImageRecord* head() const { return m_head; }
@@ -25,8 +26,9 @@ private:
 class FontRegistry
 {
 public:
-    void init();
-    void freeDynamicStorage();
+    FontRegistry();
+    ~FontRegistry();
+
     void addHead(FontRecord* font);
     FontRecord* find(const char* fontName, FontEncoding encoding) const;
     uint32_t newResourceId();
@@ -41,8 +43,9 @@ private:
 class ObjectTable
 {
 public:
-    void init();
-    void freeDynamicStorage();
+    ObjectTable();
+    ~ObjectTable();
+
     ObjectId newObject();
 
     MyError ensureOffsetCapacity(ObjectId objectId);
@@ -61,7 +64,8 @@ private:
 class Page
 {
 public:
-    void init();
+    Page();
+
     void beginNewPage(ObjectTable& objectTable);
 
     PageObjectId pageObject() const { return m_pageObject; }
@@ -87,8 +91,7 @@ private:
 class Resources
 {
 public:
-    void init(ObjectTable& objectTable);
-    void freeDynamicStorage();
+    Resources(ObjectTable& objectTable);
 
     ResourcesObjectId resourcesObject() const { return m_resourcesObject; }
 
@@ -112,9 +115,9 @@ private:
 class Document
 {
 public:
-    void init();
-    void freeDynamicStorage();
-    void freeResourceStorage();
+    Document();
+    ~Document();
+
     MyError createNewPage();
 
     ObjectTable& objectTable() { return m_objectTable; }
@@ -123,8 +126,8 @@ public:
     PagesRootObjectId pagesRootObject() const { return m_pagesRootObject; }
     CatalogObjectId catalogObject() const { return m_catalogObject; }
 
-    Page& currentPage() { return m_page; }
-    const Page& currentPage() const { return m_page; }
+    Page& currentPage() { return m_currentPage; }
+    const Page& currentPage() const { return m_currentPage; }
 
     uint32_t pageCount() const { return m_pageRefsCount; }
     const PageRef& pageAt(uint32_t index) const { return m_pageRefs[index]; }
@@ -137,9 +140,9 @@ public:
     ImageRecord* registerImage(const uint8_t* jpeg, uint32_t length,
                                const JPEG::Info& info);
     MyError registerFont(const char* fontName,
-                                  FontEncoding encoding,
-                                  PDriverWS& pdfWS,
-                                  FontRecord*& fontRecord);
+                         FontEncoding encoding,
+                         PDriverWS& pdfWS,
+                         FontRecord*& fontRecord);
 
 private:
     MyError ensurePageRefCapacity();
@@ -151,7 +154,7 @@ private:
     uint32_t          m_pageRefsCap;
     uint32_t          m_pageRefsCount;
     PageRef*          m_pageRefs;
-    Page              m_page;
+    Page              m_currentPage;
     Resources         m_resources;
 };
 

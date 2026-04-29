@@ -25,6 +25,7 @@ public:
         : CoreJobWS(file, illustration, ws)
         , m_output(file)
     { }
+    virtual ~JobWS(); // Norcroft warns if not explicitly virtual.
 
     FontColourContext& fontColours() { return m_fontColours; }
     const FontColourContext& fontColours() const { return m_fontColours; }
@@ -63,15 +64,13 @@ public:
 #endif
 
     /* Declared fonts list head. */
-    DeclaredFontList declaredfonts;
+    Utils::List<DeclaredFont> declaredfonts;
 
     /* Job flags. */
-    uint8_t jobusectrld;
-    uint8_t jobverbose;
-    uint8_t jobaccents;
+    bool jobverbose;
+    bool jobaccents;
     bool    jobclipped;
     uint8_t jobbaseclip;
-    uint8_t joblevel2;
     uint8_t sendprologue;
 
     /* Source clipping offsets. */

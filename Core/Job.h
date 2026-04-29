@@ -21,7 +21,7 @@ class CoreWS;
 class CoreJobWS {
 public:
     CoreJobWS(FileHandle file, bool illustration, CoreWS& ws);
-    virtual ~CoreJobWS() {}
+    virtual ~CoreJobWS();
 
     JobWS& jobWS(); // Cast to subclass.
 
@@ -66,7 +66,7 @@ public:
     // The number of copies of the current page that remain to be done. When this
     // location is zero, it indicates that there is no current page.
     uint32_t copiestodo;
-    UserRectangleList rectlist;
+    Utils::List<UserRectangle> rectlist;
 
     // The background colour for the current rectangle.
     uint32_t usersbg;

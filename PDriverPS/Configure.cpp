@@ -51,7 +51,7 @@ MyError configure_init(CoreWS& ws)
     MyError err;
     PDriverWS* psWS = (PDriverWS *)&ws;
 
-    /* Initialise data for PDriver_Info and PDriver_PageSize calls. */
+    // Set initial data for PDriver_Info and PDriver_PageSize calls.
     const uint32_t pixelResX = 300;
     const uint32_t pixelResY = 300;
     const PDriverInfo::Features features = PDriverInfo::Colour_Greys |
@@ -69,6 +69,7 @@ MyError configure_init(CoreWS& ws)
     ws.globalInfo = SetPDriverInfo(pixelResX, pixelResY, features, printerName,
                                    htoneResX, htoneResY, printer);
 
+    // Set up page size info.
     ws.pageSize.size.width = 594960;
     ws.pageSize.size.height = 841920;
     ws.pageSize.rect.x0 = 17280;

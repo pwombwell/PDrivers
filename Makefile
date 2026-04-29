@@ -103,6 +103,7 @@ REPLAY_COMMON_SRCS ?= \
  Core/Colour.cpp \
  Core/ColourUtils.cpp \
  Core/ErrorBlocks.cpp \
+ Core/FontBlock.cpp \
  Core/Job.cpp \
  Core/Module.cpp \
  Core/Workspace.cpp \
@@ -117,10 +118,29 @@ REPLAY_CXXFLAGS ?= -std=c++17 -Wall -Wextra -Wpedantic -fdiagnostics-color=alway
 REPLAY_LDFLAGS ?=
 REPLAY_LDLIBS ?=
 
-capture_REPLAY_SRCS := $(REPLAY_COMMON_SRCS) PDriverCapture/Capture.cpp Common/OutputBuffer.cpp
-pdf_REPLAY_SRCS := $(REPLAY_COMMON_SRCS) $(filter-out PDriverPDF/PDriverPDF.cpp,$(sort $(wildcard PDriverPDF/*.cpp))) Common/Ascii85.cpp Common/ColTrans.cpp Common/OutputBuffer.cpp Common/PrinterFontName.cpp Common/Font.cpp
-ps_REPLAY_SRCS := $(REPLAY_COMMON_SRCS) $(filter-out PDriverPS/PDriverPS.cpp,$(sort $(wildcard PDriverPS/*.cpp))) Common/Ascii85.cpp Common/ColTrans.cpp Common/OutputBuffer.cpp Common/PrinterFontName.cpp Common/Font.cpp
-dp_REPLAY_SRCS := $(REPLAY_COMMON_SRCS) $(filter-out PDriverDP/PDriverDP.cpp,$(sort $(wildcard PDriverDP/*.cpp))) Common/ColTrans.cpp Common/OutputBuffer.cpp Common/PrinterFontName.cpp Common/Font.cpp
+capture_REPLAY_SRCS := $(REPLAY_COMMON_SRCS) \
+ PDriverCapture/Capture.cpp \
+ Common/OutputBuffer.cpp
+
+pdf_REPLAY_SRCS := $(REPLAY_COMMON_SRCS) $(filter-out PDriverPDF/PDriverPDF.cpp,$(sort $(wildcard PDriverPDF/*.cpp))) \
+ Common/Ascii85.cpp \
+ Common/ColTrans.cpp \
+ Common/OutputBuffer.cpp \
+ Common/PrinterFontName.cpp \
+ Common/Font.cpp
+
+ps_REPLAY_SRCS := $(REPLAY_COMMON_SRCS) $(filter-out PDriverPS/PDriverPS.cpp,$(sort $(wildcard PDriverPS/*.cpp))) \
+ Common/Ascii85.cpp \
+ Common/ColTrans.cpp \
+ Common/OutputBuffer.cpp \
+ Common/PrinterFontName.cpp \
+ Common/Font.cpp
+
+dp_REPLAY_SRCS := $(REPLAY_COMMON_SRCS) $(filter-out PDriverDP/PDriverDP.cpp,$(sort $(wildcard PDriverDP/*.cpp))) \
+ Common/ColTrans.cpp \
+ Common/OutputBuffer.cpp \
+ Common/PrinterFontName.cpp \
+ Common/Font.cpp
 
 capture_REPLAY_CPPFLAGS_EXTRA := -DREPLAY_BACKEND_CAPTURE=1
 

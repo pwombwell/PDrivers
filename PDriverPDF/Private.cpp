@@ -388,11 +388,7 @@ static MyError pdf_output_offset10(uint32_t value, Output& output)
 
 MyError pdf_begin_document(JobWS& job, const char *title)
 {
-    PDF::Document& pdf(job.m_pdfDocument);
     Output& output(job.output());
-
-    (void)title;
-    pdf.init();
 
     return output.write("%PDF-1.4\n");
 }
@@ -641,8 +637,6 @@ MyError pdf_end_document(JobWS& job)
         return err;
     if ((err = pdf_output_resources(job)) != nullptr)
         return err;
-
-    pdf.freeResourceStorage();
 
     if ((err = pdf_begin_obj(job, pdf.pagesRootObject().objectId())) != nullptr)
         return err;

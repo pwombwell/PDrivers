@@ -15,27 +15,6 @@
 
 #include <string.h>
 
-// `selectjob_copyfontlist`
-// Copy the current global font list and allocate it to the current job,
-// this is required so that the global list can be removed and not disturb
-// the local one to this job.  Copying the blocks results in them being linked
-// in the wrong order.
-static MyError copyFontList(CoreWS& ws, CoreJobWS& job)
-{
-    for (const FontBlock* block = ws.fontlist.head();
-         block != nullptr;
-         block = block->next())
-    {
-        FontBlock* clone = block->clone();
-        if (clone == nullptr)
-            return MyError::OOM();
-
-        job.jobfontlist.addTail(clone);
-    }
-
-    return nullptr;
-}
-
 JobManager::JobManager(CoreWS& ws)
     : m_ws(ws)
     , m_current(nullptr)
@@ -70,7 +49,7 @@ MyError JobManager::deleteJob(CoreJobWS* job)
     job->clearRectangles();
 
     // And, finally, remove the fonts attached to the job
-    job->jobfontlist.empty();
+    job->jobfontlist.removeFonts();
 
     if (m_current == job) {
         debugLog("m_current was job. filehandle:%u", job->jobhandle);
@@ -165,7 +144,7 @@ MyError JobManager::selectJob(FileHandle newHandle,
     if (err == nullptr)
         err = managejob_init(title, *newJob);
     if (err == nullptr)
-        err = copyFontList(m_ws, *newJob);
+        err = newJob->jobfontlist.duplicate(m_ws.fontlist);
     if (err == nullptr)
         err = m_ws.m_escapeState.disableAndCheck();
 
@@ -289,7 +268,7 @@ MyError JobManager::reset()
         err = adjustErr;
 
     if (!err)
-        m_ws.fontlist.empty();
+        m_ws.fontlist.removeFonts();
 
     return err;
 }

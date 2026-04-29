@@ -16,7 +16,8 @@
 class PDriverWS : public CoreWS
 {
 public:
-    PDriverWS(void* pw) : CoreWS(pw) {}
+    PDriverWS(void* pw);
+    ~PDriverWS();
 
 private:
     PDriverWS(const PDriverWS&);
@@ -62,7 +63,7 @@ public:
 
     uint8_t pending_info_data[256]; // FIXME: Similarly, this is set by configure_setdriver().
 
-    PDumperList pdumper_list;
+    Utils::List<PDumper> pdumper_list;
 };
 
 #endif

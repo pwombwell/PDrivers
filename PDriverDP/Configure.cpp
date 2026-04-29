@@ -33,7 +33,6 @@ MyError configure_init(CoreWS& ws)
 
     dp_ws->printer_pdumper_pointer = nullptr;
     dp_ws->printer_stringblocksize = 0;
-    dp_ws->pdumper_list.empty();
     dp_ws->pending_info_flag = 0;
     dp_ws->pending_pdumper_command[0] = 0;
     dp_ws->printer_pdumper_number = -1;
@@ -71,18 +70,7 @@ MyError configure_init(CoreWS& ws)
 
 void configure_finalise(CoreWS& ws)
 {
-    PDriverWS *dp_ws = (PDriverWS *)&ws;
-
     XOS_ServiceCall(Service_PDumperDying);
-
-    if (dp_ws->printer_stringblocksize != 0) {
-        void *block = dp_ws->printer_stringblockptr;
-        (void)rma_free(block);
-        dp_ws->printer_stringblocksize = 0;
-        dp_ws->printer_stringblockptr = nullptr;
-    }
-
-    (void)dp_ws->pdumper_list.empty();
 }
 
 MyError configure_vetinfo(SetPDriverInfo& info)

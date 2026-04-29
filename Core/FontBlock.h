@@ -1,6 +1,8 @@
 #ifndef CORE_FONTBLOCK_H
 #define CORE_FONTBLOCK_H
 
+#include <stddef.h>
+
 #include "CtrlString.h"
 
 #include "RLibX/Utils/List.h"
@@ -39,6 +41,7 @@ public:
                              FontBlockWord word);
 
     FontBlock* clone() const;
+    static void operator delete(void* p);
 
     const char* riscos() const { return (const char *)this + sizeof(*this); }
     const char* alien() const { return m_alienName; }
@@ -61,15 +64,20 @@ private:
     char*           m_alienName;
 };
 
+// Memory layout used by PDriver_MiscOp (2).
 struct FontBlockEnumerationRecord {
     const char*     riscosName;
     const char*     alienName;
     FontBlockWord   word;
 };
 
-class FontBlockList : public Utils::List<FontBlock>
+class FontBlockList : private Utils::List<FontBlock>
 {
 public:
+    ~FontBlockList();
+
+    FontBlock* head() const;
+
     FontBlock* findByRiscosName(const CtrlString& riscosName) const;
 
     MyError addFont(const CtrlString& riscosName,
@@ -81,6 +89,8 @@ public:
 
     void enumerate(FontBlockEnumerationRecord*& buffer,
                    uint32_t& size, uint32_t& handle) const;
+
+    MyError duplicate(FontBlockList& globalList);
 };
 
 #endif

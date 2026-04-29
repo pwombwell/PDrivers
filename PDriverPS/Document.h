@@ -18,8 +18,8 @@ namespace PS {
 class FontCatalogue
 {
 public:
-    FontCatalogue();
-    MyError freeDynamicStorage();
+    FontCatalogue() : m_hasDeclaredFonts(false) {}
+    ~FontCatalogue();
 
     DeclaredFontList& declaredFonts() { return m_declaredFonts; }
     const DeclaredFontList& declaredFonts() const { return m_declaredFonts; }
@@ -27,11 +27,15 @@ public:
     DeclaredFont* firstDeclaredFont() const { return m_declaredFonts.head(); }
     bool hasDeclaredFonts() const { return m_hasDeclaredFonts; }
     bool hasDeclaredFontEntries() const { return m_declaredFonts.head() != nullptr; }
+
     void resetDeclaredFonts()
     {
         m_hasDeclaredFonts = true;
-        m_declaredFonts.empty();
+        DeclaredFont* font;
+        while ((font = m_declaredFonts.detachHead()) != nullptr)
+            delete font;
     }
+
     void addDeclaredFont(DeclaredFont* node)
     {
         m_hasDeclaredFonts = true;
@@ -44,7 +48,6 @@ public:
     const char* mappedFont(FontHandle handle) const { return m_fontMapping.lookup(handle); }
     void setMappedFont(FontHandle handle, const char* psFontName) { m_fontMapping.remember(handle, psFontName); }
     void clearMappedFont(FontHandle handle) { m_fontMapping.forget(handle); }
-    void clearMappings();
 
 private:
     DeclaredFontList m_declaredFonts;

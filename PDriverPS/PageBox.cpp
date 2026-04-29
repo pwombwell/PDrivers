@@ -2,7 +2,6 @@
 #include "PageBox.h"
 
 #include "Colour.h"
-#include "Font.h"
 #include "GlobalWS.h"
 #include "JobWS.h"
 #include "Output.h"
@@ -567,9 +566,8 @@ MyError pagebox_generateprologue(JobWS& job)
 
                 const char* listfont = buffer;
                 const char* namePtr = Font::Identifier(listfont).locateName();
-                if (namePtr == nullptr) {
+                if (namePtr == nullptr)
                     continue;
-                }
 
                 const FontBlock* block = job.jobfontlist.head();
                 while (block != nullptr) {
@@ -591,6 +589,7 @@ MyError pagebox_generateprologue(JobWS& job)
                     block = block->next();
                 }
             }
+
             if ((err = pagebox_generateprologue_newstyle(job)) != nullptr)
                 return err;
         }

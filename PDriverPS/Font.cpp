@@ -1,5 +1,4 @@
 #include "Core/PDriver.h"
-#include "Font.h"
 
 #include "Colour.h"
 #include "JobWS.h"
@@ -225,8 +224,8 @@ void font_fontslost(CoreJobWS& coreJob)
     PDriverWS& psWS = (PDriverWS&)CoreWS::instance();
     for (int32_t idx = 255; idx >= 0; --idx) {
         invalidate_fontstack((uint32_t)idx, jobWS, psWS);
+        jobWS.document().fonts().clearMappedFont(idx);
     }
-    jobWS.document().fonts().clearMappings();
 }
 
 /* The string initialisation routine. */

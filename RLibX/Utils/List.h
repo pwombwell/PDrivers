@@ -22,7 +22,6 @@ namespace Utils {
  * Notes:
  * - T must contain an `m_next` pointer.
  * - `copy()` uses `T::copy()` to duplicate nodes.
- * - The list is intrusive and does not own nodes.
  */
 template <typename T>
 class List {
@@ -76,33 +75,13 @@ public:
         return false;
     }
 
-    void empty() {
+    T* detachHead() {
         T* node = m_head;
-        m_head = nullptr;
-
-        while (node != nullptr) {
-            T* next = node->m_next;
+        if (node != nullptr) {
+            m_head = node->m_next;
             node->m_next = nullptr;
-            node = next;
         }
-    }
-
-    bool copy(List<T>& newList) const {
-        newList.empty();
-
-        const T* node = m_head;
-        while (node != nullptr) {
-            T* newNode = node->copy();
-            if (!newNode) {
-                newList.empty();
-                return false;
-            }
-
-            newList.addTail(newNode);
-            node = node->m_next;
-        }
-
-        return true;
+        return node;
     }
 
 private:

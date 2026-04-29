@@ -25,7 +25,7 @@ inline bool varExists(const char* name) {
 enum FontSupplied { FontSupplied_yes, FontSupplied_no };
 static MyError managejob_outputfontcomment(FontSupplied supplied,
                                            Output& output,
-                                           PDriverWS& psWS)
+                                           JobWS& job)
 {
     MyError err;
 
@@ -38,49 +38,33 @@ static MyError managejob_outputfontcomment(FontSupplied supplied,
     if ((err = output.write("Fonts: ")) != nullptr)
         return err;
 
-    FontBlockEnumerationRecord* enumRecord =
-        (FontBlockEnumerationRecord*)psWS.globaltempws.fontPlotting.enumeration_buf;
-    uint32_t handle_state = 0;
-    uint32_t flags_state = 0;
-    uint32_t line = 0;
+    bool firstLine = true;
+    // Original asm called PDriver_MiscOp. I have no idea why since that goes
+    // straight to the given Job's font list.
+    for (FontBlock* font = job.jobfontlist.head(); font != nullptr; font = font->next())
+    {
+        FontBlockWord word = font->word();
 
-    for (;;) {
-        uint32_t size = 12;
-        err = XPDriver_MiscOp(2, enumRecord, &size, &handle_state, &flags_state);
-        if (err) {
-            break;
-        }
-        if (size != 0) {
-            break;
-        }
+        bool wanted;
+        if (supplied == FontSupplied_no)
+            wanted = word == PDriverMiscOp_PS_DF;
+        else
+            wanted = word == PDriverMiscOp_PS_DSF;
 
-        uint32_t entry_flags = enumRecord->word;
-        const char* name = enumRecord->riscosName;
 
-        if (supplied == 0) {
-            if (entry_flags != PDriverMiscOp_PS_DF) {
-                continue;
+        if (wanted) {
+            if (!firstLine) {
+                if ((err = output.write("%%+ ")) != nullptr)
+                    return err;
             }
-        } else {
-            if (entry_flags != PDriverMiscOp_PS_DSF) {
-                continue;
-            }
+
+            firstLine = false;
+
+            if ((err = output_string(font->riscos(), 32, 126, output)) != nullptr)
+                return err;
+            if ((err = output.write('\n')) != nullptr)
+                return err;
         }
-
-        if (line != 0) {
-            if ((err = output.write("%%+ ")) != nullptr)
-                break;
-        }
-        line++;
-
-        if ((err = output_string(name, 32, 126, output)) != nullptr)
-            break;
-        if ((err = output.write('\n')) != nullptr)
-            break;
-    }
-
-    if (err) {
-        return err;
     }
 
     return output.write('\n');
@@ -245,9 +229,9 @@ MyError managejob_finalise(CoreJobWS& coreJob)
 
     /* Output the DocumentFonts stuff (if not verbose). */
     if (document.fonts().hasDeclaredFontEntries()) {
-        if ((err = managejob_outputfontcomment(FontSupplied_no, output, psWS)) != nullptr)
+        if ((err = managejob_outputfontcomment(FontSupplied_no, output, job)) != nullptr)
             return err;
-        if ((err = managejob_outputfontcomment(FontSupplied_yes, output, psWS)) != nullptr)
+        if ((err = managejob_outputfontcomment(FontSupplied_yes, output, job)) != nullptr)
             return err;
     }
 
@@ -261,11 +245,6 @@ MyError managejob_finalise(CoreJobWS& coreJob)
         if ((err = output.write(4)) != nullptr)
             return err;
     }
-
-    /* Now free the list of declared fonts. */
-    err = document.fonts().freeDynamicStorage();
-    if (err)
-        return err;
 
     /* Make sure output is flushed. */
     return output.flush();

@@ -9,24 +9,9 @@
 
 #include <string.h>
 
-static inline CoreWS& wsFromPdf(PDriverWS& pdfWS)
-{
-    return (CoreWS&)pdfWS;
-}
-
-static MyError pdfHeapFail(PDriverWS& pdfWS)
-{
-    return pdfWS.messages.lookupError(ErrorBlock_HeapFail_Alloc);
-}
-
 namespace PDF {
 
-void ImageRegistry::init()
-{
-    m_head = nullptr;
-}
-
-void ImageRegistry::freeDynamicStorage()
+ImageRegistry::~ImageRegistry()
 {
     ImageRecord* image = m_head;
     m_head = nullptr;
@@ -44,13 +29,13 @@ void ImageRegistry::addHead(ImageRecord* image)
     m_head = image;
 }
 
-void FontRegistry::init()
+FontRegistry::FontRegistry()
 {
     m_head = nullptr;
     m_nextResourceId = 1;
 }
 
-void FontRegistry::freeDynamicStorage()
+FontRegistry::~FontRegistry()
 {
     FontRecord* font = m_head;
     m_head = nullptr;
@@ -88,15 +73,14 @@ uint32_t FontRegistry::newResourceId()
     return resourceId;
 }
 
-void ObjectTable::init()
-{
-    m_nextObject = 1;
-    m_offsetsCap = 0;
-    m_offsetsCount = 0;
-    m_offsets = nullptr;
-}
+ObjectTable::ObjectTable()
+    : m_nextObject(1)
+    , m_offsetsCap(0)
+    , m_offsetsCount(0)
+    , m_offsets(nullptr)
+{}
 
-void ObjectTable::freeDynamicStorage()
+ObjectTable::~ObjectTable()
 {
     if (m_offsets != nullptr) {
         (void)rma_free(m_offsets);
@@ -124,13 +108,13 @@ MyError ObjectTable::ensureOffsetCapacity(ObjectId objectId)
         newCap *= 2;
 
     void* newBlock = nullptr;
-    MyError err = rma_claim(newCap * sizeof(uint32_t), newBlock);
+    MyError err = rma_claim(newCap * sizeof(size_t), newBlock);
     if (err != nullptr)
         return err;
 
-    memset(newBlock, 0, newCap * sizeof(uint32_t));
+    memset(newBlock, 0, newCap * sizeof(size_t));
     if (m_offsets != nullptr) {
-        memcpy(newBlock, m_offsets, m_offsetsCap * sizeof(uint32_t));
+        memcpy(newBlock, m_offsets, m_offsetsCap * sizeof(size_t));
         (void)rma_free(m_offsets);
     }
 
@@ -145,22 +129,20 @@ void ObjectTable::setObjectOffset(ObjectId objectId, size_t offset)
     m_offsets[objectId.value()] = offset;
 }
 
-void Page::init()
-{
-    m_pageObject = PageObjectId();
-    m_contentsObject = ContentsObjectId();
-    m_lengthObject = LengthObjectId();
-    m_streamStartOffset = 0;
-    m_streamLength = 0;
-    m_inPage = false;
-}
+Page::Page()
+    : m_streamStartOffset(0)
+    , m_streamLength(0)
+    , m_inPage(false)
+{}
 
 void Page::beginNewPage(ObjectTable& objectTable)
 {
-    init();
     m_pageObject = PageObjectId(objectTable.newObject());
     m_contentsObject = ContentsObjectId(objectTable.newObject());
     m_lengthObject = LengthObjectId(objectTable.newObject());
+    m_streamStartOffset = 0;
+    m_streamLength = 0;
+    m_inPage = false;
 }
 
 void Page::beginStream(size_t fileOffset)
@@ -180,46 +162,28 @@ void Page::endStream()
     m_inPage = false;
 }
 
-void Resources::init(ObjectTable& objectTable)
-{
-    m_resourcesObject = ResourcesObjectId(objectTable.newObject());
-    m_fonts.init();
-    m_images.init();
-}
+Resources::Resources(ObjectTable& objectTable)
+    : m_resourcesObject(ResourcesObjectId(objectTable.newObject()))
+{}
 
-void Resources::freeDynamicStorage()
-{
-    m_fonts.freeDynamicStorage();
-    m_images.freeDynamicStorage();
-}
+// Document --------------------------------------------------------------------
+Document::Document()
+    : m_pagesRootObject(PagesRootObjectId(m_objectTable.newObject()))
+    , m_catalogObject(CatalogObjectId(m_objectTable.newObject()))
+    , m_pageRefsCap(0)
+    , m_pageRefsCount(0)
+    , m_pageRefs(nullptr)
+    , m_resources(m_objectTable)
+{}
 
-void Document::init()
+Document::~Document()
 {
-    m_objectTable.init();
-    m_pagesRootObject = PagesRootObjectId(m_objectTable.newObject());
-    m_catalogObject = CatalogObjectId(m_objectTable.newObject());
-    m_pageRefsCap = 0;
-    m_pageRefsCount = 0;
-    m_pageRefs = nullptr;
-    m_page.init();
-    m_resources.init(m_objectTable);
-}
-
-void Document::freeDynamicStorage()
-{
-    m_objectTable.freeDynamicStorage();
     if (m_pageRefs != nullptr) {
         (void)rma_free(m_pageRefs);
         m_pageRefs = nullptr;
         m_pageRefsCap = 0;
         m_pageRefsCount = 0;
     }
-    m_resources.freeDynamicStorage();
-}
-
-void Document::freeResourceStorage()
-{
-    m_resources.freeDynamicStorage();
 }
 
 MyError Document::ensurePageRefCapacity()
@@ -250,8 +214,8 @@ MyError Document::createNewPage()
     if (err != nullptr)
         return err;
 
-    m_page.beginNewPage(m_objectTable);
-    m_pageRefs[m_pageRefsCount] = PageRef(m_page.pageObject());
+    m_currentPage.beginNewPage(m_objectTable);
+    m_pageRefs[m_pageRefsCount] = PageRef(m_currentPage.pageObject());
     m_pageRefsCount += 1;
     return nullptr;
 }
@@ -287,7 +251,7 @@ MyError Document::registerFont(const char* fontName,
     if (fontRecord == nullptr || !fontRecord->init()) {
         delete fontRecord;
         fontRecord = nullptr;
-        return pdfHeapFail(pdfWS);
+        return MyError::OOM();
     }
 
     m_resources.addFont(fontRecord);

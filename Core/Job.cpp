@@ -31,9 +31,17 @@ CoreJobWS::CoreJobWS(FileHandle file, bool illustration, CoreWS& ws)
     memset(fontpalette, 0xff, sizeof(fontpalette));
 }
 
+CoreJobWS::~CoreJobWS()
+{
+    clearRectangles();
+}
+
 void CoreJobWS::clearRectangles()
 {
-    rectlist.empty();
+    UserRectangle* rect;
+
+    while ((rect = rectlist.detachHead()) != nullptr)
+        delete rect;
 }
 
 bool CoreJobWS::addNewUserRect(uint32_t id,

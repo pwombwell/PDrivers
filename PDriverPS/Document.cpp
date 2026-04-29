@@ -5,22 +5,12 @@
 
 namespace PS {
 
-FontCatalogue::FontCatalogue()
+FontCatalogue::~FontCatalogue()
 {
-    m_hasDeclaredFonts = false;
-    m_declaredFonts.empty();
-    clearMappings();
-}
+    DeclaredFont* font;
 
-MyError FontCatalogue::freeDynamicStorage()
-{
-    m_declaredFonts.empty();
-    return nullptr;
-}
-
-void FontCatalogue::clearMappings()
-{
-    m_fontMapping.clear();
+    while ((font = m_declaredFonts.detachHead()) != nullptr)
+        delete font;
 }
 
 Document::Document(bool useCtrlD,

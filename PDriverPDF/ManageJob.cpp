@@ -50,17 +50,12 @@ MyError managejob_init(const char* title, CoreJobWS& coreJob)
 #endif
 
     /* PDF output never uses CTRL-D/prologues. */
-    job.jobusectrld = 0;
-    job.jobverbose = 0;
-    job.jobaccents = 0;
-    job.joblevel2 = 0;
+    job.jobverbose = false;
+    job.jobaccents = false;
 
     job.m_context.reset();
     job.jobclipped = false;
     job.jobbaseclip = 0;
-
-    /* Initialise the list of declared fonts to "no list". */
-    job.declaredfonts.empty();
 
     /* No PostScript prologue in PDF output. */
     job.sendprologue = 0;
@@ -89,13 +84,7 @@ MyError managejob_finalise(CoreJobWS& coreJob)
         return err;
 #endif
 
-    err = pdf_end_document(job);
-
-    /* Now free the list of declared fonts. */
-    job.declaredfonts.empty();
-    job.m_pdfDocument.freeDynamicStorage();
-
-    return err;
+    return pdf_end_document(job);
 }
 
 MyError managejob_suspend(CoreJobWS& job)
