@@ -19,6 +19,7 @@ public:
 
     // Accept the buffer may be modified by caller (to terminate).
     char* locateName();
+    const char* locateAndTerminateName();
 
     bool fieldEqualsAscii(char letter, const char* text) const;
 

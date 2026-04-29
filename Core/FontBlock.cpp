@@ -97,6 +97,23 @@ FontBlock* FontBlockList::findByRiscosName(const CtrlString& riscosName) const
     return nullptr;
 }
 
+const char* FontBlockList::findAlienNameForIdentifier(Font::Identifier identifier,
+                                                      FontBlockWord resourceWord) const
+{
+    for (const FontBlock* block = head(); block != nullptr; block = block->next()) {
+        if (block->word() != resourceWord)
+            continue;
+
+        const char* local = block->riscos();
+        if (Font::Identifier(local).compareByNameEncodingMatrix(identifier) != 0)
+            continue;
+
+        return block->alien();
+    }
+
+    return nullptr;
+}
+
 MyError FontBlockList::addFont(const CtrlString& riscosName,
                                const CtrlString& alienName,
                                FontBlockWord word,

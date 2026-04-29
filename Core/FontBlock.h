@@ -5,6 +5,7 @@
 
 #include "CtrlString.h"
 
+#include "RLibX/Font/Identifier.h"
 #include "RLibX/Utils/List.h"
 
 class CoreWS;
@@ -79,6 +80,8 @@ public:
     FontBlock* head() const;
 
     FontBlock* findByRiscosName(const CtrlString& riscosName) const;
+    const char* findAlienNameForIdentifier(Font::Identifier identifier,
+                                           FontBlockWord resourceWord) const;
 
     MyError addFont(const CtrlString& riscosName,
                     const CtrlString& alienName,

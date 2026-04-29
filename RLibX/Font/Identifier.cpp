@@ -55,6 +55,21 @@ char* Identifier::locateName()
     return (char*)(self)->locateName();
 }
 
+const char* Identifier::locateAndTerminateName()
+{
+    char* name = locateName();
+    if (!name)
+        return nullptr;
+
+    char* c = name;
+    while (*c != '\0' && *c != '\\')
+        ++c;
+
+    *c = '\0';
+
+    return name;
+}
+
 bool Identifier::fieldEqualsAscii(char letter, const char* text) const
 {
     return compareSegmentCaseless(findField(letter), text) == 0;

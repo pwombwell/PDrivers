@@ -21,6 +21,41 @@ void PrinterFontMapping::clear()
     memset(m_names, 0, sizeof(m_names));
 }
 
+// `font_paintchunk_scanlist`
+PrinterFontResolution PrinterFontMapping::resolveForHandle(FontHandle handle,
+                                                           Font::Identifier identifier,
+                                                           bool verbose,
+                                                           FontBlockList& fontList,
+                                                           FontBlockWord resourceWord,
+                                                           FontBlockWord declaredWord)
+{
+    PrinterFontResolution resolution;
+
+    const char* name = lookup(handle);
+    if (name)
+        return PrinterFontResolution(name, PrinterFontResolution::Source_Cache);
+
+    if (verbose) {
+        name = identifier.locateAndTerminateName();
+        if (name == nullptr)
+            name = PrinterFontName::defaultName();
+        return PrinterFontResolution(name, PrinterFontResolution::Source_Verbose);
+    }
+
+    name = fontList.findAlienNameForIdentifier(identifier, resourceWord);
+    if (name == nullptr)
+        name = PrinterFontName::defaultName();
+
+    remember(handle, name);
+
+    (void)fontList.addFont(PrinterFontName::nullName(),
+                           name,
+                           declaredWord,
+                           FontBlockAddFlag_None);
+
+    return PrinterFontResolution(name, PrinterFontResolution::Source_Declared);
+}
+
 uint8_t PrinterFontName::lowercaseAscii(char c)
 {
     if (c >= 'A' && c <= 'Z')
@@ -37,99 +72,6 @@ const char* PrinterFontName::defaultName()
 const char* PrinterFontName::nullName()
 {
     return nullString;
-}
-
-const char* PrinterFontName::locateVerboseOrDefault(Font::Identifier identifier)
-{
-    char* located = identifier.locateName();
-    if (located == nullptr)
-        return defaultName();
-
-    char* name = located;
-    while (*name != '\0' && *name != '\\')
-        ++name;
-
-    *name = '\0';
-    return located;
-}
-
-const char* PrinterFontName::resolveScanlistOrDefault(Font::Identifier identifier,
-                                                      FontBlockWord resourceWord,
-                                                      FontBlockEnumerationRecord& enumRecord)
-{
-    uint32_t handleState = 0;
-    uint32_t flagsState = 0;
-    bool first = true;
-
-    for (;;) {
-        if (!first && handleState == 0)
-            break;
-
-        first = false;
-
-        uint32_t size = sizeof(FontBlockEnumerationRecord);
-        MyError err = XPDriver_MiscOp(2, &enumRecord,
-                                      &size,
-                                      &handleState,
-                                      &flagsState);
-        if (err != nullptr || size != 0)
-            break;
-
-        if (enumRecord.word != resourceWord)
-            continue;
-
-        const char* local = enumRecord.riscosName;
-        if (Font::Identifier(local).compareByNameEncodingMatrix(identifier) != 0)
-            continue;
-
-        return enumRecord.alienName;
-    }
-
-    return defaultName();
-}
-
-// `font_paintchunk_scanlist`
-PrinterFontResolution PrinterFontName::resolveForHandle(FontHandle handle,
-                                                        Font::Identifier identifier,
-                                                        bool verbose,
-                                                        PrinterFontMapping& mapping,
-                                                        FontBlockEnumerationRecord& enumRecord,
-                                                        FontBlockWord resourceWord,
-                                                        FontBlockWord declaredWord)
-{
-    PrinterFontResolution resolution;
-
-    resolution.m_name = mapping.lookup(handle);
-    if (resolution.m_name != nullptr) {
-        resolution.m_source = PrinterFontResolution::Source_Cache;
-        return resolution;
-    }
-
-    if (verbose) {
-        resolution.m_name = locateVerboseOrDefault(identifier);
-        resolution.m_source = PrinterFontResolution::Source_Verbose;
-        return resolution;
-    }
-
-    resolution.m_name = resolveScanlistOrDefault(identifier,
-                                                 resourceWord,
-                                                 enumRecord);
-    resolution.m_source = PrinterFontResolution::Source_Declared;
-
-    mapping.remember(handle, resolution.m_name);
-    (void)noteDeclared(resolution.m_name, declaredWord);
-    return resolution;
-}
-
-MyError PrinterFontName::noteDeclared(const char* alienName, FontBlockWord word)
-{
-    uint32_t riscosName = (uint32_t)(uintptr_t)nullName();
-    uint32_t miscWord = word;
-    uint32_t reserved = 0;
-    return XPDriver_MiscOp(0, (void*)alienName,
-                           &riscosName,
-                           &miscWord,
-                           &reserved);
 }
 
 bool PrinterFontName::equalsIgnoreCase(const char* lhs, const char* rhs)

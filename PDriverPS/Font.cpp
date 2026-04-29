@@ -108,30 +108,11 @@ static void invalidate_fontstack(FontHandle font,
 #endif
 }
 
-static PrinterFontResolution font_resolve_printer_name(FontHandle fontHandle,
-                                                       Font::Identifier identifier,
-                                                       JobWS& jobWS,
-                                                       PDriverWS& psWS)
-{
-    FontBlockEnumerationRecord* enumRecord =
-        (FontBlockEnumerationRecord*)psWS.globaltempws.fontPlotting.enumeration_buf;
-
-    return PrinterFontName::resolveForHandle(fontHandle,
-                                             psWS.expansionbuffer,
-                                             jobWS.document().verbose(),
-                                             jobWS.document().fonts().fontMapping(),
-                                             *enumRecord,
-                                             FontBlockWord(PDriverMiscOp_PS_Font),
-                                             FontBlockWord(PDriverMiscOp_PS_DF));
-}
-
 /* Printer specific code for SWI PDriver_DeclareFont. */
 MyError font_declare(const char *name, uint32_t flags, CoreJobWS& coreJob)
 {
     CoreWS& ws = CoreWS::instance();
     JobWS& jobWS = (JobWS&)coreJob;
-    PDriverWS& psWS = (PDriverWS&)ws;
-    Output& output(jobWS.output());
     PS::FontCatalogue& fonts(jobWS.document().fonts());
 
 #if BeingDeveloped
@@ -402,13 +383,13 @@ MyError font_paintchunk(const uint8_t *chunk,
         return nullptr;
     }
 
-    FontHandle font_handle = fontPaint.m_font;
+    FontHandle fontHandle = fontPaint.m_font;
     bool font_changed = false;
 
 #if PSTextSpeedUps
     GraphicsContext& ctx(job.m_context.current());
-    if (ctx.m_font != font_handle) {
-        ctx.m_font = font_handle;
+    if (ctx.m_font != fontHandle) {
+        ctx.m_font = fontHandle;
         font_changed = true;
     }
 #else
@@ -422,10 +403,19 @@ MyError font_paintchunk(const uint8_t *chunk,
     if (font_changed) {
         Font::ReadDefn defn;
 
-        if ((err = defn.init(font_handle)) != nullptr)
+        if ((err = defn.init(fontHandle)) != nullptr)
             return err;
 
-        PrinterFontResolution resolution = font_resolve_printer_name(font_handle, defn.getIdentifier(), job, psWS);
+        // See if we know about this font handle already
+        PS::Document& doc(job.document());
+        PrinterFontMapping& mapping(doc.fonts().fontMapping());
+        PrinterFontResolution resolution = mapping.resolveForHandle(fontHandle,
+                                                                    defn.getIdentifier(),
+                                                                    doc.verbose(),
+                                                                    job.jobfontlist,
+                                                                    FontBlockWord(PDriverMiscOp_PS_Font),
+                                                                    FontBlockWord(PDriverMiscOp_PS_DF));
+
         const char *ps_font_name = resolution.name();
 #if PSDebugFont
         if (resolution.fromCache()) {
@@ -550,7 +540,7 @@ MyError font_paintchunk(const uint8_t *chunk,
 
         int32_t scan_x = BigNum;
         int32_t scan_y = BigNum;
-        err = XFont_ScanString(font_handle, chunk, 0x180u,
+        err = XFont_ScanString(fontHandle, chunk, 0x180u,
                                &scan_x, &scan_y, nullptr, length, nullptr);
         if (err)
             return err;
@@ -611,7 +601,7 @@ MyError font_paintchunk(const uint8_t *chunk,
     } else {
         int32_t scan_x = BigNum;
         int32_t scan_y = BigNum;
-        err = XFont_ScanString(font_handle, chunk, 0x180u,
+        err = XFont_ScanString(fontHandle, chunk, 0x180u,
                                &scan_x, &scan_y, nullptr, length, nullptr);
         if (err)
             return err;
@@ -642,7 +632,7 @@ MyError font_paintchunk(const uint8_t *chunk,
             if ((flags & FontPaintFlag_Kern) != 0) {
                 int32_t kern_x = BigNum;
                 int32_t kern_y = BigNum;
-                err = XFont_ScanString(font_handle, chunk, 0x380u,
+                err = XFont_ScanString(fontHandle, chunk, 0x380u,
                                        &kern_x, &kern_y, nullptr, length, nullptr);
                 if (err)
                     return err;
