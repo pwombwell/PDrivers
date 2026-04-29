@@ -734,9 +734,9 @@ static bool dispatch(const std::vector<std::string>& tokens,
     } else if (op == "colour_rgbtopixvalwide") {
         err = ensureJob(replay);
         if (err == nullptr) {
-            uint32_t value = 0;
-            uint32_t bytes = 0;
-            colour_rgbtopixvalwide(argUnsigned(tokens, 1, 0), &value, &bytes, currentJob(replay));
+            uint32_t value;
+            uint8_t bytes;
+            colour_rgbtopixvalwide(argUnsigned(tokens, 1, 0), value, bytes, currentJob(replay));
         }
     } else if (op == "plot_linebothends" || op == "plot_linestartonly" ||
                op == "plot_lineendonly" || op == "plot_linenoends" ||
@@ -1056,7 +1056,7 @@ static bool dispatch(const std::vector<std::string>& tokens,
         err = ensureConfigured(replay);
         if (err == nullptr) {
             ColourTrans::Block table;
-            err = jpeg_ctrans_handle(table, replay.m_ws);
+            err = jpeg_ctrans_handle(table, currentJob(replay));
         }
     } else if (op == "jpeg_plotscaled") {
         err = ensureJob(replay);
@@ -1074,7 +1074,7 @@ static bool dispatch(const std::vector<std::string>& tokens,
                                   OS::Unit(argSigned(tokens, 1, 0)),
                                   OS::Unit(argSigned(tokens, 2, 0)),
                                   &scale,
-                                  replay.m_ws);
+                                  currentJob(replay));
         }
     } else if (op == "jpeg_plottransformed_matrix") {
         err = ensureJob(replay);
@@ -1088,7 +1088,7 @@ static bool dispatch(const std::vector<std::string>& tokens,
             err = jpeg_plottransformed(jpeg.empty() ? nullptr : &jpeg[0],
                                        (uint32_t)jpeg.size(),
                                        matrix,
-                                       replay.m_ws);
+                                       currentJob(replay));
         }
     } else if (op == "jpeg_plottransformed_coords") {
         err = ensureJob(replay);
@@ -1103,7 +1103,7 @@ static bool dispatch(const std::vector<std::string>& tokens,
             err = jpeg_plottransformed(jpeg.empty() ? nullptr : &jpeg[0],
                                        (uint32_t)jpeg.size(),
                                        coords,
-                                       replay.m_ws);
+                                       currentJob(replay));
         }
     } else if (op == "screendump_dump") {
         err = ensureConfigured(replay);

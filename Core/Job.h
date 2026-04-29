@@ -12,6 +12,8 @@
 #include "RLib/Geometry.h"
 #include "RLib/OS/Sprite.h"
 
+#include "RLibX/Utils/DList.h"
+
 class JobWS;
 class CoreWS;
 
@@ -19,6 +21,7 @@ class CoreWS;
 class CoreJobWS {
 public:
     CoreJobWS(FileHandle file, bool illustration, CoreWS& ws);
+    virtual ~CoreJobWS() {}
 
     JobWS& jobWS(); // Cast to subclass.
 
@@ -58,7 +61,7 @@ public:
     // 'errorbuffer' is a -ve offset. Increases reach, I suppose.
 
     FileHandle jobhandle;
-    CoreJobWS* joblink;
+    Utils::DListHook<CoreJobWS> m_listHook; // `joblink`
 
     // The number of copies of the current page that remain to be done. When this
     // location is zero, it indicates that there is no current page.

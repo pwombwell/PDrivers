@@ -36,12 +36,12 @@ void broadcast_vdu5_changed(CoreWS& ws, uint32_t code)
 {
     JobManager& jobMgr(ws.jobMgr());
 
-    CoreJobWS* job = jobMgr.list();
+    CoreJobWS* job = jobMgr.firstJob();
 
     while (job) {
         vdu5_changed(*job, code);
 
-        job = job->joblink;
+        job = jobMgr.nextJob(job);
     }
 }
 

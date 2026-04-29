@@ -1,3 +1,5 @@
+#ifndef COMMON_COLTRANS_H
+#define COMMON_COLTRANS_H
 #pragma once
 
 #include "RLib/ColourTrans.h"
@@ -57,4 +59,6 @@ MyError sprite_checkR5bit4(const Sprite::Selector& sprite,
 uint32_t sprite_map565(uint32_t value, int rgb);
 uint32_t sprite_map444(uint32_t value, int rgb);
 uint32_t sprite_map555(uint32_t value, int rgb);
+#endif
+
 #endif

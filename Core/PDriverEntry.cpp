@@ -371,17 +371,15 @@ _kernel_oserror* PDriver_SetPrinter_Handler(int number,
 }
 
 _kernel_oserror* PDriver_CancelJobWithError_Handler(int number,
-                                                    _kernel_swi_regs *regs,
+                                                    _kernel_swi_regs* regs,
                                                     void *pw)
 {
     debugLog("canceljobwitherror file:%u err:%p",
              regs->r[0],
              (void*)(uintptr_t)regs->r[1]);
-CoreWS& ws = CoreWS::instance();
-return ws.messages.lookupError(ErrorBlock_PDumperInUse).toKernelOSError();
 
     FileHandle toCancel = regs->r[0];
-    MyError withError = (_kernel_oserror*)regs->r[1];
+    MyError withError((_kernel_oserror*)(uintptr_t)regs->r[1]);
     return PDriver::cancelJobWithError(toCancel, withError).toKernelOSError();
 }
 

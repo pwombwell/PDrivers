@@ -9,15 +9,14 @@
 
 #include "Common/Ascii85.h"
 #include "Common/ColTrans.h"
+#include "Common/ColourPixelValues.h"
 #include "Common/GraphicsContext.h"
 #include "Common/Font.h"
 #include "Common/FontColours.h"
 #include "Common/PrinterFontName.h"
 #include "Core/Job.h"
 
-/* PDriverPDF.JobWS -> C */
-
-struct ColourJobWS;
+class ColourJob;
 
 struct JobWS : public CoreJobWS
 {
@@ -26,10 +25,6 @@ public:
         : CoreJobWS(file, illustration, ws)
         , m_output(file)
     { }
-
-    bool hasPixelValuesTable() const { return info.isColour(); }
-
-    uint32_t* getPixelValuesTable() const;
 
     FontColourContext& fontColours() { return m_fontColours; }
     const FontColourContext& fontColours() const { return m_fontColours; }
@@ -74,7 +69,7 @@ public:
     uint8_t jobusectrld;
     uint8_t jobverbose;
     uint8_t jobaccents;
-    bool jobclipped;
+    bool    jobclipped;
     uint8_t jobbaseclip;
     uint8_t joblevel2;
     uint8_t sendprologue;
@@ -100,6 +95,23 @@ private:
     FontColourContext   m_fontColours;
 };
 
+class ColourJob : public JobWS
+{
+public:
+    ColourJob(FileHandle file, bool illustration, CoreWS& ws)
+        : JobWS(file, illustration, ws)
+    { }
+
+    uint32_t lookupPixelValue(uint8_t value) const { return m_pixelValues.get(value); }
+    uint8_t  rgbToPixelValue(uint32_t rgb) { return m_pixelValues.rgbToPixelValue(rgb); }
+
+private:
+    ColourPixelValues m_pixelValues;
+
+private:
+    ColourJob(const ColourJob&);
+    ColourJob& operator=(const ColourJob&);
+};
 
 
 
@@ -113,33 +125,15 @@ inline const JobWS& toJobWS(const CoreJobWS& coreJobWS)
     return (const JobWS&)coreJobWS;
 }
 
-struct ColourJobWS : public JobWS
+// Norcroft says it's ambiguous if these take CoreJobWS...
+inline ColourJob& toColourJob(JobWS& jobWS)
 {
-    ColourJobWS(FileHandle file, bool illustration, CoreWS& ws)
-        : JobWS(file, illustration, ws)
-    {
-    }
-
-    uint32_t m_pixelValues[256];
-
-private:
-    ColourJobWS(const ColourJobWS&);
-    ColourJobWS& operator=(const ColourJobWS&);
-};
-
-inline ColourJobWS& toColourJobWS(JobWS& jobWS)
-{
-    return (ColourJobWS&)jobWS;
+    return (ColourJob&)jobWS;
 }
 
-inline const ColourJobWS& toColourJobWS(const JobWS& jobWS)
+inline const ColourJob& toColourJob(const JobWS& jobWS)
 {
-    return (const ColourJobWS&)jobWS;
-}
-
-inline uint32_t* JobWS::getPixelValuesTable() const
-{
-    return (uint32_t*)toColourJobWS(*this).m_pixelValues;
+    return (const ColourJob&)jobWS;
 }
 
 #endif

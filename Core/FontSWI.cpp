@@ -374,13 +374,13 @@ MyError InterceptFont::loseFont(FontHandle font, CoreWS& ws)
     MyError err = nullptr;
     JobManager& jobMgr(ws.jobMgr());
 
-    CoreJobWS* job = jobMgr.list();
+    CoreJobWS* job = jobMgr.firstJob();
 
     while (job) {
         if ((err = font_losefont(font, *job)) != nullptr)
             break;
 
-        job = job->joblink;
+        job = jobMgr.nextJob(job);
     }
 
     return err;

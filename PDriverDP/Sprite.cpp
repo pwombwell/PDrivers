@@ -63,7 +63,7 @@ static int32_t spriteDivideOrIdentity(int32_t dividend,
     return Divide(dividend, divisor);
 }
 
-static void spriteBuildScaledDestination(JobWS& jobWS,
+static void spriteBuildScaledDestination(JobWS& job,
                                          uint32_t widthPixels,
                                          uint32_t heightPixels,
                                          int32_t x,
@@ -71,27 +71,27 @@ static void spriteBuildScaledDestination(JobWS& jobWS,
                                          const Sprite::ScaleFactor& scale,
                                          int32_t* destCoordsOut)
 {
-    uint32_t eigMask = (1u << jobWS.screenVars.currxeig) - 1u;
+    uint32_t eigMask = (1u << job.screenVars.currxeig) - 1u;
     int32_t right = x + spriteDivideOrIdentity((int32_t)widthPixels *
                                                (int32_t)scale.multiplierX *
                                                (((int32_t)scale.divisorX & (int32_t)eigMask) == 0 ?
                                                    1 :
-                                                   (1 << jobWS.screenVars.currxeig)),
+                                                   (1 << job.screenVars.currxeig)),
                                                (((int32_t)scale.divisorX & (int32_t)eigMask) == 0) ?
-                                                   ((int32_t)scale.divisorX >> jobWS.screenVars.currxeig) :
+                                                   ((int32_t)scale.divisorX >> job.screenVars.currxeig) :
                                                    (int32_t)scale.divisorX);
 
-    eigMask = (1u << jobWS.screenVars.curryeig) - 1u;
+    eigMask = (1u << job.screenVars.curryeig) - 1u;
     int32_t top = y + spriteDivideOrIdentity((int32_t)heightPixels *
                                              (int32_t)scale.multiplierY *
                                              (((int32_t)scale.divisorY & (int32_t)eigMask) == 0 ?
                                                  1 :
-                                                 (1 << jobWS.screenVars.curryeig)),
+                                                 (1 << job.screenVars.curryeig)),
                                              (((int32_t)scale.divisorY & (int32_t)eigMask) == 0) ?
-                                                 ((int32_t)scale.divisorY >> jobWS.screenVars.curryeig) :
+                                                 ((int32_t)scale.divisorY >> job.screenVars.curryeig) :
                                                  (int32_t)scale.divisorY);
 
-    spriteScaleCoords(jobWS, right, top);
+    spriteScaleCoords(job, right, top);
     right >>= bufferpix_l2size;
     right <<= (8 + bufferpix_l2size);
     top >>= bufferpix_l2size;
@@ -102,7 +102,7 @@ static void spriteBuildScaledDestination(JobWS& jobWS,
     destCoordsOut[1] = top;
     destCoordsOut[3] = top;
 
-    spriteScaleCoords(jobWS, x, y);
+    spriteScaleCoords(job, x, y);
     x >>= bufferpix_l2size;
     x <<= (8 + bufferpix_l2size);
     y >>= bufferpix_l2size;
@@ -142,12 +142,11 @@ static MyError spriteNormaliseSelector(const Sprite::Selector& sprite,
 }
 
 static MyError spritePrepareTranslationTable(const Sprite::Info& spriteInfo,
-                                                      uint32_t gcolAction,
-                                                      const ColourTrans::Block* requestedTable,
-                                                      const ColourTrans::Block*& tableOut,
-                                                      ColourTrans::Block& temporaryDescriptor,
-                                                      JobWS& jobWS,
-                                                      CoreWS& ws)
+                                             uint32_t gcolAction,
+                                             const ColourTrans::Block* requestedTable,
+                                             const ColourTrans::Block*& tableOut,
+                                             ColourTrans::Block& temporaryDescriptor,
+                                             JobWS& job)
 {
     tableOut = requestedTable;
     MyError err = nullptr;
@@ -160,9 +159,8 @@ static MyError spritePrepareTranslationTable(const Sprite::Info& spriteInfo,
     if (err != nullptr)
         return err;
 
-    if ((log2bpp == 4u || log2bpp == 5u) && jobWS.config().stripType() <= 2u) {
-        err = jpeg_ctrans_handle(temporaryDescriptor, ws);
-        if (err != nullptr)
+    if ((log2bpp == 4u || log2bpp == 5u) && job.config().stripType() <= 2u) {
+        if ((err = jpeg_ctrans_handle(temporaryDescriptor, job)) != nullptr)
             return err;
         tableOut = &temporaryDescriptor;
     }
@@ -171,7 +169,7 @@ static MyError spritePrepareTranslationTable(const Sprite::Info& spriteInfo,
     if (spriteHasTranslationTable(tableOut))
         return nullptr;
 
-    ColourTrans::Block* temporaryTable = &jobWS.plot().colourTransBlock();
+    ColourTrans::Block* temporaryTable = &job.plot().colourTransBlock();
     err = _swix(ColourTrans_SelectTable,
                 _INR(0, 5),
                 -1,
@@ -188,13 +186,13 @@ static MyError spritePrepareTranslationTable(const Sprite::Info& spriteInfo,
 }
 
 static MyError spritePassTransformed(uint32_t reason,
-                                              const Sprite::Selector& sprite,
-                                              uint32_t flags,
-                                              const int32_t* sourceRect,
-                                              uint32_t gcolAction,
-                                              const int32_t* transform,
-                                              const ColourTrans::Block* table,
-                                              CoreWS& ws)
+                                     const Sprite::Selector& sprite,
+                                     uint32_t flags,
+                                     const int32_t* sourceRect,
+                                     uint32_t gcolAction,
+                                     const int32_t* transform,
+                                     const ColourTrans::Block* table,
+                                     JobWS& job)
 {
     uint32_t normalisedReason = 0;
     Sprite::Area* area = nullptr;
@@ -207,18 +205,14 @@ static MyError spritePassTransformed(uint32_t reason,
     if (err != nullptr)
         return err;
 
-    AutoPassthrough autoPT(ws.m_interceptMgr, Passthrough_Sprite);
+    InterceptManager& interceptMgr(CoreWS::instance().interceptMgr());
+
+    AutoPassthrough autoPT(interceptMgr, Passthrough_Sprite);
     (void)autoPT;
-    return _swix(OS_SpriteOp,
-                 _INR(0, 7),
-                 normalisedReason,
-                 area,
-                 nameOrPtr,
-                 flags,
-                 sourceRect,
-                 gcolAction,
-                 transform,
-                 table);
+
+    return _swix(OS_SpriteOp, _INR(0, 7),
+                 normalisedReason, area, nameOrPtr, flags,
+                 sourceRect, gcolAction, transform, table);
 }
 
 static const int32_t* spriteRawSourceRect(const Rect<OS::Unit>* sourceRect,
@@ -247,31 +241,30 @@ static void spriteBuildAdjustedMatrix(JobWS& job,
     spriteOffsetCoords(job, adjustedMatrix[4], adjustedMatrix[5]);
 }
 
-static void spriteBuildAdjustedCoords(JobWS& jobWS,
+static void spriteBuildAdjustedCoords(JobWS& job,
                                       const Sprite::Coords& coords,
                                       int32_t* adjustedCoords)
 {
     for (int i = 0; i < 4; ++i) {
         adjustedCoords[i * 2] = coords[i].x.raw();
         adjustedCoords[i * 2 + 1] = coords[i].y.raw();
-        spriteOffsetCoords(jobWS,
+        spriteOffsetCoords(job,
                            adjustedCoords[i * 2],
                            adjustedCoords[i * 2 + 1]);
     }
 }
 
 static MyError spritePutCommon(uint32_t reason,
-                                        const Sprite::Selector& sprite,
-                                        const Point<OS::Unit>& point,
-                                        uint32_t gcolAction,
-                                        const Sprite::ScaleFactor* scale,
-                                        const ColourTrans::Block* table,
-                                        CoreWS& ws)
+                               const Sprite::Selector& sprite,
+                               const Point<OS::Unit>& point,
+                               uint32_t gcolAction,
+                               const Sprite::ScaleFactor* scale,
+                               const ColourTrans::Block* table,
+                               JobWS& job)
 {
-    if ((ws.currentJob()->disabled & Disabled_NullClip) != 0u)
+    if ((job.disabled & Disabled_NullClip) != 0)
         return nullptr;
 
-    JobWS& jobWS(toJobWS(*ws.currentJob()));
     Sprite::Info spriteInfo;
     MyError err = spriteInfo.get(sprite);
     if (err != nullptr)
@@ -284,13 +277,12 @@ static MyError spritePutCommon(uint32_t reason,
                                         table,
                                         effectiveTable,
                                         temporaryDescriptor,
-                                        jobWS,
-                                        ws);
+                                        job);
     if (err != nullptr)
         return err;
 
-    int32_t* destCoords = (int32_t*)jobWS.plot().spriteScaleWords();
-    spriteBuildScaledDestination(jobWS,
+    int32_t* destCoords = (int32_t*)job.plot().spriteScaleWords();
+    spriteBuildScaledDestination(job,
                                  spriteInfo.width(),
                                  spriteInfo.height(),
                                  point.x.raw(),
@@ -305,24 +297,23 @@ static MyError spritePutCommon(uint32_t reason,
                                  gcolAction,
                                  destCoords,
                                  effectiveTable,
-                                 ws);
+                                 job);
 }
 
 static MyError spriteTransformCommon(uint32_t reason,
-                                              const Sprite::Selector& sprite,
-                                              uint32_t flags,
-                                              const Rect<OS::Unit>* sourceRect,
-                                              uint32_t gcolAction,
-                                              SpriteTransformType transformType,
-                                              const Draw::Matrix* matrix,
-                                              const Sprite::Coords* coords,
-                                              const ColourTrans::Block* table,
-                                              CoreWS& ws)
+                                     const Sprite::Selector& sprite,
+                                     uint32_t flags,
+                                     const Rect<OS::Unit>* sourceRect,
+                                     uint32_t gcolAction,
+                                     SpriteTransformType transformType,
+                                     const Draw::Matrix* matrix,
+                                     const Sprite::Coords* coords,
+                                     const ColourTrans::Block* table,
+                                     JobWS& job)
 {
-    if ((ws.currentJob()->disabled & Disabled_NullClip) != 0u)
+    if ((job.disabled & Disabled_NullClip) != 0u)
         return nullptr;
 
-    JobWS& jobWS(toJobWS(*ws.currentJob()));
     Sprite::Info spriteInfo;
     MyError err = spriteInfo.get(sprite);
     if (err != nullptr)
@@ -335,8 +326,7 @@ static MyError spriteTransformCommon(uint32_t reason,
                                         table,
                                         effectiveTable,
                                         temporaryDescriptor,
-                                        jobWS,
-                                        ws);
+                                        job);
     if (err != nullptr)
         return err;
 
@@ -345,7 +335,7 @@ static MyError spriteTransformCommon(uint32_t reason,
 
     if (transformType == SpriteTransform_Coords) {
         int32_t adjustedCoords[8];
-        spriteBuildAdjustedCoords(jobWS, *coords, adjustedCoords);
+        spriteBuildAdjustedCoords(job, *coords, adjustedCoords);
 
         return spritePassTransformed(reason,
                                      sprite,
@@ -354,11 +344,11 @@ static MyError spriteTransformCommon(uint32_t reason,
                                      gcolAction,
                                      adjustedCoords,
                                      effectiveTable,
-                                     ws);
+                                     job);
     }
 
     int32_t adjustedMatrix[6];
-    spriteBuildAdjustedMatrix(jobWS, *matrix, adjustedMatrix);
+    spriteBuildAdjustedMatrix(job, *matrix, adjustedMatrix);
 
     return spritePassTransformed(reason,
                                  sprite,
@@ -367,19 +357,19 @@ static MyError spriteTransformCommon(uint32_t reason,
                                  gcolAction,
                                  adjustedMatrix,
                                  effectiveTable,
-                                 ws);
+                                 job);
 }
 
-void sprite_clear32Ktable(JobWS& jobWS)
+void sprite_clear32Ktable(JobWS& job)
 {
-    jobWS.colourTrans32K.init();
-    jobWS.colourTrans32K_4 = StripType_Monochrome;
+    job.colourTrans32K.init();
+    job.colourTrans32K_4 = StripType_Monochrome;
 }
 
-void sprite_free32Ktable(JobWS& jobWS)
+void sprite_free32Ktable(JobWS& job)
 {
-    (void)jobWS.colourTrans32K.free();
-    jobWS.colourTrans32K_4 = StripType_Monochrome;
+    (void)job.colourTrans32K.free();
+    job.colourTrans32K_4 = StripType_Monochrome;
 }
 
 MyError sprite_put(uint32_t reason,
@@ -391,14 +381,14 @@ MyError sprite_put(uint32_t reason,
                    CoreJobWS& coreJob)
 {
     CoreWS& ws = CoreWS::instance();
-    (void)coreJob;
+
     return spritePutCommon((reason & ~0xffu) | SpriteReason_PutSpriteTransformed,
                            sprite,
                            point,
                            gcolAction,
                            scale,
                            table,
-                           ws);
+                           toJobWS(coreJob));
 }
 
 MyError sprite_mask(uint32_t reason,
@@ -423,7 +413,7 @@ MyError sprite_mask(uint32_t reason,
                            OS::GCOLAction_Src,
                            scale,
                            (const ColourTrans::Block*)(intptr_t)1,
-                           CoreWS::instance());
+                           toJobWS(coreJob));
 }
 
 MyError sprite_plotmasktransformed(uint32_t reason,
@@ -437,13 +427,12 @@ MyError sprite_plotmasktransformed(uint32_t reason,
     if (sourceRect == nullptr)
         flags &= ~(1u << 1);
 
-    CoreWS& ws = CoreWS::instance();
-    (void)coreJob;
     return spriteTransformCommon(reason, sprite, flags & ~1u,
                                  sourceRect,
                                  gcolAction, SpriteTransform_Matrix,
                                  &matrix, nullptr,
-                                 (const ColourTrans::Block*)(intptr_t)1, ws);
+                                 (const ColourTrans::Block*)(intptr_t)1,
+                                 toJobWS(coreJob));
 }
 
 MyError sprite_plotmasktransformed(uint32_t reason,
@@ -457,13 +446,12 @@ MyError sprite_plotmasktransformed(uint32_t reason,
     if (sourceRect == nullptr)
         flags &= ~(1u << 1);
 
-    CoreWS& ws = CoreWS::instance();
-    (void)coreJob;
     return spriteTransformCommon(reason, sprite, flags | 1u,
                                  sourceRect,
                                  gcolAction, SpriteTransform_Coords,
                                  nullptr, &coords,
-                                 (const ColourTrans::Block*)(intptr_t)1, ws);
+                                 (const ColourTrans::Block*)(intptr_t)1,
+                                 toJobWS(coreJob));
 }
 
 MyError sprite_plotspritetransformed(uint32_t reason,
@@ -478,12 +466,10 @@ MyError sprite_plotspritetransformed(uint32_t reason,
     if (sourceRect == nullptr)
         flags &= ~(1u << 1);
 
-    CoreWS& ws = CoreWS::instance();
-    (void)coreJob;
     return spriteTransformCommon(reason, sprite, flags & ~1u,
                                  sourceRect,
                                  gcolAction, SpriteTransform_Matrix,
-                                 &matrix, nullptr, table, ws);
+                                 &matrix, nullptr, table, toJobWS(coreJob));
 }
 
 MyError sprite_plotspritetransformed(uint32_t reason,
@@ -498,10 +484,8 @@ MyError sprite_plotspritetransformed(uint32_t reason,
     if (sourceRect == nullptr)
         flags &= ~(1u << 1);
 
-    CoreWS& ws = CoreWS::instance();
-    (void)coreJob;
     return spriteTransformCommon(reason, sprite, flags | 1u,
                                  sourceRect,
                                  gcolAction, SpriteTransform_Coords,
-                                 nullptr, &coords, table, ws);
+                                 nullptr, &coords, table, toJobWS(coreJob));
 }

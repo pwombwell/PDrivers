@@ -17,62 +17,24 @@
 static const char for_name[] = "PDriver$For";
 static const char address_name[] = "PDriver$Address";
 
-/* Subroutine to initialise the 'pixelvalues' table if necessary.
- * V will be clear on entry to this routine - guaranteed by managejob_allocate.
- */
-static void managejob_allocate_inittable(uint32_t* pixelvalues) {
-    uint32_t r4 = 3;
-    for (int32_t r1 = 255; r1 >= 0; --r1) {
-        uint32_t r2 = r4 & (uint32_t)r1;
-        r2 = r2 + (r2 << 2);
-        r2 = r2 + (r2 << 4);
-        uint32_t r3 = r2 << 8;
-
-        r2 = r4 & ((uint32_t)r1 >> 2);
-        r2 = r2 + (r2 << 2);
-        r2 = r2 + (r2 << 4);
-        r3 |= (r2 << 16);
-
-        r2 = r4 & ((uint32_t)r1 >> 4);
-        r2 = r2 + (r2 << 2);
-        r2 = r2 + (r2 << 4);
-        r3 |= (r2 << 24);
-
-        r2 = r4 & ((uint32_t)r1 >> 6);
-        if (r2 != 3) {
-            r3 |= 0xFFu;
-        }
-        pixelvalues[r1] = r3;
-    }
-}
-
 CoreJobWS* managejob_allocate(FileHandle file, bool illustration, CoreWS& ws)
 {
-    bool colour = ws.globalInfo.isColour();
+    JobWS* job;
 
-    JobWS* job = colour ? (JobWS*)new ColourJobWS(file, illustration, ws)
-                        : new JobWS(file, illustration, ws);
-    if (job == nullptr)
+    if (ws.globalInfo.isColour())
+        job = new ColourJob(file, illustration, ws);
+    else
+        job = new JobWS(file, illustration, ws);
+
+    if (!job)
         return nullptr;
-
-    if (colour)
-        managejob_allocate_inittable(job->getPixelValuesTable());
 
     return job;
 }
 
 void managejob_destroy(CoreJobWS* coreJob)
 {
-    if (coreJob == nullptr)
-        return;
-
-    JobWS& job(*(JobWS*)coreJob);
-    if (job.info.isColour())
-        delete (ColourJobWS*)coreJob;
-    else
-        delete (JobWS*)coreJob;
-
-    return;
+    delete coreJob;
 }
 
 MyError managejob_init(const char* title, CoreJobWS& coreJob)

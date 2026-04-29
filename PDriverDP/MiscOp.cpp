@@ -88,13 +88,15 @@ static MyError miscop_removepdumper(CoreWS& ws,
     uint32_t pdumper_number = args->r[1];
 
     /* Check if the dumper is in use by any job. */
-    CoreJobWS *job = ws.jobMgr().list();
+    CoreJobWS* job = ws.jobMgr().firstJob();
     while (job) {
-        JobWS *dp_job = (JobWS *)job;
-        if (dp_job->config().pdumperNumber() == pdumper_number) {
+        JobWS& dpJob = toJobWS(*job);
+
+        if (dpJob.config().pdumperNumber() == pdumper_number) {
             return ws.messages.lookupError(ErrorBlock_PDumperInUse);
         }
-        job = job->joblink;
+
+        job = ws.jobMgr().nextJob(job);
     }
 
     PDumper* iter = dp_ws->pdumper_list.head();
@@ -111,7 +113,7 @@ static MyError miscop_removepdumper(CoreWS& ws,
     dp_ws->pdumper_list.remove(iter);
 
     if (dp_ws->printer_pdumper_number == pdumper_number) {
-        dp_ws->printer_pdumper_number = (uint32_t)-1;
+        dp_ws->printer_pdumper_number = -1;
         dp_ws->printer_pdumper_pointer = nullptr;
         dp_ws->pending_pdumper_command[0] = 0;
     }

@@ -97,6 +97,7 @@ $(eval $(call DEFINE_MODULE,capture,CPPFLAGS_CAPTURE,CFLAGS_CAPTURE))
 REPLAY_COMMON_SRCS ?= \
  HostCompat/Replay.cpp \
  HostCompat/ReplayShims.cpp \
+ Common/ColourPixelValues.cpp \
  Common/PlotDraw.cpp \
  Common/Sprite.cpp \
  Core/Colour.cpp \

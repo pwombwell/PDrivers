@@ -47,7 +47,11 @@ public:
 
     uint32_t printer_configureword;
     PDumper* printer_pdumper_pointer;
-    uint32_t printer_pdumper_number;
+
+    // PDumperXX number we are currently using, otherwise -1. This can be
+    // set to a valid number even if printer_pdumper_pointer is nullptr.
+    int32_t printer_pdumper_number;
+
     uint32_t dummy_leftmargin;
 
     uint32_t printer_stringblocksize;

@@ -1,9 +1,10 @@
 #ifndef CORE_JOBMANAGER_H
 #define CORE_JOBMANAGER_H
 
-// #include "RLibX/Utils/DList.h"
+#include "Job.h"
 
 #include "RLib/RLib.h"
+#include "RLibX/Utils/DList.h"
 
 class CoreWS;
 class CoreJobWS;
@@ -16,24 +17,20 @@ public:
     CoreJobWS* current() const { return m_current; }
     CoreJobWS*& currentRef() { return m_current; }
 
+    bool hasJobs() const { return !m_jobs.empty(); }
+
     // For iteration - maybe replace with a Visitor interface to emulate lambdas?
-    // If so, (based on current callers) that callback mechanism should
-    // temporarily set current job per iteration.
     // MyError forEachJobPreservingCurrent(JobVisitor& visitor);...
-    CoreJobWS* list() const { return m_list; }
+    CoreJobWS* firstJob() { return m_jobs.first(); }
+    CoreJobWS* nextJob(CoreJobWS* job) { return m_jobs.next(job); }
 
     // Find a job by file handle.
-    // Returns nonzero if found. link_ptr_out receives the address of the link
-    // that points at the job (either JobManager::m_list or the joblink field
-    // of the previous job).
-    CoreJobWS* findJob(FileHandle handle,
-                       CoreJobWS*** linkPtrOut);
+    CoreJobWS* findJob(FileHandle handle); // `findjob`
 
     MyError selectJob(FileHandle file, const char* title, bool illustration,
                       FileHandle& previousJob);
 
-    /* Unlink and delete a job workspace. */
-    MyError deleteJob(CoreJobWS* jobWS, CoreJobWS** linkPtr);
+    // Delete a job, informing pdriver. They can not object. `deletejob`
     MyError deleteJob(CoreJobWS* jobWS);
 
     MyError endJob(FileHandle handle);
@@ -44,8 +41,7 @@ private:
     CoreWS& m_ws;
     CoreJobWS* m_current; // `currentws`
 
-    // FIXME: To become List or DList, depending on my mood. findjob is horrid, so DList.
-    CoreJobWS* m_list;
+    Utils::DList<CoreJobWS> m_jobs;
 };
 
 #endif

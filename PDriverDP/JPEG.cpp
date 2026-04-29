@@ -69,7 +69,7 @@ static Sprite::ScaleFactor jpegResolveScaleBlock(const Sprite::ScaleFactor* scal
     return *scale;
 }
 
-static void jpegBuildScaledDestination(JobWS& jobWS,
+static void jpegBuildScaledDestination(JobWS& job,
                                        uint32_t widthPixels,
                                        uint32_t heightPixels,
                                        int32_t x,
@@ -77,27 +77,27 @@ static void jpegBuildScaledDestination(JobWS& jobWS,
                                        const Sprite::ScaleFactor& scale,
                                        int32_t* destCoordsOut)
 {
-    uint32_t eigMask = (1u << jobWS.screenVars.currxeig) - 1u;
+    uint32_t eigMask = (1u << job.screenVars.currxeig) - 1u;
     int32_t right = x + jpegDivideOrIdentity((int32_t)widthPixels *
                                              (int32_t)scale.multiplierX *
                                              (((int32_t)scale.divisorX & (int32_t)eigMask) == 0 ?
                                                  1 :
-                                                 (1 << jobWS.screenVars.currxeig)),
+                                                 (1 << job.screenVars.currxeig)),
                                              (((int32_t)scale.divisorX & (int32_t)eigMask) == 0) ?
-                                                 ((int32_t)scale.divisorX >> jobWS.screenVars.currxeig) :
+                                                 ((int32_t)scale.divisorX >> job.screenVars.currxeig) :
                                                  (int32_t)scale.divisorX);
 
-    eigMask = (1u << jobWS.screenVars.curryeig) - 1u;
+    eigMask = (1u << job.screenVars.curryeig) - 1u;
     int32_t top = y + jpegDivideOrIdentity((int32_t)heightPixels *
                                            (int32_t)scale.multiplierY *
                                            (((int32_t)scale.divisorY & (int32_t)eigMask) == 0 ?
                                                1 :
-                                               (1 << jobWS.screenVars.curryeig)),
+                                               (1 << job.screenVars.curryeig)),
                                            (((int32_t)scale.divisorY & (int32_t)eigMask) == 0) ?
-                                               ((int32_t)scale.divisorY >> jobWS.screenVars.curryeig) :
+                                               ((int32_t)scale.divisorY >> job.screenVars.curryeig) :
                                                (int32_t)scale.divisorY);
 
-    jpegScaleCoords(jobWS, right, top);
+    jpegScaleCoords(job, right, top);
     right >>= bufferpix_l2size;
     right <<= (8 + bufferpix_l2size);
     top >>= bufferpix_l2size;
@@ -108,7 +108,7 @@ static void jpegBuildScaledDestination(JobWS& jobWS,
     destCoordsOut[1] = top;
     destCoordsOut[3] = top;
 
-    jpegScaleCoords(jobWS, x, y);
+    jpegScaleCoords(job, x, y);
     x >>= bufferpix_l2size;
     x <<= (8 + bufferpix_l2size);
     y >>= bufferpix_l2size;
@@ -120,30 +120,31 @@ static void jpegBuildScaledDestination(JobWS& jobWS,
     destCoordsOut[5] = y;
 }
 
-static bool jpegNeedsColourTrans(const JobWS& jobWS)
+static bool jpegNeedsColourTrans(const JobWS& job)
 {
-    return jobWS.config().stripType() <= StripType_256;
+    return job.config().stripType() <= StripType_256;
 }
 
-MyError jpeg_ctrans_handle(ColourTrans::Block& outTableDescriptor, CoreWS& ws)
+MyError jpeg_ctrans_handle(ColourTrans::Block& outTableDescriptor,
+                           CoreJobWS& coreJob)
 {
-    JobWS& jobWS(toJobWS(*ws.currentJob()));
+    JobWS& job(toJobWS(coreJob));
     StripType type = StripType_Monochrome;
 
-    if (jobWS.config().stripType() <= StripType_Greyscale)
+    if (job.config().stripType() <= StripType_Greyscale)
         type = StripType_Greyscale;
-    else if (jobWS.config().stripType() == StripType_256)
+    else if (job.config().stripType() == StripType_256)
         type = StripType_256;
     else
         return nullptr;
 
-    if (jobWS.colourTrans32K.entries() == nullptr) {
-        jobWS.colourTrans32K.init32K(32*1024);
-        jobWS.colourTrans32K_4 = StripType_Monochrome;
+    if (job.colourTrans32K.entries() == nullptr) {
+        job.colourTrans32K.init32K(32*1024);
+        job.colourTrans32K_4 = StripType_Monochrome;
     }
 
-    if (jobWS.colourTrans32K_4 != type) {
-        uint8_t* entries = jobWS.colourTrans32K.entries();
+    if (job.colourTrans32K_4 != type) {
+        uint8_t* entries = job.colourTrans32K.entries();
         for (int32_t value = (32 * 1024) - 1; value >= 0; --value) {
             uint32_t r = (uint32_t)((value >> 0) & 0x1Fu);
             uint32_t g = (uint32_t)((value >> 5) & 0x1Fu);
@@ -160,13 +161,13 @@ MyError jpeg_ctrans_handle(ColourTrans::Block& outTableDescriptor, CoreWS& ws)
                 bbGGRR00 = (grey << 24) | (grey << 16) | (grey << 8);
             }
 
-            entries[value] = colour_rgbtopixval(bbGGRR00, jobWS);
+            entries[value] = colour_rgbtopixval(bbGGRR00, job);
         }
 
-        jobWS.colourTrans32K_4 = type;
+        job.colourTrans32K_4 = type;
     }
 
-    outTableDescriptor = jobWS.colourTrans32K; // Copy 12 bytes.
+    outTableDescriptor = job.colourTrans32K; // Copy 12 bytes.
 
     return nullptr;
 }
@@ -177,10 +178,11 @@ MyError jpeg_plotscaled(const uint8_t* jpeg,
                         OS::Unit x,
                         OS::Unit y,
                         const Sprite::ScaleFactor* scale,
-                        CoreWS& ws)
+                        CoreJobWS& coreJob)
 {
     MyError err;
-    JobWS& jobWS(toJobWS(*ws.currentJob()));
+    JobWS& job(toJobWS(coreJob));
+    PDriverWS& ws(PDriverWS::instance());
 
     JPEG::Info info;
     if ((err = info.parse(jpeg, length)) != nullptr)
@@ -192,16 +194,15 @@ MyError jpeg_plotscaled(const uint8_t* jpeg,
         return nullptr;
     }
 
-    if ((ws.currentJob()->disabled & Disabled_NullClip) != 0u)
+    if ((job.disabled & Disabled_NullClip) != 0u)
         return nullptr;
 
-    ws.jpeg_ctransflag = jpegNeedsColourTrans(jobWS);
-    err = XJPEG_PDriverIntercept(ws.jpeg_ctransflag ? 2u : 0u);
-    if (err != nullptr)
+    ws.jpeg_ctransflag = jpegNeedsColourTrans(job);
+    if ((err = XJPEG_PDriverIntercept(ws.jpeg_ctransflag ? 2u : 0u)) != nullptr)
         return err;
 
     int32_t adjustedCoords[8];
-    jpegBuildScaledDestination(jobWS,
+    jpegBuildScaledDestination(job,
                                info.width(), info.height(),
                                x.raw(),
                                y.raw(),
@@ -222,24 +223,26 @@ MyError jpeg_plotscaled(const uint8_t* jpeg,
     return err;
 }
 
-static bool skip(const JPEG::Info& info, CoreWS& ws)
+static bool skip(const JPEG::Info& info, CoreJobWS& coreJob)
 {
+    PDriverWS& ws(PDriverWS::instance());
+
     if (ws.m_countingPass) {
         if (info.workspace() > ws.jpeg_maxmemory)
             ws.jpeg_maxmemory = info.workspace();
         return true;
     }
 
-    if (!!(ws.currentJob()->disabled & Disabled_NullClip))
+    if (!!(coreJob.disabled & Disabled_NullClip))
         return true;
 
     return false;
 }
 
-static MyError commonPrologue(CoreWS& ws)
+static MyError commonPrologue(JobWS& job)
 {
     MyError err;
-    JobWS& job = (JobWS&)*ws.currentJob();
+    PDriverWS& ws(PDriverWS::instance());
 
     ws.jpeg_ctransflag = jpegNeedsColourTrans(job);
     if ((err = XJPEG_PDriverIntercept(ws.jpeg_ctransflag ? 2u : 0u)) != nullptr)
@@ -250,19 +253,20 @@ static MyError commonPrologue(CoreWS& ws)
 
 // Device.h entry point.
 MyError jpeg_plottransformed(const uint8_t* jpeg, uint32_t length,
-                             const Draw::Matrix& matrix, CoreWS& ws)
+                             const Draw::Matrix& matrix, CoreJobWS& coreJob)
 {
     MyError err;
-    JobWS& job(toJobWS(*ws.currentJob()));
+    JobWS& job(toJobWS(coreJob));
+    PDriverWS& ws(PDriverWS::instance());
 
     JPEG::Info info;
     if ((err = info.parse(jpeg, length)) != nullptr)
         return err;
 
-    if (skip(info, ws))
+    if (skip(info, job))
         return nullptr;
 
-    if ((err = commonPrologue(ws)) != nullptr)
+    if ((err = commonPrologue(job)) != nullptr)
         return err;
 
     Draw::Matrix adjustedMatrix = matrix;
@@ -291,19 +295,20 @@ MyError jpeg_plottransformed(const uint8_t* jpeg, uint32_t length,
 // Device.h entry point.
 MyError jpeg_plottransformed(const uint8_t* jpeg, uint32_t length,
                              const Sprite::Coords& coords,
-                             CoreWS& ws)
+                             CoreJobWS& coreJob)
 {
     MyError err;
-    JobWS& job(toJobWS(*ws.currentJob()));
+    JobWS& job(toJobWS(coreJob));
+    PDriverWS& ws(PDriverWS::instance());
 
     JPEG::Info info;
     if ((err = info.parse(jpeg, length)) != nullptr)
         return err;
 
-    if (skip(info, ws))
+    if (skip(info, job))
         return nullptr;
 
-    if ((err = commonPrologue(ws)) != nullptr)
+    if ((err = commonPrologue(job)) != nullptr)
         return err;
 
     Point<Draw::Unit> scaledCoords[4] = {

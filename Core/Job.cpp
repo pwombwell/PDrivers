@@ -7,7 +7,6 @@
 
 CoreJobWS::CoreJobWS(FileHandle file, bool illustration, CoreWS& ws)
     : jobhandle(file)
-    , joblink(nullptr)
     , copiestodo(0)
     , usersbg(0)
     , jobspriteparams()

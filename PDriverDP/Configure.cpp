@@ -36,7 +36,7 @@ MyError configure_init(CoreWS& ws)
     dp_ws->pdumper_list.empty();
     dp_ws->pending_info_flag = 0;
     dp_ws->pending_pdumper_command[0] = 0;
-    dp_ws->printer_pdumper_number = (uint32_t)-1;
+    dp_ws->printer_pdumper_number = -1;
 
     (void)XOS_AddCallBack((void *)config_callback, Service_PDumperStarting);
 

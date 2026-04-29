@@ -275,8 +275,55 @@ public:
     const Draw::DashPattern* dashStyle() const { return u.d.m_dashStyle; }
     Draw::PathComponent*& pathCursor() { return m_pathPtr; }
 
-    void resetPathCursor()
+    void resetPathCursor() {
+        m_pathPtr = u.d.m_path;
+    }
+
+    void setDashStyle(const Draw::DashPattern* dashStyle) {
+       u.d.m_dashStyle = dashStyle;
+    }
+
+    void clearDashStyle() { u.d.m_dashStyle = nullptr; }
+
+private:
+    // This was a union in the original module to save memory. Host replay is
+    // more useful when these C++ members can be default-constructed normally.
+    struct {
+        struct {
+            Draw::PathComponent m_path[DP::JobPathWords];
+            Draw::SizedDashPattern<DashEntries> m_dashPattern;
+            const Draw::DashPattern* m_dashStyle;
+        } d;
+        uint8_t fontChunkData[DP::JobPathWords*4];
+        ColourTrans::Block colourTrans;
+    } u;
+    uint8_t  m_spriteScale[4 * DP::JobSpriteScaleWords];
+    Draw::PathComponent* m_pathPtr;
+};
+
+class BigWorkspace
+{
+public:
+    BigWorkspace()
     {
+        u.d.m_dashStyle = nullptr;
+        m_pathPtr = u.d.m_path;
+    }
+
+    Draw::Path path() { return Draw::Path(u.d.m_path); }
+    uint8_t* fontChunkBuffer() { return u.fontChunkData; }
+    uint32_t fontChunkBufferBytes() const { return sizeof(u); }
+
+    ColourTrans::Block& colourTransBlock() { return u.colourTrans; }
+
+    uint32_t* spriteScaleWords() { return (uint32_t *)(void *)m_spriteScale; }
+
+    const Draw::DashPattern& dashPattern() { return u.d.m_dashPattern; }
+    Draw::Unit* dashPatternElements() { return &u.d.m_dashPattern.m_element[0]; }
+    const Draw::DashPattern* dashStyle() const { return u.d.m_dashStyle; }
+    Draw::PathComponent*& pathCursor() { return m_pathPtr; }
+
+    void resetPathCursor() {
         m_pathPtr = u.d.m_path;
     }
 
@@ -316,7 +363,7 @@ struct JobWS : public CoreJobWS
 
     /* Font coordinate block used at paint time. */
     uint8_t            m_fontCoordBlock[DP::JobFontCoordBlockBytes];
-    DP::PlotWorkspace  m_plot;
+    DP::BigWorkspace  m_big;
 
     /* Font handling workspace. */
     uint8_t          m_slavedFonts[DP::JobSlavedFontBytes];
@@ -335,11 +382,17 @@ struct JobWS : public CoreJobWS
     StripType           colourTrans32K_4;
 
     DP::JobConfig& config() { return m_config; }
-    DP::OutputState& output() { return m_output; }
-    DP::PlotWorkspace& plot() { return m_plot; }
     const DP::JobConfig& config() const { return m_config; }
+
+    DP::OutputState& output() { return m_output; }
     const DP::OutputState& output() const { return m_output; }
-    const DP::PlotWorkspace& plot() const { return m_plot; }
+
+//    DP::PlotWorkspace& plot() { return m_plot; }
+//    const DP::PlotWorkspace& plot() const { return m_plot; }
+
+    DP::BigWorkspace& plot() { return m_big; }
+    const DP::BigWorkspace& plot() const { return m_big; }
+
     int32_t* fontCoordBlockWords() { return (int32_t *)(void *)m_fontCoordBlock; }
     uint8_t* slavedFonts() { return m_slavedFonts; }
 };

@@ -9,6 +9,7 @@
 
 #include "Common/Ascii85.h"
 #include "Common/ColTrans.h"
+#include "Common/ColourPixelValues.h"
 #include "Common/GraphicsContext.h"
 #include "Common/Font.h"
 #include "Common/FontColours.h"
@@ -17,7 +18,7 @@
 /* PDriverPS.JobWS -> C */
 
 class PDriverWS;
-struct ColourJobWS;
+class ColourJob;
 
 struct JobWS : public CoreJobWS
 {
@@ -28,9 +29,6 @@ public:
         , m_document(false, false, false, false)
     {
     }
-
-    bool hasPixelValuesTable() const { return info.isColour(); }
-    uint32_t* getPixelValuesTable() const;
 
     PS::Document& document() { return m_document; }
     const PS::Document& document() const { return m_document; }
@@ -77,14 +75,18 @@ private:
     FontColourContext   m_fontColours;
 };
 
-struct ColourJobWS : public JobWS
+class ColourJob : public JobWS
 {
-    ColourJobWS(FileHandle file, bool illustration, CoreWS& ws)
+public:
+    ColourJob(FileHandle file, bool illustration, CoreWS& ws)
         : JobWS(file, illustration, ws)
-    {
-    }
+    { }
 
-    uint32_t m_pixelValues[256];
+    uint32_t lookupPixelValue(uint8_t value) const { return m_pixelValues.get(value); }
+    uint8_t  rgbToPixelValue(uint32_t rgb) { return m_pixelValues.rgbToPixelValue(rgb); }
+
+private:
+    ColourPixelValues m_pixelValues;
 };
 
 
@@ -101,19 +103,14 @@ inline const JobWS& toJobWS(const CoreJobWS& coreJobWS)
     return (const JobWS&)coreJobWS;
 }
 
-inline ColourJobWS& toColourJobWS(JobWS& jobWS)
+inline ColourJob& toColourJob(JobWS& jobWS)
 {
-    return (ColourJobWS&)jobWS;
+    return (ColourJob&)jobWS;
 }
 
-inline const ColourJobWS& toColourJobWS(const JobWS& jobWS)
+inline const ColourJob& toColourJob(const JobWS& jobWS)
 {
-    return (const ColourJobWS&)jobWS;
-}
-
-inline uint32_t* JobWS::getPixelValuesTable() const
-{
-    return (uint32_t*)toColourJobWS(*this).m_pixelValues;
+    return (const ColourJob&)jobWS;
 }
 
 #endif

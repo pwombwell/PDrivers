@@ -194,7 +194,7 @@ VectorReturn InterceptColTrans::tableGenerate(OS::Regs& regs)
 
         // should only get here for jpeg request, deep pixels to
         // non-deep strip type
-        return jpeg_ctrans_handle(*(ColourTrans::Block*)(uintptr_t)regs[4], m_ws);
+        return jpeg_ctrans_handle(*(ColourTrans::Block*)(uintptr_t)regs[4], m_job);
     }
 
 // .intcolour_not_jpeg
@@ -240,10 +240,10 @@ VectorReturn InterceptColTrans::tableGenerate(OS::Regs& regs)
             uint32_t rgb = tempTable[index] & ~0xFFu;
 
             if (effective_r5 & wide_bit) {
-                uint32_t value = 0;
-                uint32_t bytes = 0;
+                uint32_t value;
+                uint8_t bytes;
 
-                colour_rgbtopixvalwide(rgb, &value, &bytes, m_job);
+                colour_rgbtopixvalwide(rgb, value, bytes, m_job);
 
                 if (outTable) {
                     size_t offset = totalBytes;

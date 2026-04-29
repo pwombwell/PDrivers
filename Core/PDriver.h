@@ -361,8 +361,9 @@ public:
     //
     // This call causes subsequent attempts to output to the print job associated
     // with the given file handle to do nothing other than generate the specified
-    // error. An application is expected to respond to this error by aborting the
-    // print job.
+    // error. An application is expected to respond to that future error by
+    // aborting the print job. This does not return nullptr, unless the job
+    // passed in on entry is unknown to the printer driver.
     static MyError cancelJobWithError(FileHandle toCancel, MyError withError);
 
     // SWI PDriver_SelectIllustration implementation

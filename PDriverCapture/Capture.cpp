@@ -601,16 +601,14 @@ uint8_t colour_rgbtopixval(uint32_t bbGGRR00, CoreJobWS& job)
 }
 
 void colour_rgbtopixvalwide(uint32_t bbGGRR00,
-                            uint32_t* value_out,
-                            uint32_t* bytes_out,
+                            uint32_t& value,
+                            uint8_t& bytes,
                             CoreJobWS& job)
 {
     (void)captureLogf(job, "colour_rgbtopixvalwide %u", (unsigned)bbGGRR00);
 
-    if (value_out != nullptr)
-        *value_out = (bbGGRR00 >> 8) & 0xFFFFFFu;
-    if (bytes_out != nullptr)
-        *bytes_out = 3;
+    value = (bbGGRR00 >> 8) & 0xFFFFFFu;
+    bytes = 3;
 }
 
 MyError plot_draw_start(PlotDrawMode mode, CoreJobWS& job)
@@ -1148,9 +1146,8 @@ MyError font_coloffset(int32_t offset, CoreJobWS& job)
 }
 
 MyError jpeg_ctrans_handle(ColourTrans::Block& outTableDescriptor,
-                           CoreWS& ws)
+                           CoreJobWS& job)
 {
-    JobWS& job = *(JobWS*)ws.currentJob();
     UNUSED(outTableDescriptor);
     return captureLogf(job, "jpeg_ctrans_handle");
 }
@@ -1161,9 +1158,11 @@ MyError jpeg_plotscaled(const uint8_t* jpeg,
                         OS::Unit x,
                         OS::Unit y,
                         const Sprite::ScaleFactor* scale,
-                        CoreWS& ws)
+                        CoreJobWS& coreJob)
 {
-    JobWS& job = *(JobWS*)ws.currentJob();
+    MyError err;
+    JobWS& job = toJobWS(coreJob);
+
     char prefix[160];
     uint32_t mulX = scale != nullptr ? scale->multiplierX : 1;
     uint32_t mulY = scale != nullptr ? scale->multiplierY : 1;
@@ -1179,7 +1178,8 @@ MyError jpeg_plotscaled(const uint8_t* jpeg,
              (unsigned)divX,
              (unsigned)divY);
     OutputBuffer out(job.jobhandle);
-    MyError err = out.write(prefix);
+
+    err = out.write(prefix);
     if (err == nullptr)
         err = captureWriteQuotedBytes(out, jpeg, length);
     if (err == nullptr)
@@ -1190,9 +1190,11 @@ MyError jpeg_plotscaled(const uint8_t* jpeg,
 MyError jpeg_plottransformed(const uint8_t* jpeg,
                              uint32_t length,
                              const Draw::Matrix& matrix,
-                             CoreWS& ws)
+                             CoreJobWS& coreJob)
 {
-    JobWS& job = *(JobWS*)ws.currentJob();
+    MyError err;
+    JobWS& job = toJobWS(coreJob);
+
     char prefix[192];
     snprintf(prefix, sizeof(prefix),
              "jpeg_plottransformed_matrix %ld %ld %ld %ld %ld %ld ",
@@ -1203,7 +1205,8 @@ MyError jpeg_plottransformed(const uint8_t* jpeg,
              (long)matrix.e.raw(),
              (long)matrix.f.raw());
     OutputBuffer out(job.jobhandle);
-    MyError err = out.write(prefix);
+
+    err = out.write(prefix);
     if (err == nullptr)
         err = captureWriteQuotedBytes(out, jpeg, length);
     if (err == nullptr)
@@ -1214,9 +1217,8 @@ MyError jpeg_plottransformed(const uint8_t* jpeg,
 MyError jpeg_plottransformed(const uint8_t* jpeg,
                              uint32_t length,
                              const Sprite::Coords& coords,
-                             CoreWS& ws)
+                             CoreJobWS& job)
 {
-    JobWS& job = *(JobWS*)ws.currentJob();
     char prefix[256];
     snprintf(prefix, sizeof(prefix),
              "jpeg_plottransformed_coords %ld %ld %ld %ld %ld %ld %ld %ld ",

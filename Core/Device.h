@@ -184,20 +184,23 @@ MyError pagebox_setnewbox(const Geometry::Rect<OS::Unit>& box, CoreJobWS& coreJo
  */
 MyError colour_setrealrgb(uint32_t bbGGRR00, CoreJobWS& coreJob);
 
-/*
- * Convert RGB to closest 1-byte sprite pixel value.
- */
+// printer specific routine to convert an RGB
+// combination to as close a "pixel value" as possible
+// ("pixel values" are values that can be used in
+// sprite translation tables).
+// Entry: R0 = &BBGGRR00
+//        R11 = job's workspace pointer
+// Exit:  R0 = pixel value (1 byte)
 uint8_t colour_rgbtopixval(uint32_t bbGGRR00, CoreJobWS& coreJob);
 
-/*
- * Convert RGB to closest wide pixel value for mode-depth-matched tables.
- *
- * value_out receives the value, bytes_out receives significant byte count
- * (1, 2 or 4).
- */
+// printer specific routine to convert an RGB
+// combination to as close a "wide pixel value" as possible
+// Entry: R0 = &BBGGRR00
+//  Exit: R0 = pixel value (1,2 or 4 byte)
+//        R1 = no. of sig bytes in R0
 void colour_rgbtopixvalwide(uint32_t bbGGRR00,
-                            uint32_t *value_out,
-                            uint32_t *bytes_out,
+                            uint32_t& value,
+                            uint8_t& bytes,
                             CoreJobWS& coreJob);
 
 
@@ -544,7 +547,7 @@ MyError font_declare(const char* name, uint32_t flags, CoreJobWS& coreJob);
 
 /* Called when JPEG ctrans handle is requested. */
 MyError jpeg_ctrans_handle(ColourTrans::Block& outTableDescriptor,
-                           CoreWS& ws);
+                           CoreJobWS& coreJob);
 
 /*
  * Handle intercepted JPEG_PlotScaled calls.
@@ -561,7 +564,7 @@ MyError jpeg_plotscaled(const uint8_t* jpeg, uint32_t len,
                         uint32_t flags,
                         OS::Unit x, OS::Unit y,
                         const Sprite::ScaleFactor* scale,
-                        CoreWS& ws);
+                        CoreJobWS& coreJob);
 
 /*
  * Handle intercepted JPEG_PlotTransformed calls.
@@ -569,10 +572,10 @@ MyError jpeg_plotscaled(const uint8_t* jpeg, uint32_t len,
  * The overload selects Draw-style matrix or destination coordinates.
  */
 MyError jpeg_plottransformed(const uint8_t *jpeg, uint32_t length,
-                             const Draw::Matrix& matrix, CoreWS& ws);
+                             const Draw::Matrix& matrix, CoreJobWS& coreJob);
 
 MyError jpeg_plottransformed(const uint8_t *jpeg, uint32_t length,
-                             const Sprite::Coords& coords, CoreWS& ws);
+                             const Sprite::Coords& coords, CoreJobWS& coreJob);
 
 /* Screen dump handling. */
 

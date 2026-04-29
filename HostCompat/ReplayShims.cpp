@@ -233,7 +233,6 @@ uint32_t PDriverInfo::setNameToNone(MsgCode& msgs)
 JobManager::JobManager(CoreWS& ws)
     : m_ws(ws)
     , m_current(nullptr)
-    , m_list(nullptr)
 {
 }
 

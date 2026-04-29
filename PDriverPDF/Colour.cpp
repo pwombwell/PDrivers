@@ -69,65 +69,19 @@ MyError colour_ensure(JobWS& job)
 
 uint8_t colour_rgbtopixval(uint32_t bbGGRR00, CoreJobWS& coreJob)
 {
-    JobWS& jobWS = (JobWS&)coreJob;
     if (!coreJob.info.isColour())
         return ColourUtils_rgbtogrey(bbGGRR00);
 
-    bbGGRR00 &= ~0xFFu;
-    uint32_t *table = jobWS.getPixelValuesTable();
-    int32_t empty = -1;
-
-    for (int32_t idx = 255; idx >= 0; --idx) {
-        uint32_t entry = table[idx];
-        if (entry == bbGGRR00) {
-            return (uint8_t)idx;
-        }
-        if ((entry & 0xFFu) != 0u) {
-            empty = idx;
-        }
-    }
-
-    if (empty >= 0) {
-        table[empty] = bbGGRR00;
-        return (uint8_t)empty;
-    }
-
-    uint32_t green = (bbGGRR00 >> 16) & 0xFF;
-    uint32_t red = (bbGGRR00 >> 8) & 0xFF;
-    uint32_t blue = (bbGGRR00 >> 24) & 0xFF;
-
-    uint32_t best_dist = 0xFFFFFFFFu;
-    uint32_t best_idx = 0;
-
-    for (int32_t idx = 255; idx >= 0; --idx) {
-        uint32_t entry = table[idx];
-        uint32_t eg = (entry >> 16) & 0xFF;
-        uint32_t er = (entry >> 8) & 0xFF;
-        uint32_t eb = (entry >> 24) & 0xFF;
-
-        uint32_t dg = (eg > green) ? (eg - green) : (green - eg);
-        uint32_t db = (eb > blue) ? (eb - blue) : (blue - eb);
-        uint32_t dr = (er > red) ? (er - red) : (red - er);
-
-        uint32_t dist = 3u * dg * dg + db * db + 2u * dr * dr;
-        if (dist < best_dist) {
-            best_dist = dist;
-            best_idx = (uint32_t)idx;
-        }
-    }
-
-    return (uint8_t)best_idx;
+    ColourJob& colourJob = toColourJob(toJobWS(coreJob));
+    return colourJob.rgbToPixelValue(bbGGRR00);
 }
 
 void colour_rgbtopixvalwide(uint32_t bbGGRR00,
-                            uint32_t *value_out,
-                            uint32_t *bytes_out,
+                            uint32_t& value,
+                            uint8_t& bytes,
                             CoreJobWS& coreJob)
 {
-    if (value_out) {
-        *value_out = colour_rgbtopixval(bbGGRR00, coreJob);
-    }
-    if (bytes_out) {
-        *bytes_out = 1;
-    }
+    // PS pixel values are always 1 byte, and PDF copies PS.
+    value = colour_rgbtopixval(bbGGRR00, coreJob);
+    bytes = 1;
 }

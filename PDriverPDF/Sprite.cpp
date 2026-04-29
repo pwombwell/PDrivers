@@ -392,10 +392,13 @@ static uint32_t sprite_lookup_rgb(const JobWS& job,
     }
 #endif
 
-    // FIXME: PS casts to uint32_t? Which is correct?
-    uint32_t value = ((const uint8_t *)table)[pixval >> 2];
-    if (job.info.isColour())
-        return job.getPixelValuesTable()[value];
+    uint8_t value = ((const uint8_t *)table)[pixval >> 2];
+
+    if (job.info.isColour()) {
+        const ColourJob& colourJob(toColourJob(job));
+
+        return colourJob.lookupPixelValue(value);
+    }
 
     return value | (value << 8) | (value << 16);
 }

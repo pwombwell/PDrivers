@@ -406,10 +406,13 @@ static MyError sprite_setcolour(uint32_t *colourbounds_base,
 #endif
     } else if (table != nullptr) {
         uint8_t value = ((const uint8_t *)table)[pixval >> 2];
-        if (job.info.isColour())
-            rgb = job.getPixelValuesTable()[value];
-        else
+        if (job.info.isColour()) {
+            const ColourJob& colourJob(toColourJob(job));
+
+            rgb = colourJob.lookupPixelValue(value);
+        } else {
             rgb = value | (value << 8) | (value << 16);
+        }
     } else {
         rgb = pixval_lookup(pixval >> 2, job);
     }

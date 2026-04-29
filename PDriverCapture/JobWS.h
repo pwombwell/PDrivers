@@ -15,4 +15,14 @@ struct JobWS : public CoreJobWS
     UserRectangle* m_currentRect;
 };
 
+inline JobWS& toJobWS(CoreJobWS& coreJobWS)
+{
+    return (JobWS&)coreJobWS;
+}
+
+inline const JobWS& toJobWS(const CoreJobWS& coreJobWS)
+{
+    return (const JobWS&)coreJobWS;
+}
+
 #endif

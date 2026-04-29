@@ -296,9 +296,8 @@ MyError PDriver::cancelJob(OS::Regs regs)
 
     uint32_t handle = regs[0];
     CoreJobWS* job;
-    CoreJobWS** link_ptr;
 
-    job = ws.jobMgr().findJob((FileHandle)handle, &link_ptr);
+    job = ws.jobMgr().findJob((FileHandle)handle);
     if (job == nullptr)
         return ws.messages.lookupError(ErrorBlock_PrintNoSuchJob);
 
@@ -313,24 +312,23 @@ MyError PDriver::screenDump(OS::Regs regs)
     return screendump_dump((int32_t)regs[0]).toKernelOSError();
 }
 
-MyError PDriver::enumerateJobs(FileHandle& prevJobHandle,
-                               CoreJobWS*& nextJob)
+MyError PDriver::enumerateJobs(FileHandle& prevJobHandle, CoreJobWS*& nextJob)
 {
     CoreWS& ws = CoreWS::instance();
+    JobManager& jobMgr(ws.jobMgr());
 
     if (prevJobHandle == 0) {
-        nextJob = ws.jobMgr().list();
+        nextJob = jobMgr.firstJob();
         return nullptr;
     }
 
     CoreJobWS* prevJob;
-    CoreJobWS** link_ptr;
 
-    prevJob = ws.jobMgr().findJob((FileHandle)prevJobHandle, &link_ptr);
+    prevJob = jobMgr.findJob(prevJobHandle);
     if (prevJob == nullptr)
         return ws.messages.lookupError(ErrorBlock_PrintNoSuchJob);
 
-    nextJob = prevJob->joblink;
+    nextJob = jobMgr.nextJob(prevJob);
 
     return nullptr;
 }
@@ -338,14 +336,14 @@ MyError PDriver::enumerateJobs(FileHandle& prevJobHandle,
 MyError PDriver::cancelJobWithError(FileHandle toCancel, MyError withError)
 {
     CoreWS& ws = CoreWS::instance();
-    CoreJobWS **link_ptr = nullptr;
 
-    CoreJobWS* job = ws.jobMgr().findJob((FileHandle)toCancel, &link_ptr);
+    CoreJobWS* job = ws.jobMgr().findJob((FileHandle)toCancel);
     if (job == nullptr)
         return ws.messages.lookupError(ErrorBlock_PrintNoSuchJob);
 
     (void)job->makePersistentNoSuffix(withError);
 
+    // This intentionally does not return the error, matching Acorn's behaviour.
     return nullptr;
 }
 

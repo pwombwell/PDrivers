@@ -140,8 +140,8 @@ uint8_t colour_rgbtopixval(uint32_t bbGGRR00,
 }
 
 void colour_rgbtopixvalwide(uint32_t bbGGRR00,
-                            uint32_t* value_out,
-                            uint32_t* bytes_out,
+                            uint32_t& value,
+                            uint8_t& bytes,
                             CoreJobWS& coreJob)
 {
     JobWS& job = toJobWS(coreJob);
@@ -149,7 +149,6 @@ void colour_rgbtopixvalwide(uint32_t bbGGRR00,
 #if Libra1
     if (job.config().stripType() == 4 || job.config().stripType() == 5) {
         uint32_t mode_word = 0;
-        uint32_t bytes = 0;
         if (job.config().stripType() == 4) {
             mode_word = (SpriteType_New16bpp << 27);
             bytes = 2;
@@ -165,22 +164,13 @@ void colour_rgbtopixvalwide(uint32_t bbGGRR00,
         uint32_t r1 = mode_word;
         uint32_t r2 = 0;
         (void)XColourTrans_ReturnGCOLForMode(&r0, &r1, &r2);
-        if (value_out) {
-            *value_out = r0;
-        }
-        if (bytes_out) {
-            *bytes_out = bytes;
-        }
+        value = r0;
         return;
     }
 #endif
 
-    if (value_out) {
-        *value_out = colour_rgbto256colpixval(bbGGRR00, job) & 0xFFu;
-    }
-    if (bytes_out) {
-        *bytes_out = 1;
-    }
+    value = colour_rgbto256colpixval(bbGGRR00, job) & 0xFFu;
+    bytes = 1;
 }
 
 MyError colour_setrealrgb(uint32_t bbGGRR00,

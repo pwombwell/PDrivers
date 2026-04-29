@@ -39,49 +39,24 @@ static MyError copyFontList(CoreWS& ws, CoreJobWS& job)
 JobManager::JobManager(CoreWS& ws)
     : m_ws(ws)
     , m_current(nullptr)
-    , m_list(nullptr)
 {
 }
 
-CoreJobWS* JobManager::findJob(FileHandle handle,
-                               CoreJobWS*** linkPtrOut)
+CoreJobWS* JobManager::findJob(FileHandle handle)
 {
-    if (linkPtrOut != nullptr)
-        *linkPtrOut = nullptr;
+    CoreJobWS* job = m_jobs.first();
 
-    CoreJobWS** linkPtr = &m_list;
-    CoreJobWS* jobWS = m_list;
-    while (jobWS != nullptr) {
-        if (jobWS->jobhandle == handle) {
-            if (linkPtrOut != nullptr)
-                *linkPtrOut = linkPtr;
-
-            return jobWS;
-        }
-
-        linkPtr = &jobWS->joblink;
-        jobWS = jobWS->joblink;
+    while (job) {
+        if (job->jobhandle == handle)
+            return job;
     }
 
     return nullptr;
 }
 
-MyError JobManager::deleteJob(CoreJobWS* jobWS)
-{
-    CoreJobWS** linkPtr = nullptr;
-    if (jobWS != nullptr)
-        (void)findJob(jobWS->jobhandle, &linkPtr);
-
-    return deleteJob(jobWS, linkPtr);
-}
-
-MyError JobManager::deleteJob(CoreJobWS* job,
-                              CoreJobWS** linkPtr)
+MyError JobManager::deleteJob(CoreJobWS* job)
 {
     if (job == nullptr)
-        return nullptr;
-
-    if (linkPtr == nullptr)
         return nullptr;
 
     debugLog("JobManager::deleteJob %u", job->jobhandle);
@@ -93,15 +68,17 @@ MyError JobManager::deleteJob(CoreJobWS* job,
 
     // Remove rectangles list
     job->clearRectangles();
+
     // And, finally, remove the fonts attached to the job
     job->jobfontlist.empty();
 
-    *linkPtr = job->joblink;
     if (m_current == job) {
         debugLog("m_current was job. filehandle:%u", job->jobhandle);
         m_current = nullptr;
     }
 
+    // Must call delete, which will release the job from the list
+    // in the DListHook destructor.
     managejob_destroy(job);
 
     return nullptr;
@@ -139,8 +116,7 @@ MyError JobManager::selectJob(FileHandle newHandle,
     }
 
 
-    CoreJobWS** linkPtr = nullptr;
-    CoreJobWS* existingJob = findJob(newHandle, &linkPtr);
+    CoreJobWS* existingJob = findJob(newHandle);
     if (existingJob != nullptr) {
         m_current = existingJob;
         (void)managejob_resume(*existingJob);
@@ -155,8 +131,7 @@ MyError JobManager::selectJob(FileHandle newHandle,
 
     (void)newJob->info.setName(m_ws.globalInfo.printerName());
 
-    newJob->joblink = m_list;
-    m_list = newJob;
+    m_jobs.push_back(*newJob);
     m_current = newJob;
 
     err = newJob->screenVars.readForCurrentMode();
@@ -201,7 +176,7 @@ MyError JobManager::selectJob(FileHandle newHandle,
 
 selectJobDeallocateAndPreviousJob:
     if (newJob != nullptr)
-        (void)deleteJob(newJob, &m_list);
+        (void)deleteJob(newJob);
 
 selectJobPreviousJob:
     m_current = prevJob;
@@ -222,9 +197,8 @@ MyError JobManager::endJob(FileHandle fileHandle)
     MyError err;
 
     CoreJobWS* jobPtr;
-    CoreJobWS** link_ptr;
 
-    jobPtr = findJob(fileHandle, &link_ptr);
+    jobPtr = findJob(fileHandle);
     if (jobPtr == nullptr) {
         (void)m_ws.interceptMgr().adjust();
 
@@ -254,7 +228,7 @@ MyError JobManager::endJob(FileHandle fileHandle)
     if ((err = esc.disableAndCheck()) != nullptr)
         return job.makePersistentError(err);
 
-    if ((err = deleteJob(&job, link_ptr)) != nullptr)
+    if ((err = deleteJob(&job)) != nullptr)
         return job.makePersistentError(err);
     // Oh, for lambdas... So many makePersistentErrors.
     
@@ -269,16 +243,15 @@ MyError JobManager::abortJob(FileHandle fileHandle)
     MyError err;
 
     CoreJobWS* job;
-    CoreJobWS** link_ptr;
 
-    job = findJob(fileHandle, &link_ptr);
+    job = findJob(fileHandle);
     if (job == nullptr)
         return m_ws.messages.lookupError(ErrorBlock_PrintNoSuchJob);
 
     // Call PDriver via Device.h.
     MyError abortErr = managejob_abort(*job);
 
-    MyError deleteErr = deleteJob(job, link_ptr);
+    MyError deleteErr = deleteJob(job);
 
     debugLog("deleted job.. m_current:%p", m_current);
 
@@ -300,8 +273,8 @@ MyError JobManager::reset()
 {
     MyError err = nullptr;
 
-    while (m_list != nullptr && !err) {
-        CoreJobWS* job = m_list;
+    while (m_jobs.empty() && !err) {
+        CoreJobWS* job = m_jobs.first();
 
         MyError abortErr = managejob_abort(*job);
         MyError deleteErr = deleteJob(job);

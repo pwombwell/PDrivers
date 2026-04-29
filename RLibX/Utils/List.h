@@ -29,45 +29,8 @@ class List {
 public:
     List() : m_head(nullptr) {}
 
-#if 0
-    class iterator {
-    public:
-        /* explicit */ iterator(T* node = nullptr)
-            : m_node(node)
-        {
-        }
-
-        T& operator*() const { return *m_node; }
-        T* operator->() const { return m_node; }
-
-        iterator& operator++() {
-            if (m_node != nullptr)
-                m_node = m_node->m_next;
-            return *this;
-        }
-
-        iterator operator++(int) {
-            iterator old(*this);
-            ++(*this);
-            return old;
-        }
-
-        bool operator==(const iterator& other) const { return m_node == other.m_node; }
-        bool operator!=(const iterator& other) const { return m_node != other.m_node; }
-
-        T* get() const { return m_node; }
-
-    private:
-        T* m_node;
-    };
-#endif
-
     T* head() const { return m_head; }
     bool isEmpty() const { return m_head == nullptr; }
-#if 0
-    iterator begin() { return iterator(m_head); }
-    iterator end() { return iterator(nullptr); }
-#endif
 
     void addHead(T* node) {
         if (node == nullptr)

@@ -35,7 +35,7 @@ InterceptJPEG::plotScaled(const uint8_t* jpeg, uint32_t len,
     if ((err = m_job.checkPersistentError()) != nullptr)
         return persistentReturn(err);
 
-    if ((err = jpeg_plotscaled(jpeg, len, flags, x, y, scale, m_ws)) != nullptr)
+    if ((err = jpeg_plotscaled(jpeg, len, flags, x, y, scale, m_job)) != nullptr)
         return errorReturn(err);
 
     return nullptr;
@@ -64,13 +64,13 @@ InterceptJPEG::plotTransformed(const uint8_t* jpeg, uint32_t len,
             coords.points[i] = point;
         }
 
-        err = jpeg_plottransformed(jpeg, len, coords, m_ws);
+        err = jpeg_plottransformed(jpeg, len, coords, m_job);
     } else {
         Draw::Matrix matrix(Draw::Matrix::fromRaw6(matrixOrCoords));
         matrix.e += m_job.origin.dx - m_job.usersoffset.dx;
         matrix.f += m_job.origin.dy - m_job.usersoffset.dy;
 
-        err = jpeg_plottransformed(jpeg, len, matrix, m_ws);
+        err = jpeg_plottransformed(jpeg, len, matrix, m_job);
     }
 
     if (err)

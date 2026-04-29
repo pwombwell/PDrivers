@@ -44,7 +44,7 @@ static MyError jpeg_translate_by(int32_t x,
 
 static MyError jpeg_scaling(const Sprite::ScaleFactor *scale,
                             int32_t height,
-                            const CoreJobWS& coreJobWS,
+                            const CoreJobWS& coreJob,
                             Output& output)
 {
     int32_t scale_x = 1;
@@ -59,8 +59,8 @@ static MyError jpeg_scaling(const Sprite::ScaleFactor *scale,
         scale_y_den = (int32_t)scale->divisorY;
     }
 
-    scale_x <<= coreJobWS.screenVars.currxeig;
-    scale_y <<= coreJobWS.screenVars.curryeig;
+    scale_x <<= coreJob.screenVars.currxeig;
+    scale_y <<= coreJob.screenVars.curryeig;
 
     MyError err;
     if ((err = output_coordpair(scale_x, scale_x_den, output)) != nullptr)
@@ -280,7 +280,8 @@ static MyError jpeg_trans_matrix_scaling(const JPEG::Info& info, Output& output)
     return output.write("JM\n");
 }
 
-MyError jpeg_ctrans_handle(ColourTrans::Block& outTableDescriptor, CoreWS& ws)
+MyError jpeg_ctrans_handle(ColourTrans::Block& outTableDescriptor,
+                           CoreJobWS& coreJob)
 {
     return nullptr;
 }
@@ -291,10 +292,10 @@ MyError jpeg_plotscaled(const uint8_t *jpeg,
                         OS::Unit x,
                         OS::Unit y,
                         const Sprite::ScaleFactor *scale,
-                        CoreWS& ws)
+                        CoreJobWS& coreJob)
 {
-    JobWS& job = (JobWS&)*ws.currentJob();
-    PDriverWS& psWS = *(PDriverWS *)&ws;
+    JobWS& job(toJobWS(coreJob));
+    PDriverWS& ws(PDriverWS::instance());
     Output& output(job.output());
     PS_JPEG_Flags psFlags = PS_JPEG_Flags_None;
     MyError err = nullptr;
@@ -302,7 +303,7 @@ MyError jpeg_plotscaled(const uint8_t *jpeg,
     if (ws.m_countingPass)
         return nullptr;
 
-    *jpeg_buffer_sprite_slot(psWS) = 0;
+    *jpeg_buffer_sprite_slot(ws) = 0;
 
 #if PSCoordSpeedUps
     if ((err = ensure_OScoords(output, job)) != nullptr)
@@ -329,16 +330,18 @@ MyError jpeg_plotscaled(const uint8_t *jpeg,
     err = jpeg_do_output(jpeg, length, info, psFlags, job);
 
     // Clean up after jpeg_do_output()
-    jpeg_release_buffersprite(psWS);
-    
+    jpeg_release_buffersprite(ws);
+
     return err;
 }
 
 static MyError commonPrologue(const uint8_t* jpeg, uint32_t length,
                               JPEG::Info& info, PS_JPEG_Flags& psFlags,
-                              PDriverWS& ws, JobWS& job, Output& output)
+                              JobWS& job)
 {
     MyError err;
+    PDriverWS& ws(PDriverWS::instance());
+    Output& output(job.output());
 
     psFlags = PS_JPEG_Flags_None;
     *jpeg_buffer_sprite_slot(ws) = 0;
@@ -365,11 +368,11 @@ static MyError commonPrologue(const uint8_t* jpeg, uint32_t length,
 }
 
 MyError jpeg_plottransformed(const uint8_t *jpeg, uint32_t length,
-                             const Draw::Matrix& matrix, CoreWS& ws)
+                             const Draw::Matrix& matrix, CoreJobWS& coreJob)
 {
     MyError err;
-    PDriverWS& psWS = (PDriverWS&)ws;
-    JobWS& job = (JobWS&)*ws.currentJob();
+    JobWS& job(toJobWS(coreJob));
+    PDriverWS& ws(PDriverWS::instance());
     Output& output(job.output());
 
     if (ws.m_countingPass)
@@ -377,7 +380,7 @@ MyError jpeg_plottransformed(const uint8_t *jpeg, uint32_t length,
 
     JPEG::Info info;
     PS_JPEG_Flags psFlags;
-    if ((err = commonPrologue(jpeg, length, info, psFlags, psWS, job, output)) != nullptr)
+    if ((err = commonPrologue(jpeg, length, info, psFlags, job)) != nullptr)
         return err;
 
     if ((err = output.write(matrix.a.raw())) != nullptr)
@@ -401,17 +404,17 @@ MyError jpeg_plottransformed(const uint8_t *jpeg, uint32_t length,
     err = jpeg_do_output(jpeg, length, info, psFlags, job);
 
     // Clean up after jpeg_do_output()
-    jpeg_release_buffersprite(psWS);
+    jpeg_release_buffersprite(ws);
 
     return err;
 }
 
 MyError jpeg_plottransformed(const uint8_t *jpeg, uint32_t length,
-                             const Sprite::Coords& coords, CoreWS& ws)
+                             const Sprite::Coords& coords, CoreJobWS& coreJob)
 {
     MyError err;
-    PDriverWS& psWS = *(PDriverWS *)&ws;
-    JobWS& job = (JobWS&)*ws.currentJob();
+    JobWS& job(toJobWS(coreJob));
+    PDriverWS& ws(PDriverWS::instance());
     Output& output(job.output());
 
     if (ws.m_countingPass)
@@ -419,7 +422,7 @@ MyError jpeg_plottransformed(const uint8_t *jpeg, uint32_t length,
 
     JPEG::Info info;
     PS_JPEG_Flags psFlags;
-    if ((err = commonPrologue(jpeg, length, info, psFlags, psWS, job, output)) != nullptr)
+    if ((err = commonPrologue(jpeg, length, info, psFlags, job)) != nullptr)
         return err;
 
     for (int i = 0; i < 4; ++i) {
@@ -447,7 +450,7 @@ MyError jpeg_plottransformed(const uint8_t *jpeg, uint32_t length,
     err = jpeg_do_output(jpeg, length, info, psFlags, job);
 
     // Clean up after jpeg_do_output()
-    jpeg_release_buffersprite(psWS);
+    jpeg_release_buffersprite(ws);
 
     return err;
 }

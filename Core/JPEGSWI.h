@@ -30,7 +30,7 @@ private:
 
 private:
     CoreWS&     m_ws;
-    CoreJobWS&      m_job;
+    CoreJobWS&  m_job;
 };
 
 #endif

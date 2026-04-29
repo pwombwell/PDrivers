@@ -22,8 +22,12 @@ static void notifyFontsLost(CoreWS& ws)
 {
     JobManager& jobMgr(ws.jobMgr());
 
-    for (CoreJobWS* job = jobMgr.list(); job != nullptr; job = job->joblink)
+    for (CoreJobWS* job = jobMgr.firstJob();
+         job != nullptr;
+         job = jobMgr.nextJob(job))
+    {
         font_fontslost(*job);
+    }
 }
 
 CoreWS::~CoreWS()
@@ -67,7 +71,7 @@ CoreWS::initialise()
 MyError
 CoreWS::preFinalise()
 {
-    if (m_jobManager.list() != nullptr)
+    if (m_jobManager.hasJobs())
         return messages.lookupError(ErrorBlock_PrintInUse).toKernelOSError();
 
     return nullptr;
