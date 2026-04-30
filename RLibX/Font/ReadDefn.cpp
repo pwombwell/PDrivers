@@ -18,18 +18,21 @@ ReadDefn::ReadDefn()
 
 ReadDefn::~ReadDefn()
 {
-    delete m_buffer;
+    delete[] m_buffer;
 }
 
 MyError ReadDefn::init(FontHandle handle)
 {
+    delete[] m_buffer;
+    m_buffer = nullptr;
+
     uint32_t size;
     MyError err = _swix(Font_ReadDefn, _INR(0,1)|_IN(3)|_OUT(2),
                         handle, 0, 0x4c4c5546, &size);
     if (err)
         return err;    
 
-    m_buffer = new char(size);
+    m_buffer = new char[size];
     if (!m_buffer)
         return MyError::OOM();
 

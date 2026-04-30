@@ -172,7 +172,7 @@ static MyError draw_outputcapandjoin(const Draw::CapJoin* capJoin,
     }
     if ((err = output.write(capJoin->miterLimit().raw())) != nullptr)
         return err;
-    return output.write("CJ\n");
+    return output.write(" CJ\n");
 }
 
 /* Output the Draw transformation (matrix then origin-usersoffset) and flatness.
@@ -199,17 +199,17 @@ static MyError draw_outputtransformandflatness(const Draw::Matrix* matrix,
     Draw::Matrix defaultMatrix = Draw::Matrix::identity();
     const Draw::Matrix& drawMatrix = matrix ? *matrix : defaultMatrix;
 
-    if ((err = output.write(drawMatrix.a.raw())) != nullptr)
+    if ((err = output.writeCoordSpace(drawMatrix.a.raw())) != nullptr)
         return err;
-    if ((err = output.write(drawMatrix.b.raw())) != nullptr)
+    if ((err = output.writeCoordSpace(drawMatrix.b.raw())) != nullptr)
         return err;
-    if ((err = output.write(drawMatrix.c.raw())) != nullptr)
+    if ((err = output.writeCoordSpace(drawMatrix.c.raw())) != nullptr)
         return err;
-    if ((err = output.write(drawMatrix.d.raw())) != nullptr)
+    if ((err = output.writeCoordSpace(drawMatrix.d.raw())) != nullptr)
         return err;
-    if ((err = output.write(drawMatrix.e.raw())) != nullptr)
+    if ((err = output.writeCoordSpace(drawMatrix.e.raw())) != nullptr)
         return err;
-    if ((err = output.write(drawMatrix.f.raw())) != nullptr)
+    if ((err = output.writeCoordSpace(drawMatrix.f.raw())) != nullptr)
         return err;
 
     Offset<OS::Unit> t = job.origin - job.usersoffset;
@@ -720,7 +720,7 @@ static MyError draw_stroke_easy(Draw::Path path,
         return err;
     if ((err = output.write(thickness.raw())) != nullptr)
         return err;
-    if ((err = output.write("LW St ")) != nullptr)
+    if ((err = output.write(" LW St ")) != nullptr)
         return err;
 
     return output_grestore(job);

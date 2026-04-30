@@ -11,8 +11,11 @@
 #include "Core/Colour.h"
 #include "Core/Constants.h"
 #include "Core/Job.h"
-#include "Core/OS.h"
 #include "Core/Workspace.h"
+
+#include "RLibX/Font.h"
+#include "RLibX/Font/ReadDefn.h"
+#include "RLibX/MakePSFont.h"
 
 #include <stddef.h>
 #include <stdint.h>
@@ -85,11 +88,11 @@ static const char *font_makepsfont_resolve_name(const char *name,
         flags |= (1u << 3);
     }
 
-    MyError err = XMakePSFont_MakeFont(MakePSFont::OutputHandle_NameOnly,
-                                               name,
-                                               buffer,
-                                               &buffer_size,
-                                               flags);
+    MyError err = MakePSFont::xmakeFont(MakePSFont::OutputHandle_NameOnly,
+                                        name,
+                                        buffer,
+                                        &buffer_size,
+                                        flags);
     if (err != nullptr || buffer[0] == '\0') {
         return name;
     }
@@ -611,7 +614,7 @@ MyError font_stringstart(uint32_t *max_chars_minus1,
     }
 
     int32_t scale_x, scale_y;
-    if ((err = XFont_ReadScaleFactor(scale_x, scale_y)) != nullptr)
+    if ((err = Font::xreadScaleFactor(scale_x, scale_y)) != nullptr)
         return err;
     if ((err = output_gsave(jobWS, psWS)) != nullptr)
         return err;
@@ -808,12 +811,12 @@ MyError font_paintchunk(const uint8_t *chunk,
         chunk = chunk_copy;
     }
 
-    err = XFont_ReadDefn(font_handle,
-                         (char *)psWS.expansionbuffer,
-                         0x4C4C5546u,
-                         &size_x, &size_y);
+    Font::ReadDefn defn;
+    err = defn.init(font_handle);
     if (err)
         return err;
+    size_x = defn.pointsX().raw();
+    size_y = defn.pointsY().raw();
 
     PrinterFontResolution resolution = font_resolve_printer_name(font_handle, job, psWS);
     const char *pdf_font_name = resolution.name();

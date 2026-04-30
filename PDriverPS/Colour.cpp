@@ -20,7 +20,7 @@ static MyError emit_grey(uint8_t grey,
         return err;
     }
 
-    return output.write("G ");
+    return output.write(" G ");
 }
 
 static MyError emit_rgb(uint32_t bbGGRR00,
@@ -31,7 +31,7 @@ static MyError emit_rgb(uint32_t bbGGRR00,
         return err;
     }
 
-    return output.write("C ");
+    return output.write(" C ");
 }
 
 MyError colour_setrealrgb(uint32_t bbGGRR00, CoreJobWS& coreJob)

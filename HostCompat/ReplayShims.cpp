@@ -18,7 +18,9 @@
 
 #include "RLib/Constants/Sprite.h"
 #include "RLib/OS/Convert.h"
+#include "RLibX/Font.h"
 #include "RLibX/Font/ReadDefn.h"
+#include "RLibX/MakePSFont.h"
 #include "RLibX/OSGBPB.h"
 
 #include <errno.h>
@@ -40,6 +42,12 @@ struct ReplayFontDefinition
     std::string m_name;
     int32_t     m_sizeX;
     int32_t     m_sizeY;
+    int32_t     m_endX;
+    int32_t     m_endY;
+    int32_t     m_paintX;
+    int32_t     m_paintY;
+    bool        m_hasEnd;
+    bool        m_hasPaint;
 };
 
 struct ReplayFontMap
@@ -65,13 +73,19 @@ static const ReplayFontDefinition* findReplayFontDefinition(FontHandle handle)
 extern "C" void HostReplay_SetFontDefn(FontHandle handle,
                                         const char* name,
                                         int32_t sizeX,
-                                        int32_t sizeY)
+                                        int32_t sizeY,
+                                        int32_t endX,
+                                        int32_t endY)
 {
     for (size_t i = 0; i < g_replayFontDefinitions.size(); i++) {
         if (g_replayFontDefinitions[i].m_handle == handle) {
             g_replayFontDefinitions[i].m_name = name != nullptr ? name : "";
             g_replayFontDefinitions[i].m_sizeX = sizeX;
             g_replayFontDefinitions[i].m_sizeY = sizeY;
+            g_replayFontDefinitions[i].m_endX = endX;
+            g_replayFontDefinitions[i].m_endY = endY;
+            g_replayFontDefinitions[i].m_hasEnd = true;
+            g_replayFontDefinitions[i].m_hasPaint = false;
             return;
         }
     }
@@ -81,7 +95,27 @@ extern "C" void HostReplay_SetFontDefn(FontHandle handle,
     definition.m_name = name != nullptr ? name : "";
     definition.m_sizeX = sizeX;
     definition.m_sizeY = sizeY;
+    definition.m_endX = endX;
+    definition.m_endY = endY;
+    definition.m_paintX = 0;
+    definition.m_paintY = 0;
+    definition.m_hasEnd = true;
+    definition.m_hasPaint = false;
     g_replayFontDefinitions.push_back(definition);
+}
+
+extern "C" void HostReplay_SetFontPaintPosition(FontHandle handle,
+                                                int32_t x,
+                                                int32_t y)
+{
+    for (size_t i = 0; i < g_replayFontDefinitions.size(); i++) {
+        if (g_replayFontDefinitions[i].m_handle == handle) {
+            g_replayFontDefinitions[i].m_paintX = x;
+            g_replayFontDefinitions[i].m_paintY = y;
+            g_replayFontDefinitions[i].m_hasPaint = true;
+            return;
+        }
+    }
 }
 
 extern "C" void HostReplay_AddFontMap(const char* riscosName,
@@ -267,60 +301,9 @@ extern "C" void pdriver_entry(void)
 
 extern "C" _kernel_oserror* _swix(int swiNo, unsigned int flags, ...)
 {
+    UNUSED(flags);
     va_list args;
     va_start(args, flags);
-
-    if (swiNo == Font_ScanString) {
-        FontHandle handle = va_arg(args, FontHandle);
-        const uint8_t* str = va_arg(args, const uint8_t*);
-        uint32_t scanFlags = va_arg(args, uint32_t);
-        int32_t rawX = va_arg(args, int32_t);
-        int32_t rawY = va_arg(args, int32_t);
-        const void* coordBlock = nullptr;
-        if ((flags & _IN(5)) != 0u)
-            coordBlock = va_arg(args, const void*);
-        uint32_t length = va_arg(args, uint32_t);
-        OS::Millipoint* xOut = va_arg(args, OS::Millipoint*);
-        OS::Millipoint* yOut = va_arg(args, OS::Millipoint*);
-        uint32_t* splitOut = va_arg(args, uint32_t*);
-
-        {
-            MyError XFont_ScanString(FontHandle handle,
-                                     const uint8_t* str,
-                                     uint32_t flags,
-                                     int32_t* xInOut,
-                                     int32_t* yInOut,
-                                     const void* coordBlock,
-                                     uint32_t length,
-                                     uint32_t* splitOut)
-            {
-                int32_t sizeX = 12 * 1000;
-                const ReplayFontDefinition* definition = findReplayFontDefinition(handle);
-                if (definition != nullptr && definition->m_sizeX > 0)
-                    sizeX = definition->m_sizeX;
-
-                if (xInOut != nullptr)
-                    *xInOut = (int32_t)length * sizeX / 2;
-                if (yInOut != nullptr)
-                    *yInOut = 0;
-                if (splitOut != nullptr)
-                    *splitOut = length;
-                return nullptr;
-            }
-
-
-        }
-
-        if (err == nullptr) {
-            if (xOut != nullptr)
-                *xOut = OS::Millipoint(rawX);
-            if (yOut != nullptr)
-                *yOut = OS::Millipoint(rawY);
-        }
-
-        va_end(args);
-        return err.toKernelOSError();
-    }
 
     if (swiNo == OS_SpriteOp) {
         uint32_t reason = va_arg(args, uint32_t);
@@ -756,6 +739,19 @@ MyError XMakePSFont_MakeFont(FileHandle outputHandle,
     return nullptr;
 }
 
+MyError MakePSFont::xmakeFont(FileHandle outputHandle,
+                              const char* fontName,
+                              char* returnNameBuffer,
+                              uint32_t* bufferSizeInOut,
+                              uint32_t flags)
+{
+    return XMakePSFont_MakeFont(outputHandle,
+                                fontName,
+                                returnNameBuffer,
+                                bufferSizeInOut,
+                                flags);
+}
+
 MyError XPDriver_MiscOp(uint32_t reason,
                         void* buffer,
                         uint32_t* sizeInOut,
@@ -864,6 +860,9 @@ namespace OS {
 
 MyError openFile(const char* filename, FileHandle& file)
 {
+    if (filename != nullptr && strstr(filename, "PDriver$PS") != nullptr)
+        filename = "/dev/null";
+
     int fd = open(filename, O_RDONLY);
     if (fd < 0)
         return makePosixError("open");
@@ -904,6 +903,82 @@ bool readEscapeState()
 } // namespace OS
 
 namespace Font {
+
+MyError xreadScaleFactor(int32_t& x, int32_t& y)
+{
+    return XFont_ReadScaleFactor(x, y);
+}
+
+MyError xlistFonts(char* buffer, int32_t* context, int32_t path)
+{
+    return XFont_ListFonts(buffer, context, path);
+}
+
+static bool replayScanOffsetIsUsable(int32_t dx, int32_t dy)
+{
+    return dx > -10000000 && dx < 10000000 &&
+           dy > -10000000 && dy < 10000000;
+}
+
+static MyError replayScanString(FontHandle handle,
+                                uint32_t flags,
+                                Offset<OS::Millipoint>& offset,
+                                uint32_t length,
+                                uint32_t* splitOut)
+{
+    int32_t sizeX = 12 * 1000;
+    const ReplayFontDefinition* definition = findReplayFontDefinition(handle);
+    if ((flags & FontPaintFlag_Matrix) == 0 &&
+        definition != nullptr && definition->m_hasEnd && definition->m_hasPaint) {
+        int32_t dx = definition->m_endX - definition->m_paintX;
+        int32_t dy = definition->m_endY - definition->m_paintY;
+        if (replayScanOffsetIsUsable(dx, dy)) {
+            offset.dx = OS::Millipoint(dx);
+            offset.dy = OS::Millipoint(dy);
+            if (splitOut != nullptr)
+                *splitOut = length;
+
+            return nullptr;
+        }
+    }
+
+    {
+        if (definition != nullptr && definition->m_sizeX > 0)
+            sizeX = definition->m_sizeX;
+
+        offset.dx = OS::Millipoint((int32_t)length * sizeX / 2);
+        offset.dy = OS::Millipoint(0);
+    }
+
+    if (splitOut != nullptr)
+        *splitOut = length;
+
+    return nullptr;
+}
+
+MyError scanString(FontHandle handle,
+                   const uint8_t* str,
+                   uint32_t flags,
+                   Offset<OS::Millipoint>& offset,
+                   const ScanStringBlock& coordBlock,
+                   uint32_t length,
+    uint32_t* splitOut)
+{
+    UNUSED(str);
+    UNUSED(coordBlock);
+    return replayScanString(handle, flags, offset, length, splitOut);
+}
+
+MyError scanString(FontHandle handle,
+                   const uint8_t* str,
+                   uint32_t flags,
+                   Offset<OS::Millipoint>& offset,
+                   uint32_t length,
+    uint32_t* splitOut)
+{
+    UNUSED(str);
+    return replayScanString(handle, flags, offset, length, splitOut);
+}
 
 ReadDefn::ReadDefn()
     : m_buffer(nullptr)
@@ -947,6 +1022,14 @@ uint32_t readVarValSize(char const* var, VarType varType)
     UNUSED(var);
     UNUSED(varType);
     return 0;
+}
+
+MyError xreadEscapeState(bool& escaped)
+{
+    int escapedInt = 0;
+    MyError err = XOS_ReadEscapeState(&escapedInt);
+    escaped = escapedInt != 0;
+    return err;
 }
 
 MyError xreadVarVal(char const* var,

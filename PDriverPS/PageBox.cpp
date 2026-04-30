@@ -9,12 +9,15 @@
 #include "Private.h"
 
 #include "Core/Job.h"
-#include "Core/OS.h"
 #include "Core/Workspace.h"
 
 #include "RLib/OS/CharInput.h"
 #include "RLib/OS/Convert.h"
 #include "RLib/OS/File.h"
+
+#include "RLibX/Font.h"
+#include "RLibX/MakePSFont.h"
+#include "RLibX/OS.h"
 
 #include <stddef.h>
 
@@ -24,7 +27,9 @@ static MyError pagebox_generateprologue(JobWS& job);
 
 #if PSDebugEscapes
 static MyError readescapestate(int *escaped) {
-    MyError err = XOS_ReadEscapeState(escaped);
+    bool escapedBool = false;
+    MyError err = OS::xreadEscapeState(escapedBool);
+    *escaped = escapedBool;
     if (!err) {
         volatile uint32_t *debug_ptr = (volatile uint32_t *)(uintptr_t)0x100000;
         *debug_ptr = (*escaped) ? 1u : 0u;
@@ -230,7 +235,7 @@ debugLog("declaring fonts list %p", node);
             flags |= 8u;
         }
 
-        (void)XMakePSFont_MakeFont(job.jobhandle, name, nullptr, nullptr, flags);
+        (void)MakePSFont::xmakeFont(job.jobhandle, name, nullptr, nullptr, flags);
 
         node = node->m_next;
     }
@@ -326,19 +331,19 @@ MyError pagebox_setup(int32_t copies,
 
     if ((err = output.write(job.pageSize.rect.x0)) != nullptr)
         return err;
-    if ((err = output.write("MP ")) != nullptr)
+    if ((err = output.write(" MP ")) != nullptr)
         return err;
     if ((err = output.write(job.pageSize.rect.y0)) != nullptr)
         return err;
-    if ((err = output.write("MP ")) != nullptr)
+    if ((err = output.write(" MP ")) != nullptr)
         return err;
     if ((err = output.write(job.pageSize.rect.x1)) != nullptr)
         return err;
-    if ((err = output.write("MP ")) != nullptr)
+    if ((err = output.write(" MP ")) != nullptr)
         return err;
-    if ((err = output.write(job.pageSize.rect.x1)) != nullptr)
+    if ((err = output.write(job.pageSize.rect.y1)) != nullptr)
         return err;
-    if ((err = output.write("MP \n")) != nullptr)
+    if ((err = output.write(" MP \n")) != nullptr)
         return err;
 
     return output.write("PS\n");
@@ -376,7 +381,7 @@ MyError pagebox_nextbox(uint32_t& copies,
             return err;
         if ((err = output.write(copies)) != nullptr)
             return err;
-        if ((err = output.write("Copies\n")) != nullptr)
+        if ((err = output.write(" Copies\n")) != nullptr)
             return err;
         if ((err = output.write("end\n")) != nullptr)
             return err;
@@ -398,11 +403,11 @@ MyError pagebox_nextbox(uint32_t& copies,
 
     if ((err = output.writeCoord(rect->rectbottomleft.x)) != nullptr)
         return err;
-    if ((err = output.write("MP ")) != nullptr)
+    if ((err = output.write(" MP ")) != nullptr)
         return err;
     if ((err = output.writeCoord(rect->rectbottomleft.y)) != nullptr)
         return err;
-    if ((err = output.write("MP T\n")) != nullptr)
+    if ((err = output.write(" MP T\n")) != nullptr)
         return err;
 
     coreJob.userstransform = rect->recttransform;
@@ -557,7 +562,7 @@ MyError pagebox_generateprologue(JobWS& job)
 
             for (;;) {
                 int32_t context = list_context;
-                if ((err = XFont_ListFonts(buffer, &context, -1)) != nullptr)
+                if ((err = Font::xlistFonts(buffer, &context, -1)) != nullptr)
                     return err;
                 if (context == -1) {
                     break;

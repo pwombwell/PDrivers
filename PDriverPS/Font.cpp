@@ -11,11 +11,11 @@
 #include "Core/Colour.h"
 #include "Core/Constants.h"
 #include "Core/Job.h"
-#include "Core/OS.h"
 #include "Core/Workspace.h"
 
 #include "RLibX/Font.h"
 #include "RLibX/Font/ReadDefn.h"
+#include "RLibX/OS.h"
 
 #include <stddef.h>
 #include <stdint.h>
@@ -259,7 +259,7 @@ MyError font_stringstart(uint32_t *max_chars_minus1,
     }
 
     int32_t scale_x, scale_y;
-    if ((err = XFont_ReadScaleFactor(scale_x, scale_y)) != nullptr)
+    if ((err = Font::xreadScaleFactor(scale_x, scale_y)) != nullptr)
         return err;
     if ((err = output_gsave(output, jobWS)) != nullptr)
         return err;

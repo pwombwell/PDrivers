@@ -290,22 +290,20 @@ MyError XFont_CurrentFont(FontHandle &font, uint32_t &bg, uint32_t &fg, uint32_t
 MyError XFont_ReadDefn(FontHandle handle, char *buffer, uint32_t flags,
                                int32_t *x_out, int32_t *y_out) {
     uint32_t r2 = 0;
-    uint32_t r4 = 0;
-    uint32_t r5 = 0;
+    uint32_t r3 = 0;
     MyError err = _swix(Font_ReadDefn,
-                                 _IN(0) | _IN(1) | _IN(3) | _OUT(2) | _OUT(4) | _OUT(5),
+                                 _IN(0) | _IN(1) | _IN(3) | _OUT(2) | _OUT(3),
                                  (uint32_t)handle,
                                  buffer,
                                  flags,
                                  &r2,
-                                 &r4,
-                                 &r5);
+                                 &r3);
     if (!err) {
         if (x_out != nullptr) {
-            *x_out = (int32_t)r4;
+            *x_out = (int32_t)r2;
         }
         if (y_out != nullptr) {
-            *y_out = (int32_t)r5;
+            *y_out = (int32_t)r3;
         }
     }
     return err;

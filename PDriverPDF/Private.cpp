@@ -6,11 +6,13 @@
 #include "PDriverPDF.h"
 
 #include "Core/Job.h"
-#include "Core/OS.h"
 #include "Core/Workspace.h"
 
 #include "RLib/OS.h"
 #include "RLib/OS/Convert.h"
+
+#include "RLibX/Font.h"
+#include "RLibX/OS.h"
 
 #include <stddef.h>
 #include <string.h>
@@ -27,7 +29,9 @@ Module* Module::create(void* pw)
 
 #if PSDebugEscapes
 static MyError readescapestate(int *escaped) {
-    MyError err = XOS_ReadEscapeState(escaped);
+    bool escapedBool = false;
+    MyError err = OS::xreadEscapeState(escapedBool);
+    *escaped = escapedBool;
     if (!err) {
         volatile uint32_t *debug_ptr = (volatile uint32_t *)(uintptr_t)0x100000;
         *debug_ptr = (*escaped) ? 1u : 0u;
@@ -92,7 +96,9 @@ static MyError output_PSstring_dir(const uint8_t* str,
 #if PSDebugEscapes
             err = readescapestate(&escaped);
 #else
-            err = XOS_ReadEscapeState(&escaped);
+            bool escapedBool = false;
+            err = OS::xreadEscapeState(escapedBool);
+            escaped = escapedBool;
 #endif
             if (err)
                 return err;
@@ -178,7 +184,7 @@ MyError ensure_OScoords(Output& output, JobWS& job)
 MyError ensure_textcoords(Output& output, JobWS& job)
 {
     int32_t scale_x, scale_y;
-    MyError err = XFont_ReadScaleFactor(scale_x, scale_y);
+    MyError err = Font::xreadScaleFactor(scale_x, scale_y);
     if (err) {
         return err;
     }

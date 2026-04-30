@@ -13,6 +13,7 @@
 #include "Core/UserRectangle.h"
 #include "Core/Workspace.h"
 
+#include "RLibX/Font/ReadDefn.h"
 #include "RLibX/OSGBPB.h"
 
 #include <stdarg.h>
@@ -216,15 +217,15 @@ static MyError captureLogFontState(CoreJobWS& job)
 {
     const FontPaintState& fontPaint = CoreWS::instance().fontPaint();
 
-    char fontName[128];
-    fontName[0] = '\0';
+    Font::ReadDefn defn;
+    const char* fontName = "";
     int32_t sizeX = 0;
     int32_t sizeY = 0;
-    (void)XFont_ReadDefn(fontPaint.m_font,
-                         fontName,
-                         0x4C4C5546u,
-                         &sizeX,
-                         &sizeY);
+    if (defn.init(fontPaint.m_font) == nullptr) {
+        fontName = defn.getIdentifier().text();
+        sizeX = defn.pointsX().raw();
+        sizeY = defn.pointsY().raw();
+    }
 
     char line[512];
     int count = snprintf(line, sizeof(line),

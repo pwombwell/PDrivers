@@ -20,6 +20,19 @@
 
 struct ReplayDrawBlock;
 
+struct ReplayPageboxResult
+{
+    uint32_t m_copiesIn;
+    uint32_t m_copiesOut;
+    uint32_t m_rectId;
+    Rect<OS::Unit> m_box;
+    uint32_t m_bg;
+    Point<OS::Millipoint> m_bottomLeft;
+    Offset<OS::Unit> m_offset;
+    Size<OS::Unit> m_size;
+    Draw::DimensionlessTransform m_transform;
+};
+
 struct ReplayState
 {
     CoreWS& m_ws;
@@ -30,6 +43,8 @@ struct ReplayState
     ReplayDrawBlock* m_drawBlock;
     std::string m_drawOp;
     std::vector<std::string> m_drawBeginTokens;
+    std::vector<ReplayPageboxResult> m_pageboxResults;
+    size_t m_nextPageboxSetupResult;
 };
 
 // TODO(capture-replay): this dispatcher currently replays scalar arguments
@@ -41,11 +56,17 @@ static const FileHandle kReplayFile = 1;
 extern "C" void HostReplay_SetFontDefn(FontHandle handle,
                                         const char* name,
                                         int32_t sizeX,
-                                        int32_t sizeY);
+                                        int32_t sizeY,
+                                        int32_t endX,
+                                        int32_t endY);
+extern "C" void HostReplay_SetFontPaintPosition(FontHandle handle,
+                                                int32_t x,
+                                                int32_t y);
 extern "C" void HostReplay_AddFontMap(const char* riscosName,
                                        const char* alienName,
                                        uint32_t word);
 
+static void decodeQuotedBytes(const std::string& text, std::vector<uint8_t>& out);
 
 static void usage(const char* argv0)
 {
@@ -434,16 +455,14 @@ static MyError applyCapturedPageboxNextboxResult(const std::vector<std::string>&
     if (tokens.size() < 3)
         return nullptr;
 
-    // pagebox_nextbox_result is the captured result of the Device.h call, not a
-    // request to invoke the selected backend's pagebox_nextbox() again. Calling
-    // the PDF backend here makes it believe there are no real rectangles in the
-    // host replay job and it closes the page stream before subsequent drawing.
     const uint32_t copiesOut = argUnsigned(tokens, 2, 0);
-    if (copiesOut == 0)
-        return nullptr;
+    uint32_t copies = argUnsigned(tokens, 1, 1);
+    uint32_t rectId = 0;
+    Rect<OS::Unit> box;
+    err = pagebox_nextbox(copies, rectId, box, currentJob(replay));
 
-    if (tokens.size() < 19)
-        return nullptr;
+    if (err != nullptr || copiesOut == 0 || tokens.size() < 19)
+        return err;
 
     CoreJobWS& job = currentJob(replay);
 
@@ -460,6 +479,125 @@ static MyError applyCapturedPageboxNextboxResult(const std::vector<std::string>&
     job.userstransform.d = Draw::TransformUnit::fromRaw(argSigned(tokens, 18, job.userstransform.d.raw()));
 
     return nullptr;
+}
+
+static bool parseCapturedPageboxNextboxResult(const std::vector<std::string>& tokens,
+                                              ReplayPageboxResult& result)
+{
+    if (tokens.size() < 19 || tokens[0] != "pagebox_nextbox_result")
+        return false;
+
+    result.m_copiesIn = argUnsigned(tokens, 1, 1);
+    result.m_copiesOut = argUnsigned(tokens, 2, 0);
+    if (result.m_copiesOut == 0)
+        return false;
+
+    result.m_rectId = argUnsigned(tokens, 3, 0);
+    result.m_box.x0 = OS::Unit(argSigned(tokens, 4, 0));
+    result.m_box.y0 = OS::Unit(argSigned(tokens, 5, 0));
+    result.m_box.x1 = OS::Unit(argSigned(tokens, 6, 0));
+    result.m_box.y1 = OS::Unit(argSigned(tokens, 7, 0));
+    result.m_bg = argUnsigned(tokens, 8, 0);
+    result.m_bottomLeft.x = OS::Millipoint(argSigned(tokens, 9, 0));
+    result.m_bottomLeft.y = OS::Millipoint(argSigned(tokens, 10, 0));
+    result.m_offset.dx = OS::Unit(argSigned(tokens, 11, 0));
+    result.m_offset.dy = OS::Unit(argSigned(tokens, 12, 0));
+    result.m_size.width = OS::Unit(argSigned(tokens, 13, 0));
+    result.m_size.height = OS::Unit(argSigned(tokens, 14, 0));
+    result.m_transform.a = Draw::TransformUnit::fromRaw(argSigned(tokens, 15, 65536));
+    result.m_transform.b = Draw::TransformUnit::fromRaw(argSigned(tokens, 16, 0));
+    result.m_transform.c = Draw::TransformUnit::fromRaw(argSigned(tokens, 17, 0));
+    result.m_transform.d = Draw::TransformUnit::fromRaw(argSigned(tokens, 18, 65536));
+
+    return true;
+}
+
+static MyError addCapturedPageboxRect(CoreJobWS& job,
+                                      const ReplayPageboxResult& result)
+{
+    Rect<OS::Unit> rect(result.m_offset.dx,
+                        result.m_offset.dy,
+                        result.m_offset.dx + result.m_size.width,
+                        result.m_offset.dy + result.m_size.height);
+
+    if (!job.addNewUserRect(result.m_rectId, rect, result.m_transform,
+                            result.m_bottomLeft, result.m_bg))
+        return MyError::OOM();
+
+    return nullptr;
+}
+
+static MyError prepareCapturedPageboxSetup(ReplayState& replay)
+{
+    CoreJobWS& job = currentJob(replay);
+
+    job.clearRectangles();
+    if (replay.m_nextPageboxSetupResult < replay.m_pageboxResults.size()) {
+        MyError err = addCapturedPageboxRect(job,
+                                             replay.m_pageboxResults[replay.m_nextPageboxSetupResult]);
+        if (err != nullptr)
+            return err;
+
+        replay.m_nextPageboxSetupResult++;
+    }
+
+    job.numberofpages++;
+
+    return nullptr;
+}
+
+static std::string decodeCaptureString(const std::string& text)
+{
+    std::vector<uint8_t> bytes;
+    decodeQuotedBytes(text, bytes);
+    if (bytes.empty())
+        return std::string();
+
+    return std::string((const char*)&bytes[0], bytes.size());
+}
+
+static std::string replayPSFontName(const std::string& name)
+{
+    Font::Identifier identifier(name.c_str());
+    const char* fontName = identifier.locateName();
+    if (fontName == nullptr)
+        return std::string("Courier");
+
+    std::string out("RO_");
+    for (const char* p = fontName; *p != '\0' && *p != '\\'; ++p)
+        out += *p;
+
+    const char* encoding = identifier.findField('E');
+    if (encoding != nullptr) {
+        out += "_E";
+        for (const char* p = encoding; *p != '\0' && *p != '\\'; ++p) {
+            char c = *p;
+            if (p == encoding && c >= 'a' && c <= 'z')
+                c = c - ('a' - 'A');
+            out += c;
+        }
+    }
+
+    return out;
+}
+
+static void addCapturedFontMap(ReplayState& replay, const std::string& name)
+{
+    std::string psName = replayPSFontName(name);
+    (void)currentJob(replay).jobfontlist.addFont(CtrlString(name.c_str()),
+                                                 CtrlString(psName.c_str()),
+                                                 FontBlockWord(PDriverMiscOp_PS_Font),
+                                                 FontBlockAddFlag_OverwriteExisting);
+}
+
+static void preScanReplay(const std::vector<std::vector<std::string> >& lines,
+                          ReplayState& replay)
+{
+    for (size_t i = 0; i < lines.size(); i++) {
+        ReplayPageboxResult result;
+        if (parseCapturedPageboxNextboxResult(lines[i], result))
+            replay.m_pageboxResults.push_back(result);
+    }
 }
 
 static std::vector<std::string> splitTokens(const std::string& line)
@@ -689,7 +827,9 @@ static bool dispatch(const std::vector<std::string>& tokens,
         if (err == nullptr) {
             int32_t copies = argSigned(tokens, 1, 1);
             uint32_t sequence = argUnsigned(tokens, 2, 0);
-            err = pagebox_setup(copies, sequence, nullptr, currentJob(replay));
+            err = prepareCapturedPageboxSetup(replay);
+            if (err == nullptr)
+                err = pagebox_setup(copies, sequence, nullptr, currentJob(replay));
         }
     } else if (op == "pagebox_nextbox" || op == "pagebox_nextbox_result") {
         if (op == "pagebox_nextbox_result")
@@ -972,11 +1112,14 @@ static bool dispatch(const std::vector<std::string>& tokens,
                 matrix[i] = argSigned(tokens, 5 + i, i == 0 || i == 3 ? 65536 : 0);
             fontPaint.m_matrix = Draw::Matrix::fromRaw6(matrix);
 
-            std::string name = stripCaptureQuotes(joinTokensFrom(tokens, 13));
+            std::string name = decodeCaptureString(joinTokensFrom(tokens, 13));
             HostReplay_SetFontDefn(fontPaint.m_font,
                                    name.c_str(),
                                    argSigned(tokens, 11, 12000),
-                                   argSigned(tokens, 12, 12000));
+                                   argSigned(tokens, 12, 12000),
+                                   fontPaint.m_paintEndPosition.x.raw(),
+                                   fontPaint.m_paintEndPosition.y.raw());
+            addCapturedFontMap(replay, name);
         }
     } else if (op == "font_declare") {
         err = ensureJob(replay);
@@ -1025,6 +1168,9 @@ static bool dispatch(const std::vector<std::string>& tokens,
                 decodeQuotedBytes(joinTokensFrom(tokens, 5), chunk);
                 length = (uint32_t)chunk.size();
             }
+            HostReplay_SetFontPaintPosition(replay.m_ws.fontPaint().m_font,
+                                            argSigned(tokens, 2, 0),
+                                            argSigned(tokens, 3, 0));
             err = font_paintchunk(length ? &chunk[0] : nullptr,
                                   Point<OS::Millipoint>(argSigned(tokens, 2, 0),
                                                         argSigned(tokens, 3, 0)),
@@ -1166,11 +1312,15 @@ int main(int argc, char** argv)
         0,
         nullptr,
         std::string(),
-        std::vector<std::string>()
+        std::vector<std::string>(),
+        std::vector<ReplayPageboxResult>(),
+        0
     };
 
     std::string line;
     uint32_t lineNumber = 0;
+    std::vector<std::vector<std::string> > lines;
+    std::vector<uint32_t> lineNumbers;
     while (std::getline(input, line)) {
         lineNumber++;
         if (line.empty())
@@ -1182,7 +1332,14 @@ int main(int argc, char** argv)
         if (tokens.empty())
             continue;
 
-        if (!dispatch(tokens, lineNumber, replay))
+        lines.push_back(tokens);
+        lineNumbers.push_back(lineNumber);
+    }
+
+    preScanReplay(lines, replay);
+
+    for (size_t i = 0; i < lines.size(); i++) {
+        if (!dispatch(lines[i], lineNumbers[i], replay))
             return 1;
     }
 
