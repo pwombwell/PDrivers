@@ -284,9 +284,33 @@ extern "C" _kernel_oserror* _swix(int swiNo, unsigned int flags, ...)
         OS::Millipoint* yOut = va_arg(args, OS::Millipoint*);
         uint32_t* splitOut = va_arg(args, uint32_t*);
 
-        MyError err = XFont_ScanString(handle, str, scanFlags,
-                                       &rawX, &rawY, coordBlock,
-                                       length, splitOut);
+        {
+            MyError XFont_ScanString(FontHandle handle,
+                                     const uint8_t* str,
+                                     uint32_t flags,
+                                     int32_t* xInOut,
+                                     int32_t* yInOut,
+                                     const void* coordBlock,
+                                     uint32_t length,
+                                     uint32_t* splitOut)
+            {
+                int32_t sizeX = 12 * 1000;
+                const ReplayFontDefinition* definition = findReplayFontDefinition(handle);
+                if (definition != nullptr && definition->m_sizeX > 0)
+                    sizeX = definition->m_sizeX;
+
+                if (xInOut != nullptr)
+                    *xInOut = (int32_t)length * sizeX / 2;
+                if (yInOut != nullptr)
+                    *yInOut = 0;
+                if (splitOut != nullptr)
+                    *splitOut = length;
+                return nullptr;
+            }
+
+
+        }
+
         if (err == nullptr) {
             if (xOut != nullptr)
                 *xOut = OS::Millipoint(rawX);
@@ -707,34 +731,6 @@ MyError XFont_ListFonts(char* buffer, int32_t* context, int32_t path)
             *buffer = '\0';
     }
 
-    return nullptr;
-}
-
-MyError XFont_ScanString(FontHandle handle,
-                         const uint8_t* str,
-                         uint32_t flags,
-                         int32_t* xInOut,
-                         int32_t* yInOut,
-                         const void* coordBlock,
-                         uint32_t length,
-                         uint32_t* splitOut)
-{
-    UNUSED(handle);
-    UNUSED(str);
-    UNUSED(flags);
-    UNUSED(coordBlock);
-
-    int32_t sizeX = 12 * 1000;
-    const ReplayFontDefinition* definition = findReplayFontDefinition(handle);
-    if (definition != nullptr && definition->m_sizeX > 0)
-        sizeX = definition->m_sizeX;
-
-    if (xInOut != nullptr)
-        *xInOut = (int32_t)length * sizeX / 2;
-    if (yInOut != nullptr)
-        *yInOut = 0;
-    if (splitOut != nullptr)
-        *splitOut = length;
     return nullptr;
 }
 

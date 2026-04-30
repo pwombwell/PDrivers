@@ -763,7 +763,6 @@ MyError font_paintchunk(const uint8_t *chunk,
     PDriverWS& psWS = PDriverWS::instance();
     const FontPaintState& fontPaint = psWS.fontPaint();
 
-#if PDF_FONT_STUB
     MyError err = nullptr;
 
     if (length == 0) {
@@ -895,7 +894,7 @@ MyError font_paintchunk(const uint8_t *chunk,
         font_size_16 = 160;
     }
     /* Built-in PDF fonts use a baseline origin; the RISC OS paint position
-       passed here is the top of the character cell. */
+       passed here is the top of the character cell. Really?! Seems unlikely. */
     OS::Millipoint font_height(font_size_16 * 25);
     start.y += font_height;
     end.y += font_height;
@@ -914,11 +913,11 @@ MyError font_paintchunk(const uint8_t *chunk,
     if (!needs_positioning) {
         if ((flags & FontPaintFlag_Matrix) != 0u) {
             const Draw::Matrix& m = fontPaint.m_matrix;
-            OS::Millipoint tx = start.x + OS::Millipoint(m.e.raw() >> 8);
-            OS::Millipoint ty = start.y + OS::Millipoint(m.f.raw() >> 8);
-            err = font_output_text_matrix(m, tx, ty, output);
+            FontOffset offset(m.e.raw() >> 8, m.f.raw() >> 8);
+            FontPoint t = start + offset;
+            err = font_output_text_matrix(m, t, output);
         } else {
-            err = font_output_identity_text_matrix(start.x, start.y, output);
+            err = font_output_identity_text_matrix(start, output);
         }
         if (err) {
             goto font_stub_cleanup;
@@ -998,305 +997,6 @@ font_stub_cleanup:
         (void)rma_free(chunk_copy);
     }
     return err;
-#else
-    CoreJobWS& coreJob = &coreJob;
-    MyError err = nullptr;
-#if PSDebugFont
-    if ((err = output.write("% font_paintchunk\n")) != nullptr)
-        return err;
-#endif
-
-    if (pass == 2) {
-        uint32_t new_rgb = font_getbgrgb(job);
-        uint32_t *pending = &psWS.globaltempws.fontPlotting.pendingrubout_rgb;
-        uint32_t pending_rgb = pending[0];
-        int32_t pending_left = (int32_t)pending[1];
-
-        if (new_rgb != pending_rgb) {
-            err = font_dorubout(handle, job,
-                                pending_rgb, pending_left, x);
-            if (err) {
-                return err;
-            }
-            pending[0] = new_rgb;
-            pending[1] = (uint32_t)x;
-        }
-        return nullptr;
-    }
-
-    uint32_t font_handle = fontPaint.m_font;
-    int font_changed = 0;
-
-#if PSTextSpeedUps
-    GraphicsContext& ctx(jobWS.m_context.current());
-    if (ctx.m_font != font_handle) {
-        ctx.m_font = font_handle;
-        font_changed = 1;
-    }
-#else
-    FontHandle* current = &psWS.globaltempws.fontPlotting.currentPSfont;
-    if (*current != font_handle) {
-        *current = font_handle;
-        font_changed = 1;
-    }
-#endif
-
-    if (font_changed) {
-        int32_t size_x = 0;
-        int32_t size_y = 0;
-        err = XFont_ReadDefn((int32_t)font_handle,
-                             (char *)psWS.expansionbuffer,
-                             0x4C4C5546u,
-                             &size_x, &size_y);
-        if (err) {
-            return err;
-        }
-
-        PrinterFontResolution resolution = font_resolve_printer_name(font_handle, jobWS, psWS);
-        const char *ps_font_name = resolution.name();
-#if PSDebugFont
-        if (resolution.fromCache()) {
-            (void)output.write("% Font handle ");
-            (void)output.writeSpace((int32_t)font_handle);
-            (void)output.write(" maps to ");
-            (void)output.write(ps_font_name);
-            (void)output.write('\n');
-        }
-        if (resolution.wasDeclared()) {
-            (void)output.write("% Mapping font handle ");
-            (void)output.writeSpace((int32_t)font_handle);
-            (void)output.write(" to ");
-            (void)output.write(ps_font_name);
-            (void)output.write('\n');
-        }
-#endif
-
-        if ((err = output.write('/')) != nullptr)
-            return err;
-        const char *p = ps_font_name;
-        while ((unsigned char)*p >= 32) {
-            unsigned char ch = (unsigned char)*p++;
-            if (ch == '*') {
-                continue;
-            }
-            if ((err = output.write(ch)) != nullptr)
-                return err;
-        }
-        if ((err = output.write(' ')) != nullptr)
-            return err;
-        if ((err = output_coordpair(size_x, size_y, psWS)) != nullptr)
-            return err;
-        if ((err = output.write("Fn\n")) != nullptr)
-            return err;
-    }
-
-    uint32_t flags = fontPaint.m_flags;
-
-    if ((flags & FontPaintFlag_Reversed) != 0) {
-        err = output_PSstringBackwards(chunk, length, psWS);
-    } else {
-        err = output_PSstring(chunk, length, psWS);
-    }
-    if (err) {
-        return err;
-    }
-
-    uint32_t rgb = font_getfgrgb(job);
-    if ((err = colour_setrealrgb(rgb, job)) != nullptr)
-        return err;
-#if PSCoordSpeedUps
-    if ((err = colour_ensure(job)) != nullptr)
-        return err;
-#endif
-
-#if PSDebugFont
-    if ((err = output.write("\n% fontpaint_flags = ")) != nullptr)
-        return err;
-    if ((err = output.writeSpace((int32_t)flags)) != nullptr)
-        return err;
-    if ((err = output.write('\n')) != nullptr)
-        return err;
-#endif
-
-    if ((flags & FontPaintFlag_Matrix) != 0) {
-        if ((err = output.write("GS ")) != nullptr)
-            return err;
-
-        const Draw::Matrix& m = fontPaint.m_matrix;
-        if ((err = output_coordpair(m.a.raw(), m.b.raw(), psWS)) != nullptr)
-            return err;
-        if ((err = output_coordpair(m.c.raw(), m.d.raw(), psWS)) != nullptr)
-            return err;
-        int32_t tx = m.e.raw() << 8;
-        int32_t ty = m.f.raw() << 8;
-        if ((err = output_coordpair(tx, ty, psWS)) != nullptr)
-            return err;
-
-        int32_t start_x = x;
-        int32_t start_y = y;
-        if ((flags & FontPaintFlag_Reversed) != 0) {
-            start_x = fontPaint.m_paintEndPosition.x.raw();
-            start_y = fontPaint.m_paintEndPosition.y.raw();
-        }
-        if ((err = output_coordpair(start_x, start_y, psWS)) != nullptr)
-            return err;
-
-        if ((err = output.write("T SDM\n")) != nullptr)
-            return err;
-    }
-
-    int32_t spaceaddX = fontPaint.m_adjustments.m_spaceAddX.raw();
-    int32_t spaceaddY = fontPaint.m_adjustments.m_spaceAddY.raw();
-    int32_t charaddX = fontPaint.m_adjustments.m_charAddX.raw();
-    int32_t charaddY = fontPaint.m_adjustments.m_charAddY.raw();
-
-    if ((spaceaddX | spaceaddY | charaddX | charaddY) != 0) {
-        if ((err = output_coordpair(spaceaddX, spaceaddY, psWS)) != nullptr)
-            return err;
-#if PSAxisAlignedJustification
-        if ((flags & FontPaintFlag_Matrix) != 0) {
-            if ((err = output.write("IT ")) != nullptr)
-                return err;
-        }
-#endif
-
-        if ((err = output.write("32 ")) != nullptr)
-            return err;
-
-        if ((err = output_coordpair(charaddX, charaddY, psWS)) != nullptr)
-            return err;
-#if PSAxisAlignedJustification
-        if ((flags & FontPaintFlag_Matrix) != 0) {
-            if ((err = output.write("IT ")) != nullptr)
-                return err;
-        }
-#endif
-
-        int32_t scan_x = BigNum;
-        int32_t scan_y = BigNum;
-        err = XFont_ScanString((int32_t)font_handle, chunk, 0x180u,
-                               &scan_x, &scan_y, nullptr, length, nullptr);
-        if (err) {
-            return err;
-        }
-        if ((err = output_coordpair(scan_x, scan_y, psWS)) != nullptr)
-            return err;
-
-        int32_t ulpos = fontPaint.m_underlinePosition.raw();
-        int32_t ulthick = fontPaint.m_underlineThickness.raw();
-        if (ulthick != 0) {
-            int32_t start_x = x;
-            int32_t start_y = y;
-            int32_t end_x = fontPaint.m_paintEndPosition.x.raw();
-            int32_t end_y = fontPaint.m_paintEndPosition.y.raw();
-
-            if ((flags & FontPaintFlag_Reversed) == 0) {
-                end_x -= start_x;
-                end_y -= start_y;
-            } else {
-                end_x = start_x - end_x;
-                end_y = start_y - end_y;
-            }
-
-            int32_t ulpos_signed = (int32_t)((int8_t)ulpos);
-            if ((err = output_coordpair(end_x, end_y, psWS)) != nullptr)
-                return err;
-#if PSAxisAlignedJustification
-            if ((flags & FontPaintFlag_Matrix) != 0) {
-                if ((err = output.write("IT ")) != nullptr)
-                    return err;
-            }
-#endif
-
-            if ((err = output_coordpair(ulpos_signed, ulthick, psWS)) != nullptr)
-                return err;
-        }
-
-        int32_t start_x = 0;
-        int32_t start_y = 0;
-        if ((flags & FontPaintFlag_Matrix) == 0) {
-            if ((flags & FontPaintFlag_Reversed) == 0) {
-                start_x = x;
-                start_y = y;
-            } else {
-                start_x = fontPaint.m_paintEndPosition.x.raw();
-                start_y = fontPaint.m_paintEndPosition.y.raw();
-            }
-        }
-        if ((err = output_coordpair(start_x, start_y, psWS)) != nullptr)
-            return err;
-
-        if (ulthick != 0) {
-            if ((err = output.write("U")) != nullptr)
-                return err;
-        }
-
-        if ((err = output.write("J")) != nullptr)
-            return err;
-    } else {
-        int32_t scan_x = BigNum;
-        int32_t scan_y = BigNum;
-        err = XFont_ScanString((int32_t)font_handle, chunk, 0x180u,
-                               &scan_x, &scan_y, nullptr, length, nullptr);
-        if (err) {
-            return err;
-        }
-        if ((err = output_coordpair(scan_x, scan_y, psWS)) != nullptr)
-            return err;
-
-        int32_t start_x = 0;
-        int32_t start_y = 0;
-        if ((flags & FontPaintFlag_Matrix) == 0) {
-            if ((flags & FontPaintFlag_Reversed) == 0) {
-                start_x = x;
-                start_y = y;
-            } else {
-                start_x = fontPaint.m_paintEndPosition.x.raw();
-                start_y = fontPaint.m_paintEndPosition.y.raw();
-            }
-        }
-        if ((err = output_coordpair(start_x, start_y, psWS)) != nullptr)
-            return err;
-
-        int32_t ulpos = fontPaint.m_underlinePosition.raw();
-        int32_t ulthick = fontPaint.m_underlineThickness.raw();
-        if (ulthick != 0) {
-            int32_t ulpos_signed = (int32_t)((int8_t)ulpos);
-            if ((err = output_coordpair(ulpos_signed, ulthick, psWS)) != nullptr)
-                return err;
-
-            if ((flags & FontPaintFlag_Kern) != 0) {
-                int32_t kern_x = BigNum;
-                int32_t kern_y = BigNum;
-                err = XFont_ScanString((int32_t)font_handle, chunk, 0x380u,
-                                       &kern_x, &kern_y, nullptr, length, nullptr);
-                if (err) {
-                    return err;
-                }
-                if ((err = output_coordpair(kern_x, kern_y, psWS)) != nullptr)
-                    return err;
-            }
-
-            if ((err = output.write("U")) != nullptr)
-                return err;
-        }
-    }
-
-    if ((flags & FontPaintFlag_Kern) != 0) {
-        if ((err = output.write("K")) != nullptr)
-            return err;
-    }
-
-    if ((err = output.write("Tx\n")) != nullptr)
-        return err;
-
-    if ((flags & FontPaintFlag_Matrix) != 0) {
-        if ((err = output.write("GR\n")) != nullptr)
-            return err;
-    }
-
-    return nullptr;
-#endif
 }
 
 /* The string colour setting routines. */

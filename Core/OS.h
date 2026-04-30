@@ -60,10 +60,6 @@ MyError XFont_ReadDefn(FontHandle handle, char *buffer, uint32_t flags,
 MyError XFont_ReadDefnSize(FontHandle handle, uint32_t flags,
                                    uint32_t *size_out);
 MyError XFont_Converttopoints(int32_t *x_in_out, int32_t *y_in_out);
-MyError XFont_ScanString(FontHandle handle, const uint8_t *str,
-                                 uint32_t flags, int32_t *x_in_out,
-                                 int32_t *y_in_out, const void *coord_block,
-                                 uint32_t length, uint32_t *split_out);
 MyError XFont_SetFont(FontHandle font);
 MyError XFont_ListFonts(char *buffer, int32_t *context, int32_t path);
 
