@@ -25,7 +25,7 @@ struct ScanStringBlock {
     Offset<OS::Millipoint>  space;
     Offset<OS::Millipoint>  letter;
     int32_t                 split;  // -1 for none
-    Rect<OS::Millipoint>    bbox;   // if bit 18 set.
+    Rect<OS::Millipoint>    bbox;   // returned, if bit 18 set.
 };
 
 MyError scanString(FontHandle handle,
@@ -33,6 +33,13 @@ MyError scanString(FontHandle handle,
                    uint32_t flags,
                    Offset<OS::Millipoint>& offset,
                    const ScanStringBlock& coordBlock,
+                   uint32_t length,
+                   uint32_t* splitOut);
+
+MyError scanString(FontHandle handle,
+                   const uint8_t* str,
+                   uint32_t flags,
+                   Offset<OS::Millipoint>& offset,
                    uint32_t length,
                    uint32_t* splitOut);
 

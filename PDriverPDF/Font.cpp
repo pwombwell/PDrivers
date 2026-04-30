@@ -47,8 +47,7 @@ static MyError font_output_millipoint_space(OS::Millipoint value,
 }
 
 static MyError font_output_text_matrix(const Draw::Matrix& matrix,
-                                       OS::Millipoint tx,
-                                       OS::Millipoint ty,
+                                       const FontPoint& pos,
                                        Output& output)
 {
     MyError err;
@@ -61,9 +60,9 @@ static MyError font_output_text_matrix(const Draw::Matrix& matrix,
         return err;
     if ((err = font_output_realspace(matrix.d.raw(), 65536, output)) != nullptr)
         return err;
-    if ((err = font_output_millipoint_space(tx, output)) != nullptr)
+    if ((err = font_output_millipoint_space(pos.x, output)) != nullptr)
         return err;
-    if ((err = font_output_millipoint_space(ty, output)) != nullptr)
+    if ((err = font_output_millipoint_space(pos.y, output)) != nullptr)
         return err;
     return output.write("Tm\n");
 }
@@ -97,16 +96,15 @@ static const char *font_makepsfont_resolve_name(const char *name,
     return buffer;
 }
 
-static MyError font_output_identity_text_matrix(OS::Millipoint tx,
-                                                OS::Millipoint ty,
+static MyError font_output_identity_text_matrix(const FontPoint& pos,
                                                 Output& output)
 {
     MyError err;
     if ((err = output.write("1 0 0 1 ")) != nullptr)
         return err;
-    if ((err = font_output_millipoint_space(tx, output)) != nullptr)
+    if ((err = font_output_millipoint_space(pos.x, output)) != nullptr)
         return err;
-    if ((err = font_output_millipoint_space(ty, output)) != nullptr)
+    if ((err = font_output_millipoint_space(pos.y, output)) != nullptr)
         return err;
     return output.write("Tm\n");
 }
@@ -232,8 +230,6 @@ static MyError font_scanstring_prefix(uint32_t font_handle,
     coordBlock.space = spaceadd;
     coordBlock.letter = charadd;
     coordBlock.split = -1;
-
-    FontOffset c(BigNum, BigNum);
 
     MyError err = Font::scanString(font_handle, text, scan_flags,
                                    offset, coordBlock, length, nullptr);
@@ -848,15 +844,11 @@ MyError font_paintchunk(const uint8_t *chunk,
     if ((err = ensure_OScoords(output, job)) != nullptr)
         return err;
 
-    OS::Millipoint start_x = position.x;
-    OS::Millipoint start_y = position.y;
-    OS::Millipoint end_x = fontPaint.m_paintEndPosition.x;
-    OS::Millipoint end_y = fontPaint.m_paintEndPosition.y;
+    FontPoint start = position;
+    FontPoint end = fontPaint.m_paintEndPosition;
     if ((flags & FontPaintFlag_Reversed) != 0u) {
-        start_x = fontPaint.m_paintEndPosition.x;
-        start_y = fontPaint.m_paintEndPosition.y;
-        end_x = position.x;
-        end_y = position.y;
+        start = fontPaint.m_paintEndPosition;
+        end = position;
     }
 
     FontOffset spaceadd = fontPaint.m_adjustments.m_spaceAdd;
@@ -870,7 +862,7 @@ MyError font_paintchunk(const uint8_t *chunk,
         needs_positioning = 1;
     }
 
-    if (spaceadd.dx != 0 || spaceadd.dy != 0 || charadd.dx != 0 | charadd.dy != 0) {
+    if (spaceadd.dx != 0 || spaceadd.dy != 0 || charadd.dx != 0 || charadd.dy != 0) {
         needs_positioning = 1;
     }
 
@@ -905,8 +897,8 @@ MyError font_paintchunk(const uint8_t *chunk,
     /* Built-in PDF fonts use a baseline origin; the RISC OS paint position
        passed here is the top of the character cell. */
     OS::Millipoint font_height(font_size_16 * 25);
-    start_y += font_height;
-    end_y += font_height;
+    start.y += font_height;
+    end.y += font_height;
 
     if ((err = output.write("BT\n/F")) != nullptr)
         goto font_stub_cleanup;
@@ -922,11 +914,11 @@ MyError font_paintchunk(const uint8_t *chunk,
     if (!needs_positioning) {
         if ((flags & FontPaintFlag_Matrix) != 0u) {
             const Draw::Matrix& m = fontPaint.m_matrix;
-            OS::Millipoint tx = start_x + OS::Millipoint(m.e.raw() >> 8);
-            OS::Millipoint ty = start_y + OS::Millipoint(m.f.raw() >> 8);
+            OS::Millipoint tx = start.x + OS::Millipoint(m.e.raw() >> 8);
+            OS::Millipoint ty = start.y + OS::Millipoint(m.f.raw() >> 8);
             err = font_output_text_matrix(m, tx, ty, output);
         } else {
-            err = font_output_identity_text_matrix(start_x, start_y, output);
+            err = font_output_identity_text_matrix(start.x, start.y, output);
         }
         if (err) {
             goto font_stub_cleanup;
@@ -963,15 +955,16 @@ MyError font_paintchunk(const uint8_t *chunk,
                     goto font_stub_cleanup;
             }
 
-            OS::Millipoint glyph_x = start_x + offset.dx;
-            OS::Millipoint glyph_y = start_y + offset.dy;
+            FontPoint glyphPos = start + offset;
+
             if ((flags & FontPaintFlag_Matrix) != 0u) {
                 const Draw::Matrix& m = fontPaint.m_matrix;
-                OS::Millipoint tx = glyph_x + OS::Millipoint(m.e.raw() >> 8);
-                OS::Millipoint ty = glyph_y + OS::Millipoint(m.f.raw() >> 8);
-                err = font_output_text_matrix(m, tx, ty, output);
+                FontOffset offset(m.e.raw() >> 8, m.f.raw() >> 8);
+
+                FontPoint t = glyphPos + offset;
+                err = font_output_text_matrix(m, t, output);
             } else {
-                err = font_output_identity_text_matrix(glyph_x, glyph_y, output);
+                err = font_output_identity_text_matrix(glyphPos, output);
             }
             if (err) {
                 goto font_stub_cleanup;
@@ -988,8 +981,8 @@ MyError font_paintchunk(const uint8_t *chunk,
 
     if (ulthick != 0) {
         err = font_draw_underline(output, flags,
-                                  start_x.raw(), start_y.raw(),
-                                  end_x.raw(), end_y.raw(),
+                                  start.x.raw(), start.y.raw(),
+                                  end.x.raw(), end.y.raw(),
                                   ulpos_signed, ulthick,
                                   job, psWS);
         if (err) {

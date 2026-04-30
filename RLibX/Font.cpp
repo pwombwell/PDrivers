@@ -60,6 +60,29 @@ MyError scanString(FontHandle handle,
     return nullptr;
 }
 
+MyError scanString(FontHandle handle,
+                   const uint8_t* str,
+                   uint32_t flags,
+                   Offset<OS::Millipoint>& offset,
+                   uint32_t length,
+                   uint32_t* splitOut)
+{
+    uint32_t split;
+
+    MyError err = _swix(Font_ScanString,
+                        _INR(0,4) | _IN(7) | _OUT(3) | _OUT(4) | _OUT(7),
+                        handle, str, flags, offset.dx, offset.dy, length,
+                        &offset.dx, &offset.dy, &split);
+
+    if (err != nullptr)
+        return err;
+
+    if (splitOut != nullptr)
+        *splitOut = split;
+
+    return nullptr;
+}
+
 MyError xsetFont(FontHandle font)
 {
     return _swix(Font_SetFont, _IN(1), font);

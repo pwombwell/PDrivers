@@ -104,6 +104,8 @@ struct Matrix {
         f += s.dy;
     }
 
+    Offset translate() const { return Offset(e, f); }
+
     Point transformPoint(const Point& p) const {
         int64_t x = ((int64_t)a.raw() * p.x.raw()) + ((int64_t)c.raw() * p.y.raw());
         int64_t y = ((int64_t)b.raw() * p.x.raw()) + ((int64_t)d.raw() * p.y.raw());

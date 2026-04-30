@@ -108,6 +108,7 @@ REPLAY_COMMON_SRCS ?= \
  Core/Module.cpp \
  Core/Workspace.cpp \
  RLibX/Draw.cpp \
+ RLibX/Font.cpp \
  RLibX/Font/Identifier.cpp \
  RLibX/JPEG.cpp \
  RLibX/Sprite.cpp \

@@ -80,8 +80,7 @@ MyError FontUtf8Cache::readNextChar(FontPaintStream& stream, FontHandle font, ui
 static MyError fontswi_paint_scanstring(FontPaintFlag flags,
                                         const uint8_t* string,
                                         uint32_t length,
-                                        OS::Millipoint& scan_x,
-                                        OS::Millipoint& scan_y,
+                                        FontOffset& scanOffset,
                                         uint32_t& split_count)
 {
     uint32_t scan_flags = 0x140120;
@@ -91,12 +90,10 @@ static MyError fontswi_paint_scanstring(FontPaintFlag flags,
     if ((flags & FontPaintFlag_Kern) != 0u)
         scan_flags |= (1u << 9);
 
-    int32_t raw_scan_x = scan_x.raw();
-    int32_t raw_scan_y = scan_y.raw();
-    int32_t scan_block[9] = {0, 0, 0, 0, ' '};
-    MyError err = XFont_ScanString(0, string, scan_flags,
-                                   &raw_scan_x, &raw_scan_y, scan_block,
-                                   length, &split_count);
+    Font::ScanStringBlock scanBlock;
+    scanBlock.split = ' ';
+    MyError err = Font::scanString(0, string, scan_flags, scanOffset,
+                                   scanBlock, length, &split_count);
 
     // Use the 'string width' (offset after printing) rather than the bounding box
     // when calculating the justification.  This is because the bounding box returned
@@ -104,10 +101,6 @@ static MyError fontswi_paint_scanstring(FontPaintFlag flags,
     // start or end of the string (it *does* count ones in the middle).  The string
     // width includes ALL the movement caused by escape sequences.
 
-    if (!err) {
-        scan_x = OS::Millipoint(raw_scan_x);
-        scan_y = OS::Millipoint(raw_scan_y);
-    }
     return err;
 }
 
@@ -566,8 +559,7 @@ MyError InterceptFont::paint(FontHandle font,
     MyError err;
     FontPaintState& fontPaint = m_ws.fontPaint();
 
-    OS::Millipoint scan_x(BigNum);
-    OS::Millipoint scan_y(BigNum);
+    FontOffset scanOffset(BigNum, BigNum);
     uint32_t split_count = 0;
     const uint8_t* string_end = nullptr;
     FontOffset user_offset(0, 0);
@@ -585,14 +577,14 @@ MyError InterceptFont::paint(FontHandle font,
     debugLog("paint before initial scanstring font:%u flags:%08x length:%u",
              font, flags, length);
     err = fontswi_paint_scanstring(flags, string, length,
-                                   scan_x, scan_y, split_count);
+                                   scanOffset, split_count);
     debugLog("paint after initial scanstring err:%p scan:%d,%d splits:%u",
-             err.raw(), scan_x.raw(), scan_y.raw(), split_count);
+             err.raw(), scanOffset.dx.raw(), scanOffset.dy.raw(), split_count);
 
     if (err)
         return finishPaint(err);
 
-    fontPaint.setScanResults(scan_x, scan_y, split_count);
+    fontPaint.setScanResults(scanOffset.dx, scanOffset.dy, split_count);
 
     if ((flags & FontPaintFlag_CoordsBlk) != 0u) {
         // A coordinate block has been specified, we must copy the relevant areas of

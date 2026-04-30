@@ -14,6 +14,7 @@
 #include "Core/OS.h"
 #include "Core/Workspace.h"
 
+#include "RLibX/Font.h"
 #include "RLibX/Font/ReadDefn.h"
 
 #include <stddef.h>
@@ -24,6 +25,15 @@ static MyError font_restorecolours(CoreWS& ws);
 static JobWS& currentJobWS(CoreWS& ws)
 {
     return *(JobWS*)ws.currentJob();
+}
+
+static MyError font_scanstring_width(FontHandle fontHandle,
+                                     const uint8_t* chunk,
+                                     uint32_t flags,
+                                     uint32_t length,
+                                     FontOffset& offset)
+{
+    return Font::scanString(fontHandle, chunk, flags, offset, length, nullptr);
 }
 
 #if BeingDeveloped
@@ -356,8 +366,6 @@ MyError font_paintchunk(const uint8_t *chunk,
 
     CoreWS& ws = CoreWS::instance();
 
-    int32_t x = position.x.raw();
-    int32_t y = position.y.raw();
     const FontPaintState& fontPaint = ws.fontPaint();
     PDriverWS& psWS = (PDriverWS&)ws;
 
@@ -375,10 +383,10 @@ MyError font_paintchunk(const uint8_t *chunk,
         int32_t pending_left = (int32_t)pending[1];
 
         if (new_rgb != pending_rgb) {
-            if ((err = font_dorubout(output, pending_rgb, pending_left, x, job)) != nullptr)
+            if ((err = font_dorubout(output, pending_rgb, pending_left, position.x, job)) != nullptr)
                 return err;
             pending[0] = new_rgb;
-            pending[1] = (uint32_t)x;
+            pending[1] = (uint32_t)position.x.raw();
         }
         return nullptr;
     }
@@ -498,8 +506,8 @@ MyError font_paintchunk(const uint8_t *chunk,
         if ((err = output_coordpair(tx, ty, output)) != nullptr)
             return err;
 
-        int32_t start_x = x;
-        int32_t start_y = y;
+        int32_t start_x = position.x.raw();
+        int32_t start_y = position.y.raw();
         if ((flags & FontPaintFlag_Reversed) != 0) {
             start_x = fontPaint.m_paintEndPosition.x.raw();
             start_y = fontPaint.m_paintEndPosition.y.raw();
@@ -514,7 +522,7 @@ MyError font_paintchunk(const uint8_t *chunk,
     FontOffset spaceadd = fontPaint.m_adjustments.m_spaceAdd;
     FontOffset charadd = fontPaint.m_adjustments.m_charAdd;
 
-    if (spaceadd.dx != 0 || spaceadd.dy != 0 || charadd.dx != 0 | charadd.dy != 0) {
+    if (spaceadd.dx != 0 || spaceadd.dy != 0 || charadd.dx != 0 || charadd.dy != 0) {
         if ((err = output.writeCoordPair(spaceadd)) != nullptr)
             return err;
 #if PSAxisAlignedJustification
@@ -536,33 +544,28 @@ MyError font_paintchunk(const uint8_t *chunk,
         }
 #endif
 
-        int32_t scan_x = BigNum;
-        int32_t scan_y = BigNum;
-        err = XFont_ScanString(fontHandle, chunk, 0x180u,
-                               &scan_x, &scan_y, nullptr, length, nullptr);
-        if (err)
+        FontOffset scanOffset(BigNum, BigNum);
+        if ((err = font_scanstring_width(fontHandle, chunk, 0x180u,
+                                         length, scanOffset)) != nullptr)
             return err;
-        if ((err = output_coordpair(scan_x, scan_y, output)) != nullptr)
+        if ((err = output.writeCoordPair(scanOffset)) != nullptr)
             return err;
 
         int32_t ulpos = fontPaint.m_underlinePosition.raw();
         int32_t ulthick = fontPaint.m_underlineThickness.raw();
         if (ulthick != 0) {
-            int32_t start_x = x;
-            int32_t start_y = y;
-            int32_t end_x = fontPaint.m_paintEndPosition.x.raw();
-            int32_t end_y = fontPaint.m_paintEndPosition.y.raw();
+            FontPoint start = position;
+            FontPoint end = fontPaint.m_paintEndPosition;
+            FontOffset underlineOffset;
 
             if ((flags & FontPaintFlag_Reversed) == 0) {
-                end_x -= start_x;
-                end_y -= start_y;
+                underlineOffset = end - start;
             } else {
-                end_x = start_x - end_x;
-                end_y = start_y - end_y;
+                underlineOffset = start - end;
             }
 
             int32_t ulpos_signed = (int32_t)((int8_t)ulpos);
-            if ((err = output_coordpair(end_x, end_y, output)) != nullptr)
+            if ((err = output.writeCoordPair(underlineOffset)) != nullptr)
                 return err;
 #if PSAxisAlignedJustification
             if ((flags & FontPaintFlag_Matrix) != 0) {
@@ -579,8 +582,8 @@ MyError font_paintchunk(const uint8_t *chunk,
         int32_t start_y = 0;
         if ((flags & FontPaintFlag_Matrix) == 0) {
             if ((flags & FontPaintFlag_Reversed) == 0) {
-                start_x = x;
-                start_y = y;
+                start_x = position.x.raw();
+                start_y = position.y.raw();
             } else {
                 start_x = fontPaint.m_paintEndPosition.x.raw();
                 start_y = fontPaint.m_paintEndPosition.y.raw();
@@ -597,21 +600,19 @@ MyError font_paintchunk(const uint8_t *chunk,
         if ((err = output.write("J")) != nullptr)
             return err;
     } else {
-        int32_t scan_x = BigNum;
-        int32_t scan_y = BigNum;
-        err = XFont_ScanString(fontHandle, chunk, 0x180u,
-                               &scan_x, &scan_y, nullptr, length, nullptr);
-        if (err)
+        FontOffset scanOffset(BigNum, BigNum);
+        if ((err = font_scanstring_width(fontHandle, chunk, 0x180u,
+                                         length, scanOffset)) != nullptr)
             return err;
-        if ((err = output_coordpair(scan_x, scan_y, output)) != nullptr)
+        if ((err = output.writeCoordPair(scanOffset)) != nullptr)
             return err;
 
         int32_t start_x = 0;
         int32_t start_y = 0;
         if ((flags & FontPaintFlag_Matrix) == 0) {
             if ((flags & FontPaintFlag_Reversed) == 0) {
-                start_x = x;
-                start_y = y;
+                start_x = position.x.raw();
+                start_y = position.y.raw();
             } else {
                 start_x = fontPaint.m_paintEndPosition.x.raw();
                 start_y = fontPaint.m_paintEndPosition.y.raw();
@@ -628,13 +629,11 @@ MyError font_paintchunk(const uint8_t *chunk,
                 return err;
 
             if ((flags & FontPaintFlag_Kern) != 0) {
-                int32_t kern_x = BigNum;
-                int32_t kern_y = BigNum;
-                err = XFont_ScanString(fontHandle, chunk, 0x380u,
-                                       &kern_x, &kern_y, nullptr, length, nullptr);
-                if (err)
+                FontOffset kernOffset(BigNum, BigNum);
+                if ((err = font_scanstring_width(fontHandle, chunk, 0x380u,
+                                                 length, kernOffset)) != nullptr)
                     return err;
-                if ((err = output_coordpair(kern_x, kern_y, output)) != nullptr)
+                if ((err = output.writeCoordPair(kernOffset)) != nullptr)
                     return err;
             }
 

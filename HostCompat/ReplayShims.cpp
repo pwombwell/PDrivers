@@ -52,6 +52,16 @@ struct ReplayFontMap
 static std::vector<ReplayFontDefinition> g_replayFontDefinitions;
 static std::vector<ReplayFontMap> g_replayFontMaps;
 
+static const ReplayFontDefinition* findReplayFontDefinition(FontHandle handle)
+{
+    for (size_t i = 0; i < g_replayFontDefinitions.size(); i++) {
+        if (g_replayFontDefinitions[i].m_handle == handle)
+            return &g_replayFontDefinitions[i];
+    }
+
+    return nullptr;
+}
+
 extern "C" void HostReplay_SetFontDefn(FontHandle handle,
                                         const char* name,
                                         int32_t sizeX,
@@ -257,9 +267,36 @@ extern "C" void pdriver_entry(void)
 
 extern "C" _kernel_oserror* _swix(int swiNo, unsigned int flags, ...)
 {
-    UNUSED(flags);
     va_list args;
     va_start(args, flags);
+
+    if (swiNo == Font_ScanString) {
+        FontHandle handle = va_arg(args, FontHandle);
+        const uint8_t* str = va_arg(args, const uint8_t*);
+        uint32_t scanFlags = va_arg(args, uint32_t);
+        int32_t rawX = va_arg(args, int32_t);
+        int32_t rawY = va_arg(args, int32_t);
+        const void* coordBlock = nullptr;
+        if ((flags & _IN(5)) != 0u)
+            coordBlock = va_arg(args, const void*);
+        uint32_t length = va_arg(args, uint32_t);
+        OS::Millipoint* xOut = va_arg(args, OS::Millipoint*);
+        OS::Millipoint* yOut = va_arg(args, OS::Millipoint*);
+        uint32_t* splitOut = va_arg(args, uint32_t*);
+
+        MyError err = XFont_ScanString(handle, str, scanFlags,
+                                       &rawX, &rawY, coordBlock,
+                                       length, splitOut);
+        if (err == nullptr) {
+            if (xOut != nullptr)
+                *xOut = OS::Millipoint(rawX);
+            if (yOut != nullptr)
+                *yOut = OS::Millipoint(rawY);
+        }
+
+        va_end(args);
+        return err.toKernelOSError();
+    }
 
     if (swiNo == OS_SpriteOp) {
         uint32_t reason = va_arg(args, uint32_t);
@@ -637,13 +674,11 @@ MyError XFont_ReadDefn(FontHandle handle,
     int32_t sizeX = 12 * 1000;
     int32_t sizeY = 12 * 1000;
 
-    for (size_t i = 0; i < g_replayFontDefinitions.size(); i++) {
-        if (g_replayFontDefinitions[i].m_handle == handle) {
-            font = g_replayFontDefinitions[i].m_name.c_str();
-            sizeX = g_replayFontDefinitions[i].m_sizeX;
-            sizeY = g_replayFontDefinitions[i].m_sizeY;
-            break;
-        }
+    const ReplayFontDefinition* definition = findReplayFontDefinition(handle);
+    if (definition != nullptr) {
+        font = definition->m_name.c_str();
+        sizeX = definition->m_sizeX;
+        sizeY = definition->m_sizeY;
     }
 
     if (buffer != nullptr)
@@ -689,8 +724,13 @@ MyError XFont_ScanString(FontHandle handle,
     UNUSED(flags);
     UNUSED(coordBlock);
 
+    int32_t sizeX = 12 * 1000;
+    const ReplayFontDefinition* definition = findReplayFontDefinition(handle);
+    if (definition != nullptr && definition->m_sizeX > 0)
+        sizeX = definition->m_sizeX;
+
     if (xInOut != nullptr)
-        *xInOut += (int32_t)length * 10000;
+        *xInOut = (int32_t)length * sizeX / 2;
     if (yInOut != nullptr)
         *yInOut = 0;
     if (splitOut != nullptr)
@@ -887,15 +927,18 @@ ReadDefn::~ReadDefn()
 
 MyError ReadDefn::init(FontHandle handle)
 {
-    UNUSED(handle);
-
     delete[] m_buffer;
-    static const char font[] = "Homerton.Medium";
-    m_buffer = new char[sizeof(font)];
+
+    const ReplayFontDefinition* definition = findReplayFontDefinition(handle);
+    const char* font = definition != nullptr ? definition->m_name.c_str() : "Homerton.Medium";
+    size_t size = strlen(font) + 1;
+    m_buffer = new char[size];
     if (m_buffer == nullptr)
         return MyError::OOM();
 
-    memcpy(m_buffer, font, sizeof(font));
+    memcpy(m_buffer, font, size);
+    m_pointsX = Draw::Unit::fromRaw(definition != nullptr ? definition->m_sizeX : 12 * 1000);
+    m_pointsY = Draw::Unit::fromRaw(definition != nullptr ? definition->m_sizeY : 12 * 1000);
     return nullptr;
 }
 
