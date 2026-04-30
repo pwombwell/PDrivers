@@ -1,8 +1,6 @@
 #ifndef RLIBX_FONT_IDENTIFIER_H
 #define RLIBX_FONT_IDENTIFIER_H
 
-#include <stdint.h>
-
 namespace riscos {
 namespace Font {
 
@@ -28,7 +26,7 @@ public:
     static int compareSegmentCaseless(const char* lhs, const char* rhs);
 
 private:
-    static uint8_t lowercaseAscii(char c);
+    static char lowercaseAscii(char c);
 
     const char* m_text;
 };

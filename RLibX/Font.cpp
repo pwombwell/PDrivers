@@ -36,31 +36,27 @@ MyError Font::convertToPoints(Offset<OS::Unit> p, Offset<OS::Millipoint>& pOut)
                  p.dx, p.dy, &pOut.dx, &pOut.dy);
 }
 
-MyError xscanString(FontHandle handle,
-                         const uint8_t* str,
-                         uint32_t flags,
-                         int32_t* xInOut,
-                         int32_t* yInOut,
-                         const void* coordBlock,
-                         uint32_t length,
-                         uint32_t* splitOut)
+MyError scanString(FontHandle handle,
+                   const uint8_t* str,
+                   uint32_t flags,
+                   Offset<OS::Millipoint>& offset,
+                   const ScanStringBlock& coordBlock,
+                   uint32_t length,
+                   uint32_t* splitOut)
 {
-    int32_t x = (xInOut != nullptr) ? *xInOut : 0;
-    int32_t y = (yInOut != nullptr) ? *yInOut : 0;
-    uint32_t split = 0;
+    uint32_t split;
+
     MyError err = _swix(Font_ScanString,
-                       _INR(0,6) | _OUT(3) | _OUT(4) | _OUT(7),
-                       handle, str, flags, x, y, coordBlock, length,
-                       &x, &y, &split);
+                        _INR(0,5) | _IN(7) | _OUT(3) | _OUT(4) | _OUT(7),
+                        handle, str, flags, offset.dx, offset.dy, &coordBlock, length,
+                        &offset.dx, &offset.dy, &split);
+
     if (err != nullptr)
         return err;
 
-    if (xInOut != nullptr)
-        *xInOut = x;
-    if (yInOut != nullptr)
-        *yInOut = y;
     if (splitOut != nullptr)
         *splitOut = split;
+
     return nullptr;
 }
 

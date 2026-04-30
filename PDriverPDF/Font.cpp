@@ -142,16 +142,12 @@ static PrinterFontResolution font_resolve_printer_name(FontHandle fontHandle,
                                                        JobWS& jobWS,
                                                        PDriverWS& psWS)
 {
-    FontBlockEnumerationRecord* enumRecord =
-        (FontBlockEnumerationRecord*)psWS.globaltempws.fontPlotting.enumeration_buf;
-
-    return PrinterFontName::resolveForHandle(fontHandle,
-                                             psWS.expansionbuffer,
-                                             jobWS.jobverbose != 0,
-                                             jobWS.fontMapping(),
-                                             *enumRecord,
-                                             FontBlockWord(PDriverMiscOp_PS_Font),
-                                             FontBlockWord(PDriverMiscOp_PS_DF));
+    return jobWS.fontMapping().resolveForHandle(fontHandle,
+                                                Font::Identifier(psWS.expansionbuffer),
+                                                jobWS.jobverbose != 0,
+                                                jobWS.jobfontlist,
+                                                FontBlockWord(PDriverMiscOp_PS_Font),
+                                                FontBlockWord(PDriverMiscOp_PS_DF));
 }
 
 static uint32_t font_codeunit_bytes(uint32_t flags) {
@@ -218,40 +214,32 @@ static MyError font_scanstring_prefix(uint32_t font_handle,
                                               const uint8_t *text,
                                               uint32_t length,
                                               uint32_t flags,
-                                              int32_t spaceaddX,
-                                              int32_t spaceaddY,
-                                              int32_t charaddX,
-                                              int32_t charaddY,
-                                              int32_t *x_out,
-                                              int32_t *y_out) {
+                                              FontOffset spaceadd,
+                                              FontOffset charadd,
+                                              FontOffset& offset)
+{
     uint32_t scan_flags = flags;
 #if UCSText
-    scan_flags &= (FontPaintFlag_Kern | FontPaintFlag_Matrix |
-                   FontPaintFlag_16bit | FontPaintFlag_32bit);
+    scan_flags &= FontPaintFlag_Kern | FontPaintFlag_Matrix |
+                  FontPaintFlag_16bit | FontPaintFlag_32bit;
 #else
-    scan_flags &= (FontPaintFlag_Kern | FontPaintFlag_Matrix);
+    scan_flags &= FontPaintFlag_Kern | FontPaintFlag_Matrix;
 #endif
     scan_flags &= ~FontPaintFlag_Reversed;
-    scan_flags |= (FontPaintFlag_CoordsBlk | FontPaintFlag_UseHandle | FontPaintFlag_Length);
+    scan_flags |= FontPaintFlag_CoordsBlk | FontPaintFlag_UseHandle | FontPaintFlag_Length;
 
-    int32_t coord_block[5];
-    coord_block[0] = spaceaddX;
-    coord_block[1] = spaceaddY;
-    coord_block[2] = charaddX;
-    coord_block[3] = charaddY;
-    coord_block[4] = -1;
+    Font::ScanStringBlock coordBlock;
+    coordBlock.space = spaceadd;
+    coordBlock.letter = charadd;
+    coordBlock.split = -1;
 
-    int32_t scan_x = BigNum;
-    int32_t scan_y = BigNum;
-    MyError err = XFont_ScanString((int32_t)font_handle, text, scan_flags,
-                                           &scan_x, &scan_y, coord_block,
-                                           length, nullptr);
-    if (err) {
+    FontOffset c(BigNum, BigNum);
+
+    MyError err = Font::scanString(font_handle, text, scan_flags,
+                                   offset, coordBlock, length, nullptr);
+    if (err)
         return err;
-    }
 
-    *x_out = scan_x;
-    *y_out = scan_y;
     return nullptr;
 }
 
@@ -871,10 +859,9 @@ MyError font_paintchunk(const uint8_t *chunk,
         end_y = position.y;
     }
 
-    int32_t spaceaddX = fontPaint.m_adjustments.m_spaceAddX.raw();
-    int32_t spaceaddY = fontPaint.m_adjustments.m_spaceAddY.raw();
-    int32_t charaddX = fontPaint.m_adjustments.m_charAddX.raw();
-    int32_t charaddY = fontPaint.m_adjustments.m_charAddY.raw();
+    FontOffset spaceadd = fontPaint.m_adjustments.m_spaceAdd;
+    FontOffset charadd = fontPaint.m_adjustments.m_charAdd;
+
     int32_t ulpos_signed = (int32_t)((int8_t)fontPaint.m_underlinePosition.raw());
     int32_t ulthick = fontPaint.m_underlineThickness.raw();
 
@@ -882,7 +869,8 @@ MyError font_paintchunk(const uint8_t *chunk,
     if ((flags & FontPaintFlag_Kern) != 0u) {
         needs_positioning = 1;
     }
-    if ((spaceaddX | spaceaddY | charaddX | charaddY) != 0) {
+
+    if (spaceadd.dx != 0 || spaceadd.dy != 0 || charadd.dx != 0 | charadd.dy != 0) {
         needs_positioning = 1;
     }
 
@@ -961,23 +949,22 @@ MyError font_paintchunk(const uint8_t *chunk,
             goto font_stub_cleanup;
     } else {
         for (uint32_t i = 0; i < codeunit_count; ++i) {
-            int32_t offset_x = 0;
-            int32_t offset_y = 0;
+            FontOffset offset;
+
             if (i != 0u) {
                 uint32_t prefix_len = i * codeunit_bytes;
                 err = font_scanstring_prefix(font_handle,
                                              render_chunk,
                                              prefix_len,
                                              flags,
-                                             spaceaddX, spaceaddY,
-                                             charaddX, charaddY,
-                                             &offset_x, &offset_y);
+                                             spaceadd, charadd,
+                                             offset);
                 if (err)
                     goto font_stub_cleanup;
             }
 
-            OS::Millipoint glyph_x = start_x + OS::Millipoint(offset_x);
-            OS::Millipoint glyph_y = start_y + OS::Millipoint(offset_y);
+            OS::Millipoint glyph_x = start_x + offset.dx;
+            OS::Millipoint glyph_y = start_y + offset.dy;
             if ((flags & FontPaintFlag_Matrix) != 0u) {
                 const Draw::Matrix& m = fontPaint.m_matrix;
                 OS::Millipoint tx = glyph_x + OS::Millipoint(m.e.raw() >> 8);

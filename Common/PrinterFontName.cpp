@@ -29,8 +29,6 @@ PrinterFontResolution PrinterFontMapping::resolveForHandle(FontHandle handle,
                                                            FontBlockWord resourceWord,
                                                            FontBlockWord declaredWord)
 {
-    PrinterFontResolution resolution;
-
     const char* name = lookup(handle);
     if (name)
         return PrinterFontResolution(name, PrinterFontResolution::Source_Cache);
@@ -48,8 +46,8 @@ PrinterFontResolution PrinterFontMapping::resolveForHandle(FontHandle handle,
 
     remember(handle, name);
 
-    (void)fontList.addFont(PrinterFontName::nullName(),
-                           name,
+    (void)fontList.addFont(name,
+                           PrinterFontName::nullName(),
                            declaredWord,
                            FontBlockAddFlag_None);
 

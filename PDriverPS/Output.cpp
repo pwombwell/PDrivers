@@ -93,6 +93,15 @@ MyError Output::writeCoordPair(OS::Millipoint x, OS::Millipoint y)
     return writeCoordSpace(y);
 }
 
+MyError Output::writeCoordPair(Offset<OS::Millipoint> offset)
+{
+    MyError err = writeCoordSpace(offset.dx);
+    if (err)
+        return err;
+
+    return writeCoordSpace(offset.dy);
+}
+
 MyError Output::writeCoordPair(Point<OS::Unit> value)
 {
     MyError err = writeCoordSpace(value.x);

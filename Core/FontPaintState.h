@@ -14,34 +14,10 @@ typedef Offset<OS::Millipoint> FontOffset;
 typedef Point<OS::Millipoint> FontPoint;
 typedef Geometry::Rect<OS::Millipoint> FontRect;
 
-class FontPaintAdjustments
+struct FontPaintAdjustments
 {
-public:
-    FontPaintAdjustments()
-        : m_spaceAddX(0)
-        , m_spaceAddY(0)
-        , m_charAddX(0)
-        , m_charAddY(0)
-    {}
-
-    void clear() {
-        m_spaceAddX = 0;
-        m_spaceAddY = 0;
-        m_charAddX = 0;
-        m_charAddY = 0;
-    }
-
-    void copyTo(int32_t* coordBlock) const {
-        coordBlock[0] = m_spaceAddX.raw();
-        coordBlock[1] = m_spaceAddY.raw();
-        coordBlock[2] = m_charAddX.raw();
-        coordBlock[3] = m_charAddY.raw();
-    }
-
-    OS::Millipoint m_spaceAddX;
-    OS::Millipoint m_spaceAddY;
-    OS::Millipoint m_charAddX;
-    OS::Millipoint m_charAddY;
+    Offset<OS::Millipoint> m_spaceAdd;
+    Offset<OS::Millipoint> m_charAdd;
 };
 
 class FontPaintState
@@ -71,13 +47,8 @@ public:
         m_ruboutBox.set(0, 0, 0, 0);
     }
 
-    void setPaintEndOffset(OS::Millipoint dx, OS::Millipoint dy) {
-        m_paintEndPosition = FontPoint(m_paintPosition.x + dx,
-                                       m_paintPosition.y + dy);
-    }
-
-    void setPaintEndOffset(int32_t dx, int32_t dy) {
-        setPaintEndOffset(OS::Millipoint(dx), OS::Millipoint(dy));
+    void setPaintEndOffset(FontOffset offset) {
+        m_paintEndPosition = m_paintPosition + offset;;
     }
 
     void setCurrentFlagsFromMatrix() {
@@ -107,16 +78,15 @@ public:
         m_ruboutStart = m_ruboutEnd;
     }
 
-    void clearAdjustments() {
-        m_adjustments.clear();
-    }
-
     void setAdjustments(const FontPaintAdjustments& adjustments) {
         m_adjustments = adjustments;
     }
 
     void setSpaceAdjustment(OS::Millipoint spaceAddX) {
-        m_adjustments.m_spaceAddX = spaceAddX;
+        m_adjustments.m_spaceAdd.dx = spaceAddX;
+        m_adjustments.m_spaceAdd.dy = 0;
+        m_adjustments.m_charAdd.dx = 0;
+        m_adjustments.m_charAdd.dy = 0;
     }
 
     void setRuboutBox(const FontRect& ruboutBox) {

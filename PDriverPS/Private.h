@@ -65,6 +65,7 @@ MyError output_gstring(const char* s, Output& output);
 /* Output a coordinate pair (x, y) in decimal format. */
 MyError output_coordpair(int32_t x, int32_t y, Output& output);
 MyError output_coordpair(OS::Millipoint x, OS::Millipoint y, Output& output);
+MyError output_coordpair(Offset<OS::Millipoint> value, Output& output);
 
 /* Output a coordinate pair (x, y) in decimal format. */
 MyError output_coordpair(Point<OS::Unit> value, Output& output);

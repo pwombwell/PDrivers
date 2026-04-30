@@ -15,14 +15,9 @@
 #include "swis.h"
 
 struct DpFontPaintBlock {
-    int32_t spaceAddX;
-    int32_t spaceAddY;
-    int32_t charAddX;
-    int32_t charAddY;
-    int32_t ruboutX0;
-    int32_t ruboutY0;
-    int32_t ruboutX1;
-    int32_t ruboutY1;
+    FontOffset spaceAdd;
+    FontOffset charAdd;
+    FontRect   rubout;
 };
 
 static JobWS& currentJobWS(CoreWS& ws)
@@ -350,16 +345,15 @@ MyError font_paintchunk(const uint8_t* chunk,
         return err;
     }
 
-    DpFontPaintBlock* paintBlock = (DpFontPaintBlock*)(void *)job.fontCoordBlockWords();
-    paintBlock->spaceAddX = fontPaint.m_adjustments.m_spaceAddX.raw();
-    paintBlock->spaceAddY = fontPaint.m_adjustments.m_spaceAddY.raw();
-    paintBlock->charAddX = fontPaint.m_adjustments.m_charAddX.raw();
-    paintBlock->charAddY = fontPaint.m_adjustments.m_charAddY.raw();
-    
-    paintBlock->ruboutX0 = (fontPaint.m_ruboutStart - originMS.dx).raw();
-    paintBlock->ruboutY0 = (fontPaint.m_ruboutBox.y0 - originMS.dy).raw();
-    paintBlock->ruboutX1 = (fontPaint.m_ruboutEnd - originMS.dx).raw();
-    paintBlock->ruboutY1 = (fontPaint.m_ruboutBox.y1 - originMS.dy).raw();
+    DpFontPaintBlock& paintBlock = *(DpFontPaintBlock*)(void *)job.fontCoordBlockWords();
+
+    paintBlock.spaceAdd = fontPaint.m_adjustments.m_spaceAdd;
+    paintBlock.charAdd = fontPaint.m_adjustments.m_charAdd;
+
+    paintBlock.rubout.x0 = fontPaint.m_ruboutStart - originMS.dx;
+    paintBlock.rubout.y0 = fontPaint.m_ruboutBox.y0 - originMS.dy;
+    paintBlock.rubout.x1 = fontPaint.m_ruboutEnd - originMS.dx;
+    paintBlock.rubout.y1 = fontPaint.m_ruboutBox.y1 - originMS.dy;
 
     uint32_t flags = fontPaint.m_flags | FontPaintFlag_CoordsBlk;
     flags &= ~(FontPaintFlag_Justify | FontPaintFlag_Mpoint);

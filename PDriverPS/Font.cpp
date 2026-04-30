@@ -384,13 +384,13 @@ MyError font_paintchunk(const uint8_t *chunk,
     }
 
     FontHandle fontHandle = fontPaint.m_font;
-    bool font_changed = false;
+    bool fontChanged = false;
 
 #if PSTextSpeedUps
     GraphicsContext& ctx(job.m_context.current());
     if (ctx.m_font != fontHandle) {
         ctx.m_font = fontHandle;
-        font_changed = true;
+        fontChanged = true;
     }
 #else
     FontHandle* current = &psWS.globaltempws.fontPlotting.currentPSfont;
@@ -400,7 +400,7 @@ MyError font_paintchunk(const uint8_t *chunk,
     }
 #endif
 
-    if (font_changed) {
+    if (fontChanged) {
         Font::ReadDefn defn;
 
         if ((err = defn.init(fontHandle)) != nullptr)
@@ -511,13 +511,11 @@ MyError font_paintchunk(const uint8_t *chunk,
             return err;
     }
 
-    int32_t spaceaddX = fontPaint.m_adjustments.m_spaceAddX.raw();
-    int32_t spaceaddY = fontPaint.m_adjustments.m_spaceAddY.raw();
-    int32_t charaddX = fontPaint.m_adjustments.m_charAddX.raw();
-    int32_t charaddY = fontPaint.m_adjustments.m_charAddY.raw();
+    FontOffset spaceadd = fontPaint.m_adjustments.m_spaceAdd;
+    FontOffset charadd = fontPaint.m_adjustments.m_charAdd;
 
-    if ((spaceaddX | spaceaddY | charaddX | charaddY) != 0) {
-        if ((err = output_coordpair(spaceaddX, spaceaddY, output)) != nullptr)
+    if (spaceadd.dx != 0 || spaceadd.dy != 0 || charadd.dx != 0 | charadd.dy != 0) {
+        if ((err = output.writeCoordPair(spaceadd)) != nullptr)
             return err;
 #if PSAxisAlignedJustification
         if ((flags & FontPaintFlag_Matrix) != 0) {
@@ -529,7 +527,7 @@ MyError font_paintchunk(const uint8_t *chunk,
         if ((err = output.write("32 ")) != nullptr)
             return err;
 
-        if ((err = output_coordpair(charaddX, charaddY, output)) != nullptr)
+        if ((err = output.writeCoordPair(charadd)) != nullptr)
             return err;
 #if PSAxisAlignedJustification
         if ((flags & FontPaintFlag_Matrix) != 0) {
@@ -645,7 +643,7 @@ MyError font_paintchunk(const uint8_t *chunk,
         }
     }
 
-    if ((flags & FontPaintFlag_Kern) != 0) {
+    if (!!(flags & FontPaintFlag_Kern)) {
         if ((err = output.write("K")) != nullptr)
             return err;
     }

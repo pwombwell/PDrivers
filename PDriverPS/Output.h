@@ -32,6 +32,7 @@ public:
 
     MyError writeCoordPair(int32_t x, int32_t y);
     MyError writeCoordPair(OS::Millipoint x, OS::Millipoint y);
+    MyError writeCoordPair(Offset<OS::Millipoint> value);
     MyError writeCoordPair(Point<OS::Unit> value);
     MyError writeCoordPair(Offset<OS::Unit> value);
     MyError writeCoordPair(Size<OS::Unit> value);

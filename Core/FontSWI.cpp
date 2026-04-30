@@ -401,30 +401,27 @@ MyError InterceptFont::paintNextPosition(const uint8_t *chunk, uint32_t length)
 #endif
     flags |= FontPaintFlag_CoordsBlk | FontPaintFlag_UseHandle | FontPaintFlag_Length;
 
-    int32_t coordBlock[5];
-    fontPaint.m_adjustments.copyTo(coordBlock);
-    coordBlock[4] = -1;
+    Font::ScanStringBlock coordBlock;
+    coordBlock.space = fontPaint.m_adjustments.m_spaceAdd;
+    coordBlock.letter = fontPaint.m_adjustments.m_charAdd;
+    coordBlock.split = -1;
 
-    int32_t scan_x = BigNum;
-    int32_t scan_y = BigNum;
+    Offset<OS::Millipoint> offset(BigNum, BigNum);
+
     debugLog("paint nextposition scanstring font:%u flags:%08x length:%u",
-
              handle, flags, length);
 
-    MyError err = XFont_ScanString((int32_t)handle, chunk, flags,
-
-                                   &scan_x, &scan_y, coordBlock,
-
+    MyError err = Font::scanString((int32_t)handle, chunk, flags,
+                                   offset, coordBlock,
                                    length, nullptr);
 
     debugLog("paint nextposition scanstring result font:%u err:%p x:%d y:%d",
-
-             handle, err.raw(), scan_x, scan_y);
+             handle, err.raw(), offset.dx, offset.dy);
 
     if (err)
         return err;
 
-    fontPaint.setPaintEndOffset(scan_x, scan_y);
+    fontPaint.setPaintEndOffset(offset);
     return nullptr;
 }
 
@@ -456,8 +453,8 @@ MyError InterceptFont::paintPrintable(FontPaintStream& stream,
     return nullptr;
 }
 
-MyError InterceptFont::paintNoCoordsBlock(FontPaintFlag flags,
-                                             OS::Millipoint x)
+// `fontswi_paint_nocoordsblock`
+MyError InterceptFont::paintNoCoordsBlock(FontPaintFlag flags, OS::Millipoint x)
 {
     // Now we need to handle the case of there being no coordinate block.  This is
     // simply a case of converting the old style call to be a new style one, ie.
@@ -466,8 +463,6 @@ MyError InterceptFont::paintNoCoordsBlock(FontPaintFlag flags,
     // in the block in 1/72000" format.
     MyError err;
     FontPaintState& fontPaint = m_ws.fontPaint();
-
-    fontPaint.clearAdjustments();
 
     if (!(flags & FontPaintFlag_Justify)) {
         fontPaint.setSpaceAdjustment(0);
@@ -492,7 +487,7 @@ MyError InterceptFont::paintNoCoordsBlock(FontPaintFlag flags,
                 spaceAdd = -spaceAdd;
         }
 
-        m_ws.fontPaint().setSpaceAdjustment(spaceAdd);
+        fontPaint.setSpaceAdjustment(spaceAdd);
     }
 
     if (!!(flags & FontPaintFlag_Rubout)) {

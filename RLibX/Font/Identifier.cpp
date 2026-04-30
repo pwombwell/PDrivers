@@ -2,10 +2,12 @@
 
 #include "Identifier.h"
 
+#include "RLib/RLib.h"
+
 namespace riscos {
 namespace Font {
 
-uint8_t Identifier::lowercaseAscii(char c)
+char Identifier::lowercaseAscii(char c)
 {
     if (c >= 'A' && c <= 'Z')
         return c + ('a' - 'A');
@@ -16,13 +18,13 @@ uint8_t Identifier::lowercaseAscii(char c)
 const char* Identifier::findField(char letter) const
 {
     if (!m_text)
-        return 0;
+        return nullptr;
 
     const char* ptr = m_text;
     for (;;) {
         char c = *ptr++;
         if (uint8_t(c) < 32)
-            return 0;
+            return nullptr;
 
         if (c != '\\')
             continue;
@@ -40,11 +42,11 @@ const char* Identifier::locateName() const
         return name;
 
     if (!m_text)
-        return 0;
+        return nullptr;
 
     /* Keep the original ARM/C++ behaviour here, even though the test is odd. */
     if ((uintptr_t)m_text == (uintptr_t)'\\')
-        return 0;
+        return nullptr;
 
     return m_text;
 }
@@ -105,18 +107,18 @@ int Identifier::compareSegmentCaseless(const char* lhs, const char* rhs)
     const char* left = lhs;
     const char* right = rhs;
     for (;;) {
-        uint8_t leftCh = lowercaseAscii((uint8_t)*left++);
-        if (leftCh == '\\')
-            leftCh = 0;
+        char leftC = lowercaseAscii((uint8_t)*left++);
+        if (leftC == '\\')
+            leftC = 0;
 
-        uint8_t rightCh = lowercaseAscii((uint8_t)*right++);
-        if (rightCh == '\\')
-            rightCh = 0;
+        char rightC = lowercaseAscii((uint8_t)*right++);
+        if (rightC == '\\')
+            rightC = 0;
 
-        if (leftCh < 32 && rightCh < 32)
+        if (leftC < 32 && rightC < 32)
             return 0;
 
-        if (leftCh != rightCh)
+        if (leftC != rightC)
             return -1;
     }
 }
