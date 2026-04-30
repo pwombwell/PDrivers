@@ -41,7 +41,7 @@ private:
     // It refuses if there is an existing print job.
     virtual MyError preFinalise() /*override*/;
 
-    virtual void handleServiceCall(uint32_t service, OS::Regs regs);
+    virtual void handleServiceCall(uint32_t service, OS::Regs& regs);
 
 private:
     SpriteMonitor m_spriteMonitor;

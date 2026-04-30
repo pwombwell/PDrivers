@@ -75,7 +75,7 @@ CoreWS::preFinalise()
     return nullptr;
 }
 
-void CoreWS::handleServiceCall(uint32_t service, OS::Regs regs)
+void CoreWS::handleServiceCall(uint32_t service, OS::Regs& regs)
 {
     switch (service) {
     case Service_Reset:

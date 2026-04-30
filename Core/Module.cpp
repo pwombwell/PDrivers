@@ -3,6 +3,7 @@
 
 #include "Module.h"
 #include "RLib/RLib.h"
+#include "RLib/KernelWrapper.h"
 
 // For debugLog
 #include "OS.h"
@@ -67,7 +68,9 @@ _kernel_oserror* Module_Finalisation(int fatal, int podule_base, void* pw)
 
 void Module_Service(int service, _kernel_swi_regs* r, void* pw)
 {
-    Module::instance()->handleServiceCall(service, OS::Regs(r));
+    OS::KernelRegsWrapper regs(r);
+
+    Module::instance()->handleServiceCall(service, regs);
 }
 
 MyError Module::claimVector(OS::Vector vector, void(*entry)(void))

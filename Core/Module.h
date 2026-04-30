@@ -31,7 +31,7 @@ public:
     static Module* instance() { return s_instance; }
 
     // Allow subclasses to listen for any service calls registered via cmhg.
-    virtual void handleServiceCall(uint32_t service, OS::Regs regs) { }
+    virtual void handleServiceCall(uint32_t service, OS::Regs& regs) { }
 
     // Return the opaque private word, used for claiming vectors, etc.
     void* privateWord() const { return m_privateWord; }

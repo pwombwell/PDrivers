@@ -10,7 +10,7 @@ class CoreWS;
 
 class InterceptDraw : public InterceptorBase {
 public:
-    static VectorReturn intercept(OS::Regs regs, CoreWS& ws);
+    static VectorReturn intercept(OS::Regs& regs, CoreWS& ws);
 
 private:
     InterceptDraw(CoreWS& ws, CoreJobWS& job)

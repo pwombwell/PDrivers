@@ -8,22 +8,33 @@
 #include "OS/Mode.h"
 #include "OS/Sprite.h"
 
-struct _kernel_swi_regs;
-
 namespace riscos { namespace OS {
 
+// Register container, like _kernel_swi_regs, but can be passed by reference.
 class Regs {
 public:
-    // If kernel.h has been included, casts to/from _kernel_swi_regs.
-    Regs(_kernel_swi_regs* regs) { m_regs = (uint32_t*)regs; }
-
-    _kernel_swi_regs* toKernel() { return (_kernel_swi_regs*)m_regs; }
+    Regs() = default;
+    Regs(const Regs&) = delete;
 
     uint32_t& operator[](size_t i) { return m_regs[i]; }
-    const uint32_t& operator[](size_t i) const { return m_regs[i]; }
+    uint32_t operator[](size_t i) const { return m_regs[i]; }
+
+    // Helpers to avoid "implicit casts of 32-bit to pointer" warnings when
+    // compiling on 64-bit hosts. Obviously the reg values must not contain
+    // actual pointers on those machines.
+    //
+    // ...with the added bonus that they actually allow slightly nicer
+    // getters for differing types. They'll be even better with 'auto'.
+    template <typename T> T as(size_t i) {
+        return reinterpret_cast<T>(static_cast<uintptr_t>(m_regs[i]));
+    }
+
+    template <typename T> T as(size_t i) const {
+        return reinterpret_cast<T>(static_cast<uintptr_t>(m_regs[i]));
+    }
 
 private:
-    uint32_t* m_regs;
+    uint32_t m_regs[10];
 };
 
 } } // namespace OS

@@ -10,8 +10,9 @@ struct Offset {
     T dx;
     T dy;
 
-    Offset() {}
-//    Offset(const Offset& rhs) : dx(rhs.dx), dy(rhs.dy) {}
+    Offset() = default;
+    Offset(const Offset& rhs) = default;
+
     Offset(const T& dx, const T& dy) : dx(dx), dy(dy) {}
 
     Offset& operator+=(const Offset& rhs) { dx += rhs.dx; dy += rhs.dy; return *this; }

@@ -96,8 +96,8 @@ VectorReturn InterceptSprite::handleSelect(OS::Regs& regs)
         return err;
 
     Sprite::Selector sprite(regs[0],
-                            (const void*)uintptr_t(regs[1]),
-                            (const void*)uintptr_t(regs[2]));
+                            regs.as<const void*>(1),
+                            regs.as<const void*>(2));
 
     if ((err = wrch_selectsprite(sprite, m_job)) != nullptr)
         return m_job.makePersistentError(err);
@@ -232,7 +232,7 @@ VectorReturn InterceptSprite::handleMaskTransformed(uint32_t reason,
 }
 
 // `interceptsprite`
-VectorReturn InterceptSprite::intercept(OS::Regs regs, CoreWS& ws)
+VectorReturn InterceptSprite::intercept(OS::Regs& regs, CoreWS& ws)
 {
     if (ws.m_interceptMgr.hasPassthrough(Passthrough_Sprite))
         return VectorReturn::pass();
@@ -270,8 +270,8 @@ VectorReturn InterceptSprite::intercept(OS::Regs regs, CoreWS& ws)
     InterceptSprite handler(ws, job);
 
     Sprite::Selector sprite(regs[0],
-                            (const void*)(uintptr_t)regs[1],
-                            (const void*)(uintptr_t)regs[2]);
+                            regs.as<const void*>(1),
+                            regs.as<const void*>(2));
 
     switch (reason) {
     case SpriteReason_SelectSprite:
@@ -284,14 +284,14 @@ VectorReturn InterceptSprite::intercept(OS::Regs regs, CoreWS& ws)
 
     case SpriteReason_PutSpriteUserCoords:
         // Deal with PutSpriteUserCoords by converting it to PutSpriteScaled
-        return handler.handlePut(regs[0], sprite, Point<OS::Unit>(regs[3], regs[4]),
+        return handler.handlePut(regs[0], sprite, Point<OS::Unit>(regs.as<int32_t>(3), regs.as<int32_t>(4)),
                                    OS::GCOLAction(regs[5]), nullptr, nullptr);
 
     case SpriteReason_PutSpriteScaled:
-        return handler.handlePut(regs[0], sprite, Point<OS::Unit>(regs[3], regs[4]),
+        return handler.handlePut(regs[0], sprite, Point<OS::Unit>(regs.as<int32_t>(3), regs.as<int32_t>(4)),
                                    OS::GCOLAction(regs[5]),
-                                   (const Sprite::ScaleFactor*)(int32_t(regs[6]) <= 0 ? 0 : regs[6]),
-                                   (const ColourTrans::Block*)(int32_t(regs[7]) <= 0 ? 0 : regs[7]));
+                                   regs.as<const Sprite::ScaleFactor*>(int(regs[6]) <= 0 ? 0 : regs[6]),
+                                   regs.as<const ColourTrans::Block*>(int(regs[7]) <= 0 ? 0 : regs[7]));
 
     case SpriteReason_PlotMask:
         return handler.handleMask(regs[0], sprite, ws.currentJob()->oldpoint, 
@@ -303,28 +303,22 @@ VectorReturn InterceptSprite::intercept(OS::Regs regs, CoreWS& ws)
 
     case SpriteReason_PlotMaskScaled:
         return handler.handleMask(regs[0], sprite, Point<OS::Unit>(regs[3], regs[4]),
-                                    (const Sprite::ScaleFactor*)(int32_t(regs[6]) <= 0 ? 0 : regs[6]));
+                                  regs.as<const Sprite::ScaleFactor*>(int32_t(regs[6]) <= 0 ? 0 : regs[6]));
 
     case SpriteReason_PutSpriteTransformed:
         return handler.handleSpriteTransformed(regs[0] & 0xff, sprite, regs[3],
-                                                (const Rect<OS::Unit>*)(regs[3] & (1u<<1) ? regs[4] : 0),
+                                                regs.as<const Rect<OS::Unit>*>(regs[3] & (1u<<1) ? regs[4] : 0),
                                                  OS::GCOLAction(regs[5]),
                                                  (const uint32_t*)uintptr_t(regs[6]),
                                                  (const ColourTrans::Block*)uintptr_t(regs[7]));
 
     case SpriteReason_PlotMaskTransformed:
         return handler.handleMaskTransformed(regs[0] & 0xff, sprite, regs[3],
-                                               (const Rect<OS::Unit>*)(regs[3] & (1u<<1) ? regs[4] : 0),
+                                               regs.as<const Rect<OS::Unit>*>(regs[3] & (1u<<1) ? regs[4] : 0),
                                                OS::GCOLAction(regs[5]),
                                                (const uint32_t*)uintptr_t(regs[6]));
 
     default:
         return VectorReturn::pass();
     }
-}
-
-// cmhg entry point.
-int sprite_vector_handler(_kernel_swi_regs* regs, void* pw)
-{
-    return InterceptSprite::intercept(OS::Regs(regs), CoreWS::instance()).toCMHG();
 }

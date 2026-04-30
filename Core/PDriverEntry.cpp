@@ -6,7 +6,14 @@
 #include "Constants.h"
 #include "CtrlString.h"
 #include "Device.h"
+#include "InterceptOSByte.h"
+#include "InterceptColTrans.h"
+#include "InterceptDraw.h"
+#include "InterceptFont.h"
 #include "InterceptManager.h"
+#include "InterceptFont.h"
+#include "InterceptJPEG.h"
+#include "InterceptSprite.h"
 #include "InterceptWrch.h"
 #include "Job.h"
 #include "JobManager.h"
@@ -18,6 +25,7 @@
 #include "Workspace.h"
 
 #include "RLib/OS/Error.h"
+#include "RLib/KernelWrapper.h"
 
 #include <stddef.h>
 #include <string.h>
@@ -34,10 +42,10 @@ static FontBlockList& miscop_fontList(CoreWS& ws);
 
 static MyError miscop_addfont(const OS::Regs& regs, CoreWS& ws)
 {
-    CtrlString riscosName((const char *)(uintptr_t)regs[1]);
-    CtrlString alienName((const char *)(uintptr_t)regs[2]);
-    FontBlockWord word = FontBlockWord(regs[3]);
-    FontBlockAddFlag addFlags = FontBlockAddFlag(regs[4]);
+    CtrlString riscosName(regs.as<const char*>(1));
+    CtrlString alienName(regs.as<const char*>(2));
+    FontBlockWord word = regs.as<FontBlockWord>(3);
+    FontBlockAddFlag addFlags = regs.as<FontBlockAddFlag>(4);
 
     return miscop_fontList(ws).addFont(riscosName, alienName, word, addFlags);
 }
@@ -48,9 +56,9 @@ static MyError miscop_removefonts(CoreWS& ws)
     return nullptr;
 }
 
-static MyError miscop_enumfonts(OS::Regs regs, CoreWS& ws)
+static MyError miscop_enumfonts(OS::Regs& regs, CoreWS& ws)
 {
-    FontBlockEnumerationRecord* buffer = (FontBlockEnumerationRecord*)(uintptr_t)regs[1];
+    FontBlockEnumerationRecord* buffer = regs.as<FontBlockEnumerationRecord*>(1);
     uint32_t& size = regs[2];
     uint32_t& handle = regs[3]; // enumeration handle (aliases into regs)
 
@@ -63,36 +71,40 @@ static MyError miscop_enumfonts(OS::Regs regs, CoreWS& ws)
     return nullptr;
 }
 
-_kernel_oserror* PDriver_Info_Handler(int number, _kernel_swi_regs *regs, void *pw)
+_kernel_oserror* PDriver_Info_Handler(int number, _kernel_swi_regs* r, void* pw)
 {
+    OS::KernelRegsWrapper regs(r);
+
     debugLog("info");
 
     uint32_t version;
     const PDriverInfo& info = PDriver::info(version);
 
-    regs->r[0] = version;
-    regs->r[1] = info.pixelResX();
-    regs->r[2] = info.pixelResY();
-    regs->r[3] = info.features();
-    regs->r[4] = (uint32_t)(uintptr_t)info.printerName();
-    regs->r[5] = info.htoneResX();
-    regs->r[6] = info.htoneResY();
-    regs->r[7] = info.printer();
+    regs[0] = version;
+    regs[1] = info.pixelResX();
+    regs[2] = info.pixelResY();
+    regs[3] = info.features();
+    regs[4] = (uint32_t)(uintptr_t)info.printerName();
+    regs[5] = info.htoneResX();
+    regs[6] = info.htoneResY();
+    regs[7] = info.printer();
 
     return nullptr;
 }
 
-_kernel_oserror* PDriver_SetInfo_Handler(int number, _kernel_swi_regs *regs, void *pw)
+_kernel_oserror* PDriver_SetInfo_Handler(int number, _kernel_swi_regs* r, void* pw)
 {
+    OS::KernelRegsWrapper regs(r);
+
     debugLog("setInfo");
 
-    uint32_t pixelResX(regs->r[1]);
-    uint32_t pixelResY(regs->r[2]);
-    PDriverInfo::Features features = (PDriverInfo::Features)regs->r[3];
-    const char* printerName((const char *)(uintptr_t)regs->r[4]);
-    uint32_t htoneResX = regs->r[5];
-    uint32_t htoneResY = regs->r[6];
-    uint32_t printer = regs->r[7];
+    uint32_t pixelResX(regs[1]);
+    uint32_t pixelResY(regs[2]);
+    PDriverInfo::Features features = regs.as<PDriverInfo::Features>(3);
+    const char* printerName = regs.as<const char*>(4);
+    uint32_t htoneResX = regs[5];
+    uint32_t htoneResY = regs[6];
+    uint32_t printer = regs[7];
 
     SetPDriverInfo info(pixelResX, pixelResY, features, printerName,
                         htoneResX, htoneResY, printer);
@@ -102,13 +114,15 @@ _kernel_oserror* PDriver_SetInfo_Handler(int number, _kernel_swi_regs *regs, voi
 
 
 _kernel_oserror* PDriver_SelectIllustration_Handler(int number,
-                                                    _kernel_swi_regs *regs,
-                                                    void *pw)
+                                                    _kernel_swi_regs* r,
+                                                    void* pw)
 {
-    debugLog("selectIllustration  file:%u", regs->r[0]);
+    OS::KernelRegsWrapper regs(r);
 
-    FileHandle handle(regs->r[0]);
-    const char* title = (const char*)regs->r[1];
+    debugLog("selectIllustration  file:%u", regs[0]);
+
+    FileHandle handle(regs[0]);
+    const char* title = regs.as<const char*>(1);
     FileHandle previous;
     MyError err = PDriver::selectIllustration(handle, title, previous);
         debugLog("selectIllustration returned");
@@ -116,80 +130,89 @@ _kernel_oserror* PDriver_SelectIllustration_Handler(int number,
     if (err)
         return err.toKernelOSError();
 
-    regs->r[0] = previous;
-    debugLog("selectIllustration finishing previous:%u", regs->r[0]);
+    regs[0] = previous;
+    debugLog("selectIllustration finishing previous:%u", regs[0]);
 
     return nullptr;
 }
 
 _kernel_oserror* PDriver_CurrentJob_Handler(int number,
-                                            _kernel_swi_regs *regs,
+                                            _kernel_swi_regs *r,
                                             void *pw)
 {
+    OS::KernelRegsWrapper regs(r);
+
     debugLog("currentjob");
-    regs->r[0] = (uintptr_t)PDriver::currentJob();
+
+    regs[0] = PDriver::currentJob();
 
     return nullptr;
 }
 
 _kernel_oserror* PDriver_EnumerateJobs_Handler(int number,
-                                               _kernel_swi_regs *regs,
+                                               _kernel_swi_regs *r,
                                                void *pw)
 {
-    debugLog("enumeratejobs from:%u", regs->r[0]);
-CoreWS& ws = CoreWS::instance();
-return ws.messages.lookupError(ErrorBlock_PrintNotOnePage).toKernelOSError();
+    OS::KernelRegsWrapper regs(r);
 
-    FileHandle jobHandle(regs->r[0]);
+    debugLog("enumeratejobs from:%u", regs[0]);
+
+    FileHandle jobHandle(regs[0]);
     CoreJobWS* nextJob;
-
     MyError err = PDriver::enumerateJobs(jobHandle, nextJob).toKernelOSError();
     if (err)
         return err.toKernelOSError();
 
-    regs->r[0] = nextJob != nullptr ? nextJob->jobhandle : 0;
+    regs[0] = nextJob != nullptr ? nextJob->jobhandle : 0;
 
     return nullptr;
 }
 
 _kernel_oserror* PDriver_CheckFeatures_Handler(int number,
-                                               _kernel_swi_regs* regs,
+                                               _kernel_swi_regs* r,
                                                void* pw)
 {
-    debugLog("checkfeatures r0:%u r1:%u", regs->r[0], regs->r[1]);
-    return PDriver::checkFeatures(OS::Regs(regs)).toKernelOSError();
+    OS::KernelRegsWrapper regs(r);
+
+    debugLog("checkfeatures r0:%u r1:%u", regs[0], regs[1]);
+
+    return PDriver::checkFeatures(regs).toKernelOSError();
 }
 
 _kernel_oserror* PDriver_PageSize_Handler(int number,
-                                          _kernel_swi_regs* regs,
+                                          _kernel_swi_regs* r,
                                           void* pw)
 {
+    OS::KernelRegsWrapper regs(r);
+
     debugLog("pagesize");
     const PDriverPageSize& pageSize = PDriver::pageSize();
 
-    regs->r[1] = pageSize.size.width.raw();
-    regs->r[2] = pageSize.size.height.raw();
-    regs->r[3] = pageSize.rect.x0.raw();
-    regs->r[4] = pageSize.rect.y0.raw();
-    regs->r[5] = pageSize.rect.x1.raw();
-    regs->r[6] = pageSize.rect.y1.raw();
+    regs[1] = pageSize.size.width.raw();
+    regs[2] = pageSize.size.height.raw();
+    regs[3] = pageSize.rect.x0.raw();
+    regs[4] = pageSize.rect.y0.raw();
+    regs[5] = pageSize.rect.x1.raw();
+    regs[6] = pageSize.rect.y1.raw();
 
     return nullptr;
 }
 
 _kernel_oserror* PDriver_SetPageSize_Handler(int number,
-                                             _kernel_swi_regs* regs,
+                                             _kernel_swi_regs* r,
                                              void* pw)
 {
-    debugLog("setpagesize %d,%d", regs->r[1], regs->r[2]);
-    PDriverPageSize pageSize;
+    OS::KernelRegsWrapper regs(r);
 
-    pageSize.size.width = regs->r[1];
-    pageSize.size.height = regs->r[2];
-    pageSize.rect.x0 = regs->r[3];
-    pageSize.rect.y0 = regs->r[4];
-    pageSize.rect.x1 = regs->r[5];
-    pageSize.rect.y1 = regs->r[6];
+    debugLog("setpagesize %d,%d", regs[1], regs[2]);
+
+    PDriverPageSize pageSize;
+    pageSize.size.width = regs[1];
+    pageSize.size.height = regs[2];
+    pageSize.rect.x0 = regs[3];
+    pageSize.rect.y0 = regs[4];
+    pageSize.rect.x1 = regs[5];
+    pageSize.rect.y1 = regs[6];
 
     PDriver::setPageSize(pageSize);
 
@@ -197,31 +220,37 @@ _kernel_oserror* PDriver_SetPageSize_Handler(int number,
 }
 
 _kernel_oserror* PDriver_SelectJob_Handler(int number,
-                                           _kernel_swi_regs* regs,
+                                           _kernel_swi_regs* r,
                                            void* pw)
 {
-    debugLog("selectjob  file:%u", regs->r[0]);
-    FileHandle fileHandle = FileHandle(regs->r[0]);
-    const char* title = (const char*)regs->r[1];
-    FileHandle previousHandle;
+    OS::KernelRegsWrapper regs(r);
 
+    debugLog("selectjob  file:%u", regs[0]);
+
+    FileHandle fileHandle = FileHandle(regs[0]);
+    const char* title = regs.as<const char*>(1);
+
+    FileHandle previousHandle;
     MyError err = PDriver::selectJob(fileHandle, title, previousHandle);
     if (err)
         return err.toKernelOSError();
 
-    regs->r[0] = previousHandle;
-    debugLog("selectjob return previous:%u", regs->r[0]);
+    regs[0] = previousHandle;
+
+    debugLog("selectjob return previous:%u", regs[0]);
 
     return nullptr;
 }
 
 _kernel_oserror* PDriver_EndJob_Handler(int number,
-                                        _kernel_swi_regs* regs,
+                                        _kernel_swi_regs* r,
                                         void* pw)
 {
-    debugLog("endjob %u", regs->r[0]);
+    OS::KernelRegsWrapper regs(r);
 
-    _kernel_oserror* e = PDriver::endJob(FileHandle(regs->r[0])).toKernelOSError();
+    debugLog("endjob %u", regs[0]);
+
+    _kernel_oserror* e = PDriver::endJob(FileHandle(regs[0])).toKernelOSError();
 
     debugLog("    endjob returning %p", e);
 
@@ -229,38 +258,42 @@ _kernel_oserror* PDriver_EndJob_Handler(int number,
 }
 
 _kernel_oserror* PDriver_AbortJob_Handler(int number,
-                                          _kernel_swi_regs* regs,
+                                          _kernel_swi_regs* r,
                                           void* pw)
 {
-    debugLog("abortjob %u", regs->r[0]);
-    _kernel_oserror* e = PDriver::abortJob(FileHandle(regs->r[0])).toKernelOSError();
+    OS::KernelRegsWrapper regs(r);
 
-        debugLog("abortjob returning %p", e);
-return e;
+    debugLog("abortjob %u", regs[0]);
+
+    _kernel_oserror* e = PDriver::abortJob(FileHandle(regs[0])).toKernelOSError();
+
+    debugLog("abortjob returning %p", e);
+
+    return e;
 }
 
 _kernel_oserror* PDriver_Reset_Handler(int number,
-                                       _kernel_swi_regs* regs,
+                                       _kernel_swi_regs* r,
                                        void* pw)
 {
     debugLog("reset");
-    CoreWS& ws = CoreWS::instance();
-return ws.messages.lookupError(ErrorBlock_PrintNoColour).toKernelOSError();
 
     return PDriver::reset().toKernelOSError();
 }
 
 _kernel_oserror* PDriver_GiveRectangle_Handler(int number,
-                                               _kernel_swi_regs* regs,
+                                               _kernel_swi_regs* r,
                                                void* pw)
 {
-    debugLog("giverectangle id:%u", regs->r[0]);
+    OS::KernelRegsWrapper regs(r);
 
-    uint32_t id = regs->r[0];
-    const Rect<OS::Unit>* box = (const Rect<OS::Unit>*)regs->r[1];
-    const Draw::DimensionlessTransform* transform = (const Draw::DimensionlessTransform*)regs->r[2];
-    const Point<OS::Millipoint>* bottomLeft = (const Point<OS::Millipoint>*)regs->r[3];
-    const uint32_t bgColour = regs->r[4];
+    debugLog("giverectangle id:%u", regs[0]);
+
+    uint32_t id = regs[0];
+    const Rect<OS::Unit>* box = regs.as<const Rect<OS::Unit>* >(1);
+    const Draw::DimensionlessTransform* transform = regs.as<const Draw::DimensionlessTransform*>(2);
+    const Point<OS::Millipoint>* bottomLeft = regs.as<const Point<OS::Millipoint>* >(3);
+    const uint32_t bgColour = regs[4];
 
     // FIXME: Check for null and error?
 
@@ -268,15 +301,17 @@ _kernel_oserror* PDriver_GiveRectangle_Handler(int number,
 }
 
 _kernel_oserror* PDriver_DrawPage_Handler(int number,
-                                          _kernel_swi_regs* regs,
+                                          _kernel_swi_regs* r,
                                           void* pw)
 {
-    debugLog("drawpage copies:%u seq:%u", regs->r[0] & 0xffffff, regs->r[2]);
+    OS::KernelRegsWrapper regs(r);
 
-    uint32_t copiesRemaining = regs->r[0];
-    Rect<OS::Unit>* rect = (Rect<OS::Unit>*)regs->r[1];
-    uint32_t sequenceNumber = regs->r[2];
-    const char* realPageNumber = (const char*)regs->r[3];
+    debugLog("drawpage copies:%u seq:%u", regs[0] & 0xffffff, regs[2]);
+
+    uint32_t copiesRemaining = regs[0];
+    Rect<OS::Unit>* rect = regs.as<Rect<OS::Unit>* >(1);
+    uint32_t sequenceNumber = regs[2];
+    const char* realPageNumber = regs.as<const char*>(3);
     uint32_t rectId;
 
     if (rect == nullptr) {
@@ -288,19 +323,21 @@ _kernel_oserror* PDriver_DrawPage_Handler(int number,
     if (err)
         return err.toKernelOSError();
 
-    regs->r[0] = copiesRemaining;
-    regs->r[2] = rectId;
+    regs[0] = copiesRemaining;
+    regs[2] = rectId;
 
     return nullptr;
 }
 
 _kernel_oserror* PDriver_GetRectangle_Handler(int number,
-                                              _kernel_swi_regs* regs,
+                                              _kernel_swi_regs* r,
                                               void* pw)
 {
+    OS::KernelRegsWrapper regs(r);
+
     debugLog("getrectangle");
 
-    Rect<OS::Unit>* rect = (Rect<OS::Unit>*)regs->r[1];
+    Rect<OS::Unit>* rect = regs.as<Rect<OS::Unit>* >(1);
     uint32_t copiesRemaining;
     uint32_t rectId;
 
@@ -315,38 +352,44 @@ _kernel_oserror* PDriver_GetRectangle_Handler(int number,
 
     debugLog("getrectangle returning copies remaining:%x", copiesRemaining);
 
-    regs->r[0] = copiesRemaining;
-    regs->r[2] = rectId;
+    regs[0] = copiesRemaining;
+    regs[2] = rectId;
 
     return nullptr;
 }
 
 _kernel_oserror* PDriver_CancelJob_Handler(int number,
-                                           _kernel_swi_regs* regs,
+                                           _kernel_swi_regs* r,
                                            void* pw)
 {
-    debugLog("canceljob %u", regs->r[0]);
+    OS::KernelRegsWrapper regs(r);
 
-    return PDriver::cancelJob(OS::Regs(regs)).toKernelOSError();
+    debugLog("canceljob %u", regs[0]);
+
+    return PDriver::cancelJob(regs).toKernelOSError();
 }
 
 _kernel_oserror* PDriver_ScreenDump_Handler(int number,
-                                            _kernel_swi_regs* regs,
+                                            _kernel_swi_regs* r,
                                             void* pw)
 {
-    debugLog("screendump r0:%u", regs->r[0]);
-    return PDriver::screenDump(OS::Regs(regs)).toKernelOSError();
+    OS::KernelRegsWrapper regs(r);
+
+    debugLog("screendump r0:%u", regs[0]);
+    return PDriver::screenDump(regs).toKernelOSError();
 }
 
 _kernel_oserror* PDriver_DeclareFont_Handler(int number,
-                                             _kernel_swi_regs* regs,
+                                             _kernel_swi_regs* r,
                                              void* pw)
 {
-    debugLog("declarefont handle:%u flags:%u", regs->r[0], regs->r[2]);
+    OS::KernelRegsWrapper regs(r);
 
-    uint32_t fontHandle = regs->r[0];
-    const char* name = (const char *)(uintptr_t)regs->r[1];
-    uint32_t flags = regs->r[2];
+    debugLog("declarefont handle:%u flags:%u", regs[0], regs[2]);
+
+    uint32_t fontHandle = regs[0];
+    const char* name = regs.as<const char*>(1);
+    uint32_t flags = regs[2];
 
     return PDriver::declareFont(fontHandle, name, flags).toKernelOSError();
 }
@@ -360,57 +403,62 @@ static FontBlockList& miscop_fontList(CoreWS& ws)
 }
 
 _kernel_oserror* PDriver_SetPrinter_Handler(int number,
-                                            _kernel_swi_regs* regs,
+                                            _kernel_swi_regs* r,
                                             void* pw)
 {
     debugLog("setprinter");
-    (void)number;
-    (void)regs;
+
     return configure_setprinter(CoreWS::instance()).toKernelOSError();
 }
 
 _kernel_oserror* PDriver_CancelJobWithError_Handler(int number,
-                                                    _kernel_swi_regs* regs,
+                                                    _kernel_swi_regs* r,
                                                     void *pw)
 {
-    debugLog("canceljobwitherror file:%u err:%p",
-             regs->r[0],
-             (void*)(uintptr_t)regs->r[1]);
+    OS::KernelRegsWrapper regs(r);
 
-    FileHandle toCancel = regs->r[0];
-    MyError withError((_kernel_oserror*)(uintptr_t)regs->r[1]);
+    debugLog("canceljobwitherror file:%u err:%p",
+             regs[0],
+             regs.as<void*>(1));
+
+    FileHandle toCancel = regs[0];
+    MyError withError(regs.as<_kernel_oserror*>(1));
     return PDriver::cancelJobWithError(toCancel, withError).toKernelOSError();
 }
 
 _kernel_oserror* PDriver_InsertIllustration_Handler(int number,
-                                                    _kernel_swi_regs* regs,
+                                                    _kernel_swi_regs* r,
                                                     void* pw)
 {
-    debugLog("insertillustration file:%u", regs->r[0]);
-    FileHandle handle = regs->r[0];
-    const Draw::Path* clipPath = (const Draw::Path*)regs->r[1];
-    const Point<OS::Unit> bottomLeft = Point<OS::Unit>(regs->r[2], regs->r[3]);
-    const Point<OS::Unit> bottomRight = Point<OS::Unit>(regs->r[4], regs->r[5]);
-    const Point<OS::Unit> topLeft = Point<OS::Unit>(regs->r[6], regs->r[7]);
+    OS::KernelRegsWrapper regs(r);
+
+    debugLog("insertillustration file:%u", regs[0]);
+    FileHandle handle = regs[0];
+    const Draw::Path* clipPath = regs.as<const Draw::Path*>(1);
+    const Point<OS::Unit> bottomLeft = Point<OS::Unit>(regs[2], regs[3]);
+    const Point<OS::Unit> bottomRight = Point<OS::Unit>(regs[4], regs[5]);
+    const Point<OS::Unit> topLeft = Point<OS::Unit>(regs[6], regs[7]);
 
     return PDriver::insertIllustration(handle, clipPath,
                                        bottomLeft, bottomRight, topLeft).toKernelOSError();
 }
 
 _kernel_oserror* PDriver_SetDriver_Handler(int number,
-                                           _kernel_swi_regs* regs,
+                                           _kernel_swi_regs* r,
                                            void* pw)
 {
+    OS::KernelRegsWrapper regs(r);
+
     debugLog("setdriver %u %u %u %u %u",
-             regs->r[1], regs->r[2], regs->r[3], regs->r[4], regs->r[5]);
+             regs[1], regs[2], regs[3], regs[4], regs[5]);
     (void)number;
 
     CoreSetDriverArgs args;
-    args.r1 = regs->r[1];
-    args.r2 = regs->r[2];
-    args.r3 = regs->r[3];
-    args.r4 = regs->r[4];
-    args.r5 = regs->r[5];
+    args.r1 = regs[1];
+    args.r2 = regs[2];
+    args.r3 = regs[3];
+    args.r4 = regs[4];
+    args.r5 = regs[5];
 
     return PDriver::setDriver(args).toKernelOSError();
 }
@@ -435,11 +483,12 @@ _kernel_oserror* PDriver_SetDriver_Handler(int number,
 //  they effect the current global settings.
 //
 // ----------------------------------------------------------------------------
-_kernel_oserror* PDriver_MiscOp_Handler(int, _kernel_swi_regs* regs, void* pw)
+_kernel_oserror* PDriver_MiscOp_Handler(int, _kernel_swi_regs* r, void* pw)
 {
     CoreWS& ws = CoreWS::instance();
+    OS::KernelRegsWrapper regs(r);
 
-    uint32_t reason = regs->r[0];
+    uint32_t reason = regs[0];
     debugLog("miscop op:0x%x", reason);
 
     // If bit 31 set then pass to device specific code
@@ -450,7 +499,7 @@ _kernel_oserror* PDriver_MiscOp_Handler(int, _kernel_swi_regs* regs, void* pw)
 
     switch (reason) {
     case PDriverMiscOp_AddFont:
-        err = miscop_addfont(OS::Regs(regs), ws);
+        err = miscop_addfont(regs, ws);
         break;
 
     case PDriverMiscOp_RemoveFonts:
@@ -458,7 +507,7 @@ _kernel_oserror* PDriver_MiscOp_Handler(int, _kernel_swi_regs* regs, void* pw)
         break;
 
     case PDriverMiscOp_ListFonts:
-        err = miscop_enumfonts(OS::Regs(regs), ws);
+        err = miscop_enumfonts(regs, ws);
         break;
 
     default:
@@ -467,4 +516,71 @@ _kernel_oserror* PDriver_MiscOp_Handler(int, _kernel_swi_regs* regs, void* pw)
     }
 
     return err.toKernelOSError();
+}
+
+// cmhg entry point.
+_kernel_oserror* PDriver_JPEGSWI_Handler(int, _kernel_swi_regs* r, void* pw)
+{
+    CoreWS& ws = CoreWS::instance();
+    OS::KernelRegsWrapper regs(r);
+
+    debugLog("jpegswi reason:%u", regs[8]);
+
+    CoreJobWS& job = *ws.currentJob();
+
+    InterceptJPEG intercept(ws, job);
+
+    return intercept.intercept(regs).toKernelOSError();
+}
+
+// cmhg entry point.
+_kernel_oserror* PDriver_FontSWI_Handler(int, _kernel_swi_regs* r, void* pw)
+{
+    OS::KernelRegsWrapper regs(r);
+
+    CoreWS& ws = CoreWS::instance();
+    debugLog("fontswi reason:%u r0:%u", regs[8], regs[0]);
+
+    _kernel_oserror* e = InterceptFont::intercept(regs, ws).toKernelOSError();
+
+    debugLog("fontswi %u returning... err=%s %p", regs[8], e ? e->errmess : "<null>", e);
+    return e;
+}
+
+// Vector entry points ---------------------------------------------------------
+// cmhg entry point.
+_kernel_oserror* byte_vector_handler(_kernel_swi_regs* r, void* pw,
+                                     vectortrap_f trap, void* trappw)
+{
+    OS::KernelRegsWrapper regs(r);
+
+    InterceptOSByte handler;
+
+    return handler.intercept(regs, trap, trappw).toCMHGTrap();
+}
+
+// cmhg entry point.
+int colour_vector_handler(_kernel_swi_regs* r, void* pw)
+{
+    OS::KernelRegsWrapper regs(r);
+
+    return InterceptColTrans::intercept(regs, CoreWS::instance()).toCMHG();
+}
+
+// cmhg entry point.
+int draw_vector_handler(_kernel_swi_regs* r, void* pw)
+{
+    OS::KernelRegsWrapper regs(r);
+
+    debugLog("draw_vector_handler");
+
+    return InterceptDraw::intercept(regs, CoreWS::instance()).toCMHG();
+}
+
+// cmhg entry point.
+int sprite_vector_handler(_kernel_swi_regs* r, void* pw)
+{
+    OS::KernelRegsWrapper regs(r);
+
+    return InterceptSprite::intercept(regs, CoreWS::instance()).toCMHG();
 }

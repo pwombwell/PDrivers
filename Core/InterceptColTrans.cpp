@@ -194,7 +194,7 @@ VectorReturn InterceptColTrans::tableGenerate(OS::Regs& regs)
 
         // should only get here for jpeg request, deep pixels to
         // non-deep strip type
-        return jpeg_ctrans_handle(*(ColourTrans::Block*)(uintptr_t)regs[4], m_job);
+        return jpeg_ctrans_handle(*regs.as<ColourTrans::Block*>(4), m_job);
     }
 
 // .intcolour_not_jpeg
@@ -209,10 +209,10 @@ VectorReturn InterceptColTrans::tableGenerate(OS::Regs& regs)
         (ColourTrans::TableFlags)(regs[5] |
                                   (uint32_t)ColourTrans::TableFlags_ReturnPaletteTable);
     uint32_t size = 0;
-    err = ColourTrans::generateTableGetSize((OS::Mode)regs[0],
-                                            (const OS::PaletteBase*)(uintptr_t)regs[1],
-                                            (OS::Mode)regs[2],
-                                            (const OS::PaletteBase*)(uintptr_t)regs[3],
+    err = ColourTrans::generateTableGetSize(regs.as<OS::Mode>(0),
+                                            regs.as<const OS::PaletteBase*>(1),
+                                            regs.as<OS::Mode>(2),
+                                            regs.as<const OS::PaletteBase*>(3),
                                             flags,
                                             size);
 
@@ -222,10 +222,10 @@ VectorReturn InterceptColTrans::tableGenerate(OS::Regs& regs)
 
     if (!err) {
         // Fill the buffer with the physical colours for converting to pixel values
-        err = ColourTrans::generateTable((OS::Mode)regs[0],
-                                         (const OS::PaletteBase*)(uintptr_t)regs[1],
-                                         (OS::Mode)regs[2],
-                                         (const OS::PaletteBase*)(uintptr_t)regs[3],
+        err = ColourTrans::generateTable(regs.as<OS::Mode>(0),
+                                         regs.as<const OS::PaletteBase*>(1),
+                                         regs.as<OS::Mode>(2),
+                                         regs.as<const OS::PaletteBase*>(3),
                                          (ColourTrans::Block*)tempTable.get(),
                                          flags);
     }
@@ -548,10 +548,3 @@ VectorReturn InterceptColTrans::intercept(OS::Regs& regs, CoreWS& ws)
     return VectorReturn(err);
 }
 
-// cmhg entry point.
-int colour_vector_handler(_kernel_swi_regs* kernelRegs, void* pw)
-{
-    OS::Regs regs(kernelRegs);
-
-    return InterceptColTrans::intercept(regs, CoreWS::instance()).toCMHG();
-}

@@ -19,19 +19,18 @@ extern const uint32_t Module_Version;
 extern const uint32_t PDriverMiscOp_DriverSpecific;
 extern const uint32_t PDumperMiscOp_DumperSpecific;
 
-static MyError miscop_removepdumper(CoreWS& ws,
-                                           _kernel_swi_regs *args);
+static MyError miscop_removepdumper(CoreWS& ws, OS::Regs& args);
 
-static MyError miscop_addpdumper(CoreWS& ws,
-                                        _kernel_swi_regs *args) {
+static MyError miscop_addpdumper(CoreWS& ws, OS::Regs& args)
+{
     PDriverWS *dp_ws = (PDriverWS *)&ws;
 
-    uint32_t pdumper_number = args->r[1];
-    uint32_t required_version = args->r[2];
-    void *workspace = (void *)(uintptr_t)args->r[3];
-    void *branch_table = (void *)(uintptr_t)args->r[4];
-    uint32_t branch_mask = args->r[5];
-    StripTypeMask strip_mask = StripTypeMask(args->r[6]);
+    uint32_t pdumper_number = args[1];
+    uint32_t required_version = args[2];
+    void *workspace = (void *)(uintptr_t)args[3];
+    void *branch_table = (void *)(uintptr_t)args[4];
+    uint32_t branch_mask = args[5];
+    StripTypeMask strip_mask = StripTypeMask(args[6]);
 
     if (required_version > Module_Version) {
         return ws.messages.lookupError(ErrorBlock_PDumperTooOld);
@@ -82,10 +81,10 @@ static MyError miscop_addpdumper(CoreWS& ws,
     return nullptr;
 }
 
-static MyError miscop_removepdumper(CoreWS& ws,
-                                           _kernel_swi_regs *args) {
+static MyError miscop_removepdumper(CoreWS& ws, OS::Regs& args)
+{
     PDriverWS *dp_ws = (PDriverWS *)&ws;
-    uint32_t pdumper_number = args->r[1];
+    uint32_t pdumper_number = args[1];
 
     /* Check if the dumper is in use by any job. */
     CoreJobWS* job = ws.jobMgr().firstJob();
@@ -121,40 +120,36 @@ static MyError miscop_removepdumper(CoreWS& ws,
     return nullptr;
 }
 
-static void miscop_getpdumperstriptypemask(CoreWS& ws,
-                                           _kernel_swi_regs *args) {
+static void miscop_getpdumperstriptypemask(CoreWS& ws, OS::Regs& args)
+{
     PDriverWS *dp_ws = (PDriverWS *)&ws;
-    uint32_t pdumper_number = args->r[1];
+    uint32_t pdumper_number = args[1];
 
     PDumper* iter = dp_ws->pdumper_list.head();
     while (iter) {
         if (iter->number == pdumper_number) {
-            args->r[0] = iter->striptypemask;
+            args[0] = iter->striptypemask;
             return;
         }
         iter = iter->next();
     }
 }
 
-MyError miscop_decode(uint32_t reason,
-                              _kernel_swi_regs *args,
-                              CoreWS& ws)
+MyError miscop_decode(uint32_t reason, OS::Regs& args, CoreWS& ws)
 {
     uint32_t r0 = reason & ~TopBit;
 
     uint32_t pdumper_base = PDumperMiscOp_DumperSpecific - PDriverMiscOp_DriverSpecific;
     if (r0 >= pdumper_base) {
         PDumperCall call = {0};
-        if (args) {
-            call.r0 = r0;
-            call.r1 = args->r[1];
-            call.r2 = args->r[2];
-            call.r3 = args->r[3];
-            call.r4 = args->r[4];
-            call.r5 = args->r[5];
-            call.r6 = args->r[6];
-            call.r7 = args->r[7];
-        }
+        call.r0 = r0;
+        call.r1 = args[1];
+        call.r2 = args[2];
+        call.r3 = args[3];
+        call.r4 = args[4];
+        call.r5 = args[5];
+        call.r6 = args[6];
+        call.r7 = args[7];
 
         MyError err = nullptr;
         if (ws.currentJob() != nullptr)
@@ -164,16 +159,15 @@ MyError miscop_decode(uint32_t reason,
             err = CallPDumper(ws, PDumperReason_MiscOp, call);
         }
 
-        if (args) {
-            args->r[0] = call.r0;
-            args->r[1] = call.r1;
-            args->r[2] = call.r2;
-            args->r[3] = call.r3;
-            args->r[4] = call.r4;
-            args->r[5] = call.r5;
-            args->r[6] = call.r6;
-            args->r[7] = call.r7;
-        }
+        args[0] = call.r0;
+        args[1] = call.r1;
+        args[2] = call.r2;
+        args[3] = call.r3;
+        args[4] = call.r4;
+        args[5] = call.r5;
+        args[6] = call.r6;
+        args[7] = call.r7;
+
         return err;
     }
 

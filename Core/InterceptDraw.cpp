@@ -7,7 +7,6 @@
 #include "Job.h"
 #include "MsgCode.h"
 #include "Workspace.h"
-#include "cmhg.h"
 
 #include "RLib/Constants/Draw.h"
 #include "RLib/OS/Error.h"
@@ -83,9 +82,9 @@ VectorReturn InterceptDraw::fill(OS::Regs& regs)
     else
         selector &= 0x3Cu;
 
-    Draw::Path path((Draw::PathComponent*)(uintptr_t)regs[0]);
-    const Draw::Matrix* matrix = (const Draw::Matrix*)(uintptr_t)regs[2];
-    Draw::Unit flatness = Draw::Unit::fromRaw((int32_t)regs[3]);
+    Draw::Path path(regs.as<Draw::PathComponent*>(0));
+    const Draw::Matrix* matrix = regs.as<const Draw::Matrix*>(2);
+    Draw::Unit flatness = Draw::Unit::fromRaw(regs.as<int32_t>(3));
 
     switch (selector) {
     case 0x00u: /* 2_0000X0 */
@@ -117,9 +116,6 @@ VectorReturn InterceptDraw::fill(OS::Regs& regs)
         err = m_ws.messages.lookupError(ErrorBlock_PrintCantThisFill);
         break;
     }
-
-    if (err)
-        regs[0] = (uint32_t)(uintptr_t)err.raw();
 
     return drawReturn(err);
 }
@@ -153,12 +149,12 @@ VectorReturn InterceptDraw::stroke(OS::Regs& regs)
             return drawReturn(err);
     }
 
-    Draw::Path path((Draw::PathComponent*)(uintptr_t)regs[0]);
-    const Draw::Matrix* matrix = (const Draw::Matrix*)(uintptr_t)regs[2];
-    Draw::Unit flatness = Draw::Unit::fromRaw((int32_t)regs[3]);
-    Draw::Unit thickness = Draw::Unit::fromRaw((int32_t)regs[4]);
-    const Draw::CapJoin* capJoin = (const Draw::CapJoin*)(uintptr_t)regs[5];
-    const Draw::DashPattern* dashPattern = (const Draw::DashPattern*)(uintptr_t)regs[6];
+    Draw::Path path(regs.as<Draw::PathComponent*>(0));
+    const Draw::Matrix* matrix = regs.as<const Draw::Matrix*>(2);
+    Draw::Unit flatness = Draw::Unit::fromRaw(regs.as<int32_t>(3));
+    Draw::Unit thickness = Draw::Unit::fromRaw(regs.as<int32_t>(4));
+    const Draw::CapJoin* capJoin = regs.as<const Draw::CapJoin*>(5);
+    const Draw::DashPattern* dashPattern = regs.as<const Draw::DashPattern*>(6);
 
     if (thickness > Draw::Unit::zero()) {
         uint32_t selector = fillStyle;
@@ -227,7 +223,7 @@ VectorReturn InterceptDraw::stroke(OS::Regs& regs)
     return drawReturn(err);
 }
 
-VectorReturn InterceptDraw::intercept(OS::Regs regs, CoreWS& ws)
+VectorReturn InterceptDraw::intercept(OS::Regs& regs, CoreWS& ws)
 {
     /* Is this Draw output we're not interested in? */
     if (ws.m_interceptMgr.hasPassthrough(Passthrough_Draw))
@@ -253,14 +249,4 @@ VectorReturn InterceptDraw::intercept(OS::Regs regs, CoreWS& ws)
         return draw.processPath(regs);
 
     return VectorReturn::pass();
-}
-
-// cmhg entry point.
-int draw_vector_handler(_kernel_swi_regs* kernelRegs, void* pw)
-{
-    OS::Regs regs(kernelRegs);
-
-    debugLog("draw_vector_handler");
-
-    return InterceptDraw::intercept(regs, CoreWS::instance()).toCMHG();
 }

@@ -89,7 +89,7 @@ MyError PDriver::reset()
     return jobMgr.reset();
 }
 
-MyError PDriver::checkFeatures(OS::Regs regs)
+MyError PDriver::checkFeatures(OS::Regs& regs)
 {
     CoreWS& ws = CoreWS::instance();
     const CoreJobWS* job = ws.currentJob();
@@ -290,7 +290,7 @@ debugLog("getRectangle 3");
     return getrectangle_shared(rect, copiesRemaining, rectId, esc, job);
 }
 
-MyError PDriver::cancelJob(OS::Regs regs)
+MyError PDriver::cancelJob(OS::Regs& regs)
 {
     CoreWS& ws = CoreWS::instance();
 
@@ -307,7 +307,7 @@ MyError PDriver::cancelJob(OS::Regs regs)
     return nullptr;
 }
 
-MyError PDriver::screenDump(OS::Regs regs)
+MyError PDriver::screenDump(OS::Regs& regs)
 {
     return screendump_dump((int32_t)regs[0]).toKernelOSError();
 }

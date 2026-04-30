@@ -21,17 +21,17 @@ class InterceptOSByte : public InterceptorBase
 {
 public:
     // Entry point from cmhg.
-    VectorReturn intercept(OS::Regs regs, vectortrap_f trap, void* trappw);
+    VectorReturn intercept(OS::Regs& regs, vectortrap_f trap, void* trappw);
 
 private:
     // 0x87 = read mode / char under cursor
-    VectorReturn handle135(OS::Regs regs);
+    VectorReturn handle135(OS::Regs& regs);
 
     // 0xa3 = set dot pattern length
-    VectorReturn handle163(OS::Regs regs);
+    VectorReturn handle163(OS::Regs& regs);
 
     // 0xda = read/write bytes in VDU queue
-    VectorReturn handle218(OS::Regs regs, vectortrap_f trap, void* trappw);
+    VectorReturn handle218(OS::Regs& regs, vectortrap_f trap, void* trappw);
 };
 
 #endif

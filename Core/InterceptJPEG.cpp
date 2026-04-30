@@ -1,11 +1,8 @@
-#include "cmhg.h"
-#include "swis.h"
-
 #include "PDriver.h"
 
 #include "Device.h"
 #include "Job.h"
-#include "JPEGSWI.h"
+#include "InterceptJPEG.h"
 #include "MsgCode.h"
 #include "OS.h"
 #include "Workspace.h"
@@ -93,14 +90,34 @@ MyError InterceptJPEG::errorReturn(MyError err)
     return err;
 }
 
+static const char* test_char(const OS::Regs& regs)
+{
+    return regs.as<const char*>(0);
+}
+
+static const unsigned char* test_uchar(const OS::Regs& regs)
+{
+    return regs.as<const unsigned char*>(0);
+}
+
+static const uint8_t* test_uint8(const OS::Regs& regs)
+{
+    return regs.as<const uint8_t*>(0);
+}
+
+static const Sprite::ScaleFactor* test_scale(const OS::Regs& regs)
+{
+    return regs.as<const Sprite::ScaleFactor*>(0);
+}
+
 MyError InterceptJPEG::intercept(const OS::Regs& regs)
 {
-    const uint8_t* jpeg = (const uint8_t*)(uintptr_t)regs[0];
+    const uint8_t* jpeg(regs.as<const uint8_t*>(0));
     uint32_t reason = regs[8];
 
     switch (reason) {
     case JPEG_PlotScaled: {
-        const Sprite::ScaleFactor* scale = (const Sprite::ScaleFactor*)(uintptr_t)regs[3];
+        const Sprite::ScaleFactor* scale = regs.as<const Sprite::ScaleFactor*>(3);
         int32_t x = regs[1];
         int32_t y = regs[2];
         uint32_t flags = regs[5];
@@ -109,7 +126,7 @@ MyError InterceptJPEG::intercept(const OS::Regs& regs)
     }
 
     case JPEG_PlotTransformed: {
-        const int32_t* matrixOrCoords = (const int32_t*)(uintptr_t)regs[2];
+        const int32_t* matrixOrCoords = regs.as<const int32_t*>(2);
         uint32_t flags = regs[1];
         uint32_t len = regs[3];
         return plotTransformed(jpeg, len, flags, matrixOrCoords);
@@ -125,17 +142,4 @@ MyError InterceptJPEG::intercept(const OS::Regs& regs)
     }
 
     return nullptr;
-}
-
-// cmhg entry point.
-extern "C" _kernel_oserror*
-PDriver_JPEGSWI_Handler(int, _kernel_swi_regs* regs, void* pw)
-{
-    CoreWS& ws = CoreWS::instance();
-    debugLog("jpegswi reason:%u", regs->r[0]);
-    CoreJobWS& job = *ws.currentJob();
-
-    InterceptJPEG intercept(ws, job);
-
-    return intercept.intercept(regs).toKernelOSError();
 }

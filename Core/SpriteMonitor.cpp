@@ -4,6 +4,7 @@
 #include "Job.h"
 
 #include "RLib/Constants/Sprite.h"
+#include "RLib/KernelWrapper.h"
 
 #include "cmhg.h"
 
@@ -24,7 +25,7 @@ bool SpriteMonitor::isRedirectionToJob(CoreJobWS& job) const
 // etc. Unlike the other interception routines, this is around all the time,
 // not just when a print job is active.
 // `monitoroutput` in Header.s
-VectorReturn SpriteMonitor::monitor(OS::Regs regs,
+VectorReturn SpriteMonitor::monitor(OS::Regs& regs,
                                     vectortrap_f trap, void* trappw)
 {
     CoreWS& ws(CoreWS::instance());
@@ -61,7 +62,7 @@ VectorReturn SpriteMonitor::monitor(OS::Regs regs,
     regs[3] = jobSpriteParams.rawWord(3);
 
     // And now pass on, but return to us afterwards.
-    MyError err = (*trap)(regs.toKernel(), trappw);
+    MyError err = (*trap)(OS::KernelRegsWrapper(regs), trappw);
     if (err)
         return err;
 
@@ -86,12 +87,13 @@ MyError SpriteMonitor::stop()
 }
 
 // cmhg entry point.
-_kernel_oserror* monitor_sprite_vector_handler(_kernel_swi_regs* regs, void* pw,
+_kernel_oserror* monitor_sprite_vector_handler(_kernel_swi_regs* r, void* pw,
                                                vectortrap_f trap, void* trappw)
 {
+    OS::KernelRegsWrapper regs(r);
     CoreWS& ws = CoreWS::instance();
 
-    VectorReturn ret = ws.spriteMonitor().monitor(OS::Regs(regs), trap, trappw);
+    VectorReturn ret = ws.spriteMonitor().monitor(regs, trap, trappw);
 
     return ret.toCMHGTrap();
 }

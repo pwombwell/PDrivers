@@ -13,6 +13,7 @@
 
 #include "RLib/Geometry.h"
 #include "RLib/OS/Error.h"
+#include "RLib/KernelWrapper.h"
 
 #define ARRAY_SIZE(a) (sizeof(a) / sizeof((a)[0]))
 
@@ -870,7 +871,7 @@ VectorReturn InterceptWrch::handler()
 // cmhg entry point.
 int wrch_vector_handler(_kernel_swi_regs* kernelRegs, void* pw)
 {
-    OS::Regs regs(kernelRegs);
+    OS::KernelRegsWrapper regs(kernelRegs);
 
     return InterceptWrch::handler(regs, CoreWS::instance()).toCMHG();
 }

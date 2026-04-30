@@ -13,9 +13,7 @@
  * All requests are unsupported, so return the standard bad MiscOp error.
  */
 
-MyError miscop_decode(uint32_t reason,
-                              _kernel_swi_regs *args,
-                              CoreWS& ws)
+MyError miscop_decode(uint32_t reason, OS::Regs& args, CoreWS& ws)
 {
     (void)reason;
     (void)args;

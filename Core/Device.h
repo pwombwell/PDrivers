@@ -604,6 +604,6 @@ MyError picture_insert(FileHandle handle,
  * Decode backend-private MiscOp reasons (bit 31 set in original SWI reason).
  *
  */
-MyError miscop_decode(uint32_t reason, _kernel_swi_regs* args, CoreWS& ws);
+MyError miscop_decode(uint32_t reason, OS::Regs& args, CoreWS& ws);
 
 #endif

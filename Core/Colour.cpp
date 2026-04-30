@@ -10,46 +10,51 @@
 #include <stdio.h>
 
 // Routine to work out the RGB value that corresponds to a particular GCOL/tint.
-uint32_t gcol_lookup(uint32_t gcol_tint, const CoreJobWS& jobWS)
+//
+// gcol_tint: GCOL in bits 15-8, tint in bits 7-0
+// returns BBGGRR00.
+Colour gcol_lookup(uint32_t gcol_tint, const CoreJobWS& jobWS)
 {
-    uint32_t lgbpp = (uint32_t)jobWS.screenVars.lgbpp;
+    uint32_t lgbpp = jobWS.screenVars.lgbpp;
 
 #if Medusa
-    if (lgbpp == 4u || lgbpp == 5u) {
+    // 8bpp full palette: as for 8bpp non-full palette
+    // 16/32bpp: need to generate the &BBGGRR00 as for a
+    // standard palette from the GCOL and TINT
+
+    // 16bpp or 32bpp? Then rip the bits out directly.
+    if (lgbpp == 4 || lgbpp == 5) {
+        // `gcol_lookup_16or32`
         uint32_t gcol = gcol_tint >> 8;
-        uint32_t tint = (gcol_tint >> 6) & 3u;
+        uint32_t tint = (gcol_tint >> 6) & 3;
 
-        uint32_t r = gcol & 0x0003u;
-        r = tint | (r << 2);
-        uint32_t rgb = r << (15 - 4);
+        uint32_t r = tint | ((gcol & 0x003) << 2);
+        uint32_t g = tint |  (gcol & 0x030);
+        uint32_t b = tint | ((gcol & 0x300) >> 2);
 
-        uint32_t g = gcol & 0x0030u;
-        g = tint | g;
-        rgb |= g << (23 - 4);
-
-        uint32_t b = gcol & 0x0300u;
-        b = tint | (b >> 2);
-        rgb |= b << (31 - 4);
-
+        uint32_t rgb = (r << (15 - 4)) | (g << (23 - 4)) | (b << (31 - 4));
         rgb |= rgb >> 4;
+
         return rgb;
     }
 #endif
 
+    // 256 colour, so convert to pixel value...
     uint32_t pixval;
-    if (lgbpp != 3u) {
+    if (lgbpp != 3) {
         pixval = gcol_tint >> 8;
     } else {
         uint32_t r1 = gcol_tint >> 6;
-        uint32_t r0 = r1 & 0x87u;
-        uint32_t r2 = r1 & 0x38u;
-        r0 |= (r2 << 1);
-        r2 = r1 & 0x40u;
-        r0 |= (r2 >> 3);
-        pixval = r0;
+        pixval = r1 & 0x87;
+        uint32_t r2 = r1 & 0x38;
+
+        pixval |= (r2 << 1);
+        r2 = r1 & 0x40;
+        pixval |= (r2 >> 3);
     }
 
-    return InterceptColTrans::readPalette(pixval, 16);
+    // ...and lookup that pixel value in our colourtrans table.
+    return pixval_lookup(pixval, jobWS);
 }
 
 // Lookup the RGB value for a pixel value in bits 0-7.

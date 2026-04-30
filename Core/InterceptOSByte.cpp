@@ -4,7 +4,8 @@
 #include "SpriteMonitor.h"
 #include "Workspace.h"
 
-#include "cmhg.h"
+// To pass on the vector.
+#include "RLib/KernelWrapper.h"
 
 // Is this an OS_Byte call we're not interested in, either because we're
 // passing OS_Byte calls through to the real routines or because it's neither
@@ -20,7 +21,7 @@
 // rather than per job "jobspriteparams" variable, which simply says which
 // sprite belongs to each job rather than where output is currently going.
 
-VectorReturn InterceptOSByte::intercept(OS::Regs regs,
+VectorReturn InterceptOSByte::intercept(OS::Regs& regs,
                                         vectortrap_f trap, void* trappw)
 {
     CoreWS& ws(CoreWS::instance());
@@ -48,7 +49,7 @@ VectorReturn InterceptOSByte::intercept(OS::Regs regs,
     }
 }
 
-VectorReturn InterceptOSByte::handle135(OS::Regs regs)
+VectorReturn InterceptOSByte::handle135(OS::Regs& regs)
 {
     // 0x87 = read mode / char under cursor.
     // https://www.riscosopen.org/wiki/documentation/show/OS_Byte%20135
@@ -72,7 +73,7 @@ VectorReturn InterceptOSByte::handle135(OS::Regs regs)
 }
 
 // `interceptbyte_dotdashlength`
-VectorReturn InterceptOSByte::handle163(OS::Regs regs)
+VectorReturn InterceptOSByte::handle163(OS::Regs& regs)
 {
     // 0xa3 = set dot pattern length
     // We're only interested in r1 = &f2, r2 <= 64.
@@ -95,7 +96,7 @@ VectorReturn InterceptOSByte::handle163(OS::Regs regs)
 }
 
 // `interceptbyte_readwritequeuelength`
-VectorReturn InterceptOSByte::handle218(OS::Regs regs, vectortrap_f trap,
+VectorReturn InterceptOSByte::handle218(OS::Regs& regs, vectortrap_f trap,
                                         void* trappw)
 {
     // 0xda = read/write bytes in VDU queue
@@ -110,7 +111,8 @@ VectorReturn InterceptOSByte::handle218(OS::Regs regs, vectortrap_f trap,
     regs[1] = 0;
     regs[2] = 255;
 
-    MyError err = (*trap)(regs.toKernel(), trappw);
+    OS::KernelRegsWrapper kernelRegs(regs);
+    MyError err = (*trap)(kernelRegs, trappw);
     if (err)
         return err;
 
@@ -132,13 +134,4 @@ VectorReturn InterceptOSByte::handle218(OS::Regs regs, vectortrap_f trap,
 
     // Claim call.
     return VectorReturn::claim();
-}
-
-// cmhg entry point.
-_kernel_oserror* byte_vector_handler(_kernel_swi_regs* regs, void* pw,
-                                     vectortrap_f trap, void* trappw)
-{
-    InterceptOSByte handler;
-
-    return handler.intercept(OS::Regs(regs), trap, trappw).toCMHGTrap();
 }

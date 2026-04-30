@@ -1261,7 +1261,7 @@ MyError picture_insert(FileHandle insertFrom,
 }
 
 MyError miscop_decode(uint32_t reason,
-                              _kernel_swi_regs* args,
+                              OS::Regs& args,
                               CoreWS& ws)
 {
     JobWS* job = (JobWS*)ws.currentJob();
@@ -1270,7 +1270,7 @@ MyError miscop_decode(uint32_t reason,
 
     return captureLogf(*job, "miscop_decode %u %d %d %d %d %d %d %d",
                        (unsigned)reason,
-                       (int)args->r[1], (int)args->r[2], (int)args->r[3],
-                       (int)args->r[4], (int)args->r[5], (int)args->r[6],
-                       (int)args->r[7]);
+                       (int)args[1], (int)args[2], (int)args[3],
+                       (int)args[4], (int)args[5], (int)args[6],
+                       (int)args[7]);
 }

@@ -1269,11 +1269,11 @@ static bool dispatch(const std::vector<std::string>& tokens,
     } else if (op == "miscop_decode") {
         err = ensureJob(replay);
         if (err == nullptr) {
-            _kernel_swi_regs args = {{0}};
+            OS::Regs args;
             for (size_t i = 2; i < tokens.size() && i <= 8; i++)
-                args.r[i - 1] = argSigned(tokens, i, args.r[i - 1]);
+                args[i - 1] = argSigned(tokens, i, args[i - 1]);
 
-            err = miscop_decode(argUnsigned(tokens, 1, 0), &args, replay.m_ws);
+            err = miscop_decode(argUnsigned(tokens, 1, 0), args, replay.m_ws);
         }
     } else {
         replay.m_skipped++;

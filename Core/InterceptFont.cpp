@@ -1,8 +1,7 @@
-#include "cmhg.h"
+#include "InterceptFont.h"
 
 #include "Constants.h"
 #include "Device.h"
-#include "FontSWI.h"
 #include "FontPaint.h"
 #include "FontPaintStream.h"
 #include "InterceptManager.h"
@@ -521,12 +520,12 @@ MyError InterceptFont::paint()
     // R7   Length (if applicable)
     MyError err;
 
-    FontHandle font = m_regs[0];
-    const uint8_t* string = (const uint8_t*)(uintptr_t)m_regs[1];
-    FontPaintFlag flags = FontPaintFlag(m_regs[2]);
-    Point<int32_t> pos((int32_t)m_regs[3], (int32_t)m_regs[4]); // unknown unit
-    const FontPaintCoords* coordBlock = (const FontPaintCoords*)(uintptr_t)m_regs[5];
-    const int32_t* matrix = (const int32_t*)(uintptr_t)m_regs[6];
+    FontHandle font = m_regs.as<FontHandle>(0);
+    const uint8_t* string = m_regs.as<const uint8_t*>(1);
+    FontPaintFlag flags = m_regs.as<FontPaintFlag>(2);
+    Point<int32_t> pos(m_regs.as<int32_t>(3), m_regs.as<int32_t>(4)); // unknown unit
+    const FontPaintCoords* coordBlock = m_regs.as<const FontPaintCoords*>(5);
+    const int32_t* matrix = m_regs.as<const int32_t*>(6);
     uint32_t length = m_regs[7];
 
     if ((err = m_job.checkPersistentError()) != nullptr)
@@ -866,16 +865,4 @@ MyError InterceptFont::intercept(OS::Regs& regs, CoreWS& ws)
     }
 
     return err;
-}
-
-// cmhg entry point.
-_kernel_oserror* PDriver_FontSWI_Handler(int, _kernel_swi_regs* regs, void* pw)
-{
-    CoreWS& ws = CoreWS::instance();
-    debugLog("fontswi reason:%u r0:%u", regs->r[8], regs->r[0]);
-    OS::Regs r(regs);
-    _kernel_oserror* e = InterceptFont::intercept(r, ws).toKernelOSError();
-
-    debugLog("fontswi %u returning... err=%s %p", regs->r[8], e ? e->errmess : "<null>", e);
-    return e;
 }

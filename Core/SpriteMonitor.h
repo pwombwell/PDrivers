@@ -34,7 +34,7 @@ public:
     MyError stop();
 
     // Entry point from cmhg.
-    VectorReturn monitor(OS::Regs regs, vectortrap_f trap, void* trappw);
+    VectorReturn monitor(OS::Regs& regs, vectortrap_f trap, void* trappw);
 
 private:
     // Context is always correct, while the interception is on.

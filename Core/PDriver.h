@@ -101,7 +101,7 @@ public:
     //          if the printer driver has the ability to support arbitrary
     //          rotations and your features word value merely requests axis-
     //          preserving ones.
-    static MyError checkFeatures(OS::Regs regs);
+    static MyError checkFeatures(OS::Regs& regs);
 
     static const PDriverPageSize& pageSize();
     static void setPageSize(const PDriverPageSize& pageSize);
@@ -160,7 +160,7 @@ public:
     //               if no print job is active.
     static FileHandle currentJob();
 
-    static MyError fontSWI(OS::Regs regs);
+    static MyError fontSWI(OS::Regs& regs);
 
 
 
@@ -339,8 +339,8 @@ public:
                                 uint32_t& copiesRemaining,
                                 uint32_t& rectId);
     
-    static MyError cancelJob(OS::Regs regs);
-    static MyError screenDump(OS::Regs regs);
+    static MyError cancelJob(OS::Regs& regs);
+    static MyError screenDump(OS::Regs& regs);
 
     // SWI PDriver_EnumerateJobs implementation
     //
@@ -350,7 +350,7 @@ public:
     static MyError enumerateJobs(FileHandle& prevJobHandle,
                                  CoreJobWS*& nextJob);
 
-    static MyError setPrinter(OS::Regs regs);
+    static MyError setPrinter(OS::Regs& regs);
 
     // SWI PDriver_CancelJobWithError implementation
     //
@@ -420,10 +420,10 @@ public:
     static MyError declareFont(uint32_t fontHandle, const char* name,
                                uint32_t flags);
 
-    static MyError badSWI(OS::Regs regs);
-    static MyError miscOp(OS::Regs regs);
+    static MyError badSWI(OS::Regs& regs);
+    static MyError miscOp(OS::Regs& regs);
     static MyError setDriver(CoreSetDriverArgs& args);
-    static MyError JPEGSWI(OS::Regs regs);
+    static MyError JPEGSWI(OS::Regs& regs);
 };
 
 #endif

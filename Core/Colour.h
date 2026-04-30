@@ -5,6 +5,8 @@
 
 class CoreJobWS;
 
+typedef uint32_t Colour; // bbGGrr00.
+
 /* Colour handling routines. */
 
 /* Lookup the RGB value for a GCOL+tint combination. */
