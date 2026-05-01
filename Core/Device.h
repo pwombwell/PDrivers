@@ -1,6 +1,7 @@
 #ifndef CORE_DEVICE_H
 #define CORE_DEVICE_H
 
+#include "Config.h"
 #include "OS.h"
 #include "PDriverInfo.h"
 
@@ -17,6 +18,10 @@ class CoreWS;
 class CoreJobWS;
 
 using namespace Geometry;
+
+#if CaptureTrace
+MyError capturetrace_log(const CoreJobWS& job, const char* format, ...);
+#endif
 
 /* Backend-agnostic printer device entry points (contracts from Core/Device.s). */
 

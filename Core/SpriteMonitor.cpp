@@ -28,23 +28,24 @@ bool SpriteMonitor::isRedirectionToJob(CoreJobWS& job) const
 VectorReturn SpriteMonitor::monitor(OS::Regs& regs,
                                     vectortrap_f trap, void* trappw)
 {
-    CoreWS& ws(CoreWS::instance());
-
     uint32_t reason = regs[0];
-    bool isSwitchingToScreen = regs[2] == 0;
-
-    // Early untouched pass if we're not interested. Original ARM didn't
-    // return here and would always update `spriteparams`.
-    CoreJobWS* job = ws.currentJob();
-    if (!job || !isSwitchingToScreen)
-        return VectorReturn::pass();
 
     // We are only interested in sprite ops 60 and 61, regardless of bits 8, 9.
+    // "this cheap test next aliases at 124"
+#if 1
+    if ((reason & 0x3e) != 0x3c)
+        return VectorReturn::pass();
+#else
+    reason &= 0xff;
     if (reason != SpriteReason_SwitchOutputToSprite &&
         reason != SpriteReason_SwitchOutputToMask)
     {
         return VectorReturn::pass();
     }
+#endif
+
+    CoreWS& ws(CoreWS::instance());
+    bool isSwitchingToScreen = regs[2] == 0;
 
     // Also, don't interfere if there's an error box open
     if (ws.m_interceptMgr.hasWimpReportError())
@@ -53,13 +54,14 @@ VectorReturn SpriteMonitor::monitor(OS::Regs& regs,
     // Store original context on stack for restoration in `monitoroutput_cont`
     Sprite::VDUContext original(regs[0], regs[1], regs[2], regs[3]);
 
-    // If there's an active job and this SpriteOp is switching output to
-    // the screen, really switch output to the job's sprite.
-    const Sprite::VDUContext& jobSpriteParams = job->jobspriteparams;
-    regs[0] = jobSpriteParams.rawWord(0);
-    regs[1] = jobSpriteParams.rawWord(1);
-    regs[2] = jobSpriteParams.rawWord(2);
-    regs[3] = jobSpriteParams.rawWord(3);
+    CoreJobWS* job = ws.currentJob();
+    if (job && isSwitchingToScreen) {
+        const Sprite::VDUContext& jobSpriteParams = job->jobspriteparams;
+        regs[0] = jobSpriteParams.rawWord(0);
+        regs[1] = jobSpriteParams.rawWord(1);
+        regs[2] = jobSpriteParams.rawWord(2);
+        regs[3] = jobSpriteParams.rawWord(3);
+    }
 
     // And now pass on, but return to us afterwards.
     MyError err = (*trap)(OS::KernelRegsWrapper(regs), trappw);

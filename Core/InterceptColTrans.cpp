@@ -36,10 +36,10 @@ static MyError getSpriteMode(Sprite::Area* spriteArea,
     Sprite::Info info;
     
     // flags: Bit 0: nameOrPtr is sprite, else name
-    if (!!(flags & 1u))
-        sprite = Sprite::Selector(spriteArea, (const char*)nameOrPtr);
-    else
+    if (!!(flags & 1))
         sprite = Sprite::Selector(spriteArea, (Sprite::Header*)nameOrPtr);
+    else
+        sprite = Sprite::Selector(spriteArea, (const char*)nameOrPtr);
 
     MyError err = info.get(sprite);
     if (err)
@@ -100,6 +100,7 @@ static bool isSpriteAreaPtr(uintptr_t spriteOrMode)
     return false;
 }
 
+// `intcolour_16or32`
 static MyError intcolour_16or32(uintptr_t spriteOrMode,
                                 uintptr_t r1,
                                 uint32_t r5,

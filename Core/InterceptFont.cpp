@@ -15,6 +15,7 @@
 #include "RLibX/Font/Identifier.h"
 #include "RLibX/Font/ReadDefn.h"
 
+#include <stdint.h>
 #include <string.h>
 
 enum {
@@ -528,12 +529,48 @@ MyError InterceptFont::paint()
     const int32_t* matrix = m_regs.as<const int32_t*>(6);
     uint32_t length = m_regs[7];
 
+#if CaptureTrace
+    (void)capturetrace_log(m_job,
+                           "trace_fontpaint_entry %u %u %ld %ld %u %u %u",
+                           (unsigned)font,
+                           (unsigned)flags,
+                           (long)pos.x,
+                           (long)pos.y,
+                           (unsigned)(uintptr_t)coordBlock,
+                           (unsigned)(uintptr_t)matrix,
+                           (unsigned)length);
+    if (coordBlock != nullptr) {
+        (void)capturetrace_log(m_job,
+                               "trace_fontpaint_coords %ld %ld %ld %ld "
+                               "%ld %ld %ld %ld",
+                               (long)coordBlock->m_adjustments.m_spaceAdd.dx.raw(),
+                               (long)coordBlock->m_adjustments.m_spaceAdd.dy.raw(),
+                               (long)coordBlock->m_adjustments.m_charAdd.dx.raw(),
+                               (long)coordBlock->m_adjustments.m_charAdd.dy.raw(),
+                               (long)coordBlock->m_ruboutBox.x0.raw(),
+                               (long)coordBlock->m_ruboutBox.y0.raw(),
+                               (long)coordBlock->m_ruboutBox.x1.raw(),
+                               (long)coordBlock->m_ruboutBox.y1.raw());
+    }
+    if (matrix != nullptr) {
+        (void)capturetrace_log(m_job,
+                               "trace_fontpaint_matrix %ld %ld %ld %ld %ld %ld",
+                               (long)matrix[0],
+                               (long)matrix[1],
+                               (long)matrix[2],
+                               (long)matrix[3],
+                               (long)matrix[4],
+                               (long)matrix[5]);
+    }
+#endif
+
     if ((err = m_job.checkPersistentError()) != nullptr)
         return err;
 
-    // Ensure passed in X, Y are millipoints.
+    // Match FontSWI.s: coordinates without FontPaintFlag_Mpoint are already
+    // millipoints; coordinates with it set are OS units to convert.
     FontPoint position;
-    if ((flags & FontPaintFlag_Mpoint) == 0) {
+    if ((flags & FontPaintFlag_Mpoint) != 0) {
         Point<OS::Unit> posOS;
         posOS.x = OS::Unit(pos.x);
         posOS.y = OS::Unit(pos.y);
@@ -543,6 +580,13 @@ MyError InterceptFont::paint()
     } else {
         position = Point<OS::Millipoint>(pos.x, pos.y);
     }
+
+#if CaptureTrace
+    (void)capturetrace_log(m_job,
+                           "trace_fontpaint_position_mp %ld %ld",
+                           (long)position.x.raw(),
+                           (long)position.y.raw());
+#endif
 
     return paint(font, string, flags, position, coordBlock, matrix, length);
 }

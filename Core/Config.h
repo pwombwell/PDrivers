@@ -80,6 +80,14 @@
  */
 #define FontHandleEnsure 1
 
+/* Capture-only diagnostic trace records. These are intended for PDriverCapture
+ * and are written into the capture stream for offline comparison; replay skips
+ * them as unknown records.
+ */
+#ifndef CaptureTrace
+#define CaptureTrace 0
+#endif
+
 /* Host Debug stuff; moved into the Core section so that the Core routines
  * can be debugged.
  */

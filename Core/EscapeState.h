@@ -79,7 +79,7 @@ public:
         return m_escapeState.disableAndCheck();
     }
 
-    // Silently disable (no checking)
+    // Silently disable (no checking as no way to return an error)
     ~ScopedEscapeEnable() {
         if (m_active)
             (void)m_escapeState.disableAndCheck();

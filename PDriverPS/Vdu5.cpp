@@ -116,6 +116,9 @@ static MyError vdu5_emptybuffer(uint32_t count, CoreWS& ws)
 
 MyError vdu5_char(uint8_t ch, Point<OS::Unit> p, CoreWS& ws)
 {
+// in vdu5_char or vdu5_emptybuffer
+    debugLog("VDU5 captured '%c' %u\n", ch >= 32 ? ch : '.', ch);   
+    
     JobWS& job(*(JobWS*)ws.currentJob());
     uint32_t pos = job.wrch().textBufferPos();
     if (pos == 0)

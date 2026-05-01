@@ -57,8 +57,16 @@ struct ReplayFontMap
     uint32_t    m_word;
 };
 
+struct ReplayMakePSFontBody
+{
+    std::string m_name;
+    uint32_t    m_flags;
+    std::string m_body;
+};
+
 static std::vector<ReplayFontDefinition> g_replayFontDefinitions;
 static std::vector<ReplayFontMap> g_replayFontMaps;
+static std::vector<ReplayMakePSFontBody> g_makePSFontBodies;
 
 static const ReplayFontDefinition* findReplayFontDefinition(FontHandle handle)
 {
@@ -127,6 +135,37 @@ extern "C" void HostReplay_AddFontMap(const char* riscosName,
     map.m_alienName = alienName != nullptr ? alienName : "";
     map.m_word = word;
     g_replayFontMaps.push_back(map);
+}
+
+extern "C" void HostReplay_AddMakePSFont(const char* fontName,
+                                          uint32_t flags,
+                                          const char* body,
+                                          uint32_t length)
+{
+    if (fontName == nullptr || body == nullptr)
+        return;
+
+    ReplayMakePSFontBody entry;
+    entry.m_name = fontName;
+    entry.m_flags = flags;
+    entry.m_body.assign(body, body + length);
+    g_makePSFontBodies.push_back(entry);
+}
+
+static const ReplayMakePSFontBody* findMakePSFontBody(const char* fontName,
+                                                       uint32_t flags)
+{
+    if (fontName == nullptr)
+        return nullptr;
+
+    for (std::vector<ReplayMakePSFontBody>::const_iterator it = g_makePSFontBodies.begin();
+         it != g_makePSFontBodies.end();
+         ++it) {
+        if (it->m_flags == flags && it->m_name == fontName)
+            return &*it;
+    }
+
+    return nullptr;
 }
 
 extern const uint32_t Module_Version = 465u;
@@ -500,6 +539,25 @@ static MyError makePosixError(const char* where)
     return &g_replayError;
 }
 
+static const char* replayPSFilePath(const char* filename)
+{
+    if (filename == nullptr)
+        return nullptr;
+
+    if (strcmp(filename, "<PDriver$PSprologue2>") == 0)
+        return "PDriverPS/PSFiles/Level2/PSprolog2";
+    if (strcmp(filename, "<PDriver$PSprologue>") == 0)
+        return "PDriverPS/PSFiles/PSprolog";
+    if (strcmp(filename, "<PDriver$PSepilogue>") == 0)
+        return "PDriverPS/PSFiles/PSepilog";
+    if (strcmp(filename, "<PDriver$PSFeed>") == 0 ||
+        strcmp(filename, "<PDriver$PSPaper>") == 0) {
+        return "/dev/null";
+    }
+
+    return filename;
+}
+
 MyError rma_claim(size_t size, void*& block)
 {
     if (size == 0u)
@@ -723,9 +781,6 @@ MyError XMakePSFont_MakeFont(FileHandle outputHandle,
                              uint32_t* bufferSizeInOut,
                              uint32_t flags)
 {
-    UNUSED(outputHandle);
-    UNUSED(flags);
-
     const char* name = fontName != nullptr ? fontName : "Helvetica";
     size_t needed = strlen(name) + 1;
     if (bufferSizeInOut != nullptr) {
@@ -736,6 +791,16 @@ MyError XMakePSFont_MakeFont(FileHandle outputHandle,
         }
         *bufferSizeInOut = (uint32_t)needed;
     }
+
+    const ReplayMakePSFontBody* body = findMakePSFontBody(name, flags);
+    if (body != nullptr && outputHandle >= 0) {
+        uint32_t unwritten = 0;
+        return OSGBPB::xwrite(outputHandle,
+                              body->m_body.data(),
+                              (uint32_t)body->m_body.size(),
+                              unwritten);
+    }
+
     return nullptr;
 }
 
@@ -860,8 +925,7 @@ namespace OS {
 
 MyError openFile(const char* filename, FileHandle& file)
 {
-    if (filename != nullptr && strstr(filename, "PDriver$PS") != nullptr)
-        filename = "/dev/null";
+    filename = replayPSFilePath(filename);
 
     int fd = open(filename, O_RDONLY);
     if (fd < 0)

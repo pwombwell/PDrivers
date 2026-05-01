@@ -145,6 +145,24 @@ MyError PDriver::giveRectangle(uint32_t id,
         return job->makePersistentError(err);
     }
 
+#if CaptureTrace
+    (void)capturetrace_log(*job,
+                           "trace_giverectangle %u %ld %ld %ld %ld "
+                           "%ld %ld %ld %ld %ld %ld %u",
+                           (unsigned)id,
+                           (long)box.x0.raw(),
+                           (long)box.y0.raw(),
+                           (long)box.x1.raw(),
+                           (long)box.y1.raw(),
+                           (long)transform.a.raw(),
+                           (long)transform.b.raw(),
+                           (long)transform.c.raw(),
+                           (long)transform.d.raw(),
+                           (long)bottomLeft.x.raw(),
+                           (long)bottomLeft.y.raw(),
+                           (unsigned)bgColour);
+#endif
+
     if (!job->addNewUserRect(id, box, transform, bottomLeft, bgColour))
         return job->makePersistentError(MyError::OOM());
 
@@ -163,6 +181,24 @@ static MyError getrectangle_shared(Rect<OS::Unit>& rect,
 
     if ((err = pagebox_nextbox(copiesRemaining, rectId, rect, job)) != nullptr)
         return job.makePersistentError(err);
+
+#if CaptureTrace
+    (void)capturetrace_log(job,
+                           "trace_pagebox_nextbox_core %u %u %ld %ld %ld %ld "
+                           "%ld %ld %ld %ld %ld %ld",
+                           (unsigned)copiesRemaining,
+                           (unsigned)rectId,
+                           (long)rect.x0.raw(),
+                           (long)rect.y0.raw(),
+                           (long)rect.x1.raw(),
+                           (long)rect.y1.raw(),
+                           (long)job.usersoffset.dx.raw(),
+                           (long)job.usersoffset.dy.raw(),
+                           (long)job.usersbox.width.raw(),
+                           (long)job.usersbox.height.raw(),
+                           (long)job.usersbottomleft.x.raw(),
+                           (long)job.usersbottomleft.y.raw());
+#endif
 
     if ((err = esc.disableAndCheck()) != nullptr)
         return job.makePersistentError(err);
@@ -187,6 +223,17 @@ static MyError getrectangle_shared(Rect<OS::Unit>& rect,
 
     Offset<OS::Unit> offset = job.usersoffset;
     rect.offsetBy(offset);
+
+#if CaptureTrace
+    (void)capturetrace_log(job,
+                           "trace_getrectangle_return %u %u %ld %ld %ld %ld",
+                           (unsigned)copiesRemaining,
+                           (unsigned)rectId,
+                           (long)rect.x0.raw(),
+                           (long)rect.y0.raw(),
+                           (long)rect.x1.raw(),
+                           (long)rect.y1.raw());
+#endif
 
     if ((err = wrch_defaultbox(job)) != nullptr)
         return job.makePersistentError(err);
@@ -236,6 +283,14 @@ MyError PDriver::drawPage(uint32_t& copiesLeft,
         return job.makePersistentError(OS::ErrorView(ErrorBlock_PrintInvalidCopies));
 
     uint32_t flags = copiesLeft & 0xFF000000u;
+#if CaptureTrace
+    (void)capturetrace_log(job,
+                           "trace_drawpage_entry %u %u %u '%s'",
+                           (unsigned)copiesLeft,
+                           (unsigned)flags,
+                           (unsigned)sequence,
+                           pageName != nullptr ? pageName : "<null>");
+#endif
     copiesLeft &= 0x00FFFFFFu;
     ws.m_countingPass = (flags & 0x01000000u) ? true : false;
 
@@ -251,6 +306,14 @@ MyError PDriver::drawPage(uint32_t& copiesLeft,
         debugLog("[drawpage] 7");
     if ((err = pagebox_setup(copiesLeft, sequence, pageName, job)) != nullptr)
         return job.makePersistentError(err);
+
+#if CaptureTrace
+    (void)capturetrace_log(job,
+                           "trace_drawpage_setup_done %u %u %u",
+                           (unsigned)copiesLeft,
+                           (unsigned)sequence,
+                           (unsigned)ws.isCountingPass());
+#endif
 
     debugLog("[drawpage] 8");
 

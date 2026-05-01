@@ -14,6 +14,7 @@
 #include "Core/Workspace.h"
 
 #include "RLibX/Font/ReadDefn.h"
+#include "RLibX/MakePSFont.h"
 #include "RLibX/OSGBPB.h"
 
 #include <stdarg.h>
@@ -66,6 +67,17 @@ static MyError captureLogf(const CoreJobWS& job, const char* format, ...)
     return err;
 }
 
+#if CaptureTrace
+MyError capturetrace_log(const CoreJobWS& job, const char* format, ...)
+{
+    va_list args;
+    va_start(args, format);
+    MyError err = captureLogv(job, format, args);
+    va_end(args);
+    return err;
+}
+#endif
+
 static void captureQuoteString(const char* text, char* line, size_t& out, size_t size)
 {
     if (out < size)
@@ -74,6 +86,8 @@ static void captureQuoteString(const char* text, char* line, size_t& out, size_t
     if (text != nullptr) {
         while (*text != '\0' && out + 2 < size) {
             unsigned char ch = (unsigned char)*text++;
+            if (ch < 32)
+                break;
             if (ch == '\\' || ch == '\'') {
                 line[out++] = '\\';
                 line[out++] = (char)ch;
@@ -85,6 +99,51 @@ static void captureQuoteString(const char* text, char* line, size_t& out, size_t
 
     if (out < size)
         line[out++] = '\'';
+}
+
+static MyError captureMakePSFontVariant(CoreJobWS& job,
+                                        const char* name,
+                                        uint32_t flags)
+{
+    char line[512];
+    int count = snprintf(line, sizeof(line), "font_makeps_begin %u ", (unsigned)flags);
+    if (count < 0)
+        return nullptr;
+
+    size_t out = (size_t)count;
+    captureQuoteString(name, line, out, sizeof(line));
+    if (out >= sizeof(line))
+        out = sizeof(line) - 1;
+    line[out] = '\0';
+
+    MyError err = captureLog(job, line);
+    if (err != nullptr)
+        return err;
+
+    (void)MakePSFont::xmakeFont(job.jobhandle, name, nullptr, nullptr, flags);
+    return captureWrite(job, "font_makeps_end\n");
+}
+
+static MyError captureMakePSFont(CoreJobWS& job,
+                                 const char* name,
+                                 uint32_t fontFlags)
+{
+    if (name == nullptr)
+        return nullptr;
+
+    uint32_t flags = MakePSFont::Flags_RegistryEntries |
+                     MakePSFont::Flags_Transient;
+    if ((fontFlags & 1u) != 0)
+        flags |= MakePSFont::Flags_NoDownload;
+    if ((fontFlags & 2u) != 0)
+        flags |= MakePSFont::Flags_Kerning;
+
+    MyError err = captureMakePSFontVariant(job, name, flags);
+    if (err != nullptr)
+        return err;
+
+    return captureMakePSFontVariant(job, name,
+                                    flags | MakePSFont::Flags_UseRFRemap);
 }
 
 static MyError captureWriteQuotedBytes(OutputBuffer& out,
@@ -461,7 +520,7 @@ CoreJobWS* managejob_allocate(FileHandle file, bool illustration, CoreWS& ws)
     JobWS* job = new JobWS(file, illustration, ws);
 
     if (job)
-        captureLog(*job, "managejob_allocate - success");
+        captureLogf(*job, "managejob_allocate %u - success", illustration ? 1u : 0u);
 
     return job;
 }
@@ -1025,8 +1084,28 @@ void vdu5_changed(CoreJobWS& job, uint32_t code)
 
 MyError font_declare(const char* name, uint32_t flags, CoreJobWS& job)
 {
-    UNUSED(name);
-    return captureLogf(job, "font_declare '%s' %u", name ? name : "<null>", (unsigned)flags);
+    char line[512];
+    int count = snprintf(line, sizeof(line), "font_declare ");
+    if (count < 0)
+        return nullptr;
+
+    size_t out = (size_t)count;
+    captureQuoteString(name != nullptr ? name : "<null>", line, out, sizeof(line));
+    if (out + 1 < sizeof(line))
+        line[out++] = ' ';
+    if (out < sizeof(line)) {
+        int flagsCount = snprintf(line + out, sizeof(line) - out, "%u", (unsigned)flags);
+        if (flagsCount > 0)
+            out += (size_t)flagsCount;
+    }
+    if (out >= sizeof(line))
+        out = sizeof(line) - 1;
+    line[out] = '\0';
+
+    MyError err = captureLog(job, line);
+    if (err == nullptr)
+        err = captureMakePSFont(job, name, flags);
+    return err;
 }
 
 MyError font_losefont(FontHandle handle, CoreJobWS& job)

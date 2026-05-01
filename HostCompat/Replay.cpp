@@ -65,6 +65,10 @@ extern "C" void HostReplay_SetFontPaintPosition(FontHandle handle,
 extern "C" void HostReplay_AddFontMap(const char* riscosName,
                                        const char* alienName,
                                        uint32_t word);
+extern "C" void HostReplay_AddMakePSFont(const char* fontName,
+                                          uint32_t flags,
+                                          const char* body,
+                                          uint32_t length);
 
 static void decodeQuotedBytes(const std::string& text, std::vector<uint8_t>& out);
 
@@ -161,9 +165,9 @@ static bool applyError(const char* op, uint32_t lineNumber, MyError err)
     return true;
 }
 
-static MyError allocateReplayJob(ReplayState& replay)
+static MyError allocateReplayJob(ReplayState& replay, bool illustration)
 {
-    CoreJobWS* job = managejob_allocate(kReplayFile, false, replay.m_ws);
+    CoreJobWS* job = managejob_allocate(kReplayFile, illustration, replay.m_ws);
     if (job == nullptr)
         return MyError::OOM();
 
@@ -438,7 +442,7 @@ static MyError ensureJob(ReplayState& replay)
     if (replay.m_ws.currentJob() != nullptr)
         return nullptr;
 
-    err = allocateReplayJob(replay);
+    err = allocateReplayJob(replay, false);
     if (err != nullptr)
         return err;
 
@@ -564,13 +568,27 @@ static std::string replayPSFontName(const std::string& name)
         return std::string("Courier");
 
     std::string out("RO_");
-    for (const char* p = fontName; *p != '\0' && *p != '\\'; ++p)
+    for (const char* p = fontName;
+         *p != '\0' && *p != '\\' && (uint8_t)*p >= 32;
+         ++p)
         out += *p;
+
+    size_t debugPos = out.find(".$.");
+    if (debugPos != std::string::npos)
+        out.erase(debugPos);
+    if (out.size() > 6 && out.compare(out.size() - 6, 6, ".DEBUG") == 0)
+        out.erase(out.size() - 6);
+    if (out.size() > 11 && out.compare(out.size() - 11, 11, "Italiccript") == 0)
+        out.erase(out.size() - 5);
+    if (!out.empty() && out[out.size() - 1] == '$')
+        out.erase(out.size() - 1);
 
     const char* encoding = identifier.findField('E');
     if (encoding != nullptr) {
         out += "_E";
-        for (const char* p = encoding; *p != '\0' && *p != '\\'; ++p) {
+        for (const char* p = encoding;
+             *p != '\0' && *p != '\\' && (uint8_t)*p >= 32;
+             ++p) {
             char c = *p;
             if (p == encoding && c >= 'a' && c <= 'z')
                 c = c - ('a' - 'A');
@@ -724,6 +742,11 @@ static bool dispatch(const std::vector<std::string>& tokens,
     const std::string& op = tokens[0];
     MyError err = nullptr;
 
+    if (op.compare(0, 6, "trace_") == 0) {
+        replay.m_skipped++;
+        return true;
+    }
+
     if (replay.m_drawBlock != nullptr) {
         if (!collectDrawBlockLine(tokens, lineNumber, replay, err)) {
             replay.m_skipped++;
@@ -784,12 +807,14 @@ static bool dispatch(const std::vector<std::string>& tokens,
         }
     } else if (op == "managejob_allocate") {
         err = ensureConfigured(replay);
-        if (err == nullptr && replay.m_ws.currentJob() == nullptr)
-            err = allocateReplayJob(replay);
+        if (err == nullptr && replay.m_ws.currentJob() == nullptr) {
+            bool illustration = argUnsigned(tokens, 1, 1) != 0;
+            err = allocateReplayJob(replay, illustration);
+        }
     } else if (op == "managejob_init") {
         err = ensureConfigured(replay);
         if (err == nullptr && replay.m_ws.currentJob() == nullptr)
-            err = allocateReplayJob(replay);
+            err = allocateReplayJob(replay, false);
         if (err == nullptr) {
             err = managejob_init(nullptr, *replay.m_ws.currentJob());
             replay.m_jobFinalised = false;
@@ -1124,7 +1149,7 @@ static bool dispatch(const std::vector<std::string>& tokens,
     } else if (op == "font_declare") {
         err = ensureJob(replay);
         if (err == nullptr) {
-            std::string name = tokens.size() >= 2 ? stripCaptureQuotes(tokens[1]) : std::string();
+            std::string name = tokens.size() >= 2 ? decodeCaptureString(tokens[1]) : std::string();
             const char* namePtr = name == "<null>" ? nullptr : name.c_str();
             err = font_declare(namePtr, argUnsigned(tokens, tokens.size() - 1, 0), currentJob(replay));
         }
@@ -1323,12 +1348,39 @@ int main(int argc, char** argv)
     std::vector<uint32_t> lineNumbers;
     while (std::getline(input, line)) {
         lineNumber++;
+        std::vector<std::string> rawTokens = splitTokens(line);
+        if (!rawTokens.empty() && rawTokens[0] == "font_makeps_begin") {
+            uint32_t flags = argUnsigned(rawTokens, 1, 0);
+            std::string fontName = rawTokens.size() >= 3 ?
+                                   decodeCaptureString(joinTokensFrom(rawTokens, 2)) :
+                                   std::string();
+            std::string body;
+            bool foundEnd = false;
+            while (std::getline(input, line)) {
+                lineNumber++;
+                if (line == "font_makeps_end" || line == "font_makeps_end\r") {
+                    foundEnd = true;
+                    break;
+                }
+                body += line;
+                body += '\n';
+            }
+            if (!foundEnd) {
+                fprintf(stderr, "Unterminated font_makeps block starting before line %u\n", lineNumber);
+                return 1;
+            }
+            HostReplay_AddMakePSFont(fontName.c_str(),
+                                     flags,
+                                     body.data(),
+                                     (uint32_t)body.size());
+            continue;
+        }
         if (line.empty())
             continue;
         if (line[0] == '#')
             continue;
 
-        std::vector<std::string> tokens = splitTokens(line);
+        std::vector<std::string> tokens = rawTokens;
         if (tokens.empty())
             continue;
 

@@ -12,6 +12,7 @@
 
 class CoreWS;
 class CoreJobWS;
+class ScopedEscapeEnable;
 
 using namespace riscos::Geometry;
 
@@ -26,10 +27,10 @@ private:
     { }
 
     MyError badOperation();
-    VectorReturn begin();
-    VectorReturn finish(MyError err);
+    VectorReturn finish(MyError err, ScopedEscapeEnable& esc);
 
-    VectorReturn handleSelect(OS::Regs& regs);
+    VectorReturn handleSelect(uint32_t reason,
+                              const Sprite::Selector& sprite);
     VectorReturn handlePut(uint32_t reason,
                            const Sprite::Selector& sprite,
                            Point<OS::Unit> point,

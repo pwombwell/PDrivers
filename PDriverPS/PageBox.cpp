@@ -444,29 +444,23 @@ MyError pagebox_nextbox(uint32_t& copies,
 
 MyError pagebox_setmaxbox(CoreJobWS& coreJob)
 {
-    CoreWS& ws = CoreWS::instance();
-    JobWS& job = *(JobWS *)&coreJob;
+    MyError err;
+    JobWS& job = (JobWS&)coreJob;
     Output& output(job.output());
     PS::Document& document(job.document());
 #if PSDebugPageBox
-    MyError err = output.write("% pagebox_setmaxbox\n");
-    if (err) {
+    if ((err = output.write("% pagebox_setmaxbox\n")) != nullptr)
         return err;
-    }
 #endif
 
 #if PSCoordSpeedUps
-    MyError err = ensure_OScoords(output, job);
-    if (err) {
+    if ((err = ensure_OScoords(output, job)) != nullptr)
         return err;
-    }
 #endif
 
     if (document.clipped()) {
-        MyError err = output_grestore(job);
-        if (err) {
+        if ((err = output_grestore(job)) != nullptr)
             return err;
-        }
         document.setClipped(false);
     }
 

@@ -88,6 +88,7 @@ endef
 
 dp_EXCLUDE_SRCS += Common/Ascii85.cpp
 capture_EXCLUDE_SRCS += Common/Ascii85.cpp
+CFLAGS_CAPTURE ?= -DCaptureTrace=1
 
 $(eval $(call DEFINE_MODULE,pdf,CPPFLAGS_PDF,CFLAGS_PDF))
 $(eval $(call DEFINE_MODULE,ps,CPPFLAGS_PS,CFLAGS_PS))

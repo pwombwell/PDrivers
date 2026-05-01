@@ -146,7 +146,7 @@ MyError JobManager::selectJob(FileHandle newHandle,
     if (err == nullptr)
         err = newJob->jobfontlist.duplicate(m_ws.fontlist);
     if (err == nullptr)
-        err = m_ws.m_escapeState.disableAndCheck();
+        err = esc.disableAndCheck();
 
     if (err != nullptr)
         goto selectJobDeallocateAndPreviousJob;

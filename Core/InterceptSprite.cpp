@@ -52,33 +52,14 @@ bool InterceptSprite::badReason(uint32_t reason)
     }
 }
 
-VectorReturn InterceptSprite::finish(MyError err)
+VectorReturn InterceptSprite::finish(MyError err, ScopedEscapeEnable& esc)
 {
-    MyError escapeErr = m_ws.m_escapeState.disableAndCheck();
+    MyError escapeErr = esc.disableAndCheck();
     if (escapeErr != nullptr)
         err = escapeErr;
 
-    if (err != nullptr) {
-        err = m_job.makePersistentError(err);
-        return err;
-    }
-
-    return VectorReturn::claim();
-}
-
-VectorReturn InterceptSprite::begin()
-{
-    MyError err = m_job.checkPersistentError();
     if (err != nullptr)
-        return err;
-
-    err = m_ws.m_escapeState.enable();
-    if (err != nullptr)
-        return finish(err);
-
-    err = vdu5_flush(m_job);
-    if (err != nullptr)
-        return finish(err);
+        return m_job.makePersistentError(err);
 
     return VectorReturn::claim();
 }
@@ -86,18 +67,15 @@ VectorReturn InterceptSprite::begin()
 // `intsprite_selectsprite`
 // Deal with SelectSprite by allowing it through if R0 >= &100, and telling
 // the VDU interception code to select the sprite if R0 < &100.
-VectorReturn InterceptSprite::handleSelect(OS::Regs& regs)
+VectorReturn InterceptSprite::handleSelect(uint32_t reason,
+                                           const Sprite::Selector& sprite)
 {
-    if (regs[0] >= 0x100)
+    if (reason >= 0x100)
         return VectorReturn::pass();
 
-    MyError err = m_job.checkPersistentError();
-    if (err != nullptr)
-        return err;
-
-    Sprite::Selector sprite(regs[0],
-                            regs.as<const void*>(1),
-                            regs.as<const void*>(2));
+    MyError err;
+    if (m_job.hasPersistentError())
+        return m_job.getPersistentError();
 
     if ((err = wrch_selectsprite(sprite, m_job)) != nullptr)
         return m_job.makePersistentError(err);
@@ -113,9 +91,16 @@ VectorReturn InterceptSprite::handlePut(uint32_t reason,
                                         const Sprite::ScaleFactor* scale,
                                         const ColourTrans::Block* colTrans)
 {
-    VectorReturn result = begin();
-    if (!result.isClaim())
-        return result;
+    if (m_job.hasPersistentError())
+        return m_job.getPersistentError();
+
+    MyError err;
+    ScopedEscapeEnable esc(m_ws.m_escapeState);
+    if ((err = esc.enable()) != nullptr)
+        return err;
+
+    if ((err = vdu5_flush(m_job)) != nullptr)
+        return err;
 
     // Preserving bits 4,5 of R5 ("use palette","wide table" flags),
     // reduce the GCOL action to the range 0-15, then ignore calls
@@ -123,16 +108,16 @@ VectorReturn InterceptSprite::handlePut(uint32_t reason,
     // gcolAction &= OS::GCOLAction(63); // Norcroft no like (namespace?).
     gcolAction = OS::GCOLAction(gcolAction & OS::GCOLAction(63));
     if ((gcolAction & OS::GCOLAction_Mask) != OS::GCOLAction_OR_NOT)
-        return finish(nullptr);
+        return finish(nullptr, esc);
 
     // Offset by graphics origin and current box's origin.
     point += m_job.origin;
     point -= m_job.usersoffset;
 
-    MyError err = sprite_put(reason, sprite, point, gcolAction,
-                             scale, colTrans, m_job);
+    err = sprite_put(reason, sprite, point, gcolAction,
+                     scale, colTrans, m_job);
 
-    return finish(err);
+    return finish(err, esc);
 }
 
 VectorReturn InterceptSprite::handleMask(uint32_t reason,
@@ -140,21 +125,27 @@ VectorReturn InterceptSprite::handleMask(uint32_t reason,
                                         Point<OS::Unit> point,
                                         const Sprite::ScaleFactor* scale)
 {
-    VectorReturn result = begin();
-    if (!result.isClaim())
-        return result;
+    if (m_job.hasPersistentError())
+        return m_job.getPersistentError();
+
+    MyError err;
+    ScopedEscapeEnable esc(m_ws.m_escapeState);
+    if ((err = esc.enable()) != nullptr)
+        return err;
+
+    if ((err = vdu5_flush(m_job)) != nullptr)
+        return err;
 
     uint32_t rgb = 0;
     if (!gcol_lookupbg(Disabled_VDU, &rgb, m_job))
-        return finish(nullptr);
+        return finish(nullptr, esc);
 
-    MyError err = colour_setrealrgb(rgb, m_job);
-    if (err != nullptr)
-        return finish(err);
+    if ((err = colour_setrealrgb(rgb, m_job)) != nullptr)
+        return finish(err, esc);
 
     err = sprite_mask(reason, sprite, point, scale, m_job);
 
-    return finish(err);
+    return finish(err, esc);
 }
 
 VectorReturn InterceptSprite::handleSpriteTransformed(uint32_t reason,
@@ -165,11 +156,16 @@ VectorReturn InterceptSprite::handleSpriteTransformed(uint32_t reason,
                                                       const uint32_t* matrixOrCoords,
                                                       const ColourTrans::Block* colTrans)
 {
-    VectorReturn result = begin();
-    if (!result.isClaim())
-        return result;
+    if (m_job.hasPersistentError())
+        return m_job.getPersistentError();
 
     MyError err;
+    ScopedEscapeEnable esc(m_ws.m_escapeState);
+    if ((err = esc.enable()) != nullptr)
+        return err;
+
+    if ((err = vdu5_flush(m_job)) != nullptr)
+        return err;
 
     if (flags & (1u<<0)) {
         const Sprite::Coords* coords = (const Sprite::Coords*)matrixOrCoords;
@@ -183,7 +179,7 @@ VectorReturn InterceptSprite::handleSpriteTransformed(uint32_t reason,
                                            gcolAction, *matrix, colTrans, m_job);
     }
 
-    return finish(err);
+    return finish(err, esc);
 }
 
 VectorReturn InterceptSprite::handleMaskTransformed(uint32_t reason,
@@ -193,18 +189,23 @@ VectorReturn InterceptSprite::handleMaskTransformed(uint32_t reason,
                                                     OS::GCOLAction gcolAction,
                                                     const uint32_t* matrixOrCoords)
 {
-    VectorReturn result = begin();
-    if (!result.isClaim())
-        return result;
+    if (m_job.hasPersistentError())
+        return m_job.getPersistentError();
 
     MyError err;
+    ScopedEscapeEnable esc(m_ws.m_escapeState);
+    if ((err = esc.enable()) != nullptr)
+        return err;
+
+    if ((err = vdu5_flush(m_job)) != nullptr)
+        return err;
 
     uint32_t rgb = 0;
     if (!gcol_lookupbg(Disabled_VDU, &rgb, m_job))
-        return finish(nullptr);
+        return finish(nullptr, esc);
 
     if ((err = colour_setrealrgb(rgb, m_job)) != nullptr)
-        return finish(err);
+        return finish(err, esc);
 
     if (flags & (1u<<0)) {
         const Sprite::Coords* srcCoords((const Sprite::Coords*)matrixOrCoords);
@@ -228,7 +229,7 @@ VectorReturn InterceptSprite::handleMaskTransformed(uint32_t reason,
                                          gcolAction, matrix, m_job);
     }
 
-    return finish(err);
+    return finish(err, esc);
 }
 
 // `interceptsprite`
@@ -242,29 +243,34 @@ VectorReturn InterceptSprite::intercept(OS::Regs& regs, CoreWS& ws)
 
     CoreJobWS& job(*ws.currentJob());
 
+    // The assembler treats high reason >= 3, or a low reason outside the table,
+    // as table entry 1.  With VectorErrors false, entry 1 is pass-through.
     uint32_t highReason = regs[0] >> 8;
-    if (highReason >= 3u)
+    uint32_t reason = regs[0] & 0xffu;
+    if (highReason >= 3)
         return VectorReturn::pass();
 
-    uint32_t reason = regs[0] & 0xffu;
-    
     // Maybe the (ARM code's) lookup table is better? Harder to maintain, though.
     if (badReason(reason)) {
         MyError err;
 
-        if ((err = job.checkPersistentError()) != nullptr)
-            return err;
+        if (job.hasPersistentError())
+            return job.getPersistentError();
 
-        if ((err = ws.messages.lookupError(ErrorBlock_PrintCantThisSpriteOp)) != nullptr)
-            err = job.makePersistentError(err);
-
-        return err;
+        return job.makePersistentError(ws.messages.lookupError(ErrorBlock_PrintCantThisSpriteOp));
     }
+// top of print-job SpriteV interceptor, before supportedReason()
+debugLog("SpriteV job r0=%08x reason=%u r1=%08x r2=%08x r3=%08x r4=%08x r5=%08x r6=%08x r7=%08x counting=%u\n",
+         regs[0], regs[0] & 0xff,
+         regs[1], regs[2], regs[3], regs[4],
+         regs[5], regs[6], regs[7],
+         ws.m_countingPass);
 
     if (!supportedReason(reason))
         return VectorReturn::pass();
 
-    if (!ws.m_countingPass)
+    // Intercept, but do precisely nothing if it is a counting pass.
+    if (ws.m_countingPass)
         return VectorReturn::claim();
 
     InterceptSprite handler(ws, job);
@@ -275,50 +281,51 @@ VectorReturn InterceptSprite::intercept(OS::Regs& regs, CoreWS& ws)
 
     switch (reason) {
     case SpriteReason_SelectSprite:
-        return handler.handleSelect(regs);
+        return handler.handleSelect(regs[0], sprite);
 
     case SpriteReason_PutSprite:
         // Deal with PutSprite by converting it to PutSpriteScaled.
         return handler.handlePut(regs[0], sprite, job.oldpoint,
-                                   OS::GCOLAction(regs[5]), nullptr, nullptr);
+                                 regs.as<OS::GCOLAction>(5), nullptr, nullptr);
 
     case SpriteReason_PutSpriteUserCoords:
         // Deal with PutSpriteUserCoords by converting it to PutSpriteScaled
         return handler.handlePut(regs[0], sprite, Point<OS::Unit>(regs.as<int32_t>(3), regs.as<int32_t>(4)),
-                                   OS::GCOLAction(regs[5]), nullptr, nullptr);
+                                 regs.as<OS::GCOLAction>(5), nullptr, nullptr);
 
     case SpriteReason_PutSpriteScaled:
         return handler.handlePut(regs[0], sprite, Point<OS::Unit>(regs.as<int32_t>(3), regs.as<int32_t>(4)),
-                                   OS::GCOLAction(regs[5]),
-                                   regs.as<const Sprite::ScaleFactor*>(int(regs[6]) <= 0 ? 0 : regs[6]),
-                                   regs.as<const ColourTrans::Block*>(int(regs[7]) <= 0 ? 0 : regs[7]));
+                                 regs.as<OS::GCOLAction>(5),
+                                 regs.as<const Sprite::ScaleFactor*>(6),
+                                 regs.as<const ColourTrans::Block*>(7));
 
     case SpriteReason_PlotMask:
         return handler.handleMask(regs[0], sprite, ws.currentJob()->oldpoint, 
-                                    nullptr);
+                                  nullptr);
 
     case SpriteReason_PlotMaskUserCoords:
-        return handler.handleMask(regs[0], sprite, Point<OS::Unit>(regs[3], regs[4]),
-                                    nullptr);
+        return handler.handleMask(regs[0], sprite, Point<OS::Unit>(regs.as<int32_t>(3), regs.as<int32_t>(4)),
+                                  nullptr);
 
     case SpriteReason_PlotMaskScaled:
-        return handler.handleMask(regs[0], sprite, Point<OS::Unit>(regs[3], regs[4]),
-                                  regs.as<const Sprite::ScaleFactor*>(int32_t(regs[6]) <= 0 ? 0 : regs[6]));
+        return handler.handleMask(regs[0], sprite, Point<OS::Unit>(regs.as<int32_t>(3), regs.as<int32_t>(4)),
+                                  regs.as<const Sprite::ScaleFactor*>(6));
 
     case SpriteReason_PutSpriteTransformed:
         return handler.handleSpriteTransformed(regs[0] & 0xff, sprite, regs[3],
-                                                regs.as<const Rect<OS::Unit>*>(regs[3] & (1u<<1) ? regs[4] : 0),
-                                                 OS::GCOLAction(regs[5]),
-                                                 (const uint32_t*)uintptr_t(regs[6]),
-                                                 (const ColourTrans::Block*)uintptr_t(regs[7]));
+                                               (regs[3] & 1<<1) ? regs.as<const Rect<OS::Unit>*>(4) : nullptr,
+                                               regs.as<OS::GCOLAction>(5),
+                                               regs.as<const uint32_t*>(6),
+                                               regs.as<const ColourTrans::Block*>(7));
 
     case SpriteReason_PlotMaskTransformed:
         return handler.handleMaskTransformed(regs[0] & 0xff, sprite, regs[3],
-                                               regs.as<const Rect<OS::Unit>*>(regs[3] & (1u<<1) ? regs[4] : 0),
-                                               OS::GCOLAction(regs[5]),
-                                               (const uint32_t*)uintptr_t(regs[6]));
+                                             (regs[3] & 1<<1) ? regs.as<const Rect<OS::Unit>*>(4) : nullptr,
+                                             regs.as<OS::GCOLAction>(5),
+                                             regs.as<const uint32_t*>(6));
 
-    default:
-        return VectorReturn::pass();
+    default: break;
     }
+
+    return VectorReturn::pass();
 }
