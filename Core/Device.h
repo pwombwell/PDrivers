@@ -8,6 +8,7 @@
 // should probably be able to forward declare these.
 #include "RLib/Geometry.h"
 #include "RLibX/Sprite.h"
+#include "RLib/Constants/Sprite.h"
 
 // For _kernel_swi_regs - should probably switch to something
 // better (only r1-r7 are used.)
@@ -414,37 +415,41 @@ MyError sprite_mask(uint32_t reason,
  *   x1,y0 -> X2,Y2
  *   x0,y0 -> X3,Y3
  */
-MyError sprite_plotspritetransformed(uint32_t reason,
-                                     const Sprite::Selector& sprite,
-                                     uint32_t flags,
-                                     const Rect<OS::Unit>* sourceRect,
-                                     Sprite::PlotAction plotAction,
-                                     const Draw::Matrix& matrix,
-                                     const ColourTrans::Block* table,
-                                     CoreJobWS& coreJob);
-MyError sprite_plotspritetransformed(uint32_t reason,
-                                     const Sprite::Selector& sprite,
-                                     uint32_t flags,
-                                     const Rect<OS::Unit>* sourceRect,
-                                     Sprite::PlotAction plotAction,
-                                     const Sprite::Coords& coords,
-                                     const ColourTrans::Block* table,
-                                     CoreJobWS& coreJob);
+struct TransformedSprite {
+    const uint32_t              reason;
+    const Sprite::Selector&     sprite;
+    const Sprite::TransformFlag flags;
+    Sprite::PlotAction          plotAction;
 
-MyError sprite_plotmasktransformed(uint32_t reason,
-                                   const Sprite::Selector& sprite,
-                                   uint32_t flags,
-                                   const Rect<OS::Unit>* sourceRect,
-                                   Sprite::PlotAction plotAction,
-                                   const Draw::Matrix& matrix,
-                                   CoreJobWS& coreJob);
-MyError sprite_plotmasktransformed(uint32_t reason,
-                                   const Sprite::Selector& sprite,
-                                   uint32_t flags,
-                                   const Rect<OS::Unit>* sourceRect,
-                                   Sprite::PlotAction plotAction,
-                                   const Sprite::Coords& coords,
-                                   CoreJobWS& coreJob);
+    const ColourTrans::Block*   colTable;
+    const Sprite::PixelRect*    sourceRect;
+
+    // Only access one of these, depending on `type`.
+    //
+    // Whichever one is valid has been offset by the current job's origin/usersoffset.
+    Draw::Matrix                matrix;     // if `type == TransformType_Matrix`
+    Sprite::Coords              coords;     // if `type == TransformType_Coords`
+
+    bool isMaskPlot() const { return reason == SpriteReason_PlotMaskTransformed; }
+    bool isParallelogram() const { return 1; }
+    bool isMatrix() const { return 1; }
+
+    TransformedSprite(uint32_t reason,
+                      const Sprite::Selector& sprite,
+                      Sprite::TransformFlag flags,
+                      Sprite::PlotAction plotAction,
+                      const ColourTrans::Block* colTable)
+        : reason(reason)
+        , sprite(sprite)
+        , flags(flags)
+        , plotAction(plotAction)
+        , colTable(colTable)
+        , sourceRect(nullptr)
+    {}
+};
+
+// Recipients may modify info. It is not accessed on return.
+MyError sprite_plottransformed(TransformedSprite& info, CoreJobWS& coreJob);
 
 /* VDU 5 character handling routines. */
 

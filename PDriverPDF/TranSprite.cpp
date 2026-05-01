@@ -70,47 +70,130 @@ static MyError transsprite_output_integer_cm(int32_t a,
     return output.write("cm\n");
 }
 
-static MyError transsprite_plot(uint32_t reason,
-                                         const Sprite::Selector& sprite,
-                                         uint32_t flags,
-                                         const IntRect* sourceRect,
-                                         Sprite::PlotAction plotAction,
-                                         const int32_t *transformWords,
-                                         const ColourTrans::Block* table,
-                                         JobWS& job)
+static MyError handleParallelogram(Output& output, TransformedSprite& info, bool flippedX, bool flippedY, JobWS& job)
 {
-    Output& output(job.output());
+    int32_t x0 = info.coords[0].x.raw();
+    int32_t y0 = info.coords[0].y.raw();
+    int32_t x1 = info.coords[1].x.raw();
+    int32_t y1 = info.coords[1].y.raw();
+    int32_t x2 = info.coords[2].x.raw();
+    int32_t y2 = info.coords[2].y.raw();
+    int32_t x3 = info.coords[3].x.raw();
+    int32_t y3 = info.coords[3].y.raw();
+
+    // Acorn docs: with a destination parallelogram, swapped x0/x1 and/or y0/y1
+    // reflects the image. We model that by swapping the destination corners.
+    // Corner mapping (source -> destination):
+    //   (x0,y1)->(X0,Y0), (x1,y1)->(X1,Y1), (x1,y0)->(X2,Y2), (x0,y0)->(X3,Y3)
+    // Reflect in X: swap left/right corners. Reflect in Y: swap top/bottom corners.
+    if (flippedX) {
+        int32_t tx, ty;
+        tx = x0; ty = y0; x0 = x1; y0 = y1; x1 = tx; y1 = ty; // swap 0 <-> 1
+        tx = x3; ty = y3; x3 = x2; y3 = y2; x2 = tx; y2 = ty; // swap 3 <-> 2
+    }
+    if (flippedY) {
+        int32_t tx, ty;
+        tx = x0; ty = y0; x0 = x3; y0 = y3; x3 = tx; y3 = ty; // swap 0 <-> 3
+        tx = x1; ty = y1; x1 = x2; y1 = y2; x2 = tx; y2 = ty; // swap 1 <-> 2
+    }
+
+    int32_t a = x1 - x0;
+    int32_t b = y1 - y0;
+    int32_t c = x3 - x0;
+    int32_t d = y3 - y0;
+    int32_t e = x0;
+    int32_t f = y0;
+
     MyError err;
+    if ((err = transsprite_output_fixed24_8_space(a, output)) != nullptr)
+        return err;
+    if ((err = transsprite_output_fixed24_8_space(b, output)) != nullptr)
+        return err;
+    if ((err = transsprite_output_fixed24_8_space(c, output)) != nullptr)
+        return err;
+    if ((err = transsprite_output_fixed24_8_space(d, output)) != nullptr)
+        return err;
+    if ((err = transsprite_output_fixed24_8_space(e, output)) != nullptr)
+        return err;
+    if ((err = transsprite_output_fixed24_8_space(f, output)) != nullptr)
+        return err;
+    if ((err = output.write("cm\n")) != nullptr)
+        return err;
+}
+
+static MyError handleMatrix(Output& output, const Sprite::Info& spriteInfo,
+                            Sprite::Pixels spriteWidth, Sprite::Pixels spriteHeight,
+                            TransformedSprite& info, JobWS& job)
+{
+    MyError err;
+
+    if ((err = transsprite_output_fixed16_16_space(info.matrix.a.raw(), output)) != nullptr)
+        return err;
+    if ((err = transsprite_output_fixed16_16_space(info.matrix.b.raw(), output)) != nullptr)
+        return err;
+    if ((err = transsprite_output_fixed16_16_space(info.matrix.c.raw(), output)) != nullptr)
+        return err;
+    if ((err = transsprite_output_fixed16_16_space(info.matrix.d.raw(), output)) != nullptr)
+        return err;
+    if ((err = transsprite_output_fixed24_8_space(info.matrix.e.raw(), output)) != nullptr)
+        return err;
+    if ((err = transsprite_output_fixed24_8_space(info.matrix.f.raw(), output)) != nullptr)
+        return err;
+    if ((err = output.write("cm\n")) != nullptr)
+        return err;
+
+    uint32_t eigX, eigY;
+    if ((err = OS::xreadModeVariable(spriteInfo.mode(), OS::ModeVar_XEigFactor, eigX)) != nullptr)
+        return err;
+    if ((err = OS::xreadModeVariable(spriteInfo.mode(), OS::ModeVar_YEigFactor, eigY)) != nullptr)
+        return err;
+
+    int32_t eigScaleX = (int32_t)(1u << eigX);
+    int32_t eigScaleY = (int32_t)(1u << eigY);
+
+    if ((err = transsprite_output_integer_cm(eigScaleX, 0, 0, eigScaleY, 0, 0, output)) != nullptr)
+        return err;
+
+    if (job.sourceclip_x != 0 || job.sourceclip_y != 0) {
+        if ((err = transsprite_output_integer_cm(1, 0, 0, 1,
+                                                    job.sourceclip_x,
+                                                    job.sourceclip_y, output)) != nullptr)
+            return err;
+    }
+
+    return transsprite_output_integer_cm(spriteWidth, 0, 0, spriteHeight, 0, 0, output);
+}
+
+MyError sprite_plottransformed(TransformedSprite& info, CoreJobWS& coreJob)
+{
+    MyError err;
+    JobWS& job(toJobWS(coreJob));
+    Output& output(job.output());
+
     int gsave_active = 0;
     Sprite::Palette palette;
 
     Sprite::Info spriteInfo;
-    if ((err = spriteInfo.get(sprite)) != nullptr)
+    if ((err = spriteInfo.get(info.sprite)) != nullptr)
         return err;
 
-    if ((flags & 1u<<1) == 0)
-        sourceRect = nullptr;
+    bool useMask = !!(info.plotAction & Sprite::PlotAction_UseMask);
 
-    bool is_mask = (reason & 0xff) == SpriteReason_PlotMaskTransformed; // Put the mask flag somewhere safe
-    bool is_parallelogram = (flags & 1u) != 0u;
-
-    bool useMask = !!(plotAction & Sprite::PlotAction_UseMask);
-
-    if (table == (const ColourTrans::Block*)-1)
-        table = nullptr;
+    if (info.colTable == (const ColourTrans::Block*)-1)
+        info.colTable = nullptr;
 
 #if Medusa
-    ColourTransBlock32K colourTrans32K;
+    ColourTransBlock32K colourTrans32K(job.m_colourTrans);
 #endif
 
     ScopedPassthrough passthrough(CoreWS::instance().interceptMgr(), Passthrough_Sprite);
 
-    int32_t spriteWidth = spriteInfo.width();
-    int32_t spriteHeight = spriteInfo.height();
+    Sprite::Pixels spriteWidth = spriteInfo.width();
+    Sprite::Pixels spriteHeight = spriteInfo.height();
 
-    if (sourceRect) {
+    if (info.sourceRect) {
         // Subrect case - pointed to by sourceRect.
-        IntRect srcRect = *sourceRect;
+        Sprite::PixelRect srcRect = *info.sourceRect;
 
         // Clip to sprite size.
         // x0/y0 are clamped to [0 .. w-1] / [0 .. h-1]
@@ -166,14 +249,14 @@ static MyError transsprite_plot(uint32_t reason,
     }
 
 
-    if (!is_mask && (err = sprite_checkR5bit4(sprite, plotAction, palette)) != nullptr)
+    if (!info.isMaskPlot()) {
+        if ((err = sprite_checkR5bit4(info.sprite, info.plotAction, palette)) != nullptr)
         goto transsprite_cleanup;
 
-    if (!is_mask) {
         if (!spriteInfo.hasMask())
             useMask = false;
 
-        if ((plotAction & Sprite::PlotAction_GCOLMask) != OS::GCOLAction_Src) {
+        if ((info.plotAction & Sprite::PlotAction_GCOLMask) != OS::GCOLAction_Src) {
             err = output_grestore(job);
             gsave_active = false;
             goto transsprite_cleanup;
@@ -181,7 +264,7 @@ static MyError transsprite_plot(uint32_t reason,
     }
 
 #if Medusa
-    if (!is_mask) {
+    if (!info.isMaskPlot()) {
         uint32_t log2bpp;
         if ((err = OS::xreadModeVariable(spriteInfo.mode(), OS::ModeVar_Log2BPP, log2bpp)) != nullptr)
             goto transsprite_cleanup;
@@ -195,7 +278,7 @@ static MyError transsprite_plot(uint32_t reason,
             if ((err = colourTrans32K.makeColourTable(modeWord)) != nullptr)
                 goto transsprite_cleanup;
 
-            table = &colourTrans32K;
+            info.colTable = &colourTrans32K;
 
             Sprite::ModeWord greyMode = medusa_same_dpi_g256_mode(modeWord);
 
@@ -204,100 +287,16 @@ static MyError transsprite_plot(uint32_t reason,
     }
 #endif
 
-    if (is_parallelogram) {
-        const int32_t *p = transformWords;
-        int32_t x0 = p[0];
-        int32_t y0 = p[1];
-        int32_t x1 = p[2];
-        int32_t y1 = p[3];
-        int32_t x2 = p[4];
-        int32_t y2 = p[5];
-        int32_t x3 = p[6];
-        int32_t y3 = p[7];
+    if (info.isParallelogram())
+        handleParallelogram(output, info, flippedX, flippedY, job);
+    else
+        handleMatrix(output, spriteInfo, spriteWidth, spriteHeight, info, job);
 
-        // Acorn docs: with a destination parallelogram, swapped x0/x1 and/or y0/y1
-        // reflects the image. We model that by swapping the destination corners.
-        // Corner mapping (source -> destination):
-        //   (x0,y1)->(X0,Y0), (x1,y1)->(X1,Y1), (x1,y0)->(X2,Y2), (x0,y0)->(X3,Y3)
-        // Reflect in X: swap left/right corners. Reflect in Y: swap top/bottom corners.
-        if (flippedX) {
-            int32_t tx, ty;
-            tx = x0; ty = y0; x0 = x1; y0 = y1; x1 = tx; y1 = ty; // swap 0 <-> 1
-            tx = x3; ty = y3; x3 = x2; y3 = y2; x2 = tx; y2 = ty; // swap 3 <-> 2
-        }
-        if (flippedY) {
-            int32_t tx, ty;
-            tx = x0; ty = y0; x0 = x3; y0 = y3; x3 = tx; y3 = ty; // swap 0 <-> 3
-            tx = x1; ty = y1; x1 = x2; y1 = y2; x2 = tx; y2 = ty; // swap 1 <-> 2
-        }
-
-        int32_t a = x1 - x0;
-        int32_t b = y1 - y0;
-        int32_t c = x3 - x0;
-        int32_t d = y3 - y0;
-        int32_t e = x0;
-        int32_t f = y0;
-
-        if ((err = transsprite_output_fixed24_8_space(a, output)) != nullptr)
-            goto transsprite_cleanup;
-        if ((err = transsprite_output_fixed24_8_space(b, output)) != nullptr)
-            goto transsprite_cleanup;
-        if ((err = transsprite_output_fixed24_8_space(c, output)) != nullptr)
-            goto transsprite_cleanup;
-        if ((err = transsprite_output_fixed24_8_space(d, output)) != nullptr)
-            goto transsprite_cleanup;
-        if ((err = transsprite_output_fixed24_8_space(e, output)) != nullptr)
-            goto transsprite_cleanup;
-        if ((err = transsprite_output_fixed24_8_space(f, output)) != nullptr)
-            goto transsprite_cleanup;
-        if ((err = output.write("cm\n")) != nullptr)
-            goto transsprite_cleanup;
+    if (info.isMaskPlot()) {
+        err = sprite_mask_commonoutput(info.sprite, spriteInfo, clip, job);
     } else {
-        const int32_t *p = transformWords;
-
-        if ((err = transsprite_output_fixed16_16_space(p[0], output)) != nullptr)
-            goto transsprite_cleanup;
-        if ((err = transsprite_output_fixed16_16_space(p[1], output)) != nullptr)
-            goto transsprite_cleanup;
-        if ((err = transsprite_output_fixed16_16_space(p[2], output)) != nullptr)
-            goto transsprite_cleanup;
-        if ((err = transsprite_output_fixed16_16_space(p[3], output)) != nullptr)
-            goto transsprite_cleanup;
-        if ((err = transsprite_output_fixed24_8_space(p[4], output)) != nullptr)
-            goto transsprite_cleanup;
-        if ((err = transsprite_output_fixed24_8_space(p[5], output)) != nullptr)
-            goto transsprite_cleanup;
-        if ((err = output.write("cm\n")) != nullptr)
-            goto transsprite_cleanup;
-
-        uint32_t eigX, eigY;
-        if ((err = OS::xreadModeVariable(spriteInfo.mode(), OS::ModeVar_XEigFactor, eigX)) != nullptr)
-            goto transsprite_cleanup;
-        if ((err = OS::xreadModeVariable(spriteInfo.mode(), OS::ModeVar_YEigFactor, eigY)) != nullptr)
-            goto transsprite_cleanup;
-
-        int32_t eigScaleX = (int32_t)(1u << eigX);
-        int32_t eigScaleY = (int32_t)(1u << eigY);
-
-        if ((err = transsprite_output_integer_cm(eigScaleX, 0, 0, eigScaleY, 0, 0, output)) != nullptr)
-            goto transsprite_cleanup;
-
-        if (job.sourceclip_x != 0 || job.sourceclip_y != 0) {
-            if ((err = transsprite_output_integer_cm(1, 0, 0, 1,
-                                                     job.sourceclip_x,
-                                                     job.sourceclip_y, output)) != nullptr)
-                goto transsprite_cleanup;
-        }
-
-        if ((err = transsprite_output_integer_cm(spriteWidth, 0, 0, spriteHeight, 0, 0, output)) != nullptr)
-            goto transsprite_cleanup;
-    }
-
-    if (is_mask) {
-        err = sprite_mask_commonoutput(sprite, spriteInfo, clip, job);
-    } else {
-        err = sprite_commonoutput(sprite, spriteInfo, clip,
-                                  table, palette, useMask, 0,
+        err = sprite_commonoutput(info.sprite, spriteInfo, clip,
+                                  info.colTable, palette, useMask, 0,
                                   job);
     }
     if (err) {
@@ -330,106 +329,4 @@ static const IntRect* transsprite_source_rect(const Rect<OS::Unit>* sourceRect,
     rawRect.set(sourceRect->x0.raw(), sourceRect->y0.raw(),
                 sourceRect->x1.raw(), sourceRect->y1.raw());
     return &rawRect;
-}
-
-static void transsprite_matrix(const Draw::Matrix& matrix, int32_t* raw)
-{
-    raw[0] = matrix.a.raw();
-    raw[1] = matrix.b.raw();
-    raw[2] = matrix.c.raw();
-    raw[3] = matrix.d.raw();
-    raw[4] = matrix.e.raw();
-    raw[5] = matrix.f.raw();
-}
-
-static void transsprite_coords(const Sprite::Coords& coords, int32_t* raw)
-{
-    for (int i = 0; i < 4; ++i) {
-        raw[i * 2] = coords[i].x.raw();
-        raw[i * 2 + 1] = coords[i].y.raw();
-    }
-}
-
-MyError sprite_plotmasktransformed(uint32_t reason,
-                                   const Sprite::Selector& sprite,
-                                   uint32_t flags,
-                                   const Rect<OS::Unit>* sourceRect,
-                                   Sprite::PlotAction plotAction,
-                                   const Draw::Matrix& matrix,
-                                   CoreJobWS& coreJob)
-{
-    IntRect rawRect;
-    int32_t rawMatrix[6];
-    transsprite_matrix(matrix, rawMatrix);
-    if (sourceRect == nullptr)
-        flags &= ~(1u << 1);
-
-    CoreWS& ws = CoreWS::instance();
-    (void)coreJob;
-    return transsprite_plot(reason, sprite, flags & ~1u,
-                            transsprite_source_rect(sourceRect, rawRect),
-                            plotAction,
-                            rawMatrix, nullptr, toJobWS(coreJob));
-}
-
-MyError sprite_plotmasktransformed(uint32_t reason,
-                                   const Sprite::Selector& sprite,
-                                   uint32_t flags,
-                                   const Rect<OS::Unit>* sourceRect,
-                                   Sprite::PlotAction plotAction,
-                                   const Sprite::Coords& coords,
-                                   CoreJobWS& coreJob)
-{
-    IntRect rawRect;
-    int32_t rawCoords[8];
-    transsprite_coords(coords, rawCoords);
-    if (sourceRect == nullptr)
-        flags &= ~(1u << 1);
-
-    return transsprite_plot(reason, sprite, flags | 1u,
-                            transsprite_source_rect(sourceRect, rawRect),
-                            plotAction,
-                            rawCoords, nullptr, toJobWS(coreJob));
-}
-
-MyError sprite_plotspritetransformed(uint32_t reason,
-                                     const Sprite::Selector& sprite,
-                                     uint32_t flags,
-                                     const Rect<OS::Unit>* sourceRect,
-                                     Sprite::PlotAction plotAction,
-                                     const Draw::Matrix& matrix,
-                                     const ColourTrans::Block* table,
-                                     CoreJobWS& coreJob)
-{
-    IntRect rawRect;
-    int32_t rawMatrix[6];
-    transsprite_matrix(matrix, rawMatrix);
-    if (sourceRect == nullptr)
-        flags &= ~(1u << 1);
-
-    return transsprite_plot(reason, sprite, flags & ~1u,
-                            transsprite_source_rect(sourceRect, rawRect),
-                            plotAction,
-                            rawMatrix, table, toJobWS(coreJob));
-}
-
-MyError sprite_plotspritetransformed(uint32_t reason,
-                                     const Sprite::Selector& sprite,
-                                     uint32_t flags,
-                                     const Rect<OS::Unit>* sourceRect,
-                                     Sprite::PlotAction plotAction,
-                                     const Sprite::Coords& coords,
-                                     const ColourTrans::Block* table,
-                                     CoreJobWS& coreJob)
-{
-    IntRect rawRect;
-    int32_t rawCoords[8];
-    transsprite_coords(coords, rawCoords);
-    if (sourceRect == nullptr)
-        flags &= ~(1u << 1);
-
-    return transsprite_plot(reason, sprite, flags | 1u,
-                            transsprite_source_rect(sourceRect, rawRect),
-                            plotAction,
-                            rawCoords, table, toJobWS(coreJob));
 }

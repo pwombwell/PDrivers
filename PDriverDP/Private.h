@@ -63,6 +63,7 @@ int32_t Divide(int32_t value, int32_t divisor);
 Draw::Unit XScale(Draw::Unit v, JobWS& job);
 Draw::Unit YScale(Draw::Unit v, JobWS& job);
 
+void Scale(Draw::Point& p, JobWS& job);
 
 /* Colour / sprite helpers shared across DP files. */
 MyError setBackgroundColour(uint32_t bbGGRR00, JobWS& job);

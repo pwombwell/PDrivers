@@ -80,9 +80,9 @@ MyError configure_init(CoreWS& ws)
     /* Initialise to not adding CTRL-D's to the ends of jobs, to not doing
      * auto-accent generation, and to not Level2.
      */
-    psWS->globalusectrld = 0;
-    psWS->globalaccents = 0;
-    psWS->globallevel2 = 0;
+    psWS->globalusectrld = false;
+    psWS->globalaccents = false;
+    psWS->globallevel2 = false;
 
     /* Initialise to inteligent prologue generation. */
     psWS->globalverbose = 0;
@@ -119,10 +119,10 @@ MyError configure_setdriver(const CoreSetDriverArgs& args,
 {
     PDriverWS& psWS = *(PDriverWS *)&ws;
     uint32_t flags = args.r1;
-    psWS.globalusectrld = (flags & 0x1u) ? 0xFFu : 0;
-    psWS.globalverbose = (flags & 0x2u) ? 0xFFu : 0;
-    psWS.globalaccents = (flags & 0x4u) ? 0xFFu : 0;
-    psWS.globallevel2 = (flags & 0x8u) ? 0xFFu : 0;
+    psWS.globalusectrld = !!(flags & 0x1u);
+    psWS.globalverbose  = !!(flags & 0x2u);
+    psWS.globalaccents  = !!(flags & 0x4u);
+    psWS.globallevel2   = !!(flags & 0x8u);
     return nullptr;
 }
 

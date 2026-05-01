@@ -4,6 +4,7 @@
 
 #include "Mode.h"
 #include "RLib/RLib.h"
+#include "RLib/Geometry/Rect.h"
 
 #include <stdint.h>
 
@@ -92,6 +93,10 @@ struct VDUSaveArea {
 private:
     uint32_t words[1];
 };
+
+// OS_SpriteOp takes source rectangles in pixels.
+typedef int32_t Pixels;
+typedef Geometry::Rect<Pixels> PixelRect;
 
 } } // namespace riscos::Sprite
 

@@ -9,16 +9,6 @@
 
 #define BigNum 0x02000000u
 
-/* Values for the 'disabled' flags. */
-enum Disabled {
-    Disabled_None       = 0,
-    Disabled_VDU        = 1u<<0,
-    Disabled_Colour     = 1u<<1,
-    Disabled_NoPage     = 1u<<2,
-    Disabled_NullClip   = 1u<<3
-};
-DEFINE_ENUM_BITWISE_OPERATORS(Disabled);
-
 /* Flags used by Font_Paint. */
 enum FontPaintFlag /* : uint32_t */ {
     FontPaintFlag_None          =      0,

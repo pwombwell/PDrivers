@@ -66,7 +66,7 @@ uint32_t pixval_lookup(uint32_t pixval, const CoreJobWS& jobWS)
 static int gcol_lookupcommon(int32_t mode,
                              int32_t gcol_tint,
                              int32_t rgb,
-                             uint32_t disabled_mask,
+                             Disabled mask,
                              uint32_t *rgb_out,
                             CoreJobWS& jobWS)
 {
@@ -79,9 +79,8 @@ static int gcol_lookupcommon(int32_t mode,
     }
     jobWS.disabled = disabled;
 
-    if ((disabled & (uint8_t)~disabled_mask) != 0) {
+    if (!!(disabled & ~mask))
         return 0;
-    }
 
     uint32_t result;
     if (gcol_tint < 0) {
@@ -97,36 +96,36 @@ static int gcol_lookupcommon(int32_t mode,
 }
 
 int gcol_lookupfgorbg(int want_background,
-                      uint32_t disabled_mask,
+                      Disabled mask,
                       uint32_t *rgb_out,
                     CoreJobWS& jobWS)
 {
     if (want_background) {
-        return gcol_lookupbg(disabled_mask, rgb_out, jobWS);
+        return gcol_lookupbg(mask, rgb_out, jobWS);
     }
-    return gcol_lookupfg(disabled_mask, rgb_out, jobWS);
+    return gcol_lookupfg(mask, rgb_out, jobWS);
 }
 
-int gcol_lookupfg(uint32_t disabled_mask,
+int gcol_lookupfg(Disabled mask,
                   uint32_t *rgb_out,
                 CoreJobWS& jobWS)
 {
     return gcol_lookupcommon(jobWS.screenVars.fgmode,
                              jobWS.screenVars.fggcol,
                              jobWS.screenVars.fgrgb,
-                             disabled_mask,
+                             mask,
                              rgb_out,
                             jobWS);
 }
 
-int gcol_lookupbg(uint32_t disabled_mask,
+int gcol_lookupbg(Disabled mask,
                   uint32_t *rgb_out,
                 CoreJobWS& jobWS)
 {
     return gcol_lookupcommon(jobWS.screenVars.bgmode,
                              jobWS.screenVars.bggcol,
                              jobWS.screenVars.bgrgb,
-                             disabled_mask,
+                             mask,
                              rgb_out,
                             jobWS);
 }

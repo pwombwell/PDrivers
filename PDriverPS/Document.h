@@ -8,6 +8,7 @@
 #include "Common/Font.h"
 #include "Common/PrinterFontName.h"
 #include "RLib/Geometry.h"
+#include "RLibX/Utils/EnumBitmaskOps.h"
 
 class UserRectangle;
 
@@ -58,10 +59,18 @@ private:
 class Document
 {
 public:
-    Document(bool useCtrlD,
-             bool verbose,
-             bool accents,
-             bool level2);
+    enum Flag {
+        Flag_None           = 0,
+        Flag_UseCtrlD       = 1u<<0,
+        Flag_Verbose        = 1u<<1,
+        Flag_Accents        = 1u<<2,
+        Flag_Clipped        = 1u<<3,
+        Flag_Level2         = 1u<<4,
+        Flag_SendPrologue   = 1u<<5
+    };
+    DEFINE_ENUM_BITWISE_OPERATORS(Flag);
+
+    Document(Flag flags);
 
     const UserRectangle* currentRect() const { return m_currentRect; }
     void setCurrentRect(const UserRectangle* rect) { m_currentRect = rect; }
@@ -71,16 +80,16 @@ public:
     void includeBoundingBox(const Rect<Unit>& bounds);
     Rect<Unit> boundingBoxOrEmpty() const;
 
-    bool useCtrlD() const { return flagSet(Flag_UseCtrlD); }
-    bool verbose() const { return flagSet(Flag_Verbose); }
+    bool useCtrlD() const { return !!(m_flags & Flag_UseCtrlD); }
+    bool verbose() const { return !!(m_flags & Flag_Verbose); }
     void setVerbose(bool verbose) { setFlag(Flag_Verbose, verbose); }
-    bool accents() const { return flagSet(Flag_Accents); }
-    bool level2() const { return flagSet(Flag_Level2); }
+    bool accents() const { return !!(m_flags & Flag_Accents); }
+    bool level2() const { return !!(m_flags & Flag_Level2); }
 
-    bool shouldSendPrologue() const { return flagSet(Flag_SendPrologue); }
+    bool shouldSendPrologue() const { return !!(m_flags & Flag_SendPrologue); }
     void markPrologueSent() { setFlag(Flag_SendPrologue, false); }
 
-    bool clipped() const { return flagSet(Flag_Clipped); }
+    bool clipped() const { return !!(m_flags & Flag_Clipped); }
     void setClipped(bool clipped) { setFlag(Flag_Clipped, clipped); }
 
     int32_t sourceClipX() const { return m_sourceClipX; }
@@ -92,23 +101,14 @@ public:
     const FontCatalogue& fonts() const { return m_fonts; }
 
 private:
-    enum Flag {
-        Flag_UseCtrlD       = 1u<<0,
-        Flag_Verbose        = 1u<<1,
-        Flag_Accents        = 1u<<2,
-        Flag_Clipped        = 1u<<3,
-        Flag_Level2         = 1u<<4,
-        Flag_SendPrologue   = 1u<<5
-    };
-
-    bool flagSet(uint32_t flag) const { return (m_flags & flag) != 0; }
-    void setFlag(uint32_t flag, bool enabled) {
-        if (enabled)
-            m_flags |= flag;
+    void setFlag(Flag mask, bool set) {
+        if (set)
+            m_flags = Flag(m_flags | mask);
         else
-            m_flags &= ~flag;
+            m_flags = Flag(m_flags & ~mask);
     }
 
+private:
     const UserRectangle* m_currentRect;
 
     // DSC bbox in integer PostScript points.
@@ -118,7 +118,7 @@ private:
 
     FontCatalogue  m_fonts;
 
-    uint32_t       m_flags;
+    Flag           m_flags;
 
     int32_t        m_sourceClipX;
     int32_t        m_sourceClipY;

@@ -4,8 +4,6 @@
 #include "OutputBuffer.h"
 #include "JobWS.h"
 
-// ASCII85 ------------------------
-
 static const uint32_t Ascii85Pow4 = 85u * 85u * 85u * 85u;
 static const uint32_t Ascii85Pow3 = 85u * 85u * 85u;
 static const uint32_t Ascii85Pow2 = 85u * 85u;
@@ -24,6 +22,7 @@ MyError Ascii85::begin()
     return flush();
 }
 
+// `ascii85_encode`
 MyError Ascii85::encode(uint32_t value, uint32_t count)
 {
     if (value == 0 && count == 4) {

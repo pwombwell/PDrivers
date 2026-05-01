@@ -122,28 +122,31 @@ static MyError transsprite_outputscaling(Sprite::ModeWord spriteMode,
 static MyError transsprite_plot(uint32_t reason,
                                 const Sprite::Selector& sprite,
                                 uint32_t flags,
-                                const IntRect *sourceRect,
-                                Sprite::PlotAction gcolAction,
-                                const int32_t *transformWords,
+                                const PixelRect* sourceRect,
+                                Sprite::PlotAction plotAction,
+
+
+                                const Draw::Matrix& matrix,
+                                const Sprite::Coords& coords,
+
+
                                 const ColourTrans::Block* table,
-                                CoreWS& ws)
+                                JobWS& job)
 {
-    JobWS& job(*(JobWS*)ws.currentJob());
-    PDriverWS& psWS = *(PDriverWS *)&ws;
+    MyError err;
+
     Output& output(job.output());
     PS::Document& document(job.document());
-    MyError err = nullptr;
+
     bool gsave_active = false;
     Sprite::Palette palette;
-    int32_t srcWidth = 0;
-    int32_t srcHeight = 0;
 
     if ((flags & (1u << 1)) == 0)
         sourceRect = nullptr;
 
     bool is_mask = (reason & 0xffu) == SpriteReason_PlotMaskTransformed;
-    bool is_parallelogram = (flags & 1u) != 0u;
-    bool useMask = !!(gcolAction & Sprite::PlotAction_UseMask);
+    bool is_parallelogram = !!(flags & 1u);
+    bool useMask = !!(plotAction & Sprite::PlotAction_UseMask);
     uint32_t log2bpc = 0;
 
     if (table == (const ColourTrans::Block*)-1)
@@ -153,37 +156,34 @@ static MyError transsprite_plot(uint32_t reason,
     ColourTransBlock32K colourTrans32K(job.m_colourTrans);
 #endif
 
-    ScopedPassthrough scopedPT(ws.m_interceptMgr, Passthrough_Sprite);
+    ScopedPassthrough scopedPT(CoreWS::instance().m_interceptMgr, Passthrough_Sprite);
 
     Sprite::Info spriteInfo;
     if ((err = spriteInfo.get(sprite)) != nullptr)
         return err;
 
-    srcWidth = (int32_t)spriteInfo.width();
-    srcHeight = (int32_t)spriteInfo.height();
+    PixelUnit srcWidth = (int32_t)spriteInfo.width();
+    PixelUnit srcHeight = (int32_t)spriteInfo.height();
     OS::Mode spriteMode(spriteInfo.mode());
 
     if (sourceRect) {
-        int32_t srcx0 = sourceRect->x0;
-        int32_t srcy0 = sourceRect->y0;
-        int32_t srcx1 = sourceRect->x1;
-        int32_t srcy1 = sourceRect->y1;
+        PixelRect src(*sourceRect);
 
-        if (srcx0 < 0) srcx0 = 0;
-        if (srcx0 >= srcWidth) srcx0 = srcWidth - 1;
-        if (srcy0 < 0) srcy0 = 0;
-        if (srcy0 >= srcHeight) srcy0 = srcHeight - 1;
-        if (srcx1 < -1) srcx1 = -1;
-        if (srcx1 > srcWidth) srcx1 = srcWidth;
-        if (srcy1 < -1) srcy1 = -1;
-        if (srcy1 > srcHeight) srcy1 = srcHeight;
+        if (src.x0 < 0) src.x0 = 0;
+        if (src.x0 >= srcWidth) src.x0 = srcWidth - 1;
+        if (src.y0 < 0) src.y0 = 0;
+        if (src.y0 >= srcHeight) src.y0 = srcHeight - 1;
+        if (src.x1 < -1) src.x1 = -1;
+        if (src.x1 > srcWidth) src.x1 = srcWidth;
+        if (src.y1 < -1) src.y1 = -1;
+        if (src.y1 > srcHeight) src.y1 = srcHeight;
 
-        srcWidth = srcx1 - srcx0;
-        if (srcWidth < 0) srcx0 = srcx1 + 1;
-        srcHeight = srcy1 - srcy0;
-        if (srcHeight < 0) srcy0 = srcy1 + 1;
+        srcWidth = src.x1 - src.x0;
+        if (srcWidth < 0) src.x0 = src.x1 + 1;
+        srcHeight = src.y1 - src.y0;
+        if (srcHeight < 0) src.y0 = src.y1 + 1;
 
-        document.setSourceClip(srcx0, srcy0);
+        document.setSourceClip(src.x0, src.y0);
     } else {
         srcHeight = -srcHeight;
         document.clearSourceClip();
@@ -219,13 +219,13 @@ static MyError transsprite_plot(uint32_t reason,
         if (srcHeight < 0) srcHeight = -srcHeight;
 
         if (!is_mask) {
-            if ((err = sprite_checkR5bit4(sprite, gcolAction, palette)) != nullptr)
+            if ((err = sprite_checkR5bit4(sprite, plotAction, palette)) != nullptr)
                 goto transsprite_cleanup;
 
             if (!spriteInfo.hasMask())
                 useMask = false;
             
-            if ((gcolAction & Sprite::PlotAction_GCOLMask) != OS::GCOLAction_Src) {
+            if ((plotAction & Sprite::PlotAction_GCOLMask) != OS::GCOLAction_Src) {
                 err = output_grestore(job);
                 gsave_active = false;
                 goto transsprite_cleanup;
@@ -281,7 +281,7 @@ static MyError transsprite_plot(uint32_t reason,
         if (is_mask) {
             err = sprite_mask_commonoutput(sprite, spriteInfo, srcWidth, srcHeight, log2bpc, job);
         } else {
-            Sprite::PlotAction action = Sprite::PlotAction(gcolAction);
+            Sprite::PlotAction action = Sprite::PlotAction(plotAction);
             if (useMask) {
                 action = Sprite::PlotAction(action | Sprite::PlotAction_UseMask);
             }
@@ -307,13 +307,13 @@ static MyError transsprite_plot(uint32_t reason,
     if (srcHeight < 0) srcHeight = -srcHeight;
 
     if (!is_mask) {
-        if ((err = sprite_checkR5bit4(sprite, gcolAction, palette)) != nullptr)
+        if ((err = sprite_checkR5bit4(sprite, plotAction, palette)) != nullptr)
             goto transsprite_cleanup;
 
         if (!spriteInfo.hasMask())
             useMask = false;
 
-    if ((gcolAction & Sprite::PlotAction_GCOLMask) != OS::GCOLAction_Src) {
+    if ((plotAction & Sprite::PlotAction_GCOLMask) != OS::GCOLAction_Src) {
             err = output_grestore(job);
             gsave_active = false;
             goto transsprite_cleanup;
@@ -364,7 +364,7 @@ static MyError transsprite_plot(uint32_t reason,
     if (is_mask) {
         err = sprite_mask_commonoutput(sprite, spriteInfo, srcWidth, srcHeight, log2bpc, job);
     } else {
-        Sprite::PlotAction action = Sprite::PlotAction(gcolAction);
+        Sprite::PlotAction action = Sprite::PlotAction(plotAction);
         if (useMask) {
             action = Sprite::PlotAction(action | Sprite::PlotAction_UseMask);
         }
@@ -391,117 +391,76 @@ transsprite_cleanup:
     return err;
 }
 
-static const IntRect* transsprite_source_rect(const Rect<OS::Unit>* sourceRect,
-                                              IntRect& rawRect)
-{
-    if (sourceRect == nullptr)
-        return nullptr;
-
-    rawRect.set(sourceRect->x0.raw(), sourceRect->y0.raw(),
-                sourceRect->x1.raw(), sourceRect->y1.raw());
-    return &rawRect;
-}
-
-static void transsprite_matrix(const Draw::Matrix& matrix, int32_t* raw)
-{
-    raw[0] = matrix.a.raw();
-    raw[1] = matrix.b.raw();
-    raw[2] = matrix.c.raw();
-    raw[3] = matrix.d.raw();
-    raw[4] = matrix.e.raw();
-    raw[5] = matrix.f.raw();
-}
-
-static void transsprite_coords(const Sprite::Coords& coords, int32_t* raw)
-{
-    for (int i = 0; i < 4; ++i) {
-        raw[i * 2] = coords[i].x.raw();
-        raw[i * 2 + 1] = coords[i].y.raw();
-    }
-}
-
 MyError sprite_plotmasktransformed(uint32_t reason,
                                    const Sprite::Selector& sprite,
                                    uint32_t flags,
-                                   const Rect<OS::Unit>* sourceRect,
+                                   const PixelRect* sourceRect,
                                    Sprite::PlotAction plotAction,
                                    const Draw::Matrix& matrix,
                                    CoreJobWS& coreJob)
 {
-    IntRect rawRect;
-    int32_t rawMatrix[6];
-    transsprite_matrix(matrix, rawMatrix);
     if (sourceRect == nullptr)
         flags &= ~(1u << 1);
 
-    CoreWS& ws = CoreWS::instance();
-    (void)coreJob;
+    JobWS& job(toJobWS(coreJob));
+
     return transsprite_plot(reason, sprite, flags & ~1u,
-                            transsprite_source_rect(sourceRect, rawRect),
-                            plotAction, rawMatrix, nullptr, ws);
+                            sourceRect,
+                            plotAction, matrix, nullptr, job);
 }
 
 MyError sprite_plotmasktransformed(uint32_t reason,
                                    const Sprite::Selector& sprite,
                                    uint32_t flags,
-                                   const Rect<OS::Unit>* sourceRect,
+                                   const PixelRect* sourceRect,
                                    Sprite::PlotAction plotAction,
                                    const Sprite::Coords& coords,
                                    CoreJobWS& coreJob)
 {
-    IntRect rawRect;
-    int32_t rawCoords[8];
-    transsprite_coords(coords, rawCoords);
     if (sourceRect == nullptr)
         flags &= ~(1u << 1);
 
-    CoreWS& ws = CoreWS::instance();
-    (void)coreJob;
+    JobWS& job(toJobWS(coreJob));
+
     return transsprite_plot(reason, sprite, flags | 1u,
-                            transsprite_source_rect(sourceRect, rawRect),
-                            plotAction, rawCoords, nullptr, ws);
+                            sourceRect,
+                            plotAction, coords, nullptr, job);
 }
 
 MyError sprite_plotspritetransformed(uint32_t reason,
                                      const Sprite::Selector& sprite,
                                      uint32_t flags,
-                                     const Rect<OS::Unit>* sourceRect,
+                                     const PixelRect* sourceRect,
                                      Sprite::PlotAction plotAction,
                                      const Draw::Matrix& matrix,
-                                     const ColourTrans::Block* trans_table,
+                                     const ColourTrans::Block* colTrans,
                                      CoreJobWS& coreJob)
 {
-    IntRect rawRect;
-    int32_t rawMatrix[6];
-    transsprite_matrix(matrix, rawMatrix);
     if (sourceRect == nullptr)
         flags &= ~(1u << 1);
 
-    CoreWS& ws = CoreWS::instance();
-    (void)coreJob;
+    JobWS& job(toJobWS(coreJob));
+
     return transsprite_plot(reason, sprite, flags & ~1u,
-                            transsprite_source_rect(sourceRect, rawRect),
-                            plotAction, rawMatrix, trans_table, ws);
+                            sourceRect,
+                            plotAction, matrix, colTrans, job);
 }
 
 MyError sprite_plotspritetransformed(uint32_t reason,
                                      const Sprite::Selector& sprite,
                                      uint32_t flags,
-                                     const Rect<OS::Unit>* sourceRect,
+                                     const PixelRect* sourceRect,
                                      Sprite::PlotAction plotAction,
                                      const Sprite::Coords& coords,
-                                     const ColourTrans::Block* trans_table,
+                                     const ColourTrans::Block* colTrans,
                                      CoreJobWS& coreJob)
 {
-    IntRect rawRect;
-    int32_t rawCoords[8];
-    transsprite_coords(coords, rawCoords);
     if (sourceRect == nullptr)
         flags &= ~(1u << 1);
 
-    CoreWS& ws = CoreWS::instance();
-    (void)coreJob;
+    JobWS& job(toJobWS(coreJob));
+
     return transsprite_plot(reason, sprite, flags | 1u,
-                            transsprite_source_rect(sourceRect, rawRect),
-                            plotAction, rawCoords, trans_table, ws);
+                            sourceRect,
+                            plotAction, coords, colTrans, job);
 }

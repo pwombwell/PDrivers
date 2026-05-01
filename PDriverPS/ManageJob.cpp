@@ -96,10 +96,13 @@ MyError managejob_init(const char *title, CoreJobWS& coreJobWS)
     JobWS& job = toJobWS(coreJobWS);
     PDriverWS& psWS = PDriverWS::instance();
 
-    job.document() = PS::Document(!job.illustrationjob,
-                                  psWS.globalverbose != 0,
-                                  psWS.globalaccents != 0,
-                                  psWS.globallevel2 != 0);
+    PS::Document::Flag flags = psWS.flags;
+    if (job.illustrationjob)
+        flags = flags | Flag_UseCtrlD;
+    else
+        flags = flags & ~Flag_UseCtrlD;
+
+    job.document() = PS::Document(flags);
 
     Output& output(job.output());
 

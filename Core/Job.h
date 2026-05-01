@@ -2,6 +2,7 @@
 #define CORE_JOB_H
 
 #include "Constants.h"
+#include "Colour.h"
 #include "FontBlock.h"
 #include "PDriverInfo.h"
 #include "ScreenVars.h"

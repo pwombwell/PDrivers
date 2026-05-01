@@ -20,11 +20,6 @@
 
 static const Sprite::ScaleFactor kUnitScale = {1, 1, 1, 1};
 
-enum SpriteTransformType {
-    SpriteTransform_Matrix,
-    SpriteTransform_Coords
-};
-
 static Sprite::ScaleFactor spriteResolveScaleBlock(const Sprite::ScaleFactor* scale)
 {
     if (scale == nullptr || scale == (const Sprite::ScaleFactor*)(intptr_t)-1)
@@ -46,13 +41,6 @@ static void spriteScaleCoords(JobWS& job,
     y = (YScale(y << 8, job) - (int32_t)job.output().currentOffset().dy.raw()) >> 8;
 }
 
-static void spriteOffsetCoords(JobWS& job,
-                               int32_t& x,
-                               int32_t& y)
-{
-    x = XScale(x, job) - (int32_t)job.output().currentOffset().dx.raw();
-    y = YScale(y, job) - (int32_t)job.output().currentOffset().dy.raw();
-}
 
 static int32_t spriteDivideOrIdentity(int32_t dividend,
                                       int32_t divisor)
@@ -217,19 +205,13 @@ static MyError spritePassTransformed(uint32_t reason,
 }
 
 // FIXME: Duplicates the above for type-safety of parallogram. Have a think!
-static MyError spritePassTransformed(uint32_t reason,
-                                     const Sprite::Selector& sprite,
-                                     const int32_t* sourceRect,
-                                     Sprite::PlotAction plotAction,
-                                     const Sprite::Coords& parallelogram,
-                                     const ColourTrans::Block* table,
-                                     JobWS& job)
+static MyError spritePassTransformed(const TransformedSprite& info, JobWS& job)
 {
     uint32_t normalisedReason = 0;
     Sprite::Area* area = nullptr;
     const void* nameOrPtr = nullptr;
-    MyError err = spriteNormaliseSelector(sprite,
-                                          reason,
+    MyError err = spriteNormaliseSelector(info.sprite,
+                                          info.reason,
                                           normalisedReason,
                                           area,
                                           nameOrPtr);
@@ -242,45 +224,30 @@ static MyError spritePassTransformed(uint32_t reason,
 
     return _swix(OS_SpriteOp, _INR(0, 7),
                  normalisedReason, area, nameOrPtr, 1,
-                 sourceRect, plotAction, &parallelogram, table);
+                 info.sourceRect, info.plotAction, &info.coords, table);
 }
 
-
-static const int32_t* spriteRawSourceRect(const Rect<OS::Unit>* sourceRect, int32_t* raw)
+// ew.
+static void ajustMatrix(JobWS& job, Draw::Matrix& matrix)
 {
-    if (sourceRect == nullptr)
-        return nullptr;
+    matrix.a.fromRaw(XScale(matrix.a.raw(), job));
+    matrix.b.fromRaw(YScale(matrix.b.raw(), job));
+    matrix.c.fromRaw(XScale(matrix.c.raw(), job));
+    matrix.d.fromRaw(YScale(matrix.d.raw(), job));
 
-    raw[0] = sourceRect->x0.raw();
-    raw[1] = sourceRect->y0.raw();
-    raw[2] = sourceRect->x1.raw();
-    raw[3] = sourceRect->y1.raw();
-    return raw;
+    matrix.e.fromRaw(XScale(matrix.e.raw(), job));
+    matrix.f.fromRaw(XScale(matrix.f.raw(), job));
+
+    matrix.e -= job.output().currentOffset().dx;
+    matrix.f -= job.output().currentOffset().dy;
 }
 
-static void spriteBuildAdjustedMatrix(JobWS& job,
-                                      const Draw::Matrix& matrix,
-                                      int32_t* adjustedMatrix)
-{
-    adjustedMatrix[0] = XScale(matrix.a.raw(), job);
-    adjustedMatrix[1] = YScale(matrix.b.raw(), job);
-    adjustedMatrix[2] = XScale(matrix.c.raw(), job);
-    adjustedMatrix[3] = YScale(matrix.d.raw(), job);
-    adjustedMatrix[4] = matrix.e.raw();
-    adjustedMatrix[5] = matrix.f.raw();
-    spriteOffsetCoords(job, adjustedMatrix[4], adjustedMatrix[5]);
-}
-
-static void spriteBuildAdjustedCoords(JobWS& job,
-                                      const Sprite::Coords& coords,
-                                      int32_t* adjustedCoords)
+static void adjustCoords(JobWS& job, Sprite::Coords& coords)
 {
     for (int i = 0; i < 4; ++i) {
-        adjustedCoords[i * 2] = coords[i].x.raw();
-        adjustedCoords[i * 2 + 1] = coords[i].y.raw();
-        spriteOffsetCoords(job,
-                           adjustedCoords[i * 2],
-                           adjustedCoords[i * 2 + 1]);
+        Scale(coords[i], job);
+
+        coords[i] -= job.output().currentOffset();
     }
 }
 
@@ -329,64 +296,36 @@ static MyError spritePutCommon(uint32_t reason,
                                  job);
 }
 
-static MyError spriteTransformCommon(uint32_t reason,
-                                     const Sprite::Selector& sprite,
-                                     uint32_t flags,
-                                     const Rect<OS::Unit>* sourceRect,
-                                     Sprite::PlotAction plotAction,
-                                     SpriteTransformType transformType,
-                                     const Draw::Matrix* matrix,
-                                     const Sprite::Coords* coords,
-                                     const ColourTrans::Block* table,
-                                     JobWS& job)
+MyError sprite_plottransformed(TransformedSprite& info, CoreJobWS& coreJob)
 {
-    if ((job.disabled & Disabled_NullClip) != 0u)
+    JobWS& job(toJobWS(coreJob));
+
+    if (!!(job.disabled & Disabled_NullClip))
         return nullptr;
 
     Sprite::Info spriteInfo;
-    MyError err = spriteInfo.get(sprite);
+    MyError err = spriteInfo.get(info.sprite);
     if (err != nullptr)
         return err;
 
     ColourTrans::Block temporaryDescriptor;
-    const ColourTrans::Block* effectiveTable = table;
+    const ColourTrans::Block* effectiveTable = info.colTable;
+
     err = spritePrepareTranslationTable(spriteInfo,
-                                        plotAction,
-                                        table,
+                                        info.plotAction,
+                                        info.colTable,
                                         effectiveTable,
                                         temporaryDescriptor,
                                         job);
     if (err != nullptr)
         return err;
 
-    int32_t rawSource[4];
-    const int32_t* rawSourceRect = spriteRawSourceRect(sourceRect, rawSource);
+    if (info.isParallelogram())
+        adjustCoords(job, coords);
+    else
+        adjustMatrix(job, info.matrix);
 
-    if (transformType == SpriteTransform_Coords) {
-        int32_t adjustedCoords[8];
-        spriteBuildAdjustedCoords(job, *coords, adjustedCoords);
-
-        return spritePassTransformed(reason,
-                                     sprite,
-                                     flags,
-                                     rawSourceRect,
-                                     plotAction,
-                                     adjustedCoords,
-                                     effectiveTable,
-                                     job);
-    }
-
-    int32_t adjustedMatrix[6];
-    spriteBuildAdjustedMatrix(job, *matrix, adjustedMatrix);
-
-    return spritePassTransformed(reason,
-                                 sprite,
-                                 flags,
-                                 rawSourceRect,
-                                 plotAction,
-                                 adjustedMatrix,
-                                 effectiveTable,
-                                 job);
+    return spritePassTransformed(info, job);
 }
 
 void sprite_clear32Ktable(JobWS& job)
@@ -441,78 +380,4 @@ MyError sprite_mask(uint32_t reason,
                            scale,
                            (const ColourTrans::Block*)(intptr_t)1,
                            toJobWS(coreJob));
-}
-
-MyError sprite_plotmasktransformed(uint32_t reason,
-                                   const Sprite::Selector& sprite,
-                                   uint32_t flags,
-                                   const Rect<OS::Unit>* sourceRect,
-                                   Sprite::PlotAction plotAction,
-                                   const Draw::Matrix& matrix,
-                                   CoreJobWS& coreJob)
-{
-    if (sourceRect == nullptr)
-        flags &= ~(1u << 1);
-
-    return spriteTransformCommon(reason, sprite, flags & ~1u,
-                                 sourceRect,
-                                 plotAction, SpriteTransform_Matrix,
-                                 &matrix, nullptr,
-                                 (const ColourTrans::Block*)(intptr_t)1,
-                                 toJobWS(coreJob));
-}
-
-MyError sprite_plotmasktransformed(uint32_t reason,
-                                   const Sprite::Selector& sprite,
-                                   uint32_t flags,
-                                   const Rect<OS::Unit>* sourceRect,
-                                   Sprite::PlotAction plotAction,
-                                   const Sprite::Coords& coords,
-                                   CoreJobWS& coreJob)
-{
-    if (sourceRect == nullptr)
-        flags &= ~(1u << 1);
-
-    return spriteTransformCommon(reason, sprite, flags | 1u,
-                                 sourceRect,
-                                 plotAction, SpriteTransform_Coords,
-                                 nullptr, &coords,
-                                 (const ColourTrans::Block*)(intptr_t)1,
-                                 toJobWS(coreJob));
-}
-
-MyError sprite_plotspritetransformed(uint32_t reason,
-                                     const Sprite::Selector& sprite,
-                                     uint32_t flags,
-                                     const Rect<OS::Unit>* sourceRect,
-                                     Sprite::PlotAction plotAction,
-                                     const Draw::Matrix& matrix,
-                                     const ColourTrans::Block* table,
-                                     CoreJobWS& coreJob)
-{
-    if (sourceRect == nullptr)
-        flags &= ~(1u << 1);
-
-    return spriteTransformCommon(reason, sprite, flags & ~1u,
-                                 sourceRect,
-                                 plotAction, SpriteTransform_Matrix,
-                                 &matrix, nullptr, table, toJobWS(coreJob));
-}
-
-MyError sprite_plotspritetransformed(uint32_t reason,
-                                     const Sprite::Selector& sprite,
-                                     uint32_t flags,
-                                     const Rect<OS::Unit>* sourceRect,
-                                     Sprite::PlotAction plotAction,
-                                     const Sprite::Coords& coords,
-                                     const ColourTrans::Block* table,
-                                     CoreJobWS& coreJob)
-{
-    if (sourceRect == nullptr)
-        flags &= ~(1u << 1);
-
-    return spriteTransformCommon(reason, sprite, flags | 1u,
-                                 sourceRect,
-                                 plotAction, SpriteTransform_Coords,
-                                 nullptr, &coords, table, toJobWS(coreJob));
 }

@@ -27,7 +27,7 @@ public:
         : CoreJobWS(file, illustration, ws)
         , m_colourTrans(nullptr)
         , m_output(file)
-        , m_document(false, false, false, false)
+        , m_document(PS::Document::Flag_None)
     {
     }
 

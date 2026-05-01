@@ -43,20 +43,8 @@ private:
                             Point<OS::Unit> point,
                             const Sprite::ScaleFactor* scale);
 
-    VectorReturn handleSpriteTransformed(uint32_t reason,
-                                         const Sprite::Selector& sprite,
-                                         uint32_t flags,
-                                         const Rect<OS::Unit>* sourceRect,
-                                         Sprite::PlotAction plotAction,
-                                         const uint32_t* matrixOrCoords,
-                                         const ColourTrans::Block* colTrans);
-
-    VectorReturn handleMaskTransformed(uint32_t reason,
-                                       const Sprite::Selector& sprite,
-                                       uint32_t flags,
-                                       const Rect<OS::Unit>* sourceRect,
-                                       Sprite::PlotAction plotAction,
-                                       const uint32_t* matrixOrCoords);
+    VectorReturn handleTransformed(const Sprite::Selector& sprite,
+                                   const OS::Regs& regs);
 
     static bool supportedReason(uint32_t reason);
     static bool badReason(uint32_t reason);

@@ -525,6 +525,7 @@ static MyError sprite_createtempsprite(OS::Mode spriteMode,
 #if PSSprRLEncode
 static MyError sprite_outputstring(JobWS& job)
 {
+    MyError err;
     Output& output(job.output());
     PDriverWS& psWS(PDriverWS::instance());
     SpriteWorkspace& spriteWS(psWS.globaltempws.spritePlotting);
@@ -533,10 +534,8 @@ static MyError sprite_outputstring(JobWS& job)
     if (length == 0)
         return nullptr;
 
-    MyError err = output.write((int32_t)length);
-    if (err) {
+    if ((err = output.write(length)) != nullptr)
         return err;
-    }
 
     const char *str = spriteWS.sprstring;
 #if PSSprRLMaxStr > 32
@@ -759,16 +758,16 @@ static MyError sprite_endoutput(Ascii85& ascii85,
     SpriteWorkspace& spriteWS(PDriverWS::instance().globaltempws.spritePlotting);
 
     if (job.document().level2()) {
-        if ((err = sprite_outputbyte(0x100u, ascii85, job)) != nullptr)
+        if ((err = sprite_outputbyte(0x100, ascii85, job)) != nullptr)
             return err;
         if ((err = sprite_outputstring_L2(ascii85, spriteWS)) != nullptr)
             return err;
-        if ((err = ascii85.output(128u)) != nullptr)
+        if ((err = ascii85.output(128)) != nullptr)
             return err;
         return ascii85.end();
     }
 
-    if ((err = sprite_outputbyte(0x100u, ascii85, job)) != nullptr)
+    if ((err = sprite_outputbyte(0x100, ascii85, job)) != nullptr)
         return err;
     return sprite_outputstring(job);
 }
@@ -1555,7 +1554,7 @@ sprite_maskchunk_restore:
     int32_t high_y = 0;
     int32_t low_x = 0xFF;
     int32_t low_y = 0xFF;
-    uint32_t transparent = 0;
+    bool transparent = false;
 
     const uint8_t *row_mask = maskBase - (height_pixels - 1) * 32;
     for (int32_t y = height_pixels - 1; y >= 0; --y) {
@@ -1567,7 +1566,7 @@ sprite_maskchunk_restore:
                 mask_word = *mask_word_ptr++;
             }
             if ((mask_word & pixel_mask) == 0u) {
-                transparent = 1u;
+                transparent = true;
             } else {
                 if (y > high_y) {
                     high_y = y;
@@ -1610,8 +1609,8 @@ sprite_maskchunk_restore:
     // R9:      height of the chunk in pixels.
     // R10-R12: file handle and workspace pointers.
 
-    uint32_t transparent = 0;
-    uint32_t opaque = 0;
+    uint32_t transparent = false;
+    bool opaque = false;
     int32_t y = height_pixels - 1;
     const uint8_t *row_mask = maskBase - y * 32;
     while (y >= 0 && !(transparent && opaque)) {
@@ -1623,9 +1622,9 @@ sprite_maskchunk_restore:
                 mask_word = *mask_word_ptr++;
             }
             if ((mask_word & pixel_mask) == 0u) {
-                transparent = 1u;
+                transparent = true;
             } else {
-                opaque = 1u;
+                opaque = true;
             }
             mask_word = sprite_ror(mask_word, bpp);
             x += (int32_t)bpp;
@@ -1633,7 +1632,7 @@ sprite_maskchunk_restore:
         row_mask += 32;
         y -= 1;
     }
-    if (opaque == 0u) {
+    if (!opaque) {
         return output_grestore(job);
     }
     int32_t box_left = 0;
@@ -1652,7 +1651,7 @@ sprite_maskchunk_restore:
     if ((err = output_coordpair(width_pix, height, output)) != nullptr)
         return err;
 
-    if (transparent == 0u) {
+    if (!transparent) {
         if ((err = output.write("SF ")) != nullptr)
             return err;
         return output_grestore(job);

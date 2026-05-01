@@ -459,13 +459,21 @@ private:
 
 // Coords block for PlotTransformed. Entries are the screen coordinates of a
 // parallelogram to transform the sprite, in OS::Units [24:8].
-// Note that Fixed<8> is the same type as a Draw::Unit.
 // https://www.riscosopen.org/wiki/documentation/show/OS_SpriteOp%2056
 struct Coords {
     Geometry::Point<Base::Fixed<8> > points[4]; // Note Norcroft requires "> >".
 
     Geometry::Point<Base::Fixed<8> >& operator[](size_t i) { return points[i]; }
     const Geometry::Point<Base::Fixed<8> >& operator[](size_t i) const { return points[i]; }
+
+    Coords& operator-=(const Geometry::Offset<Base::Fixed<8> >& rhs) {
+        points[0] -= rhs; points[1] -= rhs; points[2] -= rhs; points[3] -= rhs;
+    }
+};
+
+enum TransformFlag {
+    TransformFlag_Parallelogram = 1u<<0, // Sprite::Coords in r3, otherwise Draw::Matrix.
+    TransformFlag_SourceRect    = 1u<<1  // Sprite::PixelRect in r4.
 };
 
 // OS calls related to Sprites -------------------------------------------------

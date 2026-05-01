@@ -139,7 +139,7 @@ VectorReturn InterceptSprite::handlePut(uint32_t reason,
                      scale, colTrans, m_job);
 
     if (err)
-        debugLog("handlePut: sprite_put returned error %08x '%s'\n", err.errnum, err.message());
+        debugLog("handlePut: sprite_put returned error %08x '%s'\n", err.errnum(), err.message());
     else
         debugLog("handlePut: sprite_put returned ok\n");
 
@@ -174,13 +174,9 @@ VectorReturn InterceptSprite::handleMask(uint32_t reason,
     return finish(err, esc);
 }
 
-VectorReturn InterceptSprite::handleSpriteTransformed(uint32_t reason,
-                                                      const Sprite::Selector& sprite,
-                                                      uint32_t flags,
-                                                      const Rect<OS::Unit>* sourceRect,
-                                                      Sprite::PlotAction plotAction,
-                                                      const uint32_t* matrixOrCoords,
-                                                      const ColourTrans::Block* colTrans)
+
+VectorReturn InterceptSprite::handleTransformed(const Sprite::Selector& sprite,
+                                                const OS::Regs& regs)
 {
     if (m_job.hasPersistentError())
         return m_job.getPersistentError();
@@ -193,68 +189,42 @@ VectorReturn InterceptSprite::handleSpriteTransformed(uint32_t reason,
     if ((err = vdu5_flush(m_job)) != nullptr)
         return finish(err, esc);
 
-    if (flags & (1u<<0)) {
-        const Sprite::Coords* coords = (const Sprite::Coords*)matrixOrCoords;
+    Sprite::TransformFlag flags = regs.as<Sprite::TransformFlag>(3);
+    bool hasSourceRect   = !!(flags & Sprite::TransformFlag_SourceRect);
 
-        err = sprite_plotspritetransformed(reason, sprite, flags, sourceRect,
-                                           plotAction, *coords, colTrans, m_job);
-    } else {
-        const Draw::Matrix* matrix = (const Draw::Matrix*)matrixOrCoords;
+    TransformedSprite info(regs[0] & 0xff, sprite, flags,
+                           regs.as<Sprite::PlotAction>(5),
+                           regs.as<const ColourTrans::Block*>(7));
+    info.sourceRect = hasSourceRect ? regs.as<const Sprite::PixelRect*>(4) : nullptr;
 
-        err = sprite_plotspritetransformed(reason, sprite, flags, sourceRect,
-                                           plotAction, *matrix, colTrans, m_job);
+    if (info.isMaskPlot()) {
+        // SpriteOp with r0=SpriteReason_PlotMaskTransformed
+        uint32_t rgb = 0;
+        if (!gcol_lookupbg(Disabled_VDU, &rgb, m_job))
+            return finish(nullptr, esc);
+
+        if ((err = colour_setrealrgb(rgb, m_job)) != nullptr)
+            return finish(err, esc);
     }
 
-    return finish(err, esc);
-}
-
-VectorReturn InterceptSprite::handleMaskTransformed(uint32_t reason,
-                                                    const Sprite::Selector& sprite,
-                                                    uint32_t flags,
-                                                    const Rect<OS::Unit>* sourceRect,
-                                                    Sprite::PlotAction plotAction,
-                                                    const uint32_t* matrixOrCoords)
-{
-    if (m_job.hasPersistentError())
-        return m_job.getPersistentError();
-
-    MyError err;
-    ScopedEscapeEnable esc(m_ws.m_escapeState);
-    if ((err = esc.enable()) != nullptr)
-        return err;
-
-    if ((err = vdu5_flush(m_job)) != nullptr)
-        return finish(err, esc);
-
-    uint32_t rgb = 0;
-    if (!gcol_lookupbg(Disabled_VDU, &rgb, m_job))
-        return finish(nullptr, esc);
-
-    if ((err = colour_setrealrgb(rgb, m_job)) != nullptr)
-        return finish(err, esc);
-
-    if (flags & (1u<<0)) {
-        const Sprite::Coords* srcCoords((const Sprite::Coords*)matrixOrCoords);
-        Sprite::Coords coords;
+    // Adjust inputs by origin.
+    if (info.isParallelogram()) {
+        const Sprite::Coords* srcCoords(regs.as<Sprite::Coords*>(6));
 
         for (int i = 0; i < 4; i++) {
             Point<Draw::Unit> point((*srcCoords)[i]);
             point += Draw::fromOSUnit(m_job.origin);
             point -= Draw::fromOSUnit(m_job.usersoffset);
-            coords.points[i] = point;
+            info.coords.points[i] = point;
         }
-
-        err = sprite_plotmasktransformed(reason, sprite, flags, sourceRect,
-                                         plotAction, coords, m_job);
     } else {
-        Draw::Matrix matrix = Draw::Matrix::fromRaw6((const int32_t*)matrixOrCoords);
-        matrix.e += m_job.origin.dx - m_job.usersoffset.dx;
-        matrix.f += m_job.origin.dy - m_job.usersoffset.dy;
+        info.matrix = *regs.as<const Draw::Matrix*>(6);
 
-        err = sprite_plotmasktransformed(reason, sprite, flags, sourceRect,
-                                         plotAction, matrix, m_job);
+        info.matrix.e += m_job.origin.dx - m_job.usersoffset.dx;
+        info.matrix.f += m_job.origin.dy - m_job.usersoffset.dy;
     }
 
+    err = sprite_plottransformed(info, m_job);
     return finish(err, esc);
 }
 
@@ -338,17 +308,8 @@ debugLog("SpriteV job r0=%08x reason=%u r1=%08x r2=%08x r3=%08x r4=%08x r5=%08x 
                                   regs.as<const Sprite::ScaleFactor*>(6));
 
     case SpriteReason_PutSpriteTransformed:
-        return handler.handleSpriteTransformed(regs[0] & 0xff, sprite, regs[3],
-                                               (regs[3] & 1<<1) ? regs.as<const Rect<OS::Unit>*>(4) : nullptr,
-                                               regs.as<Sprite::PlotAction>(5),
-                                               regs.as<const uint32_t*>(6),
-                                               regs.as<const ColourTrans::Block*>(7));
-
     case SpriteReason_PlotMaskTransformed:
-        return handler.handleMaskTransformed(regs[0] & 0xff, sprite, regs[3],
-                                             (regs[3] & 1<<1) ? regs.as<const Rect<OS::Unit>*>(4) : nullptr,
-                                             regs.as<Sprite::PlotAction>(5),
-                                             regs.as<const uint32_t*>(6));
+            return handler.handleTransformed(sprite, regs);
 
     default: break;
     }

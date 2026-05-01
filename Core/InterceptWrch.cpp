@@ -167,7 +167,7 @@ static void wrch_lineback(CoreJobWS& coreJob)
 MyError InterceptWrch::clearBox()
 {
     uint32_t rgb = 0;
-    if (!gcol_lookupbg(0u, &rgb, m_job))
+    if (!gcol_lookupbg(Disabled_None, &rgb, m_job))
         return nullptr;
 
     MyError err = colour_setrealrgb(rgb, m_job);
@@ -205,7 +205,7 @@ MyError InterceptWrch::cannotHandleVDU23()
 MyError InterceptWrch::deleteChar()
 {
     uint32_t rgb = 0;
-    if (!gcol_lookupbg(0u, &rgb, m_job))
+    if (!gcol_lookupbg(Disabled_None, &rgb, m_job))
         return nullptr;
 
     MyError err = colour_setrealrgb(rgb, m_job);
@@ -601,7 +601,7 @@ MyError InterceptWrch::plot()
         goto normal_return;
 
     want_background = (colour_type == 3);
-    if (!gcol_lookupfgorbg(want_background, 0, &rgb, m_job))
+    if (!gcol_lookupfgorbg(want_background, Disabled_None, &rgb, m_job))
         goto normal_return;
 
     err = colour_setrealrgb(rgb, m_job);
@@ -839,7 +839,7 @@ VectorReturn InterceptWrch::handler()
 
     /* This is a text character. First set the correct colour. */
     uint32_t rgb = 0;
-    if (!gcol_lookupfg(0, &rgb, m_job)) {
+    if (!gcol_lookupfg(Disabled_None, &rgb, m_job)) {
         wrch_autoadvance(m_job);
         return finish(VectorReturn::pass());
     }

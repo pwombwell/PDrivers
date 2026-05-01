@@ -98,6 +98,11 @@ Draw::Unit YScale(Draw::Unit v, JobWS& job) {
     return scale(v, job.output().currentYScaleNEW());
 }
 
+void Scale(Draw::Point& p, JobWS& job) {
+    p.x = scale(p.x, job.output().currentXScaleNEW());
+    p.y = scale(p.y, job.output().currentYScaleNEW());
+}
+
 /* ---- PDumper helpers ---- */
 
 static MyError call_pdumper_entry(PDumper* pdumper,

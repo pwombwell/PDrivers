@@ -13,21 +13,11 @@ FontCatalogue::~FontCatalogue()
         delete font;
 }
 
-Document::Document(bool useCtrlD,
-                       bool verbose,
-                       bool accents,
-                       bool level2)
+Document::Document(Flag flags)
+    : m_currentRect(nullptr)
+    , m_flags(Flag(flags | Flag_SendPrologue))
 {
-    m_currentRect = nullptr;
-
     resetBoundingBox();
-
-    m_flags = 0;
-    setFlag(Flag_UseCtrlD, useCtrlD);
-    setFlag(Flag_Verbose, verbose);
-    setFlag(Flag_Accents, accents);
-    setFlag(Flag_Level2, level2);
-    setFlag(Flag_SendPrologue, true);
 
     clearSourceClip();
 }

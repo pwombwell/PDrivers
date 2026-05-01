@@ -79,10 +79,7 @@ public:
     } globaltempws;
 
     /* Global setting of whether to add CTRL-D to end of output. */
-    uint8_t globalusectrld;
-    uint8_t globalverbose;
-    uint8_t globalaccents;
-    uint8_t globallevel2;
+    PS::Document::Flag flags;
 
 #if Medusa
     const Sprite::Header* spritemskaddress;
