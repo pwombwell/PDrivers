@@ -8,6 +8,7 @@
 #include "RLib/OS/Sprite.h"
 #include "RLib/Geometry.h"
 #include "RLib/Base/Fixed.h"
+#include "RLibX/Utils/EnumBitmaskOps.h"
 
 #include "OS.h"
 
@@ -18,43 +19,22 @@ namespace Sprite {
 class Palette;
 
 // SpriteOp Plot flags
-// Common to unscaled and scaled/transformed plots.
-enum PlotAction {
-    PlotAction_GCOLMask     = 7,     // GCOL action (OS::GCOLAction)
-    PlotAction_UseMask      = 1u<<3, // Use sprite mask/alpha channel
-
-    PlotAction_Mask         = PlotAction_GCOLMask | PlotAction_UseMask // 0xf
-};
-
-// SpriteOp Scaled/Transformed Flags
 // https://www.riscosopen.org/wiki/documentation/show/OS_SpriteOp%20Scaled%2FTransformed%20Plot%20Flags
-// These flags are used with:
-//   OS_SpriteOp 52 (Paint Sprite Scaled)
-//   OS_SpriteOp 56 (Plot Sprite Transformed)
-//   OS_SpriteOp 65 (Tile Sprite Scaled)
-typedef uint32_t TransformAction;
-enum {
-    TransformAction_GCOLMask     = 7, // GCOL action (OS::GCOLAction)
-    TransformAction_UseMask      = 1u<<3, // Use sprite mask/alpha channel
-    TransformAction_Mask         = TransformAction_GCOLMask | TransformAction_UseMask,
-    TransformAction_UsePalette   = 1u<<4, // Ignore colour translation table
-    TransformAction_WideTrans    = 1u<<5, // Translation table is wide
-    TransformAction_Dithered     = 1u<<6, // Enable dithering
-    TransformAction_ColourMap    = 1u<<7, // R7 is a pointer to a Colour Mapping Descriptor
-    TransformAction_TranslucencyShift = 8u // Translucency (0 = opaque, 255 = 1/256 visibility)
-};
+enum PlotAction {
+    PlotAction_GCOLMask             = 7,     // GCOL action (OS::GCOLAction)
+    PlotAction_UseMask              = 1u<<3, // Use sprite mask/alpha channel
+    
+    PlotAction_IgnoreColTrans       = 1u<<4, // Translation table can be ignored
+    PlotAction_UsePalette           = 1u<<4, // ie. alias for ignore colour trans table.
 
-typedef uint32_t ScaledFlags;
-enum {
-    ScaledFlags_GCOLMask          = TransformAction_GCOLMask,
-    ScaledFlags_Mask              = TransformAction_UseMask,
-    ScaledFlags_UseMask           = TransformAction_UseMask,
-    ScaledFlags_Palette           = TransformAction_UsePalette,
-    ScaledFlags_WideTrans         = TransformAction_WideTrans,
-    ScaledFlags_Dithered          = TransformAction_Dithered,
-    ScaledFlags_ColourMap         = TransformAction_ColourMap,
-    ScaledFlags_TranslucencyShift = TransformAction_TranslucencyShift
+    PlotAction_WideColTrans         = 1u<<5, // Translation table is wide
+    PlotAction_Dither               = 1u<<6, // Enable dithering
+    PlotAction_ColourMap            = 1u<<7, // is a pointer to a Colour Mapping Descriptor
+
+    PlotAction_TranslucencyShift    = 8u,      // Translucency (0 = opaque, 255 = 1/256 visibility)
+    PlotAction_TranslucencyMask     = 0xffu<<8 // Translucency (0 = opaque, 255 = 1/256 visibility)
 };
+DEFINE_ENUM_BITWISE_OPERATORS(PlotAction);
 
 // RISC OS Sprite header view.
 class HeaderView {

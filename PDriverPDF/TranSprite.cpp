@@ -74,7 +74,7 @@ static MyError transsprite_plot(uint32_t reason,
                                          const Sprite::Selector& sprite,
                                          uint32_t flags,
                                          const IntRect* sourceRect,
-                                         Sprite::TransformAction gcolAction,
+                                         Sprite::PlotAction plotAction,
                                          const int32_t *transformWords,
                                          const ColourTrans::Block* table,
                                          JobWS& job)
@@ -94,7 +94,7 @@ static MyError transsprite_plot(uint32_t reason,
     bool is_mask = (reason & 0xff) == SpriteReason_PlotMaskTransformed; // Put the mask flag somewhere safe
     bool is_parallelogram = (flags & 1u) != 0u;
 
-    bool useMask = !!(gcolAction & Sprite::PlotAction_UseMask);
+    bool useMask = !!(plotAction & Sprite::PlotAction_UseMask);
 
     if (table == (const ColourTrans::Block*)-1)
         table = nullptr;
@@ -103,7 +103,7 @@ static MyError transsprite_plot(uint32_t reason,
     ColourTransBlock32K colourTrans32K;
 #endif
 
-    AutoPassthrough passthrough(CoreWS::instance().interceptMgr(), Passthrough_Sprite);
+    ScopedPassthrough passthrough(CoreWS::instance().interceptMgr(), Passthrough_Sprite);
 
     int32_t spriteWidth = spriteInfo.width();
     int32_t spriteHeight = spriteInfo.height();
@@ -166,14 +166,14 @@ static MyError transsprite_plot(uint32_t reason,
     }
 
 
-    if (!is_mask && (err = sprite_checkR5bit4(sprite, gcolAction, palette)) != nullptr)
+    if (!is_mask && (err = sprite_checkR5bit4(sprite, plotAction, palette)) != nullptr)
         goto transsprite_cleanup;
 
     if (!is_mask) {
         if (!spriteInfo.hasMask())
             useMask = false;
 
-        if ((gcolAction & Sprite::PlotAction_GCOLMask) != OS::GCOLAction_Src) {
+        if ((plotAction & Sprite::PlotAction_GCOLMask) != OS::GCOLAction_Src) {
             err = output_grestore(job);
             gsave_active = false;
             goto transsprite_cleanup;
@@ -354,7 +354,7 @@ MyError sprite_plotmasktransformed(uint32_t reason,
                                    const Sprite::Selector& sprite,
                                    uint32_t flags,
                                    const Rect<OS::Unit>* sourceRect,
-                                   uint32_t gcolAction,
+                                   Sprite::PlotAction plotAction,
                                    const Draw::Matrix& matrix,
                                    CoreJobWS& coreJob)
 {
@@ -368,7 +368,7 @@ MyError sprite_plotmasktransformed(uint32_t reason,
     (void)coreJob;
     return transsprite_plot(reason, sprite, flags & ~1u,
                             transsprite_source_rect(sourceRect, rawRect),
-                            Sprite::TransformAction(gcolAction),
+                            plotAction,
                             rawMatrix, nullptr, toJobWS(coreJob));
 }
 
@@ -376,7 +376,7 @@ MyError sprite_plotmasktransformed(uint32_t reason,
                                    const Sprite::Selector& sprite,
                                    uint32_t flags,
                                    const Rect<OS::Unit>* sourceRect,
-                                   uint32_t gcolAction,
+                                   Sprite::PlotAction plotAction,
                                    const Sprite::Coords& coords,
                                    CoreJobWS& coreJob)
 {
@@ -388,7 +388,7 @@ MyError sprite_plotmasktransformed(uint32_t reason,
 
     return transsprite_plot(reason, sprite, flags | 1u,
                             transsprite_source_rect(sourceRect, rawRect),
-                            Sprite::TransformAction(gcolAction),
+                            plotAction,
                             rawCoords, nullptr, toJobWS(coreJob));
 }
 
@@ -396,7 +396,7 @@ MyError sprite_plotspritetransformed(uint32_t reason,
                                      const Sprite::Selector& sprite,
                                      uint32_t flags,
                                      const Rect<OS::Unit>* sourceRect,
-                                     uint32_t gcolAction,
+                                     Sprite::PlotAction plotAction,
                                      const Draw::Matrix& matrix,
                                      const ColourTrans::Block* table,
                                      CoreJobWS& coreJob)
@@ -409,7 +409,7 @@ MyError sprite_plotspritetransformed(uint32_t reason,
 
     return transsprite_plot(reason, sprite, flags & ~1u,
                             transsprite_source_rect(sourceRect, rawRect),
-                            Sprite::TransformAction(gcolAction),
+                            plotAction,
                             rawMatrix, table, toJobWS(coreJob));
 }
 
@@ -417,7 +417,7 @@ MyError sprite_plotspritetransformed(uint32_t reason,
                                      const Sprite::Selector& sprite,
                                      uint32_t flags,
                                      const Rect<OS::Unit>* sourceRect,
-                                     uint32_t gcolAction,
+                                     Sprite::PlotAction plotAction,
                                      const Sprite::Coords& coords,
                                      const ColourTrans::Block* table,
                                      CoreJobWS& coreJob)
@@ -430,6 +430,6 @@ MyError sprite_plotspritetransformed(uint32_t reason,
 
     return transsprite_plot(reason, sprite, flags | 1u,
                             transsprite_source_rect(sourceRect, rawRect),
-                            Sprite::TransformAction(gcolAction),
+                            plotAction,
                             rawCoords, table, toJobWS(coreJob));
 }

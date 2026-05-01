@@ -67,7 +67,7 @@ static MyError draw_fill(Draw::Path path,
     Draw::Matrix drawMatrix = prepare_draw_matrix(job, matrix);
 
     CoreWS& ws = CoreWS::instance();
-    AutoPassthrough autoPT(ws.m_interceptMgr, Passthrough_Draw);
+    ScopedPassthrough scopedPT(ws.m_interceptMgr, Passthrough_Draw);
     return XDraw_Fill(path, flags, &drawMatrix, flatness);
 }
 
@@ -89,7 +89,7 @@ static MyError draw_stroke_internal(Draw::Path path,
     Draw::Matrix drawMatrix = prepare_draw_matrix(job, matrix);
 
     CoreWS& ws = CoreWS::instance();
-    AutoPassthrough autoPT(ws.m_interceptMgr, Passthrough_Draw);
+    ScopedPassthrough scopedPT(ws.m_interceptMgr, Passthrough_Draw);
     return XDraw_Stroke(path, flags, &drawMatrix, flatness,
                         thickness, capJoin, dash);
 }

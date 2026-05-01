@@ -849,7 +849,7 @@ MyError draw_thinstroke(Draw::Path path,
 MyError sprite_put(uint32_t reason,
                    const Sprite::Selector& sprite,
                    const Point<OS::Unit>& point,
-                   OS::GCOLAction gcolAction,
+                   Sprite::PlotAction plotAction,
                    const Sprite::ScaleFactor* scale,
                    const ColourTrans::Block* table,
                    CoreJobWS& job)
@@ -864,7 +864,7 @@ MyError sprite_put(uint32_t reason,
              (unsigned)reason,
              (long)point.x.raw(),
              (long)point.y.raw(),
-             (unsigned)gcolAction);
+             (unsigned)plotAction);
     OutputBuffer out(job.jobhandle);
     MyError err = out.write(prefix);
     if (err == nullptr)
@@ -907,7 +907,7 @@ MyError sprite_plotmasktransformed(uint32_t reason,
                                    const Sprite::Selector& sprite,
                                    uint32_t flags,
                                    const Rect<OS::Unit>* sourceRect,
-                                   uint32_t gcolAction,
+                                   Sprite::PlotAction plotAction,
                                    const Draw::Matrix& matrix,
                                    CoreJobWS& job)
 {
@@ -916,7 +916,7 @@ MyError sprite_plotmasktransformed(uint32_t reason,
              "sprite_plotmasktransformed_matrix %u %u %u",
              (unsigned)reason,
              (unsigned)flags,
-             (unsigned)gcolAction);
+             (unsigned)plotAction);
     OutputBuffer out(job.jobhandle);
     MyError err = out.write(prefix);
     if (err == nullptr)
@@ -942,7 +942,7 @@ MyError sprite_plotmasktransformed(uint32_t reason,
                                    const Sprite::Selector& sprite,
                                    uint32_t flags,
                                    const Rect<OS::Unit>* sourceRect,
-                                   uint32_t gcolAction,
+                                   Sprite::PlotAction plotAction,
                                    const Sprite::Coords& coords,
                                    CoreJobWS& job)
 {
@@ -951,7 +951,7 @@ MyError sprite_plotmasktransformed(uint32_t reason,
              "sprite_plotmasktransformed_coords %u %u %u",
              (unsigned)reason,
              (unsigned)flags,
-             (unsigned)gcolAction);
+             (unsigned)plotAction);
     OutputBuffer out(job.jobhandle);
     MyError err = out.write(prefix);
     if (err == nullptr)
@@ -979,7 +979,7 @@ MyError sprite_plotspritetransformed(uint32_t reason,
                                      const Sprite::Selector& sprite,
                                      uint32_t flags,
                                      const Rect<OS::Unit>* sourceRect,
-                                     uint32_t gcolAction,
+                                     Sprite::PlotAction plotAction,
                                      const Draw::Matrix& matrix,
                                      const ColourTrans::Block* table,
                                      CoreJobWS& job)
@@ -993,7 +993,7 @@ MyError sprite_plotspritetransformed(uint32_t reason,
              "sprite_plotspritetransformed_matrix %u %u %u",
              (unsigned)reason,
              (unsigned)flags,
-             (unsigned)gcolAction);
+             (unsigned)plotAction);
     OutputBuffer out(job.jobhandle);
     MyError err = out.write(prefix);
     if (err == nullptr)
@@ -1019,7 +1019,7 @@ MyError sprite_plotspritetransformed(uint32_t reason,
                                      const Sprite::Selector& sprite,
                                      uint32_t flags,
                                      const Rect<OS::Unit>* sourceRect,
-                                     uint32_t gcolAction,
+                                     Sprite::PlotAction plotAction,
                                      const Sprite::Coords& coords,
                                      const ColourTrans::Block* table,
                                      CoreJobWS& job)
@@ -1031,7 +1031,7 @@ MyError sprite_plotspritetransformed(uint32_t reason,
              "sprite_plotspritetransformed_coords %u %u %u",
              (unsigned)reason,
              (unsigned)flags,
-             (unsigned)gcolAction);
+             (unsigned)plotAction);
     OutputBuffer out(job.jobhandle);
     MyError err = out.write(prefix);
     if (err == nullptr)

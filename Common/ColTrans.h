@@ -52,8 +52,8 @@ private:
 };
 
 MyError sprite_checkR5bit4(const Sprite::Selector& sprite,
-                                    uint32_t gcol_action,
-                                    Sprite::Palette& palettePtr);
+                           Sprite::PlotAction plotAction,
+                           Sprite::Palette& palettePtr);
 
 #if Medusa
 uint32_t sprite_map565(uint32_t value, int rgb);

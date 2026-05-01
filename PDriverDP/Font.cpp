@@ -73,13 +73,13 @@ static MyError fontSetColours(CoreWS& ws)
     if (jobWS.config().use1bpp() != 0u)
 #endif
     {
-        AutoPassthrough autoPassthrough(ws.m_interceptMgr, Passthrough_ColTrans);
+        ScopedPassthrough scopedPT(ws.m_interceptMgr, Passthrough_ColTrans);
         return _swix(Font_SetFontColours, _INR(0,3),
                      0u, jobWS.m_fontBG, jobWS.m_fontFG, 0u);
     }
 #endif
 
-    AutoPassthrough autoPassthrough(ws.m_interceptMgr, Passthrough_ColTrans);
+    ScopedPassthrough scopedPT(ws.m_interceptMgr, Passthrough_ColTrans);
     return _swix(Font_SetPalette, _INR(1,6),
                  0u, 0u, 0u, jobWS.m_fontBG, jobWS.m_fontFG, 0u);
 }

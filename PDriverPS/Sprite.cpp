@@ -934,7 +934,7 @@ static MyError sprite_putplane(const uint8_t *data_base,
                                        uint32_t *colourbounds_entry,
                                        uint32_t bits_per_pixel,
                                        uint32_t pixel_mask,
-                                       Sprite::TransformAction action,
+                                       Sprite::PlotAction action,
                                        const ColourTrans::Block* table,
                                        const Sprite::Palette& palette,
                                        JobWS& job)
@@ -1007,7 +1007,7 @@ static MyError sprite_putplane(const uint8_t *data_base,
             }
 
             uint32_t pixel = 0x100u;
-            if ((action & Sprite::TransformAction_WideTrans) != 0u) {
+            if ((action & Sprite::PlotAction_WideColTrans) != 0u) {
                 pixel = data_word & pixel_mask;
             } else {
                 if ((mask_word & pixel_mask) != 0u) {
@@ -1128,7 +1128,7 @@ static MyError sprite_putchunk(const Sprite::Selector& sprite,
         goto sprite_putchunk_restore;
 #endif
 
-    if ((action & Sprite::PlotAction_Mask) != OS::GCOLAction_Src) {
+    if ((action & (Sprite::PlotAction_GCOLMask | Sprite::PlotAction_UseMask)) != OS::GCOLAction_Src) {
         // no need to restore to this as we restore to the previous one.
         Sprite::VDUContext tmpContext;
 
@@ -1200,7 +1200,11 @@ sprite_putchunk_restore:
     image_base += 63 * 32;
     mask_base += 63 * 32;
 
-    uint32_t analysis_flags = (((action & Sprite::TransformAction_Mask) ^ Sprite::TransformAction_Mask) << 13);
+    // Norcroft can't do enum operators in a namespace, it seems.
+    const Sprite::PlotAction mask = Sprite::PlotAction(Sprite::PlotAction_GCOLMask | Sprite::PlotAction_UseMask);
+
+    // FIXME: Huh?
+    uint32_t analysis_flags = (((action & mask) ^ mask) << 13);
     analysis_flags |= (pixel_mask << 24);
 
 #if !PSSprUseBBoxes
@@ -1226,7 +1230,7 @@ sprite_putchunk_restore:
             }
 
             uint32_t pixel;
-            if ((analysis_flags & 0x10000u) == 0u && (mask_word & pixel_mask) == 0u) {
+            if ((analysis_flags & 0x10000u) == 0 && (mask_word & pixel_mask) == 0) {
                 pixel = 0x100u;
             } else {
                 pixel = data_word & pixel_mask;
@@ -1356,7 +1360,7 @@ sprite_putchunk_fillandcols: {
             }
             err = sprite_putplane(image_base, mask_base, colourbounds,
                                   entry_ptr, bits_per_pixel, pixel_mask,
-                                  analysis_flags, table, palette, job);
+                                  Sprite::PlotAction(analysis_flags), table, palette, job);
             if (err)
                 return err;
         }
@@ -1371,7 +1375,7 @@ sprite_putchunk_colourbycolour:
         }
         err = sprite_putplane(image_base, mask_base, colourbounds,
                               entry_ptr, bits_per_pixel, pixel_mask,
-                              analysis_flags, table, palette, job);
+                              Sprite::PlotAction(analysis_flags), table, palette, job);
         if (err) {
             return err;
         }
@@ -1818,7 +1822,7 @@ static MyError sprite_put(const Sprite::Selector& sprite,
 
     job.document().clearSourceClip();
 
-    AutoPassthrough autoPT(ws.m_interceptMgr, Passthrough_Sprite);
+    ScopedPassthrough scopedPT(ws.m_interceptMgr, Passthrough_Sprite);
 
 #if PSCoordSpeedUps
     if ((err = ensure_OScoords(output, job)) != nullptr)
@@ -1919,7 +1923,7 @@ static MyError sprite_put(const Sprite::Selector& sprite,
 
 sprite_put_cleanup:
     // colourTrans32K will be auto-freed.
-    // autoPT will be auto-freed.
+    // scopedPT will be auto-freed.
 
     return err;
 }
@@ -1944,7 +1948,7 @@ MyError sprite_mask(const Sprite::Selector& sprite,
 
     job.document().clearSourceClip();
 
-    AutoPassthrough autoPT(ws.m_interceptMgr, Passthrough_Sprite);
+    ScopedPassthrough scopedPT(ws.m_interceptMgr, Passthrough_Sprite);
 
 #if PSCoordSpeedUps
     if ((err = ensure_OScoords(output, job)) != nullptr)
@@ -1978,20 +1982,20 @@ MyError sprite_mask(const Sprite::Selector& sprite,
     err = output_grestore(job);
 
 sprite_mask_cleanup:
-    // autoPT will be auto-freed.
+    // scopedPT will be auto-freed.
     return err;
 }
 
 MyError sprite_put(uint32_t reason,
                    const Sprite::Selector& sprite,
                    const Point<OS::Unit>& point,
-                   OS::GCOLAction gcolAction,
+                   Sprite::PlotAction plotAction,
                    const Sprite::ScaleFactor *scale,
                    const ColourTrans::Block* table,
                    CoreJobWS& coreJob)
 {
     (void)reason;
-    return sprite_put(sprite, point, Sprite::PlotAction(gcolAction),
+    return sprite_put(sprite, point, plotAction,
                       scale, table, toJobWS(coreJob));
 }
 
@@ -2002,6 +2006,6 @@ MyError sprite_mask(uint32_t reason,
                     CoreJobWS& coreJob)
 {
     (void)reason;
-    return sprite_mask(sprite, point, OS::GCOLAction_Src,
+    return sprite_mask(sprite, point, Sprite::PlotAction(OS::GCOLAction_Src),
                        scale, nullptr, toJobWS(coreJob));
 }

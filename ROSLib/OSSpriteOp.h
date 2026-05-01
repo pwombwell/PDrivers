@@ -9,7 +9,7 @@ namespace ColourTrans { struct Block; }
 
 namespace OSSpriteOp {
 
-typedef OS::GCOLAction GCOLAction;
+typedef Sprite::PlotAction plotAction;
 
 // Creates sprite
 //

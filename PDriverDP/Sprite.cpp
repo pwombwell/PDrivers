@@ -143,7 +143,7 @@ static MyError spriteNormaliseSelector(const Sprite::Selector& sprite,
 }
 
 static MyError spritePrepareTranslationTable(const Sprite::Info& spriteInfo,
-                                             uint32_t gcolAction,
+                                             Sprite::PlotAction plotAction,
                                              const ColourTrans::Block* requestedTable,
                                              const ColourTrans::Block*& tableOut,
                                              ColourTrans::Block& temporaryDescriptor,
@@ -178,7 +178,7 @@ static MyError spritePrepareTranslationTable(const Sprite::Info& spriteInfo,
                 -1,
                 -1,
                 temporaryTable,
-                gcolAction);
+                plotAction);
     if (err != nullptr)
         return err;
 
@@ -190,7 +190,7 @@ static MyError spritePassTransformed(uint32_t reason,
                                      const Sprite::Selector& sprite,
                                      uint32_t flags,
                                      const int32_t* sourceRect,
-                                     uint32_t gcolAction,
+                                     Sprite::PlotAction plotAction,
                                      const int32_t* transform,
                                      const ColourTrans::Block* table,
                                      JobWS& job)
@@ -208,19 +208,19 @@ static MyError spritePassTransformed(uint32_t reason,
 
     InterceptManager& interceptMgr(CoreWS::instance().interceptMgr());
 
-    AutoPassthrough autoPT(interceptMgr, Passthrough_Sprite);
-    (void)autoPT;
+    ScopedPassthrough scopedPT(interceptMgr, Passthrough_Sprite);
+    (void)scopedPT;
 
     return _swix(OS_SpriteOp, _INR(0, 7),
                  normalisedReason, area, nameOrPtr, flags,
-                 sourceRect, gcolAction, transform, table);
+                 sourceRect, plotAction, transform, table);
 }
 
 // FIXME: Duplicates the above for type-safety of parallogram. Have a think!
 static MyError spritePassTransformed(uint32_t reason,
                                      const Sprite::Selector& sprite,
                                      const int32_t* sourceRect,
-                                     uint32_t gcolAction,
+                                     Sprite::PlotAction plotAction,
                                      const Sprite::Coords& parallelogram,
                                      const ColourTrans::Block* table,
                                      JobWS& job)
@@ -238,16 +238,15 @@ static MyError spritePassTransformed(uint32_t reason,
 
     InterceptManager& interceptMgr(CoreWS::instance().interceptMgr());
 
-    AutoPassthrough autoPT(interceptMgr, Passthrough_Sprite);
+    ScopedPassthrough scopedPT(interceptMgr, Passthrough_Sprite);
 
     return _swix(OS_SpriteOp, _INR(0, 7),
                  normalisedReason, area, nameOrPtr, 1,
-                 sourceRect, gcolAction, &parallelogram, table);
+                 sourceRect, plotAction, &parallelogram, table);
 }
 
 
-static const int32_t* spriteRawSourceRect(const Rect<OS::Unit>* sourceRect,
-                                          int32_t* raw)
+static const int32_t* spriteRawSourceRect(const Rect<OS::Unit>* sourceRect, int32_t* raw)
 {
     if (sourceRect == nullptr)
         return nullptr;
@@ -288,7 +287,7 @@ static void spriteBuildAdjustedCoords(JobWS& job,
 static MyError spritePutCommon(uint32_t reason,
                                const Sprite::Selector& sprite,
                                const Point<OS::Unit>& point,
-                               uint32_t gcolAction,
+                               Sprite::PlotAction plotAction,
                                const Sprite::ScaleFactor* scale,
                                const ColourTrans::Block* table,
                                JobWS& job)
@@ -304,7 +303,7 @@ static MyError spritePutCommon(uint32_t reason,
     ColourTrans::Block temporaryDescriptor;
     const ColourTrans::Block* effectiveTable = table;
     err = spritePrepareTranslationTable(spriteInfo,
-                                        gcolAction,
+                                        plotAction,
                                         table,
                                         effectiveTable,
                                         temporaryDescriptor,
@@ -324,7 +323,7 @@ static MyError spritePutCommon(uint32_t reason,
     return spritePassTransformed(reason,
                                  sprite,
                                  nullptr,
-                                 gcolAction,
+                                 plotAction,
                                  parallelogram,
                                  effectiveTable,
                                  job);
@@ -334,7 +333,7 @@ static MyError spriteTransformCommon(uint32_t reason,
                                      const Sprite::Selector& sprite,
                                      uint32_t flags,
                                      const Rect<OS::Unit>* sourceRect,
-                                     uint32_t gcolAction,
+                                     Sprite::PlotAction plotAction,
                                      SpriteTransformType transformType,
                                      const Draw::Matrix* matrix,
                                      const Sprite::Coords* coords,
@@ -352,7 +351,7 @@ static MyError spriteTransformCommon(uint32_t reason,
     ColourTrans::Block temporaryDescriptor;
     const ColourTrans::Block* effectiveTable = table;
     err = spritePrepareTranslationTable(spriteInfo,
-                                        gcolAction,
+                                        plotAction,
                                         table,
                                         effectiveTable,
                                         temporaryDescriptor,
@@ -371,7 +370,7 @@ static MyError spriteTransformCommon(uint32_t reason,
                                      sprite,
                                      flags,
                                      rawSourceRect,
-                                     gcolAction,
+                                     plotAction,
                                      adjustedCoords,
                                      effectiveTable,
                                      job);
@@ -384,7 +383,7 @@ static MyError spriteTransformCommon(uint32_t reason,
                                  sprite,
                                  flags,
                                  rawSourceRect,
-                                 gcolAction,
+                                 plotAction,
                                  adjustedMatrix,
                                  effectiveTable,
                                  job);
@@ -405,7 +404,7 @@ void sprite_free32Ktable(JobWS& job)
 MyError sprite_put(uint32_t reason,
                    const Sprite::Selector& sprite,
                    const Point<OS::Unit>& point,
-                   OS::GCOLAction gcolAction,
+                   Sprite::PlotAction plotAction,
                    const Sprite::ScaleFactor* scale,
                    const ColourTrans::Block* table,
                    CoreJobWS& coreJob)
@@ -413,7 +412,7 @@ MyError sprite_put(uint32_t reason,
     return spritePutCommon((reason & ~0xffu) | SpriteReason_PutSpriteTransformed,
                            sprite,
                            point,
-                           gcolAction,
+                           plotAction,
                            scale,
                            table,
                            toJobWS(coreJob));
@@ -438,7 +437,7 @@ MyError sprite_mask(uint32_t reason,
     return spritePutCommon((reason & ~0xffu) | SpriteReason_PlotMaskTransformed,
                            sprite,
                            point,
-                           OS::GCOLAction_Src,
+                           Sprite::PlotAction(OS::GCOLAction_Src),
                            scale,
                            (const ColourTrans::Block*)(intptr_t)1,
                            toJobWS(coreJob));
@@ -448,7 +447,7 @@ MyError sprite_plotmasktransformed(uint32_t reason,
                                    const Sprite::Selector& sprite,
                                    uint32_t flags,
                                    const Rect<OS::Unit>* sourceRect,
-                                   uint32_t gcolAction,
+                                   Sprite::PlotAction plotAction,
                                    const Draw::Matrix& matrix,
                                    CoreJobWS& coreJob)
 {
@@ -457,7 +456,7 @@ MyError sprite_plotmasktransformed(uint32_t reason,
 
     return spriteTransformCommon(reason, sprite, flags & ~1u,
                                  sourceRect,
-                                 gcolAction, SpriteTransform_Matrix,
+                                 plotAction, SpriteTransform_Matrix,
                                  &matrix, nullptr,
                                  (const ColourTrans::Block*)(intptr_t)1,
                                  toJobWS(coreJob));
@@ -467,7 +466,7 @@ MyError sprite_plotmasktransformed(uint32_t reason,
                                    const Sprite::Selector& sprite,
                                    uint32_t flags,
                                    const Rect<OS::Unit>* sourceRect,
-                                   uint32_t gcolAction,
+                                   Sprite::PlotAction plotAction,
                                    const Sprite::Coords& coords,
                                    CoreJobWS& coreJob)
 {
@@ -476,7 +475,7 @@ MyError sprite_plotmasktransformed(uint32_t reason,
 
     return spriteTransformCommon(reason, sprite, flags | 1u,
                                  sourceRect,
-                                 gcolAction, SpriteTransform_Coords,
+                                 plotAction, SpriteTransform_Coords,
                                  nullptr, &coords,
                                  (const ColourTrans::Block*)(intptr_t)1,
                                  toJobWS(coreJob));
@@ -486,7 +485,7 @@ MyError sprite_plotspritetransformed(uint32_t reason,
                                      const Sprite::Selector& sprite,
                                      uint32_t flags,
                                      const Rect<OS::Unit>* sourceRect,
-                                     uint32_t gcolAction,
+                                     Sprite::PlotAction plotAction,
                                      const Draw::Matrix& matrix,
                                      const ColourTrans::Block* table,
                                      CoreJobWS& coreJob)
@@ -496,7 +495,7 @@ MyError sprite_plotspritetransformed(uint32_t reason,
 
     return spriteTransformCommon(reason, sprite, flags & ~1u,
                                  sourceRect,
-                                 gcolAction, SpriteTransform_Matrix,
+                                 plotAction, SpriteTransform_Matrix,
                                  &matrix, nullptr, table, toJobWS(coreJob));
 }
 
@@ -504,7 +503,7 @@ MyError sprite_plotspritetransformed(uint32_t reason,
                                      const Sprite::Selector& sprite,
                                      uint32_t flags,
                                      const Rect<OS::Unit>* sourceRect,
-                                     uint32_t gcolAction,
+                                     Sprite::PlotAction plotAction,
                                      const Sprite::Coords& coords,
                                      const ColourTrans::Block* table,
                                      CoreJobWS& coreJob)
@@ -514,6 +513,6 @@ MyError sprite_plotspritetransformed(uint32_t reason,
 
     return spriteTransformCommon(reason, sprite, flags | 1u,
                                  sourceRect,
-                                 gcolAction, SpriteTransform_Coords,
+                                 plotAction, SpriteTransform_Coords,
                                  nullptr, &coords, table, toJobWS(coreJob));
 }

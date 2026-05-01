@@ -44,7 +44,7 @@ static MyError restore_printer_ignore(const JobWS& jobWS)
 
 static MyError losebuffersprite(JobWS& job, DP::BufferSprite& buffer)
 {
-    AutoPassthrough autoPT(PDriverWS::instance().m_interceptMgr, Passthrough_Sprite);
+    ScopedPassthrough scopedPT(PDriverWS::instance().m_interceptMgr, Passthrough_Sprite);
 
     if (!buffer.hasName())
         return nullptr;

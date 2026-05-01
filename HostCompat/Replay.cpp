@@ -1032,7 +1032,7 @@ static bool dispatch(const std::vector<std::string>& tokens,
             int32_t y = argSigned(tokens, 3, 0);
             size_t scaleIndex = op == "sprite_put" ? 5 : 4;
             size_t payloadIndex = op == "sprite_put" ? 9 : 8;
-            OS::GCOLAction gcol = (OS::GCOLAction)argUnsigned(tokens, 4, 0);
+            Sprite::PlotAction plotAction = (Sprite::PlotAction)argUnsigned(tokens, 4, 0);
             Sprite::ScaleFactor scale;
             scale.multiplierX = argUnsigned(tokens, scaleIndex, 1);
             scale.multiplierY = argUnsigned(tokens, scaleIndex + 1, 1);
@@ -1044,7 +1044,7 @@ static bool dispatch(const std::vector<std::string>& tokens,
             Sprite::Selector sprite = spriteSelectorFromPayload(spriteBytes, areaStorage);
             CoreJobWS& job = currentJob(replay);
             if (op == "sprite_put")
-                err = sprite_put(reason, sprite, Point<OS::Unit>(x, y), gcol, &scale, nullptr, job);
+                err = sprite_put(reason, sprite, Point<OS::Unit>(x, y), plotAction, &scale, nullptr, job);
             else
                 err = sprite_mask(reason, sprite, Point<OS::Unit>(x, y), &scale, job);
         }
@@ -1054,7 +1054,7 @@ static bool dispatch(const std::vector<std::string>& tokens,
         if (err == nullptr) {
             uint32_t reason = argUnsigned(tokens, 1, 0);
             uint32_t flags = argUnsigned(tokens, 2, 0);
-            uint32_t gcol = argUnsigned(tokens, 3, 0);
+            Sprite::PlotAction plotAction = (Sprite::PlotAction)argUnsigned(tokens, 3, 0);
             Rect<OS::Unit> rect;
             const Rect<OS::Unit>* sourceRect = sourceRectFromTokens(tokens, 4, rect);
             int32_t raw[6];
@@ -1067,9 +1067,9 @@ static bool dispatch(const std::vector<std::string>& tokens,
             Sprite::Selector sprite = spriteSelectorFromPayload(spriteBytes, areaStorage);
             CoreJobWS& job = currentJob(replay);
             if (op == "sprite_plotmasktransformed_matrix")
-                err = sprite_plotmasktransformed(reason, sprite, flags, sourceRect, gcol, matrix, job);
+                err = sprite_plotmasktransformed(reason, sprite, flags, sourceRect, plotAction, matrix, job);
             else
-                err = sprite_plotspritetransformed(reason, sprite, flags, sourceRect, gcol, matrix, nullptr, job);
+                err = sprite_plotspritetransformed(reason, sprite, flags, sourceRect, plotAction, matrix, nullptr, job);
         }
     } else if (op == "sprite_plotmasktransformed_coords" ||
                op == "sprite_plotspritetransformed_coords") {
@@ -1077,7 +1077,7 @@ static bool dispatch(const std::vector<std::string>& tokens,
         if (err == nullptr) {
             uint32_t reason = argUnsigned(tokens, 1, 0);
             uint32_t flags = argUnsigned(tokens, 2, 0);
-            uint32_t gcol = argUnsigned(tokens, 3, 0);
+            Sprite::PlotAction plotAction = (Sprite::PlotAction)argUnsigned(tokens, 3, 0);
             Rect<OS::Unit> rect;
             const Rect<OS::Unit>* sourceRect = sourceRectFromTokens(tokens, 4, rect);
             Sprite::Coords coords;
@@ -1091,9 +1091,9 @@ static bool dispatch(const std::vector<std::string>& tokens,
             Sprite::Selector sprite = spriteSelectorFromPayload(spriteBytes, areaStorage);
             CoreJobWS& job = currentJob(replay);
             if (op == "sprite_plotmasktransformed_coords")
-                err = sprite_plotmasktransformed(reason, sprite, flags, sourceRect, gcol, coords, job);
+                err = sprite_plotmasktransformed(reason, sprite, flags, sourceRect, plotAction, coords, job);
             else
-                err = sprite_plotspritetransformed(reason, sprite, flags, sourceRect, gcol, coords, nullptr, job);
+                err = sprite_plotspritetransformed(reason, sprite, flags, sourceRect, plotAction, coords, nullptr, job);
         }
     } else if (op == "vdu5_char") {
         err = ensureJob(replay);

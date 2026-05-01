@@ -200,7 +200,7 @@ VectorReturn InterceptColTrans::tableGenerate(OS::Regs& regs)
 
 // .intcolour_not_jpeg
     // Allow ColourTrans calls.. preserving the old state of the flags word
-    AutoPassthrough autoPT(m_ws.m_interceptMgr, Passthrough_ColTrans);
+    ScopedPassthrough scopedPT(m_ws.m_interceptMgr, Passthrough_ColTrans);
 
     uint8_t* outTable = (uint8_t*)(uintptr_t)regs[4];  // Return buffer to be filled
     ScopedPtr<uint32_t> tempTable;        // No temporary store allocated yet

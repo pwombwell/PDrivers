@@ -654,7 +654,7 @@ MyError sprite_commonoutput(const Sprite::Selector& spriteIn,
 
 MyError sprite_put(const Sprite::Selector& sprite,
                    const Point<OS::Unit>& point,
-                   Sprite::TransformAction gcolAction,
+                   Sprite::PlotAction plotAction,
                    const Sprite::ScaleFactor *scale,
                    const ColourTrans::Block* table,
                    JobWS& job)
@@ -664,7 +664,7 @@ MyError sprite_put(const Sprite::Selector& sprite,
     PDriverWS& psWS = *(PDriverWS *)&ws;
 
     Output& output(job.output());
-    bool useMask = !!(gcolAction & Sprite::PlotAction_UseMask);
+    bool useMask = !!(plotAction & Sprite::PlotAction_UseMask);
     const Sprite::ScaleFactor *scale_factors = nullptr;
     Sprite::Palette palette;
     Sprite::Info spriteInfo;
@@ -679,7 +679,7 @@ MyError sprite_put(const Sprite::Selector& sprite,
     job.sourceclip_x = 0;
     job.sourceclip_y = 0;
 
-    AutoPassthrough(ws.interceptMgr(), Passthrough_Sprite);
+    ScopedPassthrough(ws.interceptMgr(), Passthrough_Sprite);
 
 #if PSCoordSpeedUps
     if ((err = ensure_OScoords(output, job)) != nullptr)
@@ -697,7 +697,7 @@ MyError sprite_put(const Sprite::Selector& sprite,
     // Check whether the user has asked to use the sprite's palette, rather
     // than the translation table.  Adjust if so.
     // https://www.riscosopen.org/wiki/documentation/show/OS_SpriteOp%20Scaled%2FTransformed%20Plot%20Flags
-    if ((err = sprite_checkR5bit4(sprite, gcolAction, palette)) != nullptr)
+    if ((err = sprite_checkR5bit4(sprite, plotAction, palette)) != nullptr)
         goto sprite_put_cleanup;
 
     if ((err = spriteInfo.get(sprite)) != nullptr)
@@ -711,7 +711,7 @@ MyError sprite_put(const Sprite::Selector& sprite,
     if (!spriteInfo.hasMask())
         useMask = false;
 
-    if ((gcolAction & Sprite::PlotAction_GCOLMask) != OS::GCOLAction_Src) {
+    if ((plotAction & Sprite::PlotAction_GCOLMask) != OS::GCOLAction_Src) {
         err = output_grestore(job);
         goto sprite_put_cleanup;
     }
@@ -800,7 +800,7 @@ sprite_put_cleanup:
 
 static MyError sprite_mask(const Sprite::Selector& sprite,
                            const Point<OS::Unit>& point,
-                           Sprite::TransformAction gcolAction,
+                           Sprite::PlotAction gcolAction,
                            const Sprite::ScaleFactor *scale,
                            const void *trans_table,
                            JobWS& job)
@@ -816,7 +816,7 @@ static MyError sprite_mask(const Sprite::Selector& sprite,
     job.sourceclip_x = 0;
     job.sourceclip_y = 0;
 
-    AutoPassthrough(ws.interceptMgr(), Passthrough_Sprite);
+    ScopedPassthrough(ws.interceptMgr(), Passthrough_Sprite);
 
 #if PSCoordSpeedUps
     if ((err = ensure_OScoords(output, job)) != nullptr)
@@ -889,13 +889,13 @@ sprite_mask_cleanup:
 MyError sprite_put(uint32_t reason,
                    const Sprite::Selector& sprite,
                    const Point<OS::Unit>& point,
-                   OS::GCOLAction gcolAction,
+                   Sprite::PlotAction plotAction,
                    const Sprite::ScaleFactor *scale,
                    const ColourTrans::Block* table,
                    CoreJobWS& coreJob)
 {
     (void)reason;
-    return sprite_put(sprite, point, Sprite::TransformAction(gcolAction),
+    return sprite_put(sprite, point, Sprite::PlotAction(plotAction),
                       scale, table, toJobWS(coreJob));
 }
 
@@ -907,6 +907,6 @@ MyError sprite_mask(uint32_t reason,
 {
     (void)reason;
     return sprite_mask(sprite, point,
-                       Sprite::TransformAction(OS::GCOLAction_Src),
+                       Sprite::PlotAction(OS::GCOLAction_Src),
                        scale, nullptr, toJobWS(coreJob));
 }

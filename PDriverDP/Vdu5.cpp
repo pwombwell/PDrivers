@@ -17,7 +17,7 @@ MyError vdu5_char(uint8_t ch, Point<OS::Unit>p, CoreWS& ws)
     if (job.disabled & Disabled_NullClip)
         return nullptr;
 
-    AutoPassthrough autoPT(ws.m_interceptMgr, Passthrough_Sprite);
+    ScopedPassthrough scopedPT(ws.m_interceptMgr, Passthrough_Sprite);
 
     MyError err;
     
@@ -64,7 +64,7 @@ MyError vdu5_delete(Point<OS::Unit> p, CoreWS& ws)
     if (err)
         return err;
 
-    AutoPassthrough autoPT(ws.m_interceptMgr, Passthrough_Sprite);
+    ScopedPassthrough scopedPT(ws.m_interceptMgr, Passthrough_Sprite);
     return vdu_char(127);
 }
 

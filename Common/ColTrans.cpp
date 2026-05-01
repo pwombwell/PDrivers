@@ -144,10 +144,10 @@ MyError ColourTransBlock32K::makeColourTable(OS::Mode mode)
 // It does this by reading the sprite's palette, to return it, but sets it
 // to nullptr if is the wrong size.
 MyError sprite_checkR5bit4(const Sprite::Selector& sprite,
-                                    Sprite::TransformAction gcolAction,
-                                    Sprite::Palette& palette)
+                           Sprite::PlotAction plotAction,
+                           Sprite::Palette& palette)
 {
-    if (!(gcolAction & Sprite::TransformAction_UsePalette))
+    if (!(plotAction & Sprite::PlotAction_UsePalette))
         return nullptr;
 
     MyError err;

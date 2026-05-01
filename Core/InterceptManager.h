@@ -104,14 +104,14 @@ private:
     bool        m_wimpReportFlag;
 };
 
-class AutoPassthrough {
+class ScopedPassthrough {
 public:
-    AutoPassthrough(InterceptManager& manager, Passthrough type) : m_manager(manager)
+    ScopedPassthrough(InterceptManager& manager, Passthrough type) : m_manager(manager)
 {
         m_start = manager.getPassthrough();
         manager.addPassthrough(type);
     }
-    ~AutoPassthrough() { m_manager.setPassthrough(m_start); }
+    ~ScopedPassthrough() { m_manager.setPassthrough(m_start); }
 
 private:
     InterceptManager&   m_manager;

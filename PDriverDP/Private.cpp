@@ -25,14 +25,14 @@ Module* Module::create(void* pw)
 // Subroutine to pass the character in R0 through to the real VDU drivers
 MyError vdu_char(uint8_t ch)
 {
-    AutoPassthrough autoPT(CoreWS::instance().m_interceptMgr, Passthrough_Wrch);
+    ScopedPassthrough scopedPT(CoreWS::instance().m_interceptMgr, Passthrough_Wrch);
     MyError err = XOS_WriteC(ch);
     return err;
 }
 
 MyError vdu_stringN(const uint8_t* data, uint32_t len)
 {
-    AutoPassthrough autoPT(CoreWS::instance().m_interceptMgr, Passthrough_Wrch);
+    ScopedPassthrough scopedPT(CoreWS::instance().m_interceptMgr, Passthrough_Wrch);
     MyError err = XOS_WriteN(data, len);
     return err;
 }
@@ -244,7 +244,7 @@ MyError redirect_output(JobWS *job_ws, CoreWS& ws)
     Sprite::Selector selector(spriteArea, spriteId->name());
 
     {
-        AutoPassthrough autoPT(ws.m_interceptMgr, Passthrough_Sprite);
+        ScopedPassthrough scopedPT(ws.m_interceptMgr, Passthrough_Sprite);
         if ((err = selector.resolve(resolved)) != nullptr)
             return err;
 
@@ -281,7 +281,7 @@ MyError restore_output_state(JobWS& job)
         return nullptr;
 
     {
-        AutoPassthrough autoPT(CoreWS::instance().m_interceptMgr, Passthrough_Sprite);
+        ScopedPassthrough scopedPT(CoreWS::instance().m_interceptMgr, Passthrough_Sprite);
         job.output().savedVduState().restore();
     }
 
@@ -445,7 +445,7 @@ static MyError resolveBufferHeader(JobWS* jobWS,
                                             const Sprite::Header*& header,
                                             CoreWS& ws)
 {
-    AutoPassthrough autoPT(ws.m_interceptMgr, Passthrough_Sprite);
+    ScopedPassthrough scopedPT(ws.m_interceptMgr, Passthrough_Sprite);
     MyError err = buffer.selector(jobWS->output().spriteArea()).resolve(resolved);
     if (err != nullptr)
         return err;
@@ -463,7 +463,7 @@ static MyError flipCurrentBuffer(JobWS* jobWS,
 
     Sprite::Selector selector = myspriteop(*jobWS, *jobWS->output().currentBuffer());
 
-    AutoPassthrough autoPT(ws.m_interceptMgr, Passthrough_Sprite);
+    ScopedPassthrough scopedPT(ws.m_interceptMgr, Passthrough_Sprite);
     return _swix(OS_SpriteOp,
                  _INR(0, 2),
                  selector.areaValue() | reason,

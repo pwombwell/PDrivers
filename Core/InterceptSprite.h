@@ -34,7 +34,7 @@ private:
     VectorReturn handlePut(uint32_t reason,
                            const Sprite::Selector& sprite,
                            Point<OS::Unit> point,
-                           OS::GCOLAction gcolAction,
+                           Sprite::PlotAction plotAction,
                            const Sprite::ScaleFactor* scale,
                            const ColourTrans::Block* colTrans);
 
@@ -47,7 +47,7 @@ private:
                                          const Sprite::Selector& sprite,
                                          uint32_t flags,
                                          const Rect<OS::Unit>* sourceRect,
-                                         OS::GCOLAction gcolAction,
+                                         Sprite::PlotAction plotAction,
                                          const uint32_t* matrixOrCoords,
                                          const ColourTrans::Block* colTrans);
 
@@ -55,7 +55,7 @@ private:
                                        const Sprite::Selector& sprite,
                                        uint32_t flags,
                                        const Rect<OS::Unit>* sourceRect,
-                                       OS::GCOLAction gcolAction,
+                                       Sprite::PlotAction plotAction,
                                        const uint32_t* matrixOrCoords);
 
     static bool supportedReason(uint32_t reason);

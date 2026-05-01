@@ -33,7 +33,7 @@ namespace DP { class BufferSprite; }
 /* Private helper routines for the bitmap (DP) printer driver. */
 
 /* PDumper call context (mirrors register usage in assembler). */
-typedef struct PDumperCall {
+struct PDumperCall {
     uint32_t r0;
     uint32_t r1;
     uint32_t r2;
@@ -43,7 +43,7 @@ typedef struct PDumperCall {
     uint32_t r6;
     uint32_t r7;
     uint32_t r8;
-} PDumperCall;
+};
 
 typedef MyError (*PDumperEntry)(void* workspace,
                                 uint32_t reason,
