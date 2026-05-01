@@ -30,6 +30,7 @@ struct Header32kPlus {
 ColourTransBlock32K::~ColourTransBlock32K()
 {
     free();
+    *m_anchor = nullptr;
 }
 
 void ColourTransBlock32K::free() {

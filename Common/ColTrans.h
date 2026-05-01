@@ -26,8 +26,14 @@ struct SpriteState {
 //     12 byte output buffer for {"32K.", table pointer, "32K."}
 //                            or {"32K+", table pointer, "32K+"}
 struct ColourTransBlock32K : ColourTrans::Block {
-    ColourTransBlock32K() {
+    ColourTransBlock32K() : m_anchor(nullptr) {
         init();
+    }
+
+    // Constructor for allowing deeply-nested code paths access to this.
+    ColourTransBlock32K(ColourTransBlock32K*& anchor) : m_anchor(&anchor) {
+        init();
+        *m_anchor = this;
     }
     ~ColourTransBlock32K();
 
@@ -49,6 +55,8 @@ private:
 
 private:
     uint8_t* m_entries; // Easy access to colour data, skipping any header.
+
+    ColourTransBlock32K** m_anchor;
 };
 
 MyError sprite_checkR5bit4(const Sprite::Selector& sprite,

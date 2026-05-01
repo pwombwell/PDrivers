@@ -99,23 +99,49 @@ VectorReturn InterceptSprite::handlePut(uint32_t reason,
     if ((err = esc.enable()) != nullptr)
         return err;
 
-    if ((err = vdu5_flush(m_job)) != nullptr)
+    if ((err = vdu5_flush(m_job)) != nullptr) {
+        debugLog("handlePut: vdu5_flush error %08x '%s'\n",
+                 err.errnum(), err.message());
         return finish(err, esc);
+    }
+
+    debugLog("handlePut: entry reason=%08x point=[%d,%d] plotAction(raw)=%08x scale=%08x colTrans=%08x\n",
+             reason, point.x, point.y, uint32_t(plotAction),
+             uint32_t(uintptr_t(scale)), uint32_t(uintptr_t(colTrans)));
 
     // Preserving bits 4,5 of R5 ("use palette","wide table" flags),
     // reduce the GCOL action to the range 0-15, then ignore calls
     // that specify a non-overwrite action.
     // gcolAction &= OS::GCOLAction(63); // Norcroft no like (namespace?).
-    OS::GCOLAction gcolAction = OS::GCOLAction(plotAction & OS::GCOLAction(63));
-    if ((gcolAction & OS::GCOLAction_Mask) != OS::GCOLAction_Src)
+    plotAction = Sprite::PlotAction(plotAction & Sprite::PlotAction(63));
+    debugLog("handlePut: masked plotAction=%08x low=%u useMask=%u ignoreTrans=%u wide=%u dither=%u colourMap=%u\n",
+             uint32_t(plotAction),
+             uint32_t(plotAction & Sprite::PlotAction_GCOLMask),
+             (uint32_t(plotAction) & uint32_t(Sprite::PlotAction_UseMask)) != 0,
+             (uint32_t(plotAction) & uint32_t(Sprite::PlotAction_IgnoreColTrans)) != 0,
+             (uint32_t(plotAction) & uint32_t(Sprite::PlotAction_WideColTrans)) != 0,
+             (uint32_t(plotAction) & uint32_t(Sprite::PlotAction_Dither)) != 0,
+             (uint32_t(plotAction) & uint32_t(Sprite::PlotAction_ColourMap)) != 0);
+    if ((plotAction & Sprite::PlotAction_GCOLMask) != OS::GCOLAction_Src) {
+        debugLog("handlePut: skipping non-src plotAction=%08x\n", uint32_t(plotAction));
         return finish(nullptr, esc);
+    }
 
     // Offset by graphics origin and current box's origin.
     point += m_job.origin;
     point -= m_job.usersoffset;
 
+    debugLog("handlePut: calling sprite_put reason=%08x point=[%d,%d] plotAction=%08x scale=%08x colTrans=%08x\n",
+             reason, point.x, point.y, uint32_t(plotAction),
+             uint32_t(uintptr_t(scale)), uint32_t(uintptr_t(colTrans)));
+
     err = sprite_put(reason, sprite, point, plotAction,
                      scale, colTrans, m_job);
+
+    if (err)
+        debugLog("handlePut: sprite_put returned error %08x '%s'\n", err.errnum, err.message());
+    else
+        debugLog("handlePut: sprite_put returned ok\n");
 
     return finish(err, esc);
 }

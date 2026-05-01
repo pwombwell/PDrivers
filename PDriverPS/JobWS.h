@@ -25,6 +25,7 @@ struct JobWS : public CoreJobWS
 public:
     JobWS(FileHandle file, bool illustration, CoreWS& ws)
         : CoreJobWS(file, illustration, ws)
+        , m_colourTrans(nullptr)
         , m_output(file)
         , m_document(false, false, false, false)
     {
@@ -47,6 +48,8 @@ public:
     uint32_t realcolour;
 #endif
 
+    ColourTransBlock32K* m_colourTrans; // for access to an object of this type when deeply-nested.
+
     GraphicsContextStack m_context;
 
     /* Start position of current VDU 5 string. */
@@ -63,10 +66,6 @@ public:
     uint32_t coordsystem;
     int32_t coordscaleX;
     int32_t coordscaleY;
-#endif
-
-#if Medusa
-    ColourTransBlock32K m_colourTrans;
 #endif
 
 private:

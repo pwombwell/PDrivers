@@ -44,7 +44,6 @@ public:
         struct {
             // The use of this temporary workspace during sprite plotting.
             Sprite::Header* spriteaddress;
-            Sprite::VDUContext oldspritestate;
             uint8_t sprpassthrough;
 #if PSSprRLEncode
             uint8_t sprstringlen;
@@ -52,7 +51,7 @@ public:
             uint32_t sprrepeatcount;
             uint8_t sprstring[PSSprRLMaxStr];
 #endif
-            uint32_t spritelog2bpp; // was overlaid with oldspritestate, but pfft.
+            uint32_t spritelog2bpp;
 #if 0
 #if PSSprRLEncode
         static_assert(sizeof(spritePlotting >= 7*4+PSSprRLMaxStr));

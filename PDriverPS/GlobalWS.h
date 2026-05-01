@@ -23,14 +23,13 @@ class ColourTransBlock32K;
 struct SpriteWorkspace {
     // The use of this temporary workspace during sprite plotting.
     const Sprite::Header* spriteaddress;
-    Sprite::VDUContext oldspritestate;
 #if PSSprRLEncode
     uint8_t sprstringlen;
     uint8_t sprlastbyte;
     uint32_t sprrepeatcount;
     char sprstring[PSSprRLMaxStr];
 #endif
-    uint32_t spritelog2bpp; // was overlaid with oldspritestate, but pfft.
+    uint32_t spritelog2bpp;
 #if 0
 #if PSSprRLEncode
 static_assert(sizeof(spritePlotting >= 7*4+PSSprRLMaxStr));

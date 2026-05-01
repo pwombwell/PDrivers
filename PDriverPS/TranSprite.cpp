@@ -120,13 +120,13 @@ static MyError transsprite_outputscaling(Sprite::ModeWord spriteMode,
 }
 
 static MyError transsprite_plot(uint32_t reason,
-                                        const Sprite::Selector& sprite,
-                                        uint32_t flags,
-                                        const IntRect *sourceRect,
-                                        Sprite::PlotAction gcolAction,
-                                        const int32_t *transformWords,
-                                        const ColourTrans::Block* table,
-                                        CoreWS& ws)
+                                const Sprite::Selector& sprite,
+                                uint32_t flags,
+                                const IntRect *sourceRect,
+                                Sprite::PlotAction gcolAction,
+                                const int32_t *transformWords,
+                                const ColourTrans::Block* table,
+                                CoreWS& ws)
 {
     JobWS& job(*(JobWS*)ws.currentJob());
     PDriverWS& psWS = *(PDriverWS *)&ws;
@@ -150,7 +150,7 @@ static MyError transsprite_plot(uint32_t reason,
         table = nullptr;
 
 #if Medusa
-    ColourTransBlock32K colourTrans32K;
+    ColourTransBlock32K colourTrans32K(job.m_colourTrans);
 #endif
 
     ScopedPassthrough scopedPT(ws.m_interceptMgr, Passthrough_Sprite);

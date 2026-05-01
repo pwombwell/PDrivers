@@ -437,6 +437,26 @@ private:
     } u;
 };
 
+class ScopedVDUContext : public VDUContext
+{
+public:
+    ScopedVDUContext() : m_set(false) {}
+    ~ScopedVDUContext() {
+        if (m_set)      // If set, restore to previous (probably to screen).
+            restore();
+    }
+
+    // Can be restored on-demand, or on automatically when leaving scope.
+    MyError restore() { VDUContext::restore(); m_set = false; }
+
+    // Acorn's PDrivers don't use a save area. Can overload if necessary.
+    MyError switchOutputToSprite(const Sprite::Selector& sprite);
+    MyError switchOutputToMask(const Sprite::Selector& sprite);
+
+private:
+    bool m_set;
+};
+
 // Coords block for PlotTransformed. Entries are the screen coordinates of a
 // parallelogram to transform the sprite, in OS::Units [24:8].
 // Note that Fixed<8> is the same type as a Draw::Unit.
@@ -599,7 +619,7 @@ MyError plotMaskScaled(const Sprite::Selector& selector, int x, int y);
 // Calls SWI OS_SpriteOp (0x2E) with R0 = 0x34
 
 MyError putScaled(const Sprite::Selector& selector, int x, int y,
-                  OS::GCOLAction action,
+                  Sprite::PlotAction action,
                   Sprite::ScaleFactor const* factors,
                   const ColourTrans::Block* colTrans);
 

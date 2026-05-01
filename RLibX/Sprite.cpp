@@ -181,10 +181,19 @@ void VDUContext::setToScreen()
 
 MyError VDUContext::restore() const
 {
-    if (isUnset())
-        return nullptr;
-
     return _swix(OS_SpriteOp, _INR(0,3), u.v[0], u.v[1], u.v[2], u.v[3]);
+}
+
+MyError ScopedVDUContext::switchOutputToSprite(const Sprite::Selector& sprite)
+{
+    m_set = true;
+    return Sprite::switchOutputToSprite(sprite, nullptr, *this);
+}
+
+MyError ScopedVDUContext::switchOutputToMask(const Sprite::Selector& sprite)
+{
+    m_set = true;
+    return Sprite::switchOutputToMask(sprite, nullptr, *this);
 }
 
 // ----------------------------------------------------------------------------
@@ -245,6 +254,19 @@ MyError createMask(const Selector& selector)
     return OSSpriteOp::createMask(selector.areaValue(),
                                   (Area*)selector.area(),
                                   selector.id());
+}
+
+MyError putScaled(const Sprite::Selector& selector, int x, int y,
+                  Sprite::PlotAction action,
+                  Sprite::ScaleFactor const* scaleFactors,
+                  const ColourTrans::Block* colTrans)
+{
+    // norcroft namespace bug
+    return _swix(OS_SpriteOp, _INR(0,7),
+                 uint32_t(selector.areaValue()) | SpriteReason_PutSpriteScaled,
+                 selector.area().ptr(),
+                 selector.id().name(),
+                 x, y, action, scaleFactors, colTrans);
 }
 
 MyError putAtUserCoords(const Selector& selector,

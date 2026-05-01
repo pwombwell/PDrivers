@@ -397,7 +397,7 @@ static MyError sprite_setcolour(uint32_t *colourbounds_base,
         rgb = palette[pixval].on;
 #if Medusa
     // Is it our truecolour translation table?
-    } else if (table == &job.m_colourTrans) {
+    } else if (table == job.m_colourTrans) {
         // If so, the translation has already been done when we
         // plotted the chunk into the temporary sprite, so just
         // expand this grey level to RGB
@@ -476,7 +476,7 @@ static MyError sprite_scaling(OS::Mode spriteMode,
     uint32_t bits_per_pixel = 1u << log2bpp;
     if ((err = output.write((int32_t)bits_per_pixel)) != nullptr)
         return err;
-    return output.write("SM\n");
+    return output.write(" SM\n");
 }
 
 static MyError sprite_createtempsprite(OS::Mode spriteMode,
@@ -842,7 +842,7 @@ static MyError sprite_putchunk_allatonce(const uint8_t *data_base,
             if (palette.size() > 0) {
                 grey = palette[pixval].on;
 #if Medusa
-            } else if (table == &job.m_colourTrans) {
+            } else if (table == job.m_colourTrans) {
                 grey = pixval;
 #endif
             } else if (table != nullptr) {
@@ -1078,6 +1078,12 @@ static MyError sprite_putchunk(const Sprite::Selector& sprite,
                                        int32_t height_pixels, // of chunk
                                        JobWS& job)
 {
+    debugLog("sprite_putchunk: entry width=%u height=%u mode=%08x action=%08x table=%08x\n",
+         width_pixels, height_pixels,
+         uint32_t(spriteMode.toNumber()),
+         uint32_t(action),
+         uint32_t(uintptr_t(table)));
+
     Output& output(job.output());
     int colour_count = 0;
 
@@ -1117,12 +1123,19 @@ static MyError sprite_putchunk(const Sprite::Selector& sprite,
     const Sprite::Header *hdr = spriteWS.spriteaddress;
     Sprite::Selector tmp(&psWS.sprarea.area, hdr);
 
-    Sprite::VDUContext& context = spriteWS.oldspritestate;
-    if ((err = Sprite::switchOutputToSprite(tmp, nullptr, context)) != nullptr)
+    Sprite::ScopedVDUContext context; // was using `oldspritestate`
+    if ((err = context.switchOutputToSprite(tmp)) != nullptr)
         return err;
 
     // Plot the given chunk's data.
 #ifdef Medusa
+    const ColourTrans::Block* chunkTable = nullptr;
+
+    if (table == job.m_colourTrans)
+        chunkTable = table;
+
+    if ((err = Sprite::putScaled(sprite, x, y, action, nullptr, chunkTable)) != nullptr)
+        goto sprite_putchunk_restore;
 #else
     if ((err = Sprite::xputSpriteUserCoords(sprite, x, y, 0)) != nullptr)
         goto sprite_putchunk_restore;
@@ -1352,12 +1365,12 @@ sprite_putchunk_fillandcols: {
 
         for (int i = 0xFF; i >= 0; --i) {
             uint32_t *entry_ptr = &colourbounds[i];
-            if (entry_ptr == skip_entry) {
+            if (entry_ptr == skip_entry)
                 continue;
-            }
-            if ((*entry_ptr & 0x00800000u) != 0u) {
+
+            if ((*entry_ptr & 0x00800000u) != 0)
                 continue;
-            }
+
             err = sprite_putplane(image_base, mask_base, colourbounds,
                                   entry_ptr, bits_per_pixel, pixel_mask,
                                   Sprite::PlotAction(analysis_flags), table, palette, job);
@@ -1445,19 +1458,21 @@ static MyError sprite_maskchunk(const Sprite::Selector& sprite,
     // Transfer the mask data. Technique: switch output to the mask of the sprite
     //  pointed to by 'spriteaddress'. Clear it to zeroes, then plot the mask of
     // the given sprite, using the inverting action.
-    Sprite::VDUContext& saveContext = spriteWS.oldspritestate;
+
     Sprite::Area* spriteArea = &psWS.sprarea.area;
 
 #if Medusa
     const Sprite::Header* spriteHeader = psWS.spritemskaddress;
     Sprite::Selector selector(spriteArea, spriteHeader);
-    if ((err = Sprite::switchOutputToSprite(selector, nullptr, saveContext)) != nullptr)
+
+    Sprite::ScopedVDUContext context; // was using `oldspritestate`
+    if ((err = context.switchOutputToSprite(selector)) != nullptr)
         return err;
 #else
     Sprite::Header* spriteHeader = spriteWS.spriteaddress;
     Sprite::Selector selector(spriteArea, spriteHeader);
-    if ((err = OSSpriteOp::x
-        switchOutputToMask(selector, nullptr, saveContext)) != nullptr)
+    Sprite::ScopedVDUContext context;
+    if ((err = context.switchOutputToMask(selector)) != nullptr)
         return err;
 #endif
 
@@ -1476,7 +1491,7 @@ static MyError sprite_maskchunk(const Sprite::Selector& sprite,
         goto sprite_maskchunk_restore;
 
 sprite_maskchunk_restore:
-    MyError restore_err = saveContext.restore();
+    MyError restore_err = context.restore();
     if (err)
         return err;
     if (restore_err)
@@ -1817,7 +1832,7 @@ static MyError sprite_put(const Sprite::Selector& sprite,
         table = nullptr;
 
 #if Medusa
-    ColourTransBlock32K colourTrans32K;
+    ColourTransBlock32K colourTrans32K(job.m_colourTrans);
 #endif
 
     job.document().clearSourceClip();
