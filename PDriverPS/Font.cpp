@@ -152,7 +152,7 @@ MyError font_declare(const char *name, uint32_t flags, CoreJobWS& coreJob)
     }
     count++;
 
-    size_t size = count + 8;
+    size_t size = sizeof(DeclaredFont) + count;
     void* block;
     MyError err = rma_claim(size, block);
     if (err) {
@@ -164,18 +164,19 @@ MyError font_declare(const char *name, uint32_t flags, CoreJobWS& coreJob)
         return err;
 #endif
 
-    uint8_t *bytes = (uint8_t *)block;
-    *(uint32_t *)(bytes + 4) = flags;
+    DeclaredFont* node = (DeclaredFont*)block;
+    node->flags = flags;
+    uint8_t* bytes = node->chars();
 
     size_t idx = 0;
     while (1) {
         unsigned char ch = (unsigned char)*name++;
         if (ch <= ' ') {
-            bytes[8 + idx] = 0;
+            bytes[idx] = 0;
             idx++;
             break;
         }
-        bytes[8 + idx] = (uint8_t)ch;
+        bytes[idx] = (uint8_t)ch;
 #if PSDebugFont
         if ((err = output.write(c)) != nullptr)
             return err;
@@ -188,7 +189,6 @@ MyError font_declare(const char *name, uint32_t flags, CoreJobWS& coreJob)
         return err;
 #endif
 
-    DeclaredFont *node = (DeclaredFont *)block;
     fonts.addDeclaredFont(node);
     return nullptr;
 }
