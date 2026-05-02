@@ -387,18 +387,34 @@ MyError draw_thinstroke(Draw::Path path,
  * Backend should preserve tiling behaviour of adjacent sprites as described
  * in Core/Device.s.
  */
-MyError sprite_put(uint32_t reason,
-                   const Sprite::Selector& sprite,
+struct SpritePlotBlock {
+    const uint32_t              reason;
+    const Sprite::Selector&     sprite;
+    const Sprite::TransformFlag flags;
+    Sprite::PlotAction          plotAction;
+    const ColourTrans::Block*   colTable;
+
+    SpritePlotBlock(uint32_t reason,
+                    const Sprite::Selector& sprite,
+                    Sprite::TransformFlag flags,
+                    Sprite::PlotAction plotAction,
+                    const ColourTrans::Block* colTable)
+        : reason(reason)
+        , sprite(sprite)
+        , flags(flags)
+        , plotAction(plotAction)
+        , colTable(int(colTable) == -1 ? nullptr : colTable)
+    {}
+};
+
+MyError sprite_put(SpritePlotBlock& block,
                    const Point<OS::Unit>& point,
-                   Sprite::PlotAction plotAction,
-                   const Sprite::ScaleFactor* scale,
-                   const ColourTrans::Block* table,
-                   CoreJobWS& coreJob);
-MyError sprite_mask(uint32_t reason,
-                   const Sprite::Selector& sprite,
-                   const Point<OS::Unit>& point,
                    const Sprite::ScaleFactor* scale,
                    CoreJobWS& coreJob);
+MyError sprite_mask(SpritePlotBlock& block,
+                    const Point<OS::Unit>& point,
+                    const Sprite::ScaleFactor* scale,
+                    CoreJobWS& coreJob);
 
 /* Transformed sprite handling routines. */
 
@@ -415,13 +431,7 @@ MyError sprite_mask(uint32_t reason,
  *   x1,y0 -> X2,Y2
  *   x0,y0 -> X3,Y3
  */
-struct TransformedSprite {
-    const uint32_t              reason;
-    const Sprite::Selector&     sprite;
-    const Sprite::TransformFlag flags;
-    Sprite::PlotAction          plotAction;
-
-    const ColourTrans::Block*   colTable;
+struct TransformedSprite : public SpritePlotBlock {
     const Sprite::PixelRect*    sourceRect;
 
     // Only access one of these, depending on `type`.
@@ -439,17 +449,13 @@ struct TransformedSprite {
                       Sprite::TransformFlag flags,
                       Sprite::PlotAction plotAction,
                       const ColourTrans::Block* colTable)
-        : reason(reason)
-        , sprite(sprite)
-        , flags(flags)
-        , plotAction(plotAction)
-        , colTable(colTable)
+        : SpritePlotBlock(reason, sprite, flags, plotAction, colTable)
         , sourceRect(nullptr)
     {}
 };
 
 // Recipients may modify info. It is not accessed on return.
-MyError sprite_plottransformed(TransformedSprite& info, CoreJobWS& coreJob);
+MyError sprite_plottransformed(TransformedSprite& block, CoreJobWS& coreJob);
 
 /* VDU 5 character handling routines. */
 

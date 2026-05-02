@@ -78,13 +78,6 @@ MyError configure_init(CoreWS& ws)
     ws.pageSize.rect.x1 = 577680;
     ws.pageSize.rect.y1 = 819840;
 
-    /* Initialise to not adding CTRL-D's to the ends of jobs, to not doing
-     * auto-accent generation, and to not Level2.
-     */
-    psWS->globalaccents = 0;
-
-    /* Initialise to inteligent prologue generation. */
-    psWS->globalverbose = 0;
 
     /* Set up default values (if necessary) for the environment variables. */
     if ((err = ensureSystemVariable(prologue_name, prologue_val)) != nullptr)
@@ -117,9 +110,7 @@ MyError configure_setdriver(const CoreSetDriverArgs& args,
                            CoreWS& ws)
 {
     PDriverWS& psWS = *(PDriverWS *)&ws;
-    uint32_t flags = args.r1;
-    psWS.globalverbose = (flags & 0x2u) ? 0xFFu : 0;
-    psWS.globalaccents = (flags & 0x4u) ? 0xFFu : 0;
+
     return nullptr;
 }
 

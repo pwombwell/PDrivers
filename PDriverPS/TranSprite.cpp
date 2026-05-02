@@ -23,7 +23,6 @@
 #include <stddef.h>
 
 static MyError transsprite_output_parallelogram_scaling(Sprite::ModeWord spriteMode,
-                                                        uint32_t *log2bpc_out,
                                                         Output& output)
 {
     MyError err;
@@ -48,13 +47,6 @@ static MyError transsprite_output_parallelogram_scaling(Sprite::ModeWord spriteM
         return err;
     if ((err = output.write("SM\n")) != nullptr)
         return err;
-
-    uint32_t log2bpc;
-    if ((err = OS::xreadModeVariable(spriteMode, OS::ModeVar_Log2BPC, log2bpc)) != nullptr)
-        return err;
-
-    if (log2bpc_out)
-        *log2bpc_out = log2bpc;
 
     return nullptr;
 }
@@ -119,55 +111,225 @@ static MyError transsprite_outputscaling(Sprite::ModeWord spriteMode,
     return nullptr;
 }
 
-static MyError transsprite_plot(uint32_t reason,
-                                const Sprite::Selector& sprite,
-                                uint32_t flags,
-                                const PixelRect* sourceRect,
-                                Sprite::PlotAction plotAction,
-
-
-                                const Draw::Matrix& matrix,
-                                const Sprite::Coords& coords,
-
-
-                                const ColourTrans::Block* table,
-                                JobWS& job)
+static MyError handleParallelogram(Output& output, TransformedSprite& block,
+                                   Sprite::Info& spriteInfo,
+                                   Sprite::Pixels srcWidth, Sprite::Pixels srcHeight,
+                                   JobWS& job)
 {
     MyError err;
+    bool useMask = !!(block.plotAction & Sprite::PlotAction_UseMask);
+
+    for (int i = 0; i < 4; ++i) {
+        if ((err = output.write(block.coords[i].x)) != nullptr)
+            return err;
+        if ((err = output.write(block.coords[i].y)) != nullptr)
+            return err;
+    }
+    if ((err = output.write(srcWidth)) != nullptr)
+        return err;
+    if ((err = output.write(srcHeight)) != nullptr)
+        return err;
+    if ((err = output.write("PAR\n")) != nullptr)
+        return err;
+
+    if (srcWidth < 0) srcWidth = -srcWidth;
+    if (srcHeight < 0) srcHeight = -srcHeight;
+
+    Sprite::Palette palette;
+
+    if (!block.isMaskPlot()) {
+        if ((err = sprite_checkR5bit4(block.sprite, block.plotAction, palette)) != nullptr)
+            return err;
+
+        if (!spriteInfo.hasMask())
+            useMask = false;
+        
+        if ((block.plotAction & Sprite::PlotAction_GCOLMask) != OS::GCOLAction_Src)
+            return nullptr;
+    }
+
+    OS::Mode spriteMode(spriteInfo.mode());
+
+#if Medusa
+    ColourTransBlock32K colourTrans32K(job.m_colourTrans);
+
+    if (!block.isMaskPlot()) {
+        uint32_t log2bpp;
+        if ((err = OS::xreadModeVariable(spriteMode, OS::ModeVar_Log2BPP, log2bpp)) != nullptr)
+            return err;
+
+        if (log2bpp == 4u || log2bpp == 5u) {
+            Sprite::ModeWord modeWord(spriteInfo.mode());
+
+            if (job.info.isColour()) {
+                if (log2bpp == 5u) {
+                    err = output.write("1 32 1 1 SS  32 SM\n");
+                    if (!err) {
+                        err = sprite_output32bpp(block.sprite, spriteInfo,
+                                                 srcWidth, srcHeight, useMask, job);
+                    }
+                } else {
+                    err = output.write("1 16 1 1 SS  16 SM\n");
+                    if (!err) {
+                        err = sprite_output16bpp(block.sprite, spriteInfo,
+                                                 srcWidth, srcHeight, useMask, job);
+                    }
+                }
+
+                return err;
+            }
+
+            if ((err = colourTrans32K.makeColourTable(modeWord)) != nullptr)
+                return err;
+
+            block.colTable = &colourTrans32K;
+
+            Sprite::ModeWord greyMode = medusa_same_dpi_g256_mode(modeWord);
+
+            spriteInfo.setMode(greyMode);
+        }
+    }
+#endif
+
+    if ((err = transsprite_output_parallelogram_scaling(spriteMode, output)) != nullptr)
+        return err;
+
+    uint32_t log2bpc;
+    if ((err = OS::xreadModeVariable(spriteMode, OS::ModeVar_Log2BPC, log2bpc)) != nullptr)
+        return err;
+
+    if (block.isMaskPlot()) {
+        err = sprite_mask_commonoutput(block.sprite, spriteInfo, srcWidth, srcHeight, log2bpc, job);
+    } else {
+        Sprite::PlotAction action = Sprite::PlotAction(block.plotAction);
+        if (useMask) {
+            action = Sprite::PlotAction(action | Sprite::PlotAction_UseMask);
+        }
+        err = sprite_commonoutput(block.sprite, spriteInfo, srcWidth, srcHeight,
+                                  block.colTable, palette, action, log2bpc, job);
+    }
+
+    return err;
+}
+
+static MyError handleMatrix(Output& output, Sprite::Info& spriteInfo,
+                            Sprite::Pixels spriteWidth, Sprite::Pixels spriteHeight,
+                            TransformedSprite& block, JobWS& job)
+{
+    MyError err;
+    bool useMask = !!(block.plotAction & Sprite::PlotAction_UseMask);
+
+    if ((err = output.write(block.matrix.a.raw())) != nullptr)
+        return err;
+    if ((err = output.write(block.matrix.b.raw())) != nullptr)
+        return err;
+    if ((err = output.write(block.matrix.c.raw())) != nullptr)
+        return err;
+    if ((err = output.write(block.matrix.d.raw())) != nullptr)
+        return err;
+    if ((err = output.write(block.matrix.e.raw())) != nullptr)
+        return err;
+    if ((err = output.write(block.matrix.f.raw())) != nullptr)
+        return err;
+
+    if ((err = output.write("SDM\n")) != nullptr)
+        return err;
+
+    if (spriteWidth < 0) spriteWidth = -spriteWidth;
+    if (spriteHeight < 0) spriteHeight = -spriteHeight;
+
+    Sprite::Palette palette;
+
+    if (!block.isMaskPlot()) {
+        if ((err = sprite_checkR5bit4(block.sprite, block.plotAction, palette)) != nullptr)
+            return err;
+
+        if (!spriteInfo.hasMask())
+            useMask = false;
+    }
+
+    if ((block.plotAction & Sprite::PlotAction_GCOLMask) != OS::GCOLAction_Src)
+        return nullptr;
+
+    OS::Mode spriteMode(spriteInfo.mode());
+#if Medusa
+    ColourTransBlock32K colourTrans32K(job.m_colourTrans);
+
+    if (!block.isMaskPlot()) {
+        uint32_t log2bpp;
+        if ((err = OS::xreadModeVariable(spriteMode, OS::ModeVar_Log2BPP, log2bpp)) != nullptr)
+            return err;
+
+        if (log2bpp == 4u || log2bpp == 5u) {
+            if (job.info.isColour()) {
+                uint32_t tmpLog2bpc = 0;
+                if ((err = transsprite_outputscaling(spriteMode, &tmpLog2bpc, job)) != nullptr)
+                    return err;
+
+                if (log2bpp == 5) {
+                    err = sprite_output32bpp(block.sprite, spriteInfo,
+                                             spriteWidth, spriteHeight, useMask, job);
+                } else {
+                    err = sprite_output16bpp(block.sprite, spriteInfo,
+                                             spriteWidth, spriteHeight, useMask, job);
+                }
+
+                return nullptr;
+            }
+
+            Sprite::ModeWord modeWord(spriteInfo.mode());
+            if ((err = colourTrans32K.makeColourTable(modeWord)) != nullptr)
+                return err;
+
+            block.colTable = &colourTrans32K;
+            
+            Sprite::ModeWord greyMode = medusa_same_dpi_g256_mode(modeWord);
+            
+            spriteInfo.setMode(greyMode);
+        }
+    }
+#endif
+
+    uint32_t log2bpc;
+    if ((err = transsprite_outputscaling(spriteMode, &log2bpc, job)) != nullptr)
+        return err;
+
+    if (block.isMaskPlot()) {
+        err = sprite_mask_commonoutput(block.sprite, spriteInfo, spriteWidth, spriteHeight, log2bpc, job);
+    } else {
+        Sprite::PlotAction action = Sprite::PlotAction(block.plotAction);
+
+        if (useMask)
+            action = Sprite::PlotAction(action | Sprite::PlotAction_UseMask);
+
+        err = sprite_commonoutput(block.sprite, spriteInfo, spriteWidth, spriteHeight,
+                                  block.colTable, palette, action, log2bpc, job);
+    }
+
+    return err;
+}
+
+MyError sprite_plottransformed(TransformedSprite& block, CoreJobWS& coreJob)
+{
+    MyError err;
+    JobWS& job(toJobWS(coreJob));
 
     Output& output(job.output());
     PS::Document& document(job.document());
 
-    bool gsave_active = false;
-    Sprite::Palette palette;
-
-    if ((flags & (1u << 1)) == 0)
-        sourceRect = nullptr;
-
-    bool is_mask = (reason & 0xffu) == SpriteReason_PlotMaskTransformed;
-    bool is_parallelogram = !!(flags & 1u);
-    bool useMask = !!(plotAction & Sprite::PlotAction_UseMask);
     uint32_t log2bpc = 0;
-
-    if (table == (const ColourTrans::Block*)-1)
-        table = nullptr;
-
-#if Medusa
-    ColourTransBlock32K colourTrans32K(job.m_colourTrans);
-#endif
 
     ScopedPassthrough scopedPT(CoreWS::instance().m_interceptMgr, Passthrough_Sprite);
 
     Sprite::Info spriteInfo;
-    if ((err = spriteInfo.get(sprite)) != nullptr)
+    if ((err = spriteInfo.get(block.sprite)) != nullptr)
         return err;
 
-    PixelUnit srcWidth = (int32_t)spriteInfo.width();
-    PixelUnit srcHeight = (int32_t)spriteInfo.height();
-    OS::Mode spriteMode(spriteInfo.mode());
+    Sprite::Pixels srcWidth = spriteInfo.width();
+    Sprite::Pixels srcHeight = spriteInfo.height();
 
-    if (sourceRect) {
-        PixelRect src(*sourceRect);
+    if (block.sourceRect) {
+        Sprite::PixelRect src(*block.sourceRect);
 
         if (src.x0 < 0) src.x0 = 0;
         if (src.x0 >= srcWidth) src.x0 = srcWidth - 1;
@@ -191,276 +353,25 @@ static MyError transsprite_plot(uint32_t reason,
 
 #if PSCoordSpeedUps
     if ((err = ensure_OScoords(output, job)) != nullptr)
-        goto transsprite_cleanup;
+        return err;
 #endif
     if ((err = output_gsave(job)) != nullptr)
-        goto transsprite_cleanup;
-    gsave_active = true;
+        return err;
+    // From here onwards, non-error returns must return via output_grestore().
 
-    if (srcWidth == 0 || srcHeight == 0) {
-        err = output_grestore(job);
-        gsave_active = false;
-        goto transsprite_cleanup;
-    }
+    if (srcWidth == 0 || srcHeight == 0)
+        return output_grestore(job);
 
-    if (is_parallelogram) {
-        for (int i = 0; i < 8; ++i) {
-            if ((err = output.write(transformWords[i])) != nullptr)
-                goto transsprite_cleanup;
-        }
-        if ((err = output.write(srcWidth)) != nullptr)
-            goto transsprite_cleanup;
-        if ((err = output.write(srcHeight)) != nullptr)
-            goto transsprite_cleanup;
-        if ((err = output.write("PAR\n")) != nullptr)
-            goto transsprite_cleanup;
+    if (block.isParallelogram())
+        err = handleParallelogram(output, block, spriteInfo, srcWidth, srcHeight, job);
+    else
+        err = handleMatrix(output, spriteInfo, srcWidth, srcHeight, block, job);
 
-        if (srcWidth < 0) srcWidth = -srcWidth;
-        if (srcHeight < 0) srcHeight = -srcHeight;
-
-        if (!is_mask) {
-            if ((err = sprite_checkR5bit4(sprite, plotAction, palette)) != nullptr)
-                goto transsprite_cleanup;
-
-            if (!spriteInfo.hasMask())
-                useMask = false;
-            
-            if ((plotAction & Sprite::PlotAction_GCOLMask) != OS::GCOLAction_Src) {
-                err = output_grestore(job);
-                gsave_active = false;
-                goto transsprite_cleanup;
-            }
-        }
-
-#if Medusa
-        if (!is_mask) {
-            uint32_t log2bpp;
-            if ((err = OS::xreadModeVariable(spriteMode, OS::ModeVar_Log2BPP, log2bpp)) != nullptr)
-                goto transsprite_cleanup;
-
-            if (log2bpp == 4u || log2bpp == 5u) {
-                Sprite::ModeWord modeWord(spriteInfo.mode());
-
-                if (job.info.isColour()) {
-                    if (log2bpp == 5u) {
-                        err = output.write("1 32 1 1 SS  32 SM\n");
-                        if (!err) {
-                            err = sprite_output32bpp(sprite, spriteInfo,
-                                                     srcWidth, srcHeight, useMask, job);
-                        }
-                    } else {
-                        err = output.write("1 16 1 1 SS  16 SM\n");
-                        if (!err) {
-                            err = sprite_output16bpp(sprite, spriteInfo,
-                                                     srcWidth, srcHeight, useMask, job);
-                        }
-                    }
-                    {
-                        MyError grestore_err = output_grestore(job);
-                        gsave_active = false;
-                        if (!err) err = grestore_err;
-                    }
-                    goto transsprite_cleanup;
-                }
-
-                if ((err = colourTrans32K.makeColourTable(modeWord)) != nullptr)
-                    goto transsprite_cleanup;
-
-                table = &colourTrans32K;
-
-                Sprite::ModeWord greyMode = medusa_same_dpi_g256_mode(modeWord);
-
-                spriteInfo.setMode(greyMode);
-            }
-        }
-#endif
-
-        if ((err = transsprite_output_parallelogram_scaling(spriteMode, &log2bpc, output)) != nullptr)
-            goto transsprite_cleanup;
-
-        if (is_mask) {
-            err = sprite_mask_commonoutput(sprite, spriteInfo, srcWidth, srcHeight, log2bpc, job);
-        } else {
-            Sprite::PlotAction action = Sprite::PlotAction(plotAction);
-            if (useMask) {
-                action = Sprite::PlotAction(action | Sprite::PlotAction_UseMask);
-            }
-            err = sprite_commonoutput(sprite, spriteInfo, srcWidth, srcHeight,
-                                      table, palette, action, log2bpc, job);
-        }
-        if (err)
-            goto transsprite_cleanup;
-
-        err = output_grestore(job);
-        gsave_active = false;
-        goto transsprite_cleanup;
-    }
-
-    for (int i = 0; i < 6; ++i) {
-        if ((err = output.write(transformWords[i])) != nullptr)
-            goto transsprite_cleanup;
-    }
-    if ((err = output.write("SDM\n")) != nullptr)
-        goto transsprite_cleanup;
-
-    if (srcWidth < 0) srcWidth = -srcWidth;
-    if (srcHeight < 0) srcHeight = -srcHeight;
-
-    if (!is_mask) {
-        if ((err = sprite_checkR5bit4(sprite, plotAction, palette)) != nullptr)
-            goto transsprite_cleanup;
-
-        if (!spriteInfo.hasMask())
-            useMask = false;
-
-    if ((plotAction & Sprite::PlotAction_GCOLMask) != OS::GCOLAction_Src) {
-            err = output_grestore(job);
-            gsave_active = false;
-            goto transsprite_cleanup;
-        }
-    }
-
-#if Medusa
-    if (!is_mask) {
-        uint32_t log2bpp;
-        if ((err = OS::xreadModeVariable(spriteMode, OS::ModeVar_Log2BPP, log2bpp)) != nullptr)
-            goto transsprite_cleanup;
-        if (log2bpp == 4u || log2bpp == 5u) {
-            if (job.info.isColour()) {
-                uint32_t tmpLog2bpc = 0;
-                if ((err = transsprite_outputscaling(spriteMode, &tmpLog2bpc, job)) != nullptr)
-                    goto transsprite_cleanup;
-                if (log2bpp == 5u) {
-                    err = sprite_output32bpp(sprite, spriteInfo,
-                                             srcWidth, srcHeight, useMask, job);
-                } else {
-                    err = sprite_output16bpp(sprite, spriteInfo,
-                                             srcWidth, srcHeight, useMask, job);
-                }
-                {
-                    MyError grestore_err = output_grestore(job);
-                    gsave_active = false;
-                    if (!err) err = grestore_err;
-                }
-                goto transsprite_cleanup;
-            }
-
-            Sprite::ModeWord modeWord(spriteInfo.mode());
-            if ((err = colourTrans32K.makeColourTable(modeWord)) != nullptr)
-                goto transsprite_cleanup;
-
-            table = &colourTrans32K;
-            
-            Sprite::ModeWord greyMode = medusa_same_dpi_g256_mode(modeWord);
-            
-            spriteInfo.setMode(greyMode);
-        }
-    }
-#endif
-
-    if ((err = transsprite_outputscaling(spriteMode, &log2bpc, job)) != nullptr)
-        goto transsprite_cleanup;
-
-    if (is_mask) {
-        err = sprite_mask_commonoutput(sprite, spriteInfo, srcWidth, srcHeight, log2bpc, job);
-    } else {
-        Sprite::PlotAction action = Sprite::PlotAction(plotAction);
-        if (useMask) {
-            action = Sprite::PlotAction(action | Sprite::PlotAction_UseMask);
-        }
-        err = sprite_commonoutput(sprite, spriteInfo, srcWidth, srcHeight,
-                                  table, palette, action, log2bpc, job);
-    }
     if (err)
-        goto transsprite_cleanup;
+        return err;
 
-    err = output_grestore(job);
-    gsave_active = false;
-
-transsprite_cleanup:
-    if (gsave_active) {
-        MyError grestore_err = output_grestore(job);
-        if (!err)
-            err = grestore_err;
-    }
-#if Medusa
     // colourTrans32K will be auto-freed.
-#endif
     // passthrough will be auto-reset
 
-    return err;
-}
-
-MyError sprite_plotmasktransformed(uint32_t reason,
-                                   const Sprite::Selector& sprite,
-                                   uint32_t flags,
-                                   const PixelRect* sourceRect,
-                                   Sprite::PlotAction plotAction,
-                                   const Draw::Matrix& matrix,
-                                   CoreJobWS& coreJob)
-{
-    if (sourceRect == nullptr)
-        flags &= ~(1u << 1);
-
-    JobWS& job(toJobWS(coreJob));
-
-    return transsprite_plot(reason, sprite, flags & ~1u,
-                            sourceRect,
-                            plotAction, matrix, nullptr, job);
-}
-
-MyError sprite_plotmasktransformed(uint32_t reason,
-                                   const Sprite::Selector& sprite,
-                                   uint32_t flags,
-                                   const PixelRect* sourceRect,
-                                   Sprite::PlotAction plotAction,
-                                   const Sprite::Coords& coords,
-                                   CoreJobWS& coreJob)
-{
-    if (sourceRect == nullptr)
-        flags &= ~(1u << 1);
-
-    JobWS& job(toJobWS(coreJob));
-
-    return transsprite_plot(reason, sprite, flags | 1u,
-                            sourceRect,
-                            plotAction, coords, nullptr, job);
-}
-
-MyError sprite_plotspritetransformed(uint32_t reason,
-                                     const Sprite::Selector& sprite,
-                                     uint32_t flags,
-                                     const PixelRect* sourceRect,
-                                     Sprite::PlotAction plotAction,
-                                     const Draw::Matrix& matrix,
-                                     const ColourTrans::Block* colTrans,
-                                     CoreJobWS& coreJob)
-{
-    if (sourceRect == nullptr)
-        flags &= ~(1u << 1);
-
-    JobWS& job(toJobWS(coreJob));
-
-    return transsprite_plot(reason, sprite, flags & ~1u,
-                            sourceRect,
-                            plotAction, matrix, colTrans, job);
-}
-
-MyError sprite_plotspritetransformed(uint32_t reason,
-                                     const Sprite::Selector& sprite,
-                                     uint32_t flags,
-                                     const PixelRect* sourceRect,
-                                     Sprite::PlotAction plotAction,
-                                     const Sprite::Coords& coords,
-                                     const ColourTrans::Block* colTrans,
-                                     CoreJobWS& coreJob)
-{
-    if (sourceRect == nullptr)
-        flags &= ~(1u << 1);
-
-    JobWS& job(toJobWS(coreJob));
-
-    return transsprite_plot(reason, sprite, flags | 1u,
-                            sourceRect,
-                            plotAction, coords, colTrans, job);
+    return output_grestore(job);
 }

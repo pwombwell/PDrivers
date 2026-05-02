@@ -70,16 +70,16 @@ static MyError transsprite_output_integer_cm(int32_t a,
     return output.write("cm\n");
 }
 
-static MyError handleParallelogram(Output& output, TransformedSprite& info, bool flippedX, bool flippedY, JobWS& job)
+static MyError handleParallelogram(Output& output, TransformedSprite& block, bool flippedX, bool flippedY, JobWS& job)
 {
-    int32_t x0 = info.coords[0].x.raw();
-    int32_t y0 = info.coords[0].y.raw();
-    int32_t x1 = info.coords[1].x.raw();
-    int32_t y1 = info.coords[1].y.raw();
-    int32_t x2 = info.coords[2].x.raw();
-    int32_t y2 = info.coords[2].y.raw();
-    int32_t x3 = info.coords[3].x.raw();
-    int32_t y3 = info.coords[3].y.raw();
+    int32_t x0 = block.coords[0].x.raw();
+    int32_t y0 = block.coords[0].y.raw();
+    int32_t x1 = block.coords[1].x.raw();
+    int32_t y1 = block.coords[1].y.raw();
+    int32_t x2 = block.coords[2].x.raw();
+    int32_t y2 = block.coords[2].y.raw();
+    int32_t x3 = block.coords[3].x.raw();
+    int32_t y3 = block.coords[3].y.raw();
 
     // Acorn docs: with a destination parallelogram, swapped x0/x1 and/or y0/y1
     // reflects the image. We model that by swapping the destination corners.
@@ -123,21 +123,21 @@ static MyError handleParallelogram(Output& output, TransformedSprite& info, bool
 
 static MyError handleMatrix(Output& output, const Sprite::Info& spriteInfo,
                             Sprite::Pixels spriteWidth, Sprite::Pixels spriteHeight,
-                            TransformedSprite& info, JobWS& job)
+                            TransformedSprite& block, JobWS& job)
 {
     MyError err;
 
-    if ((err = transsprite_output_fixed16_16_space(info.matrix.a.raw(), output)) != nullptr)
+    if ((err = transsprite_output_fixed16_16_space(block.matrix.a.raw(), output)) != nullptr)
         return err;
-    if ((err = transsprite_output_fixed16_16_space(info.matrix.b.raw(), output)) != nullptr)
+    if ((err = transsprite_output_fixed16_16_space(block.matrix.b.raw(), output)) != nullptr)
         return err;
-    if ((err = transsprite_output_fixed16_16_space(info.matrix.c.raw(), output)) != nullptr)
+    if ((err = transsprite_output_fixed16_16_space(block.matrix.c.raw(), output)) != nullptr)
         return err;
-    if ((err = transsprite_output_fixed16_16_space(info.matrix.d.raw(), output)) != nullptr)
+    if ((err = transsprite_output_fixed16_16_space(block.matrix.d.raw(), output)) != nullptr)
         return err;
-    if ((err = transsprite_output_fixed24_8_space(info.matrix.e.raw(), output)) != nullptr)
+    if ((err = transsprite_output_fixed24_8_space(block.matrix.e.raw(), output)) != nullptr)
         return err;
-    if ((err = transsprite_output_fixed24_8_space(info.matrix.f.raw(), output)) != nullptr)
+    if ((err = transsprite_output_fixed24_8_space(block.matrix.f.raw(), output)) != nullptr)
         return err;
     if ((err = output.write("cm\n")) != nullptr)
         return err;
@@ -164,23 +164,19 @@ static MyError handleMatrix(Output& output, const Sprite::Info& spriteInfo,
     return transsprite_output_integer_cm(spriteWidth, 0, 0, spriteHeight, 0, 0, output);
 }
 
-MyError sprite_plottransformed(TransformedSprite& info, CoreJobWS& coreJob)
+MyError sprite_plottransformed(TransformedSprite& block, CoreJobWS& coreJob)
 {
     MyError err;
     JobWS& job(toJobWS(coreJob));
     Output& output(job.output());
 
-    int gsave_active = 0;
     Sprite::Palette palette;
 
     Sprite::Info spriteInfo;
-    if ((err = spriteInfo.get(info.sprite)) != nullptr)
+    if ((err = spriteInfo.get(block.sprite)) != nullptr)
         return err;
 
-    bool useMask = !!(info.plotAction & Sprite::PlotAction_UseMask);
-
-    if (info.colTable == (const ColourTrans::Block*)-1)
-        info.colTable = nullptr;
+    bool useMask = !!(block.plotAction & Sprite::PlotAction_UseMask);
 
 #if Medusa
     ColourTransBlock32K colourTrans32K(job.m_colourTrans);
@@ -191,9 +187,9 @@ MyError sprite_plottransformed(TransformedSprite& info, CoreJobWS& coreJob)
     Sprite::Pixels spriteWidth = spriteInfo.width();
     Sprite::Pixels spriteHeight = spriteInfo.height();
 
-    if (info.sourceRect) {
+    if (block.sourceRect) {
         // Subrect case - pointed to by sourceRect.
-        Sprite::PixelRect srcRect = *info.sourceRect;
+        Sprite::PixelRect srcRect = *block.sourceRect;
 
         // Clip to sprite size.
         // x0/y0 are clamped to [0 .. w-1] / [0 .. h-1]
@@ -236,38 +232,30 @@ MyError sprite_plottransformed(TransformedSprite& info, CoreJobWS& coreJob)
 
 #if PSCoordSpeedUps
     if ((err = ensure_OScoords(output, job)) != nullptr)
-        goto transsprite_cleanup;
+        return err;
 #endif
     if ((err = output_gsave(job)) != nullptr)
-        goto transsprite_cleanup;
-    gsave_active = true;
+        return err;
 
-    if (spriteWidth == 0 || spriteHeight == 0) {
-        err = output_grestore(job);
-        gsave_active = false;
-        goto transsprite_cleanup;
-    }
+    if (spriteWidth == 0 || spriteHeight == 0)
+        return output_grestore(job);
 
-
-    if (!info.isMaskPlot()) {
-        if ((err = sprite_checkR5bit4(info.sprite, info.plotAction, palette)) != nullptr)
-        goto transsprite_cleanup;
+    if (!block.isMaskPlot()) {
+        if ((err = sprite_checkR5bit4(block.sprite, block.plotAction, palette)) != nullptr)
+            return err;
 
         if (!spriteInfo.hasMask())
             useMask = false;
 
-        if ((info.plotAction & Sprite::PlotAction_GCOLMask) != OS::GCOLAction_Src) {
-            err = output_grestore(job);
-            gsave_active = false;
-            goto transsprite_cleanup;
-        }
+        if ((block.plotAction & Sprite::PlotAction_GCOLMask) != OS::GCOLAction_Src)
+            return output_grestore(job);
     }
 
 #if Medusa
-    if (!info.isMaskPlot()) {
+    if (!block.isMaskPlot()) {
         uint32_t log2bpp;
         if ((err = OS::xreadModeVariable(spriteInfo.mode(), OS::ModeVar_Log2BPP, log2bpp)) != nullptr)
-            goto transsprite_cleanup;
+            return err;
 
         bool isMono = !job.info.isColour();
         if (isMono && (log2bpp == 4 || log2bpp == 5)) {
@@ -276,9 +264,9 @@ MyError sprite_plottransformed(TransformedSprite& info, CoreJobWS& coreJob)
             // Check whether the user has asked to use the sprite's palette, rather
             // than the translation table.  Adjust if so.
             if ((err = colourTrans32K.makeColourTable(modeWord)) != nullptr)
-                goto transsprite_cleanup;
+                return err;
 
-            info.colTable = &colourTrans32K;
+            block.colTable = &colourTrans32K;
 
             Sprite::ModeWord greyMode = medusa_same_dpi_g256_mode(modeWord);
 
@@ -287,46 +275,23 @@ MyError sprite_plottransformed(TransformedSprite& info, CoreJobWS& coreJob)
     }
 #endif
 
-    if (info.isParallelogram())
-        handleParallelogram(output, info, flippedX, flippedY, job);
+    if (block.isParallelogram())
+        err = handleParallelogram(output, block, flippedX, flippedY, job);
     else
-        handleMatrix(output, spriteInfo, spriteWidth, spriteHeight, info, job);
+        err = handleMatrix(output, spriteInfo, spriteWidth, spriteHeight, block, job);
+    
+    if (err)
+        return err;
 
-    if (info.isMaskPlot()) {
-        err = sprite_mask_commonoutput(info.sprite, spriteInfo, clip, job);
+    if (block.isMaskPlot()) {
+        err = sprite_mask_commonoutput(block.sprite, spriteInfo, clip, job);
     } else {
-        err = sprite_commonoutput(info.sprite, spriteInfo, clip,
-                                  info.colTable, palette, useMask, 0,
+        err = sprite_commonoutput(block.sprite, spriteInfo, clip,
+                                  block.colTable, palette, useMask, 0,
                                   job);
     }
-    if (err) {
-        goto transsprite_cleanup;
-    }
+    if (err)
+        return err;
 
-    err = output_grestore(job);
-    gsave_active = false;
-
-transsprite_cleanup:
-    if (gsave_active) {
-        MyError grestore_err = output_grestore(job);
-        if (!err) {
-            err = grestore_err;
-        }
-    }
-#if Medusa
-    // colourTrans32K will free up in its destructor.
-#endif
-
-    return err;
-}
-
-static const IntRect* transsprite_source_rect(const Rect<OS::Unit>* sourceRect,
-                                              IntRect& rawRect)
-{
-    if (sourceRect == nullptr)
-        return nullptr;
-
-    rawRect.set(sourceRect->x0.raw(), sourceRect->y0.raw(),
-                sourceRect->x1.raw(), sourceRect->y1.raw());
-    return &rawRect;
+    return output_grestore(job);
 }

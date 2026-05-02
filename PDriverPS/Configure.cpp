@@ -80,12 +80,7 @@ MyError configure_init(CoreWS& ws)
     /* Initialise to not adding CTRL-D's to the ends of jobs, to not doing
      * auto-accent generation, and to not Level2.
      */
-    psWS->globalusectrld = false;
-    psWS->globalaccents = false;
-    psWS->globallevel2 = false;
-
-    /* Initialise to inteligent prologue generation. */
-    psWS->globalverbose = 0;
+    psWS->flags = PS::Document::Flag_None;
 
     /* Set up default values (if necessary) for the environment variables. */
     if ((err = ensureSystemVariable(prologue_name, prologue_val)) != nullptr)
@@ -118,11 +113,15 @@ MyError configure_setdriver(const CoreSetDriverArgs& args,
                            CoreWS& ws)
 {
     PDriverWS& psWS = *(PDriverWS *)&ws;
-    uint32_t flags = args.r1;
-    psWS.globalusectrld = !!(flags & 0x1u);
-    psWS.globalverbose  = !!(flags & 0x2u);
-    psWS.globalaccents  = !!(flags & 0x4u);
-    psWS.globallevel2   = !!(flags & 0x8u);
+
+    PS::Document::Flag mask = PS::Document::Flag_UseCtrlD |
+                              PS::Document::Flag_Verbose |
+                              PS::Document::Flag_Accents |
+                              PS::Document::Flag_Level2;
+
+    PS::Document::Flag flags = (PS::Document::Flag)args.r1;
+    psWS.flags = flags & ~mask;
+
     return nullptr;
 }
 

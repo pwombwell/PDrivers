@@ -31,16 +31,13 @@ private:
 
     VectorReturn handleSelect(uint32_t reason,
                               const Sprite::Selector& sprite);
-    VectorReturn handlePut(uint32_t reason,
-                           const Sprite::Selector& sprite,
-                           Point<OS::Unit> point,
-                           Sprite::PlotAction plotAction,
-                           const Sprite::ScaleFactor* scale,
-                           const ColourTrans::Block* colTrans);
+    VectorReturn handlePut(SpritePlotBlock& block,
+                           Geometry::Point<OS::Unit> point,
+                           const Sprite::ScaleFactor* scale);
 
     VectorReturn handleMask(uint32_t reason,
                             const Sprite::Selector& sprite,
-                            Point<OS::Unit> point,
+                            Geometry::Point<OS::Unit> point,
                             const Sprite::ScaleFactor* scale);
 
     VectorReturn handleTransformed(const Sprite::Selector& sprite,

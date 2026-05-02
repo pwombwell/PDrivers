@@ -84,12 +84,9 @@ VectorReturn InterceptSprite::handleSelect(uint32_t reason,
 }
 
 // `intsprite_scaledput`
-VectorReturn InterceptSprite::handlePut(uint32_t reason,
-                                        const Sprite::Selector& sprite,
-                                        Point<OS::Unit> point,
-                                        Sprite::PlotAction plotAction,
-                                        const Sprite::ScaleFactor* scale,
-                                        const ColourTrans::Block* colTrans)
+VectorReturn InterceptSprite::handlePut(SpritePlotBlock& block,
+                                        Geometry::Point<OS::Unit> point,
+                                        const Sprite::ScaleFactor* scale)
 {
     if (m_job.hasPersistentError())
         return m_job.getPersistentError();
@@ -106,24 +103,24 @@ VectorReturn InterceptSprite::handlePut(uint32_t reason,
     }
 
     debugLog("handlePut: entry reason=%08x point=[%d,%d] plotAction(raw)=%08x scale=%08x colTrans=%08x\n",
-             reason, point.x, point.y, uint32_t(plotAction),
-             uint32_t(uintptr_t(scale)), uint32_t(uintptr_t(colTrans)));
+             block.reason, point.x, point.y, uint32_t(block.plotAction),
+             uint32_t(uintptr_t(scale)), uint32_t(uintptr_t(block.colTable)));
 
     // Preserving bits 4,5 of R5 ("use palette","wide table" flags),
     // reduce the GCOL action to the range 0-15, then ignore calls
     // that specify a non-overwrite action.
     // gcolAction &= OS::GCOLAction(63); // Norcroft no like (namespace?).
-    plotAction = Sprite::PlotAction(plotAction & Sprite::PlotAction(63));
+    block.plotAction = Sprite::PlotAction(block.plotAction & Sprite::PlotAction(63));
     debugLog("handlePut: masked plotAction=%08x low=%u useMask=%u ignoreTrans=%u wide=%u dither=%u colourMap=%u\n",
-             uint32_t(plotAction),
-             uint32_t(plotAction & Sprite::PlotAction_GCOLMask),
-             (uint32_t(plotAction) & uint32_t(Sprite::PlotAction_UseMask)) != 0,
-             (uint32_t(plotAction) & uint32_t(Sprite::PlotAction_IgnoreColTrans)) != 0,
-             (uint32_t(plotAction) & uint32_t(Sprite::PlotAction_WideColTrans)) != 0,
-             (uint32_t(plotAction) & uint32_t(Sprite::PlotAction_Dither)) != 0,
-             (uint32_t(plotAction) & uint32_t(Sprite::PlotAction_ColourMap)) != 0);
-    if ((plotAction & Sprite::PlotAction_GCOLMask) != OS::GCOLAction_Src) {
-        debugLog("handlePut: skipping non-src plotAction=%08x\n", uint32_t(plotAction));
+             uint32_t(block.plotAction),
+             uint32_t(block.plotAction & Sprite::PlotAction_GCOLMask),
+             (uint32_t(block.plotAction) & uint32_t(Sprite::PlotAction_UseMask)) != 0,
+             (uint32_t(block.plotAction) & uint32_t(Sprite::PlotAction_IgnoreColTrans)) != 0,
+             (uint32_t(block.plotAction) & uint32_t(Sprite::PlotAction_WideColTrans)) != 0,
+             (uint32_t(block.plotAction) & uint32_t(Sprite::PlotAction_Dither)) != 0,
+             (uint32_t(block.plotAction) & uint32_t(Sprite::PlotAction_ColourMap)) != 0);
+    if ((block.plotAction & Sprite::PlotAction_GCOLMask) != OS::GCOLAction_Src) {
+        debugLog("handlePut: skipping non-src plotAction=%08x\n", uint32_t(block.plotAction));
         return finish(nullptr, esc);
     }
 
@@ -132,11 +129,10 @@ VectorReturn InterceptSprite::handlePut(uint32_t reason,
     point -= m_job.usersoffset;
 
     debugLog("handlePut: calling sprite_put reason=%08x point=[%d,%d] plotAction=%08x scale=%08x colTrans=%08x\n",
-             reason, point.x, point.y, uint32_t(plotAction),
-             uint32_t(uintptr_t(scale)), uint32_t(uintptr_t(colTrans)));
+             block.reason, point.x, point.y, uint32_t(block.plotAction),
+             uint32_t(uintptr_t(scale)), uint32_t(uintptr_t(block.colTable)));
 
-    err = sprite_put(reason, sprite, point, plotAction,
-                     scale, colTrans, m_job);
+    err = sprite_put(block, point, scale, m_job);
 
     if (err)
         debugLog("handlePut: sprite_put returned error %08x '%s'\n", err.errnum(), err.message());
@@ -146,15 +142,16 @@ VectorReturn InterceptSprite::handlePut(uint32_t reason,
     return finish(err, esc);
 }
 
-VectorReturn InterceptSprite::handleMask(uint32_t reason,
-                                        const Sprite::Selector& sprite,
-                                        Point<OS::Unit> point,
-                                        const Sprite::ScaleFactor* scale)
+VectorReturn InterceptSprite::handleMask(SpritePlotBlock& block,
+                                        const Point<OS::Unit> point,
+                                        const Sprite::ScaleFactor* scale,
+                                        CoreJobWS& coreJob)
 {
     if (m_job.hasPersistentError())
         return m_job.getPersistentError();
 
     MyError err;
+    JobWS& job(toJobWS(coreJob));
     ScopedEscapeEnable esc(m_ws.m_escapeState);
     if ((err = esc.enable()) != nullptr)
         return err;
@@ -169,7 +166,7 @@ VectorReturn InterceptSprite::handleMask(uint32_t reason,
     if ((err = colour_setrealrgb(rgb, m_job)) != nullptr)
         return finish(err, esc);
 
-    err = sprite_mask(reason, sprite, point, scale, m_job);
+    err = sprite_mask(block, point, m_job);
 
     return finish(err, esc);
 }

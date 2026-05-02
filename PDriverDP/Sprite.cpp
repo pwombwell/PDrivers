@@ -205,13 +205,13 @@ static MyError spritePassTransformed(uint32_t reason,
 }
 
 // FIXME: Duplicates the above for type-safety of parallogram. Have a think!
-static MyError spritePassTransformed(const TransformedSprite& info, JobWS& job)
+static MyError spritePassTransformed(const TransformedSprite& block, JobWS& job)
 {
     uint32_t normalisedReason = 0;
     Sprite::Area* area = nullptr;
     const void* nameOrPtr = nullptr;
-    MyError err = spriteNormaliseSelector(info.sprite,
-                                          info.reason,
+    MyError err = spriteNormaliseSelector(block.sprite,
+                                          block.reason,
                                           normalisedReason,
                                           area,
                                           nameOrPtr);
@@ -224,11 +224,11 @@ static MyError spritePassTransformed(const TransformedSprite& info, JobWS& job)
 
     return _swix(OS_SpriteOp, _INR(0, 7),
                  normalisedReason, area, nameOrPtr, 1,
-                 info.sourceRect, info.plotAction, &info.coords, table);
+                 block.sourceRect, block.plotAction, &block.coords, block.colTable);
 }
 
 // ew.
-static void ajustMatrix(JobWS& job, Draw::Matrix& matrix)
+static void adjustMatrix(JobWS& job, Draw::Matrix& matrix)
 {
     matrix.a.fromRaw(XScale(matrix.a.raw(), job));
     matrix.b.fromRaw(YScale(matrix.b.raw(), job));
@@ -251,27 +251,24 @@ static void adjustCoords(JobWS& job, Sprite::Coords& coords)
     }
 }
 
-static MyError spritePutCommon(uint32_t reason,
-                               const Sprite::Selector& sprite,
-                               const Point<OS::Unit>& point,
+static MyError spritePutCommon(const TransformedSprite& block,                               const Point<OS::Unit>& point,
                                Sprite::PlotAction plotAction,
                                const Sprite::ScaleFactor* scale,
-                               const ColourTrans::Block* table,
                                JobWS& job)
 {
     if ((job.disabled & Disabled_NullClip) != 0)
         return nullptr;
 
     Sprite::Info spriteInfo;
-    MyError err = spriteInfo.get(sprite);
+    MyError err = spriteInfo.get(block.sprite);
     if (err != nullptr)
         return err;
 
     ColourTrans::Block temporaryDescriptor;
-    const ColourTrans::Block* effectiveTable = table;
+    const ColourTrans::Block* effectiveTable = block.colTable;
     err = spritePrepareTranslationTable(spriteInfo,
                                         plotAction,
-                                        table,
+                                        block.colTable,
                                         effectiveTable,
                                         temporaryDescriptor,
                                         job);
@@ -287,16 +284,10 @@ static MyError spritePutCommon(uint32_t reason,
                                  spriteResolveScaleBlock(scale),
                                  parallelogram);
 
-    return spritePassTransformed(reason,
-                                 sprite,
-                                 nullptr,
-                                 plotAction,
-                                 parallelogram,
-                                 effectiveTable,
-                                 job);
+    return spritePassTransformed(Sprite::TransformedSprite& block, job);
 }
 
-MyError sprite_plottransformed(TransformedSprite& info, CoreJobWS& coreJob)
+MyError sprite_plottransformed(TransformedSprite& block, CoreJobWS& coreJob)
 {
     JobWS& job(toJobWS(coreJob));
 
@@ -304,28 +295,28 @@ MyError sprite_plottransformed(TransformedSprite& info, CoreJobWS& coreJob)
         return nullptr;
 
     Sprite::Info spriteInfo;
-    MyError err = spriteInfo.get(info.sprite);
+    MyError err = spriteInfo.get(block.sprite);
     if (err != nullptr)
         return err;
 
     ColourTrans::Block temporaryDescriptor;
-    const ColourTrans::Block* effectiveTable = info.colTable;
+    const ColourTrans::Block* effectiveTable = block.colTable;
 
     err = spritePrepareTranslationTable(spriteInfo,
-                                        info.plotAction,
-                                        info.colTable,
+                                        block.plotAction,
+                                        block.colTable,
                                         effectiveTable,
                                         temporaryDescriptor,
                                         job);
     if (err != nullptr)
         return err;
 
-    if (info.isParallelogram())
-        adjustCoords(job, coords);
+    if (block.isParallelogram())
+        adjustCoords(job, block.coords);
     else
-        adjustMatrix(job, info.matrix);
+        adjustMatrix(job, block.matrix);
 
-    return spritePassTransformed(info, job);
+    return spritePassTransformed(block, job);
 }
 
 void sprite_clear32Ktable(JobWS& job)
@@ -340,30 +331,26 @@ void sprite_free32Ktable(JobWS& job)
     job.colourTrans32K_4 = StripType_Monochrome;
 }
 
-MyError sprite_put(uint32_t reason,
-                   const Sprite::Selector& sprite,
+MyError sprite_put(SpritePlotBlock& block,
                    const Point<OS::Unit>& point,
-                   Sprite::PlotAction plotAction,
                    const Sprite::ScaleFactor* scale,
-                   const ColourTrans::Block* table,
                    CoreJobWS& coreJob)
 {
-    return spritePutCommon((reason & ~0xffu) | SpriteReason_PutSpriteTransformed,
-                           sprite,
-                           point,
-                           plotAction,
-                           scale,
-                           table,
-                           toJobWS(coreJob));
+    block.reason = (block.reason & ~0xffu) | SpriteReason_PutSpriteTransformed;
+
+    return spritePutCommon(block, point, scale, toJobWS(coreJob));
 }
 
-MyError sprite_mask(uint32_t reason,
-                    const Sprite::Selector& sprite,
+MyError sprite_mask(SpritePlotBlock& block,
                     const Point<OS::Unit>& point,
                     const Sprite::ScaleFactor* scale,
                     CoreJobWS& coreJob)
 {
     JobWS& job(toJobWS(coreJob));
+
+    block.reason = (block.reason & ~0xffu) | SpriteReason_PlotMaskTransformed;
+    block.plotAction = Sprite::PlotAction(OS::GCOLAction_Src);
+    block.colTable = nullptr;
 
     uint32_t rgb = 0;
     if (!gcol_lookupbg(Disabled_VDU, &rgb, job))
@@ -373,11 +360,5 @@ MyError sprite_mask(uint32_t reason,
     if (err != nullptr)
         return err;
 
-    return spritePutCommon((reason & ~0xffu) | SpriteReason_PlotMaskTransformed,
-                           sprite,
-                           point,
-                           Sprite::PlotAction(OS::GCOLAction_Src),
-                           scale,
-                           (const ColourTrans::Block*)(intptr_t)1,
-                           toJobWS(coreJob));
+    return spritePutCommon(block, point, scale, toJobWS(coreJob));
 }

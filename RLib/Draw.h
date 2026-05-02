@@ -22,7 +22,7 @@ enum DrawOp {
     DrawOp_Line             = 8  // [x, y] Line.
 };
 
-// A Draw::Unit is a 24:08 fixed point type.
+// A Draw::Unit is a [24:8] fixed point type.
 typedef Base::Fixed<8> Unit;
 typedef Base::Fixed<16> TransformUnit;
 typedef Geometry::Rect<Unit> Rect;

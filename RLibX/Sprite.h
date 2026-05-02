@@ -472,6 +472,7 @@ struct Coords {
 };
 
 enum TransformFlag {
+    TransformFlag_None          = 0,
     TransformFlag_Parallelogram = 1u<<0, // Sprite::Coords in r3, otherwise Draw::Matrix.
     TransformFlag_SourceRect    = 1u<<1  // Sprite::PixelRect in r4.
 };

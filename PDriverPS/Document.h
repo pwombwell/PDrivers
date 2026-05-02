@@ -64,8 +64,8 @@ public:
         Flag_UseCtrlD       = 1u<<0,
         Flag_Verbose        = 1u<<1,
         Flag_Accents        = 1u<<2,
-        Flag_Clipped        = 1u<<3,
-        Flag_Level2         = 1u<<4,
+        Flag_Level2         = 1u<<3,
+        Flag_Clipped        = 1u<<4,
         Flag_SendPrologue   = 1u<<5
     };
     DEFINE_ENUM_BITWISE_OPERATORS(Flag);
@@ -125,5 +125,6 @@ private:
 };
 
 } // namespace PS
+DEFINE_ENUM_BITWISE_OPERATORS(PS::Document::Flag);
 
 #endif

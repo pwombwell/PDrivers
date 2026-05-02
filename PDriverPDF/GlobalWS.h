@@ -82,9 +82,6 @@ public:
         } vdu5Plotting;
     } globaltempws;
 
-    uint8_t globalverbose;
-    uint8_t globalaccents;
-
     /* Temporary sprite area. */
     struct {
         Sprite::Area area;

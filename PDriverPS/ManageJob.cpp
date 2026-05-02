@@ -98,9 +98,9 @@ MyError managejob_init(const char *title, CoreJobWS& coreJobWS)
 
     PS::Document::Flag flags = psWS.flags;
     if (job.illustrationjob)
-        flags = flags | Flag_UseCtrlD;
+        flags = flags | PS::Document::Flag_UseCtrlD;
     else
-        flags = flags & ~Flag_UseCtrlD;
+        flags = flags & ~PS::Document::Flag_UseCtrlD;
 
     job.document() = PS::Document(flags);
 
