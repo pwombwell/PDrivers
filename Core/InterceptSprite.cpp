@@ -143,15 +143,13 @@ VectorReturn InterceptSprite::handlePut(SpritePlotBlock& block,
 }
 
 VectorReturn InterceptSprite::handleMask(SpritePlotBlock& block,
-                                        const Point<OS::Unit> point,
-                                        const Sprite::ScaleFactor* scale,
-                                        CoreJobWS& coreJob)
+                                         const Point<OS::Unit> point,
+                                         const Sprite::ScaleFactor* scale)
 {
     if (m_job.hasPersistentError())
         return m_job.getPersistentError();
 
     MyError err;
-    JobWS& job(toJobWS(coreJob));
     ScopedEscapeEnable esc(m_ws.m_escapeState);
     if ((err = esc.enable()) != nullptr)
         return err;
@@ -166,7 +164,7 @@ VectorReturn InterceptSprite::handleMask(SpritePlotBlock& block,
     if ((err = colour_setrealrgb(rgb, m_job)) != nullptr)
         return finish(err, esc);
 
-    err = sprite_mask(block, point, m_job);
+    err = sprite_mask(block, point, scale, m_job);
 
     return finish(err, esc);
 }
@@ -278,31 +276,60 @@ debugLog("SpriteV job r0=%08x reason=%u r1=%08x r2=%08x r3=%08x r4=%08x r5=%08x 
 
     case SpriteReason_PutSprite:
         // Deal with PutSprite by converting it to PutSpriteScaled.
-        return handler.handlePut(regs[0], sprite, job.oldpoint,
-                                 regs.as<Sprite::PlotAction>(5), nullptr, nullptr);
+    {
+        SpritePlotBlock block(regs[0], sprite, Sprite::TransformFlag_None,
+                              regs.as<Sprite::PlotAction>(5), nullptr);
+        return handler.handlePut(block, job.oldpoint, nullptr);
+    }
 
     case SpriteReason_PutSpriteUserCoords:
         // Deal with PutSpriteUserCoords by converting it to PutSpriteScaled
-        return handler.handlePut(regs[0], sprite, Point<OS::Unit>(regs.as<int32_t>(3), regs.as<int32_t>(4)),
-                                 regs.as<Sprite::PlotAction>(5), nullptr, nullptr);
+    {
+        SpritePlotBlock block(regs[0], sprite, Sprite::TransformFlag_None,
+                              regs.as<Sprite::PlotAction>(5), nullptr);
+        return handler.handlePut(block,
+                                 Point<OS::Unit>(regs.as<int32_t>(3),
+                                                 regs.as<int32_t>(4)),
+                                 nullptr);
+    }
 
     case SpriteReason_PutSpriteScaled:
-        return handler.handlePut(regs[0], sprite, Point<OS::Unit>(regs.as<int32_t>(3), regs.as<int32_t>(4)),
-                                 regs.as<Sprite::PlotAction>(5),
-                                 regs.as<const Sprite::ScaleFactor*>(6),
-                                 regs.as<const ColourTrans::Block*>(7));
+    {
+        SpritePlotBlock block(regs[0], sprite, Sprite::TransformFlag_None,
+                              regs.as<Sprite::PlotAction>(5),
+                              regs.as<const ColourTrans::Block*>(7));
+        return handler.handlePut(block,
+                                 Point<OS::Unit>(regs.as<int32_t>(3),
+                                                 regs.as<int32_t>(4)),
+                                 regs.as<const Sprite::ScaleFactor*>(6));
+    }
 
     case SpriteReason_PlotMask:
-        return handler.handleMask(regs[0], sprite, ws.currentJob()->oldpoint, 
-                                  nullptr);
+    {
+        SpritePlotBlock block(regs[0], sprite, Sprite::TransformFlag_None,
+                              Sprite::PlotAction(OS::GCOLAction_Src), nullptr);
+        return handler.handleMask(block, ws.currentJob()->oldpoint, nullptr);
+    }
 
     case SpriteReason_PlotMaskUserCoords:
-        return handler.handleMask(regs[0], sprite, Point<OS::Unit>(regs.as<int32_t>(3), regs.as<int32_t>(4)),
+    {
+        SpritePlotBlock block(regs[0], sprite, Sprite::TransformFlag_None,
+                              Sprite::PlotAction(OS::GCOLAction_Src), nullptr);
+        return handler.handleMask(block,
+                                  Point<OS::Unit>(regs.as<int32_t>(3),
+                                                  regs.as<int32_t>(4)),
                                   nullptr);
+    }
 
     case SpriteReason_PlotMaskScaled:
-        return handler.handleMask(regs[0], sprite, Point<OS::Unit>(regs.as<int32_t>(3), regs.as<int32_t>(4)),
+    {
+        SpritePlotBlock block(regs[0], sprite, Sprite::TransformFlag_None,
+                              Sprite::PlotAction(OS::GCOLAction_Src), nullptr);
+        return handler.handleMask(block,
+                                  Point<OS::Unit>(regs.as<int32_t>(3),
+                                                  regs.as<int32_t>(4)),
                                   regs.as<const Sprite::ScaleFactor*>(6));
+    }
 
     case SpriteReason_PutSpriteTransformed:
     case SpriteReason_PlotMaskTransformed:

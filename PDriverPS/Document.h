@@ -68,7 +68,6 @@ public:
         Flag_Clipped        = 1u<<4,
         Flag_SendPrologue   = 1u<<5
     };
-    DEFINE_ENUM_BITWISE_OPERATORS(Flag);
 
     Document(Flag flags);
 
@@ -80,16 +79,16 @@ public:
     void includeBoundingBox(const Rect<Unit>& bounds);
     Rect<Unit> boundingBoxOrEmpty() const;
 
-    bool useCtrlD() const { return !!(m_flags & Flag_UseCtrlD); }
-    bool verbose() const { return !!(m_flags & Flag_Verbose); }
+    bool useCtrlD() const { return !!(unsigned(m_flags) & unsigned(Flag_UseCtrlD)); }
+    bool verbose() const { return !!(unsigned(m_flags) & unsigned(Flag_Verbose)); }
     void setVerbose(bool verbose) { setFlag(Flag_Verbose, verbose); }
-    bool accents() const { return !!(m_flags & Flag_Accents); }
-    bool level2() const { return !!(m_flags & Flag_Level2); }
+    bool accents() const { return !!(unsigned(m_flags) & unsigned(Flag_Accents)); }
+    bool level2() const { return !!(unsigned(m_flags) & unsigned(Flag_Level2)); }
 
-    bool shouldSendPrologue() const { return !!(m_flags & Flag_SendPrologue); }
+    bool shouldSendPrologue() const { return !!(unsigned(m_flags) & unsigned(Flag_SendPrologue)); }
     void markPrologueSent() { setFlag(Flag_SendPrologue, false); }
 
-    bool clipped() const { return !!(m_flags & Flag_Clipped); }
+    bool clipped() const { return !!(unsigned(m_flags) & unsigned(Flag_Clipped)); }
     void setClipped(bool clipped) { setFlag(Flag_Clipped, clipped); }
 
     int32_t sourceClipX() const { return m_sourceClipX; }
@@ -103,9 +102,9 @@ public:
 private:
     void setFlag(Flag mask, bool set) {
         if (set)
-            m_flags = Flag(m_flags | mask);
+            m_flags = Flag(unsigned(m_flags) | unsigned(mask));
         else
-            m_flags = Flag(m_flags & ~mask);
+            m_flags = Flag(unsigned(m_flags) & ~unsigned(mask));
     }
 
 private:

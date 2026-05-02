@@ -403,7 +403,7 @@ struct SpritePlotBlock {
         , sprite(sprite)
         , flags(flags)
         , plotAction(plotAction)
-        , colTable(int(colTable) == -1 ? nullptr : colTable)
+        , colTable(intptr_t(colTable) == -1 ? nullptr : colTable)
     {}
 };
 
@@ -441,8 +441,8 @@ struct TransformedSprite : public SpritePlotBlock {
     Sprite::Coords              coords;     // if `type == TransformType_Coords`
 
     bool isMaskPlot() const { return reason == SpriteReason_PlotMaskTransformed; }
-    bool isParallelogram() const { return 1; }
-    bool isMatrix() const { return 1; }
+    bool isParallelogram() const { return !!(flags & Sprite::TransformFlag_Parallelogram); }
+    bool isMatrix() const { return !isParallelogram(); }
 
     TransformedSprite(uint32_t reason,
                       const Sprite::Selector& sprite,

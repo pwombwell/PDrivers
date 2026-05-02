@@ -2000,26 +2000,22 @@ sprite_mask_cleanup:
     return err;
 }
 
-MyError sprite_put(uint32_t reason,
-                   const Sprite::Selector& sprite,
+MyError sprite_put(SpritePlotBlock& block,
                    const Point<OS::Unit>& point,
-                   Sprite::PlotAction plotAction,
-                   const Sprite::ScaleFactor *scale,
-                   const ColourTrans::Block* table,
+                   const Sprite::ScaleFactor* scale,
                    CoreJobWS& coreJob)
 {
-    (void)reason;
-    return sprite_put(sprite, point, plotAction,
-                      scale, table, toJobWS(coreJob));
+    (void)block.reason;
+    return sprite_put(block.sprite, point, block.plotAction,
+                      scale, block.colTable, toJobWS(coreJob));
 }
 
-MyError sprite_mask(uint32_t reason,
-                    const Sprite::Selector& sprite,
+MyError sprite_mask(SpritePlotBlock& block,
                     const Point<OS::Unit>& point,
-                    const Sprite::ScaleFactor *scale,
+                    const Sprite::ScaleFactor* scale,
                     CoreJobWS& coreJob)
 {
-    (void)reason;
-    return sprite_mask(sprite, point, Sprite::PlotAction(OS::GCOLAction_Src),
+    (void)block.reason;
+    return sprite_mask(block.sprite, point, Sprite::PlotAction(OS::GCOLAction_Src),
                        scale, nullptr, toJobWS(coreJob));
 }

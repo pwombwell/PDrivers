@@ -846,25 +846,22 @@ MyError draw_thinstroke(Draw::Path path,
     return captureDrawCommon(path, matrix, dash, job);
 }
 
-MyError sprite_put(uint32_t reason,
-                   const Sprite::Selector& sprite,
+MyError sprite_put(SpritePlotBlock& block,
                    const Point<OS::Unit>& point,
-                   Sprite::PlotAction plotAction,
                    const Sprite::ScaleFactor* scale,
-                   const ColourTrans::Block* table,
                    CoreJobWS& job)
 {
     // Colour capture records the translated sprite bytes and the table pointer
     // presence.  Monochrome capture can be added by generating a second table
     // here and recording both variants; the capture size is not a concern.
-    UNUSED(table);
+    UNUSED(block.colTable);
     char prefix[160];
     snprintf(prefix, sizeof(prefix),
              "sprite_put %u %ld %ld %u",
-             (unsigned)reason,
+             (unsigned)block.reason,
              (long)point.x.raw(),
              (long)point.y.raw(),
-             (unsigned)plotAction);
+             (unsigned)block.plotAction);
     OutputBuffer out(job.jobhandle);
     MyError err = out.write(prefix);
     if (err == nullptr)
@@ -872,14 +869,13 @@ MyError sprite_put(uint32_t reason,
     if (err == nullptr)
         err = out.write(' ');
     if (err == nullptr)
-        err = captureWriteSpritePayload(out, sprite);
+        err = captureWriteSpritePayload(out, block.sprite);
     if (err == nullptr)
         err = captureEndLine(out);
     return err;
 }
 
-MyError sprite_mask(uint32_t reason,
-                    const Sprite::Selector& sprite,
+MyError sprite_mask(SpritePlotBlock& block,
                     const Point<OS::Unit>& point,
                     const Sprite::ScaleFactor* scale,
                     CoreJobWS& job)
@@ -887,7 +883,7 @@ MyError sprite_mask(uint32_t reason,
     char prefix[128];
     snprintf(prefix, sizeof(prefix),
              "sprite_mask %u %ld %ld",
-             (unsigned)reason,
+             (unsigned)block.reason,
              (long)point.x.raw(),
              (long)point.y.raw());
     OutputBuffer out(job.jobhandle);
@@ -897,7 +893,7 @@ MyError sprite_mask(uint32_t reason,
     if (err == nullptr)
         err = out.write(' ');
     if (err == nullptr)
-        err = captureWriteSpritePayload(out, sprite);
+        err = captureWriteSpritePayload(out, block.sprite);
     if (err == nullptr)
         err = captureEndLine(out);
     return err;
@@ -1053,6 +1049,46 @@ MyError sprite_plotspritetransformed(uint32_t reason,
     if (err == nullptr)
         err = captureEndLine(out);
     return err;
+}
+
+MyError sprite_plottransformed(TransformedSprite& block, CoreJobWS& job)
+{
+    const Rect<OS::Unit>* sourceRect = nullptr;
+    Rect<OS::Unit> rect;
+
+    if (block.sourceRect != nullptr) {
+        rect.x0 = OS::Unit(block.sourceRect->x0);
+        rect.y0 = OS::Unit(block.sourceRect->y0);
+        rect.x1 = OS::Unit(block.sourceRect->x1);
+        rect.y1 = OS::Unit(block.sourceRect->y1);
+        sourceRect = &rect;
+    }
+
+    if (block.isMaskPlot()) {
+        if (block.isParallelogram()) {
+            return sprite_plotmasktransformed(block.reason, block.sprite,
+                                              block.flags, sourceRect,
+                                              block.plotAction, block.coords,
+                                              job);
+        }
+
+        return sprite_plotmasktransformed(block.reason, block.sprite,
+                                          block.flags, sourceRect,
+                                          block.plotAction, block.matrix,
+                                          job);
+    }
+
+    if (block.isParallelogram()) {
+        return sprite_plotspritetransformed(block.reason, block.sprite,
+                                            block.flags, sourceRect,
+                                            block.plotAction, block.coords,
+                                            block.colTable, job);
+    }
+
+    return sprite_plotspritetransformed(block.reason, block.sprite,
+                                        block.flags, sourceRect,
+                                        block.plotAction, block.matrix,
+                                        block.colTable, job);
 }
 
 MyError vdu5_char(uint8_t ch, Point<OS::Unit> p, CoreWS& ws)

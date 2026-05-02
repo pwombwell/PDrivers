@@ -718,17 +718,17 @@ static Sprite::Selector spriteSelectorFromPayload(const std::vector<uint8_t>& pa
     return Sprite::Selector(area, header);
 }
 
-static const Rect<OS::Unit>* sourceRectFromTokens(const std::vector<std::string>& tokens,
-                                                  size_t first,
-                                                  Rect<OS::Unit>& rect)
+static const Sprite::PixelRect* sourceRectFromTokens(const std::vector<std::string>& tokens,
+                                                     size_t first,
+                                                     Sprite::PixelRect& rect)
 {
     if (argUnsigned(tokens, first, 0) == 0)
         return nullptr;
 
-    rect.x0 = OS::Unit(argSigned(tokens, first + 1, 0));
-    rect.y0 = OS::Unit(argSigned(tokens, first + 2, 0));
-    rect.x1 = OS::Unit(argSigned(tokens, first + 3, 0));
-    rect.y1 = OS::Unit(argSigned(tokens, first + 4, 0));
+    rect.x0 = argSigned(tokens, first + 1, 0);
+    rect.y0 = argSigned(tokens, first + 2, 0);
+    rect.x1 = argSigned(tokens, first + 3, 0);
+    rect.y1 = argSigned(tokens, first + 4, 0);
     return &rect;
 }
 
@@ -1043,10 +1043,14 @@ static bool dispatch(const std::vector<std::string>& tokens,
             decodeQuotedBytes(joinTokensFrom(tokens, payloadIndex), spriteBytes);
             Sprite::Selector sprite = spriteSelectorFromPayload(spriteBytes, areaStorage);
             CoreJobWS& job = currentJob(replay);
-            if (op == "sprite_put")
-                err = sprite_put(reason, sprite, Point<OS::Unit>(x, y), plotAction, &scale, nullptr, job);
-            else
-                err = sprite_mask(reason, sprite, Point<OS::Unit>(x, y), &scale, job);
+            SpritePlotBlock block(reason, sprite, Sprite::TransformFlag_None,
+                                  plotAction, nullptr);
+            if (op == "sprite_put") {
+                err = sprite_put(block, Point<OS::Unit>(x, y), &scale, job);
+            } else {
+                block.plotAction = Sprite::PlotAction(OS::GCOLAction_Src);
+                err = sprite_mask(block, Point<OS::Unit>(x, y), &scale, job);
+            }
         }
     } else if (op == "sprite_plotmasktransformed_matrix" ||
                op == "sprite_plotspritetransformed_matrix") {
@@ -1055,8 +1059,8 @@ static bool dispatch(const std::vector<std::string>& tokens,
             uint32_t reason = argUnsigned(tokens, 1, 0);
             uint32_t flags = argUnsigned(tokens, 2, 0);
             Sprite::PlotAction plotAction = (Sprite::PlotAction)argUnsigned(tokens, 3, 0);
-            Rect<OS::Unit> rect;
-            const Rect<OS::Unit>* sourceRect = sourceRectFromTokens(tokens, 4, rect);
+            Sprite::PixelRect rect;
+            const Sprite::PixelRect* sourceRect = sourceRectFromTokens(tokens, 4, rect);
             int32_t raw[6];
             for (size_t i = 0; i < 6; i++)
                 raw[i] = argSigned(tokens, 9 + i, i == 0 || i == 3 ? 65536 : 0);
@@ -1066,10 +1070,11 @@ static bool dispatch(const std::vector<std::string>& tokens,
             decodeQuotedBytes(joinTokensFrom(tokens, 15), spriteBytes);
             Sprite::Selector sprite = spriteSelectorFromPayload(spriteBytes, areaStorage);
             CoreJobWS& job = currentJob(replay);
-            if (op == "sprite_plotmasktransformed_matrix")
-                err = sprite_plotmasktransformed(reason, sprite, flags, sourceRect, plotAction, matrix, job);
-            else
-                err = sprite_plotspritetransformed(reason, sprite, flags, sourceRect, plotAction, matrix, nullptr, job);
+            TransformedSprite block(reason, sprite, (Sprite::TransformFlag)flags,
+                                    plotAction, nullptr);
+            block.sourceRect = sourceRect;
+            block.matrix = matrix;
+            err = sprite_plottransformed(block, job);
         }
     } else if (op == "sprite_plotmasktransformed_coords" ||
                op == "sprite_plotspritetransformed_coords") {
@@ -1078,8 +1083,8 @@ static bool dispatch(const std::vector<std::string>& tokens,
             uint32_t reason = argUnsigned(tokens, 1, 0);
             uint32_t flags = argUnsigned(tokens, 2, 0);
             Sprite::PlotAction plotAction = (Sprite::PlotAction)argUnsigned(tokens, 3, 0);
-            Rect<OS::Unit> rect;
-            const Rect<OS::Unit>* sourceRect = sourceRectFromTokens(tokens, 4, rect);
+            Sprite::PixelRect rect;
+            const Sprite::PixelRect* sourceRect = sourceRectFromTokens(tokens, 4, rect);
             Sprite::Coords coords;
             for (size_t i = 0; i < 4; i++) {
                 coords[i].x = Draw::Unit::fromRaw(argSigned(tokens, 9 + i * 2, 0));
@@ -1090,10 +1095,11 @@ static bool dispatch(const std::vector<std::string>& tokens,
             decodeQuotedBytes(joinTokensFrom(tokens, 17), spriteBytes);
             Sprite::Selector sprite = spriteSelectorFromPayload(spriteBytes, areaStorage);
             CoreJobWS& job = currentJob(replay);
-            if (op == "sprite_plotmasktransformed_coords")
-                err = sprite_plotmasktransformed(reason, sprite, flags, sourceRect, plotAction, coords, job);
-            else
-                err = sprite_plotspritetransformed(reason, sprite, flags, sourceRect, plotAction, coords, nullptr, job);
+            TransformedSprite block(reason, sprite, (Sprite::TransformFlag)flags,
+                                    plotAction, nullptr);
+            block.sourceRect = sourceRect;
+            block.coords = coords;
+            err = sprite_plottransformed(block, job);
         }
     } else if (op == "vdu5_char") {
         err = ensureJob(replay);

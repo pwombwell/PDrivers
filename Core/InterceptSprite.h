@@ -13,6 +13,7 @@
 class CoreWS;
 class CoreJobWS;
 class ScopedEscapeEnable;
+struct SpritePlotBlock;
 
 using namespace riscos::Geometry;
 
@@ -35,8 +36,7 @@ private:
                            Geometry::Point<OS::Unit> point,
                            const Sprite::ScaleFactor* scale);
 
-    VectorReturn handleMask(uint32_t reason,
-                            const Sprite::Selector& sprite,
+    VectorReturn handleMask(SpritePlotBlock& block,
                             Geometry::Point<OS::Unit> point,
                             const Sprite::ScaleFactor* scale);
 
