@@ -112,7 +112,7 @@ MyError RLEncode::outputStringL1()
     if (m_len == 0)
         return nullptr;
 
-    if ((err = m_output.num(m_len)) != nullptr)
+    if ((err = m_output.numSpace(m_len)) != nullptr)
         return err;
 
     const uint8_t* str = m_buffer;

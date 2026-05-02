@@ -600,7 +600,7 @@ static MyError sprite_putchunk_allatonce(const uint8_t *data_base,
                     return err;
                 line_count = 32;
             }
-            if ((err = output.writeHexByte((uint8_t)grey)) != nullptr)
+            if ((err = output.hex((uint8_t)grey)) != nullptr)
                 return err;
 #endif
 

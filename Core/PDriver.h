@@ -11,7 +11,6 @@
 #include "RLibX/OS.h"
 
 class CoreJobWS;
-struct CoreSetDriverArgs;
 class PDriverInfo;
 struct PDriverPageSize;
 struct SetPDriverInfo;
@@ -422,7 +421,7 @@ public:
 
     static MyError badSWI(OS::Regs& regs);
     static MyError miscOp(OS::Regs& regs);
-    static MyError setDriver(CoreSetDriverArgs& args);
+    static MyError setDriver(const OS::Regs& regs);
     static MyError JPEGSWI(OS::Regs& regs);
 };
 

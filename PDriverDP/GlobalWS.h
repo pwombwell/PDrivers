@@ -58,7 +58,7 @@ public:
     uint32_t printer_stringblocksize;
     void* printer_stringblockptr;
 
-    uint8_t pending_pdumper_command[256];
+    char pending_pdumper_command[256];
     uint32_t pending_info_flag;
 
     uint8_t pending_info_data[256]; // FIXME: Similarly, this is set by configure_setdriver().

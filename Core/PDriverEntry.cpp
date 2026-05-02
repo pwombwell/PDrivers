@@ -455,14 +455,7 @@ _kernel_oserror* PDriver_SetDriver_Handler(int number,
              regs[1], regs[2], regs[3], regs[4], regs[5]);
     (void)number;
 
-    CoreSetDriverArgs args;
-    args.r1 = regs[1];
-    args.r2 = regs[2];
-    args.r3 = regs[3];
-    args.r4 = regs[4];
-    args.r5 = regs[5];
-
-    return PDriver::setDriver(args).toKernelOSError();
+    return PDriver::setDriver(regs).toKernelOSError();
 }
 
 // ----------------------------------------------------------------------------

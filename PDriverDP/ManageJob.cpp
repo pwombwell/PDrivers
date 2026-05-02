@@ -141,7 +141,7 @@ CoreJobWS* managejob_allocate(FileHandle file, bool illustration, CoreWS& ws)
     PDriverWS& dpWS = ws.toPDriverWS();
 
     if (dpWS.printer_pdumper_pointer == nullptr) {
-        const char *cmd = (const char *)(uintptr_t)dpWS.pending_pdumper_command;
+        const char *cmd = dpWS.pending_pdumper_command;
         if (cmd && cmd[0] != '\0') {
             MyError cliErr = XOS_CLI(cmd);
             if (cliErr) {
@@ -152,17 +152,17 @@ CoreJobWS* managejob_allocate(FileHandle file, bool illustration, CoreWS& ws)
             return nullptr;
     }
 
-    JobWS *dpJobWS = new JobWS(file, illustration, ws);
-    if (dpJobWS == nullptr)
+    JobWS* newJob = new JobWS(file, illustration, ws);
+    if (newJob == nullptr)
         return nullptr;
 
-    dpJobWS->config().copyFrom(dpWS);
+    newJob->config().copyFrom(dpWS);
 
 #if Medusa
-    sprite_clear32Ktable(*dpJobWS);
+    sprite_clear32Ktable(*newJob);
 #endif
 
-    return dpJobWS;
+    return newJob;
 }
 
 void managejob_destroy(CoreJobWS* coreJobWS)

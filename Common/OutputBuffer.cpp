@@ -136,12 +136,13 @@ MyError OutputBuffer::num(Draw::Unit value)
 // `output_hexbyte`
 MyError OutputBuffer::hex(uint8_t value)
 {
-    static const char hexdigits[] = "0123456789ABCDEF";
-    MyError err = byte(hexdigits[(value >> 4) & 0xF]);
-    if (err) {
-        return err;
-    }
-    return byte(hexdigits[value & 0xF]);
+    static const char hexdigits[] = "0123456789abcdef";
+    char buf[2];
+
+    buf[0] = hexdigits[(value >> 4) & 0xF];
+    buf[1] = hexdigits[value & 0xF];
+
+    return str(buf, 2);
 }
 
 // `output_numberspace`

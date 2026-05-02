@@ -79,16 +79,16 @@ public:
     void includeBoundingBox(const Rect<Unit>& bounds);
     Rect<Unit> boundingBoxOrEmpty() const;
 
-    bool useCtrlD() const { return !!(unsigned(m_flags) & unsigned(Flag_UseCtrlD)); }
-    bool verbose() const { return !!(unsigned(m_flags) & unsigned(Flag_Verbose)); }
+    bool useCtrlD() const { return !!(m_flags & Flag_UseCtrlD); }
+    bool verbose() const { return !!(m_flags & Flag_Verbose); }
     void setVerbose(bool verbose) { setFlag(Flag_Verbose, verbose); }
-    bool accents() const { return !!(unsigned(m_flags) & unsigned(Flag_Accents)); }
-    bool level2() const { return !!(unsigned(m_flags) & unsigned(Flag_Level2)); }
+    bool accents() const { return !!(m_flags & Flag_Accents); }
+    bool level2() const { return !!(m_flags & Flag_Level2); }
 
-    bool shouldSendPrologue() const { return !!(unsigned(m_flags) & unsigned(Flag_SendPrologue)); }
+    bool shouldSendPrologue() const { return !!(m_flags & Flag_SendPrologue); }
     void markPrologueSent() { setFlag(Flag_SendPrologue, false); }
 
-    bool clipped() const { return !!(unsigned(m_flags) & unsigned(Flag_Clipped)); }
+    bool clipped() const { return !!(m_flags & Flag_Clipped); }
     void setClipped(bool clipped) { setFlag(Flag_Clipped, clipped); }
 
     int32_t sourceClipX() const { return m_sourceClipX; }

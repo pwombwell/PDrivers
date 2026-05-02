@@ -129,16 +129,16 @@ MyError configure_setprinter(CoreWS& ws)
     return ws.messages.lookupError(ErrorBlock_PrintBadSetPrinter);
 }
 
-MyError configure_setdriver(const CoreSetDriverArgs& args, CoreWS& ws)
+MyError configure_setdriver(const OS::Regs& regs, CoreWS& ws)
 {
     PDriverWS* dp_ws = (PDriverWS *)&ws;
 
-    uint32_t pdumper_number = args.r1;
-    const char* command = (const char *)(uintptr_t)args.r2;
-    const uint8_t* pdumper_data = (const uint8_t *)(uintptr_t)args.r3;
-    const uint8_t* config_block = (const uint8_t *)(uintptr_t)args.r4;
+    uint32_t pdumper_number = regs[1];
+    const char* command = regs.as<const char *>(2);
+    const uint8_t* pdumper_data = regs.as<const uint8_t*>(3);
+    const uint8_t* config_block = regs.as<const uint8_t*>(4);
 
-    dp_ws->printer_configureword = args.r5;
+    dp_ws->printer_configureword = regs[5];
 
     if (config_block)
         memcpy(&dp_ws->printer_dump_depth, config_block, 256);

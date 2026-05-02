@@ -26,11 +26,11 @@ public:
     // ...with the added bonus that they actually allow slightly nicer
     // getters for differing types. They'll be even better with 'auto'.
     template <typename T> T as(size_t i) {
-        return reinterpret_cast<T>(static_cast<uintptr_t>(m_regs[i]));
+        return (T)(uintptr_t)m_regs[i];
     }
 
     template <typename T> T as(size_t i) const {
-        return reinterpret_cast<T>(static_cast<uintptr_t>(m_regs[i]));
+        return (T)(uintptr_t)m_regs[i];
     }
 
     void set(size_t i, uint32_t value) { m_regs[i] = value; }

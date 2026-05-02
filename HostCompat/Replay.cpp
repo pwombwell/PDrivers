@@ -797,13 +797,14 @@ static bool dispatch(const std::vector<std::string>& tokens,
     } else if (op == "configure_setdriver") {
         err = ensureConfigured(replay);
         if (err == nullptr) {
-            CoreSetDriverArgs args = {0, 0, 0, 0, 0};
-            args.r1 = argUnsigned(tokens, 1, 0);
-            args.r2 = argUnsigned(tokens, 2, 0);
-            args.r3 = argUnsigned(tokens, 3, 0);
-            args.r4 = argUnsigned(tokens, 4, 0);
-            args.r5 = argUnsigned(tokens, 5, 0);
-            err = configure_setdriver(args, replay.m_ws);
+            OS::Regs regs;
+            regs[0] = argUnsigned(tokens, 0, 0);
+            regs[1] = argUnsigned(tokens, 1, 0);
+            regs[2] = argUnsigned(tokens, 2, 0);
+            regs[3] = argUnsigned(tokens, 3, 0);
+            regs[4] = argUnsigned(tokens, 4, 0);
+            regs[5] = argUnsigned(tokens, 5, 0);
+            err = configure_setdriver(regs, replay.m_ws);
         }
     } else if (op == "managejob_allocate") {
         err = ensureConfigured(replay);

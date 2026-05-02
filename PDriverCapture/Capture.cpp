@@ -505,14 +505,14 @@ MyError configure_setprinter(CoreWS& ws)
     return nullptr;
 }
 
-MyError configure_setdriver(const CoreSetDriverArgs& args, CoreWS& ws)
+MyError configure_setdriver(const OS::Regs& regs, CoreWS& ws)
 {
     JobWS* job = (JobWS*)ws.currentJob();
     if (!job)
         return nullptr;
 
-    return captureLogf(*job, "configure_setdriver %u %u %u %u %u",
-                       args.r1, args.r2, args.r3, args.r4, args.r5);
+    return captureLogf(*job, "configure_setdriver %u %u %u %u %u %u",
+                       regs[0], regs[0], regs[1], regs[2], regs[3], regs[4], regs[5]);
 }
 
 CoreJobWS* managejob_allocate(FileHandle file, bool illustration, CoreWS& ws)

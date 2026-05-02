@@ -432,9 +432,9 @@ MyError PDriver::insertIllustration(FileHandle insertFrom,
     return picture_insert(insertFrom, clipPath, bottomLeft, bottomRight, topLeft);
 }
 
-MyError PDriver::setDriver(CoreSetDriverArgs& args)
+MyError PDriver::setDriver(const OS::Regs& regs)
 {
-    return configure_setdriver(args, CoreWS::instance());
+    return configure_setdriver(regs, CoreWS::instance());
 }
 
 MyError PDriver::declareFont(uint32_t fontHandle, const char* name,

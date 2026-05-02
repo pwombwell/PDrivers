@@ -109,8 +109,7 @@ MyError configure_setprinter(CoreWS& ws)
     return ws.messages.lookupError(ErrorBlock_PrintBadSetPrinter);
 }
 
-MyError configure_setdriver(const CoreSetDriverArgs& args,
-                           CoreWS& ws)
+MyError configure_setdriver(const OS::Regs& regs, CoreWS& ws)
 {
     PDriverWS& psWS = *(PDriverWS *)&ws;
 
@@ -119,7 +118,7 @@ MyError configure_setdriver(const CoreSetDriverArgs& args,
                               PS::Document::Flag_Accents |
                               PS::Document::Flag_Level2;
 
-    PS::Document::Flag flags = (PS::Document::Flag)args.r1;
+    PS::Document::Flag flags = regs.as<PS::Document::Flag>(0);
     psWS.flags = flags & mask;
 
     return nullptr;

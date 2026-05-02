@@ -66,12 +66,12 @@ static MyError miscop_addpdumper(CoreWS& ws, OS::Regs& args)
         dp_ws->printer_pdumper_pointer = pdumper;
 
         if (dp_ws->pending_info_flag != 0) {
-            CoreSetDriverArgs sd;
-            sd.r1 = dp_ws->printer_pdumper_number;
-            sd.r2 = (uint32_t)(uintptr_t)dp_ws->pending_pdumper_command;
-            sd.r3 = (uint32_t)(uintptr_t)dp_ws->pending_info_data;
-            sd.r4 = (uint32_t)(uintptr_t)&dp_ws->printer_dump_depth;
-            sd.r5 = dp_ws->printer_configureword;
+            OS::Regs sd;
+            sd[1] = dp_ws->printer_pdumper_number;
+            sd[2] = (uint32_t)(uintptr_t)dp_ws->pending_pdumper_command;
+            sd[3] = (uint32_t)(uintptr_t)dp_ws->pending_info_data;
+            sd[4] = (uint32_t)(uintptr_t)&dp_ws->printer_dump_depth;
+            sd[5] = dp_ws->printer_configureword;
             if ((err = configure_setdriver(sd, ws)) != nullptr)
                 return err;
             dp_ws->pending_info_flag = 0;

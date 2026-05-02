@@ -106,8 +106,7 @@ MyError configure_setprinter(CoreWS& ws)
     return ws.messages.lookupError(ErrorBlock_PrintBadSetPrinter);
 }
 
-MyError configure_setdriver(const CoreSetDriverArgs& args,
-                           CoreWS& ws)
+MyError configure_setdriver(const OS::Regs& regs, CoreWS& ws)
 {
     PDriverWS& psWS = *(PDriverWS *)&ws;
 

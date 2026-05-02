@@ -66,17 +66,8 @@ MyError configure_makeerror(PDriverInfo::Features mask,
 /* Backend-specific PDriver_SetPrinter handling. */
 MyError configure_setprinter(CoreWS& ws);
 
-// Driver-specific parameters passed to PDriver_SetDriver (R1-R5).
-struct CoreSetDriverArgs {
-    uint32_t r1;
-    uint32_t r2;
-    uint32_t r3;
-    uint32_t r4;
-    uint32_t r5;
-};
-
 /* Backend-specific PDriver_SetDriver handling. */
-MyError configure_setdriver(const CoreSetDriverArgs& args, CoreWS& ws);
+MyError configure_setdriver(const OS::Regs& regs, CoreWS& ws);
 
 
 /* Job management routines. */
