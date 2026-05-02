@@ -30,7 +30,7 @@ static MyError transsprite_output_realspace(int32_t numerator,
     if (err)
         return err;
 
-    return output.write(' ');
+    return output.str(' ');
 }
 
 static MyError transsprite_output_fixed16_16_space(int32_t value,
@@ -53,21 +53,21 @@ static MyError transsprite_output_integer_cm(int32_t a,
                                                      int32_t f,
                                              Output& output)
 {
-    MyError err = output.writeSpace(a);
+    MyError err = output.numSpace(a);
     if (err) {
         return err;
     }
-    if ((err = output.writeSpace(b)) != nullptr)
+    if ((err = output.numSpace(b)) != nullptr)
         return err;
-    if ((err = output.writeSpace(c)) != nullptr)
+    if ((err = output.numSpace(c)) != nullptr)
         return err;
-    if ((err = output.writeSpace(d)) != nullptr)
+    if ((err = output.numSpace(d)) != nullptr)
         return err;
-    if ((err = output.writeSpace(e)) != nullptr)
+    if ((err = output.numSpace(e)) != nullptr)
         return err;
-    if ((err = output.writeSpace(f)) != nullptr)
+    if ((err = output.numSpace(f)) != nullptr)
         return err;
-    return output.write("cm\n");
+    return output.str("cm\n");
 }
 
 static MyError handleParallelogram(Output& output, TransformedSprite& block, bool flippedX, bool flippedY, JobWS& job)
@@ -117,8 +117,10 @@ static MyError handleParallelogram(Output& output, TransformedSprite& block, boo
         return err;
     if ((err = transsprite_output_fixed24_8_space(f, output)) != nullptr)
         return err;
-    if ((err = output.write("cm\n")) != nullptr)
+    if ((err = output.str("cm\n")) != nullptr)
         return err;
+
+    return nullptr;
 }
 
 static MyError handleMatrix(Output& output, const Sprite::Info& spriteInfo,
@@ -139,7 +141,7 @@ static MyError handleMatrix(Output& output, const Sprite::Info& spriteInfo,
         return err;
     if ((err = transsprite_output_fixed24_8_space(block.matrix.f.raw(), output)) != nullptr)
         return err;
-    if ((err = output.write("cm\n")) != nullptr)
+    if ((err = output.str("cm\n")) != nullptr)
         return err;
 
     uint32_t eigX, eigY;

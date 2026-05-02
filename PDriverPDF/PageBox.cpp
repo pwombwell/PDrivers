@@ -22,13 +22,13 @@ static MyError pagebox_clearclips(JobWS& jobWS)
         return err;
 
     if (jobWS.jobclipped) {
-        if ((err = output.write("Q\n")) != nullptr)
+        if ((err = output.str("Q\n")) != nullptr)
             return err;
 
         jobWS.jobclipped = false;
     }
     while (jobWS.jobbaseclip != 0) {
-        if ((err = output.write("Q\n")) != nullptr)
+        if ((err = output.str("Q\n")) != nullptr)
             return err;
 
         jobWS.jobbaseclip -= 1;
@@ -44,27 +44,27 @@ static MyError output_user_transform(CoreJobWS& coreJob,
     MyError err;
     if ((err = output.writeReal(coreJob.userstransform.a.raw(), 65536)) != nullptr)
         return err;
-    if ((err = output.write(' ')) != nullptr)
+    if ((err = output.str(' ')) != nullptr)
         return err;
     if ((err = output.writeReal(coreJob.userstransform.b.raw(), 65536)) != nullptr)
         return err;
-    if ((err = output.write(' ')) != nullptr)
+    if ((err = output.str(' ')) != nullptr)
         return err;
     if ((err = output.writeReal(coreJob.userstransform.c.raw(), 65536)) != nullptr)
         return err;
-    if ((err = output.write(' ')) != nullptr)
+    if ((err = output.str(' ')) != nullptr)
         return err;
     if ((err = output.writeReal(coreJob.userstransform.d.raw(), 65536)) != nullptr)
         return err;
-    if ((err = output.write(' ')) != nullptr)
+    if ((err = output.str(' ')) != nullptr)
         return err;
     if ((err = output.writeReal(coreJob.usersbottomleft.x.raw(), 400)) != nullptr)
         return err;
-    if ((err = output.write(' ')) != nullptr)
+    if ((err = output.str(' ')) != nullptr)
         return err;
     if ((err = output.writeReal(coreJob.usersbottomleft.y.raw(), 400)) != nullptr)
         return err;
-    return output.write(" cm\n");
+    return output.str(" cm\n");
 }
 
 MyError pagebox_setup(int32_t copies,
@@ -82,7 +82,7 @@ MyError pagebox_setup(int32_t copies,
 
 #if PSDebugPageBox
     Output& output(jobWS.output());
-    MyError err = output.write("% pagebox_setup\n");
+    MyError err = output.str("% pagebox_setup\n");
     if (err) {
         return err;
     }
@@ -108,7 +108,7 @@ MyError pagebox_nextbox(uint32_t& copies,
     JobWS& job = (JobWS&)coreJob;
 #if PSDebugPageBox
     Output& output(job.output());
-    if ((err = output.write("% pagebox_nextbox\n")) != nullptr)
+    if ((err = output.str("% pagebox_nextbox\n")) != nullptr)
         return err;
 #endif
 
@@ -149,14 +149,14 @@ MyError pagebox_setmaxbox(CoreJobWS& coreJob)
     JobWS& jobWS = (JobWS&)coreJob;
     Output& output(jobWS.output());
 #if PSDebugPageBox
-    if ((err = output.write("% pagebox_setmaxbox\n")) != nullptr)
+    if ((err = output.str("% pagebox_setmaxbox\n")) != nullptr)
         return err;
 #endif
 
     if ((err = pagebox_clearclips(jobWS)) != nullptr)
         return err;
 
-    if ((err = output.write("q\n")) != nullptr)
+    if ((err = output.str("q\n")) != nullptr)
         return err;
 
     /* The PS backend treats setmaxbox as a clip reset.  Keep explicit
@@ -175,7 +175,7 @@ MyError pagebox_cleartobg(CoreJobWS& coreJob)
 #if PSDebugPageBox
     JobWS& job = (JobWS&)coreJob;
     Output& output(job.output());
-    if ((err = output.write("% pagebox_cleartobg\n")) != nullptr)
+    if ((err = output.str("% pagebox_cleartobg\n")) != nullptr)
         return err;
 #endif
 
@@ -191,7 +191,7 @@ MyError pagebox_setnewbox(const Rect<OS::Unit>& box, CoreJobWS& coreJob)
 #if PSDebugPageBox
     {
         Output& output(jobWS.output());
-        MyError err = output.write("% pagebox_setnewbox\n");
+        MyError err = output.str("% pagebox_setnewbox\n");
         if (err) {
             return err;
         }
@@ -204,12 +204,12 @@ MyError pagebox_setnewbox(const Rect<OS::Unit>& box, CoreJobWS& coreJob)
         return err;
 
     Output& output(jobWS.output());
-    if ((err = output.write("q\n")) != nullptr)
+    if ((err = output.str("q\n")) != nullptr)
         return err;
 
     if ((err = output.writeRect(box)) != nullptr)
         return err;
-    if ((err = output.write("W\nn\n")) != nullptr)
+    if ((err = output.str("W\nn\n")) != nullptr)
         return err;
 
     jobWS.jobclipped = true;

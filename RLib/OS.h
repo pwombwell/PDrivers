@@ -33,6 +33,12 @@ public:
         return reinterpret_cast<T>(static_cast<uintptr_t>(m_regs[i]));
     }
 
+    void set(size_t i, uint32_t value) { m_regs[i] = value; }
+
+    template <typename T> void set(size_t i, const T* value) {
+        m_regs[i] = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(value));
+    }
+
 private:
     uint32_t m_regs[10];
 };

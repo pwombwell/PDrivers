@@ -45,7 +45,7 @@ MyError managejob_init(const char* title, CoreJobWS& coreJob)
 #if PSDebugManageJ
     Output& output(job.output());
 
-    if ((err = output.write("% managejob_init\n")) != nullptr)
+    if ((err = output.str("% managejob_init\n")) != nullptr)
         return err;
 #endif
 
@@ -80,7 +80,7 @@ MyError managejob_finalise(CoreJobWS& coreJob)
 
 #if PSDebugManageJ
     Output& output(job.output());
-    if ((err = output.write("% managejob_finalise\n")) != nullptr)
+    if ((err = output.str("% managejob_finalise\n")) != nullptr)
         return err;
 #endif
 

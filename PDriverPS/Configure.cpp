@@ -57,11 +57,11 @@ MyError configure_init(CoreWS& ws)
     const PDriverInfo::Features features = PDriverInfo::Colour_Greys |
                                            PDriverInfo::Plotting_TransformedSprites |
                                            PDriverInfo::Plotting_TransformedFonts |
-                                           PDriverInfo::Plotting_DrawPageFlags |
                                            PDriverInfo::Features_ArbitraryTransforms |
                                            PDriverInfo::Features_MiscOp |
                                            PDriverInfo::Features_SetDevice |
-                                           PDriverInfo::Features_DeclareFont;
+                                           PDriverInfo::Features_DeclareFont |
+                                           PDriverInfo::Plotting_DrawPageFlags;
     const char* printerName = nullptr;
     const uint32_t htoneResX = 40;
     const uint32_t htoneResY = 40;
@@ -120,7 +120,7 @@ MyError configure_setdriver(const CoreSetDriverArgs& args,
                               PS::Document::Flag_Level2;
 
     PS::Document::Flag flags = (PS::Document::Flag)args.r1;
-    psWS.flags = flags & ~mask;
+    psWS.flags = flags & mask;
 
     return nullptr;
 }

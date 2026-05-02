@@ -150,21 +150,21 @@ static MyError captureWriteQuotedBytes(OutputBuffer& out,
                                        const uint8_t* bytes,
                                        uint32_t length)
 {
-    MyError err = out.write('\'');
+    MyError err = out.str('\'');
     for (uint32_t i = 0; i < length; i++) {
         if (err == nullptr)
-            err = out.write("\\x");
+            err = out.str("\\x");
         if (err == nullptr)
-            err = out.writeHexByte(bytes != nullptr ? bytes[i] : 0);
+            err = out.hex(bytes != nullptr ? bytes[i] : 0);
     }
     if (err == nullptr)
-        err = out.write('\'');
+        err = out.str('\'');
     return err;
 }
 
 static MyError captureEndLine(OutputBuffer& out)
 {
-    MyError err = out.write('\n');
+    MyError err = out.str('\n');
     if (err == nullptr)
         err = out.flush();
     return err;
@@ -201,39 +201,39 @@ static MyError captureWriteSpritePayload(OutputBuffer& out,
 
 static MyError captureWriteScale(OutputBuffer& out, const Sprite::ScaleFactor* scale)
 {
-    MyError err = out.write(' ');
+    MyError err = out.str(' ');
     if (err == nullptr)
-        err = out.write(scale != nullptr ? scale->multiplierX : 1);
+        err = out.num(scale != nullptr ? scale->multiplierX : 1);
     if (err == nullptr)
-        err = out.write(' ');
+        err = out.str(' ');
     if (err == nullptr)
-        err = out.write(scale != nullptr ? scale->multiplierY : 1);
+        err = out.num(scale != nullptr ? scale->multiplierY : 1);
     if (err == nullptr)
-        err = out.write(' ');
+        err = out.str(' ');
     if (err == nullptr)
-        err = out.write(scale != nullptr ? scale->divisorX : 1);
+        err = out.num(scale != nullptr ? scale->divisorX : 1);
     if (err == nullptr)
-        err = out.write(' ');
+        err = out.str(' ');
     if (err == nullptr)
-        err = out.write(scale != nullptr ? scale->divisorY : 1);
+        err = out.num(scale != nullptr ? scale->divisorY : 1);
     return err;
 }
 
 static MyError captureWriteSourceRect(OutputBuffer& out, const Rect<OS::Unit>* sourceRect)
 {
-    MyError err = out.write(' ');
+    MyError err = out.str(' ');
     if (err == nullptr)
-        err = out.write(sourceRect != nullptr ? uint32_t(1) : uint32_t(0));
+        err = out.num(sourceRect != nullptr ? uint32_t(1) : uint32_t(0));
     if (err == nullptr)
-        err = out.write(' ');
+        err = out.str(' ');
     if (err == nullptr)
-        err = out.writeSpace(sourceRect != nullptr ? sourceRect->x0.raw() : 0);
+        err = out.numSpace(sourceRect != nullptr ? sourceRect->x0.raw() : 0);
     if (err == nullptr)
-        err = out.writeSpace(sourceRect != nullptr ? sourceRect->y0.raw() : 0);
+        err = out.numSpace(sourceRect != nullptr ? sourceRect->y0.raw() : 0);
     if (err == nullptr)
-        err = out.writeSpace(sourceRect != nullptr ? sourceRect->x1.raw() : 0);
+        err = out.numSpace(sourceRect != nullptr ? sourceRect->x1.raw() : 0);
     if (err == nullptr)
-        err = out.write(sourceRect != nullptr ? sourceRect->y1.raw() : 0);
+        err = out.num(sourceRect != nullptr ? sourceRect->y1.raw() : 0);
     return err;
 }
 
@@ -863,11 +863,11 @@ MyError sprite_put(SpritePlotBlock& block,
              (long)point.y.raw(),
              (unsigned)block.plotAction);
     OutputBuffer out(job.jobhandle);
-    MyError err = out.write(prefix);
+    MyError err = out.str(prefix);
     if (err == nullptr)
         err = captureWriteScale(out, scale);
     if (err == nullptr)
-        err = out.write(' ');
+        err = out.str(' ');
     if (err == nullptr)
         err = captureWriteSpritePayload(out, block.sprite);
     if (err == nullptr)
@@ -887,11 +887,11 @@ MyError sprite_mask(SpritePlotBlock& block,
              (long)point.x.raw(),
              (long)point.y.raw());
     OutputBuffer out(job.jobhandle);
-    MyError err = out.write(prefix);
+    MyError err = out.str(prefix);
     if (err == nullptr)
         err = captureWriteScale(out, scale);
     if (err == nullptr)
-        err = out.write(' ');
+        err = out.str(' ');
     if (err == nullptr)
         err = captureWriteSpritePayload(out, block.sprite);
     if (err == nullptr)
@@ -914,7 +914,7 @@ MyError sprite_plotmasktransformed(uint32_t reason,
              (unsigned)flags,
              (unsigned)plotAction);
     OutputBuffer out(job.jobhandle);
-    MyError err = out.write(prefix);
+    MyError err = out.str(prefix);
     if (err == nullptr)
         err = captureWriteSourceRect(out, sourceRect);
     snprintf(prefix, sizeof(prefix),
@@ -926,7 +926,7 @@ MyError sprite_plotmasktransformed(uint32_t reason,
              (long)matrix.e.raw(),
              (long)matrix.f.raw());
     if (err == nullptr)
-        err = out.write(prefix);
+        err = out.str(prefix);
     if (err == nullptr)
         err = captureWriteSpritePayload(out, sprite);
     if (err == nullptr)
@@ -949,7 +949,7 @@ MyError sprite_plotmasktransformed(uint32_t reason,
              (unsigned)flags,
              (unsigned)plotAction);
     OutputBuffer out(job.jobhandle);
-    MyError err = out.write(prefix);
+    MyError err = out.str(prefix);
     if (err == nullptr)
         err = captureWriteSourceRect(out, sourceRect);
     snprintf(prefix, sizeof(prefix),
@@ -963,7 +963,7 @@ MyError sprite_plotmasktransformed(uint32_t reason,
              (long)coords[3].x.raw(),
              (long)coords[3].y.raw());
     if (err == nullptr)
-        err = out.write(prefix);
+        err = out.str(prefix);
     if (err == nullptr)
         err = captureWriteSpritePayload(out, sprite);
     if (err == nullptr)
@@ -991,7 +991,7 @@ MyError sprite_plotspritetransformed(uint32_t reason,
              (unsigned)flags,
              (unsigned)plotAction);
     OutputBuffer out(job.jobhandle);
-    MyError err = out.write(prefix);
+    MyError err = out.str(prefix);
     if (err == nullptr)
         err = captureWriteSourceRect(out, sourceRect);
     snprintf(prefix, sizeof(prefix),
@@ -1003,7 +1003,7 @@ MyError sprite_plotspritetransformed(uint32_t reason,
              (long)matrix.e.raw(),
              (long)matrix.f.raw());
     if (err == nullptr)
-        err = out.write(prefix);
+        err = out.str(prefix);
     if (err == nullptr)
         err = captureWriteSpritePayload(out, sprite);
     if (err == nullptr)
@@ -1029,7 +1029,7 @@ MyError sprite_plotspritetransformed(uint32_t reason,
              (unsigned)flags,
              (unsigned)plotAction);
     OutputBuffer out(job.jobhandle);
-    MyError err = out.write(prefix);
+    MyError err = out.str(prefix);
     if (err == nullptr)
         err = captureWriteSourceRect(out, sourceRect);
     snprintf(prefix, sizeof(prefix),
@@ -1043,7 +1043,7 @@ MyError sprite_plotspritetransformed(uint32_t reason,
              (long)coords[3].x.raw(),
              (long)coords[3].y.raw());
     if (err == nullptr)
-        err = out.write(prefix);
+        err = out.str(prefix);
     if (err == nullptr)
         err = captureWriteSpritePayload(out, sprite);
     if (err == nullptr)
@@ -1295,7 +1295,7 @@ MyError jpeg_plotscaled(const uint8_t* jpeg,
              (unsigned)divY);
     OutputBuffer out(job.jobhandle);
 
-    err = out.write(prefix);
+    err = out.str(prefix);
     if (err == nullptr)
         err = captureWriteQuotedBytes(out, jpeg, length);
     if (err == nullptr)
@@ -1322,7 +1322,7 @@ MyError jpeg_plottransformed(const uint8_t* jpeg,
              (long)matrix.f.raw());
     OutputBuffer out(job.jobhandle);
 
-    err = out.write(prefix);
+    err = out.str(prefix);
     if (err == nullptr)
         err = captureWriteQuotedBytes(out, jpeg, length);
     if (err == nullptr)
@@ -1347,7 +1347,7 @@ MyError jpeg_plottransformed(const uint8_t* jpeg,
              (long)coords[3].x.raw(),
              (long)coords[3].y.raw());
     OutputBuffer out(job.jobhandle);
-    MyError err = out.write(prefix);
+    MyError err = out.str(prefix);
     if (err == nullptr)
         err = captureWriteQuotedBytes(out, jpeg, length);
     if (err == nullptr)

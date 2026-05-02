@@ -32,12 +32,6 @@
 #define PSSprFillChunk 0
 #define PSSprInverted 0
 
-#define PSSprRLEncode 1
-#define PSSprRLMaxStr 128
-#define PSSprRLMaxStrL2 128
-#define PSSprRLMinRun 5
-#define PSSprRLMinRunL2 3
-
 #define PSFlushAtEOL 1
 #define PSAxisAlignedJustification 1
 

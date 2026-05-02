@@ -198,7 +198,7 @@ static MyError pagebox_generateprologue_newstyle(JobWS& job)
     PS::FontCatalogue& fonts(document.fonts());
 
 #if PSDebugPageBox
-    MyError err = output.write("XXXX Entered pagebox_generateprologue_newstyle\n");
+    MyError err = output.str("XXXX Entered pagebox_generateprologue_newstyle\n");
     if (err) {
         return err;
     }
@@ -212,9 +212,9 @@ static MyError pagebox_generateprologue_newstyle(JobWS& job)
     DeclaredFont* node = fonts.firstDeclaredFont();
 debugLog("declaring fonts list %p", node);
     if (node != nullptr) {
-        if ((err = output.write('\n')) != nullptr)
+        if ((err = output.str('\n')) != nullptr)
             return err;
-        if ((err = output.write("PDdict begin userdict begin\n")) != nullptr)
+        if ((err = output.str("PDdict begin userdict begin\n")) != nullptr)
             return err;
     }
 
@@ -241,11 +241,11 @@ debugLog("declaring fonts list %p", node);
     }
 
     if (fonts.hasDeclaredFontEntries()) {
-        if ((err = output.write("end end\n")) != nullptr)
+        if ((err = output.str("end end\n")) != nullptr)
             return err;
     }
 
-    return output.write('\n');
+    return output.str('\n');
 }
 
 MyError pagebox_setup(int32_t copies,
@@ -264,7 +264,7 @@ MyError pagebox_setup(int32_t copies,
     ws.m_countingPass = false;
 
 #if PSDebugPageBox
-    MyError err = output.write("% pagebox_setup\n");
+    MyError err = output.str("% pagebox_setup\n");
     if (err) {
         return err;
     }
@@ -293,26 +293,26 @@ MyError pagebox_setup(int32_t copies,
     }
 
     document.includeBoundingBox(bounds);
-    if ((err = output.write("%%Page: ")) != nullptr)
+    if ((err = output.str("%%Page: ")) != nullptr)
         return err;
     if (page_number != nullptr) {
         if ((err = output_string(page_number, 33, 126, output)) != nullptr)
             return err;
     } else {
-        if ((err = output.write('?')) != nullptr)
+        if ((err = output.str('?')) != nullptr)
             return err;
     }
-    if ((err = output.write(' ')) != nullptr)
+    if ((err = output.str(' ')) != nullptr)
         return err;
-    if ((err = output.write((int32_t)job.numberofpages)) != nullptr)
+    if ((err = output.num((int32_t)job.numberofpages)) != nullptr)
         return err;
-    if ((err = output.write('\n')) != nullptr)
+    if ((err = output.str('\n')) != nullptr)
         return err;
 
     if (bounds.isEmpty())
         bounds.set(0, 0, 0, 0);
 
-    if ((err = output.write("%%PageBoundingBox: ")) != nullptr)
+    if ((err = output.str("%%PageBoundingBox: ")) != nullptr)
         return err;
     if ((err = output.writeCoordPair(bounds.bottomLeft())) != nullptr)
         return err;
@@ -320,33 +320,33 @@ MyError pagebox_setup(int32_t copies,
         return err;
     if ((err = output.writeCoord(bounds.y1)) != nullptr)
         return err;
-    if ((err = output.write('\n')) != nullptr)
+    if ((err = output.str('\n')) != nullptr)
         return err;
 
-    if ((err = output.write("PDdict begin\n")) != nullptr)
+    if ((err = output.str("PDdict begin\n")) != nullptr)
         return err;
 
     if ((err = output_save(job)) != nullptr)
         return err;
 
-    if ((err = output.write(job.pageSize.rect.x0)) != nullptr)
+    if ((err = output.num(job.pageSize.rect.x0)) != nullptr)
         return err;
-    if ((err = output.write(" MP ")) != nullptr)
+    if ((err = output.str(" MP ")) != nullptr)
         return err;
-    if ((err = output.write(job.pageSize.rect.y0)) != nullptr)
+    if ((err = output.num(job.pageSize.rect.y0)) != nullptr)
         return err;
-    if ((err = output.write(" MP ")) != nullptr)
+    if ((err = output.str(" MP ")) != nullptr)
         return err;
-    if ((err = output.write(job.pageSize.rect.x1)) != nullptr)
+    if ((err = output.num(job.pageSize.rect.x1)) != nullptr)
         return err;
-    if ((err = output.write(" MP ")) != nullptr)
+    if ((err = output.str(" MP ")) != nullptr)
         return err;
-    if ((err = output.write(job.pageSize.rect.y1)) != nullptr)
+    if ((err = output.num(job.pageSize.rect.y1)) != nullptr)
         return err;
-    if ((err = output.write(" MP \n")) != nullptr)
+    if ((err = output.str(" MP \n")) != nullptr)
         return err;
 
-    return output.write("PS\n");
+    return output.str("PS\n");
 }
 
 MyError pagebox_nextbox(uint32_t& copies,
@@ -361,7 +361,7 @@ MyError pagebox_nextbox(uint32_t& copies,
     Output& output(job.output());
     PS::Document& document(job.document());
 #if PSDebugPageBox
-    if ((err = output.write("% pagebox_nextbox\n")) != nullptr)
+    if ((err = output.str("% pagebox_nextbox\n")) != nullptr)
         return err;
 #endif
 
@@ -379,11 +379,11 @@ MyError pagebox_nextbox(uint32_t& copies,
     if (rect == nullptr) {
         if ((err = output_restore(job)) != nullptr)
             return err;
-        if ((err = output.write(copies)) != nullptr)
+        if ((err = output.num(copies)) != nullptr)
             return err;
-        if ((err = output.write(" Copies\n")) != nullptr)
+        if ((err = output.str(" Copies\n")) != nullptr)
             return err;
-        if ((err = output.write("end\n")) != nullptr)
+        if ((err = output.str("end\n")) != nullptr)
             return err;
 
         copies = 0;
@@ -403,11 +403,11 @@ MyError pagebox_nextbox(uint32_t& copies,
 
     if ((err = output.writeCoord(rect->rectbottomleft.x)) != nullptr)
         return err;
-    if ((err = output.write(" MP ")) != nullptr)
+    if ((err = output.str(" MP ")) != nullptr)
         return err;
     if ((err = output.writeCoord(rect->rectbottomleft.y)) != nullptr)
         return err;
-    if ((err = output.write(" MP T\n")) != nullptr)
+    if ((err = output.str(" MP T\n")) != nullptr)
         return err;
 
     coreJob.userstransform = rect->recttransform;
@@ -416,7 +416,7 @@ MyError pagebox_nextbox(uint32_t& copies,
         return err;
     if ((err = output_coordpair(rect->recttransform.c.raw(), rect->recttransform.d.raw(), output)) != nullptr)
         return err;
-    if ((err = output.write("UM\n")) != nullptr)
+    if ((err = output.str("UM\n")) != nullptr)
         return err;
 
 #if PSCoordSpeedUps
@@ -430,7 +430,7 @@ MyError pagebox_nextbox(uint32_t& copies,
 
     if ((err = output_coordpair(rect->rectbox, output)) != nullptr)
         return err;
-    if ((err = output.write("MC\n")) != nullptr)
+    if ((err = output.str("MC\n")) != nullptr)
         return err;
 
     document.setClipped(false);
@@ -449,7 +449,7 @@ MyError pagebox_setmaxbox(CoreJobWS& coreJob)
     Output& output(job.output());
     PS::Document& document(job.document());
 #if PSDebugPageBox
-    if ((err = output.write("% pagebox_setmaxbox\n")) != nullptr)
+    if ((err = output.str("% pagebox_setmaxbox\n")) != nullptr)
         return err;
 #endif
 
@@ -475,7 +475,7 @@ MyError pagebox_cleartobg(CoreJobWS& coreJob)
     Output& output(job.output());
 
 #if PSDebugPageBox
-    MyError err = output.write("% pagebox_cleartobg\n");
+    MyError err = output.str("% pagebox_cleartobg\n");
     if (err) {
         return err;
     }
@@ -488,7 +488,7 @@ MyError pagebox_cleartobg(CoreJobWS& coreJob)
         return err;
 #endif
 
-    return output.write("CP fill\n");
+    return output.str("CP fill\n");
 }
 
 MyError pagebox_setnewbox(const Geometry::Rect<OS::Unit>& box, CoreJobWS& coreJob)
@@ -498,7 +498,7 @@ MyError pagebox_setnewbox(const Geometry::Rect<OS::Unit>& box, CoreJobWS& coreJo
     Output& output(job.output());
     PS::Document& document(job.document());
 #if PSDebugPageBox
-    MyError err = output.write("% pagebox_setnewbox\n");
+    MyError err = output.str("% pagebox_setnewbox\n");
     if (err) {
         return err;
     }
@@ -515,7 +515,7 @@ MyError pagebox_setnewbox(const Geometry::Rect<OS::Unit>& box, CoreJobWS& coreJo
         return err;
     if ((err = output_coordpair(box.topRight(), output)) != nullptr)
         return err;
-    return output.write("Cp\n");
+    return output.str("Cp\n");
 }
 
 MyError pagebox_generateprologue(JobWS& job)
@@ -524,7 +524,7 @@ MyError pagebox_generateprologue(JobWS& job)
     PS::FontCatalogue& fonts(document.fonts());
     Output& output(job.output());
 
-    MyError err = output.write("%%BeginProlog\n");
+    MyError err = output.str("%%BeginProlog\n");
     if (err)
         return err;
 
@@ -546,7 +546,7 @@ MyError pagebox_generateprologue(JobWS& job)
                 return err;
         } else {
 #if PSDebugPageBox
-            if ((err = output.write("XXXX Entered pagebox_generateprologue_oldstyle\n")) != nullptr)
+            if ((err = output.str("XXXX Entered pagebox_generateprologue_oldstyle\n")) != nullptr)
                 return err;
 #endif
 
@@ -594,15 +594,15 @@ MyError pagebox_generateprologue(JobWS& job)
         }
     }
 
-    if ((err = output.write("%%EndProlog\n")) != nullptr)
+    if ((err = output.str("%%EndProlog\n")) != nullptr)
         return err;
-    if ((err = output.write('\n')) != nullptr)
+    if ((err = output.str('\n')) != nullptr)
         return err;
 
     if (job.illustrationjob)
         return nullptr;
 
-    if ((err = output.write("%%BeginSetup\n")) != nullptr)
+    if ((err = output.str("%%BeginSetup\n")) != nullptr)
         return err;
 
     if ((err = pagebox_insertfile(pspaper_filename, job)) != nullptr)
@@ -610,12 +610,12 @@ MyError pagebox_generateprologue(JobWS& job)
 
     if ((err = output_immgstring("<PDriver$PSextra>", output)) != nullptr)
         return err;
-    if ((err = output.write('\n')) != nullptr)
+    if ((err = output.str('\n')) != nullptr)
         return err;
 
-    if ((err = output.write("%%EndSetup\n")) != nullptr)
+    if ((err = output.str("%%EndSetup\n")) != nullptr)
         return err;
-    return output.write('\n');
+    return output.str('\n');
 }
 
 // Scoped file lifetype handler, for reading files. Close ignores errors, but
@@ -703,7 +703,7 @@ MyError pagebox_insertfile(const char* filename, JobWS& job)
         if (c == '%')
             goto linestartpercent;
 
-        if ((err = output.write(c)) != nullptr)
+        if ((err = output.byte(c)) != nullptr)
             return err;
 
 copy:
@@ -715,7 +715,7 @@ copy:
         if (c == '%')
             goto ignoreuptonewline;
 
-        if ((err = output.write(c)) != nullptr)
+        if ((err = output.byte(c)) != nullptr)
             return err;
         if (c != '\n')
             goto copy;
@@ -734,9 +734,9 @@ linestartpercent:
         if (c != '%' && c != '!')
             goto ignoreline;
 
-        if ((err = output.write('%')) != nullptr)
+        if ((err = output.str('%')) != nullptr)
             return err;
-        if ((err = output.write(c)) != nullptr)
+        if ((err = output.byte(c)) != nullptr)
             return err;
 
 copyverbatim:
@@ -745,7 +745,7 @@ copyverbatim:
         if (eof)
             return nullptr;
 
-        if ((err = output.write(c)) != nullptr)
+        if ((err = output.byte(c)) != nullptr)
             return err;
         if (c != '\n')
             goto copyverbatim;
@@ -760,7 +760,7 @@ ignoreuptonewline:
         if (c != '\n')
             goto ignoreuptonewline;
 
-        if ((err = output.write(c)) != nullptr)
+        if ((err = output.byte(c)) != nullptr)
             return err;
         continue;
 

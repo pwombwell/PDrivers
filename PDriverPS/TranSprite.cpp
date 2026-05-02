@@ -22,8 +22,10 @@
 
 #include <stddef.h>
 
-static MyError transsprite_output_parallelogram_scaling(Sprite::ModeWord spriteMode,
-                                                        Output& output)
+// Now setup the special scaling required to ensure correct aspect ratio and size.
+// Output:1 <bits/pixel> 1 1 SS <bits/pixel> SM
+static MyError outputParallelogramScaling(Sprite::ModeWord spriteMode,
+                                          Output& output)
 {
     MyError err;
 
@@ -33,19 +35,15 @@ static MyError transsprite_output_parallelogram_scaling(Sprite::ModeWord spriteM
 
     uint32_t bits_per_pixel = 1u << log2bpp;
 
-    if ((err = output.write(1)) != nullptr)
+    if ((err = output.str("1 ")) != nullptr)
         return err;
-    if ((err = output.write((int32_t)bits_per_pixel)) != nullptr)
+    if ((err = output.num((int32_t)bits_per_pixel)) != nullptr)
         return err;
-    if ((err = output.write(1)) != nullptr)
+    if ((err = output.str(" 1 1 SS\n")) != nullptr)
         return err;
-    if ((err = output.write(1)) != nullptr)
+    if ((err = output.num((int32_t)bits_per_pixel)) != nullptr)
         return err;
-    if ((err = output.write("SS\n")) != nullptr)
-        return err;
-    if ((err = output.write((int32_t)bits_per_pixel)) != nullptr)
-        return err;
-    if ((err = output.write("SM\n")) != nullptr)
+    if ((err = output.str(" SM\n")) != nullptr)
         return err;
 
     return nullptr;
@@ -73,19 +71,17 @@ static MyError transsprite_outputscaling(Sprite::ModeWord spriteMode,
 
     uint32_t bits_per_pixel = 1u << log2bpp;
 
-    if ((err = output.write((int32_t)x_eig)) != nullptr)
+    if ((err = output.numSpace((int32_t)x_eig)) != nullptr)
         return err;
-    if ((err = output.write((int32_t)bits_per_pixel)) != nullptr)
+    if ((err = output.numSpace((int32_t)bits_per_pixel)) != nullptr)
         return err;
-    if ((err = output.write((int32_t)y_eig)) != nullptr)
+    if ((err = output.num((int32_t)y_eig)) != nullptr)
         return err;
-    if ((err = output.write(1)) != nullptr)
+    if ((err = output.str(" 1 SS\n")) != nullptr)
         return err;
-    if ((err = output.write("SS\n")) != nullptr)
+    if ((err = output.num((int32_t)bits_per_pixel)) != nullptr)
         return err;
-    if ((err = output.write((int32_t)bits_per_pixel)) != nullptr)
-        return err;
-    if ((err = output.write("SM\n")) != nullptr)
+    if ((err = output.str(" SM\n")) != nullptr)
         return err;
 
     uint32_t log2bpc;
@@ -96,15 +92,15 @@ static MyError transsprite_outputscaling(Sprite::ModeWord spriteMode,
         *log2bpc_out = log2bpc;
 
     if (job.document().sourceClipX() != 0 || job.document().sourceClipY() != 0) {
-        if ((err = output.write(job.document().sourceClipX())) != nullptr)
+        if ((err = output.numSpace(job.document().sourceClipX())) != nullptr)
             return err;
-        if ((err = output.write((int32_t)bits_per_pixel)) != nullptr)
+        if ((err = output.numSpace((int32_t)bits_per_pixel)) != nullptr)
             return err;
-        if ((err = output.write("mul ")) != nullptr)
+        if ((err = output.str("mul ")) != nullptr)
             return err;
-        if ((err = output.write(job.document().sourceClipY())) != nullptr)
+        if ((err = output.numSpace(job.document().sourceClipY())) != nullptr)
             return err;
-        if ((err = output.write("T\n")) != nullptr)
+        if ((err = output.str("T\n")) != nullptr)
             return err;
     }
 
@@ -120,16 +116,16 @@ static MyError handleParallelogram(Output& output, TransformedSprite& block,
     bool useMask = !!(block.plotAction & Sprite::PlotAction_UseMask);
 
     for (int i = 0; i < 4; ++i) {
-        if ((err = output.write(block.coords[i].x)) != nullptr)
+        if ((err = output.numSpace(block.coords[i].x)) != nullptr)
             return err;
-        if ((err = output.write(block.coords[i].y)) != nullptr)
+        if ((err = output.numSpace(block.coords[i].y)) != nullptr)
             return err;
     }
-    if ((err = output.write(srcWidth)) != nullptr)
+    if ((err = output.numSpace(srcWidth)) != nullptr)
         return err;
-    if ((err = output.write(srcHeight)) != nullptr)
+    if ((err = output.numSpace(srcHeight)) != nullptr)
         return err;
-    if ((err = output.write("PAR\n")) != nullptr)
+    if ((err = output.str("PAR\n")) != nullptr)
         return err;
 
     if (srcWidth < 0) srcWidth = -srcWidth;
@@ -143,7 +139,7 @@ static MyError handleParallelogram(Output& output, TransformedSprite& block,
 
         if (!spriteInfo.hasMask())
             useMask = false;
-        
+
         if ((block.plotAction & Sprite::PlotAction_GCOLMask) != OS::GCOLAction_Src)
             return nullptr;
     }
@@ -163,13 +159,13 @@ static MyError handleParallelogram(Output& output, TransformedSprite& block,
 
             if (job.info.isColour()) {
                 if (log2bpp == 5u) {
-                    err = output.write("1 32 1 1 SS  32 SM\n");
+                    err = output.str("1 32 1 1 SS  32 SM\n");
                     if (!err) {
                         err = sprite_output32bpp(block.sprite, spriteInfo,
                                                  srcWidth, srcHeight, useMask, job);
                     }
                 } else {
-                    err = output.write("1 16 1 1 SS  16 SM\n");
+                    err = output.str("1 16 1 1 SS  16 SM\n");
                     if (!err) {
                         err = sprite_output16bpp(block.sprite, spriteInfo,
                                                  srcWidth, srcHeight, useMask, job);
@@ -191,7 +187,7 @@ static MyError handleParallelogram(Output& output, TransformedSprite& block,
     }
 #endif
 
-    if ((err = transsprite_output_parallelogram_scaling(spriteMode, output)) != nullptr)
+    if ((err = outputParallelogramScaling(spriteMode, output)) != nullptr)
         return err;
 
     uint32_t log2bpc;
@@ -219,20 +215,20 @@ static MyError handleMatrix(Output& output, Sprite::Info& spriteInfo,
     MyError err;
     bool useMask = !!(block.plotAction & Sprite::PlotAction_UseMask);
 
-    if ((err = output.write(block.matrix.a.raw())) != nullptr)
+    if ((err = output.numSpace(block.matrix.a.raw())) != nullptr)
         return err;
-    if ((err = output.write(block.matrix.b.raw())) != nullptr)
+    if ((err = output.numSpace(block.matrix.b.raw())) != nullptr)
         return err;
-    if ((err = output.write(block.matrix.c.raw())) != nullptr)
+    if ((err = output.numSpace(block.matrix.c.raw())) != nullptr)
         return err;
-    if ((err = output.write(block.matrix.d.raw())) != nullptr)
+    if ((err = output.numSpace(block.matrix.d.raw())) != nullptr)
         return err;
-    if ((err = output.write(block.matrix.e.raw())) != nullptr)
+    if ((err = output.numSpace(block.matrix.e.raw())) != nullptr)
         return err;
-    if ((err = output.write(block.matrix.f.raw())) != nullptr)
+    if ((err = output.numSpace(block.matrix.f.raw())) != nullptr)
         return err;
 
-    if ((err = output.write("SDM\n")) != nullptr)
+    if ((err = output.str("SDM\n")) != nullptr)
         return err;
 
     if (spriteWidth < 0) spriteWidth = -spriteWidth;
@@ -282,9 +278,9 @@ static MyError handleMatrix(Output& output, Sprite::Info& spriteInfo,
                 return err;
 
             block.colTable = &colourTrans32K;
-            
+
             Sprite::ModeWord greyMode = medusa_same_dpi_g256_mode(modeWord);
-            
+
             spriteInfo.setMode(greyMode);
         }
     }

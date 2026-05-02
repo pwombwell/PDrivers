@@ -79,11 +79,11 @@ MyError plot_draw_finish(PlotDrawMode mode,
 
     switch (mode) {
     case PlotDrawMode_Stroke:
-        return output.write("S\n");
+        return output.str("S\n");
     case PlotDrawMode_FillStroke:
-        return output.write("B\n");
+        return output.str("B\n");
     case PlotDrawMode_FillOnly:
-        return output.write("f\n");
+        return output.str("f\n");
     }
 
     return nullptr;
@@ -123,7 +123,7 @@ static MyError plotOutputDashPattern(const Draw::Unit* dashValues,
                                      uint32_t dashCount,
                                      Output& output)
 {
-    MyError err = output.write("[ ");
+    MyError err = output.str("[ ");
     if (err != nullptr)
         return err;
 
@@ -132,7 +132,7 @@ static MyError plotOutputDashPattern(const Draw::Unit* dashValues,
             return err;
     }
 
-    return output.write("] 0 d\n");
+    return output.str("] 0 d\n");
 }
 
 // Uses helpers now in Common/PlotDraw.cpp.
@@ -154,7 +154,7 @@ MyError plot_dottedbothends(const Point<OS::Unit>& p0,
     if ((err = plotGenerateDotDash(dashValues, dashCount)) != nullptr)
         return err;
 
-    if ((err = output.write("q\n")) != nullptr)
+    if ((err = output.str("q\n")) != nullptr)
         return err;
     if ((err = plotOutputDashPattern(dashValues, dashCount, output)) != nullptr)
         return err;
@@ -163,7 +163,7 @@ MyError plot_dottedbothends(const Point<OS::Unit>& p0,
     if ((err = plot_draw_finish(PlotDrawMode_Stroke, coreJob)) != nullptr)
         return err;
 
-    return output.write("Q\n");
+    return output.str("Q\n");
 }
 #endif
 
@@ -182,5 +182,5 @@ MyError plot_fillclipbox(CoreJobWS& coreJob)
     if ((err = pdf_rect(graphicsWindow, output)) != nullptr)
         return err;
 
-    return output.write("f\n");
+    return output.str("f\n");
 }

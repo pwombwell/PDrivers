@@ -45,6 +45,12 @@ public:
         return reinterpret_cast<const T>(static_cast<uintptr_t>((*u.m_rlib)[i]));
     }
 
+    void set(size_t i, uint32_t value) { (*u.m_rlib)[i] = value; }
+
+    template <typename T> void set(size_t i, const T* value) {
+        u.m_kernel->r[i] = static_cast<int32_t>(reinterpret_cast<uintptr_t>(value));
+    }
+
 private:
     union {
         _kernel_swi_regs*   m_kernel;

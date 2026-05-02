@@ -7,17 +7,17 @@
 
 MyError Output::writeCoord(int32_t value)
 {
-    return write(value);
+    return num(value);
 }
 
 MyError Output::writeCoord(Draw::Unit value)
 {
-    return write(value);
+    return num(value);
 }
 
 MyError Output::writeCoord(OS::Unit value)
 {
-    return write(value.raw());
+    return num(value.raw());
 }
 
 MyError Output::writeCoord(PDF::Point value)
@@ -31,7 +31,7 @@ MyError Output::writeCoordSpace(int32_t value)
     if (err)
         return err;
 
-    return write(' ');
+    return str(' ');
 }
 
 MyError Output::writeCoordSpace(Draw::Unit value)
@@ -40,7 +40,7 @@ MyError Output::writeCoordSpace(Draw::Unit value)
     if (err)
         return err;
 
-    return write(' ');
+    return str(' ');
 }
 
 MyError Output::writeCoordSpace(OS::Unit value)
@@ -49,7 +49,7 @@ MyError Output::writeCoordSpace(OS::Unit value)
     if (err)
         return err;
 
-    return write(' ');
+    return str(' ');
 }
 
 MyError Output::writeCoordSpace(PDF::Point value)
@@ -58,7 +58,7 @@ MyError Output::writeCoordSpace(PDF::Point value)
     if (err)
         return err;
 
-    return write(' ');
+    return str(' ');
 }
 
 MyError Output::writeCoordPair(int32_t x, int32_t y)
@@ -94,7 +94,7 @@ MyError Output::moveTo(const Draw::Point& point)
     if (err != nullptr)
         return err;
 
-    return write("m\n");
+    return str("m\n");
 }
 
 MyError Output::lineTo(const Draw::Point& point)
@@ -103,7 +103,7 @@ MyError Output::lineTo(const Draw::Point& point)
     if (err != nullptr)
         return err;
 
-    return write("l\n");
+    return str("l\n");
 }
 
 MyError Output::bezierTo(const Draw::Point& control1,
@@ -118,18 +118,18 @@ MyError Output::bezierTo(const Draw::Point& control1,
     if ((err = writeCoordPair(endPoint)) != nullptr)
         return err;
 
-    return write("c\n");
+    return str("c\n");
 }
 
 MyError Output::closePath()
 {
-    return write("h\n");
+    return str("h\n");
 }
 
 MyError Output::writeReal(int32_t numerator, int32_t denominator)
 {
     if (denominator == 0)
-        return write(numerator);
+        return num(numerator);
 
     int32_t sign = 0;
     int32_t n = numerator;
@@ -148,11 +148,11 @@ MyError Output::writeReal(int32_t numerator, int32_t denominator)
 
     MyError err = nullptr;
     if (sign) {
-        if ((err = write('-')) != nullptr)
+        if ((err = str('-')) != nullptr)
             return err;
     }
 
-    if ((err = write(integer)) != nullptr)
+    if ((err = num(integer)) != nullptr)
         return err;
 
     if (rem == 0) {
@@ -178,15 +178,15 @@ MyError Output::writeReal(int32_t numerator, int32_t denominator)
         --end;
     }
 
-    return write(buf);
+    return str(buf);
 }
 
 MyError Output::writeRGBcomponent(uint8_t v)
 {
     if (v == 255)
-        return write('1');
+        return str('1');
     else if (v == 0)
-        return write('0');
+        return str('0');
 
     uint32_t scaled = (uint32_t)v * 1000u + 127u;
     scaled /= 255u;
@@ -199,7 +199,7 @@ MyError Output::writeRGBcomponent(uint8_t v)
     buf[4] = '0' + (scaled % 10u);
     buf[5] = '\0';
 
-    return write(buf);
+    return str(buf);
 }
 
 MyError Output::writeGrey(uint8_t grey)
@@ -207,11 +207,11 @@ MyError Output::writeGrey(uint8_t grey)
     MyError err;
     if ((err = writeRGBcomponent(grey)) != nullptr)
         return err;
-    if ((err = write(" G\n")) != nullptr)
+    if ((err = str(" G\n")) != nullptr)
         return err;
     if ((err = writeRGBcomponent(grey)) != nullptr)
         return err;
-    return write(" g\n");
+    return str(" g\n");
 }
 
 MyError Output::writeRGB(uint32_t bbggrr00)
@@ -223,28 +223,28 @@ MyError Output::writeRGB(uint32_t bbggrr00)
     MyError err;
     if ((err = writeRGBcomponent(red)) != nullptr)
         return err;
-    if ((err = write(' ')) != nullptr)
+    if ((err = str(' ')) != nullptr)
         return err;
     if ((err = writeRGBcomponent(green)) != nullptr)
         return err;
-    if ((err = write(' ')) != nullptr)
+    if ((err = str(' ')) != nullptr)
         return err;
     if ((err = writeRGBcomponent(blue)) != nullptr)
         return err;
-    if ((err = write(" RG\n")) != nullptr)
+    if ((err = str(" RG\n")) != nullptr)
         return err;
 
     if ((err = writeRGBcomponent(red)) != nullptr)
         return err;
-    if ((err = write(' ')) != nullptr)
+    if ((err = str(' ')) != nullptr)
         return err;
     if ((err = writeRGBcomponent(green)) != nullptr)
         return err;
-    if ((err = write(' ')) != nullptr)
+    if ((err = str(' ')) != nullptr)
         return err;
     if ((err = writeRGBcomponent(blue)) != nullptr)
         return err;
-    return write(" rg\n");
+    return str(" rg\n");
 }
 
 MyError Output::writeRect(const Rect<OS::Unit>& rect)
@@ -259,5 +259,5 @@ MyError Output::writeRect(const Rect<OS::Unit>& rect)
     if ((err = writeCoordSpace(rect.height())) != nullptr)
         return err;
 
-    return write("re\n");
+    return str("re\n");
 }

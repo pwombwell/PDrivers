@@ -21,7 +21,7 @@ static MyError jpeg_output_realspace(Output& output,
     if (err)
         return err;
 
-    return output.write(' ');
+    return output.str(' ');
 }
 
 template<uint8_t T>
@@ -83,28 +83,28 @@ MyError jpeg_plotscaled(const uint8_t *jpeg,
 
     Output& output(job.output());
 
-    if ((err = output.write("q\n")) != nullptr)
+    if ((err = output.str("q\n")) != nullptr)
         return err;
-    if ((err = output.writeSpace(draw_w)) != nullptr)
+    if ((err = output.numSpace(draw_w)) != nullptr)
         return err;
-    if ((err = output.writeSpace(0)) != nullptr)
+    if ((err = output.numSpace(0)) != nullptr)
         return err;
-    if ((err = output.writeSpace(0)) != nullptr)
+    if ((err = output.numSpace(0)) != nullptr)
         return err;
-    if ((err = output.writeSpace(draw_h)) != nullptr)
+    if ((err = output.numSpace(draw_h)) != nullptr)
         return err;
-    if ((err = output.writeSpace(draw_x)) != nullptr)
+    if ((err = output.numSpace(draw_x)) != nullptr)
         return err;
-    if ((err = output.writeSpace(draw_y)) != nullptr)
+    if ((err = output.numSpace(draw_y)) != nullptr)
         return err;
-    if ((err = output.write("cm\n")) != nullptr)
+    if ((err = output.str("cm\n")) != nullptr)
         return err;
 
-    if ((err = output.write("/Im")) != nullptr)
+    if ((err = output.str("/Im")) != nullptr)
         return err;
-    if ((err = output.write((int32_t)imageRecord->objectId().value())) != nullptr)
+    if ((err = output.num((int32_t)imageRecord->objectId().value())) != nullptr)
         return err;
-    if ((err = output.write(" Do\nQ\n")) != nullptr)
+    if ((err = output.str(" Do\nQ\n")) != nullptr)
         return err;
 
     return nullptr;
@@ -126,7 +126,7 @@ static MyError commonPrologue(const uint8_t* jpeg,
     if (!imageRecord)
         return MyError::OOM();
 
-    if ((err = output.write("q\n")) != nullptr)
+    if ((err = output.str("q\n")) != nullptr)
         return err;
 
     return nullptr;
@@ -136,13 +136,13 @@ static MyError commonEpilogue(PDF::ImageRecord& record, Output& output)
 {
     MyError err;
 
-    if ((err = output.write("cm\n")) != nullptr)
+    if ((err = output.str("cm\n")) != nullptr)
         return err;
-    if ((err = output.write("/Im")) != nullptr)
+    if ((err = output.str("/Im")) != nullptr)
         return err;
-    if ((err = output.write(record.objectId().value())) != nullptr)
+    if ((err = output.num(record.objectId().value())) != nullptr)
         return err;
-    if ((err = output.write(" Do\nQ\n")) != nullptr)
+    if ((err = output.str(" Do\nQ\n")) != nullptr)
         return err;
 
     return nullptr;
@@ -177,7 +177,7 @@ MyError jpeg_plottransformed(const uint8_t* jpeg, uint32_t length,
         return err;
     if ((err = jpeg_output_fixed_space(matrix.f, output)) != nullptr)
         return err;
-    if ((err = output.write("cm\n")) != nullptr)
+    if ((err = output.str("cm\n")) != nullptr)
         return err;
 
     uint32_t dpiX = imageRecord->dpiX();
@@ -189,30 +189,30 @@ MyError jpeg_plottransformed(const uint8_t* jpeg, uint32_t length,
 
     if ((err = jpeg_output_realspace(output, 180, dpiX)) != nullptr)
         return err;
-    if ((err = output.writeSpace(0)) != nullptr)
+    if ((err = output.numSpace(0)) != nullptr)
         return err;
-    if ((err = output.writeSpace(0)) != nullptr)
+    if ((err = output.numSpace(0)) != nullptr)
         return err;
     if ((err = jpeg_output_realspace(output, 180, dpiY)) != nullptr)
         return err;
-    if ((err = output.writeSpace(0)) != nullptr)
+    if ((err = output.numSpace(0)) != nullptr)
         return err;
-    if ((err = output.writeSpace(0)) != nullptr)
+    if ((err = output.numSpace(0)) != nullptr)
         return err;
-    if ((err = output.write("cm\n")) != nullptr)
+    if ((err = output.str("cm\n")) != nullptr)
         return err;
 
-    if ((err = output.writeSpace(imageRecord->width())) != nullptr)
+    if ((err = output.numSpace(imageRecord->width())) != nullptr)
         return err;
-    if ((err = output.writeSpace(0)) != nullptr)
+    if ((err = output.numSpace(0)) != nullptr)
         return err;
-    if ((err = output.writeSpace(0)) != nullptr)
+    if ((err = output.numSpace(0)) != nullptr)
         return err;
-    if ((err = output.writeSpace(imageRecord->height())) != nullptr)
+    if ((err = output.numSpace(imageRecord->height())) != nullptr)
         return err;
-    if ((err = output.writeSpace(0)) != nullptr)
+    if ((err = output.numSpace(0)) != nullptr)
         return err;
-    if ((err = output.writeSpace(0)) != nullptr)
+    if ((err = output.numSpace(0)) != nullptr)
         return err;
 
     return commonEpilogue(*imageRecord, output);

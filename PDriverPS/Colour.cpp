@@ -12,26 +12,22 @@
 
 #include <stddef.h>
 
-static MyError emit_grey(uint8_t grey,
-                         Output& output)
+static MyError emit_grey(uint8_t grey, Output& output)
 {
-    MyError err = output.write((int32_t)grey);
-    if (err) {
+    MyError err = output.num(grey);
+    if (err)
         return err;
-    }
 
-    return output.write(" G ");
+    return output.str(" G ");
 }
 
-static MyError emit_rgb(uint32_t bbGGRR00,
-                        Output& output)
+static MyError emit_rgb(uint32_t bbGGRR00, Output& output)
 {
     MyError err = output_rgbvalue(bbGGRR00, output);
-    if (err) {
+    if (err)
         return err;
-    }
 
-    return output.write(" C ");
+    return output.str(" C ");
 }
 
 MyError colour_setrealrgb(uint32_t bbGGRR00, CoreJobWS& coreJob)

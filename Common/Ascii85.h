@@ -2,14 +2,13 @@
 #define COMMON_ASCII85_H
 
 #include "Core/PDriver.h"
-#include "OutputBuffer.h"
 
-class JobWS;
+class OutputBuffer;
 
-class Ascii85 : public OutputBuffer
+class Ascii85
 {
 public:
-    Ascii85(JobWS& job);
+    Ascii85(OutputBuffer& output);
 
     // Flushes any pending BPUT data from the shared buffer.
     MyError begin();
@@ -26,10 +25,13 @@ public:
 private:
     MyError encode(uint32_t value, uint32_t count);
 
+private:
+    OutputBuffer&   m_output;
+
     // ASCII85 encodes four bytes at a time. They are stored in m_pendingBytes.
     // m_numPendingBytes stores how many bytes are pending.
-    uint32_t            m_pendingBytes;
-    uint8_t             m_numPendingBytes;
+    uint32_t        m_pendingBytes;
+    uint8_t         m_numPendingBytes;
 };
 
 #endif

@@ -49,16 +49,16 @@ static MyError vdu5_fill_rect(Rect<OS::Unit> rect, Output& output)
         return nullptr;
 
     MyError err;
-    if ((err = output.writeSpace(rect.x0)) != nullptr)
+    if ((err = output.numSpace(rect.x0)) != nullptr)
         return err;
-    if ((err = output.writeSpace(rect.y0)) != nullptr)
+    if ((err = output.numSpace(rect.y0)) != nullptr)
         return err;
-    if ((err = output.writeSpace(rect.width())) != nullptr)
+    if ((err = output.numSpace(rect.width())) != nullptr)
         return err;
-    if ((err = output.writeSpace(rect.height())) != nullptr)
+    if ((err = output.numSpace(rect.height())) != nullptr)
         return err;
 
-    return output.write("re\nf\n");
+    return output.str("re\nf\n");
 }
 
 static MyError vdu5_plotchar(uint8_t ch, Point<OS::Unit> p, CoreWS& ws)

@@ -447,7 +447,7 @@ public:
     }
 
     // Can be restored on-demand, or on automatically when leaving scope.
-    MyError restore() { VDUContext::restore(); m_set = false; }
+    MyError restore() { m_set = false; return VDUContext::restore(); }
 
     // Acorn's PDrivers don't use a save area. Can overload if necessary.
     MyError switchOutputToSprite(const Sprite::Selector& sprite);
@@ -466,9 +466,9 @@ struct Coords {
     Geometry::Point<Base::Fixed<8> >& operator[](size_t i) { return points[i]; }
     const Geometry::Point<Base::Fixed<8> >& operator[](size_t i) const { return points[i]; }
 
-    Coords& operator-=(const Geometry::Offset<Base::Fixed<8> >& rhs) {
-        points[0] -= rhs; points[1] -= rhs; points[2] -= rhs; points[3] -= rhs;
-    }
+//    Coords& operator-=(const Geometry::Offset<Base::Fixed<8> >& rhs) {
+//        points[0] -= rhs; points[1] -= rhs; points[2] -= rhs; points[3] -= rhs;
+//    }
 };
 
 enum TransformFlag {

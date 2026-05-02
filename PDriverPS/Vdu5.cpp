@@ -33,11 +33,11 @@ static MyError vdu5_define(uint8_t ch,
     }
 
     Output& output(jobWS.output());
-    MyError err = output.write(ch);
+    MyError err = output.str(ch);
     if (err) {
         return err;
     }
-    if ((err = output.write("DC ")) != nullptr)
+    if ((err = output.str("DC ")) != nullptr)
         return err;
 
     uint8_t *block = (uint8_t *)psWS.globaltempws.vdu5Plotting.chardefnblock;
@@ -45,11 +45,14 @@ static MyError vdu5_define(uint8_t ch,
     if ((err = XOS_Word(0x0A, block)) != nullptr)
         return err;
 
+    // Output the character definition as a straight hexadecimal string, in
+    // bottom to top, left to right order.
     for (int i = 8; i >= 1; --i) {
-        if ((err = output.writeHexByte(block[i])) != nullptr)
+        if ((err = output.hex(block[i])) != nullptr)
             return err;
     }
-    if ((err = output.write("\n")) != nullptr)
+
+    if ((err = output.str("\n")) != nullptr)
         return err;
 
     uint8_t *base = vducharsdefined_base(jobWS);
@@ -107,7 +110,7 @@ static MyError vdu5_emptybuffer(uint32_t count, CoreWS& ws)
         return err;
     if ((err = output_coordpair(job.vdu5().autoAdvance(), output)) != nullptr)
         return err;
-    if ((err = output.write("V\n")) != nullptr)
+    if ((err = output.str("V\n")) != nullptr)
         return err;
 
     job.wrch().setTextBufferPos(0);
@@ -138,7 +141,6 @@ MyError vdu5_char(uint8_t ch, Point<OS::Unit> p, CoreWS& ws)
 MyError vdu5_delete(Point<OS::Unit> p, CoreWS& ws)
 {
     JobWS& job(*(JobWS*)ws.currentJob());
-    PDriverWS& psWS = (PDriverWS&)ws;
     Output& output(job.output());
     MyError err = nullptr;
 #if PSCoordSpeedUps
@@ -148,13 +150,13 @@ MyError vdu5_delete(Point<OS::Unit> p, CoreWS& ws)
         return err;
 #endif
 
-    if ((err = output.write("(\\177) ")) != nullptr)
+    if ((err = output.str("(\\177) ")) != nullptr)
         return err;
     if ((err = output_coordpair(p, output)) != nullptr)
         return err;
     if ((err = output_coordpair(job.vdu5().charSize(), output)) != nullptr)
         return err;
-    return output.write("0 0 V\n");
+    return output.str("0 0 V\n");
 }
 
 MyError vdu5_flush(CoreJobWS& coreJob)

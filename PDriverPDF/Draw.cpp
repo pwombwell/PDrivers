@@ -22,26 +22,26 @@
 
 static MyError pdf_setlinewidth(Output& output, Draw::Unit width)
 {
-    MyError err = output.writeSpace(width);
+    MyError err = output.numSpace(width);
     if (err)
         return err;
 
-    return output.write("w\n");
+    return output.str("w\n");
 }
 
 static MyError pdf_stroke(Output& output)
 {
-    return output.write("S\n");
+    return output.str("S\n");
 }
 
 static MyError pdf_fill(Output& output)
 {
-    return output.write("f\n");
+    return output.str("f\n");
 }
 
 static MyError pdf_fill_eo(Output& output)
 {
-    return output.write("f*\n");
+    return output.str("f*\n");
 }
 
 #if PSDebugEscapes
@@ -73,11 +73,11 @@ static MyError draw_check_escape(void) {
 
 static MyError draw_outputcoords(Output& output, Point<Draw::Unit> p)
 {
-    MyError err = output.writeSpace(p.x);
+    MyError err = output.numSpace(p.x);
     if (err)
         return err;
 
-    return output.writeSpace(p.y);
+    return output.numSpace(p.y);
 }
 
 static MyError draw_moveto(Output& output, Point<Draw::Unit> p)
@@ -86,7 +86,7 @@ static MyError draw_moveto(Output& output, Point<Draw::Unit> p)
     if (err)
         return err;
 
-    if ((err = output.write("m\n")) != nullptr)
+    if ((err = output.str("m\n")) != nullptr)
         return err;
 
     return draw_check_escape();
@@ -98,7 +98,7 @@ static MyError draw_lineto(Output& output, Point<Draw::Unit> p)
     if (err)
         return err;
 
-    if ((err = output.write("l\n")) != nullptr)
+    if ((err = output.str("l\n")) != nullptr)
         return err;
 
     return draw_check_escape();
@@ -111,7 +111,7 @@ static MyError draw_curveto(Output& output, Point<Draw::Unit> p)
     if ((err = draw_outputcoords(output, p)) != nullptr)
         return err;
 
-    if ((err = output.write("c\n")) != nullptr)
+    if ((err = output.str("c\n")) != nullptr)
         return err;
 
     return draw_check_escape();
@@ -119,7 +119,7 @@ static MyError draw_curveto(Output& output, Point<Draw::Unit> p)
 
 static MyError draw_closepath(Output& output)
 {
-    MyError err = output.write("h\n");
+    MyError err = output.str("h\n");
     if (err)
         return err;
 
@@ -128,7 +128,7 @@ static MyError draw_closepath(Output& output)
 
 static MyError draw_closeandfillpath(Output& output)
 {
-    MyError err = output.write("h\nf\n");
+    MyError err = output.str("h\nf\n");
     if (err)
         return err;
 
@@ -142,22 +142,22 @@ static MyError draw_outputdashpattern(Output& output, const Draw::DashPattern* d
         return nullptr;
 
     MyError err;
-    if ((err = output.write("[ ")) != nullptr)
+    if ((err = output.str("[ ")) != nullptr)
         return err;
 
     uint32_t count = dash->elementCount();
     for (uint32_t i = 0; i < count; ++i) {
-        if ((err = output.writeSpace(dash->element(i))) != nullptr)
+        if ((err = output.numSpace(dash->element(i))) != nullptr)
             return err;
     }
 
-    if ((err = output.write("] ")) != nullptr)
+    if ((err = output.str("] ")) != nullptr)
         return err;
 
-    if ((err = output.writeSpace(dash->startOffset())) != nullptr)
+    if ((err = output.numSpace(dash->startOffset())) != nullptr)
         return err;
 
-    return output.write("d\n");
+    return output.str("d\n");
 }
 
 /* Output the cap and join specification. */
@@ -165,18 +165,18 @@ static MyError draw_outputcapandjoin(Output& output, const Draw::CapJoin* capJoi
 {
     MyError err;
     
-    if ((err = output.writeSpace((int32_t)capJoin->startCapStyle())) != nullptr)
+    if ((err = output.numSpace((int32_t)capJoin->startCapStyle())) != nullptr)
         return err;
-    if ((err = output.write("J\n")) != nullptr)
+    if ((err = output.str("J\n")) != nullptr)
         return err;
-    if ((err = output.writeSpace((int32_t)capJoin->joinStyle())) != nullptr)
+    if ((err = output.numSpace((int32_t)capJoin->joinStyle())) != nullptr)
         return err;
-    if ((err = output.write("j\n")) != nullptr)
+    if ((err = output.str("j\n")) != nullptr)
         return err;
-    if ((err = output.writeSpace(capJoin->miterLimit())) != nullptr)
+    if ((err = output.numSpace(capJoin->miterLimit())) != nullptr)
         return err;
 
-    return output.write("M\n");
+    return output.str("M\n");
 }
 
 /* Output the Draw transformation (matrix then origin-usersoffset) and flatness.

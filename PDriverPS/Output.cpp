@@ -7,27 +7,27 @@
 
 MyError Output::writeCoord(int32_t value)
 {
-    return write(value);
+    return num(value);
 }
 
 MyError Output::writeCoord(OS::Unit value)
 {
-    return write(value.raw());
+    return num(value.raw());
 }
 
 MyError Output::writeCoord(OS::Millipoint value)
 {
-    return write(value);
+    return num(value);
 }
 
 MyError Output::writeCoord(Draw::Unit value)
 {
-    return write(value.raw());
+    return num(value.raw());
 }
 
 MyError Output::writeCoord(PS::Unit value)
 {
-    return write(value.raw());
+    return num(value.raw());
 }
 
 MyError Output::writeCoordSpace(int32_t value)
@@ -36,7 +36,7 @@ MyError Output::writeCoordSpace(int32_t value)
     if (err)
         return err;
 
-    return write(' ');
+    return byte(' ');
 }
 
 MyError Output::writeCoordSpace(OS::Unit value)
@@ -45,7 +45,7 @@ MyError Output::writeCoordSpace(OS::Unit value)
     if (err)
         return err;
 
-    return write(' ');
+    return byte(' ');
 }
 
 MyError Output::writeCoordSpace(OS::Millipoint value)
@@ -54,7 +54,7 @@ MyError Output::writeCoordSpace(OS::Millipoint value)
     if (err)
         return err;
 
-    return write(' ');
+    return byte(' ');
 }
 
 MyError Output::writeCoordSpace(Draw::Unit value)
@@ -63,7 +63,7 @@ MyError Output::writeCoordSpace(Draw::Unit value)
     if (err)
         return err;
 
-    return write(' ');
+    return byte(' ');
 }
 
 MyError Output::writeCoordSpace(PS::Unit value)
@@ -72,7 +72,7 @@ MyError Output::writeCoordSpace(PS::Unit value)
     if (err)
         return err;
 
-    return write(' ');
+    return byte(' ');
 }
 
 MyError Output::writeCoordPair(int32_t x, int32_t y)
@@ -153,7 +153,7 @@ MyError Output::moveTo(const Draw::Point& point)
     if (err != nullptr)
         return err;
 
-    return write("M\n");
+    return str("M\n");
 }
 
 MyError Output::lineTo(const Draw::Point& point)
@@ -162,7 +162,7 @@ MyError Output::lineTo(const Draw::Point& point)
     if (err != nullptr)
         return err;
 
-    return write("L\n");
+    return str("L\n");
 }
 
 MyError Output::bezierTo(const Draw::Point& control1,
@@ -177,10 +177,10 @@ MyError Output::bezierTo(const Draw::Point& control1,
     if ((err = writeCoordPair(endPoint)) != nullptr)
         return err;
 
-    return write("B\n");
+    return str("B\n");
 }
 
 MyError Output::closePath()
 {
-    return write("Cl\n");
+    return str("Cl\n");
 }

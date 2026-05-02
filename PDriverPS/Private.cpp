@@ -102,15 +102,15 @@ static MyError output_PSstring_dir(const uint8_t* str,
     }
     uint32_t linecount = 1;
 
-    if ((err = output.write('(')) != nullptr)
+    if ((err = output.str('(')) != nullptr)
         return err;
 
     while (len-- > 0) {
         if (linecount >= 68) {
-            if ((err = output.write('\\')) != nullptr)
+            if ((err = output.str('\\')) != nullptr)
                 return err;
 
-            if ((err = output.write('\n')) != nullptr)
+            if ((err = output.str('\n')) != nullptr)
                 return err;
 
             linecount = 0;
@@ -135,19 +135,19 @@ static MyError output_PSstring_dir(const uint8_t* str,
         if (ch < ' ' || ch >= 126) {
             linecount += 3;
 
-            if ((err = output.write('\\')) != nullptr)
+            if ((err = output.str('\\')) != nullptr)
                 return err;
 
-            if ((err = output.write((uint8_t)('0' + (ch >> 6)))) != nullptr)
+            if ((err = output.num((uint8_t)('0' + (ch >> 6)))) != nullptr)
                 return err;
 
-            if ((err = output.write((uint8_t)('0' + ((ch >> 3) & 0x7)))) != nullptr)
+            if ((err = output.num((uint8_t)('0' + ((ch >> 3) & 0x7)))) != nullptr)
                 return err;
 
             ch = (uint8_t)('0' + (ch & 0x7));
             linecount += 1;
 
-            if ((err = output.write(ch)) != nullptr)
+            if ((err = output.byte(ch)) != nullptr)
                 return err;
 
             continue;
@@ -156,20 +156,20 @@ static MyError output_PSstring_dir(const uint8_t* str,
         if (ch == '\\' || ch == '(' || ch == ')') {
             linecount += 1;
 
-            if ((err = output.write('\\')) != nullptr)
+            if ((err = output.str('\\')) != nullptr)
                 return err;
         }
 
         linecount += 1;
 
-        if ((err = output.write(ch)) != nullptr)
+        if ((err = output.str(ch)) != nullptr)
             return err;
     }
 
-    if ((err = output.write(')')) != nullptr)
+    if ((err = output.str(')')) != nullptr)
         return err;
 
-    return output.write('\n');
+    return output.str('\n');
 }
 
 MyError output_PSstringBackwards(const uint8_t* str,
@@ -227,13 +227,13 @@ MyError ensure_textcoords(Output& output,
 
     if ((err = output_coordpair(scale_x, scale_y, output)) != nullptr)
         return err;
-    return output.write("TS\n");
+    return output.str("TS\n");
 }
 
 // Output a "save" and update the (font and) colour control information accordingly.
 MyError output_save(JobWS& job)
 {
-    MyError err = job.output().write("S\n");
+    MyError err = job.output().str("S\n");
     if (err)
         return err;
 
@@ -242,7 +242,7 @@ MyError output_save(JobWS& job)
 
 MyError output_gsave(JobWS& job)
 {
-    MyError err = job.output().write("GS\n");
+    MyError err = job.output().str("GS\n");
     if (err)
         return err;
 
@@ -251,7 +251,7 @@ MyError output_gsave(JobWS& job)
 
 MyError output_restore(JobWS& job)
 {
-    MyError err = job.output().write("R\n");
+    MyError err = job.output().str("R\n");
     if (err)
         return err;
 
@@ -260,7 +260,7 @@ MyError output_restore(JobWS& job)
 
 MyError output_grestore(JobWS& job)
 {
-    MyError err = job.output().write("GR\n");
+    MyError err = job.output().str("GR\n");
     if (err)
         return err;
 
@@ -269,7 +269,7 @@ MyError output_grestore(JobWS& job)
 
 MyError output_string(const char* s, uint8_t min, uint8_t max, Output& output)
 {
-    return output.writeString(s, min, max);
+    return output.str(s, min, max);
 }
 
 // Send the string pointed to by `s` and containing `len` characters to the file
@@ -287,7 +287,7 @@ MyError output_stringN(const char* s, int32_t len, uint8_t min, uint8_t max,
         if (uint8_t(c) - min > range)
             continue;
 
-        if ((err = output.write(c)) != nullptr)
+        if ((err = output.byte(c)) != nullptr)
             return err;
     }
 
@@ -349,12 +349,12 @@ MyError output_rgbvalue(uint32_t bbGGRR00, Output& output)
 {
     MyError err;
 
-    if ((err = output.writeSpace((bbGGRR00 >> 8) & 0xff)) != nullptr)
+    if ((err = output.numSpace((bbGGRR00 >> 8) & 0xff)) != nullptr)
         return err;
-    if ((err = output.writeSpace((bbGGRR00 >> 16) & 0xff)) != nullptr)
+    if ((err = output.numSpace((bbGGRR00 >> 16) & 0xff)) != nullptr)
         return err;
 
-    return output.writeSpace((bbGGRR00 >> 24) & 0xff);
+    return output.numSpace((bbGGRR00 >> 24) & 0xff);
 }
 
 /* Read the value of a system variable and print it to the output stream.

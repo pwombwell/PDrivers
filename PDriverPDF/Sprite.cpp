@@ -55,39 +55,39 @@ static MyError sprite_inline_begin(int32_t width,
                                            int32_t height,
                                    Output& output)
 {
-    MyError err = output.write("BI\n/W ");
+    MyError err = output.str("BI\n/W ");
     if (err) {
         return err;
     }
-    if ((err = output.write(width)) != nullptr)
+    if ((err = output.num(width)) != nullptr)
         return err;
-    if ((err = output.write(" /H ")) != nullptr)
+    if ((err = output.str(" /H ")) != nullptr)
         return err;
-    if ((err = output.write(height)) != nullptr)
+    if ((err = output.num(height)) != nullptr)
         return err;
-    return output.write(" /CS /RGB /BPC 8 /F /AHx\nID\n");
+    return output.str(" /CS /RGB /BPC 8 /F /AHx\nID\n");
 }
 
 static MyError sprite_inline_end(Output& output)
 {
-    return output.write(">\nEI\n");
+    return output.str(">\nEI\n");
 }
 
 static MyError sprite_inline_mask_begin(int32_t width,
                                                 int32_t height,
                                         Output& output)
 {
-    MyError err = output.write("BI\n/W ");
+    MyError err = output.str("BI\n/W ");
     if (err) {
         return err;
     }
-    if ((err = output.write(width)) != nullptr)
+    if ((err = output.str(width)) != nullptr)
         return err;
-    if ((err = output.write(" /H ")) != nullptr)
+    if ((err = output.str(" /H ")) != nullptr)
         return err;
-    if ((err = output.write(height)) != nullptr)
+    if ((err = output.str(height)) != nullptr)
         return err;
-    return output.write(" /BPC 1 /IM true /F /AHx\nID\n");
+    return output.str(" /BPC 1 /IM true /F /AHx\nID\n");
 }
 
 static uint32_t sprite_ror(uint32_t value, uint32_t shift) {
@@ -105,21 +105,21 @@ static MyError sprite_translateby(int32_t dx,
     if ((dx | dy) == 0)
         return nullptr;
 
-    MyError err = output.writeSpace(1);
+    MyError err = output.numSpace(1);
     if (err)
         return err;
 
-    if ((err = output.writeSpace(0)) != nullptr)
+    if ((err = output.numSpace(0)) != nullptr)
         return err;
-    if ((err = output.writeSpace(0)) != nullptr)
+    if ((err = output.numSpace(0)) != nullptr)
         return err;
-    if ((err = output.writeSpace(1)) != nullptr)
+    if ((err = output.numSpace(1)) != nullptr)
         return err;
-    if ((err = output.writeSpace(dx)) != nullptr)
+    if ((err = output.numSpace(dx)) != nullptr)
         return err;
-    if ((err = output.writeSpace(dy)) != nullptr)
+    if ((err = output.numSpace(dy)) != nullptr)
         return err;
-    return output.write("cm\n");
+    return output.str("cm\n");
 }
 
 static MyError sprite_output32bpp_inline(const Sprite::ResolvedSelector& sprite,
@@ -202,16 +202,16 @@ static MyError sprite_output32bpp_inline(const Sprite::ResolvedSelector& sprite,
                 pixel |= sprite_ror(lr, 24u);
             }
 
-            if ((err = output.writeHexByte((uint8_t)(pixel & 0xFFu))) != nullptr)
+            if ((err = output.hex((uint8_t)(pixel & 0xFFu))) != nullptr)
                 return err;
-            if ((err = output.writeHexByte((uint8_t)((pixel >> 8) & 0xFFu))) != nullptr)
+            if ((err = output.hex((uint8_t)((pixel >> 8) & 0xFFu))) != nullptr)
                 return err;
-            if ((err = output.writeHexByte((uint8_t)((pixel >> 16) & 0xFFu))) != nullptr)
+            if ((err = output.hex((uint8_t)((pixel >> 16) & 0xFFu))) != nullptr)
                 return err;
 
             line_bytes += 3;
             if (line_bytes >= 96) {
-                if ((err = output.write('\n')) != nullptr)
+                if ((err = output.str('\n')) != nullptr)
                     return err;
                 line_bytes = 0;
             }
@@ -230,7 +230,7 @@ static MyError sprite_output32bpp_inline(const Sprite::ResolvedSelector& sprite,
     }
 
     if (line_bytes != 0) {
-        if ((err = output.write('\n')) != nullptr)
+        if ((err = output.str('\n')) != nullptr)
             return err;
     }
 
@@ -325,16 +325,16 @@ static MyError sprite_output16bpp_inline(const Sprite::ResolvedSelector& sprite,
 
             uint32_t pixel = map_fn(packed_pixel, rgb);
 
-            if ((err = output.writeHexByte((uint8_t)(pixel & 0xFFu))) != nullptr)
+            if ((err = output.hex((uint8_t)(pixel & 0xFFu))) != nullptr)
                 return err;
-            if ((err = output.writeHexByte((uint8_t)((pixel >> 8) & 0xFFu))) != nullptr)
+            if ((err = output.hex((uint8_t)((pixel >> 8) & 0xFFu))) != nullptr)
                 return err;
-            if ((err = output.writeHexByte((uint8_t)((pixel >> 16) & 0xFFu))) != nullptr)
+            if ((err = output.hex((uint8_t)((pixel >> 16) & 0xFFu))) != nullptr)
                 return err;
 
             line_bytes += 3;
             if (line_bytes >= 96) {
-                if ((err = output.write('\n')) != nullptr)
+                if ((err = output.str('\n')) != nullptr)
                     return err;
                 line_bytes = 0;
             }
@@ -360,7 +360,7 @@ static MyError sprite_output16bpp_inline(const Sprite::ResolvedSelector& sprite,
     }
 
     if (line_bytes != 0) {
-        if ((err = output.write('\n')) != nullptr)
+        if ((err = output.str('\n')) != nullptr)
             return err;
     }
 
@@ -495,16 +495,16 @@ static MyError sprite_output_paletted_inline(const Sprite::ResolvedSelector& spr
                 pixel = sprite_lookup_rgb(job, pixval, table, palette);
             }
 
-            if ((err = output.writeHexByte((uint8_t)(pixel & 0xFFu))) != nullptr)
+            if ((err = output.hex((uint8_t)(pixel & 0xFFu))) != nullptr)
                 return err;
-            if ((err = output.writeHexByte((uint8_t)((pixel >> 8) & 0xFFu))) != nullptr)
+            if ((err = output.hex((uint8_t)((pixel >> 8) & 0xFFu))) != nullptr)
                 return err;
-            if ((err = output.writeHexByte((uint8_t)((pixel >> 16) & 0xFFu))) != nullptr)
+            if ((err = output.hex((uint8_t)((pixel >> 16) & 0xFFu))) != nullptr)
                 return err;
 
             line_bytes += 3;
             if (line_bytes >= 96) {
-                if ((err = output.write('\n')) != nullptr)
+                if ((err = output.str('\n')) != nullptr)
                     return err;
                 line_bytes = 0;
             }
@@ -519,7 +519,7 @@ static MyError sprite_output_paletted_inline(const Sprite::ResolvedSelector& spr
     }
 
     if (line_bytes != 0) {
-        if ((err = output.write('\n')) != nullptr)
+        if ((err = output.str('\n')) != nullptr)
             return err;
     }
 
@@ -534,7 +534,7 @@ MyError sprite_mask_commonoutput(const Sprite::Selector& spriteIn,
     Output& output(job.output());
 
     if (!spriteInfo.hasMask())
-        return output.write("0 0 1 1 re\nf\n");
+        return output.str("0 0 1 1 re\nf\n");
 
     MyError err;
     Sprite::ResolvedSelector sprite;
@@ -544,7 +544,7 @@ MyError sprite_mask_commonoutput(const Sprite::Selector& spriteIn,
     const Sprite::HeaderView hdr = sprite.header();
     const uint8_t* mask = hdr.maskPtr();
     if (mask == nullptr)
-        return output.write("0 0 1 1 re\nf\n");
+        return output.str("0 0 1 1 re\nf\n");
 
     // Calulate mask's width from the sprite's pixel width.
     uint32_t mask_row_bytes = ((spriteInfo.width() + 31u) >> 5) * 4u;
@@ -576,11 +576,11 @@ MyError sprite_mask_commonoutput(const Sprite::Selector& spriteIn,
             }
             out_bits++;
             if (out_bits == 8u) {
-                if ((err = output.writeHexByte(out_byte)) != nullptr)
+                if ((err = output.hex(out_byte)) != nullptr)
                     return err;
                 line_bytes++;
                 if (line_bytes >= 48) {
-                    if ((err = output.write('\n')) != nullptr)
+                    if ((err = output.str('\n')) != nullptr)
                         return err;
                     line_bytes = 0;
                 }
@@ -597,11 +597,11 @@ MyError sprite_mask_commonoutput(const Sprite::Selector& spriteIn,
         }
 
         if (out_bits != 0u) {
-            if ((err = output.writeHexByte(out_byte)) != nullptr)
+            if ((err = output.hex(out_byte)) != nullptr)
                 return err;
             line_bytes++;
             if (line_bytes >= 48) {
-                if ((err = output.write('\n')) != nullptr)
+                if ((err = output.str('\n')) != nullptr)
                     return err;
                 line_bytes = 0;
             }
@@ -611,7 +611,7 @@ MyError sprite_mask_commonoutput(const Sprite::Selector& spriteIn,
     }
 
     if (line_bytes != 0) {
-        if ((err = output.write('\n')) != nullptr)
+        if ((err = output.str('\n')) != nullptr)
             return err;
     }
 
@@ -661,7 +661,6 @@ MyError sprite_put(const Sprite::Selector& sprite,
 {
     MyError err;
     CoreWS& ws = CoreWS::instance();
-    PDriverWS& psWS = *(PDriverWS *)&ws;
 
     Output& output(job.output());
     bool useMask = !!(plotAction & Sprite::PlotAction_UseMask);
@@ -765,19 +764,19 @@ MyError sprite_put(const Sprite::Selector& sprite,
         int64_t draw_w = (int64_t)spriteInfo.width() * pixel_scale_x;
         int64_t draw_h = (int64_t)spriteInfo.height() * pixel_scale_y;
 
-        if ((err = output.writeSpace((int32_t)draw_w)) != nullptr)
+        if ((err = output.numSpace((int32_t)draw_w)) != nullptr)
             goto sprite_put_cleanup;
-        if ((err = output.writeSpace(0)) != nullptr)
+        if ((err = output.numSpace(0)) != nullptr)
             goto sprite_put_cleanup;
-        if ((err = output.writeSpace(0)) != nullptr)
+        if ((err = output.numSpace(0)) != nullptr)
             goto sprite_put_cleanup;
-        if ((err = output.writeSpace((int32_t)draw_h)) != nullptr)
+        if ((err = output.numSpace((int32_t)draw_h)) != nullptr)
             goto sprite_put_cleanup;
-        if ((err = output.writeSpace(0)) != nullptr)
+        if ((err = output.numSpace(0)) != nullptr)
             goto sprite_put_cleanup;
-        if ((err = output.writeSpace(0)) != nullptr)
+        if ((err = output.numSpace(0)) != nullptr)
             goto sprite_put_cleanup;
-        if ((err = output.write("cm\n")) != nullptr)
+        if ((err = output.str("cm\n")) != nullptr)
             goto sprite_put_cleanup;
     }
 
@@ -861,19 +860,19 @@ static MyError sprite_mask(const Sprite::Selector& sprite,
         int64_t draw_w = (int64_t)spriteInfo.width() * pixel_scale_x;
         int64_t draw_h = (int64_t)spriteInfo.height() * pixel_scale_y;
 
-        if ((err = output.writeSpace((int32_t)draw_w)) != nullptr)
+        if ((err = output.numSpace((int32_t)draw_w)) != nullptr)
             goto sprite_mask_cleanup;
-        if ((err = output.writeSpace(0)) != nullptr)
+        if ((err = output.numSpace(0)) != nullptr)
             goto sprite_mask_cleanup;
-        if ((err = output.writeSpace(0)) != nullptr)
+        if ((err = output.numSpace(0)) != nullptr)
             goto sprite_mask_cleanup;
-        if ((err = output.writeSpace((int32_t)draw_h)) != nullptr)
+        if ((err = output.numSpace((int32_t)draw_h)) != nullptr)
             goto sprite_mask_cleanup;
-        if ((err = output.writeSpace(0)) != nullptr)
+        if ((err = output.numSpace(0)) != nullptr)
             goto sprite_mask_cleanup;
-        if ((err = output.writeSpace(0)) != nullptr)
+        if ((err = output.numSpace(0)) != nullptr)
             goto sprite_mask_cleanup;
-        if ((err = output.write("cm\n")) != nullptr)
+        if ((err = output.str("cm\n")) != nullptr)
             goto sprite_mask_cleanup;
     }
 

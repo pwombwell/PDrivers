@@ -75,8 +75,6 @@ _kernel_oserror* PDriver_Info_Handler(int number, _kernel_swi_regs* r, void* pw)
 {
     OS::KernelRegsWrapper regs(r);
 
-    debugLog("info");
-
     uint32_t version;
     const PDriverInfo& info = PDriver::info(version);
 
@@ -84,10 +82,12 @@ _kernel_oserror* PDriver_Info_Handler(int number, _kernel_swi_regs* r, void* pw)
     regs[1] = info.pixelResX();
     regs[2] = info.pixelResY();
     regs[3] = info.features();
-    regs[4] = (uint32_t)(uintptr_t)info.printerName();
+    regs.set(4, info.printerName());
     regs[5] = info.htoneResX();
     regs[6] = info.htoneResY();
     regs[7] = info.printer();
+
+    debugLog("info returning resX:%u resY:%u", regs[1], regs[2]);
 
     return nullptr;
 }
@@ -96,7 +96,7 @@ _kernel_oserror* PDriver_SetInfo_Handler(int number, _kernel_swi_regs* r, void* 
 {
     OS::KernelRegsWrapper regs(r);
 
-    debugLog("setInfo");
+    debugLog("setInfo setting resX:%u resY:%u", regs[1], regs[2]);
 
     uint32_t pixelResX(regs[1]);
     uint32_t pixelResY(regs[2]);
@@ -185,7 +185,6 @@ _kernel_oserror* PDriver_PageSize_Handler(int number,
 {
     OS::KernelRegsWrapper regs(r);
 
-    debugLog("pagesize");
     const PDriverPageSize& pageSize = PDriver::pageSize();
 
     regs[1] = pageSize.size.width.raw();
@@ -194,6 +193,9 @@ _kernel_oserror* PDriver_PageSize_Handler(int number,
     regs[4] = pageSize.rect.y0.raw();
     regs[5] = pageSize.rect.x1.raw();
     regs[6] = pageSize.rect.y1.raw();
+
+    debugLog("pagesize returning w:%d h:%d",
+             pageSize.size.width.raw(), pageSize.size.height.raw());
 
     return nullptr;
 }
@@ -204,7 +206,7 @@ _kernel_oserror* PDriver_SetPageSize_Handler(int number,
 {
     OS::KernelRegsWrapper regs(r);
 
-    debugLog("setpagesize %d,%d", regs[1], regs[2]);
+    debugLog("setpagesize w:%d h:%d", regs[1], regs[2]);
 
     PDriverPageSize pageSize;
     pageSize.size.width = regs[1];

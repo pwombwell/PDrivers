@@ -39,7 +39,7 @@ static MyError jpeg_translate_by(int32_t x,
     if (err) {
         return err;
     }
-    return output.write("T\n");
+    return output.str("T\n");
 }
 
 static MyError jpeg_scaling(const Sprite::ScaleFactor *scale,
@@ -67,12 +67,12 @@ static MyError jpeg_scaling(const Sprite::ScaleFactor *scale,
         return err;
     if ((err = output_coordpair(scale_y, scale_y_den, output)) != nullptr)
         return err;
-    if ((err = output.write("SS\n")) != nullptr)
+    if ((err = output.str("SS\n")) != nullptr)
         return err;
-    if ((err = output.write(height)) != nullptr)
+    if ((err = output.num(height)) != nullptr)
         return err;
 
-    return output.write("JM\n");
+    return output.str("JM\n");
 }
 
 static MyError jpeg_output_to_buffersprite(const JPEG::Info& info, PDriverWS& psWS)
@@ -146,11 +146,11 @@ static MyError jpeg_psimage_output_from_sprite(const uint8_t *jpeg, uint32_t len
             uint32_t pixel = row[index >> 2];
 
             if (psFlags == PS_JPEG_Flags_None) {
-                if ((err = output.writeHexByte((uint8_t)(pixel & 0xFF))) != nullptr)
+                if ((err = output.hex((uint8_t)(pixel & 0xFF))) != nullptr)
                     return err;
-                if ((err = output.writeHexByte((uint8_t)((pixel >> 8) & 0xFF))) != nullptr)
+                if ((err = output.hex((uint8_t)((pixel >> 8) & 0xFF))) != nullptr)
                     return err;
-                if ((err = output.writeHexByte((uint8_t)((pixel >> 16) & 0xFF))) != nullptr)
+                if ((err = output.hex((uint8_t)((pixel >> 16) & 0xFF))) != nullptr)
                     return err;
             } else if (!!(psFlags & PS_JPEG_Flags_Printer_Grey)) {
                 uint32_t red = pixel & 0xFF;
@@ -158,10 +158,10 @@ static MyError jpeg_psimage_output_from_sprite(const uint8_t *jpeg, uint32_t len
                 uint32_t blue = (pixel >> 16) & 0xFF;
                 uint32_t grey = red * 5 + green * 9 + blue * 2;
                 grey >>= 4;
-                if ((err = output.writeHexByte((uint8_t)grey)) != nullptr)
+                if ((err = output.hex((uint8_t)grey)) != nullptr)
                     return err;
             } else {
-                if ((err = output.writeHexByte((uint8_t)((pixel >> 8) & 0xFF))) != nullptr)
+                if ((err = output.hex((uint8_t)((pixel >> 8) & 0xFF))) != nullptr)
                     return err;
             }
 
@@ -169,7 +169,7 @@ static MyError jpeg_psimage_output_from_sprite(const uint8_t *jpeg, uint32_t len
             if ((index & (31u * 4u)) != 0 && index != (info.width() << 2)) {
                 continue;
             }
-            if ((err = output.write("\n")) != nullptr)
+            if ((err = output.str('\n')) != nullptr)
                 return err;
             if (index != (info.width() << 2)) {
                 continue;
@@ -183,6 +183,31 @@ static MyError jpeg_psimage_output_from_sprite(const uint8_t *jpeg, uint32_t len
     return nullptr;
 }
 
+static MyError outputAscii85(const uint8_t* jpeg, uint32_t length,
+                             const JPEG::Info& info, PS_JPEG_Flags psFlags,
+                             Output& output)
+{
+    MyError err;
+
+    if (!!(psFlags & PS_JPEG_Flags_Image_Grey)) {
+        if ((err = output.str("J8\n")) != nullptr)
+            return err;
+    } else if (psFlags == PS_JPEG_Flags_None) {
+        if ((err = output.str("J32\n")) != nullptr)
+            return err;
+    }
+
+    Ascii85 ascii85(output);
+
+    if ((err = ascii85.begin()) != nullptr)
+        return err;
+
+    if ((err = ascii85.output(jpeg, length)) != nullptr)
+        return err;
+
+    return ascii85.end();
+}
+
 static MyError jpeg_do_outputL2(const uint8_t *jpeg, uint32_t length,
                                 const JPEG::Info& info, PS_JPEG_Flags psFlags,
                                 JobWS& job)
@@ -193,36 +218,13 @@ static MyError jpeg_do_outputL2(const uint8_t *jpeg, uint32_t length,
     if ((err = output_coordpair(info.width(), info.height(), output)) != nullptr)
         return err;
 
-    if (!!(psFlags & PS_JPEG_Flags_Image_Grey)) {
-        if ((err = output.write("J8\n")) != nullptr)
-            return err;
-
-        Ascii85 ascii85(job);
-
-        if ((err = ascii85.begin()) != nullptr)
-            return err;
-
-        if ((err = ascii85.output(jpeg, length)) != nullptr)
-            return err;
-
-        return ascii85.end();
+    if (!!(psFlags & PS_JPEG_Flags_Image_Grey) ||
+        psFlags == PS_JPEG_Flags_None)
+    {
+        return outputAscii85(jpeg, length, info, psFlags, output);
     }
 
-    if (psFlags == PS_JPEG_Flags_None) {
-        if ((err = output.write("J32\n")) != nullptr)
-            return err;
-
-        Ascii85 ascii85(job);
-
-        if ((err = ascii85.begin()) != nullptr)
-            return err;
-        if ((err = ascii85.output(jpeg, length)) != nullptr)
-            return err;
-
-        return ascii85.end();
-    }
-
-    if ((err = output.write("J8G\n")) != nullptr)
+    if ((err = output.str("J8G\n")) != nullptr)
         return err;
     if ((err = jpeg_output_to_buffersprite(info, PDriverWS::instance())) != nullptr)
         return err;
@@ -247,9 +249,9 @@ static MyError jpeg_do_output(const uint8_t *jpeg, uint32_t length,
         if ((err = output_coordpair(info.width(), info.height(), output)) != nullptr)
             return err;
         if (psFlags != PS_JPEG_Flags_None) {
-            err = output.write("J8\n");
+            err = output.str("J8\n");
         } else {
-            err = output.write("J32\n");
+            err = output.str("J32\n");
         }
         if (err) {
             return err;
@@ -272,12 +274,12 @@ static MyError jpeg_trans_matrix_scaling(const JPEG::Info& info, Output& output)
         return err;
     if ((err = output_coordpair(180, info.dpiY(), output)) != nullptr)
         return err;
-    if ((err = output.write("SS\n")) != nullptr)
+    if ((err = output.str("SS\n")) != nullptr)
         return err;
-    if ((err = output.write(info.height())) != nullptr)
+    if ((err = output.num(info.height())) != nullptr)
         return err;
 
-    return output.write("JM\n");
+    return output.str("JM\n");
 }
 
 MyError jpeg_ctrans_handle(ColourTrans::Block& outTableDescriptor,
@@ -383,20 +385,20 @@ MyError jpeg_plottransformed(const uint8_t *jpeg, uint32_t length,
     if ((err = commonPrologue(jpeg, length, info, psFlags, job)) != nullptr)
         return err;
 
-    if ((err = output.write(matrix.a.raw())) != nullptr)
+    if ((err = output.num(matrix.a.raw())) != nullptr)
         return err;
-    if ((err = output.write(matrix.b.raw())) != nullptr)
+    if ((err = output.num(matrix.b.raw())) != nullptr)
         return err;
-    if ((err = output.write(matrix.c.raw())) != nullptr)
+    if ((err = output.num(matrix.c.raw())) != nullptr)
         return err;
-    if ((err = output.write(matrix.d.raw())) != nullptr)
+    if ((err = output.num(matrix.d.raw())) != nullptr)
         return err;
-    if ((err = output.write(matrix.e.raw())) != nullptr)
+    if ((err = output.num(matrix.e.raw())) != nullptr)
         return err;
-    if ((err = output.write(matrix.f.raw())) != nullptr)
+    if ((err = output.num(matrix.f.raw())) != nullptr)
         return err;
 
-    if ((err = output.write("SDM\n")) != nullptr)
+    if ((err = output.str("SDM\n")) != nullptr)
         return err;
     if ((err = jpeg_trans_matrix_scaling(info, output)) != nullptr)
         return err;
@@ -426,9 +428,9 @@ MyError jpeg_plottransformed(const uint8_t *jpeg, uint32_t length,
         return err;
 
     for (int i = 0; i < 4; ++i) {
-        if ((err = output.write(coords[i].x.raw())) != nullptr)
+        if ((err = output.num(coords[i].x.raw())) != nullptr)
             return err;
-        if ((err = output.write(coords[i].y.raw())) != nullptr)
+        if ((err = output.num(coords[i].y.raw())) != nullptr)
             return err;
     }
 
@@ -437,14 +439,14 @@ MyError jpeg_plottransformed(const uint8_t *jpeg, uint32_t length,
         return err;
 
     // fit into parallogram command (PAR in prologue).
-    if ((err = output.write("PAR\n")) != nullptr)
+    if ((err = output.str("PAR\n")) != nullptr)
         return err;
 
-    if ((err = output.write("1 1 1 1 SS\n")) != nullptr)
+    if ((err = output.str("1 1 1 1 SS\n")) != nullptr)
         return err;
-    if ((err = output.write(info.height())) != nullptr)
+    if ((err = output.num(info.height())) != nullptr)
         return err;
-    if ((err = output.write("JM\n")) != nullptr)
+    if ((err = output.str("JM\n")) != nullptr)
         return err;
 
     err = jpeg_do_output(jpeg, length, info, psFlags, job);

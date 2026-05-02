@@ -7,7 +7,9 @@
 static Draw::Unit plotTimesK(Draw::Unit value)
 {
     // 4*(sqrt(2)-1)/3 = &8D6289/2^24
+#if 1
     return Draw::Unit::fromRaw((int64_t(value.raw()) * 0x8D6289) >> 24);
+#else
     int32_t tmp = value.raw() * 0x8d;
     int32_t accum = tmp >> 8;
     tmp = value.raw() * 0x62;
@@ -16,6 +18,7 @@ static Draw::Unit plotTimesK(Draw::Unit value)
     accum += tmp >> 24;
 
     return Draw::Unit::fromRaw(accum);
+#endif
 }
 
 static Draw::Unit plotDivide(const Base::Fixed64<16>& numerator,

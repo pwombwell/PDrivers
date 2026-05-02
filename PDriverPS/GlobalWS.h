@@ -4,6 +4,7 @@
 #include <stdint.h>
 
 #include "PDriverPS.h"
+#include "RLEncode.h"
 #include "Common/Ascii85.h"
 #include "Core/Workspace.h"
 
@@ -11,32 +12,13 @@
 
 /* PDriverPS.GlobalWS -> C */
 
-#if PSSprRLEncode
-#ifndef PSSprRLMaxStr
-#define PSSprRLMaxStr 128u
-#endif
-#endif
-
 class ColourTransBlock32K;
 
 // Not yet sure where this should go - presumably become an object.
 struct SpriteWorkspace {
     // The use of this temporary workspace during sprite plotting.
     const Sprite::Header* spriteaddress;
-#if PSSprRLEncode
-    uint8_t sprstringlen;
-    uint8_t sprlastbyte;
-    uint32_t sprrepeatcount;
-    char sprstring[PSSprRLMaxStr];
-#endif
     uint32_t spritelog2bpp;
-#if 0
-#if PSSprRLEncode
-static_assert(sizeof(spritePlotting >= 7*4+PSSprRLMaxStr));
-#else
-static_assert(sizeof(spritePlotting >= 5*4+1));
-#endif
-#endif
 };
 
 class PDriverWS : public CoreWS

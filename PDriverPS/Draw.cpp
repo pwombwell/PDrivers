@@ -73,7 +73,7 @@ static MyError draw_moveto(Draw::Point p, Output& output)
     if (err) {
         return err;
     }
-    if ((err = output.write("M\n")) != nullptr)
+    if ((err = output.str("M\n")) != nullptr)
         return err;
     return draw_check_escape();
 }
@@ -84,7 +84,7 @@ static MyError draw_lineto(Draw::Point p, Output& output)
     if (err) {
         return err;
     }
-    if ((err = output.write("L\n")) != nullptr)
+    if ((err = output.str("L\n")) != nullptr)
         return err;
     return draw_check_escape();
 }
@@ -95,7 +95,7 @@ static MyError draw_curveto(Draw::Point p, Output& output)
     if (err)
         return err;
 
-    if ((err = output.write("B\n")) != nullptr)
+    if ((err = output.str("B\n")) != nullptr)
         return err;
 
     return draw_check_escape();
@@ -116,7 +116,7 @@ static MyError draw_bezierto(Draw::Path& path, Output& output)
 
 static MyError draw_closepath(Output& output)
 {
-    MyError err = output.write("Cl\n");
+    MyError err = output.str("Cl\n");
     if (err) {
         return err;
     }
@@ -125,7 +125,7 @@ static MyError draw_closepath(Output& output)
 
 static MyError draw_closeandfillpath(Output& output)
 {
-    MyError err = output.write("Cl fill\n");
+    MyError err = output.str("Cl fill\n");
     if (err) {
         return err;
     }
@@ -140,24 +140,24 @@ static MyError draw_outputdashpattern(const Draw::DashPattern* dash,
         return nullptr;
     }
 
-    MyError err = output.write("[ ");
+    MyError err = output.str("[ ");
     if (err) {
         return err;
     }
 
     uint32_t count = dash->elementCount();
     for (uint32_t i = 0; i < count; ++i) {
-        if ((err = output.write(dash->element(i).raw())) != nullptr)
+        if ((err = output.num(dash->element(i).raw())) != nullptr)
             return err;
     }
 
-    if ((err = output.write("] ")) != nullptr)
+    if ((err = output.str("] ")) != nullptr)
         return err;
 
-    if ((err = output.write(dash->startOffset().raw())) != nullptr)
+    if ((err = output.num(dash->startOffset().raw())) != nullptr)
         return err;
 
-    return output.write("setdash\n");
+    return output.str("setdash\n");
 }
 
 /* Output the cap and join specification. */
@@ -170,9 +170,9 @@ static MyError draw_outputcapandjoin(const Draw::CapJoin* capJoin,
     if (err) {
         return err;
     }
-    if ((err = output.write(capJoin->miterLimit().raw())) != nullptr)
+    if ((err = output.num(capJoin->miterLimit().raw())) != nullptr)
         return err;
-    return output.write(" CJ\n");
+    return output.str(" CJ\n");
 }
 
 /* Output the Draw transformation (matrix then origin-usersoffset) and flatness.
@@ -215,7 +215,7 @@ static MyError draw_outputtransformandflatness(const Draw::Matrix* matrix,
     Offset<OS::Unit> t = job.origin - job.usersoffset;
     if ((err = output_coordpair(t, output)) != nullptr)
         return err;
-    if ((err = output.write("T DM\n")) != nullptr)
+    if ((err = output.str("T DM\n")) != nullptr)
         return err;
 
 #if !PSFreeFlatness
@@ -224,7 +224,7 @@ static MyError draw_outputtransformandflatness(const Draw::Matrix* matrix,
     }
     if ((err = output.write(flatness.raw())) != nullptr)
         return err;
-    if ((err = output.write("DF\n")) != nullptr)
+    if ((err = output.str("DF\n")) != nullptr)
         return err;
 #else
     (void)flatness;
@@ -607,7 +607,7 @@ MyError draw_boundaryonly(Draw::Path path,
         return err;
     if ((err = draw_outputpathforclosedstroke(path, psWS, output)) != nullptr)
         return err;
-    if ((err = output.write("0 LW St ")) != nullptr)
+    if ((err = output.str("0 LW St ")) != nullptr)
         return err;
  
     return output_grestore(job);
@@ -639,10 +639,10 @@ MyError draw_interior(Draw::Path path,
     if ((err = draw_outputpathforfill(path, psWS, output)) != nullptr)
         return err;
     if ((flags & 2u) != 0) {
-        if ((err = output.write("eo")) != nullptr)
+        if ((err = output.str("eo")) != nullptr)
             return err;
     }
-    if ((err = output.write("fill ")) != nullptr)
+    if ((err = output.str("fill ")) != nullptr)
         return err;
     return output_grestore(job);
 }
@@ -718,9 +718,9 @@ static MyError draw_stroke_easy(Draw::Path path,
         return err;
     if ((err = draw_outputcapandjoin(capJoin, output)) != nullptr)
         return err;
-    if ((err = output.write(thickness.raw())) != nullptr)
+    if ((err = output.num(thickness.raw())) != nullptr)
         return err;
-    if ((err = output.write(" LW St ")) != nullptr)
+    if ((err = output.str(" LW St ")) != nullptr)
         return err;
 
     return output_grestore(job);
@@ -819,7 +819,7 @@ MyError draw_thinstroke(Draw::Path path,
         return err;
     if ((err = draw_outputdashpattern(dash, output)) != nullptr)
         return err;
-    if ((err = output.write("0 LW St ")) != nullptr)
+    if ((err = output.str("0 LW St ")) != nullptr)
         return err;
 
     return output_grestore(job);

@@ -12,12 +12,6 @@
 
 /* PDriverPDF.GlobalWS -> C */
 
-#if PSSprRLEncode
-#ifndef PSSprRLMaxStr
-#define PSSprRLMaxStr 128u
-#endif
-#endif
-
 class ColourTransBlock32K;
 
 class PDriverWS : public CoreWS
@@ -39,27 +33,8 @@ public:
 
     char expansionbuffer[256];
 
-    /* Temporary workspace for sprites, JPEGs, fonts, VDU 5. */
+    /* Temporary workspace for JPEGs, fonts, VDU 5. */
     struct GlobalTempWS {
-        struct {
-            // The use of this temporary workspace during sprite plotting.
-            Sprite::Header* spriteaddress;
-            uint8_t sprpassthrough;
-#if PSSprRLEncode
-            uint8_t sprstringlen;
-            uint8_t sprlastbyte;
-            uint32_t sprrepeatcount;
-            uint8_t sprstring[PSSprRLMaxStr];
-#endif
-            uint32_t spritelog2bpp;
-#if 0
-#if PSSprRLEncode
-        static_assert(sizeof(spritePlotting >= 7*4+PSSprRLMaxStr));
-#else
-        static_assert(sizeof(spritePlotting >= 5*4+1));
-#endif
-#endif
-        } spritePlotting;
 
         struct {
             Sprite::Area* jpeg_buffer_sprite;

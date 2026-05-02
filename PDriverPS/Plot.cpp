@@ -31,12 +31,12 @@ static MyError ps_fillAndStroke(Output& output,
     MyError err = output_gsave(job);
     if (err != nullptr)
         return err;
-    if ((err = output.write("fill\n")) != nullptr)
+    if ((err = output.str("fill\n")) != nullptr)
         return err;
     if ((err = output_grestore(job)) != nullptr)
         return err;
 
-    return output.write("stroke\n");
+    return output.str("stroke\n");
 }
 
 MyError plot_draw_start(PlotDrawMode mode,
@@ -85,11 +85,11 @@ MyError plot_draw_finish(PlotDrawMode mode,
 
     switch (mode) {
     case PlotDrawMode_Stroke:
-        return output.write("stroke\n");
+        return output.str("stroke\n");
     case PlotDrawMode_FillStroke:
         return ps_fillAndStroke(output, job);
     case PlotDrawMode_FillOnly:
-        return output.write("fill\n");
+        return output.str("fill\n");
     }
 
     return nullptr;
@@ -106,5 +106,5 @@ MyError plot_fillclipbox(CoreJobWS& coreJob)
         return err;
 #endif
 
-    return output.write("CP fill\n");
+    return output.str("CP fill\n");
 }

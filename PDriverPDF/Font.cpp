@@ -40,7 +40,7 @@ static MyError font_output_realspace(int32_t numerator,
     if (err) {
         return err;
     }
-    return output.write(' ');
+    return output.str(' ');
 }
 
 static MyError font_output_millipoint_space(OS::Millipoint value,
@@ -67,7 +67,7 @@ static MyError font_output_text_matrix(const Draw::Matrix& matrix,
         return err;
     if ((err = font_output_millipoint_space(pos.y, output)) != nullptr)
         return err;
-    return output.write("Tm\n");
+    return output.str("Tm\n");
 }
 
 
@@ -103,40 +103,40 @@ static MyError font_output_identity_text_matrix(const FontPoint& pos,
                                                 Output& output)
 {
     MyError err;
-    if ((err = output.write("1 0 0 1 ")) != nullptr)
+    if ((err = output.str("1 0 0 1 ")) != nullptr)
         return err;
     if ((err = font_output_millipoint_space(pos.x, output)) != nullptr)
         return err;
     if ((err = font_output_millipoint_space(pos.y, output)) != nullptr)
         return err;
-    return output.write("Tm\n");
+    return output.str("Tm\n");
 }
 
 static MyError font_output_pdf_charliteral(uint8_t c, Output& output)
 {
     MyError err;
-    if ((err = output.write('(')) != nullptr)
+    if ((err = output.str('(')) != nullptr)
         return err;
 
     if (c < ' ' || c >= 126) {
-        if ((err = output.write('\\')) != nullptr)
+        if ((err = output.str('\\')) != nullptr)
             return err;
-        if ((err = output.write('0' + (c >> 6))) != nullptr)
+        if ((err = output.str('0' + (c >> 6))) != nullptr)
             return err;
-        if ((err = output.write('0' + ((c >> 3) & 0x7))) != nullptr)
+        if ((err = output.str('0' + ((c >> 3) & 0x7))) != nullptr)
             return err;
-        if ((err = output.write('0' + (c & 0x7))) != nullptr)
+        if ((err = output.str('0' + (c & 0x7))) != nullptr)
             return err;
     } else {
         if (c == '\\' || c == '(' || c == ')') {
-            if ((err = output.write('\\')) != nullptr)
+            if ((err = output.str('\\')) != nullptr)
                 return err;
         }
-        if ((err = output.write(c)) != nullptr)
+        if ((err = output.str(c)) != nullptr)
             return err;
     }
 
-    return output.write(')');
+    return output.str(')');
 }
 
 static PrinterFontResolution font_resolve_printer_name(FontHandle fontHandle,
@@ -175,14 +175,14 @@ static MyError font_output_glyph_tj(const uint8_t *glyph,
         if (err) {
             return err;
         }
-        return output.write(" Tj\n");
+        return output.str(" Tj\n");
     }
 
     MyError err = output_PSstring(glyph, glyph_len, output);
     if (err) {
         return err;
     }
-    return output.write("Tj\n");
+    return output.str("Tj\n");
 }
 
 static MyError font_make_reversed_units(const uint8_t *chunk,
@@ -291,21 +291,21 @@ static MyError font_draw_underline(Output& output,
 
     if ((err = font_output_millipoint_space(OS::Millipoint(line_width), output)) != nullptr)
         return err;
-    if ((err = output.write("w\n")) != nullptr)
+    if ((err = output.str("w\n")) != nullptr)
         return err;
 
     if ((err = font_output_millipoint_space(OS::Millipoint(sx), output)) != nullptr)
         return err;
     if ((err = font_output_millipoint_space(OS::Millipoint(sy), output)) != nullptr)
         return err;
-    if ((err = output.write("m\n")) != nullptr)
+    if ((err = output.str("m\n")) != nullptr)
         return err;
 
     if ((err = font_output_millipoint_space(OS::Millipoint(ex), output)) != nullptr)
         return err;
     if ((err = font_output_millipoint_space(OS::Millipoint(ey), output)) != nullptr)
         return err;
-    if ((err = output.write("l\nS\n")) != nullptr)
+    if ((err = output.str("l\nS\n")) != nullptr)
         return err;
 
     return output_restore(jobWS);
@@ -385,7 +385,7 @@ static MyError font_dorubout(Output& output,
     if ((err = font_output_millipoint_space(height, output)) != nullptr)
         return err;
 
-    return output.write("re\nf\n");
+    return output.str("re\nf\n");
 }
 
 static void invalidate_fontstack(FontHandle font,
@@ -460,7 +460,7 @@ MyError font_declare(const char *name,
         if (jobWS.declaredfonts.head() == nullptr)
             jobWS.declaredfonts.empty();
 #if PSDebugFont
-        MyError err = output.write("% End of declared fonts\n");
+        MyError err = output.str("% End of declared fonts\n");
         if (err) {
             return err;
         }
@@ -482,7 +482,7 @@ MyError font_declare(const char *name,
     }
 
 #if PSDebugFont
-    if ((err = output.write("% Declare font '")) != nullptr)
+    if ((err = output.str("% Declare font '")) != nullptr)
         return err;
 #endif
 
@@ -506,7 +506,7 @@ MyError font_declare(const char *name,
     }
 
 #if PSDebugFont
-    if ((err = output.write("'\n")) != nullptr)
+    if ((err = output.str("'\n")) != nullptr)
         return err;
 #endif
 
@@ -586,7 +586,7 @@ MyError font_stringstart(uint32_t *max_chars_minus1,
     PDriverWS& psWS = *(PDriverWS *)&ws;
     MyError err = nullptr;
 #if PSDebugFont
-    if ((err = output.write("% font_stringstart\n")) != nullptr)
+    if ((err = output.str("% font_stringstart\n")) != nullptr)
         return err;
 #endif
 
@@ -620,7 +620,7 @@ MyError font_stringstart(uint32_t *max_chars_minus1,
         return err;
     if ((err = output_coordpair(scale_x, scale_y, psWS)) != nullptr)
         return err;
-    return output.write("TS\n");
+    return output.str("TS\n");
 #endif
 #endif
 }
@@ -638,7 +638,7 @@ MyError font_stringend(CoreJobWS& coreJob)
     PDriverWS& psWS = *(PDriverWS *)&ws;
 #if PSCoordSpeedUps
 #if PSDebugFont
-    MyError err = output.write("% font_stringend\n");
+    MyError err = output.str("% font_stringend\n");
     if (err) {
         return err;
     }
@@ -647,7 +647,7 @@ MyError font_stringend(CoreJobWS& coreJob)
     return nullptr;
 #else
 #if PSDebugFont
-    MyError err = output.write("% font_stringend\n");
+    MyError err = output.str("% font_stringend\n");
     if (err) {
         return err;
     }
@@ -691,7 +691,7 @@ MyError font_passstart(uint32_t pass,
     PDriverWS& psWS = *(PDriverWS *)&ws;
     MyError err = nullptr;
 #if PSDebugFont
-    if ((err = output.write("% font_passstart\n")) != nullptr)
+    if ((err = output.str("% font_passstart\n")) != nullptr)
         return err;
 #endif
 
@@ -741,7 +741,7 @@ MyError font_passend(uint32_t pass, CoreJobWS& coreJob)
     }
 
 #if PSDebugFont
-    MyError err = output.write("% font_passend\n");
+    MyError err = output.str("% font_passend\n");
     if (err) {
         return err;
     }
@@ -902,15 +902,15 @@ MyError font_paintchunk(const uint8_t *chunk,
     start.y += font_height;
     end.y += font_height;
 
-    if ((err = output.write("BT\n/F")) != nullptr)
+    if ((err = output.str("BT\n/F")) != nullptr)
         goto font_stub_cleanup;
-    if ((err = output.write((int32_t)fontRecord->resourceId())) != nullptr)
+    if ((err = output.num(fontRecord->resourceId())) != nullptr)
         goto font_stub_cleanup;
-    if ((err = output.write(' ')) != nullptr)
+    if ((err = output.str(' ')) != nullptr)
         goto font_stub_cleanup;
     if ((err = output.writeReal(font_size_16, 16)) != nullptr)
         goto font_stub_cleanup;
-    if ((err = output.write(" Tf\n")) != nullptr)
+    if ((err = output.str(" Tf\n")) != nullptr)
         goto font_stub_cleanup;
 
     if (!needs_positioning) {
@@ -939,7 +939,7 @@ MyError font_paintchunk(const uint8_t *chunk,
             goto font_stub_cleanup;
         }
 
-        if ((err = output.write("Tj\n")) != nullptr)
+        if ((err = output.str("Tj\n")) != nullptr)
             goto font_stub_cleanup;
     } else {
         for (uint32_t i = 0; i < codeunit_count; ++i) {
@@ -978,7 +978,7 @@ MyError font_paintchunk(const uint8_t *chunk,
         }
     }
 
-    if ((err = output.write("ET\n")) != nullptr)
+    if ((err = output.str("ET\n")) != nullptr)
         goto font_stub_cleanup;
 
     if (ulthick != 0) {
@@ -1013,7 +1013,7 @@ MyError font_bg(uint32_t gcol,
 #else
     PDriverWS& psWS = (PDriverWS&)CoreWS::instance();
 #if PSDebugFont
-    MyError err = output.write("% font_bg\n");
+    MyError err = output.str("% font_bg\n");
     if (err) {
         return err;
     }
@@ -1036,7 +1036,7 @@ MyError font_fg(uint32_t gcol,
 #else
     PDriverWS& psWS = (PDriverWS&)CoreWS::instance();
 #if PSDebugFont
-    MyError err = output.write("%! font_fg\n");
+    MyError err = output.str("%! font_fg\n");
     if (err) {
         return err;
     }
@@ -1059,7 +1059,7 @@ MyError font_absbg(uint32_t bbGGRR00,
 #else
     PDriverWS& psWS = (PDriverWS&)CoreWS::instance();
 #if PSDebugFont
-    MyError err = output.write("% font_absbg\n");
+    MyError err = output.str("% font_absbg\n");
     if (err) {
         return err;
     }
@@ -1082,7 +1082,7 @@ MyError font_absfg(uint32_t bbGGRR00,
 #else
     PDriverWS& psWS = (PDriverWS&)CoreWS::instance();
 #if PSDebugFont
-    MyError err = output.write("% font_absfg\n");
+    MyError err = output.str("% font_absfg\n");
     if (err) {
         return err;
     }
@@ -1106,7 +1106,7 @@ MyError font_coloffset(int32_t offset,
     CoreWS& ws = CoreWS::instance();
     PDriverWS& psWS = *(PDriverWS *)&ws;
 #if PSDebugFont
-    MyError err = output.write("% font_coloffset\n");
+    MyError err = output.str("% font_coloffset\n");
     if (err) {
         return err;
     }
@@ -1129,7 +1129,7 @@ MyError font_savecolours(CoreJobWS& coreJob)
     CoreWS& ws = CoreWS::instance();
     PDriverWS& psWS = *(PDriverWS *)&ws;
 #if PSDebugFont
-    MyError err = output.write("% font_savecolours\n");
+    MyError err = output.str("% font_savecolours\n");
     if (err) {
         return err;
     }

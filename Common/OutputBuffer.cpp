@@ -18,7 +18,9 @@ MyError OutputBuffer::flush()
 }
 
 // `output_immstring`
-MyError OutputBuffer::write(const char* s)
+// An immediate string in Acorn ARM code is one that immediately follows the
+// instruction. The macro then jumps to PC + ceil(strlen).
+MyError OutputBuffer::str(const char* s)
 {
     MyError err = nullptr;
 
@@ -28,7 +30,7 @@ MyError OutputBuffer::write(const char* s)
     return err;
 }
 
-MyError OutputBuffer::write(const char* s, size_t len)
+MyError OutputBuffer::str(const char* s, size_t len)
 {
     MyError err = nullptr;
     const char* end = s + len;
@@ -39,14 +41,18 @@ MyError OutputBuffer::write(const char* s, size_t len)
     return err;
 }
 
-// `output_character`
-MyError OutputBuffer::write(char c)
+MyError OutputBuffer::num(int8_t value)
 {
-    return bput(c);
+    return num(int32_t(value));
+}
+
+MyError OutputBuffer::num(uint8_t value)
+{
+    return num(uint32_t(value));
 }
 
 // `output_number`
-MyError OutputBuffer::write(int32_t value)
+MyError OutputBuffer::num(int32_t value)
 {
     char out[12]; // "-2147483648\0"
     uint32_t len;
@@ -55,10 +61,10 @@ MyError OutputBuffer::write(int32_t value)
     if (err)
         return err;
 
-    return write(out, len);
+    return str(out, len);
 }
 
-MyError OutputBuffer::write(uint32_t value)
+MyError OutputBuffer::num(uint32_t value)
 {
     char out[12]; // "4294967295\0"
     uint32_t len = sizeof(out);
@@ -67,15 +73,15 @@ MyError OutputBuffer::write(uint32_t value)
     if (err)
         return err;
 
-    return write(out);
+    return str(out);
 }
 
-MyError OutputBuffer::write(OS::Millipoint v)
+MyError OutputBuffer::num(OS::Millipoint v)
 {
-    return write(v.raw());
+    return num(v.raw());
 }
 
-MyError OutputBuffer::write(Draw::Unit value)
+MyError OutputBuffer::num(Draw::Unit value)
 {
     int32_t v = value.raw();
     int sign = 0;
@@ -98,11 +104,11 @@ MyError OutputBuffer::write(Draw::Unit value)
 
     MyError err = nullptr;
     if (sign) {
-        if ((err = write('-')) != nullptr)
+        if ((err = byte('-')) != nullptr)
             return err;
     }
 
-    if ((err = write(int32_t(integer))) != nullptr)
+    if ((err = num(int32_t(integer))) != nullptr)
         return err;
 
     if (frac != 0) {
@@ -120,7 +126,7 @@ MyError OutputBuffer::write(Draw::Unit value)
             --end;
         }
 
-        if ((err = write(buf)) != nullptr)
+        if ((err = str(buf)) != nullptr)
             return err;
     }
 
@@ -128,39 +134,39 @@ MyError OutputBuffer::write(Draw::Unit value)
 }
 
 // `output_hexbyte`
-MyError OutputBuffer::writeHexByte(uint8_t value)
+MyError OutputBuffer::hex(uint8_t value)
 {
     static const char hexdigits[] = "0123456789ABCDEF";
-    MyError err = write(hexdigits[(value >> 4) & 0xF]);
+    MyError err = byte(hexdigits[(value >> 4) & 0xF]);
     if (err) {
         return err;
     }
-    return write(hexdigits[value & 0xF]);
+    return byte(hexdigits[value & 0xF]);
 }
 
 // `output_numberspace`
-MyError OutputBuffer::writeSpace(int32_t v)
+MyError OutputBuffer::numSpace(int32_t v)
 {
-    MyError err = write(v);
+    MyError err = num(v);
     if (err)
         return err;
 
     return bput(' ');
 }
 
-MyError OutputBuffer::writeSpace(OS::Unit v)
+MyError OutputBuffer::numSpace(OS::Unit v)
 {
-    return writeSpace(v.raw());
+    return numSpace(v.raw());
 }
 
-MyError OutputBuffer::writeSpace(OS::Millipoint v)
+MyError OutputBuffer::numSpace(OS::Millipoint v)
 {
-    return writeSpace(v.raw());
+    return numSpace(v.raw());
 }
 
-MyError OutputBuffer::writeSpace(Draw::Unit value)
+MyError OutputBuffer::numSpace(Draw::Unit value)
 {
-    MyError err = write(value);
+    MyError err = num(value);
     if (err)
         return err;
 
@@ -168,7 +174,7 @@ MyError OutputBuffer::writeSpace(Draw::Unit value)
 }
 
 // `output_string`
-MyError OutputBuffer::writeString(const char* s, uint8_t min, uint8_t max)
+MyError OutputBuffer::str(const char* s, uint8_t min, uint8_t max)
 {
     MyError err;
     const uint8_t range = max - min;
@@ -191,12 +197,15 @@ MyError OutputBuffer::write(const char* s)
     // Needs expansion buffer... CoreWS::instance() or passed in?
 }
 #endif
-MyError OutputBuffer::bput(char c)
+
+// `output_character`
+// `bput`
+MyError OutputBuffer::bput(uint8_t b)
 {
-    append(c);
+    append(b);
     m_written++;
 
-    if (c != '\n' && col() < 90)
+    if (b != '\n' && col() < 90)
         return nullptr;
 
     return flush();
