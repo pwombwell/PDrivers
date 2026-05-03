@@ -85,7 +85,7 @@ MyError sprite_output32bpp(const Sprite::Selector& spriteSel,
         mask = hdr.maskPtr();
 
     uint32_t image_row_bytes = hdr.rowBytes();
-   
+
     uint32_t modeFlags;
     if ((err = OS::xreadModeVariable(hdr.mode(),
                                      OS::ModeVar_ModeFlags,
@@ -375,7 +375,7 @@ static MyError sprite_setcolour(uint32_t *colourbounds_base,
 
     uint32_t rgb;
     if (palette.size() > 0) {
-        rgb = palette[pixval].on;
+        rgb = palette[pixval >> 2].on;
 #if Medusa
     // Is it our truecolour translation table?
     } else if (table == job.m_colourTrans) {
@@ -383,16 +383,17 @@ static MyError sprite_setcolour(uint32_t *colourbounds_base,
         // plotted the chunk into the temporary sprite, so just
         // expand this grey level to RGB
         uint32_t grey = pixval & 0xFFu;
-        rgb = grey | (grey << 8) | (grey << 16);
+        rgb = (grey << 24) | (grey << 16) | (grey << 8);
 #endif
     } else if (table != nullptr) {
-        uint8_t value = ((const uint8_t *)table)[pixval >> 2];
+        const uint8_t* tableBytes = table->bytes();
+        uint8_t value = tableBytes[pixval >> 2];
         if (job.info.isColour()) {
             const ColourJob& colourJob(toColourJob(job));
 
             rgb = colourJob.lookupPixelValue(value);
         } else {
-            rgb = value | (value << 8) | (value << 16);
+            rgb = (uint32_t(value) << 24) | (uint32_t(value) << 16) | (uint32_t(value) << 8);
         }
     } else {
         rgb = pixval_lookup(pixval >> 2, job);
@@ -530,6 +531,17 @@ static MyError sprite_putmaskbyte(uint32_t *outbits, RLEncode& rle)
 }
 #endif
 
+// We should output this sprite all at once, via an 'image' operator.
+//   R0:      address of sprite data.
+//   R5:      width of the chunk in bits.
+//   R6:      bits/pixel.
+//   R7:      translation table pointer or palette (C++ passes separately)
+//   R8:      Bit 16 set for unmasked plotting, clear for masked plotting.
+//            Bits 31 to 24 are the pixel mask.
+//            All other bits clear.
+//   R9:      height of the chunk in pixels.
+//   R10-R12: file handle and workspace pointers.
+//   'spritelog2bpp' holds Log2(R6).
 static MyError sprite_putchunk_allatonce(const uint8_t *data_base,
                                          int32_t width_bits,
                                          uint32_t bits_per_pixel,
@@ -547,6 +559,7 @@ static MyError sprite_putchunk_allatonce(const uint8_t *data_base,
     uint32_t log2bpp = spriteWS.spritelog2bpp;
     int32_t width_pixels = width_bits >> (int32_t)log2bpp;
 
+    // SN is 8bpp greyscale image path.
     if ((err = output_coordpair(width_pixels, height, output)) != nullptr)
         return err;
     if ((err = output.str("SN\n")) != nullptr)
@@ -560,6 +573,7 @@ static MyError sprite_putchunk_allatonce(const uint8_t *data_base,
 #endif
 
     const uint8_t *row = data_base;
+    // `sprite_putchunk_allatonce_yloop`
     for (int32_t row_idx = 0; row_idx < height; ++row_idx) {
         int32_t bit = 0;
         uint32_t word = 0;
@@ -567,24 +581,31 @@ static MyError sprite_putchunk_allatonce(const uint8_t *data_base,
         int32_t line_count = 33;
 #endif
 
+        // `sprite_putchunk_allatonce_xloop`
         while (bit < width_bits) {
-            if ((bit & 31) == 0) {
+            if ((bit & 31) == 0)
+                // Get another word if it's needed.
                 word = ((const uint32_t *)row)[(uint32_t)bit >> 5];
-            }
 
             uint32_t pixval = word & pixel_mask;
             uint32_t grey;
 
             if (palette.size() > 0) {
-                grey = palette[pixval].on;
+                // Got a 256-entry sprite palette; convert its real RGB to grey.
+                // (PSAllowHighTables bit set - use supplied palette).
+                grey = ColourUtils_rgbtogrey(palette[pixval].on);
 #if Medusa
             } else if (table == job.m_colourTrans) {
+                // Is it our truecolour trans table?
+                // If so, pixel value is a valid grey level.
                 grey = pixval;
 #endif
             } else if (table != nullptr) {
-                uint32_t rgb = ((const uint32_t*)table)[pixval * 2u];
-                grey = ColourUtils_rgbtogrey(rgb);
+                // Greyscale ColourTrans table: source pixel value -> grey byte.
+                // (PSAllowHighTables bit clear - use table.)
+                grey = table->greyBytes()[pixval];
             } else {
+                // Otherwise, look up screen RGB, the convert to grey.
                 uint32_t rgb = pixval_lookup(pixval, job);
                 grey = ColourUtils_rgbtogrey(rgb);
             }
@@ -669,7 +690,7 @@ static MyError sprite_putplane(const uint8_t *data_base,
                                        uint32_t *colourbounds_entry,
                                        uint32_t bits_per_pixel,
                                        uint32_t pixel_mask,
-                                       Sprite::PlotAction action,
+                                       uint32_t analysis_flags,
                                        const ColourTrans::Block* table,
                                        const Sprite::Palette& palette,
                                        JobWS& job)
@@ -706,7 +727,7 @@ static MyError sprite_putplane(const uint8_t *data_base,
 
     if ((err = output_coordpair(width_pixels, height, output)) != nullptr)
         return err;
-    if ((err = output.str("S1\n")) != nullptr)
+    if ((err = output.str("S1\n")) != nullptr) // 1bpp mask
         return err;
 
 #if PSSprRLEncode
@@ -717,6 +738,7 @@ static MyError sprite_putplane(const uint8_t *data_base,
 #endif
 
     for (int32_t row = 0; row < height; ++row) {
+        uint32_t debugRowHits = 0;
         int32_t x = left;
         int32_t right_limit = right;
 
@@ -736,18 +758,29 @@ static MyError sprite_putplane(const uint8_t *data_base,
                 mask_word = ((const uint32_t *)(mask_row + ((uint32_t)x >> 3)))[0];
             }
 
+            // `analysis_flags` is not a SpriteOp plot action here.  It mirrors
+            // the ARM routine's private R8 value after analysis setup:
+            //
+            //   bit 16      set => unmasked plotting: ignore mask_word
+            //               clear => masked plotting: only opaque pixels count
+            //   bits 31..24 pixel mask for extracting one source pixel
+            //
+            // A synthetic pixel value of 0x100 means "transparent".  The
+            // colourbounds table has 0x101 entries, so colour 0x100 records
+            // whether any transparent pixels were seen.
             uint32_t pixel = 0x100;
-            if ((action & Sprite::PlotAction_WideColTrans) != 0u) {
+            if ((analysis_flags & 0x10000u) != 0u) {
                 pixel = data_word & pixel_mask;
             } else {
-                if ((mask_word & pixel_mask) != 0u) {
+                if ((mask_word & pixel_mask) != 0u)
                     pixel = data_word & pixel_mask;
-                }
             }
 
             if (pixel == pixval) {
                 outbits |= 0x400000;
             }
+            if (pixel == pixval)
+                ++debugRowHits;
 
             uint32_t carry = outbits & 0x80000000;
             outbits <<= 1;
@@ -807,11 +840,8 @@ static MyError sprite_putchunk(const Sprite::Selector& sprite,
                                int32_t height_pixels, // of chunk
                                JobWS& job)
 {
-    debugLog("sprite_putchunk: entry width=%u height=%u mode=%08x action=%08x table=%08x\n",
-         width_pixels, height_pixels,
-         uint32_t(spriteMode.toNumber()),
-         uint32_t(action),
-         uint32_t(uintptr_t(table)));
+    static uint32_t debugChunkSerial = 0;
+    uint32_t debugThisChunk = ++debugChunkSerial;
 
     Output& output(job.output());
     int colour_count = 0;
@@ -858,12 +888,15 @@ static MyError sprite_putchunk(const Sprite::Selector& sprite,
 
     // Plot the given chunk's data.
 #ifdef Medusa
+    // We only want to pass a translation table through if it is our own
+    // 32K greyscale one.  Zero it if not.
     const ColourTrans::Block* chunkTable = nullptr;
-
     if (table == job.m_colourTrans)
         chunkTable = table;
 
-    if ((err = Sprite::putScaled(sprite, x, y, action, nullptr, chunkTable)) != nullptr)
+    if ((err = Sprite::putScaled(sprite, x, y,
+                                 Sprite::PlotAction(OS::GCOLAction_Src),
+                                 nullptr, chunkTable)) != nullptr)
         goto sprite_putchunk_restore;
 #else
     if ((err = Sprite::xputSpriteUserCoords(sprite, x, y, 0)) != nullptr)
@@ -893,7 +926,8 @@ static MyError sprite_putchunk(const Sprite::Selector& sprite,
         if ((err = XOS_WriteI(128)) != nullptr)
             goto sprite_putchunk_restore;
 
-        if ((err = Sprite::plotMaskScaled(tmp, x, y)) != nullptr)
+        // Plot the original sprite's mask into the msk sprite.
+        if ((err = Sprite::plotMaskScaled(sprite, x, y)) != nullptr)
             goto sprite_putchunk_restore;
     }
 
@@ -945,7 +979,26 @@ sprite_putchunk_restore:
     // Norcroft can't do enum operators in a namespace, it seems.
     const Sprite::PlotAction mask = Sprite::PlotAction(Sprite::PlotAction_GCOLMask | Sprite::PlotAction_UseMask);
 
-    // FIXME: Huh?
+    // Build the ARM routine's private R8 analysis word.  This is deliberately
+    // not a SpriteOp plot action, even though it is derived from one.
+    //
+    // On entry to the ARM sprite_putchunk, R8 is:
+    //   0 => unmasked plotting, or masked plot requested but no mask exists
+    //   8 => masked plotting and the sprite definitely has a mask
+    //
+    // The ARM then does:
+    //   EOR R8,R8,#8
+    //   MOV R8,R8,LSL #13
+    //   ORR R8,R8,pixel_mask,LSL #24
+    //
+    // So after this conversion:
+    //   bit 16      set => unmasked; ignore mask data during analysis/output
+    //               clear => masked; use mask data to detect transparency
+    //   bits 31..24 contain the source-pixel mask
+    //
+    // The low action bits are no longer meaningful after this point.  Keep
+    // this as uint32_t; casting it back to Sprite::PlotAction can lose the
+    // synthetic high bits on compilers where the enum has a narrow type.
     uint32_t analysis_flags = (((action & mask) ^ mask) << 13);
     analysis_flags |= (pixel_mask << 24);
 
@@ -1102,7 +1155,7 @@ sprite_putchunk_fillandcols: {
 
             err = sprite_putplane(image_base, mask_base, colourbounds,
                                   entry_ptr, bits_per_pixel, pixel_mask,
-                                  Sprite::PlotAction(analysis_flags), table, palette, job);
+                                  analysis_flags, table, palette, job);
             if (err)
                 return err;
         }
@@ -1117,7 +1170,7 @@ sprite_putchunk_colourbycolour:
         }
         err = sprite_putplane(image_base, mask_base, colourbounds,
                               entry_ptr, bits_per_pixel, pixel_mask,
-                              Sprite::PlotAction(analysis_flags), table, palette, job);
+                              analysis_flags, table, palette, job);
         if (err) {
             return err;
         }
@@ -1206,7 +1259,7 @@ static MyError sprite_maskchunk(const Sprite::Selector& sprite,
 #endif
 
     // Current background must be zeroes after the output switch, so we can do a CLG immediately
-    if ((err = XOS_WriteI(16u)) != nullptr)
+    if ((err = XOS_WriteI(16u)) != nullptr) // CLG
         goto sprite_maskchunk_restore;
     if ((err = XOS_WriteI(18u)) != nullptr) // Set inverting background
         goto sprite_maskchunk_restore;
@@ -1387,7 +1440,7 @@ sprite_maskchunk_restore:
         return output_grestore(job);
     }
 
-    if ((err = output.str("S1\n")) != nullptr)
+    if ((err = output.str("S1\n")) != nullptr) // 1bpp mask
         return err;
 
 #if PSSprRLEncode
@@ -1397,6 +1450,7 @@ sprite_maskchunk_restore:
         return err;
 #endif
 
+    // `sprite_maskchunk_yloop`
     for (int32_t row = 0; row < height; ++row) {
         int32_t x = box_left;
         int32_t right_limit = box_right;
@@ -1629,7 +1683,7 @@ static MyError sprite_put(const Sprite::Selector& sprite,
                 }
                 goto sprite_put_cleanup;
             }
-            
+
             // If output is destined for a monochrome printer, fudge the sprite mode
             Sprite::ModeWord modeWord(spriteInfo.mode());
 
@@ -1704,7 +1758,7 @@ MyError sprite_mask(const Sprite::Selector& sprite,
 
     if ((err = spriteInfo.get(sprite)) != nullptr)
         goto sprite_mask_cleanup;
-        
+
     if (spriteInfo.width() == 0 || spriteInfo.height() == 0) {
         err = output_grestore(job);
         goto sprite_mask_cleanup;

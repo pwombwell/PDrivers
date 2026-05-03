@@ -12,24 +12,6 @@
 
 #include <stddef.h>
 
-static MyError emit_grey(uint8_t grey, Output& output)
-{
-    MyError err = output.num(grey);
-    if (err)
-        return err;
-
-    return output.str(" G ");
-}
-
-static MyError emit_rgb(uint32_t bbGGRR00, Output& output)
-{
-    MyError err = output_rgbvalue(bbGGRR00, output);
-    if (err)
-        return err;
-
-    return output.str(" C ");
-}
-
 MyError colour_setrealrgb(uint32_t bbGGRR00, CoreJobWS& coreJob)
 {
     CoreWS& ws = CoreWS::instance();
@@ -41,6 +23,7 @@ MyError colour_setrealrgb(uint32_t bbGGRR00, CoreJobWS& coreJob)
     jobWS.realcolour = bbGGRR00;
     return nullptr;
 #else
+    MyError err;
     GraphicsContext& ctx = jobWS.m_context.current();
     Output& output(jobWS.output());
 
@@ -50,7 +33,11 @@ MyError colour_setrealrgb(uint32_t bbGGRR00, CoreJobWS& coreJob)
             return nullptr;
         }
         ctx.m_colour = (uint32_t)grey;
-        return emit_grey(grey, output);
+
+        if ((err = output.num(grey)) != nullptr)
+            return err;
+
+        return output.str(" G ");
     }
 
     bbGGRR00 &= ~0xFFu;
@@ -58,24 +45,34 @@ MyError colour_setrealrgb(uint32_t bbGGRR00, CoreJobWS& coreJob)
         return nullptr;
     }
     ctx.m_colour = bbGGRR00;
-    return emit_rgb(bbGGRR00, output);
+
+    if ((err = output_rgbvalue(bbGGRR00, output)) != nullptr)
+        return err;
+
+    return output.str(" C ");
 #endif
 }
 
+// `colour_ensure`
 MyError colour_ensure(JobWS& job)
 {
 #if PSCoordSpeedUps
+    MyError err;
     uint32_t rgb = job.realcolour;
     GraphicsContext& ctx = job.m_context.current();
     Output& output(job.output());
 
     if (!(job.info.features() & PDriverInfo::Colour_Colour)) {
         uint8_t grey = ColourUtils_rgbtogrey(rgb);
-        if (ctx.m_colour == (uint32_t)grey) {
+        if (ctx.m_colour == (uint32_t)grey)
             return nullptr;
-        }
+
         ctx.m_colour = (uint32_t)grey;
-        return emit_grey(grey, output);
+
+        if ((err = output.num(grey)) != nullptr)
+            return err;
+
+        return output.str(" G ");
     }
 
     rgb &= ~0xFFu;
@@ -83,12 +80,17 @@ MyError colour_ensure(JobWS& job)
         return nullptr;
     }
     ctx.m_colour = rgb;
-    return emit_rgb(rgb, output);
+
+    if ((err = output_rgbvalue(rgb, output)) != nullptr)
+        return err;
+
+    return output.str(" C ");
 #else
     return nullptr;
 #endif
 }
 
+// Device.h entry point
 uint8_t colour_rgbtopixval(uint32_t bbGGRR00, CoreJobWS& coreJob)
 {
     if (!coreJob.info.isColour())
@@ -98,6 +100,7 @@ uint8_t colour_rgbtopixval(uint32_t bbGGRR00, CoreJobWS& coreJob)
     return colourJob.rgbToPixelValue(bbGGRR00);
 }
 
+// Device.h entry point
 void colour_rgbtopixvalwide(uint32_t bbGGRR00,
                             uint32_t& value,
                             uint8_t& bytes,

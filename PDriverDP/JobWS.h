@@ -343,7 +343,7 @@ struct JobWS : public CoreJobWS
 
     /* ColourTrans 32K table (4 words). */
     ColourTransBlock32K colourTrans32K; // ours are three... What's the extra for?
-    StripType           colourTrans32K_4;
+    StripType           colourTrans32K_4; // generated table type. 0,1,2 only.
 
 
     DP::JobConfig& config() { return m_config; }

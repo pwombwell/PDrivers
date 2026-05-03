@@ -29,7 +29,8 @@
 // the colours to be in r1, r2 and r3 already
 static inline uint8_t rgbcomponentstogrey(uint32_t blue,
                                           uint32_t green,
-                                          uint32_t red) {
+                                          uint32_t red)
+{
     uint32_t x = 77u * red + 150u * green + 28u * blue;
     x += 0x7Fu;
     x = x + (x << 8) + 0x100u;
