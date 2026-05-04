@@ -23,7 +23,7 @@ namespace ColourTrans {
 //
 // Calls SWI ColourTrans_GenerateTable (0x40763)
 
-static MyError generateTable(OS::Mode sourceMode, const OS::Palette* sourcePalette, OS::Mode destMode, const OS::Palette* destPalette, ColourTrans::Block* transTab, TableFlags flags, void* workspace, void* transferFn, int& size);
+static MyError generateTable(OS::Mode sourceMode, const OS::Palette* sourcePalette, OS::Mode destMode, const OS::Palette* destPalette, ColourTrans::Table* transTab, TableFlags flags, void* workspace, void* transferFn, int& size);
 
 // Sets the closest GCOL for a palette entry
 //

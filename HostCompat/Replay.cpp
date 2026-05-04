@@ -1233,7 +1233,7 @@ static bool dispatch(const std::vector<std::string>& tokens,
     } else if (op == "jpeg_ctrans_handle") {
         err = ensureConfigured(replay);
         if (err == nullptr) {
-            ColourTrans::Block table;
+            ColourTrans::Table32K table;
             err = jpeg_ctrans_handle(table, currentJob(replay));
         }
     } else if (op == "jpeg_plotscaled") {

@@ -13,7 +13,7 @@
 #include "OS.h"
 
 namespace riscos {
-namespace ColourTrans { struct Block; }
+namespace ColourTrans { struct Table; }
 
 namespace Sprite {
 class Palette;
@@ -630,7 +630,7 @@ MyError plotMaskScaled(const Sprite::Selector& selector, int x, int y);
 MyError putScaled(const Sprite::Selector& selector, int x, int y,
                   Sprite::PlotAction action,
                   Sprite::ScaleFactor const* factors,
-                  const ColourTrans::Block* colTrans);
+                  const ColourTrans::Table* colTrans);
 
 // Switches output to sprite
 //

@@ -96,7 +96,8 @@ private:
 
 // OS_SpriteOp takes source rectangles in pixels.
 typedef int32_t Pixels;
-typedef Geometry::Rect<Pixels> PixelRect;
+typedef int32_t Pixel;
+typedef Geometry::Rect<Pixel> PixelRect;
 
 } } // namespace riscos::Sprite
 

@@ -11,7 +11,7 @@ MyError generateTable(OS::Mode sourceMode,
                       const OS::PaletteBase* sourcePalette,
                       OS::Mode destMode,
                       const OS::PaletteBase* destPalette,
-                      ColourTrans::Block* transTab,
+                      ColourTrans::Table* transTab,
                       TableFlags flags)
 {
     return _swix(ColourTrans_GenerateTable, _INR(0, 5),

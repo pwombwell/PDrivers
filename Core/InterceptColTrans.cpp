@@ -195,7 +195,7 @@ VectorReturn InterceptColTrans::tableGenerate(OS::Regs& regs)
 
         // should only get here for jpeg request, deep pixels to
         // non-deep strip type
-        return jpeg_ctrans_handle(*regs.as<ColourTrans::Block*>(4), m_job);
+        return jpeg_ctrans_handle(*regs.as<ColourTrans::Table32K*>(4), m_job);
     }
 
 // .intcolour_not_jpeg
@@ -227,52 +227,53 @@ VectorReturn InterceptColTrans::tableGenerate(OS::Regs& regs)
                                          regs.as<const OS::PaletteBase*>(1),
                                          regs.as<OS::Mode>(2),
                                          regs.as<const OS::PaletteBase*>(3),
-                                         (ColourTrans::Block*)tempTable.get(),
+                                         (ColourTrans::Table*)tempTable.get(),
                                          flags);
     }
 
-    if (!err) {
-        uint32_t effective_r5 = m_ws.ctrans_selgentab_R5;
-        const uint32_t wide_bit = 0x10u;
-        uint32_t totalBytes = 0;
-        size_t entries = size / sizeof(uint32_t);
+    if (err)
+        return err;
 
-        for (uint32_t index = 0; index < entries; ++index) {
-            uint32_t rgb = tempTable[index] & ~0xFFu;
+    uint32_t effective_r5 = m_ws.ctrans_selgentab_R5;
+    const uint32_t wide_bit = 0x10u;
+    uint32_t totalBytes = 0;
+    size_t entries = size / sizeof(uint32_t);
 
-            if (effective_r5 & wide_bit) {
-                uint32_t value;
-                uint8_t bytes;
+    for (uint32_t index = 0; index < entries; ++index) {
+        uint32_t rgb = tempTable[index] & ~0xFFu;
 
-                colour_rgbtopixvalwide(rgb, value, bytes, m_job);
+        if (effective_r5 & wide_bit) {
+            uint32_t value;
+            uint8_t bytes;
 
-                if (outTable) {
-                    size_t offset = totalBytes;
+            colour_rgbtopixvalwide(rgb, value, bytes, m_job);
 
-                    if (bytes == 1u) {
-                        outTable[offset] = (uint8_t)value;
-                    } else if (bytes == 2u) {
-                        outTable[offset + 0] = (uint8_t)(value & 0xFFu);
-                        outTable[offset + 1] = (uint8_t)((value >> 8) & 0xFFu);
-                    } else {
-                        ((uint32_t *)(outTable + (index << 2)))[0] = value;
-                    }
+            if (outTable) {
+                size_t offset = totalBytes;
+
+                if (bytes == 1u) {
+                    outTable[offset] = (uint8_t)value;
+                } else if (bytes == 2u) {
+                    outTable[offset + 0] = (uint8_t)(value & 0xFFu);
+                    outTable[offset + 1] = (uint8_t)((value >> 8) & 0xFFu);
+                } else {
+                    ((uint32_t *)(outTable + (index << 2)))[0] = value;
                 }
-                totalBytes += bytes;
-            } else {
-                uint8_t value = colour_rgbtopixval(rgb, m_job);
-                if (outTable)
-                    outTable[index] = value;
-                
-                totalBytes++;
             }
-        }
+            totalBytes += bytes;
+        } else {
+            uint8_t value = colour_rgbtopixval(rgb, m_job);
+            if (outTable)
+                outTable[index] = value;
 
-        if (!outTable)              // Were they just reading the size?
-            regs[4] = totalBytes; //   yes, so modify the return frames entry giving the size
+            totalBytes++;
+        }
     }
 
-    return VectorReturn(err);
+    if (!outTable)              // Were they just reading the size?
+        regs[4] = totalBytes; //   yes, so modify the return frames entry giving the size
+
+    return VectorReturn::claim();
 }
 
 // `intcolour_readpalette`
@@ -512,7 +513,7 @@ VectorReturn InterceptColTrans::intercept(OS::Regs& regs, CoreWS& ws)
     if (job == nullptr)
         return VectorReturn::pass();
 
-    InterceptColTrans colTrans(ws, (JobWS&)*job);
+    InterceptColTrans colTrans(ws, *job);
 
     MyError err = job->checkPersistentError();
     if (err)

@@ -367,10 +367,10 @@ MyError draw_thinstroke(Draw::Path path,
 /* Sprite handling routines. */
 
 /*
- * sprite_put/sprite_mask contract:
+ * sprite_put/sprite_mask:
  * - reason selects selector interpretation (system/user area, name/pointer).
  * - point is in OS units relative to lower-left of current rectangle.
- * - gcolAction uses SpriteOp semantics; core passes only relevant bits:
+ * - gcolAction. Core passes only relevant bits:
  *   bit 3 = use mask, bit 4 = prefer sprite palette over translation table.
  * - scale points to x-mag,y-mag,x-div,y-div or nullptr for no scaling.
  * - table points to translation table or nullptr for none.
@@ -383,13 +383,13 @@ struct SpritePlotBlock {
     const Sprite::Selector&     sprite;
     const Sprite::TransformFlag flags;
     Sprite::PlotAction          plotAction;
-    const ColourTrans::Block*   colTable;
+    const ColourTrans::Table*   colTable;   // Not used for mask plots.
 
     SpritePlotBlock(uint32_t reason,
                     const Sprite::Selector& sprite,
                     Sprite::TransformFlag flags,
                     Sprite::PlotAction plotAction,
-                    const ColourTrans::Block* colTable)
+                    const ColourTrans::Table* colTable = nullptr)
         : reason(reason)
         , sprite(sprite)
         , flags(flags)
@@ -402,6 +402,7 @@ MyError sprite_put(SpritePlotBlock& block,
                    const Point<OS::Unit>& point,
                    const Sprite::ScaleFactor* scale,
                    CoreJobWS& coreJob);
+
 MyError sprite_mask(SpritePlotBlock& block,
                     const Point<OS::Unit>& point,
                     const Sprite::ScaleFactor* scale,
@@ -416,14 +417,14 @@ MyError sprite_mask(SpritePlotBlock& block,
  *   (low inclusive, high exclusive).
  * - table points to translation table or nullptr for none.
  *
- * Destination-coordinates mode maps source corners as:
+ * Destination-coordinates mode (parallelogram) maps source corners as:
  *   x0,y1 -> X0,Y0
  *   x1,y1 -> X1,Y1
  *   x1,y0 -> X2,Y2
  *   x0,y0 -> X3,Y3
  */
 struct TransformedSprite : public SpritePlotBlock {
-    const Sprite::PixelRect*    sourceRect;
+    const Sprite::PixelRect*    sourceRect; // null if flag not set.
 
     // Only access one of these, depending on `type`.
     //
@@ -439,7 +440,7 @@ struct TransformedSprite : public SpritePlotBlock {
                       const Sprite::Selector& sprite,
                       Sprite::TransformFlag flags,
                       Sprite::PlotAction plotAction,
-                      const ColourTrans::Block* colTable)
+                      const ColourTrans::Table* colTable)
         : SpritePlotBlock(reason, sprite, flags, plotAction, colTable)
         , sourceRect(nullptr)
     {}
@@ -553,7 +554,7 @@ MyError font_declare(const char* name, uint32_t flags, CoreJobWS& coreJob);
 /* JPEG routines. */
 
 /* Called when JPEG ctrans handle is requested. */
-MyError jpeg_ctrans_handle(ColourTrans::Block& outTableDescriptor,
+MyError jpeg_ctrans_handle(ColourTrans::Table32K& outTableDescriptor,
                            CoreJobWS& coreJob);
 
 /*

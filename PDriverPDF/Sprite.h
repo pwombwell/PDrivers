@@ -9,14 +9,13 @@
 typedef struct PDriverWS PDriverWS;
 typedef struct JobWS JobWS;
 
-struct ColourTransBlock;
+struct ColourMapping;
 
 /* Sprite handling routines for the PDF printer driver. */
 MyError sprite_commonoutput(const Sprite::Selector& spriteIn,
                             const Sprite::Info& spriteInfo,
                             const Geometry::Size<uint32_t>& clip,
-                            const ColourTrans::Block* table,
-                            const Sprite::Palette& palette,
+                            const ColourMapping& mapping,
                             bool useMask,
                             uint32_t log2bpc,
                             JobWS& job);

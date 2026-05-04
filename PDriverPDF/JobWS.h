@@ -79,10 +79,6 @@ public:
 
     PDF::Document m_pdfDocument;
 
-#if Medusa
-    ColourTransBlock32K m_colourTrans;
-#endif
-
 private:
     // Attempt to block copy, Norcroft style.
     JobWS(const JobWS&);

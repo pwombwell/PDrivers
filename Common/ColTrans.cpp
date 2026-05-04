@@ -27,52 +27,48 @@ struct Header32kPlus {
     uint8_t* tableData() const { return (uint8_t*)this + sizeof(*this); }
 };
 
-ColourTransBlock32K::~ColourTransBlock32K()
+GreyTable32K::~GreyTable32K()
 {
-    free();
-    *m_anchor = nullptr;
+    // Contained by parent class, but it's not yet clear who owns that block.
+    // By contrast, the table in this subclass was allocated by this.
+    delete [] m_table;
 }
 
-void ColourTransBlock32K::free() {
-    delete m_ptr;
-    m_ptr = nullptr;
-    m_entries = nullptr;
-}
-
-bool ColourTransBlock32K::init32KPlus(uint32_t numColours,
-                                      uint32_t modeFlags,
-                                      uint32_t log2bpp)
+bool GreyTable32K::init32KPlus(uint32_t numColours,
+                               uint32_t modeFlags,
+                               uint32_t log2bpp)
 {
     // Allocate a table that's the Header32kPlus, plus a byte per colour.
     uint32_t totalBytes = numColours + sizeof(Header32kPlus);
-    m_ptr = new uint8_t[totalBytes];
-    if (m_ptr == nullptr)
+    m_storage = new uint8_t[totalBytes];
+    if (m_storage == nullptr)
         return false;
 
     // Placement new to construct the header.
-    Header32kPlus* header = new (m_ptr) Header32kPlus(numColours-1, modeFlags, log2bpp);
-    m_guard1 = ThirtyTwoPlus;
-    m_guard2 = ThirtyTwoPlus;
+    Header32kPlus* header = new (m_storage) Header32kPlus(numColours-1, modeFlags, log2bpp);
+    setGuardWords(ThirtyTwoPlus);
 
     m_entries = header->tableData();
+    setTable(reinterpret_cast<ColourTrans::ByteTable*>(m_entries));
 
     return true;
 }
 
-bool ColourTransBlock32K::init32K(uint32_t numColours) {
+bool GreyTable32K::init32K(uint32_t numColours) {
     // Allocate a table that's a byte per colour.
-    m_ptr = new uint8_t[numColours];
-    if (m_ptr == nullptr)
+    m_storage = new uint8_t[numColours];
+    if (m_storage == nullptr)
         return false;
 
-    m_guard1 = ThirtyTwo;
-    m_guard2 = ThirtyTwo;
-    m_entries = m_ptr;
+    setGuardWords(ThirtyTwo);
+
+    m_entries = m_storage;
+    setTable(reinterpret_cast<ColourTrans::ByteTable*>(m_entries));
 
     return true;
 }
 
-MyError ColourTransBlock32K::makeColourTable(OS::Mode mode)
+MyError GreyTable32K::makeTable(OS::Mode mode)
 {
     Sprite::ModeWord modeWord(mode);
     Sprite::Type spriteType = modeWord.type();
@@ -83,21 +79,15 @@ MyError ColourTransBlock32K::makeColourTable(OS::Mode mode)
 
     MyError err;
     uint32_t nColour;
-    if ((err = OS::xreadModeVariable(mode,
-                                     OS::ModeVar_NColour,
-                                     nColour)) != nullptr)
+    if ((err = OS::xreadModeVariable(mode, OS::ModeVar_NColour, nColour)) != nullptr)
         return err;
 
     uint32_t modeFlags;
-    if ((err = OS::xreadModeVariable(mode,
-                                     OS::ModeVar_ModeFlags,
-                                     modeFlags)) != nullptr)
+    if ((err = OS::xreadModeVariable(mode, OS::ModeVar_ModeFlags, modeFlags)) != nullptr)
         return err;
 
     uint32_t log2bpp;
-    if ((err = OS::xreadModeVariable(mode,
-                                     OS::ModeVar_Log2BPP,
-                                     log2bpp)) != nullptr)
+    if ((err = OS::xreadModeVariable(mode, OS::ModeVar_Log2BPP, log2bpp)) != nullptr)
         return err;
 
     nColour++; // NColour is 1 less. Note 32bpp modes return -1 (Why?!)
@@ -146,14 +136,16 @@ MyError ColourTransBlock32K::makeColourTable(OS::Mode mode)
 // to nullptr if is the wrong size.
 MyError sprite_checkR5bit4(const Sprite::Selector& sprite,
                            Sprite::PlotAction plotAction,
-                           Sprite::Palette& palette)
+                           ColourMapping& mapping)
 {
     if (!(plotAction & Sprite::PlotAction_UsePalette))
         return nullptr;
 
     MyError err;
     OS::Mode mode;
-    if ((err = Sprite::readPalette(sprite, palette, mode)) != nullptr)
+    Sprite::Palette palette;
+
+    if ((err = Sprite::readPalette(sprite, mapping.palette, mode)) != nullptr)
         return err;
 
     uint32_t log2bpp;
@@ -171,7 +163,10 @@ MyError sprite_checkR5bit4(const Sprite::Selector& sprite,
     // FIXME: 256 colour sprites with 64-entry palettes are not supported.
     // (as in the ARM original)
     if (palette.size() != colours)
-        palette.invalidate();
+        return nullptr;
+
+    mapping.kind = ColourMapping::Palette;
+    mapping.palette = palette;
 
     return nullptr;
 }

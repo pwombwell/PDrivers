@@ -125,26 +125,23 @@ static bool jpegNeedsColourTrans(const JobWS& job)
     return job.config().stripType() <= StripType_256;
 }
 
-MyError jpeg_ctrans_handle(ColourTrans::Block& outTableDescriptor,
-                           CoreJobWS& coreJob)
+MyError jpeg_ctrans_handle_for_strip_type(GreyTable32K& outTableDescriptor,
+                                          CoreJobWS& coreJob,
+                                          StripType type)
 {
     JobWS& job(toJobWS(coreJob));
-    StripType type = StripType_Monochrome;
-
-    if (job.config().stripType() <= StripType_Greyscale)
+    if (type <= StripType_Greyscale)
         type = StripType_Greyscale;
-    else if (job.config().stripType() == StripType_256)
-        type = StripType_256;
-    else
+    else if (type != StripType_256)
         return nullptr;
 
-    if (job.colourTrans32K.entries() == nullptr) {
+    if (job.colourTrans32K.bytes() == nullptr) {
         job.colourTrans32K.init32K(32*1024);
-        job.colourTrans32K_4 = StripType_Monochrome;
+        job.colourTransTableType = StripType_Monochrome;
     }
 
-    if (job.colourTrans32K_4 != type) {
-        uint8_t* entries = job.colourTrans32K.entries();
+    if (job.colourTransTableType != type) {
+        uint8_t* entries = job.colourTrans32K.bytes();
         for (int32_t value = (32 * 1024) - 1; value >= 0; --value) {
             uint32_t r = (uint32_t)((value >> 0) & 0x1Fu);
             uint32_t g = (uint32_t)((value >> 5) & 0x1Fu);
@@ -164,11 +161,25 @@ MyError jpeg_ctrans_handle(ColourTrans::Block& outTableDescriptor,
             entries[value] = colour_rgbtopixval(bbGGRR00, job);
         }
 
-        job.colourTrans32K_4 = type;
+        job.colourTransTableType = type;
     }
 
     outTableDescriptor = job.colourTrans32K; // Copy 12 bytes.
 
+    return nullptr;
+}
+
+MyError jpeg_ctrans_handle(ColourTrans::Table32K& outTableDescriptor,
+                           CoreJobWS& coreJob)
+{
+    JobWS& job(toJobWS(coreJob));
+    MyError err = jpeg_ctrans_handle_for_strip_type(job.colourTrans32K,
+                                                    coreJob,
+                                                    job.config().stripType());
+    if (err != nullptr)
+        return err;
+
+    outTableDescriptor = job.colourTrans32K;
     return nullptr;
 }
 

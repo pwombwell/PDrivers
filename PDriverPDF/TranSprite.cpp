@@ -172,17 +172,13 @@ MyError sprite_plottransformed(TransformedSprite& block, CoreJobWS& coreJob)
     JobWS& job(toJobWS(coreJob));
     Output& output(job.output());
 
-    Sprite::Palette palette;
-
     Sprite::Info spriteInfo;
     if ((err = spriteInfo.get(block.sprite)) != nullptr)
         return err;
 
     bool useMask = !!(block.plotAction & Sprite::PlotAction_UseMask);
 
-#if Medusa
-    ColourTransBlock32K colourTrans32K(job.m_colourTrans);
-#endif
+    ColourMapping mapping(block.colTable);
 
     ScopedPassthrough passthrough(CoreWS::instance().interceptMgr(), Passthrough_Sprite);
 
@@ -243,7 +239,7 @@ MyError sprite_plottransformed(TransformedSprite& block, CoreJobWS& coreJob)
         return output_grestore(job);
 
     if (!block.isMaskPlot()) {
-        if ((err = sprite_checkR5bit4(block.sprite, block.plotAction, palette)) != nullptr)
+        if ((err = sprite_checkR5bit4(block.sprite, block.plotAction, mapping)) != nullptr)
             return err;
 
         if (!spriteInfo.hasMask())
@@ -265,10 +261,8 @@ MyError sprite_plottransformed(TransformedSprite& block, CoreJobWS& coreJob)
 
             // Check whether the user has asked to use the sprite's palette, rather
             // than the translation table.  Adjust if so.
-            if ((err = colourTrans32K.makeColourTable(modeWord)) != nullptr)
+            if ((err = mapping.makeTable(modeWord)) != nullptr)
                 return err;
-
-            block.colTable = &colourTrans32K;
 
             Sprite::ModeWord greyMode = medusa_same_dpi_g256_mode(modeWord);
 
@@ -289,7 +283,7 @@ MyError sprite_plottransformed(TransformedSprite& block, CoreJobWS& coreJob)
         err = sprite_mask_commonoutput(block.sprite, spriteInfo, clip, job);
     } else {
         err = sprite_commonoutput(block.sprite, spriteInfo, clip,
-                                  block.colTable, palette, useMask, 0,
+                                  mapping, useMask, 0,
                                   job);
     }
     if (err)

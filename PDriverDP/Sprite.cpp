@@ -28,11 +28,6 @@ static Sprite::ScaleFactor spriteResolveScaleBlock(const Sprite::ScaleFactor* sc
     return *scale;
 }
 
-static bool spriteHasTranslationTable(const ColourTrans::Block* table)
-{
-    return !(table == nullptr || table == (const ColourTrans::Block*)(intptr_t)-1);
-}
-
 static void spriteScaleCoords(JobWS& job,
                               int32_t& x,
                               int32_t& y)
@@ -132,12 +127,11 @@ static MyError spriteNormaliseSelector(const Sprite::Selector& sprite,
 
 static MyError spritePrepareTranslationTable(const Sprite::Info& spriteInfo,
                                              Sprite::PlotAction plotAction,
-                                             const ColourTrans::Block* requestedTable,
-                                             const ColourTrans::Block*& tableOut,
-                                             ColourTrans::Block& temporaryDescriptor,
+                                             const ColourTrans::Table* requestedTable,
+                                             const ColourTrans::Table*& tableOut,
+                                             ColourTrans::Table32K& spriteTrans,
                                              JobWS& job)
 {
-    tableOut = requestedTable;
     MyError err = nullptr;
 
 #if Medusa
@@ -148,29 +142,37 @@ static MyError spritePrepareTranslationTable(const Sprite::Info& spriteInfo,
     if (err != nullptr)
         return err;
 
+    // Only fake colourtrans tables for 16bpp and 32bpp.
     if ((log2bpp == 4u || log2bpp == 5u) && job.config().stripType() <= 2u) {
-        if ((err = jpeg_ctrans_handle(temporaryDescriptor, job)) != nullptr)
+        if ((err = jpeg_ctrans_handle(job.colourTrans32K, job)) != nullptr)
             return err;
-        tableOut = &temporaryDescriptor;
+
+        tableOut = &job.colourTrans32K;
+        return nullptr;
     }
+#else
+    (void)spriteInfo;
+    (void)job;
 #endif
 
-    if (spriteHasTranslationTable(tableOut))
+    if (requestedTable != nullptr &&
+        requestedTable != (const ColourTrans::Table*)(intptr_t)-1) {
+        tableOut = requestedTable;
         return nullptr;
+    }
 
-    ColourTrans::Block* temporaryTable = &job.spriteWS().colourTransBlock();
     err = _swix(ColourTrans_SelectTable,
                 _INR(0, 5),
                 -1,
                 -1,
                 -1,
                 -1,
-                temporaryTable,
+                &spriteTrans,
                 plotAction);
     if (err != nullptr)
         return err;
 
-    tableOut = temporaryTable;
+    tableOut = &spriteTrans;
     return nullptr;
 }
 
@@ -180,7 +182,7 @@ static MyError spritePassTransformed(uint32_t reason,
                                      const int32_t* sourceRect,
                                      Sprite::PlotAction plotAction,
                                      const int32_t* transform,
-                                     const ColourTrans::Block* table,
+                                     const ColourTrans::Table* table,
                                      JobWS& job)
 {
     uint32_t normalisedReason = 0;
@@ -240,7 +242,7 @@ static void adjustMatrix(JobWS& job, Draw::Matrix& matrix)
     matrix.d.fromRaw(YScale(matrix.d.raw(), job));
 
     matrix.e.fromRaw(XScale(matrix.e.raw(), job));
-    matrix.f.fromRaw(XScale(matrix.f.raw(), job));
+    matrix.f.fromRaw(YScale(matrix.f.raw(), job));
 
     matrix.e -= job.output().currentOffset().dx;
     matrix.f -= job.output().currentOffset().dy;
@@ -255,10 +257,9 @@ static void adjustCoords(JobWS& job, Sprite::Coords& coords)
     }
 }
 
+// `sprite_put_altentry`
 static MyError spritePutCommon(const SpritePlotBlock& block,
                                uint32_t transformedReason,
-                               Sprite::PlotAction plotAction,
-                               const ColourTrans::Block* table,
                                const Point<OS::Unit>& point,
                                const Sprite::ScaleFactor* scale,
                                JobWS& job)
@@ -271,13 +272,12 @@ static MyError spritePutCommon(const SpritePlotBlock& block,
     if (err != nullptr)
         return err;
 
-    ColourTrans::Block temporaryDescriptor;
-    const ColourTrans::Block* effectiveTable = table;
+    const ColourTrans::Table* effectiveTable = block.colTable;
     err = spritePrepareTranslationTable(spriteInfo,
-                                        plotAction,
-                                        table,
+                                        block.plotAction,
+                                        block.colTable,
                                         effectiveTable,
-                                        temporaryDescriptor,
+                                        job.spriteTrans,
                                         job);
     if (err != nullptr)
         return err;
@@ -293,7 +293,7 @@ static MyError spritePutCommon(const SpritePlotBlock& block,
 
     TransformedSprite transformed(transformedReason, block.sprite,
                                   Sprite::TransformFlag_Parallelogram,
-                                  plotAction, effectiveTable);
+                                  block.plotAction, effectiveTable);
     transformed.coords = parallelogram;
 
     return spritePassTransformed(transformed, job);
@@ -311,14 +311,13 @@ MyError sprite_plottransformed(TransformedSprite& block, CoreJobWS& coreJob)
     if (err != nullptr)
         return err;
 
-    ColourTrans::Block temporaryDescriptor;
-    const ColourTrans::Block* effectiveTable = block.colTable;
+    const ColourTrans::Table* effectiveTable = block.colTable;
 
     err = spritePrepareTranslationTable(spriteInfo,
                                         block.plotAction,
                                         block.colTable,
                                         effectiveTable,
-                                        temporaryDescriptor,
+                                        job.spriteTrans,
                                         job);
     if (err != nullptr)
         return err;
@@ -331,18 +330,6 @@ MyError sprite_plottransformed(TransformedSprite& block, CoreJobWS& coreJob)
     return spritePassTransformed(block, job);
 }
 
-void sprite_clear32Ktable(JobWS& job)
-{
-    job.colourTrans32K.init();
-    job.colourTrans32K_4 = StripType_Monochrome;
-}
-
-void sprite_free32Ktable(JobWS& job)
-{
-    (void)job.colourTrans32K.free();
-    job.colourTrans32K_4 = StripType_Monochrome;
-}
-
 MyError sprite_put(SpritePlotBlock& block,
                    const Point<OS::Unit>& point,
                    const Sprite::ScaleFactor* scale,
@@ -351,8 +338,6 @@ MyError sprite_put(SpritePlotBlock& block,
     return spritePutCommon(block,
                            (block.reason & ~0xffu) |
                                SpriteReason_PutSpriteTransformed,
-                           block.plotAction,
-                           block.colTable,
                            point, scale, toJobWS(coreJob));
 }
 
@@ -371,10 +356,10 @@ MyError sprite_mask(SpritePlotBlock& block,
     if (err != nullptr)
         return err;
 
+    block.plotAction = Sprite::PlotAction(OS::GCOLAction_Src);
+
     return spritePutCommon(block,
                            (block.reason & ~0xffu) |
                                SpriteReason_PlotMaskTransformed,
-                           Sprite::PlotAction(OS::GCOLAction_Src),
-                           nullptr,
                            point, scale, toJobWS(coreJob));
 }

@@ -17,11 +17,6 @@
 #include "RLib/OS/File.h"
 #include "RLibX/Sprite.h"
 
-#if Medusa
-void sprite_clear32Ktable(JobWS& jobWS);
-void sprite_free32Ktable(JobWS& jobWS);
-#endif
-
 static MyError set_printer_ignore(JobWS& jobWS)
 {
     uint32_t r0 = 182;
@@ -62,10 +57,6 @@ static MyError managejob_abortalt(JobWS& job, uint32_t fatalityFlags)
     if (!firstErr && err) {
         firstErr = err;
     }
-
-#if Medusa
-    sprite_free32Ktable(job);
-#endif
 
 #if Libra1
     /* Attempt to shrink the RMA for old strip types. */
@@ -157,10 +148,6 @@ CoreJobWS* managejob_allocate(FileHandle file, bool illustration, CoreWS& ws)
         return nullptr;
 
     newJob->config().copyFrom(dpWS);
-
-#if Medusa
-    sprite_clear32Ktable(*newJob);
-#endif
 
     return newJob;
 }

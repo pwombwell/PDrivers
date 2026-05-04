@@ -25,7 +25,6 @@ struct JobWS : public CoreJobWS
 public:
     JobWS(FileHandle file, bool illustration, CoreWS& ws)
         : CoreJobWS(file, illustration, ws)
-        , m_colourTrans(nullptr)
         , m_output(file)
         , m_document(PS::Document::Flag_None)
     {
@@ -47,8 +46,6 @@ public:
 #if PSCoordSpeedUps
     uint32_t realcolour;
 #endif
-
-    ColourTransBlock32K* m_colourTrans; // for access to an object of this type when deeply-nested.
 
     GraphicsContextStack m_context;
 

@@ -21,6 +21,7 @@
 #include "Core/Workspace.h"
 
 #include "RLib/OS/CharInput.h"
+#include "RLib/OS/Sprite.h"
 
 #include <stddef.h>
 
@@ -66,13 +67,13 @@ static MyError sprite_translateby(int32_t dx,
 #if Medusa
 MyError sprite_output32bpp(const Sprite::Selector& spriteSel,
                            const Sprite::Info& spriteInfo,
-                           int32_t widthPixels,
-                           int32_t heightPixels,
+                           const Sprite::PixelRect& sourceRect,
                            bool useMask,
                            JobWS& job)
 {
-    const uint32_t clippedWidth = (uint32_t)widthPixels;
-    const uint32_t clippedHeight = (uint32_t)heightPixels;
+    const uint32_t clippedWidth = (uint32_t)sourceRect.width();
+    const uint32_t clippedHeight = (uint32_t)sourceRect.height();
+
     MyError err;
     Sprite::ResolvedSelector sprite;
     if ((err = spriteSel.resolve(sprite)) != nullptr)
@@ -98,7 +99,7 @@ MyError sprite_output32bpp(const Sprite::Selector& spriteSel,
     if (mask)
         mask_row_bytes = ((spriteInfo.width() + 31u) >> 5) * 4u;
 
-    uint32_t row_index = hdr.height() - 1u - (uint32_t)job.document().sourceClipY();
+    uint32_t row_index = hdr.height() - 1u - (uint32_t)sourceRect.y0;
     image += row_index * image_row_bytes;
     if (mask) {
         mask += row_index * mask_row_bytes;
@@ -115,7 +116,7 @@ MyError sprite_output32bpp(const Sprite::Selector& spriteSel,
             return err;
     }
 
-    if ((err = output_coordpair(widthPixels, heightPixels, output)) != nullptr)
+    if ((err = output_coordpair(clippedWidth, clippedHeight, output)) != nullptr)
         return err;
     if ((err = output.str("S32\n")) != nullptr)
         return err;
@@ -124,7 +125,7 @@ MyError sprite_output32bpp(const Sprite::Selector& spriteSel,
         if ((err = sprite_check_escape()) != nullptr)
             return err;
 
-        uint32_t pixel_index = (uint32_t)job.document().sourceClipX();
+        uint32_t pixel_index = (uint32_t)sourceRect.x0;
         const uint8_t *img_ptr = image + (pixel_index << 2);
         const uint8_t *mask_ptr = mask;
         uint32_t mask_word = 0;
@@ -203,13 +204,13 @@ MyError sprite_output32bpp(const Sprite::Selector& spriteSel,
 
 MyError sprite_output16bpp(const Sprite::Selector& spriteSel,
                            const Sprite::Info& spriteInfo,
-                           int32_t widthPixels,
-                           int32_t heightPixels,
+                           const Sprite::PixelRect& sourceRect,
                            bool useMask,
                            JobWS& job)
 {
-    const uint32_t clippedWidth = (uint32_t)widthPixels;
-    const uint32_t clippedHeight = (uint32_t)heightPixels;
+    const uint32_t clippedWidth = (uint32_t)sourceRect.width();
+    const uint32_t clippedHeight = (uint32_t)sourceRect.height();
+
     MyError err;
     Sprite::ResolvedSelector sprite;
     if ((err = spriteSel.resolve(sprite)) != nullptr)
@@ -264,13 +265,13 @@ MyError sprite_output16bpp(const Sprite::Selector& spriteSel,
     if (mask)
         mask_row_bytes = ((spriteInfo.width() + 31u) >> 5) * 4u;
 
-    uint32_t row_index = hdr.height() - 1u - (uint32_t)job.document().sourceClipY();
+    uint32_t row_index = hdr.height() - 1u - (uint32_t)sourceRect.y0;
     image += row_index * image_row_bytes;
     if (mask) {
         mask += row_index * mask_row_bytes;
     }
 
-    if ((err = output_coordpair(widthPixels, heightPixels, output)) != nullptr)
+    if ((err = output_coordpair(clippedWidth, clippedHeight, output)) != nullptr)
         return err;
     if ((err = output.str("S32\n")) != nullptr)
         return err;
@@ -279,7 +280,7 @@ MyError sprite_output16bpp(const Sprite::Selector& spriteSel,
         if ((err = sprite_check_escape()) != nullptr)
             return err;
 
-        uint32_t pixel_index = (uint32_t)job.document().sourceClipX();
+        uint32_t pixel_index = (uint32_t)sourceRect.x0;
         const uint8_t *img_ptr = image + (pixel_index << 1);
         img_ptr = (const uint8_t *)((uintptr_t)img_ptr & ~3u);
         uint32_t pixel_word = *(const uint32_t *)img_ptr;
@@ -361,10 +362,15 @@ MyError sprite_output16bpp(const Sprite::Selector& spriteSel,
 }
 #endif
 
+inline uint32_t greyToRGB(uint8_t grey)
+{
+    // Well, bbggrr00.
+    return (grey << 24) | (grey << 16) | (grey << 8);
+}
+
 static MyError sprite_setcolour(uint32_t *colourbounds_base,
                                         uint32_t *colourbounds_entry,
-                                        const ColourTrans::Block* table,
-                                        const Sprite::Palette& palette,
+                                        const ColourMapping& mapping,
                                         JobWS& job)
 {
     // FIXME: Share with (at least PDF)
@@ -374,29 +380,34 @@ static MyError sprite_setcolour(uint32_t *colourbounds_base,
                                  (uintptr_t)colourbounds_base);
 
     uint32_t rgb;
-    if (palette.size() > 0) {
-        rgb = palette[pixval >> 2].on;
-#if Medusa
-    // Is it our truecolour translation table?
-    } else if (table == job.m_colourTrans) {
-        // If so, the translation has already been done when we
-        // plotted the chunk into the temporary sprite, so just
-        // expand this grey level to RGB
-        uint32_t grey = pixval & 0xFFu;
-        rgb = (grey << 24) | (grey << 16) | (grey << 8);
-#endif
-    } else if (table != nullptr) {
-        const uint8_t* tableBytes = table->bytes();
-        uint8_t value = tableBytes[pixval >> 2];
-        if (job.info.isColour()) {
-            const ColourJob& colourJob(toColourJob(job));
 
-            rgb = colourJob.lookupPixelValue(value);
-        } else {
-            rgb = (uint32_t(value) << 24) | (uint32_t(value) << 16) | (uint32_t(value) << 8);
+    switch (mapping.kind) {
+        case ColourMapping::Palette:
+            rgb = mapping.palette[pixval >> 2].on;
+            break;
+
+        case ColourMapping::GeneratedGreyTable:
+            // SpriteOp has already plotted through the generated table into
+            // an 8bpp temporary sprite, so the pixel value is itself a grey.
+            rgb = greyToRGB(pixval & 0xff);
+            break;
+
+        case ColourMapping::ColourTrans: {
+            const uint8_t* tableBytes = mapping.byteTable();
+            uint8_t value = tableBytes[pixval >> 2];
+            if (job.info.isColour()) {
+                const ColourJob& colourJob(toColourJob(job));
+
+                rgb = colourJob.lookupPixelValue(value);
+            } else {
+                rgb = greyToRGB(value);
+            }
+            break;
         }
-    } else {
-        rgb = pixval_lookup(pixval >> 2, job);
+
+        case ColourMapping::None:
+            rgb = pixval_lookup(pixval >> 2, job);
+            break;
     }
 
     MyError err = colour_setrealrgb(rgb, job);
@@ -545,8 +556,7 @@ static MyError sprite_putmaskbyte(uint32_t *outbits, RLEncode& rle)
 static MyError sprite_putchunk_allatonce(const uint8_t *data_base,
                                          int32_t width_bits,
                                          uint32_t bits_per_pixel,
-                                         const ColourTrans::Block* table,
-                                         const Sprite::Palette& palette,
+                                         const ColourMapping& mapping,
                                          uint32_t pixel_mask,
                                          int32_t height,
                                          JobWS& job)
@@ -590,24 +600,31 @@ static MyError sprite_putchunk_allatonce(const uint8_t *data_base,
             uint32_t pixval = word & pixel_mask;
             uint32_t grey;
 
-            if (palette.size() > 0) {
-                // Got a 256-entry sprite palette; convert its real RGB to grey.
-                // (PSAllowHighTables bit set - use supplied palette).
-                grey = ColourUtils_rgbtogrey(palette[pixval].on);
-#if Medusa
-            } else if (table == job.m_colourTrans) {
-                // Is it our truecolour trans table?
-                // If so, pixel value is a valid grey level.
-                grey = pixval;
-#endif
-            } else if (table != nullptr) {
-                // Greyscale ColourTrans table: source pixel value -> grey byte.
-                // (PSAllowHighTables bit clear - use table.)
-                grey = table->greyBytes()[pixval];
-            } else {
-                // Otherwise, look up screen RGB, the convert to grey.
-                uint32_t rgb = pixval_lookup(pixval, job);
-                grey = ColourUtils_rgbtogrey(rgb);
+            switch (mapping.kind) {
+                case ColourMapping::Palette:
+                    // Got a 256-entry sprite palette; convert its real RGB to grey.
+                    // (PSAllowHighTables bit set - use supplied palette).
+                    grey = ColourUtils_rgbtogrey(mapping.palette[pixval].on);
+                    break;
+
+                case ColourMapping::GeneratedGreyTable:
+                    // Is it our truecolour trans table?
+                    // If so, pixel value is a valid grey level.
+                    grey = pixval;
+                    break;
+
+                case ColourMapping::ColourTrans:
+                    // Greyscale ColourTrans table: source pixel value -> grey byte.
+                    // (PSAllowHighTables bit clear - use table.)
+                    grey = mapping.byteTable()[pixval];
+                    break;
+
+                case ColourMapping::None: {
+                    // Otherwise, look up screen RGB, the convert to grey.
+                    uint32_t rgb = pixval_lookup(pixval, job);
+                    grey = ColourUtils_rgbtogrey(rgb);
+                    break;
+                }
             }
 
 #if PSSprRLEncode
@@ -648,8 +665,7 @@ static MyError sprite_putchunk_allatonce(const uint8_t *data_base,
 
 static MyError sprite_fillboundingbox(uint32_t *colourbounds_base,
                                       uint32_t *colourbounds_entry,
-                                      const ColourTrans::Block* table,
-                                      const Sprite::Palette& palette,
+                                      const ColourMapping& mapping,
                                       JobWS& job)
 {
     MyError err;
@@ -658,7 +674,7 @@ static MyError sprite_fillboundingbox(uint32_t *colourbounds_base,
     SpriteWorkspace& spriteWS(psWS.globaltempws.spritePlotting);
 
     if ((err = sprite_setcolour(colourbounds_base, colourbounds_entry,
-                                           table, palette, job)) != nullptr)
+                                           mapping, job)) != nullptr)
         return err;
     if ((err = output_gsave(job)) != nullptr)
         return err;
@@ -691,8 +707,7 @@ static MyError sprite_putplane(const uint8_t *data_base,
                                        uint32_t bits_per_pixel,
                                        uint32_t pixel_mask,
                                        uint32_t analysis_flags,
-                                       const ColourTrans::Block* table,
-                                       const Sprite::Palette& palette,
+                               const ColourMapping& mapping,
                                        JobWS& job)
 {
     MyError err;
@@ -701,7 +716,7 @@ static MyError sprite_putplane(const uint8_t *data_base,
     SpriteWorkspace& spriteWS(psWS.globaltempws.spritePlotting);
 
     if ((err = sprite_setcolour(colourbounds_base, colourbounds_entry,
-                                table, palette, job)) != nullptr)
+                                mapping, job)) != nullptr)
         return err;
     if ((err = output_gsave(job)) != nullptr)
         return err;
@@ -738,7 +753,6 @@ static MyError sprite_putplane(const uint8_t *data_base,
 #endif
 
     for (int32_t row = 0; row < height; ++row) {
-        uint32_t debugRowHits = 0;
         int32_t x = left;
         int32_t right_limit = right;
 
@@ -779,8 +793,6 @@ static MyError sprite_putplane(const uint8_t *data_base,
             if (pixel == pixval) {
                 outbits |= 0x400000;
             }
-            if (pixel == pixval)
-                ++debugRowHits;
 
             uint32_t carry = outbits & 0x80000000;
             outbits <<= 1;
@@ -823,32 +835,25 @@ static MyError sprite_putplane(const uint8_t *data_base,
     return output_grestore(job);
 }
 
-// Subroutine to output a specified rectangular chunk of a sprite. The chunk
-// to be printed has its top right hand corner at (rightEdge, topEdge) and
-// is of size (widthPixels,heightPixels).
+// Subroutine to output a specified rectangular chunk of a sprite.
+// `chunk` is an inclusive/exclusive pixel rectangle in source-sprite pixels.
 // The sprite pointed to by 'spritehandle' is suitable as a place into
 // which to copy the chunk to be plotted.
 static MyError sprite_putchunk(const Sprite::Selector& sprite,
                                const Sprite::Info& info,
-                               int32_t right_edge,
-                               int32_t top_edge,
-                               int32_t width_pixels, // of chunk
+                               const Sprite::PixelRect& chunk,
                                OS::Mode spriteMode,
-                               const ColourTrans::Block* table,
-                               const Sprite::Palette& palette,
+                               const ColourMapping& mapping,
                                Sprite::PlotAction action,
-                               int32_t height_pixels, // of chunk
                                JobWS& job)
 {
-    static uint32_t debugChunkSerial = 0;
-    uint32_t debugThisChunk = ++debugChunkSerial;
-
     Output& output(job.output());
     int colour_count = 0;
 
-    // Convert R3,R4 to bottom left corner of chunk.
-    int32_t left = right_edge - width_pixels;
-    int32_t bottom = top_edge - height_pixels;
+    Sprite::Pixel left = chunk.x0;
+    Sprite::Pixel bottom = chunk.y0;
+    Sprite::Pixel width_pixels = chunk.width();
+    Sprite::Pixel height_pixels = chunk.height();
 
     // The next major step is to transfer a copy of the chunk concerned to the
     // sprite pointed to by 'spriteaddress'
@@ -856,13 +861,8 @@ static MyError sprite_putchunk(const Sprite::Selector& sprite,
     // Negate the bottom left corner and convert it to OS co-ordinates (this is
     // the position at which we want to plot the given sprite in the one pointed
     // at by 'spritehandle').
-    //
-    // Here we must allow for the altered source origin brought about by
-    // source clipping.  Simply subtract this offset from the bottom-left
-    // position in R3,R4.  Note that this is only used for obtaining the source data -
-    // the real values of R3,R4 have been pushed.
-    int32_t x = -left - job.document().sourceClipX();
-    int32_t y = -bottom - job.document().sourceClipY();
+    int32_t x = -left;
+    int32_t y = -bottom;
 
     MyError err;
 
@@ -890,9 +890,9 @@ static MyError sprite_putchunk(const Sprite::Selector& sprite,
 #ifdef Medusa
     // We only want to pass a translation table through if it is our own
     // 32K greyscale one.  Zero it if not.
-    const ColourTrans::Block* chunkTable = nullptr;
-    if (table == job.m_colourTrans)
-        chunkTable = table;
+    const ColourTrans::Table32K* chunkTable = nullptr;
+    if (mapping.kind == ColourMapping::GeneratedGreyTable)
+        chunkTable = &mapping.generated;
 
     if ((err = Sprite::putScaled(sprite, x, y,
                                  Sprite::PlotAction(OS::GCOLAction_Src),
@@ -1098,7 +1098,7 @@ sprite_putchunk_restore:
     }
 
     err = sprite_putchunk_allatonce(image_base, width_bits, bits_per_pixel,
-                                    table, palette, pixel_mask, height_pixels,
+                                    mapping, pixel_mask, height_pixels,
                                     job);
     if (err)
         return err;
@@ -1137,7 +1137,7 @@ sprite_putchunk_fillandcols: {
 #else
         for (int i = 0x100; i >= 0; --i) {
             if ((colourbounds[i] & 0x00800000u) == 0u) {
-                if ((err = sprite_fillboundingbox(colourbounds, &colourbounds[i], table, palette, job)) != nullptr)
+                if ((err = sprite_fillboundingbox(colourbounds, &colourbounds[i], mapping, job)) != nullptr)
                     return err;
                 skip_entry = &colourbounds[i];
                 break;
@@ -1155,7 +1155,7 @@ sprite_putchunk_fillandcols: {
 
             err = sprite_putplane(image_base, mask_base, colourbounds,
                                   entry_ptr, bits_per_pixel, pixel_mask,
-                                  analysis_flags, table, palette, job);
+                                  analysis_flags, mapping, job);
             if (err)
                 return err;
         }
@@ -1170,7 +1170,7 @@ sprite_putchunk_colourbycolour:
         }
         err = sprite_putplane(image_base, mask_base, colourbounds,
                               entry_ptr, bits_per_pixel, pixel_mask,
-                              analysis_flags, table, palette, job);
+                              analysis_flags, mapping, job);
         if (err) {
             return err;
         }
@@ -1179,13 +1179,10 @@ sprite_putchunk_colourbycolour:
 }
 
 static MyError sprite_maskchunk(const Sprite::Selector& sprite,
-                                        int32_t right_edge,
-                                        int32_t top_edge,
-                                        int32_t width_pixels,
-                                        OS::Mode spriteMode,
-                                        bool mask_exists,
-                                        int32_t height_pixels,
-                                        JobWS& job)
+                                const Sprite::PixelRect& chunk,
+                                OS::Mode spriteMode,
+                                bool mask_exists,
+                                JobWS& job)
 {
     // FIXME: Check with comments in Sprite.s (and copy them here!)
     PDriverWS& psWS(PDriverWS::instance());
@@ -1193,8 +1190,10 @@ static MyError sprite_maskchunk(const Sprite::Selector& sprite,
     Output& output(job.output());
     MyError err;
 
-    int32_t left = right_edge - width_pixels;
-    int32_t bottom = top_edge - height_pixels;
+    Sprite::Pixel left = chunk.x0;
+    Sprite::Pixel bottom = chunk.y0;
+    Sprite::Pixel width_pixels = chunk.width();
+    Sprite::Pixel height_pixels = chunk.height();
 
     if (!mask_exists) {
         uint32_t log2bpc;
@@ -1225,8 +1224,8 @@ static MyError sprite_maskchunk(const Sprite::Selector& sprite,
         return output_grestore(job);
     }
 
-    int32_t plot_x = -left - job.document().sourceClipX();
-    int32_t plot_y = -bottom - job.document().sourceClipY();
+    int32_t plot_x = -left;
+    int32_t plot_y = -bottom;
 
     uint32_t xEigF, yEigF;
     if ((err = OS::xreadModeVariable(spriteMode, OS::ModeVar_XEigFactor, xEigF)) != nullptr)
@@ -1509,40 +1508,48 @@ sprite_maskchunk_restore:
 }
 
 MyError sprite_commonoutput(const Sprite::Selector& sprite,
-                                     const Sprite::Info& spriteInfo,
-                                     int32_t width_pixels,
-                                     int32_t height_pixels,
-                                     const ColourTrans::Block* table,
-                                     const Sprite::Palette& palette,
-                                    Sprite::PlotAction action,
-                                    uint32_t log2bpc,
-                                    JobWS& job)
+                            const Sprite::Info& spriteInfo,
+                            const Sprite::PixelRect& sourceRect,
+                            const ColourMapping& mapping,
+                            Sprite::PlotAction action,
+                            uint32_t log2bpc,
+                            JobWS& job)
 {
     MyError err;
 
     if ((err = sprite_createtempsprite(spriteInfo.mode(), log2bpc, PDriverWS::instance())) != nullptr)
         return err;
 
+    const Sprite::Pixel maxChunkWidth = Sprite::Pixel(0x100u >> log2bpc);
+    const Sprite::Pixel maxChunkHeight = 64;
 
-    int32_t remaining_width = width_pixels;
-    int32_t remaining_height = height_pixels;
-    int32_t chunk_width = (int32_t)(0x100u >> log2bpc);
+    // Match the ARM order: columns right-to-left, rows top-to-bottom.
+    for (Sprite::Pixel right = sourceRect.x1; right > sourceRect.x0; ) {
+        Sprite::Pixel width = right - sourceRect.x0;
+        if (width > maxChunkWidth)
+            width = maxChunkWidth;
 
-    while (remaining_width > 0) {
-        int32_t width = remaining_width < chunk_width ? remaining_width : chunk_width;
-        int32_t height = remaining_height;
-        while (height > 0) {
-            int32_t chunk_height = height < 64 ? height : 64;
+        Sprite::Pixel left = right - width;
+
+        for (Sprite::Pixel top = sourceRect.y1; top > sourceRect.y0; ) {
+            Sprite::Pixel height = top - sourceRect.y0;
+            if (height > maxChunkHeight)
+                height = maxChunkHeight;
+
+            Sprite::Pixel bottom = top - height;
+            Sprite::PixelRect chunk(left, bottom, right, top);
+
             err = sprite_putchunk(sprite, spriteInfo,
-                                  remaining_width, height, width, spriteInfo.mode().toNumber(),
-                                  table, palette, action, chunk_height,
+                                  chunk, spriteInfo.mode().toNumber(),
+                                  mapping, action,
                                   job);
             if (err)
                 return err;
 
-            height -= chunk_height;
+            top = bottom;
         }
-        remaining_width -= width;
+
+        right = left;
     }
 
     return nullptr;
@@ -1550,10 +1557,9 @@ MyError sprite_commonoutput(const Sprite::Selector& sprite,
 
 MyError sprite_mask_commonoutput(const Sprite::Selector& sprite,
                                           const Sprite::Info& spriteInfo,
-                                         int32_t width_pixels,
-                                         int32_t height_pixels,
-                                         uint32_t log2bpc,
-                                         JobWS& job)
+                                          const Sprite::PixelRect& sourceRect,
+                                          uint32_t log2bpc,
+                                          JobWS& job)
 {
     MyError err;
     PDriverWS& psWS = PDriverWS::instance();
@@ -1561,25 +1567,37 @@ MyError sprite_mask_commonoutput(const Sprite::Selector& sprite,
     if ((err = sprite_createtempsprite(spriteInfo.mode().toNumber(), log2bpc, psWS)) != nullptr)
         return err;
 
-    int32_t remaining_width = width_pixels;
-    int32_t remaining_height = height_pixels;
-    int32_t chunk_width = (int32_t)(0x100u >> log2bpc);
+    const Sprite::Pixel maxChunkWidth = Sprite::Pixel(0x100u >> log2bpc);
+    const Sprite::Pixel maxChunkHeight = 64;
 
-    while (remaining_width > 0) {
-        int32_t width = remaining_width < chunk_width ? remaining_width : chunk_width;
-        int32_t height = remaining_height;
-        while (height > 0) {
-            int32_t chunk_height = height < 64 ? height : 64;
+    // Match sprite_commonoutput and the ARM order: columns right-to-left,
+    // and within each column, chunks from top to bottom.
+    for (Sprite::Pixel right = sourceRect.x1; right > sourceRect.x0; ) {
+        Sprite::Pixel width = right - sourceRect.x0;
+        if (width > maxChunkWidth)
+            width = maxChunkWidth;
+
+        Sprite::Pixel left = right - width;
+
+        for (Sprite::Pixel top = sourceRect.y1; top > sourceRect.y0; ) {
+            Sprite::Pixel height = top - sourceRect.y0;
+            if (height > maxChunkHeight)
+                height = maxChunkHeight;
+
+            Sprite::Pixel bottom = top - height;
+            Sprite::PixelRect chunk(left, bottom, right, top);
+
             err = sprite_maskchunk(sprite,
-                                   remaining_width, height, width, spriteInfo.mode().toNumber(),
-                                   spriteInfo.hasMask(), chunk_height,
+                                   chunk, spriteInfo.mode().toNumber(),
+                                   spriteInfo.hasMask(),
                                    job);
-            if (err) {
+            if (err)
                 return err;
-            }
-            height -= chunk_height;
+
+            top = bottom;
         }
-        remaining_width -= width;
+
+        right = left;
     }
 
     return nullptr;
@@ -1589,7 +1607,7 @@ static MyError sprite_put(const Sprite::Selector& sprite,
                           const Point<OS::Unit>& point,
                           Sprite::PlotAction gcolAction,
                           const Sprite::ScaleFactor *scale,
-                          const ColourTrans::Block* table,
+                          const ColourTrans::Table* table,
                           JobWS& job)
 {
     MyError err;
@@ -1602,59 +1620,45 @@ static MyError sprite_put(const Sprite::Selector& sprite,
 
     const Sprite::ScaleFactor* scale_factors = nullptr;
 
-    Sprite::Palette palette;
-    Sprite::Info spriteInfo;
-
-    uint32_t log2bpc = 0;
-
-    if (table == (ColourTrans::Block*)-1)
-        table = nullptr;
-
-#if Medusa
-    ColourTransBlock32K colourTrans32K(job.m_colourTrans);
-#endif
-
-    job.document().clearSourceClip();
-
     ScopedPassthrough scopedPT(ws.m_interceptMgr, Passthrough_Sprite);
 
 #if PSCoordSpeedUps
     if ((err = ensure_OScoords(output, job)) != nullptr)
-        goto sprite_put_cleanup;
+        return err;
 #endif
     if ((err = output_gsave(job)) != nullptr)
-        goto sprite_put_cleanup;
+        return err;
 
     if ((err = sprite_translateby(point.x.raw(), point.y.raw(), output)) != nullptr)
-        goto sprite_put_cleanup;
+        return err;
 
     scale_factors = scale;
+    ColourMapping mapping(table);
 
-    if ((err = sprite_checkR5bit4(sprite, gcolAction, palette)) != nullptr)
-        goto sprite_put_cleanup;
+    if ((err = sprite_checkR5bit4(sprite, gcolAction, mapping)) != nullptr)
+        return err;
 
+    Sprite::Info spriteInfo;
     if ((err = spriteInfo.get(sprite)) != nullptr)
-        goto sprite_put_cleanup;
+        return err;
 
-    if (spriteInfo.width() == 0 || spriteInfo.height() == 0) {
-        err = output_grestore(job);
-        goto sprite_put_cleanup;
-    }
+    const Sprite::PixelRect sourceRect(0, 0, spriteInfo.width(), spriteInfo.height());
+
+    if (spriteInfo.width() == 0 || spriteInfo.height() == 0)
+        return output_grestore(job);
 
     if (!spriteInfo.hasMask())
         useMask = false;
 
-    if ((gcolAction & Sprite::PlotAction_GCOLMask) != OS::GCOLAction_Src) {
-        err = output_grestore(job);
-        goto sprite_put_cleanup;
-    }
+    if ((gcolAction & Sprite::PlotAction_GCOLMask) != OS::GCOLAction_Src)
+        return output_grestore(job);
 
 #if Medusa
     {
         uint32_t log2bpp;
         if ((err = OS::xreadModeVariable(spriteInfo.mode().toNumber(),
                                          OS::ModeVar_Log2BPP, log2bpp)) != nullptr)
-            goto sprite_put_cleanup;
+            return err;
 
         if (log2bpp == 4u || log2bpp == 5u) {
             // It's a 16bpp or 32bpp sprite.
@@ -1663,34 +1667,33 @@ static MyError sprite_put(const Sprite::Selector& sprite,
                 err = sprite_scaling(spriteInfo.mode().toNumber(),
                                      scale_factors, job, nullptr);
                 if (err)
-                    goto sprite_put_cleanup;
+                    return err;
                 if (log2bpp == 5u) {
-                    err = sprite_output32bpp(sprite, spriteInfo,
-                                             (int32_t)spriteInfo.width(),
-                                             (int32_t)spriteInfo.height(),
+                    err = sprite_output32bpp(sprite, spriteInfo, sourceRect,
                                              useMask, job);
                 } else {
-                    err = sprite_output16bpp(sprite, spriteInfo,
-                                             (int32_t)spriteInfo.width(),
-                                             (int32_t)spriteInfo.height(),
+                    err = sprite_output16bpp(sprite, spriteInfo, sourceRect,
                                              useMask, job);
                 }
+
                 {
                     MyError grestore_err = output_grestore(job);
                     if (!err) {
                         err = grestore_err;
                     }
+                    if (err)
+                        return err;
+
                 }
-                goto sprite_put_cleanup;
+
+                return nullptr;
             }
 
             // If output is destined for a monochrome printer, fudge the sprite mode
             Sprite::ModeWord modeWord(spriteInfo.mode());
 
-            if ((err = colourTrans32K.makeColourTable(modeWord)) != nullptr)
-                goto sprite_put_cleanup;
-
-            table = &colourTrans32K;
+            if ((err = mapping.makeTable(modeWord)) != nullptr)
+                return err;
 
             Sprite::ModeWord greyMode(medusa_same_dpi_g256_mode(modeWord));
 
@@ -1699,34 +1702,33 @@ static MyError sprite_put(const Sprite::Selector& sprite,
     }
 #endif
 
+    uint32_t log2bpc = 0;
     if ((err = sprite_scaling(spriteInfo.mode(), scale_factors, job, &log2bpc)) != nullptr)
-        goto sprite_put_cleanup;
+        return err;
 
     if (useMask) {
         action = Sprite::PlotAction(action | Sprite::PlotAction_UseMask);
     }
 
     err = sprite_commonoutput(sprite, spriteInfo,
-                              spriteInfo.width(), spriteInfo.height(),
-                              table, palette, action, log2bpc,
+                              sourceRect,
+                              mapping, action, log2bpc,
                               job);
     if (err)
-        goto sprite_put_cleanup;
+        return err;
 
-    err = output_grestore(job);
+    return output_grestore(job);
 
-sprite_put_cleanup:
+    // `sprite_put_cleanup`
     // colourTrans32K will be auto-freed.
     // scopedPT will be auto-freed.
-
-    return err;
 }
 
 MyError sprite_mask(const Sprite::Selector& sprite,
                     const Point<OS::Unit>& point,
                     uint32_t gcol_action,
                     const Sprite::ScaleFactor *scale,
-                    const ColourTrans::Block* table,
+                    const ColourTrans::Table* table,
                     JobWS& job)
 {
     MyError err;
@@ -1734,50 +1736,45 @@ MyError sprite_mask(const Sprite::Selector& sprite,
     CoreWS& ws = CoreWS::instance();
     (void)gcol_action;
     (void)table;
-    PDriverWS& psWS = *(PDriverWS *)&ws;
     Output& output(job.output());
     uint32_t log2bpc = 0;
 
     Sprite::Info spriteInfo;
 
-    job.document().clearSourceClip();
-
     ScopedPassthrough scopedPT(ws.m_interceptMgr, Passthrough_Sprite);
 
 #if PSCoordSpeedUps
     if ((err = ensure_OScoords(output, job)) != nullptr)
-        goto sprite_mask_cleanup;
+        return err;
     if ((err = colour_ensure(job)) != nullptr)
-        goto sprite_mask_cleanup;
+        return err;
 #endif
     if ((err = output_gsave(job)) != nullptr)
-        goto sprite_mask_cleanup;
+        return err;
 
     if ((err = sprite_translateby(point.x.raw(), point.y.raw(), output)) != nullptr)
-        goto sprite_mask_cleanup;
+        return err;
 
     if ((err = spriteInfo.get(sprite)) != nullptr)
-        goto sprite_mask_cleanup;
+        return err;
 
-    if (spriteInfo.width() == 0 || spriteInfo.height() == 0) {
-        err = output_grestore(job);
-        goto sprite_mask_cleanup;
-    }
+    if (spriteInfo.width() == 0 || spriteInfo.height() == 0)
+        return output_grestore(job);
 
     if ((err = sprite_scaling(spriteInfo.mode().toNumber(),
                               scale, job, &log2bpc)) != nullptr)
-        goto sprite_mask_cleanup;
+        return err;
 
+    const Sprite::PixelRect sourceRect(0, 0, spriteInfo.width(), spriteInfo.height());
     if ((err = sprite_mask_commonoutput(sprite, spriteInfo,
-                                        spriteInfo.width(), spriteInfo.height(),
+                                        sourceRect,
                                         log2bpc, job)) != nullptr)
-        goto sprite_mask_cleanup;
+        return err;
 
-    err = output_grestore(job);
+    return output_grestore(job);
 
-sprite_mask_cleanup:
+    // `sprite_mask_cleanup`
     // scopedPT will be auto-freed.
-    return err;
 }
 
 MyError sprite_put(SpritePlotBlock& block,

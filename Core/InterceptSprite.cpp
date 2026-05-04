@@ -189,7 +189,7 @@ VectorReturn InterceptSprite::handleTransformed(const Sprite::Selector& sprite,
 
     TransformedSprite info(regs[0] & 0xff, sprite, flags,
                            regs.as<Sprite::PlotAction>(5),
-                           regs.as<const ColourTrans::Block*>(7));
+                           regs.as<const ColourTrans::Table*>(7));
     info.sourceRect = hasSourceRect ? regs.as<const Sprite::PixelRect*>(4) : nullptr;
 
     if (info.isMaskPlot()) {
@@ -297,7 +297,7 @@ debugLog("SpriteV job r0=%08x reason=%u r1=%08x r2=%08x r3=%08x r4=%08x r5=%08x 
     {
         SpritePlotBlock block(regs[0], sprite, Sprite::TransformFlag_None,
                               regs.as<Sprite::PlotAction>(5),
-                              regs.as<const ColourTrans::Block*>(7));
+                              regs.as<const ColourTrans::Table*>(7));
         return handler.handlePut(block,
                                  Point<OS::Unit>(regs.as<int32_t>(3),
                                                  regs.as<int32_t>(4)),

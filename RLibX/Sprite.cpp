@@ -259,7 +259,7 @@ MyError createMask(const Selector& selector)
 MyError putScaled(const Sprite::Selector& selector, int x, int y,
                   Sprite::PlotAction action,
                   Sprite::ScaleFactor const* scaleFactors,
-                  const ColourTrans::Block* colTrans)
+                  const ColourTrans::Table* colTrans)
 {
     // norcroft namespace bug
     return _swix(OS_SpriteOp, _INR(0,7),
@@ -276,8 +276,7 @@ MyError putAtUserCoords(const Selector& selector,
                                            selector.id(), x, y, action);
 }
 
-MyError readPalette(const Selector& selector,
-                            Palette& palette, OS::Mode& mode)
+MyError readPalette(const Selector& selector, Palette& palette, OS::Mode& mode)
 {
     int size;
     OS::PaletteBase* base;

@@ -18,8 +18,6 @@ Document::Document(Flag flags)
     , m_flags(Flag(flags | Flag_SendPrologue))
 {
     resetBoundingBox();
-
-    clearSourceClip();
 }
 
 const UserRectangle* Document::takeCurrentRect()
@@ -50,18 +48,6 @@ Rect<Unit> Document::boundingBoxOrEmpty() const
         return Rect<Unit>(0, 0, 0, 0);
 
     return m_boundingBox;
-}
-
-void Document::setSourceClip(int32_t x, int32_t y)
-{
-    m_sourceClipX = x;
-    m_sourceClipY = y;
-}
-
-void Document::clearSourceClip()
-{
-    m_sourceClipX = 0;
-    m_sourceClipY = 0;
 }
 
 } // namespace PS

@@ -369,45 +369,43 @@ static MyError sprite_output16bpp_inline(const Sprite::ResolvedSelector& sprite,
 
 static uint32_t sprite_lookup_rgb(const JobWS& job,
                                   uint32_t pixval,
-                                  const ColourTrans::Block* table,
-                                  const Sprite::Palette& palette)
+                                  const ColourMapping& mapping)
 {
-    // FIXME: Share with (at least PS)
-    if (table == nullptr)
-        return pixval_lookup(pixval, job);
+    switch (mapping.kind) {
+        case ColourMapping::None:
+            return pixval_lookup(pixval, job);
 
-    // palette only has a size if a palette was requested on entry to the
-    // PDriver, and passes validity checks. Use it in preference.
-    if (palette.size() > 0)
-        return palette[pixval].on;
+        case ColourMapping::Palette:
+            return mapping.palette[pixval].on;
 
-#if Medusa
-    // Is it our truecolour translation table?
-    if (table == &job.m_colourTrans) {
-        // If so, the translation has already been done when we
-        // plotted the chunk into the temporary sprite, so just
-        // expand this grey level to RGB
-        uint32_t grey = pixval & 0xFFu;
-        return grey | (grey << 8) | (grey << 16);
+        case ColourMapping::GeneratedGreyTable: {
+            // SpriteOp has already plotted through the generated 32K table into
+            // an 8bpp temporary sprite, so the pixel value is itself a grey.
+            uint32_t grey = pixval & 0xFFu;
+            return (grey << 16) | (grey << 8) | grey;
+        }
+
+        case ColourMapping::ColourTrans: {
+            uint8_t value = mapping.byteTable()[pixval >> 2];
+
+            if (job.info.isColour()) {
+                const ColourJob& colourJob(toColourJob(job));
+                return colourJob.lookupPixelValue(value);
+            }
+
+            return (uint32_t(value) << 16) |
+                   (uint32_t(value) << 8) |
+                   uint32_t(value);
+        }
     }
-#endif
 
-    uint8_t value = ((const uint8_t *)table)[pixval >> 2];
-
-    if (job.info.isColour()) {
-        const ColourJob& colourJob(toColourJob(job));
-
-        return colourJob.lookupPixelValue(value);
-    }
-
-    return value | (value << 8) | (value << 16);
+    return pixval_lookup(pixval, job);
 }
 
 static MyError sprite_output_paletted_inline(const Sprite::ResolvedSelector& sprite,
                                                       const Sprite::Info& spriteInfo,
                                                       bool useMask,
-                                                      const ColourTrans::Block* table,
-                                                      const Sprite::Palette& palette,
+                                             const ColourMapping& mapping,
                                                       JobWS& job)
 {
     MyError err;
@@ -484,7 +482,7 @@ static MyError sprite_output_paletted_inline(const Sprite::ResolvedSelector& spr
                 if ((mask_word & 1u) == 0u) {
                     pixel = sprite_fake_mask_colour;
                 } else {
-                    pixel = sprite_lookup_rgb(job, pixval, table, palette);
+                    pixel = sprite_lookup_rgb(job, pixval, mapping);
                 }
                 mask_word >>= 1;
                 if ((pixel_index & 31u) == 31u) {
@@ -492,7 +490,7 @@ static MyError sprite_output_paletted_inline(const Sprite::ResolvedSelector& spr
                     mask_ptr += 4;
                 }
             } else {
-                pixel = sprite_lookup_rgb(job, pixval, table, palette);
+                pixel = sprite_lookup_rgb(job, pixval, mapping);
             }
 
             if ((err = output.hex((uint8_t)(pixel & 0xFFu))) != nullptr)
@@ -622,8 +620,7 @@ MyError sprite_mask_commonoutput(const Sprite::Selector& spriteIn,
 MyError sprite_commonoutput(const Sprite::Selector& spriteIn,
                             const Sprite::Info& spriteInfo,
                             const Geometry::Size<uint32_t>& clip,
-                            const ColourTrans::Block* table,
-                            const Sprite::Palette& palette,
+                            const ColourMapping& mapping,
                             bool useMask,
                             uint32_t log2bpc,
                             JobWS& job)
@@ -649,14 +646,14 @@ MyError sprite_commonoutput(const Sprite::Selector& spriteIn,
     }
 
     return sprite_output_paletted_inline(sprite, spriteInfo,
-                                         useMask, table, palette, job);
+                                         useMask, mapping, job);
 }
 
 MyError sprite_put(const Sprite::Selector& sprite,
                    const Point<OS::Unit>& point,
                    Sprite::PlotAction plotAction,
                    const Sprite::ScaleFactor *scale,
-                   const ColourTrans::Block* table,
+                   const ColourTrans::Table* table,
                    JobWS& job)
 {
     MyError err;
@@ -665,15 +662,9 @@ MyError sprite_put(const Sprite::Selector& sprite,
     Output& output(job.output());
     bool useMask = !!(plotAction & Sprite::PlotAction_UseMask);
     const Sprite::ScaleFactor *scale_factors = nullptr;
-    Sprite::Palette palette;
     Sprite::Info spriteInfo;
 
-    if (table == (ColourTrans::Block*)-1)
-        table = nullptr;
-
-#if Medusa
-    ColourTransBlock32K colourTrans32K;
-#endif
+    ColourMapping mapping(table);
 
     job.sourceclip_x = 0;
     job.sourceclip_y = 0;
@@ -696,7 +687,7 @@ MyError sprite_put(const Sprite::Selector& sprite,
     // Check whether the user has asked to use the sprite's palette, rather
     // than the translation table.  Adjust if so.
     // https://www.riscosopen.org/wiki/documentation/show/OS_SpriteOp%20Scaled%2FTransformed%20Plot%20Flags
-    if ((err = sprite_checkR5bit4(sprite, plotAction, palette)) != nullptr)
+    if ((err = sprite_checkR5bit4(sprite, plotAction, mapping)) != nullptr)
         goto sprite_put_cleanup;
 
     if ((err = spriteInfo.get(sprite)) != nullptr)
@@ -725,11 +716,9 @@ MyError sprite_put(const Sprite::Selector& sprite,
         if (!job.info.isColour()) {
             Sprite::ModeWord modeWord(spriteInfo.mode());
     
-            if ((err = colourTrans32K.makeColourTable(modeWord)) != nullptr)
+            if ((err = mapping.makeTable(modeWord)) != nullptr)
                 goto sprite_put_cleanup;
 
-            table = &colourTrans32K;
-    
             // Given the sprite is 16bpp or 32bpp, the spriteMode must be a 
             // RO3.5 or RO5 format ModeWord.
     
@@ -781,7 +770,7 @@ MyError sprite_put(const Sprite::Selector& sprite,
     }
 
     if ((err = sprite_commonoutput(sprite, spriteInfo, spriteInfo.size(),
-                                   table, palette, useMask, 0,
+                                   mapping, useMask, 0,
                                    job)) != nullptr)
     {
         goto sprite_put_cleanup;

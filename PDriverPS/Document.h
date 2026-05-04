@@ -91,11 +91,6 @@ public:
     bool clipped() const { return !!(m_flags & Flag_Clipped); }
     void setClipped(bool clipped) { setFlag(Flag_Clipped, clipped); }
 
-    int32_t sourceClipX() const { return m_sourceClipX; }
-    int32_t sourceClipY() const { return m_sourceClipY; }
-    void setSourceClip(int32_t x, int32_t y);
-    void clearSourceClip();
-
     FontCatalogue& fonts() { return m_fonts; }
     const FontCatalogue& fonts() const { return m_fonts; }
 
@@ -118,9 +113,6 @@ private:
     FontCatalogue  m_fonts;
 
     Flag           m_flags;
-
-    int32_t        m_sourceClipX;
-    int32_t        m_sourceClipY;
 };
 
 } // namespace PS

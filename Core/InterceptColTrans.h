@@ -18,7 +18,7 @@ public:
     static uint32_t readPalette(uint32_t pixval, uint32_t type);
 
 private:
-    InterceptColTrans(CoreWS& ws, JobWS& job)
+    InterceptColTrans(CoreWS& ws, CoreJobWS& job)
         : m_ws(ws), m_job(job)
     { }
 
@@ -38,7 +38,7 @@ private:
 
 private:
     CoreWS&     m_ws;
-    JobWS&      m_job;
+    CoreJobWS&  m_job;
 
     typedef VectorReturn (InterceptColTrans::*Handler)(OS::Regs&);
 

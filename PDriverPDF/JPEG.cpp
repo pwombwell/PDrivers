@@ -30,7 +30,7 @@ MyError jpeg_output_fixed_space(const Base::Fixed<T>& v, Output& output)
     return jpeg_output_realspace(output, v.raw(), 1u<<T);
 }
 
-MyError jpeg_ctrans_handle(ColourTrans::Block& outTableDescriptor,
+MyError jpeg_ctrans_handle(ColourTrans::Table32K& outTableDescriptor,
                            CoreJobWS& coreJob)
 {
     return nullptr;

@@ -282,7 +282,7 @@ static MyError jpeg_trans_matrix_scaling(const JPEG::Info& info, Output& output)
     return output.str("JM\n");
 }
 
-MyError jpeg_ctrans_handle(ColourTrans::Block& outTableDescriptor,
+MyError jpeg_ctrans_handle(ColourTrans::Table32K& outTableDescriptor,
                            CoreJobWS& coreJob)
 {
     return nullptr;
@@ -355,8 +355,6 @@ static MyError commonPrologue(const uint8_t* jpeg, uint32_t length,
         psFlags |= PS_JPEG_Flags_Image_Grey;
     if (!job.info.isColour())
         psFlags |= PS_JPEG_Flags_Printer_Grey;
-
-    job.document().clearSourceClip();
 
 #if PSCoordSpeedUps
     if ((err = ensure_OScoords(output, job)) != nullptr)

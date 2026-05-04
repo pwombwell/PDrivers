@@ -50,7 +50,7 @@ static MyError outputParallelogramScaling(Sprite::ModeWord spriteMode,
 }
 
 static MyError transsprite_outputscaling(Sprite::ModeWord spriteMode,
-                                         uint32_t *log2bpc_out,
+                                         const Sprite::PixelRect& sourceRect,
                                          JobWS& job)
 {
     MyError err;
@@ -84,21 +84,14 @@ static MyError transsprite_outputscaling(Sprite::ModeWord spriteMode,
     if ((err = output.str(" SM\n")) != nullptr)
         return err;
 
-    uint32_t log2bpc;
-    if ((err = OS::xreadModeVariable(spriteMode, OS::ModeVar_Log2BPC, log2bpc)) != nullptr)
-        return err;
-
-    if (log2bpc_out)
-        *log2bpc_out = log2bpc;
-
-    if (job.document().sourceClipX() != 0 || job.document().sourceClipY() != 0) {
-        if ((err = output.numSpace(job.document().sourceClipX())) != nullptr)
+    if (sourceRect.x0 != 0 || sourceRect.y0 != 0) {
+        if ((err = output.numSpace(sourceRect.x0)) != nullptr)
             return err;
         if ((err = output.numSpace((int32_t)bits_per_pixel)) != nullptr)
             return err;
         if ((err = output.str("mul ")) != nullptr)
             return err;
-        if ((err = output.numSpace(job.document().sourceClipY())) != nullptr)
+        if ((err = output.numSpace(sourceRect.y0)) != nullptr)
             return err;
         if ((err = output.str("T\n")) != nullptr)
             return err;
@@ -109,7 +102,9 @@ static MyError transsprite_outputscaling(Sprite::ModeWord spriteMode,
 
 static MyError handleParallelogram(Output& output, TransformedSprite& block,
                                    Sprite::Info& spriteInfo,
-                                   Sprite::Pixels srcWidth, Sprite::Pixels srcHeight,
+                                   const Sprite::PixelRect& srcRect,
+                                   Sprite::Pixels parWidth,
+                                   Sprite::Pixels parHeight,
                                    JobWS& job)
 {
     MyError err;
@@ -121,20 +116,19 @@ static MyError handleParallelogram(Output& output, TransformedSprite& block,
         if ((err = output.numSpace(block.coords[i].y)) != nullptr)
             return err;
     }
-    if ((err = output.numSpace(srcWidth)) != nullptr)
+    // PAR uses the signed source extents.  `srcRect` is only the normalised
+    // positive rectangle used for reading image data.
+    if ((err = output.numSpace(parWidth)) != nullptr)
         return err;
-    if ((err = output.numSpace(srcHeight)) != nullptr)
+    if ((err = output.numSpace(parHeight)) != nullptr)
         return err;
     if ((err = output.str("PAR\n")) != nullptr)
         return err;
 
-    if (srcWidth < 0) srcWidth = -srcWidth;
-    if (srcHeight < 0) srcHeight = -srcHeight;
-
-    Sprite::Palette palette;
+    ColourMapping mapping(block.colTable);
 
     if (!block.isMaskPlot()) {
-        if ((err = sprite_checkR5bit4(block.sprite, block.plotAction, palette)) != nullptr)
+        if ((err = sprite_checkR5bit4(block.sprite, block.plotAction, mapping)) != nullptr)
             return err;
 
         if (!spriteInfo.hasMask())
@@ -147,38 +141,33 @@ static MyError handleParallelogram(Output& output, TransformedSprite& block,
     OS::Mode spriteMode(spriteInfo.mode());
 
 #if Medusa
-    ColourTransBlock32K colourTrans32K(job.m_colourTrans);
-
     if (!block.isMaskPlot()) {
         uint32_t log2bpp;
         if ((err = OS::xreadModeVariable(spriteMode, OS::ModeVar_Log2BPP, log2bpp)) != nullptr)
             return err;
 
         if (log2bpp == 4u || log2bpp == 5u) {
-            Sprite::ModeWord modeWord(spriteInfo.mode());
-
             if (job.info.isColour()) {
                 if (log2bpp == 5u) {
                     err = output.str("1 32 1 1 SS  32 SM\n");
                     if (!err) {
                         err = sprite_output32bpp(block.sprite, spriteInfo,
-                                                 srcWidth, srcHeight, useMask, job);
+                                                 srcRect, useMask, job);
                     }
                 } else {
                     err = output.str("1 16 1 1 SS  16 SM\n");
                     if (!err) {
                         err = sprite_output16bpp(block.sprite, spriteInfo,
-                                                 srcWidth, srcHeight, useMask, job);
+                                                 srcRect, useMask, job);
                     }
                 }
 
                 return err;
             }
 
-            if ((err = colourTrans32K.makeColourTable(modeWord)) != nullptr)
+            Sprite::ModeWord modeWord(spriteInfo.mode());
+            if ((err = mapping.generated.makeTable(modeWord)) != nullptr)
                 return err;
-
-            block.colTable = &colourTrans32K;
 
             Sprite::ModeWord greyMode = medusa_same_dpi_g256_mode(modeWord);
 
@@ -195,21 +184,21 @@ static MyError handleParallelogram(Output& output, TransformedSprite& block,
         return err;
 
     if (block.isMaskPlot()) {
-        err = sprite_mask_commonoutput(block.sprite, spriteInfo, srcWidth, srcHeight, log2bpc, job);
+        err = sprite_mask_commonoutput(block.sprite, spriteInfo, srcRect, log2bpc, job);
     } else {
         Sprite::PlotAction action = Sprite::PlotAction(block.plotAction);
-        if (useMask) {
+        if (useMask)
             action = Sprite::PlotAction(action | Sprite::PlotAction_UseMask);
-        }
-        err = sprite_commonoutput(block.sprite, spriteInfo, srcWidth, srcHeight,
-                                  block.colTable, palette, action, log2bpc, job);
+
+        err = sprite_commonoutput(block.sprite, spriteInfo, srcRect,
+                                  mapping, action, log2bpc, job);
     }
 
     return err;
 }
 
 static MyError handleMatrix(Output& output, Sprite::Info& spriteInfo,
-                            Sprite::Pixels spriteWidth, Sprite::Pixels spriteHeight,
+                            const Sprite::PixelRect& srcRect,
                             TransformedSprite& block, JobWS& job)
 {
     MyError err;
@@ -231,13 +220,10 @@ static MyError handleMatrix(Output& output, Sprite::Info& spriteInfo,
     if ((err = output.str("SDM\n")) != nullptr)
         return err;
 
-    if (spriteWidth < 0) spriteWidth = -spriteWidth;
-    if (spriteHeight < 0) spriteHeight = -spriteHeight;
-
-    Sprite::Palette palette;
+    ColourMapping mapping(block.colTable);
 
     if (!block.isMaskPlot()) {
-        if ((err = sprite_checkR5bit4(block.sprite, block.plotAction, palette)) != nullptr)
+        if ((err = sprite_checkR5bit4(block.sprite, block.plotAction, mapping)) != nullptr)
             return err;
 
         if (!spriteInfo.hasMask())
@@ -249,7 +235,6 @@ static MyError handleMatrix(Output& output, Sprite::Info& spriteInfo,
 
     OS::Mode spriteMode(spriteInfo.mode());
 #if Medusa
-    ColourTransBlock32K colourTrans32K(job.m_colourTrans);
 
     if (!block.isMaskPlot()) {
         uint32_t log2bpp;
@@ -258,26 +243,23 @@ static MyError handleMatrix(Output& output, Sprite::Info& spriteInfo,
 
         if (log2bpp == 4u || log2bpp == 5u) {
             if (job.info.isColour()) {
-                uint32_t tmpLog2bpc = 0;
-                if ((err = transsprite_outputscaling(spriteMode, &tmpLog2bpc, job)) != nullptr)
+                if ((err = transsprite_outputscaling(spriteMode, srcRect, job)) != nullptr)
                     return err;
 
                 if (log2bpp == 5) {
                     err = sprite_output32bpp(block.sprite, spriteInfo,
-                                             spriteWidth, spriteHeight, useMask, job);
+                                             srcRect, useMask, job);
                 } else {
                     err = sprite_output16bpp(block.sprite, spriteInfo,
-                                             spriteWidth, spriteHeight, useMask, job);
+                                             srcRect, useMask, job);
                 }
 
                 return nullptr;
             }
 
             Sprite::ModeWord modeWord(spriteInfo.mode());
-            if ((err = colourTrans32K.makeColourTable(modeWord)) != nullptr)
+            if ((err = mapping.generated.makeTable(modeWord)) != nullptr)
                 return err;
-
-            block.colTable = &colourTrans32K;
 
             Sprite::ModeWord greyMode = medusa_same_dpi_g256_mode(modeWord);
 
@@ -286,20 +268,23 @@ static MyError handleMatrix(Output& output, Sprite::Info& spriteInfo,
     }
 #endif
 
+    if ((err = transsprite_outputscaling(spriteMode, srcRect, job)) != nullptr)
+        return err;
+
     uint32_t log2bpc;
-    if ((err = transsprite_outputscaling(spriteMode, &log2bpc, job)) != nullptr)
+    if ((err = OS::xreadModeVariable(spriteMode, OS::ModeVar_Log2BPC, log2bpc)) != nullptr)
         return err;
 
     if (block.isMaskPlot()) {
-        err = sprite_mask_commonoutput(block.sprite, spriteInfo, spriteWidth, spriteHeight, log2bpc, job);
+        err = sprite_mask_commonoutput(block.sprite, spriteInfo, srcRect, log2bpc, job);
     } else {
         Sprite::PlotAction action = Sprite::PlotAction(block.plotAction);
 
         if (useMask)
             action = Sprite::PlotAction(action | Sprite::PlotAction_UseMask);
 
-        err = sprite_commonoutput(block.sprite, spriteInfo, spriteWidth, spriteHeight,
-                                  block.colTable, palette, action, log2bpc, job);
+        err = sprite_commonoutput(block.sprite, spriteInfo, srcRect,
+                                  mapping, action, log2bpc, job);
     }
 
     return err;
@@ -311,9 +296,6 @@ MyError sprite_plottransformed(TransformedSprite& block, CoreJobWS& coreJob)
     JobWS& job(toJobWS(coreJob));
 
     Output& output(job.output());
-    PS::Document& document(job.document());
-
-    uint32_t log2bpc = 0;
 
     ScopedPassthrough scopedPT(CoreWS::instance().m_interceptMgr, Passthrough_Sprite);
 
@@ -321,30 +303,48 @@ MyError sprite_plottransformed(TransformedSprite& block, CoreJobWS& coreJob)
     if ((err = spriteInfo.get(block.sprite)) != nullptr)
         return err;
 
-    Sprite::Pixels srcWidth = spriteInfo.width();
-    Sprite::Pixels srcHeight = spriteInfo.height();
+    const Sprite::Pixels spriteWidth = spriteInfo.width();
+    const Sprite::Pixels spriteHeight = spriteInfo.height();
+
+    Sprite::PixelRect srcRect(0, 0, spriteWidth, spriteHeight);
+    Sprite::Pixels parWidth = spriteWidth;
+    Sprite::Pixels parHeight = -spriteHeight;   // no source rect: ARM default flip
 
     if (block.sourceRect) {
-        Sprite::PixelRect src(*block.sourceRect);
+        Sprite::PixelRect clipped(*block.sourceRect);
 
-        if (src.x0 < 0) src.x0 = 0;
-        if (src.x0 >= srcWidth) src.x0 = srcWidth - 1;
-        if (src.y0 < 0) src.y0 = 0;
-        if (src.y0 >= srcHeight) src.y0 = srcHeight - 1;
-        if (src.x1 < -1) src.x1 = -1;
-        if (src.x1 > srcWidth) src.x1 = srcWidth;
-        if (src.y1 < -1) src.y1 = -1;
-        if (src.y1 > srcHeight) src.y1 = srcHeight;
+        if (clipped.x0 < 0)
+            clipped.x0 = 0;
+        if (clipped.x0 >= spriteWidth)
+            clipped.x0 = spriteWidth - 1;
 
-        srcWidth = src.x1 - src.x0;
-        if (srcWidth < 0) src.x0 = src.x1 + 1;
-        srcHeight = src.y1 - src.y0;
-        if (srcHeight < 0) src.y0 = src.y1 + 1;
+        if (clipped.y0 < 0)
+            clipped.y0 = 0;
+        if (clipped.y0 >= spriteHeight)
+            clipped.y0 = spriteHeight - 1;
 
-        document.setSourceClip(src.x0, src.y0);
-    } else {
-        srcHeight = -srcHeight;
-        document.clearSourceClip();
+        if (clipped.x1 < -1)
+            clipped.x1 = -1;
+        if (clipped.x1 > spriteWidth)
+            clipped.x1 = spriteWidth;
+
+        if (clipped.y1 < -1)
+            clipped.y1 = -1;
+        if (clipped.y1 > spriteHeight)
+            clipped.y1 = spriteHeight;
+
+        parWidth = clipped.x1 - clipped.x0;
+        if (parWidth < 0)
+            clipped.x0 = clipped.x1 + 1;
+
+        parHeight = clipped.y1 - clipped.y0;
+        if (parHeight < 0)
+            clipped.y0 = clipped.y1 + 1;
+
+        srcRect.x0 = clipped.x0;
+        srcRect.y0 = clipped.y0;
+        srcRect.x1 = clipped.x0 + (parWidth < 0 ? -parWidth : parWidth);
+        srcRect.y1 = clipped.y0 + (parHeight < 0 ? -parHeight : parHeight);
     }
 
 #if PSCoordSpeedUps
@@ -355,19 +355,20 @@ MyError sprite_plottransformed(TransformedSprite& block, CoreJobWS& coreJob)
         return err;
     // From here onwards, non-error returns must return via output_grestore().
 
-    if (srcWidth == 0 || srcHeight == 0)
+    if (srcRect.width() == 0 || srcRect.height() == 0)
         return output_grestore(job);
 
     if (block.isParallelogram())
-        err = handleParallelogram(output, block, spriteInfo, srcWidth, srcHeight, job);
+        err = handleParallelogram(output, block, spriteInfo,
+                                  srcRect, parWidth, parHeight, job);
     else
-        err = handleMatrix(output, spriteInfo, srcWidth, srcHeight, block, job);
+        err = handleMatrix(output, spriteInfo, srcRect, block, job);
 
     if (err)
         return err;
 
+    return output_grestore(job);
+
     // colourTrans32K will be auto-freed.
     // passthrough will be auto-reset
-
-    return output_grestore(job);
 }

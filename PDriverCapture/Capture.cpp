@@ -977,7 +977,7 @@ MyError sprite_plotspritetransformed(uint32_t reason,
                                      const Rect<OS::Unit>* sourceRect,
                                      Sprite::PlotAction plotAction,
                                      const Draw::Matrix& matrix,
-                                     const ColourTrans::Block* table,
+                                     const ColourTrans::Table* table,
                                      CoreJobWS& job)
 {
     // For now replay relies on the sprite palette and normal colour output.
@@ -1017,7 +1017,7 @@ MyError sprite_plotspritetransformed(uint32_t reason,
                                      const Rect<OS::Unit>* sourceRect,
                                      Sprite::PlotAction plotAction,
                                      const Sprite::Coords& coords,
-                                     const ColourTrans::Block* table,
+                                     const ColourTrans::Table* table,
                                      CoreJobWS& job)
 {
     // See matrix overload: colour capture is the default initial format.
@@ -1261,7 +1261,7 @@ MyError font_coloffset(int32_t offset, CoreJobWS& job)
     return captureLogf(job, "font_coloffset %ld", (long)offset);
 }
 
-MyError jpeg_ctrans_handle(ColourTrans::Block& outTableDescriptor,
+MyError jpeg_ctrans_handle(ColourTrans::Table32K& outTableDescriptor,
                            CoreJobWS& job)
 {
     UNUSED(outTableDescriptor);

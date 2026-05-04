@@ -5,7 +5,9 @@
 #include "RLibX/Sprite.h"
 #include "RLib/OS/Sprite.h"
 
+namespace riscos {
 namespace ColourTrans { struct Block; }
+}
 
 namespace OSSpriteOp {
 
@@ -141,7 +143,7 @@ MyError putSpriteScaled(Sprite::AreaValue areaValue,
                         int x, int y,
                         OS::GCOLAction action,
                         Sprite::ScaleFactor const* factors,
-                        const ::ColourTrans::Block* colTrans);
+                        const riscos::ColourTrans::Table* colTrans);
 
 // Switches output to sprite
 //
