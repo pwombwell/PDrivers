@@ -5,23 +5,27 @@
 
 #include <string.h>
 
-uint32_t FontPaintStream::widthBits() const
+void FontPaintStream::setFlags(FontPaintFlag flags)
 {
+    m_flags = flags;
+
 #if UCSText
-    return m_flags & (FontPaintFlag_16bit | FontPaintFlag_32bit);
+    switch (flags & (FontPaintFlag_16bit | FontPaintFlag_32bit)) {
+    case FontPaintFlag_16bit:
+        m_width = Width16;
+        break;
+
+    case FontPaintFlag_32bit:
+        m_width = Width32;
+        break;
+
+    default:
+        m_width = Width8;
+        break;
+    }
 #else
-    return 0;
+    m_width = Width8;
 #endif
-}
-
-bool FontPaintStream::is16Bit() const
-{
-    return widthBits() == FontPaintFlag_16bit;
-}
-
-bool FontPaintStream::is32Bit() const
-{
-    return widthBits() == FontPaintFlag_32bit;
 }
 
 uint32_t FontPaintStream::peekUnsigned(uint32_t* lengthOut) const
@@ -54,74 +58,112 @@ uint32_t FontPaintStream::readUnsigned()
     return value;
 }
 
+uint32_t FontPaintStream::readUnsignedWithLength(uint32_t* lengthOut)
+{
+    uint32_t length = 0;
+    uint32_t value = peekUnsigned(&length);
+    advance(length);
+
+    if (lengthOut != nullptr)
+        *lengthOut = length;
+
+    return value;
+}
+
+// `readnextchar`
 uint32_t FontPaintStream::nextChar(bool isUtf8, uint32_t* lengthOut)
 {
-    FontPaintStream scan(*this);
-    uint32_t length = 0;
-    uint32_t ch = scan.peekUnsigned(&length);
-    scan.advance(length);
+    if (!isUtf8)
+        return nextCharRaw(lengthOut);
 
-    if (!isUtf8 || ch <= 0x7Fu || scan.is32Bit()) {
-        *this = scan;
+    if (is32Bit())
+        return nextCharUCS4(lengthOut);
+
+    if (is16Bit())
+        return nextCharUTF16(lengthOut);
+
+    return nextCharUTF8(lengthOut);
+}
+
+uint32_t FontPaintStream::nextCharRaw(uint32_t* lengthOut)
+{
+    return readUnsignedWithLength(lengthOut);
+}
+
+uint32_t FontPaintStream::nextCharUCS4(uint32_t* lengthOut)
+{
+    uint32_t ch = *(const uint32_t*)m_current;
+    advance(4);
+
+    if (lengthOut != nullptr)
+        *lengthOut = 4;
+
+    return ch;
+}
+
+uint32_t FontPaintStream::nextCharUTF16(uint32_t* lengthOut)
+{
+    uint32_t ch = *(const uint16_t*)m_current;
+    advance(2);
+
+    if (ch < 0xD800u || ch >= 0xE000u) {
         if (lengthOut != nullptr)
-            *lengthOut = length;
+            *lengthOut = 2;
         return ch;
     }
 
-    if (scan.is16Bit()) {
-        if (ch < 0xD800u || ch >= 0xE000u) {
-            *this = scan;
-            if (lengthOut != nullptr)
-                *lengthOut = length;
-            return ch;
-        }
-
-        if (ch >= 0xDC00u) {
-            if (lengthOut != nullptr)
-                *lengthOut = length;
-            return 0xFFFDu;
-        }
-
-        uint32_t next = scan.peekUnsigned();
-        if (next < 0xDC00u || next >= 0xE000u) {
-            if (lengthOut != nullptr)
-                *lengthOut = length;
-            return 0xFFFDu;
-        }
-
-        scan.advance(2);
-        *this = scan;
+    if (ch >= 0xDC00u) {
         if (lengthOut != nullptr)
-            *lengthOut = length + 2;
-        return 0x10000u + (((ch - 0xD800u) << 10) | (next - 0xDC00u));
-    }
-
-    if ((ch & 0x40u) == 0u) {
-        if (lengthOut != nullptr)
-            *lengthOut = 0;
+            *lengthOut = 2;
         return 0xFFFDu;
     }
 
-    if (ch >= 0xFEu) {
-        *this = scan;
+    uint32_t next = *(const uint16_t*)m_current;
+    if (next < 0xDC00u || next >= 0xE000u) {
         if (lengthOut != nullptr)
-            *lengthOut = length;
+            *lengthOut = 2;
         return 0xFFFDu;
     }
 
+    advance(2);
+
+    if (lengthOut != nullptr)
+        *lengthOut = 4;
+
+    return 0x10000u + (((ch - 0xD800u) << 10) | (next - 0xDC00u));
+}
+
+uint32_t FontPaintStream::nextCharUTF8(uint32_t* lengthOut)
+{
+    uint32_t ch = m_current[0];
+    advance(1);
+
+    if (ch <= 0x7Fu) {
+        if (lengthOut != nullptr)
+            *lengthOut = 1;
+        return ch;
+    }
+
+    if ((ch & 0x40u) == 0u || ch >= 0xFEu) {
+        if (lengthOut != nullptr)
+            *lengthOut = 1;
+        return 0xFFFDu;
+    }
+
+    uint32_t length = 1;
     uint32_t minValue = 0x80u;
     uint32_t controlBit = 0x800u;
     uint32_t code = ch & 0x3Fu;
 
     for (;;) {
-        uint32_t cont = scan.current()[0];
+        uint32_t cont = m_current[0];
         if ((cont & 0xC0u) != 0x80u) {
             if (lengthOut != nullptr)
                 *lengthOut = length;
             return 0xFFFDu;
         }
 
-        scan.advance(1);
+        advance(1);
         length += 1;
 
         code = (code << 6) | (cont & 0x3Fu);
@@ -144,9 +186,9 @@ uint32_t FontPaintStream::nextChar(bool isUtf8, uint32_t* lengthOut)
             return 0xFFFDu;
         }
 
-        *this = scan;
         if (lengthOut != nullptr)
             *lengthOut = length;
+
         return code;
     }
 }

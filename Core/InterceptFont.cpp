@@ -2,7 +2,9 @@
 
 #include "Constants.h"
 #include "Device.h"
+#include "FontEncodingCache.h"
 #include "FontPaint.h"
+#include "FontPaintReader.h"
 #include "FontPaintStream.h"
 #include "InterceptManager.h"
 #include "Job.h"
@@ -24,58 +26,6 @@ enum {
     FontReason_SetFontColours = 0x12u,
     FontReason_SetPalette = 0x13u
 };
-
-// Called every char(!). Determines if the font handle's changed,
-// if not returns the previous is-utf8 flag.
-class FontUtf8Cache
-{
-public:
-    FontUtf8Cache() : m_font(0), m_utf8(false) {}
-
-    MyError lookup(FontHandle font);
-    MyError readNextChar(FontPaintStream& stream, FontHandle font, uint32_t& ch);
-
-    bool isUtf8() const { return m_utf8; }
-
-private:
-    FontHandle m_font;
-    bool       m_utf8;
-};
-
-MyError FontUtf8Cache::lookup(FontHandle font)
-{
-    if (m_font == font)
-        return nullptr;
-
-    Font::ReadDefn defn;
-    MyError err = defn.init(font);
-    if (err)
-        return err;
-
-    Font::Identifier id = defn.getIdentifier();
-
-    m_utf8 = id.fieldEqualsAscii('E', "utf8");
-    m_font = font;
-
-    return nullptr;
-}
-
-MyError FontUtf8Cache::readNextChar(FontPaintStream& stream, FontHandle font, uint32_t& ch)
-{
-    uint32_t raw = stream.peekUnsigned();
-
-    // This mirrors FontSWI.s: readnextchar only inspects the font definition
-    // when the raw character value is above &7F. For ASCII text, the encoding
-    // is immaterial and no Font_ReadDefn call is made.
-    if (raw > 0x7fu) {
-        MyError err = lookup(font);
-        if (err)
-            return err;
-    }
-
-    ch = stream.nextChar(isUtf8());
-    return nullptr;
-}
 
 static MyError fontswi_paint_scanstring(FontPaintFlag flags,
                                         const uint8_t* string,
@@ -691,7 +641,6 @@ MyError InterceptFont::paint(FontHandle font,
         err = font_stringstart(&max_chars_minus1, &passes, m_job);
         (void)max_chars_minus1;
         if (!err) {
-            FontUtf8Cache utf8Cache;
             for (uint32_t pass = passes; pass > 0; --pass) {
                 fontPaint.beginPass();
 
@@ -699,22 +648,23 @@ MyError InterceptFont::paint(FontHandle font,
                 if (err)
                     break;
 
-                FontPaintStream stream(string, fontPaint.m_initialFlags, string_end);
-                while (!stream.atEnd()) {
-                    FontPaintStream next(stream);
+                FontPaintReader reader(string, fontPaint.m_initialFlags, string_end);
+                while (!reader.atEnd()) {
+                    FontPaintReader next(reader);
                     uint32_t c = 0;
-                    err = utf8Cache.readNextChar(next, fontPaint.m_font, c);
+                    err = next.readNextChar(fontPaint.m_font, c);
                     if (err != nullptr)
                         break;
 
                     if (c >= 32) {
-                        err = paintPrintable(stream, utf8Cache.isUtf8(), pass);
+                        err = paintPrintable(reader.stream(), next.isUtf8(), pass);
                         if (err != nullptr)
                             break;
                         continue;
                     }
 
-                    stream = next;
+                    reader = next;
+                    FontPaintStream& stream = reader.stream();
 
                     switch (c) {
                     case FontPaintControl_End:

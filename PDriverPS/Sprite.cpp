@@ -58,9 +58,9 @@ static MyError sprite_translateby(int32_t dx,
         return nullptr;
 
     MyError err = output_coordpair(dx, dy, output);
-    if (err) {
+    if (err)
         return err;
-    }
+
     return output.str("T\n");
 }
 
@@ -473,8 +473,8 @@ static MyError sprite_scaling(OS::Mode spriteMode,
 }
 
 static MyError sprite_createtempsprite(OS::Mode spriteMode,
-                                               uint32_t log2bpc,
-                                               PDriverWS& psWS)
+                                       uint32_t log2bpc,
+                                       PDriverWS& psWS)
 {
     SpriteWorkspace& spriteWS(psWS.globaltempws.spritePlotting);
     uint32_t widthPixels = 256 >> log2bpc;
@@ -701,14 +701,14 @@ static MyError sprite_fillboundingbox(uint32_t *colourbounds_base,
 }
 
 static MyError sprite_putplane(const uint8_t *data_base,
-                                       const uint8_t *mask_base,
-                                       uint32_t *colourbounds_base,
-                                       uint32_t *colourbounds_entry,
-                                       uint32_t bits_per_pixel,
-                                       uint32_t pixel_mask,
-                                       uint32_t analysis_flags,
+                               const uint8_t *mask_base,
+                               uint32_t *colourbounds_base,
+                               uint32_t *colourbounds_entry,
+                               uint32_t bits_per_pixel,
+                               uint32_t pixel_mask,
+                               uint32_t analysis_flags,
                                const ColourMapping& mapping,
-                                       JobWS& job)
+                               JobWS& job)
 {
     MyError err;
     PDriverWS& psWS = PDriverWS::instance();
@@ -855,8 +855,8 @@ static MyError sprite_putchunk(const Sprite::Selector& sprite,
     Sprite::Pixel width_pixels = chunk.width();
     Sprite::Pixel height_pixels = chunk.height();
 
-    // The next major step is to transfer a copy of the chunk concerned to the
-    // sprite pointed to by 'spriteaddress'
+    // Plot the region of the sprite that matches the chunk to the sprite
+    // pointed to by 'spriteaddress'
 
     // Negate the bottom left corner and convert it to OS co-ordinates (this is
     // the position at which we want to plot the given sprite in the one pointed
@@ -1071,37 +1071,34 @@ sprite_putchunk_restore:
 
 #if PSSprColLimit >= 256
 #if !PSSprFillChunk
-    if (colour_count != 1) {
+    if (colour_count != 1)
         goto sprite_putchunk_colourbycolour;
-    }
 #endif
     goto sprite_putchunk_fillandcols;
 #else
-    if (colour_count == 1) {
+    if (colour_count == 1)
         goto sprite_putchunk_fillandcols;
-    }
 
-    if (job.info.isColour()) {
+    if (job.info.isColour())
 #if PSSprFillChunk
         goto sprite_putchunk_fillandcols;
 #else
         goto sprite_putchunk_colourbycolour;
 #endif
-    }
 
-    if (colour_count < PSSprColLimit) {
+    if (colour_count < PSSprColLimit)
 #if PSSprFillChunk
         goto sprite_putchunk_fillandcols;
 #else
         goto sprite_putchunk_colourbycolour;
 #endif
-    }
 
     err = sprite_putchunk_allatonce(image_base, width_bits, bits_per_pixel,
                                     mapping, pixel_mask, height_pixels,
                                     job);
     if (err)
         return err;
+
     return output_grestore(job);
 #endif
 
@@ -1135,7 +1132,7 @@ sprite_putchunk_fillandcols: {
             skip_entry = best_ptr;
         }
 #else
-        for (int i = 0x100; i >= 0; --i) {
+        for (int i = 256; i >= 0; --i) {
             if ((colourbounds[i] & 0x00800000u) == 0u) {
                 if ((err = sprite_fillboundingbox(colourbounds, &colourbounds[i], mapping, job)) != nullptr)
                     return err;
@@ -1145,7 +1142,7 @@ sprite_putchunk_fillandcols: {
         }
 #endif
 
-        for (int i = 0xFF; i >= 0; --i) {
+        for (int i = 255; i >= 0; --i) {
             uint32_t *entry_ptr = &colourbounds[i];
             if (entry_ptr == skip_entry)
                 continue;
@@ -1163,9 +1160,9 @@ sprite_putchunk_fillandcols: {
     }
 
 sprite_putchunk_colourbycolour:
-    for (int i = 0xFF; i >= 0; --i) {
+    for (int i = 255; i >= 0; --i) {
         uint32_t *entry_ptr = &colourbounds[i];
-        if ((*entry_ptr & 0x00800000u) != 0u) {
+        if ((*entry_ptr & 0x00800000u) != 0) {
             continue;
         }
         err = sprite_putplane(image_base, mask_base, colourbounds,
@@ -1520,7 +1517,7 @@ MyError sprite_commonoutput(const Sprite::Selector& sprite,
     if ((err = sprite_createtempsprite(spriteInfo.mode(), log2bpc, PDriverWS::instance())) != nullptr)
         return err;
 
-    const Sprite::Pixel maxChunkWidth = Sprite::Pixel(0x100u >> log2bpc);
+    const Sprite::Pixel maxChunkWidth = Sprite::Pixel(256 >> log2bpc);
     const Sprite::Pixel maxChunkHeight = 64;
 
     // Match the ARM order: columns right-to-left, rows top-to-bottom.
@@ -1556,10 +1553,10 @@ MyError sprite_commonoutput(const Sprite::Selector& sprite,
 }
 
 MyError sprite_mask_commonoutput(const Sprite::Selector& sprite,
-                                          const Sprite::Info& spriteInfo,
-                                          const Sprite::PixelRect& sourceRect,
-                                          uint32_t log2bpc,
-                                          JobWS& job)
+                                 const Sprite::Info& spriteInfo,
+                                 const Sprite::PixelRect& sourceRect,
+                                 uint32_t log2bpc,
+                                 JobWS& job)
 {
     MyError err;
     PDriverWS& psWS = PDriverWS::instance();
@@ -1567,7 +1564,7 @@ MyError sprite_mask_commonoutput(const Sprite::Selector& sprite,
     if ((err = sprite_createtempsprite(spriteInfo.mode().toNumber(), log2bpc, psWS)) != nullptr)
         return err;
 
-    const Sprite::Pixel maxChunkWidth = Sprite::Pixel(0x100u >> log2bpc);
+    const Sprite::Pixel maxChunkWidth = Sprite::Pixel(256 >> log2bpc);
     const Sprite::Pixel maxChunkHeight = 64;
 
     // Match sprite_commonoutput and the ARM order: columns right-to-left,
@@ -1612,7 +1609,6 @@ static MyError sprite_put(const Sprite::Selector& sprite,
 {
     MyError err;
     CoreWS& ws = CoreWS::instance();
-    PDriverWS& psWS = *(PDriverWS *)&ws;
     Output& output(job.output());
     bool useMask = !!(gcolAction & Sprite::PlotAction_UseMask);
     Sprite::PlotAction action =
