@@ -75,20 +75,7 @@ uint32_t FontRegistry::newResourceId()
 
 ObjectTable::ObjectTable()
     : m_nextObject(1)
-    , m_offsetsCap(0)
-    , m_offsetsCount(0)
-    , m_offsets(nullptr)
 {}
-
-ObjectTable::~ObjectTable()
-{
-    if (m_offsets != nullptr) {
-        (void)rma_free(m_offsets);
-        m_offsets = nullptr;
-        m_offsetsCap = 0;
-        m_offsetsCount = 0;
-    }
-}
 
 ObjectId ObjectTable::newObject()
 {
@@ -97,36 +84,21 @@ ObjectId ObjectTable::newObject()
     return objectId;
 }
 
-MyError ObjectTable::ensureOffsetCapacity(ObjectId objectId)
+bool ObjectTable::setObjectOffset(ObjectId objectId, size_t offset)
 {
-    uint32_t needed = objectId.value() + 1;
-    if (m_offsetsCap >= needed)
-        return nullptr;
-
-    uint32_t newCap = (m_offsetsCap == 0) ? 64 : m_offsetsCap;
-    while (newCap < needed)
-        newCap *= 2;
-
-    void* newBlock = nullptr;
-    MyError err = rma_claim(newCap * sizeof(size_t), newBlock);
-    if (err != nullptr)
-        return err;
-
-    memset(newBlock, 0, newCap * sizeof(size_t));
-    if (m_offsets != nullptr) {
-        memcpy(newBlock, m_offsets, m_offsetsCap * sizeof(size_t));
-        (void)rma_free(m_offsets);
+    // Object IDs are 1-based, so index 0 is unused. The objectId is likely
+    // to be the next slot, but it may not be - populate gaps with 0.
+    while (m_offsets.size() < objectId.value()) {
+        if (!m_offsets.append(0))
+            return false;
     }
 
-    m_offsets = (size_t*)newBlock;
-    m_offsetsCap = newCap;
-    m_offsetsCount = needed;
-    return nullptr;
-}
+    if (m_offsets.size() == objectId.value())
+        return m_offsets.append(offset);
 
-void ObjectTable::setObjectOffset(ObjectId objectId, size_t offset)
-{
     m_offsets[objectId.value()] = offset;
+
+    return true;
 }
 
 Page::Page()
@@ -170,53 +142,19 @@ Resources::Resources(ObjectTable& objectTable)
 Document::Document()
     : m_pagesRootObject(PagesRootObjectId(m_objectTable.newObject()))
     , m_catalogObject(CatalogObjectId(m_objectTable.newObject()))
-    , m_pageRefsCap(0)
-    , m_pageRefsCount(0)
-    , m_pageRefs(nullptr)
     , m_resources(m_objectTable)
 {}
 
 Document::~Document()
-{
-    if (m_pageRefs != nullptr) {
-        (void)rma_free(m_pageRefs);
-        m_pageRefs = nullptr;
-        m_pageRefsCap = 0;
-        m_pageRefsCount = 0;
-    }
-}
-
-MyError Document::ensurePageRefCapacity()
-{
-    if (m_pageRefsCount < m_pageRefsCap)
-        return nullptr;
-
-    uint32_t newCap = (m_pageRefsCap == 0) ? 64 : m_pageRefsCap * 2;
-
-    void* newBlock = nullptr;
-    MyError err = rma_claim(newCap * sizeof(PageRef), newBlock);
-    if (err != nullptr)
-        return err;
-
-    if (m_pageRefs != nullptr) {
-        memcpy(newBlock, m_pageRefs, m_pageRefsCap * sizeof(PageRef));
-        (void)rma_free(m_pageRefs);
-    }
-
-    m_pageRefs = (PageRef*)newBlock;
-    m_pageRefsCap = newCap;
-    return nullptr;
-}
+{}
 
 MyError Document::createNewPage()
 {
-    MyError err = ensurePageRefCapacity();
-    if (err != nullptr)
-        return err;
-
     m_currentPage.beginNewPage(m_objectTable);
-    m_pageRefs[m_pageRefsCount] = PageRef(m_currentPage.pageObject());
-    m_pageRefsCount += 1;
+
+    if (!m_pageRefs.append(PageRef(m_currentPage.pageObject())))
+        return MyError::OOM();
+
     return nullptr;
 }
 

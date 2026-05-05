@@ -71,13 +71,8 @@ MyError configure_init(CoreWS& ws)
                                    htoneResX, htoneResY, printer);
 
     // Picked up from LaserWriter.
-    ws.pageSize.size.width = 594960;
-    ws.pageSize.size.height = 841920;
-    ws.pageSize.rect.x0 = 17280;
-    ws.pageSize.rect.y0 = 22080;
-    ws.pageSize.rect.x1 = 577680;
-    ws.pageSize.rect.y1 = 819840;
-
+    ws.pageSize.size = FontSize(594960, 841920);
+    ws.pageSize.rect = FontRect(17280, 22080, 577680, 819840);
 
     /* Set up default values (if necessary) for the environment variables. */
     if ((err = ensureSystemVariable(prologue_name, prologue_val)) != nullptr)

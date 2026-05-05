@@ -69,18 +69,16 @@ MyError configure_init(CoreWS& ws)
     ws.globalInfo = SetPDriverInfo(pixelResX, pixelResY, features, printerName,
                                    htoneResX, htoneResY, printer);
 
-    // Set up page size info.
-    ws.pageSize.size.width = 594960;
-    ws.pageSize.size.height = 841920;
-    ws.pageSize.rect.x0 = 17280;
-    ws.pageSize.rect.y0 = 22080;
-    ws.pageSize.rect.x1 = 577680;
-    ws.pageSize.rect.y1 = 819840;
+    debugLog("ps configure_init features:0x%x", ws.globalInfo.features());
 
-    /* Initialise to not adding CTRL-D's to the ends of jobs, to not doing
-     * auto-accent generation, and to not Level2.
-     */
-    psWS->flags = PS::Document::Flag_None;
+    // Set up page size info.
+    ws.pageSize.size = FontSize(594960, 841920);
+    ws.pageSize.rect = FontRect(17280, 22080, 577680, 819840);
+
+    // Initialise to not adding CTRL-D's to the ends of jobs, to not doing
+    // auto-accent generation, and to Level1.
+    psWS->m_flags = PS::Document::Flag_None;
+    psWS->m_level = PS::Document::Level_L1;
 
     /* Set up default values (if necessary) for the environment variables. */
     if ((err = ensureSystemVariable(prologue_name, prologue_val)) != nullptr)
@@ -109,17 +107,23 @@ MyError configure_setprinter(CoreWS& ws)
     return ws.messages.lookupError(ErrorBlock_PrintBadSetPrinter);
 }
 
+// Entry: R0: bit 0 set if CTRL-D is to be added to the end of the output.
+//        R0: bit 1 set if a verbose prologue is required.
+//        R0: bit 2 set if auto-accent generation is required
+//        R0: bit 3-7 define target 'level'
+//            currently, driver just checks bit 3; set if target is Level 2 (else Level 1)
 MyError configure_setdriver(const OS::Regs& regs, CoreWS& ws)
 {
     PDriverWS& psWS = *(PDriverWS *)&ws;
 
     PS::Document::Flag mask = PS::Document::Flag_UseCtrlD |
                               PS::Document::Flag_Verbose |
-                              PS::Document::Flag_Accents |
-                              PS::Document::Flag_Level2;
+                              PS::Document::Flag_Accents;
 
     PS::Document::Flag flags = regs.as<PS::Document::Flag>(0);
-    psWS.flags = flags & mask;
+    psWS.m_flags = flags & mask;
+
+    psWS.m_level = (PS::Document::Level)(regs[0] >> 3);
 
     return nullptr;
 }

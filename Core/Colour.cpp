@@ -63,69 +63,64 @@ uint32_t pixval_lookup(uint32_t pixval, const CoreJobWS& jobWS)
     return InterceptColTrans::readPalette(pixval, 16);
 }
 
-static int gcol_lookupcommon(int32_t mode,
+static bool gcol_lookupcommon(int32_t mode,
                              int32_t gcol_tint,
                              int32_t rgb,
                              Disabled mask,
-                             uint32_t *rgb_out,
+                             uint32_t& resultRGB,
                             CoreJobWS& jobWS)
 {
     Disabled disabled = jobWS.disabled;
 
-    if ((mode & 7) != 0) {
+    if ((mode & 7) != 0)
         disabled |= Disabled_Colour;
-    } else {
+    else
         disabled &= ~Disabled_Colour;
-    }
+
     jobWS.disabled = disabled;
 
     if (!!(disabled & ~mask))
-        return 0;
+        return false;
 
-    uint32_t result;
-    if (gcol_tint < 0) {
-        result = (uint32_t)rgb;
-    } else {
-        result = gcol_lookup((uint32_t)gcol_tint, jobWS);
-    }
+    if (gcol_tint < 0)
+        resultRGB = (uint32_t)rgb;
+    else
+        resultRGB = gcol_lookup((uint32_t)gcol_tint, jobWS);
 
-    if (rgb_out) {
-        *rgb_out = result;
-    }
-    return 1;
+    return true;
 }
 
-int gcol_lookupfgorbg(int want_background,
-                      Disabled mask,
-                      uint32_t *rgb_out,
-                    CoreJobWS& jobWS)
+bool gcol_lookupfgorbg(bool want_background,
+                       Disabled mask,
+                       uint32_t& resultRGB,
+                       CoreJobWS& jobWS)
 {
-    if (want_background) {
-        return gcol_lookupbg(mask, rgb_out, jobWS);
-    }
-    return gcol_lookupfg(mask, rgb_out, jobWS);
+    if (want_background)
+        return gcol_lookupbg(mask, resultRGB, jobWS);
+
+    return gcol_lookupfg(mask, resultRGB, jobWS);
 }
 
-int gcol_lookupfg(Disabled mask,
-                  uint32_t *rgb_out,
+bool gcol_lookupfg(Disabled mask,
+                  uint32_t& resultRGB,
                 CoreJobWS& jobWS)
 {
     return gcol_lookupcommon(jobWS.screenVars.fgmode,
                              jobWS.screenVars.fggcol,
                              jobWS.screenVars.fgrgb,
                              mask,
-                             rgb_out,
-                            jobWS);
+                             resultRGB,
+                             jobWS);
 }
 
-int gcol_lookupbg(Disabled mask,
-                  uint32_t *rgb_out,
-                CoreJobWS& jobWS)
+bool gcol_lookupbg(Disabled mask,
+                  uint32_t& resultRGB,
+                  CoreJobWS& jobWS)
 {
     return gcol_lookupcommon(jobWS.screenVars.bgmode,
                              jobWS.screenVars.bggcol,
                              jobWS.screenVars.bgrgb,
                              mask,
-                             rgb_out,
-                            jobWS);
+                             resultRGB,
+                             jobWS);
 }

@@ -52,18 +52,6 @@ bool InterceptSprite::badReason(uint32_t reason)
     }
 }
 
-VectorReturn InterceptSprite::finish(MyError err, ScopedEscapeEnable& esc)
-{
-    MyError escapeErr = esc.disableAndCheck();
-    if (escapeErr != nullptr)
-        err = escapeErr;
-
-    if (err != nullptr)
-        return m_job.makePersistentError(err);
-
-    return VectorReturn::claim();
-}
-
 // `intsprite_selectsprite`
 // Deal with SelectSprite by allowing it through if R0 >= &100, and telling
 // the VDU interception code to select the sprite if R0 < &100.
@@ -94,35 +82,18 @@ VectorReturn InterceptSprite::handlePut(SpritePlotBlock& block,
     MyError err;
     ScopedEscapeEnable esc(m_ws.m_escapeState);
     if ((err = esc.enable()) != nullptr)
-        return err;
+        return m_job.makePersistentError(err);
 
-    if ((err = vdu5_flush(m_job)) != nullptr) {
-        debugLog("handlePut: vdu5_flush error %08x '%s'\n",
-                 err.errnum(), err.message());
-        return finish(err, esc);
-    }
-
-    debugLog("handlePut: entry reason=%08x point=[%d,%d] plotAction(raw)=%08x scale=%08x colTrans=%08x\n",
-             block.reason, point.x, point.y, uint32_t(block.plotAction),
-             uint32_t(uintptr_t(scale)), uint32_t(uintptr_t(block.colTable)));
+    if ((err = vdu5_flush(m_job)) != nullptr)
+        return m_job.makePersistentError(err);
 
     // Preserving bits 4,5 of R5 ("use palette","wide table" flags),
     // reduce the GCOL action to the range 0-15, then ignore calls
     // that specify a non-overwrite action.
     // gcolAction &= OS::GCOLAction(63); // Norcroft no like (namespace?).
     block.plotAction = Sprite::PlotAction(block.plotAction & Sprite::PlotAction(63));
-    debugLog("handlePut: masked plotAction=%08x low=%u useMask=%u ignoreTrans=%u wide=%u dither=%u colourMap=%u\n",
-             uint32_t(block.plotAction),
-             uint32_t(block.plotAction & Sprite::PlotAction_GCOLMask),
-             (uint32_t(block.plotAction) & uint32_t(Sprite::PlotAction_UseMask)) != 0,
-             (uint32_t(block.plotAction) & uint32_t(Sprite::PlotAction_IgnoreColTrans)) != 0,
-             (uint32_t(block.plotAction) & uint32_t(Sprite::PlotAction_WideColTrans)) != 0,
-             (uint32_t(block.plotAction) & uint32_t(Sprite::PlotAction_Dither)) != 0,
-             (uint32_t(block.plotAction) & uint32_t(Sprite::PlotAction_ColourMap)) != 0);
-    if ((block.plotAction & Sprite::PlotAction_GCOLMask) != OS::GCOLAction_Src) {
-        debugLog("handlePut: skipping non-src plotAction=%08x\n", uint32_t(block.plotAction));
-        return finish(nullptr, esc);
-    }
+    if ((block.plotAction & Sprite::PlotAction_GCOLMask) != OS::GCOLAction_Src)
+        return VectorReturn::claim();
 
     // Offset by graphics origin and current box's origin.
     point += m_job.origin;
@@ -132,14 +103,13 @@ VectorReturn InterceptSprite::handlePut(SpritePlotBlock& block,
              block.reason, point.x, point.y, uint32_t(block.plotAction),
              uint32_t(uintptr_t(scale)), uint32_t(uintptr_t(block.colTable)));
 
-    err = sprite_put(block, point, scale, m_job);
+    if ((err = sprite_put(block, point, scale, m_job)) != nullptr)
+        return m_job.makePersistentError(err);
 
-    if (err)
-        debugLog("handlePut: sprite_put returned error %08x '%s'\n", err.errnum(), err.message());
-    else
-        debugLog("handlePut: sprite_put returned ok\n");
+    if ((err = esc.disableAndCheck()) != nullptr)
+        return m_job.makePersistentError(err);
 
-    return finish(err, esc);
+    return VectorReturn::claim();
 }
 
 VectorReturn InterceptSprite::handleMask(SpritePlotBlock& block,
@@ -152,24 +122,25 @@ VectorReturn InterceptSprite::handleMask(SpritePlotBlock& block,
     MyError err;
     ScopedEscapeEnable esc(m_ws.m_escapeState);
     if ((err = esc.enable()) != nullptr)
-        return err;
+        return m_job.makePersistentError(err);
 
     if ((err = vdu5_flush(m_job)) != nullptr)
-        return finish(err, esc);
+        return m_job.makePersistentError(err);
 
-    uint32_t rgb = 0;
-    if (!gcol_lookupbg(Disabled_VDU, &rgb, m_job))
-        return finish(nullptr, esc);
+    uint32_t rgb;
+    if (!gcol_lookupbg(Disabled_VDU, rgb, m_job))
+        return VectorReturn::claim();
 
     if ((err = colour_setrealrgb(rgb, m_job)) != nullptr)
-        return finish(err, esc);
+        return m_job.makePersistentError(err);
 
-    err = sprite_mask(block, point, scale, m_job);
+    if ((err = sprite_mask(block, point, scale, m_job)) != nullptr)
+        return m_job.makePersistentError(err);
 
-    return finish(err, esc);
+    return VectorReturn::claim();
 }
 
-
+// `intsprite_putspritetrans` and `intsprite_putmasktrans`
 VectorReturn InterceptSprite::handleTransformed(const Sprite::Selector& sprite,
                                                 const OS::Regs& regs)
 {
@@ -179,10 +150,10 @@ VectorReturn InterceptSprite::handleTransformed(const Sprite::Selector& sprite,
     MyError err;
     ScopedEscapeEnable esc(m_ws.m_escapeState);
     if ((err = esc.enable()) != nullptr)
-        return err;
+        return m_job.makePersistentError(err);
 
     if ((err = vdu5_flush(m_job)) != nullptr)
-        return finish(err, esc);
+        return m_job.makePersistentError(err);
 
     Sprite::TransformFlag flags = regs.as<Sprite::TransformFlag>(3);
     bool hasSourceRect   = !!(flags & Sprite::TransformFlag_SourceRect);
@@ -194,12 +165,12 @@ VectorReturn InterceptSprite::handleTransformed(const Sprite::Selector& sprite,
 
     if (info.isMaskPlot()) {
         // SpriteOp with r0=SpriteReason_PlotMaskTransformed
-        uint32_t rgb = 0;
-        if (!gcol_lookupbg(Disabled_VDU, &rgb, m_job))
-            return finish(nullptr, esc);
+        uint32_t rgb;
+        if (!gcol_lookupbg(Disabled_VDU, rgb, m_job))
+            return VectorReturn::claim();
 
         if ((err = colour_setrealrgb(rgb, m_job)) != nullptr)
-            return finish(err, esc);
+            return m_job.makePersistentError(err);
     }
 
     // Adjust inputs by origin.
@@ -219,8 +190,10 @@ VectorReturn InterceptSprite::handleTransformed(const Sprite::Selector& sprite,
         info.matrix.f += m_job.origin.dy - m_job.usersoffset.dy;
     }
 
-    err = sprite_plottransformed(info, m_job);
-    return finish(err, esc);
+    if ((err = sprite_plottransformed(info, m_job)) != nullptr)
+        return m_job.makePersistentError(err);
+
+    return VectorReturn::claim();
 }
 
 // `interceptsprite`

@@ -15,16 +15,16 @@ class OutputBuffer;
 
 class RLEncode {
 public:
-    RLEncode(OutputBuffer& output, bool level2)
+    RLEncode(OutputBuffer& output, bool level1)
         : m_output(output)
         , m_ascii85(output)
-        , m_level2(level2)
+        , m_level1(level1)
         , m_len(0)
         , m_count(0)
     {}
 
-    // Flush bput before any ascii85.
-    MyError begin() { if (m_level2) return m_ascii85.begin(); return nullptr; }
+    // Flush bput before any ascii85`.
+    MyError begin() { if (!m_level1) return m_ascii85.begin(); return nullptr; }
 
     // `sprite_outputbyte`
     // `sprite_outputbyte_L2`
@@ -57,7 +57,7 @@ private:
     OutputBuffer&   m_output;
     Ascii85         m_ascii85;
 
-    bool            m_level2;
+    bool            m_level1;
     uint8_t         m_len;                      // `sprstringlen`
     uint8_t         m_last;                     // `sprlastbyte`
     uint32_t        m_count;                    // `sprrepeatcount`

@@ -47,6 +47,13 @@ static MyError miscop_addfont(const OS::Regs& regs, CoreWS& ws)
     FontBlockWord word = regs.as<FontBlockWord>(3);
     FontBlockAddFlag addFlags = regs.as<FontBlockAddFlag>(4);
 
+    debugLog("miscop addfont riscos:%.*s alien:%.*s word:0x%x flags:0x%x currentJob:%p",
+             riscosName.length(), riscosName.text(),
+             alienName.length(), alienName.text(),
+             word,
+             addFlags,
+             CoreWS::instance().currentJob());
+
     return miscop_fontList(ws).addFont(riscosName, alienName, word, addFlags);
 }
 
@@ -65,9 +72,10 @@ static MyError miscop_enumfonts(OS::Regs& regs, CoreWS& ws)
     miscop_fontList(ws).enumerate(buffer, size, handle);
 
     // Update buffer (size and handle are updated, too).
-    regs[1] = (uint32_t)(uintptr_t)buffer;
+    regs.set<FontBlockEnumerationRecord>(1, buffer);
 
     debugLog("enumfonts - returning handle: %u size:%u", handle, size);
+
     return nullptr;
 }
 
@@ -87,7 +95,13 @@ _kernel_oserror* PDriver_Info_Handler(int number, _kernel_swi_regs* r, void* pw)
     regs[6] = info.htoneResY();
     regs[7] = info.printer();
 
-    debugLog("info returning resX:%u resY:%u", regs[1], regs[2]);
+    debugLog("info returning version:0x%x resX:%u resY:%u features:0x%x printer:%u name:%s",
+             regs[0],
+             regs[1],
+             regs[2],
+             regs[3],
+             regs[7],
+             regs.as<const char*>(4));
 
     return nullptr;
 }
@@ -96,7 +110,7 @@ _kernel_oserror* PDriver_SetInfo_Handler(int number, _kernel_swi_regs* r, void* 
 {
     OS::KernelRegsWrapper regs(r);
 
-    debugLog("setInfo setting resX:%u resY:%u", regs[1], regs[2]);
+    debugLog("setInfo setting resX:%u resY:%u features:%x", regs[1], regs[2], regs[3]);
 
     uint32_t pixelResX(regs[1]);
     uint32_t pixelResY(regs[2]);
@@ -387,7 +401,7 @@ _kernel_oserror* PDriver_DeclareFont_Handler(int number,
 {
     OS::KernelRegsWrapper regs(r);
 
-    debugLog("declarefont handle:%u flags:%u", regs[0], regs[2]);
+    debugLog("declarefont handle:%u name:%s flags:%u", regs[0], regs.as<const char*>(1), regs[2]);
 
     uint32_t fontHandle = regs[0];
     const char* name = regs.as<const char*>(1);

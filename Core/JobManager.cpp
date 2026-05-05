@@ -94,7 +94,6 @@ MyError JobManager::selectJob(FileHandle newHandle,
         return m_ws.interceptMgr().adjust();
     }
 
-
     CoreJobWS* existingJob = findJob(newHandle);
     if (existingJob != nullptr) {
         m_current = existingJob;
@@ -199,8 +198,8 @@ MyError JobManager::endJob(FileHandle fileHandle)
     ScopedEscapeEnable esc(m_ws.m_escapeState);
     if ((err = esc.enable()) != nullptr)
         return job.makePersistentError(err);
+    // When 'esc' goes out of scope, it won't report its error, matching asm.
 
-    // 'esc' will go out of scope, but not report its error, matching asm.
     if ((err = managejob_finalise(job)) != nullptr)
         return job.makePersistentError(err);
 

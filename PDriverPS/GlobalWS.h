@@ -60,8 +60,9 @@ public:
         } vdu5Plotting;
     } globaltempws;
 
-    /* Global setting of whether to add CTRL-D to end of output. */
-    PS::Document::Flag flags;
+    // Global configuration (usually from !Printers).
+    PS::Document::Flag  m_flags;
+    PS::Document::Level m_level;
 
 #if Medusa
     const Sprite::Header* spritemskaddress;

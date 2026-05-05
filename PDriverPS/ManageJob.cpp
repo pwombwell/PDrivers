@@ -27,6 +27,10 @@ static MyError managejob_outputfontcomment(FontSupplied supplied,
                                            Output& output,
                                            JobWS& job)
 {
+    debugLog("managejob fontcomment supplied:%u job:%p list:%p",
+             supplied == FontSupplied_yes ? 1 : 0,
+             &job,
+             &job.jobfontlist);
     MyError err;
 
     if ((err = output.str("%%Document")) != nullptr)
@@ -44,15 +48,24 @@ static MyError managejob_outputfontcomment(FontSupplied supplied,
     for (FontBlock* font = job.jobfontlist.head(); font != nullptr; font = font->next())
     {
         FontBlockWord word = font->word();
+        debugLog("managejob fontcomment consider block:%p riscos:%s alien:%s word:0x%x supplied:%u",
+                 font,
+                 font->riscos(),
+                 font->alien() != nullptr ? font->alien() : "<null>",
+                 word,
+                 supplied == FontSupplied_yes ? 1 : 0);
 
-        bool wanted;
-        if (supplied == FontSupplied_no)
+        bool wanted = word == PDriverMiscOp_PS_DSF;
+        if (!wanted && supplied == FontSupplied_no)
             wanted = word == PDriverMiscOp_PS_DF;
-        else
-            wanted = word == PDriverMiscOp_PS_DSF;
 
 
         if (wanted) {
+            debugLog("managejob fontcomment emit riscos:%s alien:%s word:0x%x supplied:%u",
+                     font->riscos(),
+                     font->alien() != nullptr ? font->alien() : "<null>",
+                     word,
+                     supplied == FontSupplied_yes ? 1u : 0u);
             if (!firstLine) {
                 if ((err = output.str("%%+ ")) != nullptr)
                     return err;
@@ -96,13 +109,14 @@ MyError managejob_init(const char *title, CoreJobWS& coreJobWS)
     JobWS& job = toJobWS(coreJobWS);
     PDriverWS& psWS = PDriverWS::instance();
 
-    PS::Document::Flag flags = psWS.flags;
-    if (job.illustrationjob)
+    // We want a CTRL-D if it's not an illustration job but not if it is.
+    PS::Document::Flag flags = psWS.m_flags;
+    if (!job.illustrationjob)
         flags = flags | PS::Document::Flag_UseCtrlD;
     else
         flags = flags & ~PS::Document::Flag_UseCtrlD;
 
-    job.document() = PS::Document(flags);
+    job.document() = PS::Document(flags, psWS.m_level);
 
     Output& output(job.output());
 
@@ -191,7 +205,6 @@ MyError managejob_finalise(CoreJobWS& coreJob)
 {
     JobWS& job = toJobWS(coreJob);
     CoreWS& ws = CoreWS::instance();
-    PDriverWS& psWS = ws.toPDriverWS();
     PS::Document& document(job.document());
     MyError err;
 

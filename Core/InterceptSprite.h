@@ -28,7 +28,6 @@ private:
     { }
 
     MyError badOperation();
-    VectorReturn finish(MyError err, ScopedEscapeEnable& esc);
 
     VectorReturn handleSelect(uint32_t reason,
                               const Sprite::Selector& sprite);

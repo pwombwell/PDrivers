@@ -29,21 +29,52 @@ PrinterFontResolution PrinterFontMapping::resolveForHandle(FontHandle handle,
                                                            FontBlockWord resourceWord,
                                                            FontBlockWord declaredWord)
 {
-    const char* name = lookup(handle);
-    if (name)
-        return PrinterFontResolution(name, PrinterFontResolution::Source_Cache);
+    debugLog("resolve handle:%u identifier:%s resourceWord:0x%x declaredWord:0x%x",
+             handle,
+             identifier.text(),
+             resourceWord,
+             declaredWord);
 
+    // is it known?
+    const char* name = lookup(handle);
+    if (name) { // yes, so just output it.
+        debugLog("resolve cache handle:%u name:%s", handle, name);
+        return PrinterFontResolution(name, PrinterFontResolution::Source_Cache);
+    }
+
+    // Font handle not known; we'll have to do a little more work.
+
+    // If we're not using verbose prologue then go ahead and scan the list.
     if (verbose) {
+        // Verbose prologue.  Skip past the \F (if present) and put a NUL over the next \ (if present).
+        // We are working in the expansionbuffer (still pointed to by r1).
+        // The font mapping scheme is NOT USED under verbose prologue!
         name = identifier.locateAndTerminateName();
+
         if (name == nullptr)
             name = PrinterFontName::defaultName();
+
         return PrinterFontResolution(name, PrinterFontResolution::Source_Verbose);
     }
 
-    name = fontList.findAlienNameForIdentifier(identifier, resourceWord);
-    if (name == nullptr)
-        name = PrinterFontName::defaultName();
+    // Scan the fontlist for an exact match of the
+    // font name found in expansionbuffer (identifier - actually on stack).
+    // Output the corresponding foreign font name.
 
+    // `font_paintchunk_scanlist`
+
+    // equiv to SWI XPDriver_MiscOp.
+    name = fontList.locateName(identifier, resourceWord);
+
+    if (name == nullptr)
+        name = PrinterFontName::defaultName(); // failure!
+
+    debugLog("resolve declared handle:%u identifier:%s name:%s",
+             handle,
+             identifier.text(),
+             name);
+
+    // preserve next handle
     remember(handle, name);
 
     (void)fontList.addFont(name,

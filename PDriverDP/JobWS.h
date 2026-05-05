@@ -31,8 +31,6 @@ public:
 
     void reset() {
         m_name[0] = '\0';
-        for (uint32_t i = 1; i < sizeof(m_name); ++i)
-            m_name[i] = '\0';
     }
 
     bool hasName() const { return m_name[0] != '\0'; }

@@ -20,8 +20,8 @@ private:
     VectorReturn fill(OS::Regs& regs);
     VectorReturn stroke(OS::Regs& regs);
     VectorReturn processPath(OS::Regs& regs);
+
     VectorReturn pass();
-    VectorReturn drawReturn(MyError err);
 
 private:
     CoreWS&    m_ws;

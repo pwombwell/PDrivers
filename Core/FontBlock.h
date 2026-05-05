@@ -80,7 +80,7 @@ public:
     FontBlock* head() const;
 
     FontBlock* findByRiscosName(const CtrlString& riscosName) const;
-    const char* findAlienNameForIdentifier(Font::Identifier identifier,
+    const char* locateName(Font::Identifier identifier,
                                            FontBlockWord resourceWord) const;
 
     MyError addFont(const CtrlString& riscosName,

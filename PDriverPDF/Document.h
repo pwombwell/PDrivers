@@ -4,6 +4,7 @@
 #include <stdint.h>
 
 #include "PDriverPDF/Records.h"
+#include "RLibX/Utils/Vector.h"
 
 class PDriverWS;
 
@@ -44,21 +45,16 @@ class ObjectTable
 {
 public:
     ObjectTable();
-    ~ObjectTable();
 
     ObjectId newObject();
 
-    MyError ensureOffsetCapacity(ObjectId objectId);
-
-    void setObjectOffset(ObjectId objectId, size_t offset);
+    bool setObjectOffset(ObjectId objectId, size_t offset);
     size_t objectOffset(ObjectId objectId) const { return m_offsets[objectId.value()]; }
     size_t objectCount() const { return m_nextObject - 1; }
 
 private:
-    uint32_t m_nextObject;
-    uint32_t m_offsetsCap;
-    uint32_t m_offsetsCount;
-    size_t*  m_offsets;
+    uint32_t                m_nextObject;
+    RLib::Vector<size_t>    m_offsets;
 };
 
 class Page
@@ -129,7 +125,7 @@ public:
     Page& currentPage() { return m_currentPage; }
     const Page& currentPage() const { return m_currentPage; }
 
-    uint32_t pageCount() const { return m_pageRefsCount; }
+    uint32_t pageCount() const { return m_pageRefs.size(); }
     const PageRef& pageAt(uint32_t index) const { return m_pageRefs[index]; }
 
     ResourcesObjectId resourcesObject() const { return m_resources.resourcesObject(); }
@@ -145,15 +141,12 @@ public:
                          FontRecord*& fontRecord);
 
 private:
-    MyError ensurePageRefCapacity();
     ObjectId newObject() { return m_objectTable.newObject(); }
 
     ObjectTable       m_objectTable;
     PagesRootObjectId m_pagesRootObject;
     CatalogObjectId   m_catalogObject;
-    uint32_t          m_pageRefsCap;
-    uint32_t          m_pageRefsCount;
-    PageRef*          m_pageRefs;
+    RLib::Vector<PageRef> m_pageRefs;
     Page              m_currentPage;
     Resources         m_resources;
 };

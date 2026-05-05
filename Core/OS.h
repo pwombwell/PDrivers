@@ -18,7 +18,8 @@ typedef void* EnvironmentHandler[3];
 MyError rma_claim(size_t size, void*& block);
 MyError rma_free(const void* block);
 
-MyError OS_CallPaletteV(uint32_t logical, uint32_t type, 
+// All deprecated. Use namespaced varants in RLib.
+MyError OS_CallPaletteV(uint32_t logical, uint32_t type,
                                  uint32_t &firstFlash, uint32_t &secondFlash,
                                  bool &complete);
 

@@ -34,15 +34,15 @@ DEFINE_ENUM_BITWISE_OPERATORS(Disabled);
 /* Determine the foreground or background colour.
  * Returns nonzero if colour lookup succeeded and rgb_out is valid.
  */
-int gcol_lookupfgorbg(int want_background,
+bool gcol_lookupfgorbg(bool want_background,
                       Disabled mask,
-                      uint32_t *rgb_out,
+                      uint32_t& resultRGB,
                     CoreJobWS& jobWS);
-int gcol_lookupfg(Disabled mask,
-                  uint32_t *rgb_out,
+bool gcol_lookupfg(Disabled mask,
+                  uint32_t& resultRGB,
                 CoreJobWS& jobWS);
-int gcol_lookupbg(Disabled mask,
-                  uint32_t *rgb_out,
+bool gcol_lookupbg(Disabled mask,
+                  uint32_t& resultRGB,
                 CoreJobWS& jobWS);
 
 #endif

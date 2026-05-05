@@ -16,18 +16,6 @@ VectorReturn InterceptDraw::pass()
     return VectorReturn::pass();
 }
 
-VectorReturn InterceptDraw::drawReturn(MyError err)
-{
-    MyError escapeErr = m_ws.m_escapeState.disableAndCheck();
-    if (escapeErr)
-        err = escapeErr;
-
-    if (err)
-        err = m_job.makePersistentError(err);
-
-    return VectorReturn(err);
-}
-
 VectorReturn InterceptDraw::processPath(OS::Regs& regs)
 {
     // This is a Draw_ProcessPath call. We can hand it on to the Draw module if
@@ -38,26 +26,26 @@ VectorReturn InterceptDraw::processPath(OS::Regs& regs)
     if (reasonMinusOne > 1)
         return pass();
 
-    MyError err = m_job.checkPersistentError();
-    if (err)
-        return VectorReturn(err);
+    // For consistency with asm, do this after the check above (would be neater
+    // handled by the caller).
+    if (m_job.hasPersistentError())
+        return m_job.getPersistentError();
 
-    err = m_ws.messages.lookupError(ErrorBlock_PrintCantDrawPlot);
-    err = m_job.makePersistentError(err);
-    return VectorReturn(err);
+    MyError err = m_ws.messages.lookupError(ErrorBlock_PrintCantDrawPlot);
+    return m_job.makePersistentError(err);
 }
 
+// Any error returned will be wrapped by the caller.
 VectorReturn InterceptDraw::fill(OS::Regs& regs)
 {
-    MyError err = m_job.checkPersistentError();
-    if (err)
-        return VectorReturn(err);
+    MyError err;
+    ScopedEscapeEnable esc(m_ws.m_escapeState);
 
-    if ((err = m_ws.m_escapeState.enable()) != nullptr)
-        return VectorReturn(m_job.makePersistentError(err));
+    if ((err = esc.enable()) != nullptr)
+        return err;
 
     if ((err = vdu5_flush(m_job)) != nullptr)
-        return drawReturn(err);
+        return err;
 
     uint32_t fillStyle = regs[1];
 
@@ -67,13 +55,12 @@ VectorReturn InterceptDraw::fill(OS::Regs& regs)
     } else
 #endif
     {
-        uint32_t rgb = 0;
-        if (!gcol_lookupfg(Disabled_VDU, &rgb, m_job))
-            return drawReturn(nullptr);
+        uint32_t rgb;
+        if (!gcol_lookupfg(Disabled_VDU, rgb, m_job))
+            return esc.disableAndCheck(); // ie. claim if no error
 
-        err = colour_setrealrgb(rgb, m_job);
-        if (err)
-            return drawReturn(err);
+        if ((err = colour_setrealrgb(rgb, m_job)) != nullptr)
+            return err;
     }
 
     uint32_t selector = fillStyle;
@@ -117,20 +104,19 @@ VectorReturn InterceptDraw::fill(OS::Regs& regs)
         break;
     }
 
-    return drawReturn(err);
+    return err;
 }
 
 VectorReturn InterceptDraw::stroke(OS::Regs& regs)
 {
-    MyError err = m_job.checkPersistentError();
-    if (err)
-        return VectorReturn(err);
+    MyError err;
+    ScopedEscapeEnable esc(m_ws.m_escapeState);
 
-    if ((err = m_ws.m_escapeState.enable()) != nullptr)
-        return VectorReturn(m_job.makePersistentError(err));
+    if ((err = esc.enable()) != nullptr)
+        return err;
 
     if ((err = vdu5_flush(m_job)) != nullptr)
-        return drawReturn(err);
+        return err;
 
     uint32_t fillStyle = regs[1];
 
@@ -140,13 +126,12 @@ VectorReturn InterceptDraw::stroke(OS::Regs& regs)
     } else
 #endif
     {
-        uint32_t rgb = 0;
-        if (!gcol_lookupfg(Disabled_VDU, &rgb, m_job))
-            return drawReturn(nullptr);
+        uint32_t rgb;
+        if (!gcol_lookupfg(Disabled_VDU, rgb, m_job))
+            return VectorReturn::claim();
 
-        err = colour_setrealrgb(rgb, m_job);
-        if (err)
-            return drawReturn(err);
+        if ((err = colour_setrealrgb(rgb, m_job)) != nullptr)
+            return err;
     }
 
     Draw::Path path(regs.as<Draw::PathComponent*>(0));
@@ -194,7 +179,7 @@ VectorReturn InterceptDraw::stroke(OS::Regs& regs)
             selector = 0x04u; /* 2_000100: invalid */
         } else {
             uint32_t tmp = selector & 0x3Fu;
-            if (tmp == 0u)
+            if (tmp == 0)
                 selector = 0x18u; /* default */
             else
                 selector = tmp;
@@ -220,30 +205,41 @@ VectorReturn InterceptDraw::stroke(OS::Regs& regs)
         }
     }
 
-    return drawReturn(err);
+    return err;
 }
 
 VectorReturn InterceptDraw::intercept(OS::Regs& regs, CoreWS& ws)
 {
-    /* Is this Draw output we're not interested in? */
+    // Is this Draw output we're not interested in?
     if (ws.m_interceptMgr.hasPassthrough(Passthrough_Draw))
         return VectorReturn::pass();
 
-    /* Intercept but do precisely nothing if it is a counting pass. */
+    // Intercept but do precisely nothing if it is a counting pass.
     if (ws.m_countingPass)
         return VectorReturn::claim();
 
-    CoreJobWS* job = ws.currentJob();
-    if (job == nullptr)
+    if (ws.currentJob() == nullptr)
         return VectorReturn::pass();
 
-    InterceptDraw draw(ws, *job);
+    CoreJobWS& job(*ws.currentJob());
+    InterceptDraw draw(ws, job);
 
-    if (regs[8] == DrawReas_Fill)
-        return draw.fill(regs);
+    if (regs[8] == DrawReas_Fill || regs[8] == DrawReas_Stroke) {
+        if (job.hasPersistentError())
+            return job.getPersistentError();
 
-    if (regs[8] == DrawReas_Stroke)
-        return draw.stroke(regs);
+        VectorReturn err;
+
+        if (regs[8] == DrawReas_Fill)
+            err = draw.fill(regs);
+        else
+            err = draw.stroke(regs);
+
+        if (err.isError())
+            return job.makePersistentError(err.toError());
+
+        return VectorReturn::claim();
+    }
 
     if (regs[8] == DrawReas_ProcessPath)
         return draw.processPath(regs);

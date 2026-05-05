@@ -36,8 +36,8 @@ MyError ReadDefn::init(FontHandle handle)
     if (!m_buffer)
         return MyError::OOM();
 
-    err = _swix(Font_ReadDefn, _INR(0,1)|_OUTR(2,7),
-                handle, m_buffer,
+    err = _swix(Font_ReadDefn, _INR(0,1)|_IN(3)|_OUTR(2,7),
+                handle, m_buffer, 0x4c4c5546,
                 &m_pointsX, &m_pointsY, &m_dpiX, &m_dpiY, &m_age, &m_usageCount);
     if (err)
         return err;

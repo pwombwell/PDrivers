@@ -364,12 +364,10 @@ static MyError pdf_begin_obj(JobWS& job, PDF::ObjectId objectId)
     MyError err;
     PDF::ObjectTable& objectTable(job.m_pdfDocument.objectTable());
 
-    if ((err = objectTable.ensureOffsetCapacity(objectId)) != nullptr)
-        return err;
-
     Output& output(job.output());
 
-    objectTable.setObjectOffset(objectId, output.written());
+    if (!objectTable.setObjectOffset(objectId, output.written()))
+        return MyError::OOM();
 
     if ((err = output.num(objectId.value())) != nullptr)
         return err;

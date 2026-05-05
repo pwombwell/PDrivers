@@ -98,7 +98,7 @@ static void pagebox_mergepointintopagebbox(OS::Unit x,
                                            const UserRectangle& rect,
                                            Rect<PS::Unit>& out)
 {
-#if 0
+#if 1
     // Norcroft refuses to pass structs with methods in regs.
 
     // OS::Units are 1/180th inch. PS::Units are 1/72th inch.
@@ -170,6 +170,28 @@ static void pagebox_mergepointintopagebbox(OS::Unit x,
         qY -= 1;
     }
 
+    debugLog("bbox merge point:%d,%d bl:%d,%d box:%d,%d matrix:%d,%d,%d,%d scaled:%lld,%lld q:%lld,%lld rem:%lld,%lld before:%d,%d,%d,%d",
+             x.raw(),
+             y.raw(),
+             rect.rectbottomleft.x.raw(),
+             rect.rectbottomleft.y.raw(),
+             rect.rectbox.width.raw(),
+             rect.rectbox.height.raw(),
+             rect.recttransform.a.raw(),
+             rect.recttransform.b.raw(),
+             rect.recttransform.c.raw(),
+             rect.recttransform.d.raw(),
+             scaledX,
+             scaledY,
+             qX,
+             qY,
+             remX,
+             remY,
+             out.x0.raw(),
+             out.y0.raw(),
+             out.x1.raw(),
+             out.y1.raw());
+
     if (out.x0 > qX)
         out.x0 = PS::Unit((int32_t)qX);
 
@@ -187,6 +209,12 @@ static void pagebox_mergepointintopagebbox(OS::Unit x,
 
     if (out.y1 < qY)
         out.y1 = PS::Unit((int32_t)qY);
+
+    debugLog("bbox merge after:%d,%d,%d,%d",
+             out.x0.raw(),
+             out.y0.raw(),
+             out.x1.raw(),
+             out.y1.raw());
 #endif
 }
 
@@ -223,18 +251,24 @@ debugLog("declaring fonts list %p", node);
         const char *name = (const char *)node->chars();
 
         uint32_t flags = 0;
-        if (document.accents()) {
+        if (document.accents())
             flags = 16u;
-        }
+
         flags |= 1u | 4u;
 
-        if ((flags_word & 1u) != 0) {
+        if ((flags_word & 1u) != 0)
             flags |= 2u;
-        }
-        if ((flags_word & 2u) != 0) {
-            flags |= 8u;
-        }
 
+        if ((flags_word & 2u) != 0)
+            flags |= 8u;
+
+        debugLog("pagebox makefont node:%p name:%s flags:0x%x makeFlags:0x%x",
+                 node,
+                 name,
+                 node->flags,
+                 flags);
+
+        
         (void)MakePSFont::xmakeFont(job.jobhandle, name, nullptr, nullptr, flags);
 
         node = node->m_next;
@@ -284,13 +318,39 @@ MyError pagebox_setup(int32_t copies,
     Rect<PS::Unit> bounds(0x7FFFFFFF, 0x7FFFFFFF,
                           (int32_t)0x80000000u, (int32_t)0x80000000u);
 
+    debugLog("bbox setup initial:%d,%d,%d,%d",
+             bounds.x0.raw(),
+             bounds.y0.raw(),
+             bounds.x1.raw(),
+             bounds.y1.raw());
+
     while (rect != nullptr) {
+        debugLog("bbox rect:%p next:%p bl:%d,%d offset:%d,%d box:%d,%d matrix:%d,%d,%d,%d",
+                 rect,
+                 rect->next(),
+                 rect->rectbottomleft.x.raw(),
+                 rect->rectbottomleft.y.raw(),
+                 rect->rectoffset.dx.raw(),
+                 rect->rectoffset.dy.raw(),
+                 rect->rectbox.width.raw(),
+                 rect->rectbox.height.raw(),
+                 rect->recttransform.a.raw(),
+                 rect->recttransform.b.raw(),
+                 rect->recttransform.c.raw(),
+                 rect->recttransform.d.raw());
         pagebox_mergepointintopagebbox(0, 0, *rect, bounds);
         pagebox_mergepointintopagebbox(rect->rectbox.width, 0, *rect, bounds);
         pagebox_mergepointintopagebbox(rect->rectbox.width, rect->rectbox.height, *rect, bounds);
         pagebox_mergepointintopagebbox(0, rect->rectbox.height, *rect, bounds);
         rect = rect->next();
     }
+
+    debugLog("bbox page final before empty:%d,%d,%d,%d empty:%u",
+             bounds.x0.raw(),
+             bounds.y0.raw(),
+             bounds.x1.raw(),
+             bounds.y1.raw(),
+             bounds.isEmpty() ? 1u : 0u);
 
     document.includeBoundingBox(bounds);
     if ((err = output.str("%%Page: ")) != nullptr)
@@ -311,6 +371,12 @@ MyError pagebox_setup(int32_t copies,
 
     if (bounds.isEmpty())
         bounds.set(0, 0, 0, 0);
+
+    debugLog("bbox page emit:%d,%d,%d,%d",
+             bounds.x0.raw(),
+             bounds.y0.raw(),
+             bounds.x1.raw(),
+             bounds.y1.raw());
 
     if ((err = output.str("%%PageBoundingBox: ")) != nullptr)
         return err;
@@ -355,7 +421,6 @@ MyError pagebox_nextbox(uint32_t& copies,
                         CoreJobWS& coreJob)
 {
     MyError err;
-    CoreWS& ws = CoreWS::instance();
     JobWS& job = toJobWS(coreJob);
 
     Output& output(job.output());
@@ -401,6 +466,16 @@ MyError pagebox_nextbox(uint32_t& copies,
     coreJob.usersbottomleft.x = rect->rectbottomleft.x;
     coreJob.usersbottomleft.y = rect->rectbottomleft.y;
 
+    debugLog("bbox nextbox rect:%p bl:%d,%d box:%d,%d matrix:%d,%d,%d,%d",
+             rect,
+             rect->rectbottomleft.x.raw(),
+             rect->rectbottomleft.y.raw(),
+             rect->rectbox.width.raw(),
+             rect->rectbox.height.raw(),
+             rect->recttransform.a.raw(),
+             rect->recttransform.b.raw(),
+             rect->recttransform.c.raw(),
+             rect->recttransform.d.raw());
     if ((err = output.writeCoord(rect->rectbottomleft.x)) != nullptr)
         return err;
     if ((err = output.str(" MP ")) != nullptr)
@@ -493,15 +568,13 @@ MyError pagebox_cleartobg(CoreJobWS& coreJob)
 
 MyError pagebox_setnewbox(const Geometry::Rect<OS::Unit>& box, CoreJobWS& coreJob)
 {
-    CoreWS& ws = CoreWS::instance();
     JobWS& job = *(JobWS *)&coreJob;
     Output& output(job.output());
     PS::Document& document(job.document());
 #if PSDebugPageBox
     MyError err = output.str("% pagebox_setnewbox\n");
-    if (err) {
+    if (err)
         return err;
-    }
 #endif
 
     MyError err;

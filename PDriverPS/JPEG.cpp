@@ -240,7 +240,7 @@ static MyError jpeg_do_output(const uint8_t *jpeg, uint32_t length,
 
     Output& output(job.output());
 
-    if (job.document().level2()) {
+    if (job.document().level() >= PS::Document::Level_L2) {
         if ((err = jpeg_do_outputL2(jpeg, length, info, psFlags, job)) != nullptr)
             return err;
     } else {

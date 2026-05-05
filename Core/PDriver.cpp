@@ -40,9 +40,11 @@ MyError PDriver::setInfo(SetPDriverInfo& info)
         return err;
 
     // Only allow colour/monochrome bit modification
-    PDriverInfo::Features features = info.features;
-    info.features &= ~PDriverInfo::Colour_Colour;
-    info.features |= features & PDriverInfo::Colour_Colour;
+    PDriverInfo::Features existing = ws.globalInfo.features();
+    PDriverInfo::Features requested = info.features;
+
+    info.features = (existing & ~PDriverInfo::Colour_Colour) |
+                    (requested & PDriverInfo::Colour_Colour);
 
     ws.globalInfo = info;
 

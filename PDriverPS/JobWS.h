@@ -26,7 +26,7 @@ public:
     JobWS(FileHandle file, bool illustration, CoreWS& ws)
         : CoreJobWS(file, illustration, ws)
         , m_output(file)
-        , m_document(PS::Document::Flag_None)
+        , m_document(PS::Document::Flag_None, PS::Document::Level_L1)
     {
     }
 

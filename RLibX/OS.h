@@ -205,7 +205,7 @@ MyError xreadVarVal(char const* var, char* value, int size, int context, VarType
 //
 // Calls SWI OS_SetVarVal (0x24)
 
-MyError setVarVal(char const* var, void const* value, int size, VarType varType);
+MyError setVarVal(char const* var, void const* value, size_t size, VarType varType);
 
 
 MyError xgsTrans(char const* in, char* out, int32_t& len, uint32_t flags, int& truncated);

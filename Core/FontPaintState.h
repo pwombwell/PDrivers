@@ -13,6 +13,7 @@ using namespace riscos::Geometry;
 typedef Offset<OS::Millipoint> FontOffset;
 typedef Point<OS::Millipoint> FontPoint;
 typedef Geometry::Rect<OS::Millipoint> FontRect;
+typedef Geometry::Size<OS::Millipoint> FontSize;
 
 struct FontPaintAdjustments
 {

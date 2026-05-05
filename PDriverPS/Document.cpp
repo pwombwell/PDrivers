@@ -13,9 +13,10 @@ FontCatalogue::~FontCatalogue()
         delete font;
 }
 
-Document::Document(Flag flags)
+Document::Document(Flag flags, Level level)
     : m_currentRect(nullptr)
     , m_flags(Flag(flags | Flag_SendPrologue))
+    , m_level(level)
 {
     resetBoundingBox();
 }

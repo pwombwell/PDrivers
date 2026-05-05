@@ -1115,7 +1115,7 @@ MyError xreadVarVal(char const* var,
     return nullptr;
 }
 
-MyError setVarVal(char const* var, void const* value, int size, VarType varType)
+MyError setVarVal(char const* var, void const* value, size_t size, VarType varType)
 {
     UNUSED(var);
     UNUSED(value);

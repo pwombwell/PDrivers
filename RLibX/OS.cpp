@@ -61,7 +61,7 @@ MyError xreadVarVal(char const* var, char* value, int size, int context,
                  &used, &contextOut, &varTypeOut);
 }
 
-MyError setVarVal(char const* var, void const* value, int size, VarType varType)
+MyError setVarVal(char const* var, void const* value, size_t size, VarType varType)
 {
     return _swix(OS_SetVarVal, _INR(0,4),
                  var, value, size, 0, varType);

@@ -110,7 +110,7 @@ MyError sprite_output32bpp(const Sprite::Selector& spriteSel,
     // doesn't do anything much, so fine to always construct.
     Ascii85 ascii85(output);
 
-    if (job.document().level2()) {
+    if (!job.document().level1()) {
         // Flush BPUT so ASCII85 can reuse its buffers.
         if ((err = ascii85.begin()) != nullptr)
             return err;
@@ -162,43 +162,44 @@ MyError sprite_output32bpp(const Sprite::Selector& spriteSel,
                 pixel |= sprite_ror(lr, 24u);
             }
 
-            if (job.document().level2()) {
-                if ((err = ascii85.output(uint8_t(pixel & 0xFFu))) != nullptr)
+            if (job.document().level1()) {
+                if ((err = output.hex((uint8_t)(pixel & 0xff))) != nullptr)
                     return err;
-                if ((err = ascii85.output(uint8_t((pixel >> 8) & 0xFFu))) != nullptr)
+                if ((err = output.hex((uint8_t)((pixel >> 8) & 0xff))) != nullptr)
                     return err;
-                if ((err = ascii85.output(uint8_t((pixel >> 16) & 0xFFu))) != nullptr)
+                if ((err = output.hex((uint8_t)((pixel >> 16) & 0xff))) != nullptr)
                     return err;
             } else {
-                if ((err = output.hex((uint8_t)(pixel & 0xFFu))) != nullptr)
+                if ((err = ascii85.output(uint8_t(pixel & 0xff))) != nullptr)
                     return err;
-                if ((err = output.hex((uint8_t)((pixel >> 8) & 0xFFu))) != nullptr)
+                if ((err = ascii85.output(uint8_t((pixel >> 8) & 0xff))) != nullptr)
                     return err;
-                if ((err = output.hex((uint8_t)((pixel >> 16) & 0xFFu))) != nullptr)
+                if ((err = ascii85.output(uint8_t((pixel >> 16) & 0xff))) != nullptr)
                     return err;
             }
 
             pixel_index++;
-            if (mask && (pixel_index & 31u) == 0u) {
+            if (mask && (pixel_index & 0x1f) == 0) {
                 mask_word = *(const uint32_t *)mask_ptr;
                 mask_ptr += 4;
             }
 
-            if (!job.document().level2() && (pixel_index & 31u) == 0u) {
+            if (job.document().level() == PS::Document::Level_L1 &&
+                (pixel_index & 0x1f) == 0)
+            {
                 if ((err = output.str('\n')) != nullptr)
                     return err;
             }
         }
 
         image -= image_row_bytes;
-        if (mask) {
+        if (mask)
             mask -= mask_row_bytes;
-        }
     }
 
-    if (job.document().level2()) {
+    if (!job.document().level1())
         return ascii85.end();
-    }
+
     return output.str('\n');
 }
 
@@ -222,7 +223,7 @@ MyError sprite_output16bpp(const Sprite::Selector& spriteSel,
     // doesn't do anything much, so fine to always construct.
     Ascii85 ascii85(output);
 
-    if (job.document().level2()) {
+    if (!job.document().level1()) {
         // Flush BPUT so ASCII85 can reuse its buffers.
         if ((err = ascii85.begin()) != nullptr)
             return err;
@@ -314,19 +315,19 @@ MyError sprite_output16bpp(const Sprite::Selector& spriteSel,
 
             uint32_t pixel = map_fn(packed_pixel, rgb);
 
-            if (job.document().level2()) {
-                if ((err = ascii85.output(uint8_t(pixel & 0xFFu))) != nullptr)
-                    return err;
-                if ((err = ascii85.output(uint8_t((pixel >> 8) & 0xFFu))) != nullptr)
-                    return err;
-                if ((err = ascii85.output(uint8_t((pixel >> 16) & 0xFFu))) != nullptr)
-                    return err;
-            } else {
+            if (job.document().level1()) {
                 if ((err = output.hex((uint8_t)(pixel & 0xFFu))) != nullptr)
                     return err;
                 if ((err = output.hex((uint8_t)((pixel >> 8) & 0xFFu))) != nullptr)
                     return err;
                 if ((err = output.hex((uint8_t)((pixel >> 16) & 0xFFu))) != nullptr)
+                    return err;
+            } else {
+                if ((err = ascii85.output(uint8_t(pixel & 0xFFu))) != nullptr)
+                    return err;
+                if ((err = ascii85.output(uint8_t((pixel >> 8) & 0xFFu))) != nullptr)
+                    return err;
+                if ((err = ascii85.output(uint8_t((pixel >> 16) & 0xFFu))) != nullptr)
                     return err;
             }
 
@@ -343,7 +344,7 @@ MyError sprite_output16bpp(const Sprite::Selector& spriteSel,
                 mask_ptr += 4;
             }
 
-            if (!job.document().level2() && (pixel_index & 31u) == 0u) {
+            if (job.document().level1() && (pixel_index & 0x1f) == 0) {
                 if ((err = output.str('\n')) != nullptr)
                     return err;
             }
@@ -355,7 +356,7 @@ MyError sprite_output16bpp(const Sprite::Selector& spriteSel,
         }
     }
 
-    if (job.document().level2()) {
+    if (!job.document().level1()) {
         return ascii85.end();
     }
     return output.str('\n');
@@ -373,7 +374,6 @@ static MyError sprite_setcolour(uint32_t *colourbounds_base,
                                         const ColourMapping& mapping,
                                         JobWS& job)
 {
-    // FIXME: Share with (at least PDF)
     (void)colourbounds_base;
 
     uint32_t pixval = (uint32_t)((uintptr_t)colourbounds_entry -
@@ -576,7 +576,7 @@ static MyError sprite_putchunk_allatonce(const uint8_t *data_base,
         return err;
 
 #if PSSprRLEncode
-    RLEncode rle(output, job.document().level2());
+    RLEncode rle(output, job.document().level1());
 
     if ((err = rle.begin()) != nullptr)
         return err;
@@ -700,6 +700,7 @@ static MyError sprite_fillboundingbox(uint32_t *colourbounds_base,
     return output_grestore(job);
 }
 
+// Output a 1bpp graphics plane in a solid colour.
 static MyError sprite_putplane(const uint8_t *data_base,
                                const uint8_t *mask_base,
                                uint32_t *colourbounds_base,
@@ -746,7 +747,7 @@ static MyError sprite_putplane(const uint8_t *data_base,
         return err;
 
 #if PSSprRLEncode
-    RLEncode rle(output, job.document().level2());
+    RLEncode rle(output, job.document().level1());
 
     if ((err = rle.begin()) != nullptr)
         return err;
@@ -836,9 +837,8 @@ static MyError sprite_putplane(const uint8_t *data_base,
 }
 
 // Subroutine to output a specified rectangular chunk of a sprite.
-// `chunk` is an inclusive/exclusive pixel rectangle in source-sprite pixels.
-// The sprite pointed to by 'spritehandle' is suitable as a place into
-// which to copy the chunk to be plotted.
+// `chunk` is an inc/exc rect in source-sprite pixels.
+// The sprite pointed to by 'spritehandle' is used as the temporary destination.
 static MyError sprite_putchunk(const Sprite::Selector& sprite,
                                const Sprite::Info& info,
                                const Sprite::PixelRect& chunk,
@@ -1160,11 +1160,12 @@ sprite_putchunk_fillandcols: {
     }
 
 sprite_putchunk_colourbycolour:
+    // For each colour in the palette, output a 1bpp plane.
     for (int i = 255; i >= 0; --i) {
         uint32_t *entry_ptr = &colourbounds[i];
-        if ((*entry_ptr & 0x00800000u) != 0) {
+        if ((*entry_ptr & 0x00800000u) != 0)
             continue;
-        }
+
         err = sprite_putplane(image_base, mask_base, colourbounds,
                               entry_ptr, bits_per_pixel, pixel_mask,
                               analysis_flags, mapping, job);
@@ -1440,7 +1441,7 @@ sprite_maskchunk_restore:
         return err;
 
 #if PSSprRLEncode
-    RLEncode rle(output, job.document().level2());
+    RLEncode rle(output, job.document().level1());
 
     if ((err = rle.begin()) != nullptr)
         return err;

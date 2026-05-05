@@ -348,8 +348,8 @@ MyError sprite_mask(SpritePlotBlock& block,
 {
     JobWS& job(toJobWS(coreJob));
 
-    uint32_t rgb = 0;
-    if (!gcol_lookupbg(Disabled_VDU, &rgb, job))
+    uint32_t rgb;
+    if (!gcol_lookupbg(Disabled_VDU, rgb, job))
         return nullptr;
 
     MyError err = setBackgroundColour(rgb, job);
@@ -360,6 +360,6 @@ MyError sprite_mask(SpritePlotBlock& block,
 
     return spritePutCommon(block,
                            (block.reason & ~0xffu) |
-                               SpriteReason_PlotMaskTransformed,
+                                SpriteReason_PlotMaskTransformed,
                            point, scale, toJobWS(coreJob));
 }

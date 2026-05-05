@@ -59,17 +59,27 @@ private:
 class Document
 {
 public:
+    // bit 0 set if CTRL-D is to be added to the end of the output.
+    // bit 1 set if a verbose prologue is required.
+    // bit 2 set if auto-accent generation is required
+    // bit 3-7 define target 'level'
     enum Flag {
         Flag_None           = 0,
+        // External flags, excluding level.
         Flag_UseCtrlD       = 1u<<0,
         Flag_Verbose        = 1u<<1,
         Flag_Accents        = 1u<<2,
-        Flag_Level2         = 1u<<3,
-        Flag_Clipped        = 1u<<4,
-        Flag_SendPrologue   = 1u<<5
+
+        // These are internal flags.
+        Flag_Clipped        = 1u<<3,
+        Flag_SendPrologue   = 1u<<4
     };
 
-    Document(Flag flags);
+    enum Level {
+        Level_L1, Level_L2, Level_L3
+    };
+
+    Document(Flag flags, Level level);
 
     const UserRectangle* currentRect() const { return m_currentRect; }
     void setCurrentRect(const UserRectangle* rect) { m_currentRect = rect; }
@@ -83,7 +93,9 @@ public:
     bool verbose() const { return !!(m_flags & Flag_Verbose); }
     void setVerbose(bool verbose) { setFlag(Flag_Verbose, verbose); }
     bool accents() const { return !!(m_flags & Flag_Accents); }
-    bool level2() const { return !!(m_flags & Flag_Level2); }
+
+    bool level1() const { return m_level == Level_L1; }
+    Level level() const { return m_level; }
 
     bool shouldSendPrologue() const { return !!(m_flags & Flag_SendPrologue); }
     void markPrologueSent() { setFlag(Flag_SendPrologue, false); }
@@ -108,11 +120,12 @@ private:
     // DSC bbox in integer PostScript points.
     // It's a whole-document bbox; the union of every page's bbox.
     // Note: x1/y1 are inclusive.
-    Rect<Unit>     m_boundingBox;
+    Rect<Unit>      m_boundingBox;
 
-    FontCatalogue  m_fonts;
+    FontCatalogue   m_fonts;
 
-    Flag           m_flags;
+    Flag            m_flags;
+    Level           m_level;
 };
 
 } // namespace PS

@@ -119,7 +119,7 @@ static void invalidate_fontstack(FontHandle font,
 }
 
 /* Printer specific code for SWI PDriver_DeclareFont. */
-MyError font_declare(const char *name, uint32_t flags, CoreJobWS& coreJob)
+MyError font_declare(const char* nameIn, uint32_t flags, CoreJobWS& coreJob)
 {
     JobWS& jobWS = (JobWS&)coreJob;
     PS::FontCatalogue& fonts(jobWS.document().fonts());
@@ -132,7 +132,7 @@ MyError font_declare(const char *name, uint32_t flags, CoreJobWS& coreJob)
     }
 #endif
 
-    if (name == nullptr) {
+    if (nameIn == nullptr) {
         if (!fonts.hasDeclaredFonts()) {
             fonts.resetDeclaredFonts();
         }
@@ -145,13 +145,9 @@ MyError font_declare(const char *name, uint32_t flags, CoreJobWS& coreJob)
         return nullptr;
     }
 
-    size_t count = 0;
-    while ((unsigned char)name[count] > ' ') {
-        count++;
-    }
-    count++;
+    CtrlString name(nameIn);
 
-    size_t size = sizeof(DeclaredFont) + count;
+    size_t size = sizeof(DeclaredFont) + name.length();
     void* block;
     MyError err = rma_claim(size, block);
     if (err) {
@@ -165,23 +161,9 @@ MyError font_declare(const char *name, uint32_t flags, CoreJobWS& coreJob)
 
     DeclaredFont* node = (DeclaredFont*)block;
     node->flags = flags;
-    uint8_t* bytes = node->chars();
+    char* bytes = node->chars();
 
-    size_t idx = 0;
-    while (1) {
-        unsigned char ch = (unsigned char)*name++;
-        if (ch <= ' ') {
-            bytes[idx] = 0;
-            idx++;
-            break;
-        }
-        bytes[idx] = (uint8_t)ch;
-#if PSDebugFont
-        if ((err = output.write(c)) != nullptr)
-            return err;
-#endif
-        idx++;
-    }
+    name.copyAsNul(bytes);
 
 #if PSDebugFont
     if ((err = output.str("'\n")) != nullptr)
@@ -351,12 +333,70 @@ MyError font_passend(uint32_t pass, CoreJobWS& coreJob)
     return font_dorubout(output, rgb, left, right, job);
 }
 
-/* Printer specific code to handle the painting of a string chunk. */
+// `font_paintchunk_text` (after not jumping to `font_paintchunk_fontunchanged`)
+MyError fontChanged(FontHandle fontHandle, Output& output, JobWS& job)
+{
+    MyError err;
+    Font::ReadDefn defn;
+
+    // Read font definition; needed to get size even if the font is in fontmapping
+    if ((err = defn.init(fontHandle)) != nullptr)
+        return err;
+
+    // See if we know about this font handle already
+    PS::Document& doc(job.document());
+    PrinterFontMapping& mapping(doc.fonts().fontMapping());
+
+    PrinterFontResolution resolution = mapping.resolveForHandle(fontHandle,
+                                                                defn.getIdentifier(),
+                                                                doc.verbose(),
+                                                                job.jobfontlist,
+                                                                FontBlockWord(PDriverMiscOp_PS_Font),
+                                                                FontBlockWord(PDriverMiscOp_PS_DF));
+
+    const char *ps_font_name = resolution.name();
+#if PSDebugFont
+    if (resolution.fromCache()) {
+        (void)output.str("% Font handle ");
+        (void)output.str((int32_t)font_handle);
+        (void)output.str(" maps to ");
+        (void)output.str(ps_font_name);
+        (void)output.str('\n');
+    }
+    if (resolution.wasDeclared()) {
+        (void)output.str("% Mapping font handle ");
+        (void)output.str((int32_t)font_handle);
+        (void)output.str(" to ");
+        (void)output.str(ps_font_name);
+        (void)output.str('\n');
+    }
+#endif
+
+    if ((err = output.str('/')) != nullptr)
+        return err;
+    const char *p = ps_font_name;
+    while ((unsigned char)*p >= 32) {
+        char c = *p++;
+        if (c == '*')
+            continue;
+
+        if ((err = output.str(c)) != nullptr)
+            return err;
+    }
+    if ((err = output.str(' ')) != nullptr)
+        return err;
+    if ((err = output_coordpair(Point<Draw::Unit>(defn.pointsX(), defn.pointsY()), output)) != nullptr)
+        return err;
+
+    return output.str("Fn\n");
+}
+
+// Printer specific code to handle the painting of a string chunk.
 MyError font_paintchunk(const uint8_t *chunk,
-                                const Point<OS::Millipoint>& position,
-                                uint32_t length,
-                                uint32_t pass,
-                                CoreJobWS& coreJob)
+                        const Point<OS::Millipoint>& position,
+                        uint32_t length,
+                        uint32_t pass,
+                        CoreJobWS& coreJob)
 {
     MyError err;
     JobWS& job = (JobWS&)coreJob;
@@ -388,76 +428,31 @@ MyError font_paintchunk(const uint8_t *chunk,
         return nullptr;
     }
 
-    FontHandle fontHandle = fontPaint.m_font;
-    bool fontChanged = false;
+    FontHandle fontHandle = fontPaint.m_font; // `fontpaint_font`
+    bool fontHasChanged = false;
 
 #if PSTextSpeedUps
+    // Are we out of step with the PostScript font? If so, we want to
+    // update PostScript.
     GraphicsContext& ctx(job.m_context.current());
     if (ctx.m_font != fontHandle) {
         ctx.m_font = fontHandle;
-        fontChanged = true;
+        fontHasChanged = true;
     }
 #else
     FontHandle* current = &psWS.globaltempws.fontPlotting.currentPSfont;
     if (*current != font_handle) {
         *current = font_handle;
-        font_changed = true;
+        fontHasChanged = true;
     }
 #endif
 
-    if (fontChanged) {
-        Font::ReadDefn defn;
-
-        if ((err = defn.init(fontHandle)) != nullptr)
-            return err;
-
-        // See if we know about this font handle already
-        PS::Document& doc(job.document());
-        PrinterFontMapping& mapping(doc.fonts().fontMapping());
-        PrinterFontResolution resolution = mapping.resolveForHandle(fontHandle,
-                                                                    defn.getIdentifier(),
-                                                                    doc.verbose(),
-                                                                    job.jobfontlist,
-                                                                    FontBlockWord(PDriverMiscOp_PS_Font),
-                                                                    FontBlockWord(PDriverMiscOp_PS_DF));
-
-        const char *ps_font_name = resolution.name();
-#if PSDebugFont
-        if (resolution.fromCache()) {
-            (void)output.str("% Font handle ");
-            (void)output.str((int32_t)font_handle);
-            (void)output.str(" maps to ");
-            (void)output.str(ps_font_name);
-            (void)output.str('\n');
-        }
-        if (resolution.wasDeclared()) {
-            (void)output.str("% Mapping font handle ");
-            (void)output.str((int32_t)font_handle);
-            (void)output.str(" to ");
-            (void)output.str(ps_font_name);
-            (void)output.str('\n');
-        }
-#endif
-
-        if ((err = output.str('/')) != nullptr)
-            return err;
-        const char *p = ps_font_name;
-        while ((unsigned char)*p >= 32) {
-            char c = *p++;
-            if (c == '*')
-                continue;
-
-            if ((err = output.str(c)) != nullptr)
-                return err;
-        }
-        if ((err = output.str(' ')) != nullptr)
-            return err;
-        if ((err = output_coordpair(Point<Draw::Unit>(defn.pointsX(), defn.pointsY()), output)) != nullptr)
-            return err;
-        if ((err = output.str("Fn\n")) != nullptr)
+    if (fontHasChanged) {
+        if ((err = fontChanged(fontHandle, output, job)) != nullptr)
             return err;
     }
 
+    // `font_paintchunk_fontunchanged`
     uint32_t flags = fontPaint.m_flags;
 
     if ((flags & FontPaintFlag_Reversed) != 0) {

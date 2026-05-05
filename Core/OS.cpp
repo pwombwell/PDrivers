@@ -53,18 +53,6 @@ MyError OS_CallPaletteV(uint32_t logical, uint32_t type,
     return nullptr;
 }
 
-
-MyError XOS_SetVarVal(const char *name, const char *value,
-                              int32_t len, uint32_t type) {
-    return _swix(OS_SetVarVal,
-                 _INR(0,4),
-                 name,
-                 value,
-                 (uint32_t)len,
-                 0u,
-                 type);
-}
-
 MyError XOS_Module(uint32_t reason, void *r2, uint32_t r3, void **r2_out) {
     uintptr_t r2v = uintptr_t(r2);
     MyError err = _swix(OS_Module,

@@ -782,6 +782,7 @@ MyError font_paintchunk(const uint8_t *chunk,
         if (new_rgb != pending_rgb) {
             if ((err = font_dorubout(output, pending_rgb, pending_left, position.x, job)) != nullptr)
                 return err;
+
             psWS.globaltempws.fontPlotting.pendingrubout_rgb = new_rgb;
             psWS.globaltempws.fontPlotting.pendingrubout_left = position.x;
         }
@@ -812,9 +813,9 @@ MyError font_paintchunk(const uint8_t *chunk,
     }
 
     Font::ReadDefn defn;
-    err = defn.init(font_handle);
-    if (err)
+    if ((err = defn.init(font_handle)) != nullptr)
         return err;
+
     size_x = defn.pointsX().raw();
     size_y = defn.pointsY().raw();
 

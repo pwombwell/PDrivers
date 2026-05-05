@@ -79,7 +79,8 @@ public:
         return m_escapeState.disableAndCheck();
     }
 
-    // Silently disable (no checking as no way to return an error)
+    // Silently disable (should only be called if the scope is returning
+    // an error. That should take priority over these.
     ~ScopedEscapeEnable() {
         if (m_active)
             (void)m_escapeState.disableAndCheck();

@@ -1371,6 +1371,7 @@ MyError pagebox_setup(int32_t copies,
     return pageboxMemorySetup(copies, coreJobWS, jobWS, ws);
 }
 
+// Device.h entry point
 MyError pagebox_nextbox(uint32_t& copies,
                         uint32_t& rectId,
                         Rect<OS::Unit>& box,
@@ -1504,13 +1505,13 @@ MyError pagebox_setmaxbox(CoreJobWS& coreJobWS)
 
 static Rect<OS::Unit> scaleBox(const Rect<OS::Unit>& box, JobWS& job)
 {
-    const Offset<Draw::Unit>& currentOffset(job.output().currentOffset());
+    Rect<Draw::Unit> t(XScale(Draw::fromOSUnit(box.x0), job),
+                       YScale(Draw::fromOSUnit(box.y0), job),
+                       XScale(Draw::fromOSUnit(box.x1), job),
+                       YScale(Draw::fromOSUnit(box.y1), job));
 
-    Rect<Draw::Unit> t(XScale(Draw::fromOSUnit(box.x0), job) - currentOffset.dx,
-                       YScale(Draw::fromOSUnit(box.y0), job) - currentOffset.dy,
-                       XScale(Draw::fromOSUnit(box.x1), job) - currentOffset.dx,
-                       YScale(Draw::fromOSUnit(box.y1), job) - currentOffset.dy);
-    
+    t.offsetBy(job.output().currentOffset());
+
     return Rect<OS::Unit>(toOSUnit(t.x0), toOSUnit(t.y0), toOSUnit(t.x1), toOSUnit(t.y1));
 }
 

@@ -10,11 +10,6 @@
 #include "RLibX/Sprite.h"
 #include "RLib/Constants/Sprite.h"
 
-// For _kernel_swi_regs - should probably switch to something
-// better (only r1-r7 are used.)
-#include "kernel.h"
-
-struct ColourTransBlock;
 class CoreWS;
 class CoreJobWS;
 

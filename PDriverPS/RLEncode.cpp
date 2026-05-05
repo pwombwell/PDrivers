@@ -38,19 +38,7 @@ MyError RLEncode::flush()
 
     uint32_t total = m_count + m_len;
 
-    if (m_level2) {
-        if (total <= PSSprRLMaxStrL2 && m_count <= (PSSprRLMinRunL2 + 1))
-            return extend();
-
-        if ((err = outputStringL2()) != nullptr)
-            return err;
-
-        if (m_count < PSSprRLMinRunL2)
-            return extend();
-
-        if ((err = outputRunL2()) != nullptr)
-            return err;
-    } else {
+    if (m_level1) {
         if (total <= PSSprRLMaxStr && m_count <= (PSSprRLMinRun + 1))
             return extend();
 
@@ -61,6 +49,18 @@ MyError RLEncode::flush()
             return extend();
 
         if ((err = outputRunL1()) != nullptr)
+            return err;
+    } else {
+        if (total <= PSSprRLMaxStrL2 && m_count <= (PSSprRLMinRunL2 + 1))
+            return extend();
+
+        if ((err = outputStringL2()) != nullptr)
+            return err;
+
+        if (m_count < PSSprRLMinRunL2)
+            return extend();
+
+        if ((err = outputRunL2()) != nullptr)
             return err;
     }
 
@@ -91,10 +91,10 @@ MyError RLEncode::end()
     if ((err = flush()) != nullptr)
         return err;
 
-    if (!m_level2)
+    if (m_level1)
         return outputStringL1();
 
-    // level 2
+    // level >= 2
     if ((err = outputStringL2()) != nullptr)
         return err;
     if ((err = m_ascii85.output(128)) != nullptr)
