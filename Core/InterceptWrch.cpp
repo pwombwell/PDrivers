@@ -14,6 +14,7 @@
 #include "RLib/Geometry.h"
 #include "RLib/OS/Error.h"
 #include "RLib/KernelWrapper.h"
+#include "RLibX/Utils/Debug.h"
 
 #define ARRAY_SIZE(a) (sizeof(a) / sizeof((a)[0]))
 
@@ -33,11 +34,15 @@ typedef struct PlotDispatch {
 VectorReturn InterceptWrch::finish(VectorReturn ret)
 {
     MyError escapeErr = m_ws.m_escapeState.disableAndCheck();
-    if (escapeErr)
+    if (escapeErr) {
+        debugLog("wrch_finish escape_error\n");
         ret = escapeErr;
+    }
 
-    if (ret.isError())
+    if (ret.isError()) {
+        debugLog("wrch_finish persistent_error\n");
         ret = m_job.makePersistentError(ret.toError());
+    }
 
     return ret;
 }
@@ -418,6 +423,9 @@ MyError InterceptWrch::setClipBox()
     box.x1 = (int16_t)(upper & 0xFFFFu);
     box.y1 = (int16_t)(upper >> 16);
 
+    debugLog("wrch_vdu24 raw %d %d %d %d\n",
+             box.x0.value, box.y0.value, box.x1.value, box.y1.value);
+
     box.offsetBy(m_job.origin);
 
     // Convert to inclusive/exclusive
@@ -427,6 +435,11 @@ MyError InterceptWrch::setClipBox()
     m_job.graphicswindow = box;
 
     box.offsetBy(-m_job.usersoffset);
+
+    debugLog("wrch_vdu24 pagebox %d %d %d %d origin %d %d usersoffset %d %d\n",
+             box.x0.value, box.y0.value, box.x1.value, box.y1.value,
+             m_job.origin.dx.value, m_job.origin.dy.value,
+             m_job.usersoffset.dx.value, m_job.usersoffset.dy.value);
 
     return pagebox_setnewbox(box, m_job);
 }
@@ -627,6 +640,8 @@ VectorReturn InterceptWrch::controlSequence(uint8_t initial)
 {
     CoreJobWS& job = m_job;
 
+    debugLog("wrch_control %u\n", (uint32_t)initial);
+
     MyError err = vdu5_flush(m_job);
     if (err)
         return err;
@@ -809,6 +824,12 @@ VectorReturn InterceptWrch::handler()
 
         if (pos == 0) {
             uint8_t initial = m_job.wrch().initialChar();
+            const uint8_t* queueEnd = m_job.wrch().queueEnd();
+            debugLog("wrch_sequence %u bytes %02x %02x %02x %02x %02x %02x %02x %02x %02x\n",
+                     (uint32_t)initial,
+                     (uint32_t)queueEnd[-9], (uint32_t)queueEnd[-8], (uint32_t)queueEnd[-7],
+                     (uint32_t)queueEnd[-6], (uint32_t)queueEnd[-5], (uint32_t)queueEnd[-4],
+                     (uint32_t)queueEnd[-3], (uint32_t)queueEnd[-2], (uint32_t)queueEnd[-1]);
             ret = controlSequence(initial);
         }
 
@@ -823,6 +844,7 @@ VectorReturn InterceptWrch::handler()
         };
         uint8_t length = wrch_lengths[c];
         if (length != 0u) {
+            debugLog("wrch_begin_sequence %u length %u\n", (uint32_t)c, (uint32_t)length);
             m_job.wrch().beginSequence(c, length);
             return finish(VectorReturn::pass());
         }

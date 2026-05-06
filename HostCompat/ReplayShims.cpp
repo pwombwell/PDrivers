@@ -1070,13 +1070,13 @@ static bool replayScanOffsetIsUsable(int32_t dx, int32_t dy)
 
 static MyError replayScanString(FontHandle handle,
                                 uint32_t flags,
-                                Offset<OS::Millipoint>& offset,
+                                Font::Offset& offset,
                                 uint32_t length,
                                 uint32_t* splitOut)
 {
     int32_t sizeX = 12 * 1000;
     const ReplayFontDefinition* definition = findReplayFontDefinition(handle);
-    if ((flags & FontPaintFlag_Matrix) == 0 &&
+    if ((flags & Font::PaintFlag_Matrix) == 0 &&
         definition != nullptr && definition->m_hasEnd && definition->m_hasPaint) {
         int32_t dx = definition->m_endX - definition->m_paintX;
         int32_t dy = definition->m_endY - definition->m_paintY;
@@ -1104,10 +1104,28 @@ static MyError replayScanString(FontHandle handle,
     return nullptr;
 }
 
+// Infers flags based on params (Length & FontHandle)
+MyError scanString(FontHandle handle, const uint8_t* str, size_t len,
+                   Font::Offset& offset)
+{
+    ScanStringFlag flags(ScanStringFlag_Length | ScanStringFlag_UseHandle);
+    return replayScanString(handle, flags, offset, uint32_t(len), nullptr);
+}
+
+// Infers flags based on params (Length, FontHandle & Kerning)
+MyError scanStringWithKerning(FontHandle handle, const uint8_t* str, size_t len,
+                              Font::Offset& offset)
+{
+    ScanStringFlag flags(ScanStringFlag_Length |
+                         ScanStringFlag_UseHandle |
+                         ScanStringFlag_Kern);
+    return replayScanString(handle, flags, offset, uint32_t(len), nullptr);
+}
+
 MyError scanString(FontHandle handle,
                    const uint8_t* str,
                    uint32_t flags,
-                   Offset<OS::Millipoint>& offset,
+                   Font::Offset& offset,
                    const ScanStringBlock& coordBlock,
                    uint32_t length,
     uint32_t* splitOut)
@@ -1120,7 +1138,7 @@ MyError scanString(FontHandle handle,
 MyError scanString(FontHandle handle,
                    const uint8_t* str,
                    uint32_t flags,
-                   Offset<OS::Millipoint>& offset,
+                   Font::Offset& offset,
                    uint32_t length,
     uint32_t* splitOut)
 {

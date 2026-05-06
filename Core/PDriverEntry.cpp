@@ -47,13 +47,6 @@ static MyError miscop_addfont(const OS::Regs& regs, CoreWS& ws)
     FontBlockWord word = regs.as<FontBlockWord>(3);
     FontBlockAddFlag addFlags = regs.as<FontBlockAddFlag>(4);
 
-    debugLog("miscop addfont riscos:%.*s alien:%.*s word:0x%x flags:0x%x currentJob:%p",
-             riscosName.length(), riscosName.text(),
-             alienName.length(), alienName.text(),
-             word,
-             addFlags,
-             CoreWS::instance().currentJob());
-
     return miscop_fontList(ws).addFont(riscosName, alienName, word, addFlags);
 }
 
@@ -73,8 +66,6 @@ static MyError miscop_enumfonts(OS::Regs& regs, CoreWS& ws)
 
     // Update buffer (size and handle are updated, too).
     regs.set<FontBlockEnumerationRecord>(1, buffer);
-
-    debugLog("enumfonts - returning handle: %u size:%u", handle, size);
 
     return nullptr;
 }
@@ -313,7 +304,12 @@ _kernel_oserror* PDriver_GiveRectangle_Handler(int number,
 
     // FIXME: Check for null and error?
 
-    return PDriver::giveRectangle(id, *box, *transform, *bottomLeft, bgColour).toKernelOSError();
+    _kernel_oserror* e;
+    e = PDriver::giveRectangle(id, *box, *transform, *bottomLeft, bgColour).toKernelOSError();
+
+    debugLog("giverectangle returning %p %s", e, e ? e->errmess : "<null>");
+
+    return e;
 }
 
 _kernel_oserror* PDriver_DrawPage_Handler(int number,
@@ -336,11 +332,17 @@ _kernel_oserror* PDriver_DrawPage_Handler(int number,
     }
 
     MyError err = PDriver::drawPage(copiesRemaining, *rect, sequenceNumber, realPageNumber, rectId);
-    if (err)
-        return err.toKernelOSError();
+    if (err) {
+        _kernel_oserror* e = err.toKernelOSError();
+        debugLog("drawpage returning error %p %s", e, e ? e->errmess : "<null>");
+        return e;
+    }
 
     regs[0] = copiesRemaining;
     regs[2] = rectId;
+
+    debugLog("drawpage returning ok copies:%u rectId:%u rect:[%d,%d][%d,%d]",
+             regs[0], regs[2], rect->x0.raw(), rect->y0.raw(), rect->x1.raw(), rect->y1.raw());
 
     return nullptr;
 }
@@ -363,13 +365,17 @@ _kernel_oserror* PDriver_GetRectangle_Handler(int number,
     }
 
     MyError err = PDriver::getRectangle(*rect, copiesRemaining, rectId);
-    if (err)
-        return err.toKernelOSError();
-
-    debugLog("getrectangle returning copies remaining:%x", copiesRemaining);
+    if (err) {
+        _kernel_oserror* e = err.toKernelOSError();
+        debugLog("getrectangle returning error %p %s", e, e ? e->errmess : "<null>");
+        return e;
+    }
 
     regs[0] = copiesRemaining;
     regs[2] = rectId;
+
+    debugLog("getrectangle returning ok copies:%u rectId:%u rect:[%d,%d][%d,%d]",
+             regs[0], regs[2], rect->x0.raw(), rect->y0.raw(), rect->x1.raw(), rect->y1.raw());
 
     return nullptr;
 }
@@ -382,7 +388,9 @@ _kernel_oserror* PDriver_CancelJob_Handler(int number,
 
     debugLog("canceljob %u", regs[0]);
 
-    return PDriver::cancelJob(regs).toKernelOSError();
+    _kernel_oserror* e = PDriver::cancelJob(regs).toKernelOSError();
+    debugLog("canceljob returning %p %s", e, e ? e->errmess : "<null>");
+    return e;
 }
 
 _kernel_oserror* PDriver_ScreenDump_Handler(int number,
@@ -392,7 +400,9 @@ _kernel_oserror* PDriver_ScreenDump_Handler(int number,
     OS::KernelRegsWrapper regs(r);
 
     debugLog("screendump r0:%u", regs[0]);
-    return PDriver::screenDump(regs).toKernelOSError();
+    _kernel_oserror* e = PDriver::screenDump(regs).toKernelOSError();
+    debugLog("screendump returning %p %s", e, e ? e->errmess : "<null>");
+    return e;
 }
 
 _kernel_oserror* PDriver_DeclareFont_Handler(int number,
@@ -455,8 +465,10 @@ _kernel_oserror* PDriver_InsertIllustration_Handler(int number,
     const Point<OS::Unit> bottomRight = Point<OS::Unit>(regs[4], regs[5]);
     const Point<OS::Unit> topLeft = Point<OS::Unit>(regs[6], regs[7]);
 
-    return PDriver::insertIllustration(handle, clipPath,
-                                       bottomLeft, bottomRight, topLeft).toKernelOSError();
+    _kernel_oserror* e = PDriver::insertIllustration(handle, clipPath,
+                                                     bottomLeft, bottomRight, topLeft).toKernelOSError();
+    debugLog("insertillustration returning %p %s", e, e ? e->errmess : "<null>");
+    return e;
 }
 
 _kernel_oserror* PDriver_SetDriver_Handler(int number,
@@ -498,7 +510,6 @@ _kernel_oserror* PDriver_MiscOp_Handler(int, _kernel_swi_regs* r, void* pw)
     OS::KernelRegsWrapper regs(r);
 
     uint32_t reason = regs[0];
-    debugLog("miscop op:0x%x", reason);
 
     // If bit 31 set then pass to device specific code
     if ((reason & TopBit) != 0u)
@@ -538,8 +549,9 @@ _kernel_oserror* PDriver_JPEGSWI_Handler(int, _kernel_swi_regs* r, void* pw)
     CoreJobWS& job = *ws.currentJob();
 
     InterceptJPEG intercept(ws, job);
-
-    return intercept.intercept(regs).toKernelOSError();
+    _kernel_oserror* e = intercept.intercept(regs).toKernelOSError();
+    debugLog("jpegswi returning %p %s", e, e ? e->errmess : "<null>");
+    return e;
 }
 
 // cmhg entry point.
@@ -573,7 +585,14 @@ int colour_vector_handler(_kernel_swi_regs* r, void* pw)
 {
     OS::KernelRegsWrapper regs(r);
 
-    return InterceptColTrans::intercept(regs, CoreWS::instance()).toCMHG();
+    VectorReturn ret = InterceptColTrans::intercept(regs, CoreWS::instance());
+    if (ret.isError()) {
+        _kernel_oserror* e = ret.toError().toKernelOSError();
+        debugLog("colour_vector_handler returning error %p %s",
+                 e, e ? e->errmess : "<null>");
+    }
+
+    return ret.toCMHG();
 }
 
 // cmhg entry point.
@@ -583,7 +602,14 @@ int draw_vector_handler(_kernel_swi_regs* r, void* pw)
 
     debugLog("draw_vector_handler");
 
-    return InterceptDraw::intercept(regs, CoreWS::instance()).toCMHG();
+    VectorReturn ret = InterceptDraw::intercept(regs, CoreWS::instance());
+    if (ret.isError()) {
+        _kernel_oserror* e = ret.toError().toKernelOSError();
+        debugLog("draw_vector_handler returning error %p %s",
+                 e, e ? e->errmess : "<null>");
+    }
+
+    return ret.toCMHG();
 }
 
 // cmhg entry point.
@@ -591,5 +617,12 @@ int sprite_vector_handler(_kernel_swi_regs* r, void* pw)
 {
     OS::KernelRegsWrapper regs(r);
 
-    return InterceptSprite::intercept(regs, CoreWS::instance()).toCMHG();
+    VectorReturn ret = InterceptSprite::intercept(regs, CoreWS::instance());
+    if (ret.isError()) {
+        _kernel_oserror* e = ret.toError().toKernelOSError();
+        debugLog("sprite_vector_handler returning error %p %s",
+                 e, e ? e->errmess : "<null>");
+    }
+
+    return ret.toCMHG();
 }

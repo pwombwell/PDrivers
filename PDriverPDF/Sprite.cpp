@@ -557,7 +557,7 @@ static uint32_t sprite_lookup_rgb(const JobWS& job,
 {
     switch (mapping.kind) {
         case ColourMapping::None:
-            return pixval_lookup(pixval, job);
+            return pixval_lookup(pixval);
 
         case ColourMapping::Palette:
             return mapping.palette[pixval].on;
@@ -583,7 +583,7 @@ static uint32_t sprite_lookup_rgb(const JobWS& job,
         }
     }
 
-    return pixval_lookup(pixval, job);
+    return pixval_lookup(pixval);
 }
 
 MyError sprite_mask_commonoutput(const Sprite::Selector& spriteIn,

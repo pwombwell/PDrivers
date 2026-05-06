@@ -16,7 +16,7 @@ typedef uint32_t Colour; // bbGGrr00.
 uint32_t gcol_lookup(uint32_t gcol_tint, const CoreJobWS& jobWS);
 
 /* Lookup the RGB value for a pixel value in bits 0-7. */
-uint32_t pixval_lookup(uint32_t pixval, const CoreJobWS& jobWS);
+uint32_t pixval_lookup(uint32_t pixval);
 
 /* Read the current VDU variables into the job workspace. */
 MyError readcurvduvariables(CoreJobWS& jobWS);

@@ -50,7 +50,7 @@ static MyError font_output_millipoint_space(OS::Millipoint value,
 }
 
 static MyError font_output_text_matrix(const Draw::Matrix& matrix,
-                                       const FontPoint& pos,
+                                       const Font::Point& pos,
                                        Output& output)
 {
     MyError err;
@@ -84,7 +84,7 @@ static const char *font_makepsfont_resolve_name(const char *name,
     uint32_t flags = 0u;
     /* Use transient naming path (RO_/RK_) and RF/RFE remap semantics. */
     flags |= (1u << 2) | (1u << 4);
-    if ((paint_flags & FontPaintFlag_Kern) != 0u) {
+    if ((paint_flags & Font::PaintFlag_Kern) != 0u) {
         flags |= (1u << 3);
     }
 
@@ -99,7 +99,7 @@ static const char *font_makepsfont_resolve_name(const char *name,
     return buffer;
 }
 
-static MyError font_output_identity_text_matrix(const FontPoint& pos,
+static MyError font_output_identity_text_matrix(const Font::Point& pos,
                                                 Output& output)
 {
     MyError err;
@@ -153,11 +153,11 @@ static PrinterFontResolution font_resolve_printer_name(FontHandle fontHandle,
 
 static uint32_t font_codeunit_bytes(uint32_t flags) {
 #if UCSText
-    uint32_t width = flags & (FontPaintFlag_16bit | FontPaintFlag_32bit);
-    if (width == FontPaintFlag_32bit) {
+    uint32_t width = flags & (Font::PaintFlag_16bit | Font::PaintFlag_32bit);
+    if (width == Font::PaintFlag_32bit) {
         return 4u;
     }
-    if (width == FontPaintFlag_16bit) {
+    if (width == Font::PaintFlag_16bit) {
         return 2u;
     }
 #else
@@ -215,19 +215,19 @@ static MyError font_scanstring_prefix(uint32_t font_handle,
                                               const uint8_t *text,
                                               uint32_t length,
                                               uint32_t flags,
-                                              FontOffset spaceadd,
-                                              FontOffset charadd,
-                                              FontOffset& offset)
+                                              Font::Offset spaceadd,
+                                              Font::Offset charadd,
+                                              Font::Offset& offset)
 {
     uint32_t scan_flags = flags;
 #if UCSText
-    scan_flags &= FontPaintFlag_Kern | FontPaintFlag_Matrix |
-                  FontPaintFlag_16bit | FontPaintFlag_32bit;
+    scan_flags &= Font::PaintFlag_Kern | Font::PaintFlag_Matrix |
+                  Font::PaintFlag_16bit | Font::PaintFlag_32bit;
 #else
-    scan_flags &= FontPaintFlag_Kern | FontPaintFlag_Matrix;
+    scan_flags &= Font::PaintFlag_Kern | Font::PaintFlag_Matrix;
 #endif
-    scan_flags &= ~FontPaintFlag_Reversed;
-    scan_flags |= FontPaintFlag_CoordsBlk | FontPaintFlag_UseHandle | FontPaintFlag_Length;
+    scan_flags &= ~Font::PaintFlag_Reversed;
+    scan_flags |= Font::PaintFlag_CoordsBlk | Font::PaintFlag_UseHandle | Font::PaintFlag_Length;
 
     Font::ScanStringBlock coordBlock;
     coordBlock.space = spaceadd;
@@ -262,7 +262,7 @@ static MyError font_draw_underline(Output& output,
     int32_t ex = end_x;
     int32_t ey = end_y;
 
-    if ((flags & FontPaintFlag_Matrix) != 0u) {
+    if ((flags & Font::PaintFlag_Matrix) != 0u) {
         const Draw::Matrix& m = fontPaint.m_matrix;
         int32_t offx = (int32_t)(((int64_t)m.c.raw() * ulpos_signed) >> 16);
         int32_t offy = (int32_t)(((int64_t)m.d.raw() * ulpos_signed) >> 16);
@@ -315,22 +315,22 @@ static MyError font_draw_underline(Output& output,
 static uint32_t font_getfgrgb(const JobWS& job)
 {
     const FontColourState& colours(job.fontColours().current());
-    if (!colours.foregroundUsesGcol()) {
-        return colours.foregroundRgb();
+    if (!colours.foregroundUsesGCOL()) {
+        return colours.foregroundRGB();
     }
 
-    uint32_t gcol = colours.foregroundGcolWithOffset();
+    uint32_t gcol = colours.foregroundGCOLWithOffset();
     return gcol_lookup(gcol << 8, job);
 }
 
 static uint32_t font_getbgrgb(const JobWS& job)
 {
     const FontColourState& colours(job.fontColours().current());
-    if (!colours.backgroundUsesGcol()) {
-        return colours.backgroundRgb();
+    if (!colours.backgroundUsesGCOL()) {
+        return colours.backgroundRGB();
     }
 
-    uint32_t gcol = colours.backgroundGcol();
+    uint32_t gcol = colours.backgroundGCOL();
     return gcol_lookup(gcol << 8, job);
 }
 
@@ -344,7 +344,7 @@ static MyError font_dorubout(Output& output,
     MyError err;
     const FontPaintState& fontPaint = CoreWS::instance().fontPaint();
 
-    FontRect box(fontPaint.m_ruboutBox);
+    Font::Rect box(fontPaint.m_ruboutBox);
 
     if (left < box.x0)
         left = box.x0;
@@ -569,7 +569,7 @@ MyError font_stringstart(uint32_t *max_chars_minus1,
         *max_chars_minus1 = 0xFF00u;
     }
     if (passes) {
-        uint32_t passcount = fontPaint.m_initialFlags & FontPaintFlag_Rubout;
+        uint32_t passcount = fontPaint.m_initialFlags & Font::PaintFlag_Rubout;
         if (passcount == 0) {
             passcount = 1;
         }
@@ -595,7 +595,7 @@ MyError font_stringstart(uint32_t *max_chars_minus1,
     }
 
 #if PSCoordSpeedUps
-    uint32_t passcount = fontPaint.m_initialFlags & FontPaintFlag_Rubout;
+    uint32_t passcount = fontPaint.m_initialFlags & Font::PaintFlag_Rubout;
     if (passcount == 0) {
         passcount = 1;
     }
@@ -605,7 +605,7 @@ MyError font_stringstart(uint32_t *max_chars_minus1,
 
     return ensure_textcoords(jobWS, psWS);
 #else
-    uint32_t passcount = fontPaint.m_flags & FontPaintFlag_Rubout;
+    uint32_t passcount = fontPaint.m_flags & Font::PaintFlag_Rubout;
     if (passcount == 0) {
         passcount = 1;
     }
@@ -847,21 +847,21 @@ MyError font_paintchunk(const uint8_t *chunk,
     if ((err = ensure_OScoords(output, job)) != nullptr)
         return err;
 
-    FontPoint start = position;
-    FontPoint end = fontPaint.m_paintEndPosition;
-    if ((flags & FontPaintFlag_Reversed) != 0u) {
+    Font::Point start = position;
+    Font::Point end = fontPaint.m_paintEndPosition;
+    if ((flags & Font::PaintFlag_Reversed) != 0u) {
         start = fontPaint.m_paintEndPosition;
         end = position;
     }
 
-    FontOffset spaceadd = fontPaint.m_adjustments.m_spaceAdd;
-    FontOffset charadd = fontPaint.m_adjustments.m_charAdd;
+    Font::Offset spaceadd = fontPaint.m_adjustments.m_spaceAdd;
+    Font::Offset charadd = fontPaint.m_adjustments.m_charAdd;
 
     int32_t ulpos_signed = (int32_t)((int8_t)fontPaint.m_underlinePosition.raw());
     int32_t ulthick = fontPaint.m_underlineThickness.raw();
 
     int needs_positioning = 0;
-    if ((flags & FontPaintFlag_Kern) != 0u) {
+    if ((flags & Font::PaintFlag_Kern) != 0u) {
         needs_positioning = 1;
     }
 
@@ -882,7 +882,7 @@ MyError font_paintchunk(const uint8_t *chunk,
     const uint8_t *render_chunk = chunk;
     uint8_t *render_alloc = nullptr;
 
-    if ((flags & FontPaintFlag_Reversed) != 0u &&
+    if ((flags & Font::PaintFlag_Reversed) != 0u &&
         codeunit_count > 1u &&
         (needs_positioning || codeunit_bytes > 1u)) {
         if ((err = font_make_reversed_units(chunk, length, codeunit_bytes, &render_alloc)) != nullptr)
@@ -915,10 +915,10 @@ MyError font_paintchunk(const uint8_t *chunk,
         goto font_stub_cleanup;
 
     if (!needs_positioning) {
-        if ((flags & FontPaintFlag_Matrix) != 0u) {
+        if ((flags & Font::PaintFlag_Matrix) != 0u) {
             const Draw::Matrix& m = fontPaint.m_matrix;
-            FontOffset offset(m.e.raw() >> 8, m.f.raw() >> 8);
-            FontPoint t = start + offset;
+            Font::Offset offset(m.e.raw() >> 8, m.f.raw() >> 8);
+            Font::Point t = start + offset;
             err = font_output_text_matrix(m, t, output);
         } else {
             err = font_output_identity_text_matrix(start, output);
@@ -927,7 +927,7 @@ MyError font_paintchunk(const uint8_t *chunk,
             goto font_stub_cleanup;
         }
 
-        if ((flags & FontPaintFlag_Reversed) != 0u) {
+        if ((flags & Font::PaintFlag_Reversed) != 0u) {
             if (render_alloc != nullptr) {
                 err = output_PSstring(render_chunk, length, output);
             } else {
@@ -944,7 +944,7 @@ MyError font_paintchunk(const uint8_t *chunk,
             goto font_stub_cleanup;
     } else {
         for (uint32_t i = 0; i < codeunit_count; ++i) {
-            FontOffset offset;
+            Font::Offset offset;
 
             if (i != 0u) {
                 uint32_t prefix_len = i * codeunit_bytes;
@@ -958,13 +958,13 @@ MyError font_paintchunk(const uint8_t *chunk,
                     goto font_stub_cleanup;
             }
 
-            FontPoint glyphPos = start + offset;
+            Font::Point glyphPos = start + offset;
 
-            if ((flags & FontPaintFlag_Matrix) != 0u) {
+            if ((flags & Font::PaintFlag_Matrix) != 0u) {
                 const Draw::Matrix& m = fontPaint.m_matrix;
-                FontOffset offset(m.e.raw() >> 8, m.f.raw() >> 8);
+                Font::Offset offset(m.e.raw() >> 8, m.f.raw() >> 8);
 
-                FontPoint t = glyphPos + offset;
+                Font::Point t = glyphPos + offset;
                 err = font_output_text_matrix(m, t, output);
             } else {
                 err = font_output_identity_text_matrix(glyphPos, output);
@@ -1009,7 +1009,7 @@ MyError font_bg(uint32_t gcol,
 {
     JobWS& jobWS = (JobWS&)coreJob;
 #if PDF_FONT_STUB
-    jobWS.fontColours().current().setBackgroundGcol(gcol);
+    jobWS.fontColours().current().setBackgroundGCOL(gcol);
     return nullptr;
 #else
     PDriverWS& psWS = (PDriverWS&)CoreWS::instance();
@@ -1032,7 +1032,7 @@ MyError font_fg(uint32_t gcol,
 {
     JobWS& jobWS = (JobWS&)coreJob;
 #if PDF_FONT_STUB
-    jobWS.fontColours().current().setForegroundGcol(gcol);
+    jobWS.fontColours().current().setForegroundGCOL(gcol);
     return nullptr;
 #else
     PDriverWS& psWS = (PDriverWS&)CoreWS::instance();
@@ -1055,7 +1055,7 @@ MyError font_absbg(uint32_t bbGGRR00,
 {
     JobWS& jobWS = (JobWS&)coreJob;
 #if PDF_FONT_STUB
-    jobWS.fontColours().current().setBackgroundRgb(bbGGRR00);
+    jobWS.fontColours().current().setBackgroundRGB(bbGGRR00);
     return nullptr;
 #else
     PDriverWS& psWS = (PDriverWS&)CoreWS::instance();
@@ -1078,7 +1078,7 @@ MyError font_absfg(uint32_t bbGGRR00,
 {
     JobWS& jobWS = (JobWS&)coreJob;
 #if PDF_FONT_STUB
-    jobWS.fontColours().current().setForegroundRgb(bbGGRR00);
+    jobWS.fontColours().current().setForegroundRGB(bbGGRR00);
     return nullptr;
 #else
     PDriverWS& psWS = (PDriverWS&)CoreWS::instance();

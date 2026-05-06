@@ -16,6 +16,7 @@
 #include "RLib/OS/Error.h"
 #include "RLibX/Font/Identifier.h"
 #include "RLibX/Font/ReadDefn.h"
+#include "RLibX/Font.h"
 
 #include <stdint.h>
 #include <string.h>
@@ -26,33 +27,6 @@ enum {
     FontReason_SetFontColours = 0x12u,
     FontReason_SetPalette = 0x13u
 };
-
-static MyError fontswi_paint_scanstring(FontPaintFlag flags,
-                                        const uint8_t* string,
-                                        uint32_t length,
-                                        FontOffset& scanOffset,
-                                        uint32_t& split_count)
-{
-    uint32_t scan_flags = 0x140120;
-#if UCSText
-    scan_flags |= flags & (FontPaintFlag_16bit | FontPaintFlag_32bit);
-#endif
-    if ((flags & FontPaintFlag_Kern) != 0u)
-        scan_flags |= (1u << 9);
-
-    Font::ScanStringBlock scanBlock;
-    scanBlock.split = ' ';
-    MyError err = Font::scanString(0, string, scan_flags, scanOffset,
-                                   scanBlock, length, &split_count);
-
-    // Use the 'string width' (offset after printing) rather than the bounding box
-    // when calculating the justification.  This is because the bounding box returned
-    // from Font_ScanString does NOT include any embedded movement sequences at the
-    // start or end of the string (it *does* count ones in the middle).  The string
-    // width includes ALL the movement caused by escape sequences.
-
-    return err;
-}
 
 MyError InterceptFont::setColours(uint32_t bg,
                                   uint32_t fg,
@@ -335,28 +309,28 @@ MyError InterceptFont::paintNextPosition(const uint8_t *chunk, uint32_t length)
     FontPaintState& fontPaint = m_ws.fontPaint();
     uint32_t handle = fontPaint.m_font;
 
-    FontPaintFlag flags = fontPaint.m_flags;
+    Font::PaintFlag flags = fontPaint.m_flags;
 #if UCSText
-    flags &= FontPaintFlag_Reversed | FontPaintFlag_Kern |
-             FontPaintFlag_Matrix | FontPaintFlag_16bit | FontPaintFlag_32bit;
+    flags &= Font::PaintFlag_Reversed | Font::PaintFlag_Kern |
+             Font::PaintFlag_Matrix | Font::PaintFlag_16bit | Font::PaintFlag_32bit;
 #else
-    flags &= FontPaintFlag_Reversed | FontPaintFlag_Kern | FontPaintFlag_Matrix;
+    flags &= Font::PaintFlag_Reversed | Font::PaintFlag_Kern | Font::PaintFlag_Matrix;
 #endif
-    flags |= FontPaintFlag_CoordsBlk | FontPaintFlag_UseHandle | FontPaintFlag_Length;
+    flags |= Font::PaintFlag_CoordsBlk | Font::PaintFlag_UseHandle | Font::PaintFlag_Length;
 
     Font::ScanStringBlock coordBlock;
     coordBlock.space = fontPaint.m_adjustments.m_spaceAdd;
     coordBlock.letter = fontPaint.m_adjustments.m_charAdd;
     coordBlock.split = -1;
 
-    Offset<OS::Millipoint> offset(BigNum, BigNum);
+    Font::Offset offset(BigNum, BigNum);
 
     debugLog("paint nextposition scanstring font:%u flags:%08x length:%u",
              handle, flags, length);
 
-    MyError err = Font::scanString((int32_t)handle, chunk, flags,
-                                   offset, coordBlock,
-                                   length, nullptr);
+    MyError err = Font::scanString(handle, chunk, length,
+                                   Font::ScanStringFlag(flags),
+                                   coordBlock, offset);
 
     debugLog("paint nextposition scanstring result font:%u err:%p x:%d y:%d",
              handle, err.raw(), offset.dx, offset.dy);
@@ -383,7 +357,7 @@ MyError InterceptFont::paintPrintable(FontPaintStream& stream,
     if ((err = paintNextPosition(start, length)) != nullptr)
         return err;
 
-    FontPaintFlag initflags = fontPaint.m_initialFlags;
+    Font::PaintFlag initflags = fontPaint.m_initialFlags;
     fontPaint.clipRuboutEndToPaintEnd(initflags);
 
     if ((err = font_paintchunk(start, fontPaint.m_paintPosition,
@@ -397,7 +371,7 @@ MyError InterceptFont::paintPrintable(FontPaintStream& stream,
 }
 
 // `fontswi_paint_nocoordsblock`
-MyError InterceptFont::paintNoCoordsBlock(FontPaintFlag flags, OS::Millipoint x)
+MyError InterceptFont::paintNoCoordsBlock(Font::PaintFlag flags, OS::Millipoint x)
 {
     // Now we need to handle the case of there being no coordinate block.  This is
     // simply a case of converting the old style call to be a new style one, ie.
@@ -407,11 +381,11 @@ MyError InterceptFont::paintNoCoordsBlock(FontPaintFlag flags, OS::Millipoint x)
     MyError err;
     FontPaintState& fontPaint = m_ws.fontPaint();
 
-    if (!(flags & FontPaintFlag_Justify)) {
+    if (!(flags & Font::PaintFlag_Justify)) {
         fontPaint.setSpaceAdjustment(0);
     } else {
         // Get the justification final point.
-        FontPoint justify;
+        Font::Point justify;
 
         if ((err = Font::convertToPoints(m_job.oldpoint, justify)) != nullptr)
             return err;
@@ -420,7 +394,7 @@ MyError InterceptFont::paintNoCoordsBlock(FontPaintFlag flags, OS::Millipoint x)
         // simple as we already know the number of space characters and the maximum
         // offsets within the line.
 
-        OS::Millipoint remaining = justify.x - x - m_ws.fontPaint().m_maxHorizontalOffset;
+        OS::Millipoint remaining = justify.x - x - m_ws.fontPaint().m_maxOffset.dx;
         OS::Millipoint spaceAdd = 0;
 
         if (m_ws.fontPaint().m_spaceCount != 0) {
@@ -433,12 +407,12 @@ MyError InterceptFont::paintNoCoordsBlock(FontPaintFlag flags, OS::Millipoint x)
         fontPaint.setSpaceAdjustment(spaceAdd);
     }
 
-    if (!!(flags & FontPaintFlag_Rubout)) {
-        FontPoint topRight;
+    if (!!(flags & Font::PaintFlag_Rubout)) {
+        Font::Point topRight;
         if ((err = Font::convertToPoints(m_job.olderpoint, topRight)) != nullptr)
             return err;
 
-        FontPoint bottomLeft;
+        Font::Point bottomLeft;
         if ((err = Font::convertToPoints(m_job.olderpoint, bottomLeft)) != nullptr)
             return err;
 
@@ -448,17 +422,7 @@ MyError InterceptFont::paintNoCoordsBlock(FontPaintFlag flags, OS::Millipoint x)
     return nullptr;
 }
 
-MyError InterceptFont::finishPaint(MyError err)
-{
-    debugLog("paint finishPaint entry err:%p", err.raw());
-    MyError adj_err = m_ws.m_interceptMgr.change(Intercept_All);
-    debugLog("paint finishPaint change err:%p", adj_err.raw());
-    if (!err)
-        err = adj_err;
-
-    return finish(err);
-}
-
+// `fontswi_paint`
 MyError InterceptFont::paint()
 {
     // R0   Font handle (if applicable)
@@ -473,7 +437,7 @@ MyError InterceptFont::paint()
 
     FontHandle font = m_regs.as<FontHandle>(0);
     const uint8_t* string = m_regs.as<const uint8_t*>(1);
-    FontPaintFlag flags = m_regs.as<FontPaintFlag>(2);
+    Font::PaintFlag flags = m_regs.as<Font::PaintFlag>(2);
     Point<int32_t> pos(m_regs.as<int32_t>(3), m_regs.as<int32_t>(4)); // unknown unit
     const FontPaintCoords* coordBlock = m_regs.as<const FontPaintCoords*>(5);
     const int32_t* matrix = m_regs.as<const int32_t*>(6);
@@ -514,37 +478,55 @@ MyError InterceptFont::paint()
     }
 #endif
 
-    if ((err = m_job.checkPersistentError()) != nullptr)
-        return err;
+    if (m_job.hasPersistentError())
+        return m_job.getPersistentError();
 
-    // Match FontSWI.s: coordinates without FontPaintFlag_Mpoint are already
-    // millipoints; coordinates with it set are OS units to convert.
-    FontPoint position;
-    if ((flags & FontPaintFlag_Mpoint) != 0) {
-        Point<OS::Unit> posOS;
-        posOS.x = OS::Unit(pos.x);
-        posOS.y = OS::Unit(pos.y);
+    // Setup has been started we must now attempt to setup the pre-paint
+    // coordinates and ready ourselves for the painting extravanganzer.
+    //
+    // This is slightly earlier than in the ARM, as it's much easier to
+    // restore the intercept state if it hasn't been changed.
+    Font::Point position;
+    if (!!(flags & Font::PaintFlag_Mpoint)) {
+        Point<OS::Unit> posOS(pos.x, pos.y);
 
         if ((err = Font::convertToPoints(posOS, position)) != nullptr)
-            return err;
+            return m_job.makePersistentError(err);
     } else {
-        position = Point<OS::Millipoint>(pos.x, pos.y);
+        position = Font::Point(pos.x, pos.y);
     }
 
 #if CaptureTrace
-    (void)capturetrace_log(m_job,
-                           "trace_fontpaint_position_mp %ld %ld",
-                           (long)position.x.raw(),
-                           (long)position.y.raw());
+    (void)capturetrace_log(m_job, "trace_fontpaint_position_mp %ld %ld",
+                           (long)position.x.raw(), (long)position.y.raw());
 #endif
 
-    return paint(font, string, flags, position, coordBlock, matrix, length);
+    ScopedEscapeEnable esc(CoreWS::instance().m_escapeState);
+    if ((err = esc.enable()) != nullptr)
+        return err;
+    if ((err = vdu5_flush(m_job)) != nullptr)
+        return err;
+    if ((err = m_ws.m_interceptMgr.change(Intercept_All & ~Intercept_Font)) != nullptr)
+        return m_job.makePersistentError(err);
+
+    err = paint(font, string, flags, position, coordBlock, matrix, length);
+
+    MyError ierr = m_ws.m_interceptMgr.change(Intercept_All);
+    if (!err) err = ierr;
+    if (!err)
+        err = esc.disableAndCheck();
+
+    if (err)
+        return m_job.makePersistentError(err);
+
+    return nullptr;
 }
 
+// `fontswi_paint_coordsinmpoint`
 MyError InterceptFont::paint(FontHandle font,
                              const uint8_t* string,
-                             FontPaintFlag flags,
-                             FontPoint position,
+                             Font::PaintFlag paintFlags,
+                             Font::Point position,
                              const FontPaintCoords* coordBlock,
                              const int32_t* matrix,
                              uint32_t length)
@@ -552,264 +534,250 @@ MyError InterceptFont::paint(FontHandle font,
     MyError err;
     FontPaintState& fontPaint = m_ws.fontPaint();
 
-    FontOffset scanOffset(BigNum, BigNum);
-    uint32_t split_count = 0;
+    Font::ScanStringFlag scanFlags = Font::ScanStringFlag_Split |
+                                     Font::ScanStringFlag_ReturnBBox |
+                                     Font::ScanStringFlag_UseHandle |
+                                     Font::ScanStringFlag_HasBlock;
+
+#if UCSText
+    // Preserve UCS flag bits.
+    scanFlags |= Font::ScanStringFlag(paintFlags & (Font::PaintFlag_16bit | Font::PaintFlag_32bit));
+#endif
+    if (!!(paintFlags & Font::PaintFlag_Kern))
+        scanFlags |= Font::ScanStringFlag_Kern;
+
+    // Big offsets to get the last character.
+    Font::Offset scanOffset(BigNum, BigNum);
+    Font::ScanStringBlock scanBlock; // inits spacings to zero.
+    scanBlock.split = ' ';
+    uint32_t splitCount;
+
+    if ((err = Font::scanString(0, string, length, scanFlags, scanBlock,
+                                scanOffset, splitCount)) != nullptr)
+        return err;
+
+    // Use the 'string width' (offset after printing) rather than the bounding box
+    // when calculating the justification.  This is because the bounding box returned
+    // from Font_ScanString does NOT include any embedded movement sequences at the
+    // start or end of the string (it *does* count ones in the middle).  The string
+    // width includes ALL the movement caused by escape sequences.
+
+    fontPaint.setScanResults(scanOffset, splitCount);
+
     const uint8_t* string_end = nullptr;
-    FontOffset user_offset(0, 0);
-    FontHandle font_handle = 0;
-    FontPaintFlag initflags = FontPaintFlag_None;
 
-    err = m_ws.m_escapeState.enable();
-    if (!err)
-        err = vdu5_flush(m_job);
-    if (!err)
-        err = m_ws.m_interceptMgr.change(Intercept_All & ~Intercept_Font);
-    if (err)
-        return finishPaint(err);
-
-    debugLog("paint before initial scanstring font:%u flags:%08x length:%u",
-             font, flags, length);
-    err = fontswi_paint_scanstring(flags, string, length,
-                                   scanOffset, split_count);
-    debugLog("paint after initial scanstring err:%p scan:%d,%d splits:%u",
-             err.raw(), scanOffset.dx.raw(), scanOffset.dy.raw(), split_count);
-
-    if (err)
-        return finishPaint(err);
-
-    fontPaint.setScanResults(scanOffset.dx, scanOffset.dy, split_count);
-
-    if ((flags & FontPaintFlag_CoordsBlk) != 0u) {
+    if (!!(paintFlags & Font::PaintFlag_CoordsBlk)) {
         // A coordinate block has been specified, we must copy the relevant areas of
         // this away into our own workspace assuming that all values are in millipoints
         // as 1/256 of an OS unit sequences are not currently supported by the Font Manager.
         fontPaint.setAdjustments(coordBlock->m_adjustments);
 
-        if ((flags & FontPaintFlag_Rubout) != 0u)
+        if (!!(paintFlags & Font::PaintFlag_Rubout))
             fontPaint.setRuboutBox(coordBlock->m_ruboutBox);
     } else {
-        if ((err = paintNoCoordsBlock(flags, position.x)) != nullptr)
-            return finishPaint(err);
+        if ((err = paintNoCoordsBlock(paintFlags, position.x)) != nullptr)
+            return err;
     }
 
-    if ((flags & FontPaintFlag_Matrix) == 0u || matrix == nullptr) {
-        fontPaint.setInitialMatrix(nullptr);
-    } else {
-        fontPaint.setInitialMatrix(matrix);
-    }
+    fontPaint.setInitialMatrix((paintFlags & Font::PaintFlag_Matrix) ? matrix : nullptr);
 
-    if ((flags & FontPaintFlag_Length) != 0u) {
+    if (!!(paintFlags & Font::PaintFlag_Length))
         string_end = string + length;
+
+    Font::Offset userOffset;
+    if ((err = Font::convertToPoints(m_job.usersoffset, userOffset)) != nullptr)
+        return err;
+
+    // If passed in flags don't say use font handle, query current.
+    if (!(paintFlags & Font::PaintFlag_UseHandle)) {
+        if ((err = Font::currentFont(font)) != nullptr)
+            return err;
     }
 
-    if ((err = Font::convertToPoints(m_job.usersoffset, user_offset)) != nullptr)
-        return finishPaint(err);
+    Font::PaintFlag initflags = paintFlags & ~(Font::PaintFlag_CoordsBlk |
+                                             Font::PaintFlag_Matrix |
+                                             Font::PaintFlag_Length |
+                                             Font::PaintFlag_UseHandle |
+                                             Font::PaintFlag_Mpoint);
+    position -= userOffset;
 
-    font_handle = !!(flags & FontPaintFlag_UseHandle) ? font : 0;
-    if (font_handle == 0) {
-        uint32_t r0 = 0;
-        uint32_t r1 = 0;
-        uint32_t r2 = 0;
-        uint32_t r3 = 0;
-        err = XFont_CurrentFont(r0, r1, r2, r3);
-        if (err) {
-            return finishPaint(err);
-        }
-        font_handle = r0;
-    }
+    // Store initial font handle (restored on successful exit)
+    fontPaint.setInitialState(font, string, initflags, position);
+    fontPaint.m_ruboutBox.offsetBy(-userOffset);
 
-    initflags = flags & ~(FontPaintFlag_CoordsBlk |
-                          FontPaintFlag_Matrix |
-                          FontPaintFlag_Length |
-                          FontPaintFlag_UseHandle |
-                          FontPaintFlag_Mpoint);
-    position -= user_offset;
+    if ((err = font_savecolours(m_job)) != nullptr)
+        return err;
 
-    fontPaint.setInitialState(font_handle, string, initflags, position);
-    fontPaint.m_ruboutBox.offsetBy(-user_offset);
+    uint32_t max_chars_minus1 = 0;
+    uint32_t passes = 0;
 
-    err = font_savecolours(m_job);
+    debugLog("paint entry r0/font:%u flags:%08x usehandle:%u",
+             font, paintFlags, !!(paintFlags & Font::PaintFlag_UseHandle));
+
+    debugLog("resolved font_handle:%u current before paint", font);
+
+    err = font_stringstart(&max_chars_minus1, &passes, m_job);
+    (void)max_chars_minus1;
     if (!err) {
-        uint32_t max_chars_minus1 = 0;
-        uint32_t passes = 0;
+        for (uint32_t pass = passes; pass > 0; --pass) {
+            fontPaint.beginPass();
 
-        debugLog("paint entry r0/font:%u flags:%08x usehandle:%u",
-                 font, flags, !!(flags & FontPaintFlag_UseHandle));
+            err = font_passstart(pass, m_job);
+            if (err)
+                break;
 
-        debugLog("resolved font_handle:%u current before paint", font_handle);
-
-        err = font_stringstart(&max_chars_minus1, &passes, m_job);
-        (void)max_chars_minus1;
-        if (!err) {
-            for (uint32_t pass = passes; pass > 0; --pass) {
-                fontPaint.beginPass();
-
-                err = font_passstart(pass, m_job);
-                if (err)
+            FontPaintReader reader(string, fontPaint.m_initialFlags, string_end);
+            while (!reader.atEnd()) {
+                FontPaintReader next(reader);
+                uint32_t c = 0;
+                err = next.readNextChar(fontPaint.m_font, c);
+                if (err != nullptr)
                     break;
 
-                FontPaintReader reader(string, fontPaint.m_initialFlags, string_end);
-                while (!reader.atEnd()) {
-                    FontPaintReader next(reader);
-                    uint32_t c = 0;
-                    err = next.readNextChar(fontPaint.m_font, c);
+                if (c >= 32) {
+                    err = paintPrintable(reader.stream(), next.isUtf8(), pass);
                     if (err != nullptr)
                         break;
-
-                    if (c >= 32) {
-                        err = paintPrintable(reader.stream(), next.isUtf8(), pass);
-                        if (err != nullptr)
-                            break;
-                        continue;
-                    }
-
-                    reader = next;
-                    FontPaintStream& stream = reader.stream();
-
-                    switch (c) {
-                    case FontPaintControl_End:
-                    case FontPaintControl_LineFeed:
-                    case FontPaintControl_CarriageReturn:
-                        goto fontswi_paint_passdone;
-
-                    case FontPaintControl_HorizontalMove:
-                    case FontPaintControl_VerticalMove: {
-                        OS::Millipoint delta = stream.readDelta();
-
-                        if (c == FontPaintControl_VerticalMove)
-                            fontPaint.m_paintPosition += FontOffset(0, delta);
-                        else
-                            fontPaint.m_paintPosition += FontOffset(delta, 0);
-                        break;
-                    }
-
-                    case FontPaintControl_OneColour: {
-                        uint32_t colour = stream.readUnsigned();
-#if FontColourFixes
-                        uint32_t bg = TopBit;
-                        uint32_t fg = TopBit;
-                        uint32_t offset = TopBit;
-#else
-                        uint32_t bg = 0xffffffffu;
-                        uint32_t fg = 0xffffffffu;
-                        uint32_t offset = 0xffffffffu;
-#endif
-                        if (colour < 128)
-                            fg = colour & 0xf;
-                        else
-                            bg = colour & 0xf;
-
-                        if ((err = setColours(bg, fg, offset)) != nullptr)
-                            break;
-
-                        break;
-                    }
-
-                    case FontPaintControl_AllColours: {
-                        int32_t bg = (int32_t)stream.readUnsigned();
-                        int32_t fg = (int32_t)stream.readUnsigned();
-                        int32_t offset = (int32_t)stream.readUnsigned();
-                        bg &= 0xF;
-                        fg &= 0xF;
-#if FontColourFixes
-                        offset = (int32_t)((int8_t)offset);
-#else
-                        offset &= 0xF;
-#endif
-                        err = setColours(bg, fg, offset);
-                        break;
-                    }
-
-                    case FontPaintControl_AbsoluteColours: {
-                        uint32_t bgRgb = stream.readColour();
-                        if ((err = font_absbg(bgRgb, m_job)) != nullptr)
-                            break;
-
-                        uint32_t fgRgb = stream.readColour();
-                        if ((err = font_absfg(fgRgb, m_job)) != nullptr)
-                            break;
-
-                        int32_t offset = (int32_t)stream.readUnsigned();
-#if FontColourFixes
-                        offset = (int32_t)((int8_t)offset);
-#endif
-                        m_job.fontcoloffset = (uint32_t)offset;
-                        if ((err = font_coloffset(offset, m_job)) != nullptr)
-
-                            break;
-
-                        break;
-                    }
-
-                    case FontPaintControl_Comment:
-                        for (;;) {
-                            uint32_t val = stream.readUnsigned();
-                            if (val < 32u) {
-                                break;
-                            }
-                        }
-                        break;
-
-                    case FontPaintControl_Underline: {
-                        int32_t pos = stream.readSigned();
-                        uint32_t thick = stream.readUnsigned();
-                        fontPaint.setUnderline(Base::Fixed<8>::fromRaw(pos),
-                                               Base::Fixed<8>::fromRaw(thick));
-                        break;
-                    }
-
-                    case FontPaintControl_SetFont: {
-                        uint32_t newFont = stream.readUnsigned();
-                        fontPaint.setCurrentFont(newFont);
-                        break;
-                    }
-
-                    case FontPaintControl_Matrix4:
-                    case FontPaintControl_Matrix6:
-                        fontPaint.setCurrentMatrix(stream.readMatrix(c == FontPaintControl_Matrix6));
-                        break;
-
-                    default:
-                        err = m_ws.messages.lookupError(ErrorBlock_PrintCantThisFontPaint);
-                        break;
-                    }
-
-                    if (err != nullptr)
-                        break;
+                    continue;
                 }
+
+                reader = next;
+                FontPaintStream& stream = reader.stream();
+
+                switch (c) {
+                case FontPaintControl_End:
+                case FontPaintControl_LineFeed:
+                case FontPaintControl_CarriageReturn:
+                    goto fontswi_paint_passdone;
+
+                case FontPaintControl_HorizontalMove:
+                case FontPaintControl_VerticalMove: {
+                    OS::Millipoint delta = stream.readDelta();
+
+                    if (c == FontPaintControl_VerticalMove)
+                        fontPaint.m_paintPosition += Font::Offset(0, delta);
+                    else
+                        fontPaint.m_paintPosition += Font::Offset(delta, 0);
+                    break;
+                }
+
+                case FontPaintControl_OneColour: {
+                    uint32_t colour = stream.readUnsigned();
+#if FontColourFixes
+                    uint32_t bg = TopBit;
+                    uint32_t fg = TopBit;
+                    uint32_t offset = TopBit;
+#else
+                    uint32_t bg = 0xffffffffu;
+                    uint32_t fg = 0xffffffffu;
+                    uint32_t offset = 0xffffffffu;
+#endif
+                    if (colour < 128)
+                        fg = colour & 0xf;
+                    else
+                        bg = colour & 0xf;
+
+                    if ((err = setColours(bg, fg, offset)) != nullptr)
+                        break;
+
+                    break;
+                }
+
+                case FontPaintControl_AllColours: {
+                    int32_t bg = (int32_t)stream.readUnsigned();
+                    int32_t fg = (int32_t)stream.readUnsigned();
+                    int32_t offset = (int32_t)stream.readUnsigned();
+                    bg &= 0xF;
+                    fg &= 0xF;
+#if FontColourFixes
+                    offset = (int32_t)((int8_t)offset);
+#else
+                    offset &= 0xF;
+#endif
+                    err = setColours(bg, fg, offset);
+                    break;
+                }
+
+                case FontPaintControl_AbsoluteColours: {
+                    uint32_t bgRgb = stream.readColour();
+                    if ((err = font_absbg(bgRgb, m_job)) != nullptr)
+                        break;
+
+                    uint32_t fgRgb = stream.readColour();
+                    if ((err = font_absfg(fgRgb, m_job)) != nullptr)
+                        break;
+
+                    int32_t offset = (int32_t)stream.readUnsigned();
+#if FontColourFixes
+                    offset = (int32_t)((int8_t)offset);
+#endif
+                    m_job.fontcoloffset = (uint32_t)offset;
+                    if ((err = font_coloffset(offset, m_job)) != nullptr)
+
+                        break;
+
+                    break;
+                }
+
+                case FontPaintControl_Comment:
+                    for (;;) {
+                        uint32_t val = stream.readUnsigned();
+                        if (val < 32u) {
+                            break;
+                        }
+                    }
+                    break;
+
+                case FontPaintControl_Underline: {
+                    int32_t pos = stream.readSigned();
+                    uint32_t thick = stream.readUnsigned();
+                    fontPaint.setUnderline(Base::Fixed<8>::fromRaw(pos),
+                                           Base::Fixed<8>::fromRaw(thick));
+                    break;
+                }
+
+                case FontPaintControl_SetFont: {
+                    uint32_t newFont = stream.readUnsigned();
+                    fontPaint.setCurrentFont(newFont);
+                    break;
+                }
+
+                case FontPaintControl_Matrix4:
+                case FontPaintControl_Matrix6:
+                    fontPaint.setCurrentMatrix(stream.readMatrix(c == FontPaintControl_Matrix6));
+                    break;
+
+                default:
+                    err = m_ws.messages.lookupError(ErrorBlock_PrintCantThisFontPaint);
+                    break;
+                }
+
+                if (err != nullptr)
+                    break;
+            }
 
 fontswi_paint_passdone:
-                {
-                    MyError pass_err = font_passend(pass, m_job);
-                    if (!err && pass_err) {
-                        err = pass_err;
-                    }
-                }
-                if (err) {
-                    break;
+            {
+                MyError pass_err = font_passend(pass, m_job);
+                if (!err && pass_err) {
+                    err = pass_err;
                 }
             }
+            if (err) {
+                break;
+            }
+        }
 
-            if (!err) {
-                err = font_stringend(m_job);
-            }
+        if (!err) {
+            err = font_stringend(m_job);
         }
     }
 
-    {
-        debugLog("paint restore font %u initial %u", fontPaint.m_font, font_handle);
+    MyError restoreErr = XFont_SetFont(fontPaint.m_font);
+    if (!err)
+        err = restoreErr;
 
-        MyError set_err = XFont_SetFont(fontPaint.m_font);
-        debugLog("paint restore setfont font:%u err:%p",
-
-                 fontPaint.m_font, set_err.raw());
-
-
-        if (!err)
-            err = set_err;
-    }
-
-    return finishPaint(err);
+    return err;
 }
 
 MyError InterceptFont::intercept(OS::Regs& regs, CoreWS& ws)

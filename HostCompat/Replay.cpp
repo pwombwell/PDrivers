@@ -1136,7 +1136,7 @@ static bool dispatch(const std::vector<std::string>& tokens,
         if (err == nullptr && tokens.size() >= 14) {
             FontPaintState& fontPaint = replay.m_ws.fontPaint();
             fontPaint.m_font = (FontHandle)argUnsigned(tokens, 1, 0);
-            fontPaint.m_flags = (FontPaintFlag)argUnsigned(tokens, 2, 0);
+            fontPaint.m_flags = (Font::PaintFlag)argUnsigned(tokens, 2, 0);
             fontPaint.m_paintEndPosition.x = OS::Millipoint(argSigned(tokens, 3, 0));
             fontPaint.m_paintEndPosition.y = OS::Millipoint(argSigned(tokens, 4, 0));
             int32_t matrix[6];

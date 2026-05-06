@@ -29,16 +29,9 @@ PrinterFontResolution PrinterFontMapping::resolveForHandle(FontHandle handle,
                                                            FontBlockWord resourceWord,
                                                            FontBlockWord declaredWord)
 {
-    debugLog("resolve handle:%u identifier:%s resourceWord:0x%x declaredWord:0x%x",
-             handle,
-             identifier.text(),
-             resourceWord,
-             declaredWord);
-
     // is it known?
     const char* name = lookup(handle);
     if (name) { // yes, so just output it.
-        debugLog("resolve cache handle:%u name:%s", handle, name);
         return PrinterFontResolution(name, PrinterFontResolution::Source_Cache);
     }
 
@@ -68,11 +61,6 @@ PrinterFontResolution PrinterFontMapping::resolveForHandle(FontHandle handle,
 
     if (name == nullptr)
         name = PrinterFontName::defaultName(); // failure!
-
-    debugLog("resolve declared handle:%u identifier:%s name:%s",
-             handle,
-             identifier.text(),
-             name);
 
     // preserve next handle
     remember(handle, name);

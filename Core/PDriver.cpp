@@ -178,8 +178,7 @@ static MyError getrectangle_shared(Rect<OS::Unit>& rect,
                                    CoreJobWS& job)
 {
     MyError err;
-
-    debugLog("[getrectangle_shared] copiedRemaining:%d countingPass:%d", copiesRemaining, CoreWS::instance().isCountingPass());
+    debugLog("[getrectangle_shared] copiesRemaining:%d countingPass:%d", copiesRemaining, CoreWS::instance().isCountingPass());
 
     if ((err = pagebox_nextbox(copiesRemaining, rectId, rect, job)) != nullptr)
         return job.makePersistentError(err);

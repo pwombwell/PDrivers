@@ -20,8 +20,8 @@ private:
     MyError paint();
     MyError paint(FontHandle font,
                   const uint8_t* string,
-                  FontPaintFlag flags,
-                  FontPoint position,
+                  Font::PaintFlag flags,
+                  Font::Point position,
                   const FontPaintCoords* coordBlock,
                   const int32_t* matrix,
                   uint32_t length);
@@ -49,10 +49,9 @@ private:
     MyError paintPrintable(FontPaintStream& stream,
                            bool isUtf8,
                            uint32_t pass);
-    MyError paintNoCoordsBlock(FontPaintFlag flags,
+    MyError paintNoCoordsBlock(Font::PaintFlag flags,
                                OS::Millipoint x);
     MyError finish(MyError err);
-    MyError finishPaint(MyError err);
 
 private:
     OS::Regs&   m_regs;

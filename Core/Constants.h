@@ -9,31 +9,6 @@
 
 #define BigNum 0x02000000u
 
-/* Flags used by Font_Paint. */
-enum FontPaintFlag /* : uint32_t */ {
-    FontPaintFlag_None          =      0,
-    FontPaintFlag_Justify       =  1u<<0,
-    FontPaintFlag_Rubout        =  1u<<1,
-    FontPaintFlag_Mpoint        =  1u<<4,
-    FontPaintFlag_CoordsBlk     =  1u<<5,
-    FontPaintFlag_Matrix        =  1u<<6,
-    FontPaintFlag_Length        =  1u<<7,
-    FontPaintFlag_UseHandle     =  1u<<8,
-    FontPaintFlag_Kern          =  1u<<9,
-    FontPaintFlag_Reversed      = 1u<<10,
-    FontPaintFlag_Blended       = 1u<<11,
-    FontPaintFlag_16bit         = 1u<<12,
-    FontPaintFlag_32bit         = 1u<<13,
-    FontPaintFlag_Blendsupr     = 1u<<14
-};
-DEFINE_ENUM_BITWISE_OPERATORS(FontPaintFlag);
-
-/* Flags used by Font_ScanString. */
-#define fontscanflag_findcaret (1u << 17)
-#define fontscanflag_rtnbbox (1u << 18)
-#define fontscanflag_rtnmatrix (1u << 19)
-#define fontscanflag_rtnsplit (1u << 20)
-
 /* Flags used by ColourTrans_SelectTable. */
 #define selecttableflag_AbsoluteSprite (1u << 0)
 #define selecttableflag_UseCurrent (1u << 1)

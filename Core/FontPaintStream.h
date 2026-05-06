@@ -4,6 +4,7 @@
 #include "PDriver.h"
 
 #include "RLib/Draw.h"
+#include "RLibX/Font.h"
 
 /*
  * Width-sensitive Font_Paint stream reader.
@@ -15,11 +16,11 @@ class FontPaintStream
 {
 public:
     FontPaintStream(const uint8_t* current,
-                    FontPaintFlag flags,
+                    Font::PaintFlag flags,
                     const uint8_t* end = nullptr)
         : m_current(current)
         , m_end(end)
-        , m_flags(FontPaintFlag_None)
+        , m_flags(Font::PaintFlag_None)
         , m_width(Width8)
     {
         setFlags(flags);
@@ -28,8 +29,8 @@ public:
     const uint8_t* current() const { return m_current; }
     void advance(uint32_t bytes) { m_current += bytes; }
 
-    void setFlags(FontPaintFlag flags);
-    FontPaintFlag flags() const { return m_flags; }
+    void setFlags(Font::PaintFlag flags);
+    Font::PaintFlag flags() const { return m_flags; }
 
     bool atEnd() const { return m_end != nullptr && m_current >= m_end; }
 
@@ -61,7 +62,7 @@ private:
 
     const uint8_t* m_current;
     const uint8_t* m_end;
-    FontPaintFlag  m_flags;
+    Font::PaintFlag  m_flags;
     Width          m_width;
 };
 

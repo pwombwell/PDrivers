@@ -101,14 +101,14 @@ static MyError vdu5_emptybuffer(uint32_t count, CoreWS& ws)
             return err;
     }
 
-    if ((err = output_PSstring(buf, count, output)) != nullptr)
+    if ((err = output.psString(buf, count)) != nullptr)
         return err;
 
-    if ((err = output_coordpair(job.startofvdu5str, output)) != nullptr)
+    if ((err = output.writeCoordPair(job.startofvdu5str)) != nullptr)
         return err;
-    if ((err = output_coordpair(size, output)) != nullptr)
+    if ((err = output.writeCoordPair(size)) != nullptr)
         return err;
-    if ((err = output_coordpair(job.vdu5().autoAdvance(), output)) != nullptr)
+    if ((err = output.writeCoordPair(job.vdu5().autoAdvance())) != nullptr)
         return err;
     if ((err = output.str("V\n")) != nullptr)
         return err;

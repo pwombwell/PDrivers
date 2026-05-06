@@ -15,9 +15,9 @@
 #include "swis.h"
 
 struct DpFontPaintBlock {
-    FontOffset spaceAdd;
-    FontOffset charAdd;
-    FontRect   rubout;
+    Font::Offset spaceAdd;
+    Font::Offset charAdd;
+    Font::Rect   rubout;
 };
 
 static JobWS& currentJobWS(CoreWS& ws)
@@ -118,7 +118,7 @@ static void copyWidthValue(uint8_t*& out,
                            int32_t value,
                            bool signedValue)
 {
-    if (widthFlags == FontPaintFlag_16bit) {
+    if (widthFlags == Font::PaintFlag_16bit) {
         uint16_t word = (uint16_t)value;
         out[0] = (uint8_t)(word & 0xFFu);
         out[1] = (uint8_t)(word >> 8);
@@ -126,7 +126,7 @@ static void copyWidthValue(uint8_t*& out,
         return;
     }
 
-    if (widthFlags == FontPaintFlag_32bit) {
+    if (widthFlags == Font::PaintFlag_32bit) {
         uint32_t word = (uint32_t)value;
         out[0] = (uint8_t)(word & 0xFFu);
         out[1] = (uint8_t)((word >> 8) & 0xFFu);
@@ -165,7 +165,7 @@ MyError font_coloffset(int32_t offset, CoreJobWS& coreJob)
         return nullptr;
 
     uint32_t gcol = (job.m_fontFgGcol + offset) & 15u;
-    uint32_t rgb = pixval_lookup(gcol, job);
+    uint32_t rgb = pixval_lookup(gcol);
     return font_absfg(rgb, job);
 }
 
@@ -186,7 +186,7 @@ MyError font_absfg(uint32_t bbGGRR00, CoreJobWS& coreJob)
 
 MyError font_bg(uint32_t gcol, CoreJobWS& coreJob)
 {
-    uint32_t rgb = pixval_lookup(gcol, coreJob);
+    uint32_t rgb = pixval_lookup(gcol);
     return font_absbg(rgb, coreJob);
 }
 
@@ -222,11 +222,11 @@ MyError font_stringstart(uint32_t* maxCharsMinus1,
     ws.m_interceptMgr.setPassthrough(Passthrough(savedPassthrough | Passthrough_Wrch | Passthrough_Draw));
 
     uint32_t widthFlags = ws.fontPaint().m_initialFlags &
-                          (FontPaintFlag_16bit | FontPaintFlag_32bit);
+                          (Font::PaintFlag_16bit | Font::PaintFlag_32bit);
     uint32_t available = jobWS.fontWS().chunkBufferBytes();
-    if (widthFlags == FontPaintFlag_16bit)
+    if (widthFlags == Font::PaintFlag_16bit)
         available -= 8u;
-    else if (widthFlags == FontPaintFlag_32bit)
+    else if (widthFlags == Font::PaintFlag_32bit)
         available -= 16u;
     else
         available -= 4u;
@@ -310,7 +310,7 @@ MyError font_paintchunk(const uint8_t* chunk,
     }
 
     uint32_t widthFlags = fontPaint.m_flags &
-                          (FontPaintFlag_16bit | FontPaintFlag_32bit);
+                          (Font::PaintFlag_16bit | Font::PaintFlag_32bit);
     uint8_t* buffer = job.fontWS().chunkBuffer();
 
     copyWidthValue(buffer, widthFlags, 25, false);
@@ -320,10 +320,10 @@ MyError font_paintchunk(const uint8_t* chunk,
     memcpy(buffer, chunk, length);
     buffer += length;
 
-    if (widthFlags == FontPaintFlag_16bit) {
+    if (widthFlags == Font::PaintFlag_16bit) {
         buffer[0] = 0;
         buffer[1] = 0;
-    } else if (widthFlags == FontPaintFlag_32bit) {
+    } else if (widthFlags == Font::PaintFlag_32bit) {
         buffer[0] = 0;
         buffer[1] = 0;
         buffer[2] = 0;
@@ -355,8 +355,8 @@ MyError font_paintchunk(const uint8_t* chunk,
     paintBlock.rubout.x1 = fontPaint.m_ruboutEnd - originMS.dx;
     paintBlock.rubout.y1 = fontPaint.m_ruboutBox.y1 - originMS.dy;
 
-    uint32_t flags = fontPaint.m_flags | FontPaintFlag_CoordsBlk;
-    flags &= ~(FontPaintFlag_Justify | FontPaintFlag_Mpoint);
+    uint32_t flags = fontPaint.m_flags | Font::PaintFlag_CoordsBlk;
+    flags &= ~(Font::PaintFlag_Justify | Font::PaintFlag_Mpoint);
 
     err = _swix(Font_Paint,
                 _INR(0,7),

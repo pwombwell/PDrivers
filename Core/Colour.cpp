@@ -54,11 +54,11 @@ Colour gcol_lookup(uint32_t gcol_tint, const CoreJobWS& jobWS)
     }
 
     // ...and lookup that pixel value in our colourtrans table.
-    return pixval_lookup(pixval, jobWS);
+    return pixval_lookup(pixval);
 }
 
 // Lookup the RGB value for a pixel value in bits 0-7.
-uint32_t pixval_lookup(uint32_t pixval, const CoreJobWS& jobWS)
+uint32_t pixval_lookup(uint32_t pixval)
 {
     return InterceptColTrans::readPalette(pixval, 16);
 }

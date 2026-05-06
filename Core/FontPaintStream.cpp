@@ -5,17 +5,17 @@
 
 #include <string.h>
 
-void FontPaintStream::setFlags(FontPaintFlag flags)
+void FontPaintStream::setFlags(Font::PaintFlag flags)
 {
     m_flags = flags;
 
 #if UCSText
-    switch (flags & (FontPaintFlag_16bit | FontPaintFlag_32bit)) {
-    case FontPaintFlag_16bit:
+    switch (flags & (Font::PaintFlag_16bit | Font::PaintFlag_32bit)) {
+    case Font::PaintFlag_16bit:
         m_width = Width16;
         break;
 
-    case FontPaintFlag_32bit:
+    case Font::PaintFlag_32bit:
         m_width = Width32;
         break;
 

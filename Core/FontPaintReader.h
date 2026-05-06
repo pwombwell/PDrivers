@@ -4,13 +4,12 @@
 #include "PDriver.h"
 
 #include "FontPaintStream.h"
-#include "RLibX/Font/ReadDefn.h"
 
 class FontPaintReader
 {
 public:
     FontPaintReader(const uint8_t* current,
-                    FontPaintFlag flags,
+                    Font::PaintFlag flags,
                     const uint8_t* end = nullptr)
         : m_stream(current, flags, end)
     {}

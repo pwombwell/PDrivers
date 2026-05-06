@@ -5,116 +5,101 @@
 
 enum FontColourFlags
 {
-    FontColourFlag_BackgroundUsesGcol = 1u,
-    FontColourFlag_ForegroundUsesGcol = 2u
+    FontColourFlag_BackgroundUsesGCOL = 1u,
+    FontColourFlag_ForegroundUsesGCOL = 2u
 };
 
 class FontColourState
 {
 public:
     FontColourState()
-        : m_flags(0),
-          m_backgroundRgb(0),
-          m_foregroundRgb(0),
-          m_backgroundGcol(0),
-          m_foregroundGcol(0),
-          m_foregroundOffset(0)
+        : m_flags(0)
+        , m_backgroundRGB(0)
+        , m_foregroundRGB(0)
+        , m_backgroundGCOL(0)
+        , m_foregroundGCOL(0)
+        , m_foregroundOffset(0)
     {
     }
 
-    bool backgroundUsesGcol() const
-    {
-        return (m_flags & FontColourFlag_BackgroundUsesGcol) != 0;
+    bool backgroundUsesGCOL() const {
+        return (m_flags & FontColourFlag_BackgroundUsesGCOL) != 0;
     }
 
-    bool foregroundUsesGcol() const
-    {
-        return (m_flags & FontColourFlag_ForegroundUsesGcol) != 0;
+    bool foregroundUsesGCOL() const {
+        return (m_flags & FontColourFlag_ForegroundUsesGCOL) != 0;
     }
 
-    void setBackgroundGcol(uint32_t gcol)
-    {
-        m_flags |= FontColourFlag_BackgroundUsesGcol;
-        m_backgroundGcol = gcol;
+    void setBackgroundGCOL(uint32_t gcol) {
+        m_flags |= FontColourFlag_BackgroundUsesGCOL;
+        m_backgroundGCOL = gcol;
     }
 
-    void setForegroundGcol(uint32_t gcol)
-    {
-        m_flags |= FontColourFlag_ForegroundUsesGcol;
-        m_foregroundGcol = gcol;
+    void setForegroundGCOL(uint32_t gcol) {
+        m_flags |= FontColourFlag_ForegroundUsesGCOL;
+        m_foregroundGCOL = gcol;
     }
 
-    void setBackgroundRgb(uint32_t bbGGRR00)
-    {
-        m_flags &= ~FontColourFlag_BackgroundUsesGcol;
-        m_backgroundRgb = bbGGRR00;
+    void setBackgroundRGB(uint32_t bbGGRR00) {
+        m_flags &= ~FontColourFlag_BackgroundUsesGCOL;
+        m_backgroundRGB = bbGGRR00;
     }
 
-    void setForegroundRgb(uint32_t bbGGRR00)
-    {
-        m_flags &= ~FontColourFlag_ForegroundUsesGcol;
-        m_foregroundRgb = bbGGRR00;
+    void setForegroundRGB(uint32_t bbGGRR00) {
+        m_flags &= ~FontColourFlag_ForegroundUsesGCOL;
+        m_foregroundRGB = bbGGRR00;
     }
 
-    void setForegroundOffset(int32_t offset)
-    {
+    void setForegroundOffset(int32_t offset) {
         m_foregroundOffset = offset;
     }
 
-    uint32_t backgroundRgb() const
-    {
-        return m_backgroundRgb;
+    uint32_t backgroundRGB() const {
+        return m_backgroundRGB;
     }
 
-    uint32_t foregroundRgb() const
-    {
-        return m_foregroundRgb;
+    uint32_t foregroundRGB() const {
+        return m_foregroundRGB;
     }
 
-    uint32_t backgroundGcol() const
-    {
-        return m_backgroundGcol;
+    uint32_t backgroundGCOL() const {
+        return m_backgroundGCOL;
     }
 
-    uint32_t foregroundGcol() const
-    {
-        return m_foregroundGcol;
+    uint32_t foregroundGCOL() const {
+        return m_foregroundGCOL;
     }
 
-    uint32_t foregroundGcolWithOffset() const
-    {
-        return m_foregroundGcol + (uint32_t)m_foregroundOffset;
+    uint32_t foregroundGCOLWithOffset() const {
+        return m_foregroundGCOL + (uint32_t)m_foregroundOffset;
     }
 
 private:
     uint32_t m_flags;
-    uint32_t m_backgroundRgb;
-    uint32_t m_foregroundRgb;
-    uint32_t m_backgroundGcol;
-    uint32_t m_foregroundGcol;
+    uint32_t m_backgroundRGB;
+    uint32_t m_foregroundRGB;
+    uint32_t m_backgroundGCOL;
+    uint32_t m_foregroundGCOL;
     int32_t  m_foregroundOffset;
 };
 
 class FontColourContext
 {
 public:
-    FontColourState& current()
-    {
+    FontColourState& current() {
         return m_current;
     }
 
-    const FontColourState& current() const
-    {
+    const FontColourState& current() const {
         return m_current;
     }
 
-    void save()
-    {
+    void save() {
         m_saved = m_current;
     }
 
-    void restore()
-    {
+    // `font_restorecolours`
+    void restore() {
         m_current = m_saved;
     }
 

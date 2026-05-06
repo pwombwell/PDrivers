@@ -33,14 +33,6 @@ FontBlock* FontBlock::create(const CtrlString& riscos,
     size_t total = sizeof(FontBlock) + riscosLen + alienLen;
     total = (total + 3) & ~size_t(3);
 
-    debugLog("fontblock create riscos:%.*s alien:%.*s word:0x%x riscosLen:%u alienLen:%u total:%u",
-             riscos.length(), riscos.text(),
-             alien.length(), alien.text(),
-             word,
-             (uint32_t)riscosLen,
-             (uint32_t)alienLen,
-             (uint32_t)total);
-
     FontBlock* block = new (total) FontBlock(total, word);
     if (!block)
         return nullptr;
@@ -160,23 +152,14 @@ FontBlockList::~FontBlockList()
 
 FontBlock* FontBlockList::findByRiscosName(const CtrlString& riscosName) const
 {
-    debugLog("fontlist find riscos:%.*s", riscosName.length(), riscosName.text());
     FontBlock* block = head();
     while (block != nullptr) {
-        debugLog("fontlist find compare block:%p riscos:%s alien:%s word:0x%x",
-                 block,
-                 block->riscos(),
-                 block->alien() != nullptr ? block->alien() : "<null>",
-                 block->word());
-        if (block->matchesRiscosName(riscosName)) {
-            debugLog("fontlist find matched block:%p", block);
+        if (block->matchesRiscosName(riscosName))
             return block;
-        }
 
         block = block->next();
     }
 
-    debugLog("fontlist find no match");
     return nullptr;
 }
 
@@ -185,26 +168,13 @@ const char* FontBlockList::locateName(Font::Identifier identifier,
                                                       FontBlockWord resourceWord) const
 {
     CtrlString identifierString(identifier.text());
-    debugLog("fontlist find alien identifier:%.*s resourceWord:0x%x",
-             (int)identifierString.length(),
-             identifierString.text(),
-             resourceWord);
     for (const FontBlock* block = head(); block != nullptr; block = block->next()) {
-        debugLog("fontlist alien compare block:%p riscos:%s alien:%s word:0x%x",
-                 block,
-                 block->riscos(),
-                 block->alien() != nullptr ? block->alien() : "<null>",
-                 block->word());
         if (block->word() != resourceWord)
             continue;
 
         const char* local = block->riscos();
         int cmp = Font::Identifier(local).compareByNameEncodingMatrix(identifier);
         CtrlString localString(local);
-        debugLog("fontlist alien namecmp local:%.*s cmp:%d",
-                 (int)localString.length(),
-                 localString.text(),
-                 cmp);
 
         if (cmp != 0) {
             if (!fontIdentifierIsBareName(identifier.text()))
@@ -212,20 +182,11 @@ const char* FontBlockList::locateName(Font::Identifier identifier,
 
             if (!fontNameFieldEquals(local, identifier.text()))
                 continue;
-
-            debugLog("fontlist alien bare-name matched local:%.*s identifier:%.*s",
-                     (int)localString.length(),
-                     localString.text(),
-                     (int)identifierString.length(),
-                     identifierString.text());
         }
 
-        debugLog("fontlist alien matched alien:%s",
-                 block->alien() != nullptr ? block->alien() : "<null>");
         return block->alien();
     }
 
-    debugLog("fontlist alien no match");
     return nullptr;
 }
 
@@ -234,22 +195,10 @@ MyError FontBlockList::addFont(const CtrlString& riscosName,
                                FontBlockWord word,
                                FontBlockAddFlag addFlags)
 {
-    debugLog("fontlist add riscos:%.*s alien:%.*s word:0x%x flags:0x%x list:%p",
-             riscosName.length(), riscosName.text(),
-             alienName.length(), alienName.text(),
-             word,
-             addFlags,
-             this);
     FontBlock* existing = findByRiscosName(riscosName);
 
     if (existing != nullptr) {
-        debugLog("fontlist add duplicate existing:%p riscos:%s alien:%s word:0x%x",
-                 existing,
-                 existing->riscos(),
-                 existing->alien() != nullptr ? existing->alien() : "<null>",
-                 existing->word());
         if (!!(addFlags & FontBlockAddFlag_OverwriteExisting)) {
-            debugLog("fontlist add overwriting existing:%p", existing);
             // Remove existing entry from from list, and free it.
             remove(existing);
             delete existing;
@@ -268,13 +217,6 @@ MyError FontBlockList::addFont(const CtrlString& riscosName,
 
     addTail(newBlock);
 
-    debugLog("fontlist add stored block:%p head:%p riscos:%s alien:%s word:0x%x",
-             newBlock,
-             head(),
-             newBlock->riscos(),
-             newBlock->alien() != nullptr ? newBlock->alien() : "<null>",
-             newBlock->word());
-
     return nullptr;
 }
 
@@ -291,11 +233,6 @@ void FontBlockList::removeFonts()
 void FontBlockList::enumerate(FontBlockEnumerationRecord*& buffer,
                               uint32_t& size, uint32_t& handle) const
 {
-    debugLog("fontlist enumerate buffer:%p size:%u handle:%u list:%p",
-             buffer,
-             size,
-             handle,
-             this);
 //    FontBlock* block = List::head(); <- Norcroft doesn't like the shorthand.
 
     FontBlock* block = Utils::List<FontBlock>::head();
@@ -329,13 +266,6 @@ void FontBlockList::enumerate(FontBlockEnumerationRecord*& buffer,
         if (size < sizeof(FontBlockEnumerationRecord))
             return;
 
-        debugLog("fontlist enumerate emit block:%p riscos:%s alien:%s word:0x%x sizeBefore:%u handleBefore:%u",
-                 block,
-                 block->riscos(),
-                 block->alien() != nullptr ? block->alien() : "<null>",
-                 block->word(),
-                 size,
-                 handle);
         buffer->riscosName = block->riscos();
         buffer->alienName = block->alien();
         buffer->word = block->word();
@@ -363,22 +293,15 @@ FontBlockList::head() const
 // in the wrong order.
 MyError FontBlockList::duplicate(FontBlockList& other)
 {
-    debugLog("fontlist duplicate from:%p to:%p", &other, this);
     for (const FontBlock* block = other.head();
          block != nullptr;
          block = block->next())
     {
-        debugLog("fontlist duplicate clone source:%p riscos:%s alien:%s word:0x%x",
-                 block,
-                 block->riscos(),
-                 block->alien() != nullptr ? block->alien() : "<null>",
-                 block->word());
         FontBlock* clone = block->clone();
         if (clone == nullptr)
             return MyError::OOM();
 
         addHead(clone);
-        debugLog("fontlist duplicate stored clone:%p", clone);
     }
 
     return nullptr;
