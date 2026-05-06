@@ -37,8 +37,8 @@ public:
 
     Output& output() { return m_output; }
 
-    FontChunkPainter& chunkPainter() { return m_chunkPainter; }
-    const FontChunkPainter& chunkPainter() const { return m_chunkPainter; }
+    PSFontChunkPainter& chunkPainter() { return m_chunkPainter; }
+    const PSFontChunkPainter& chunkPainter() const { return m_chunkPainter; }
 
 
 
@@ -68,7 +68,7 @@ public:
 private:
     Output              m_output;
     PS::Document        m_document;
-    FontChunkPainter    m_chunkPainter;
+    PSFontChunkPainter  m_chunkPainter;
 };
 
 class ColourJob : public JobWS

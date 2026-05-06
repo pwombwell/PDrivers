@@ -7,22 +7,14 @@
 #include "PDriverPDF.h"
 #include "Private.h"
 
-#include "Common/PrinterFontName.h"
-#include "Core/Colour.h"
 #include "Core/Constants.h"
 #include "Core/Job.h"
 #include "Core/Workspace.h"
 
 #include "RLibX/Font.h"
-#include "RLibX/Font/ReadDefn.h"
-#include "RLibX/MakePSFont.h"
 
 #include <stddef.h>
 #include <stdint.h>
-#include <string.h>
-
-/* Keep legacy PS logic excluded while PDF-native text path is enabled. */
-#define PDF_FONT_STUB 1
 
 /* Transitional overloads while migrating backend entry points to workspace-last. */
 MyError font_restorecolours(int32_t handle, CoreWS& ws);
@@ -32,367 +24,12 @@ MyError font_restorecolours(int32_t handle, CoreWS& ws);
 static const char forcekerns_name[] = "PDriver$PSForceKerning";
 #endif
 
-static MyError font_output_realspace(int32_t numerator,
-                                             int32_t denominator,
-                                     Output& output)
-{
-    MyError err = output.writeReal(numerator, denominator);
-    if (err) {
-        return err;
-    }
-    return output.str(' ');
-}
-
-static MyError font_output_millipoint_space(OS::Millipoint value,
-                                            Output& output)
-{
-    return font_output_realspace(value.raw(), 400, output);
-}
-
-static MyError font_output_text_matrix(const Draw::Matrix& matrix,
-                                       const Font::Point& pos,
-                                       Output& output)
-{
-    MyError err;
-
-    if ((err = font_output_realspace(matrix.a.raw(), 65536, output)) != nullptr)
-        return err;
-    if ((err = font_output_realspace(matrix.b.raw(), 65536, output)) != nullptr)
-        return err;
-    if ((err = font_output_realspace(matrix.c.raw(), 65536, output)) != nullptr)
-        return err;
-    if ((err = font_output_realspace(matrix.d.raw(), 65536, output)) != nullptr)
-        return err;
-    if ((err = font_output_millipoint_space(pos.x, output)) != nullptr)
-        return err;
-    if ((err = font_output_millipoint_space(pos.y, output)) != nullptr)
-        return err;
-    return output.str("Tm\n");
-}
-
-
-static const char *font_makepsfont_resolve_name(const char *name,
-                                                uint32_t paint_flags,
-                                                char *buffer,
-                                                uint32_t buffer_size) {
-    if (name == nullptr || buffer == nullptr || buffer_size == 0u) {
-        return name;
-    }
-
-    memset(buffer, 0, buffer_size);
-
-    uint32_t flags = 0u;
-    /* Use transient naming path (RO_/RK_) and RF/RFE remap semantics. */
-    flags |= (1u << 2) | (1u << 4);
-    if ((paint_flags & Font::PaintFlag_Kern) != 0u) {
-        flags |= (1u << 3);
-    }
-
-    MyError err = MakePSFont::xmakeFont(MakePSFont::OutputHandle_NameOnly,
-                                        name,
-                                        buffer,
-                                        &buffer_size,
-                                        flags);
-    if (err != nullptr || buffer[0] == '\0') {
-        return name;
-    }
-    return buffer;
-}
-
-static MyError font_output_identity_text_matrix(const Font::Point& pos,
-                                                Output& output)
-{
-    MyError err;
-    if ((err = output.str("1 0 0 1 ")) != nullptr)
-        return err;
-    if ((err = font_output_millipoint_space(pos.x, output)) != nullptr)
-        return err;
-    if ((err = font_output_millipoint_space(pos.y, output)) != nullptr)
-        return err;
-    return output.str("Tm\n");
-}
-
-static MyError font_output_pdf_charliteral(uint8_t c, Output& output)
-{
-    MyError err;
-    if ((err = output.str('(')) != nullptr)
-        return err;
-
-    if (c < ' ' || c >= 126) {
-        if ((err = output.str('\\')) != nullptr)
-            return err;
-        if ((err = output.str('0' + (c >> 6))) != nullptr)
-            return err;
-        if ((err = output.str('0' + ((c >> 3) & 0x7))) != nullptr)
-            return err;
-        if ((err = output.str('0' + (c & 0x7))) != nullptr)
-            return err;
-    } else {
-        if (c == '\\' || c == '(' || c == ')') {
-            if ((err = output.str('\\')) != nullptr)
-                return err;
-        }
-        if ((err = output.str(c)) != nullptr)
-            return err;
-    }
-
-    return output.str(')');
-}
-
-static PrinterFontResolution font_resolve_printer_name(FontHandle fontHandle,
-                                                       JobWS& jobWS,
-                                                       PDriverWS& psWS)
-{
-    return jobWS.fontMapping().resolveForHandle(fontHandle,
-                                                Font::Identifier(psWS.expansionbuffer),
-                                                jobWS.jobverbose != 0,
-                                                jobWS.jobfontlist,
-                                                FontBlockWord(PDriverMiscOp_PS_Font),
-                                                FontBlockWord(PDriverMiscOp_PS_DF));
-}
-
-static uint32_t font_codeunit_bytes(uint32_t flags) {
-#if UCSText
-    uint32_t width = flags & (Font::PaintFlag_16bit | Font::PaintFlag_32bit);
-    if (width == Font::PaintFlag_32bit) {
-        return 4u;
-    }
-    if (width == Font::PaintFlag_16bit) {
-        return 2u;
-    }
-#else
-    (void)flags;
-#endif
-    return 1u;
-}
-
-static MyError font_output_glyph_tj(const uint8_t *glyph,
-                                    uint32_t glyph_len,
-                                    Output& output)
-{
-    if (glyph_len == 1u) {
-        MyError err = font_output_pdf_charliteral(glyph[0], output);
-        if (err) {
-            return err;
-        }
-        return output.str(" Tj\n");
-    }
-
-    MyError err = output_PSstring(glyph, glyph_len, output);
-    if (err) {
-        return err;
-    }
-    return output.str("Tj\n");
-}
-
-static MyError font_make_reversed_units(const uint8_t *chunk,
-                                                uint32_t length,
-                                                uint32_t unit_bytes,
-                                                uint8_t **reversed_out) {
-    *reversed_out = nullptr;
-    if (chunk == nullptr || length == 0u) {
-        return nullptr;
-    }
-
-    void *block;
-    MyError err = rma_claim(length, block);
-    if (err) {
-        return err;
-    }
-
-    uint8_t *dst = (uint8_t *)block;
-    uint32_t units = length / unit_bytes;
-    for (uint32_t i = 0; i < units; ++i) {
-        const uint8_t *src = chunk + ((units - 1u - i) * unit_bytes);
-        memcpy(dst + (i * unit_bytes), src, unit_bytes);
-    }
-
-    *reversed_out = dst;
-    return nullptr;
-}
-
-static MyError font_scanstring_prefix(uint32_t font_handle,
-                                              const uint8_t *text,
-                                              uint32_t length,
-                                              uint32_t flags,
-                                              Font::Offset spaceadd,
-                                              Font::Offset charadd,
-                                              Font::Offset& offset)
-{
-    uint32_t scan_flags = flags;
-#if UCSText
-    scan_flags &= Font::PaintFlag_Kern | Font::PaintFlag_Matrix |
-                  Font::PaintFlag_16bit | Font::PaintFlag_32bit;
-#else
-    scan_flags &= Font::PaintFlag_Kern | Font::PaintFlag_Matrix;
-#endif
-    scan_flags &= ~Font::PaintFlag_Reversed;
-    scan_flags |= Font::PaintFlag_CoordsBlk | Font::PaintFlag_UseHandle | Font::PaintFlag_Length;
-
-    Font::ScanStringBlock coordBlock;
-    coordBlock.space = spaceadd;
-    coordBlock.letter = charadd;
-    coordBlock.split = -1;
-
-    MyError err = Font::scanString(font_handle, text, scan_flags,
-                                   offset, coordBlock, length, nullptr);
-    if (err)
-        return err;
-
-    return nullptr;
-}
-
-static MyError font_draw_underline(Output& output,
-                                   uint32_t flags,
-                                   int32_t start_x,
-                                   int32_t start_y,
-                                   int32_t end_x,
-                                   int32_t end_y,
-                                   int32_t ulpos_signed,
-                                   int32_t ulthick,
-                                   JobWS& jobWS,
-                                   PDriverWS& psWS)
-{
-    const FontPaintState& fontPaint = psWS.fontPaint();
-    if (ulthick == 0)
-        return nullptr;
-
-    int32_t sx = start_x;
-    int32_t sy = start_y;
-    int32_t ex = end_x;
-    int32_t ey = end_y;
-
-    if ((flags & Font::PaintFlag_Matrix) != 0u) {
-        const Draw::Matrix& m = fontPaint.m_matrix;
-        int32_t offx = (int32_t)(((int64_t)m.c.raw() * ulpos_signed) >> 16);
-        int32_t offy = (int32_t)(((int64_t)m.d.raw() * ulpos_signed) >> 16);
-        sx += offx;
-        sy += offy;
-        ex += offx;
-        ey += offy;
-    } else {
-        sy += ulpos_signed;
-        ey += ulpos_signed;
-    }
-
-    if (sx == ex && sy == ey) {
-        return nullptr;
-    }
-
-    int32_t line_width = (ulthick < 0) ? -ulthick : ulthick;
-    if (line_width == 0) {
-        return nullptr;
-    }
-
-    MyError err = output_save(jobWS);
-    if (err) {
-        return err;
-    }
-
-    if ((err = font_output_millipoint_space(OS::Millipoint(line_width), output)) != nullptr)
-        return err;
-    if ((err = output.str("w\n")) != nullptr)
-        return err;
-
-    if ((err = font_output_millipoint_space(OS::Millipoint(sx), output)) != nullptr)
-        return err;
-    if ((err = font_output_millipoint_space(OS::Millipoint(sy), output)) != nullptr)
-        return err;
-    if ((err = output.str("m\n")) != nullptr)
-        return err;
-
-    if ((err = font_output_millipoint_space(OS::Millipoint(ex), output)) != nullptr)
-        return err;
-    if ((err = font_output_millipoint_space(OS::Millipoint(ey), output)) != nullptr)
-        return err;
-    if ((err = output.str("l\nS\n")) != nullptr)
-        return err;
-
-    return output_restore(jobWS);
-}
-
-/* Routines to get the correct RGB value for the foreground/background font colours. */
-static uint32_t font_getfgrgb(const JobWS& job)
-{
-    const FontColourState& colours(job.fontColours().current());
-    if (!colours.foregroundUsesGCOL()) {
-        return colours.foregroundRGB();
-    }
-
-    uint32_t gcol = colours.foregroundGCOLWithOffset();
-    return gcol_lookup(gcol << 8, job);
-}
-
-static uint32_t font_getbgrgb(const JobWS& job)
-{
-    const FontColourState& colours(job.fontColours().current());
-    if (!colours.backgroundUsesGCOL()) {
-        return colours.backgroundRGB();
-    }
-
-    uint32_t gcol = colours.backgroundGCOL();
-    return gcol_lookup(gcol << 8, job);
-}
-
-/* Subroutine to print a chunk of rubout box. */
-static MyError font_dorubout(Output& output,
-                             uint32_t bbGGRR00,
-                             OS::Millipoint left,
-                             OS::Millipoint right,
-                             JobWS& job)
-{
-    MyError err;
-    const FontPaintState& fontPaint = CoreWS::instance().fontPaint();
-
-    Font::Rect box(fontPaint.m_ruboutBox);
-
-    if (left < box.x0)
-        left = box.x0;
-
-    if (right < box.x0)
-        right = box.x0;
-
-    if (left > box.x1)
-        left = box.x1;
-
-    if (right > box.x1)
-        right = box.x1;
-
-    if (right <= left || box.y1 <= box.y0)
-        return nullptr;
-
-    if ((err = colour_setrealrgb(bbGGRR00, job)) != nullptr)
-        return err;
-#if PSCoordSpeedUps
-    if ((err = colour_ensure(job)) != nullptr)
-        return err;
-#endif
-
-    if ((err = ensure_OScoords(output, job)) != nullptr)
-        return err;
-
-    OS::Millipoint width = right - left;
-    OS::Millipoint height = box.y1 - box.y0;
-    if (width <= 0 || height <= 0)
-        return nullptr;
-
-    if ((err = font_output_millipoint_space(left, output)) != nullptr)
-        return err;
-    if ((err = font_output_millipoint_space(box.y0, output)) != nullptr)
-        return err;
-    if ((err = font_output_millipoint_space(width, output)) != nullptr)
-        return err;
-    if ((err = font_output_millipoint_space(height, output)) != nullptr)
-        return err;
-
-    return output.str("re\nf\n");
-}
-
 static void invalidate_fontstack(FontHandle font,
                                  JobWS& jobWS,
                                  PDriverWS& psWS)
 {
 #if PSTextSpeedUps
+    (void)psWS;
     jobWS.m_context.invalidate(font);
 #else
     FontHandle* current = &psWS.globaltempws.fontPlotting.currentPSfont;
@@ -408,7 +45,7 @@ MyError font_declare(const char *name,
                              CoreJobWS& coreJob)
 {
     JobWS& jobWS = (JobWS&)coreJob;
-#if PDF_FONT_STUB
+
     if (name == nullptr) {
         return nullptr;
     }
@@ -444,76 +81,6 @@ MyError font_declare(const char *name,
     DeclaredFont *node = (DeclaredFont *)block;
     jobWS.declaredfonts.addHead(node);
     return nullptr;
-#else
-    PDriverWS& psWS = *(PDriverWS *)&ws;
-    (void)psWS;
-
-#if BeingDeveloped
-    int32_t len = -1;
-    MyError dev_err = OS::readVarVal(forcekerns_name, nullptr, &len, 0);
-    if (!dev_err && len != 0) {
-        flags |= 2u;
-    }
-#endif
-
-    if (name == nullptr) {
-        if (jobWS.declaredfonts.head() == nullptr)
-            jobWS.declaredfonts.empty();
-#if PSDebugFont
-        MyError err = output.str("% End of declared fonts\n");
-        if (err) {
-            return err;
-        }
-#endif
-        return nullptr;
-    }
-
-    size_t count = 0;
-    while ((unsigned char)name[count] > ' ') {
-        count++;
-    }
-    count++;
-
-    size_t size = count + 8;
-    void *block;
-    MyError err = rma_claim(size, block);
-    if (err) {
-        return err;
-    }
-
-#if PSDebugFont
-    if ((err = output.str("% Declare font '")) != nullptr)
-        return err;
-#endif
-
-    uint8_t *bytes = (uint8_t *)block;
-    *(uint32_t *)(bytes + 4) = flags;
-
-    size_t idx = 0;
-    while (1) {
-        unsigned char ch = (unsigned char)*name++;
-        if (ch <= ' ') {
-            bytes[8 + idx] = 0;
-            idx++;
-            break;
-        }
-        bytes[8 + idx] = (uint8_t)ch;
-#if PSDebugFont
-        if ((err = output.write((uint8_t)ch)) != nullptr)
-            return err;
-#endif
-        idx++;
-    }
-
-#if PSDebugFont
-    if ((err = output.str("'\n")) != nullptr)
-        return err;
-#endif
-
-    DeclaredFont *node = (DeclaredFont *)block;
-    jobWS.declaredfonts.addHead(node);
-    return nullptr;
-#endif
 }
 
 /* Invalidate any references to the font handle in the font stack. */
@@ -522,7 +89,6 @@ MyError font_losefont(FontHandle font, CoreJobWS& coreJob)
     PDriverWS& psWS = (PDriverWS&)CoreWS::instance();
     JobWS& job = (JobWS&)coreJob;
 
-#if PDF_FONT_STUB
     if (font == 0) {
         font_fontslost(coreJob);
         return nullptr;
@@ -531,16 +97,6 @@ MyError font_losefont(FontHandle font, CoreJobWS& coreJob)
     invalidate_fontstack(font, job, psWS);
     job.clearMappedFont(font);
     return nullptr;
-#else
-    if (font == 0) {
-        font_fontslost(coreJob);
-        return nullptr;
-    }
-
-    invalidate_fontstack(font, job, &psWS);
-    job.clearMappedFont(font);
-    return nullptr;
-#endif
 }
 
 void font_fontslost(CoreJobWS& coreJob)
@@ -562,7 +118,7 @@ MyError font_stringstart(uint32_t *max_chars_minus1,
     CoreWS& ws = CoreWS::instance();
     const FontPaintState& fontPaint = ws.fontPaint();
     JobWS& jobWS = (JobWS&)coreJob;
-#if PDF_FONT_STUB
+
     PDriverWS& psWS = (PDriverWS&)ws;
     Output& output(jobWS.output());
     if (max_chars_minus1) {
@@ -581,178 +137,30 @@ MyError font_stringstart(uint32_t *max_chars_minus1,
 #endif
     (void)psWS;
     return ensure_OScoords(output, jobWS);
-#else
-    JobWS& jobWS = (JobWS&)coreJob;
-    PDriverWS& psWS = *(PDriverWS *)&ws;
-    MyError err = nullptr;
-#if PSDebugFont
-    if ((err = output.str("% font_stringstart\n")) != nullptr)
-        return err;
-#endif
-
-    if (max_chars_minus1) {
-        *max_chars_minus1 = 0xFF00u;
-    }
-
-#if PSCoordSpeedUps
-    uint32_t passcount = fontPaint.m_initialFlags & Font::PaintFlag_Rubout;
-    if (passcount == 0) {
-        passcount = 1;
-    }
-    if (passes) {
-        *passes = passcount;
-    }
-
-    return ensure_textcoords(jobWS, psWS);
-#else
-    uint32_t passcount = fontPaint.m_flags & Font::PaintFlag_Rubout;
-    if (passcount == 0) {
-        passcount = 1;
-    }
-    if (passes) {
-        *passes = passcount;
-    }
-
-    int32_t scale_x, scale_y;
-    if ((err = Font::xreadScaleFactor(scale_x, scale_y)) != nullptr)
-        return err;
-    if ((err = output_gsave(jobWS, psWS)) != nullptr)
-        return err;
-    if ((err = output_coordpair(scale_x, scale_y, psWS)) != nullptr)
-        return err;
-    return output.str("TS\n");
-#endif
-#endif
 }
 
 /* The string finalisation routine. */
 MyError font_stringend(CoreJobWS& coreJob)
 {
-    CoreWS& ws = CoreWS::instance();
-#if PDF_FONT_STUB
-    (void)ws;
     (void)coreJob;
     return nullptr;
-#else
-    JobWS& jobWS = (JobWS&)coreJob;
-    PDriverWS& psWS = *(PDriverWS *)&ws;
-#if PSCoordSpeedUps
-#if PSDebugFont
-    MyError err = output.str("% font_stringend\n");
-    if (err) {
-        return err;
-    }
-#endif
-    (void)jobWS;
-    return nullptr;
-#else
-#if PSDebugFont
-    MyError err = output.str("% font_stringend\n");
-    if (err) {
-        return err;
-    }
-#endif
-    return output_grestore(jobWS, psWS);
-#endif
-#endif
 }
 
 /* The pass initialisation routine. */
 MyError font_passstart(uint32_t pass,
                                CoreJobWS& coreJob)
 {
-    CoreWS& ws = CoreWS::instance();
-    const FontPaintState& fontPaint = ws.fontPaint();
-    FontHandle handle = fontPaint.m_font;
-    JobWS& jobWS = (JobWS&)coreJob;
-#if PDF_FONT_STUB
-    PDriverWS& psWS = *(PDriverWS *)&ws;
+    JobWS& job = (JobWS&)coreJob;
 
-#if !PSTextSpeedUps
-    if (pass == 1) {
-        FontHandle* current = &psWS.globaltempws.fontPlotting.currentPSfont;
-        *current = 0xFFFFFFFFu;
-    }
-#endif
-
-    MyError err = font_restorecolours(handle, ws);
-    if (err) {
-        return err;
-    }
-    if (pass == 1) {
-        return nullptr;
-    }
-
-    uint32_t rgb = font_getbgrgb(jobWS);
-    psWS.globaltempws.fontPlotting.pendingrubout_rgb = rgb;
-    psWS.globaltempws.fontPlotting.pendingrubout_left = fontPaint.m_ruboutBox.x0;
-    return nullptr;
-#else
-    PDriverWS& psWS = *(PDriverWS *)&ws;
-    MyError err = nullptr;
-#if PSDebugFont
-    if ((err = output.str("% font_passstart\n")) != nullptr)
-        return err;
-#endif
-
-#if !PSTextSpeedUps
-    if (pass == 1) {
-        FontHandle* current = &psWS.globaltempws.fontPlotting.currentPSfont;
-        *current = 0xFFFFFFFFu;
-    }
-#endif
-
-    if ((err = font_restorecolours(handle, ws)) != nullptr)
-        return err;
-    if (pass == 1) {
-        return nullptr;
-    }
-
-    uint32_t rgb = font_getbgrgb(&coreJob, jobWS);
-    psWS.globaltempws.fontPlotting.pendingrubout_rgb = rgb;
-    psWS.globaltempws.fontPlotting.pendingrubout_left = fontPaint.m_ruboutBox.x0;
-    return nullptr;
-#endif
+    return job.chunkPainter().startPass(pass);
 }
 
 /* The pass finalisation routine. */
 MyError font_passend(uint32_t pass, CoreJobWS& coreJob)
 {
     JobWS& job = (JobWS&)coreJob;
-    PDriverWS& psWS = PDriverWS::instance();
-    const FontPaintState& fontPaint = psWS.fontPaint();
-    Output& output(job.output());
 
-#if PDF_FONT_STUB
-    if (pass != 2) {
-        return nullptr;
-    }
-
-    uint32_t rgb = psWS.globaltempws.fontPlotting.pendingrubout_rgb;
-    OS::Millipoint left = psWS.globaltempws.fontPlotting.pendingrubout_left;
-    OS::Millipoint right = fontPaint.m_ruboutBox.x1;
-
-    return font_dorubout(output, rgb, left, right, job);
-#else
-    JobWS& jobWS = (JobWS&)coreJob;
-    PDriverWS& psWS = *(PDriverWS *)&ws;
-    if (pass != 2) {
-        return nullptr;
-    }
-
-#if PSDebugFont
-    MyError err = output.str("% font_passend\n");
-    if (err) {
-        return err;
-    }
-#endif
-
-    uint32_t rgb = psWS.globaltempws.fontPlotting.pendingrubout_rgb;
-    OS::Millipoint left = psWS.globaltempws.fontPlotting.pendingrubout_left;
-    OS::Millipoint right = fontPaint.m_ruboutBox.x1;
-
-    return font_dorubout(output, rgb, left, right, job);
-#endif
+    return job.chunkPainter().endPass(pass);
 }
 
 /* Printer specific code to handle the painting of a string chunk. */
@@ -763,244 +171,7 @@ MyError font_paintchunk(const uint8_t *chunk,
                                 CoreJobWS& coreJob)
 {
     JobWS& job = (JobWS&)coreJob;
-    PDriverWS& psWS = PDriverWS::instance();
-    const FontPaintState& fontPaint = psWS.fontPaint();
-
-    MyError err = nullptr;
-
-    if (length == 0) {
-        return nullptr;
-    }
-
-    Output& output(job.output());
-
-    if (pass == 2) {
-        uint32_t new_rgb = font_getbgrgb(job);
-        uint32_t pending_rgb = psWS.globaltempws.fontPlotting.pendingrubout_rgb;
-        int32_t pending_left = psWS.globaltempws.fontPlotting.pendingrubout_left.raw();
-
-        if (new_rgb != pending_rgb) {
-            if ((err = font_dorubout(output, pending_rgb, pending_left, position.x, job)) != nullptr)
-                return err;
-
-            psWS.globaltempws.fontPlotting.pendingrubout_rgb = new_rgb;
-            psWS.globaltempws.fontPlotting.pendingrubout_left = position.x;
-        }
-
-        return nullptr;
-    }
-
-    uint32_t font_handle = fontPaint.m_font;
-    uint32_t flags = fontPaint.m_flags;
-    int32_t size_x = 0;
-    int32_t size_y = 0;
-
-    /*
-     * Keep the text chunk out of expansionbuffer lifetime hazards.  The PDF
-     * font path uses expansionbuffer while resolving/registering the font, and
-     * some callers hand us transient chunk storage.  Copy the bytes up front so
-     * the eventual Tj output is the same bytes FontSWI delivered.
-     */
-    uint8_t *chunk_copy = nullptr;
-    if (chunk != nullptr && length != 0u) {
-        void *block = nullptr;
-        err = rma_claim(length, block);
-        if (err)
-            return err;
-        chunk_copy = (uint8_t *)block;
-        memcpy(chunk_copy, chunk, length);
-        chunk = chunk_copy;
-    }
-
-    Font::ReadDefn defn;
-    if ((err = defn.init(font_handle)) != nullptr)
-        return err;
-
-    size_x = defn.pointsX().raw();
-    size_y = defn.pointsY().raw();
-
-    PrinterFontResolution resolution = font_resolve_printer_name(font_handle, job, psWS);
-    const char *pdf_font_name = resolution.name();
-
-    char name_buf[80];
-    char makepsfont_name[128];
-    const char *resolved_name = font_makepsfont_resolve_name(pdf_font_name,
-                                                              flags,
-                                                              makepsfont_name,
-                                                              (uint32_t)sizeof(makepsfont_name));
-    const char *pdf_base_name = PrinterFontName::trimName(resolved_name, name_buf, sizeof(name_buf));
-    bool symbolic = PrinterFontName::isPdfSymbolic(pdf_base_name);
-    PDF::FontEncoding fontEncoding = symbolic ? PDF::FontEncoding_BuiltIn
-                                              : PDF::FontEncoding_WinAnsi;
-    PDF::FontRecord* fontRecord = nullptr;
-    if ((err = job.m_pdfDocument.registerFont(pdf_base_name, fontEncoding, psWS, fontRecord)) != nullptr)
-        return err;
-
-    uint32_t rgb = font_getfgrgb(job);
-    if ((err = colour_setrealrgb(rgb, job)) != nullptr)
-        return err;
-#if PSCoordSpeedUps
-    if ((err = colour_ensure(job)) != nullptr)
-        return err;
-#endif
-
-    if ((err = ensure_OScoords(output, job)) != nullptr)
-        return err;
-
-    Font::Point start = position;
-    Font::Point end = fontPaint.m_paintEndPosition;
-    if ((flags & Font::PaintFlag_Reversed) != 0u) {
-        start = fontPaint.m_paintEndPosition;
-        end = position;
-    }
-
-    Font::Offset spaceadd = fontPaint.m_adjustments.m_spaceAdd;
-    Font::Offset charadd = fontPaint.m_adjustments.m_charAdd;
-
-    int32_t ulpos_signed = (int32_t)((int8_t)fontPaint.m_underlinePosition.raw());
-    int32_t ulthick = fontPaint.m_underlineThickness.raw();
-
-    int needs_positioning = 0;
-    if ((flags & Font::PaintFlag_Kern) != 0u) {
-        needs_positioning = 1;
-    }
-
-    if (spaceadd.dx != 0 || spaceadd.dy != 0 || charadd.dx != 0 || charadd.dy != 0) {
-        needs_positioning = 1;
-    }
-
-    uint32_t codeunit_bytes = font_codeunit_bytes(flags);
-    if (codeunit_bytes == 0u || (length % codeunit_bytes) != 0u) {
-        codeunit_bytes = 1u;
-    }
-    uint32_t codeunit_count = length / codeunit_bytes;
-    if (codeunit_count == 0u) {
-        codeunit_bytes = 1u;
-        codeunit_count = length;
-    }
-
-    const uint8_t *render_chunk = chunk;
-    uint8_t *render_alloc = nullptr;
-
-    if ((flags & Font::PaintFlag_Reversed) != 0u &&
-        codeunit_count > 1u &&
-        (needs_positioning || codeunit_bytes > 1u)) {
-        if ((err = font_make_reversed_units(chunk, length, codeunit_bytes, &render_alloc)) != nullptr)
-            return err;
-        render_chunk = render_alloc;
-    }
-
-    int32_t font_size_16 = size_y;
-    if (font_size_16 <= 0) {
-        font_size_16 = size_x;
-    }
-    if (font_size_16 <= 0) {
-        font_size_16 = 160;
-    }
-    /* Built-in PDF fonts use a baseline origin; the RISC OS paint position
-       passed here is the top of the character cell. Really?! Seems unlikely. */
-    OS::Millipoint font_height(font_size_16 * 25);
-    start.y += font_height;
-    end.y += font_height;
-
-    if ((err = output.str("BT\n/F")) != nullptr)
-        goto font_stub_cleanup;
-    if ((err = output.num(fontRecord->resourceId())) != nullptr)
-        goto font_stub_cleanup;
-    if ((err = output.str(' ')) != nullptr)
-        goto font_stub_cleanup;
-    if ((err = output.writeReal(font_size_16, 16)) != nullptr)
-        goto font_stub_cleanup;
-    if ((err = output.str(" Tf\n")) != nullptr)
-        goto font_stub_cleanup;
-
-    if (!needs_positioning) {
-        if ((flags & Font::PaintFlag_Matrix) != 0u) {
-            const Draw::Matrix& m = fontPaint.m_matrix;
-            Font::Offset offset(m.e.raw() >> 8, m.f.raw() >> 8);
-            Font::Point t = start + offset;
-            err = font_output_text_matrix(m, t, output);
-        } else {
-            err = font_output_identity_text_matrix(start, output);
-        }
-        if (err) {
-            goto font_stub_cleanup;
-        }
-
-        if ((flags & Font::PaintFlag_Reversed) != 0u) {
-            if (render_alloc != nullptr) {
-                err = output_PSstring(render_chunk, length, output);
-            } else {
-                err = output_PSstringBackwards(chunk, length, output);
-            }
-        } else {
-            err = output_PSstring(chunk, length, output);
-        }
-        if (err) {
-            goto font_stub_cleanup;
-        }
-
-        if ((err = output.str("Tj\n")) != nullptr)
-            goto font_stub_cleanup;
-    } else {
-        for (uint32_t i = 0; i < codeunit_count; ++i) {
-            Font::Offset offset;
-
-            if (i != 0u) {
-                uint32_t prefix_len = i * codeunit_bytes;
-                err = font_scanstring_prefix(font_handle,
-                                             render_chunk,
-                                             prefix_len,
-                                             flags,
-                                             spaceadd, charadd,
-                                             offset);
-                if (err)
-                    goto font_stub_cleanup;
-            }
-
-            Font::Point glyphPos = start + offset;
-
-            if ((flags & Font::PaintFlag_Matrix) != 0u) {
-                const Draw::Matrix& m = fontPaint.m_matrix;
-                Font::Offset offset(m.e.raw() >> 8, m.f.raw() >> 8);
-
-                Font::Point t = glyphPos + offset;
-                err = font_output_text_matrix(m, t, output);
-            } else {
-                err = font_output_identity_text_matrix(glyphPos, output);
-            }
-            if (err) {
-                goto font_stub_cleanup;
-            }
-
-            const uint8_t *glyph = render_chunk + (i * codeunit_bytes);
-            if ((err = font_output_glyph_tj(glyph, codeunit_bytes, output)) != nullptr)
-                goto font_stub_cleanup;
-        }
-    }
-
-    if ((err = output.str("ET\n")) != nullptr)
-        goto font_stub_cleanup;
-
-    if (ulthick != 0) {
-        err = font_draw_underline(output, flags,
-                                  start.x.raw(), start.y.raw(),
-                                  end.x.raw(), end.y.raw(),
-                                  ulpos_signed, ulthick,
-                                  job, psWS);
-        if (err) {
-            goto font_stub_cleanup;
-        }
-    }
-
-font_stub_cleanup:
-    if (render_alloc != nullptr) {
-        (void)rma_free(render_alloc);
-    }
-    if (chunk_copy != nullptr) {
-        (void)rma_free(chunk_copy);
-    }
-    return err;
+    return job.chunkPainter().paint(chunk, length, position, pass);
 }
 
 /* The string colour setting routines. */
@@ -1008,156 +179,54 @@ MyError font_bg(uint32_t gcol,
                 CoreJobWS& coreJob)
 {
     JobWS& jobWS = (JobWS&)coreJob;
-#if PDF_FONT_STUB
-    jobWS.fontColours().current().setBackgroundGCOL(gcol);
+    jobWS.chunkPainter().currentColourState().setBackgroundGCOL(gcol);
     return nullptr;
-#else
-    PDriverWS& psWS = (PDriverWS&)CoreWS::instance();
-#if PSDebugFont
-    MyError err = output.str("% font_bg\n");
-    if (err) {
-        return err;
-    }
-#else
-    (void)psWS;
-#endif
-
-    jobWS.fontColours().current().setBackgroundGcol(gcol);
-    return nullptr;
-#endif
 }
 
 MyError font_fg(uint32_t gcol,
                 CoreJobWS& coreJob)
 {
     JobWS& jobWS = (JobWS&)coreJob;
-#if PDF_FONT_STUB
-    jobWS.fontColours().current().setForegroundGCOL(gcol);
+    jobWS.chunkPainter().currentColourState().setForegroundGCOL(gcol);
     return nullptr;
-#else
-    PDriverWS& psWS = (PDriverWS&)CoreWS::instance();
-#if PSDebugFont
-    MyError err = output.str("%! font_fg\n");
-    if (err) {
-        return err;
-    }
-#else
-    (void)psWS;
-#endif
-
-    jobWS.fontColours().current().setForegroundGcol(gcol);
-    return nullptr;
-#endif
 }
 
 MyError font_absbg(uint32_t bbGGRR00,
                    CoreJobWS& coreJob)
 {
     JobWS& jobWS = (JobWS&)coreJob;
-#if PDF_FONT_STUB
-    jobWS.fontColours().current().setBackgroundRGB(bbGGRR00);
+    jobWS.chunkPainter().currentColourState().setBackgroundRGB(bbGGRR00);
     return nullptr;
-#else
-    PDriverWS& psWS = (PDriverWS&)CoreWS::instance();
-#if PSDebugFont
-    MyError err = output.str("% font_absbg\n");
-    if (err) {
-        return err;
-    }
-#else
-    (void)psWS;
-#endif
-
-    jobWS.fontColours().current().setBackgroundRgb(bbGGRR00);
-    return nullptr;
-#endif
 }
 
 MyError font_absfg(uint32_t bbGGRR00,
                    CoreJobWS& coreJob)
 {
     JobWS& jobWS = (JobWS&)coreJob;
-#if PDF_FONT_STUB
-    jobWS.fontColours().current().setForegroundRGB(bbGGRR00);
+    jobWS.chunkPainter().currentColourState().setForegroundRGB(bbGGRR00);
     return nullptr;
-#else
-    PDriverWS& psWS = (PDriverWS&)CoreWS::instance();
-#if PSDebugFont
-    MyError err = output.str("% font_absfg\n");
-    if (err) {
-        return err;
-    }
-#else
-    (void)psWS;
-#endif
-
-    jobWS.fontColours().current().setForegroundRgb(bbGGRR00);
-    return nullptr;
-#endif
 }
 
 MyError font_coloffset(int32_t offset,
                                CoreJobWS& coreJob)
 {
     JobWS& jobWS = (JobWS&)coreJob;
-#if PDF_FONT_STUB
-    jobWS.fontColours().current().setForegroundOffset(offset);
+    jobWS.chunkPainter().currentColourState().setForegroundOffset(offset);
     return nullptr;
-#else
-    CoreWS& ws = CoreWS::instance();
-    PDriverWS& psWS = *(PDriverWS *)&ws;
-#if PSDebugFont
-    MyError err = output.str("% font_coloffset\n");
-    if (err) {
-        return err;
-    }
-#else
-    (void)psWS;
-#endif
-
-    jobWS.fontColours().current().setForegroundOffset(offset);
-    return nullptr;
-#endif
 }
 
 MyError font_savecolours(CoreJobWS& coreJob)
 {
     JobWS& jobWS = (JobWS&)coreJob;
-#if PDF_FONT_STUB
-    jobWS.fontColours().save();
+    jobWS.chunkPainter().colours().save();
     return nullptr;
-#else
-    CoreWS& ws = CoreWS::instance();
-    PDriverWS& psWS = *(PDriverWS *)&ws;
-#if PSDebugFont
-    MyError err = output.str("% font_savecolours\n");
-    if (err) {
-        return err;
-    }
-#else
-    (void)psWS;
-#endif
-
-    jobWS.fontColours().save();
-    return nullptr;
-#endif
 }
 
 MyError font_restorecolours(int32_t handle,
                                     CoreWS& ws)
 {
-#if PDF_FONT_STUB
     JobWS& jobWS = (JobWS&)*ws.currentJob();
     (void)handle;
-    jobWS.fontColours().restore();
+    jobWS.chunkPainter().colours().restore();
     return nullptr;
-#else
-    JobWS& jobWS = (JobWS&)*ws.currentJob();
-    PDriverWS& psWS = *(PDriverWS *)&ws;
-    (void)handle;
-    (void)psWS;
-
-    jobWS.fontColours().restore();
-    return nullptr;
-#endif
 }

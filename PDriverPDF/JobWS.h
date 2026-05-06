@@ -5,6 +5,7 @@
 
 #include "PDriverPDF.h"
 #include "Document.h"
+#include "FontChunkPainter.h"
 #include "Output.h"
 
 #include "Common/Ascii85.h"
@@ -12,7 +13,6 @@
 #include "Common/ColourPixelValues.h"
 #include "Common/GraphicsContext.h"
 #include "Common/Font.h"
-#include "Common/FontColours.h"
 #include "Common/PrinterFontName.h"
 #include "Core/Job.h"
 
@@ -24,11 +24,12 @@ public:
     JobWS(FileHandle file, bool illustration, CoreWS& ws)
         : CoreJobWS(file, illustration, ws)
         , m_output(file)
+        , m_chunkPainter(*this)
     { }
     virtual ~JobWS(); // Norcroft warns if not explicitly virtual.
 
-    FontColourContext& fontColours() { return m_fontColours; }
-    const FontColourContext& fontColours() const { return m_fontColours; }
+    PDFFontChunkPainter& chunkPainter() { return m_chunkPainter; }
+    const PDFFontChunkPainter& chunkPainter() const { return m_chunkPainter; }
 
     PrinterFontMapping& fontMapping() { return m_fontMapping; }
     const PrinterFontMapping& fontMapping() const { return m_fontMapping; }
@@ -87,7 +88,7 @@ private:
 private:
     Output              m_output;
     PrinterFontMapping  m_fontMapping;
-    FontColourContext   m_fontColours;
+    PDFFontChunkPainter m_chunkPainter;
 };
 
 class ColourJob : public JobWS

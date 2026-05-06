@@ -3,136 +3,54 @@
 #include "Colour.h"
 #include "JobWS.h"
 
-#include "Core/Colour.h"
 #include "Core/Device.h"
 #include "Core/FontPaintState.h"
 #include "Core/Workspace.h"
 
-#include "RLibX/Font/ReadDefn.h"
-
-// `font_passstart`
-MyError FontChunkPainter::startPass(uint32_t pass)
+PSFontChunkPainter::PSFontChunkPainter(JobWS& job)
+    : m_job(job)
+    , m_painter(*this, job)
 {
-#if PSDebugFont
-    MyError err;
-    if ((err = job.output().str("% font_passstart\n")) != nullptr)
-        return err;
-#endif
+}
 
+void PSFontChunkPainter::resetCurrentFont()
+{
 #if !PSTextSpeedUps
-    if (pass == 1)
-        currentPSfont = 0xffffffffu;
+    m_currentPSFont = 0xffffffffu;
 #endif
-
-    const FontPaintState& fontState(CoreWS::instance().fontPaint());
-
-    // Revert to start of string font colours.
-    m_colours.restore();
-
-    // Return if this is the main pass.
-    if (pass == 1)
-        return nullptr;
-
-    pendingrubout_rgb = getBackgroundRGB();
-    pendingrubout_left = fontState.m_ruboutBox.x0;
-
-    return nullptr;
 }
 
-// `font_passend`
-MyError FontChunkPainter::endPass(uint32_t pass)
+bool PSFontChunkPainter::changeFont(FontHandle font)
 {
-    if (pass != 2)
-        return nullptr;
+#if PSTextSpeedUps
+    // Are we out of step with the PostScript font? If so, we want to
+    // update PostScript.
+    GraphicsContext& ctx(m_job.m_context.current());
+    if (ctx.m_font == font)
+        return false;
 
-#if PSDebugFont
-    MyError err = m_job.output().str("% font_passend\n");
-    if (err)
-        return err;
+    ctx.m_font = font;
+    return true;
+#else
+    if (m_currentPSFont == font)
+        return false;
+
+    m_currentPSFont = font;
+    return true;
 #endif
-
-    const FontPaintState& fontState(CoreWS::instance().fontPaint());
-    OS::Millipoint right = fontState.m_ruboutBox.x1;
-
-    return outputRubout(pendingrubout_rgb, pendingrubout_left, right);
-}
-
-/* Routines to get the correct RGB value for the foreground/background font colours. */
-// `font_getfgrgb`
-uint32_t FontChunkPainter::getForegroundRGB()
-{
-    const FontColourState& colours(m_colours.current());
-    if (!colours.foregroundUsesGCOL()) {
-        return colours.foregroundRGB();
-    }
-
-    uint32_t gcol = colours.foregroundGCOLWithOffset();
-    return gcol_lookup(gcol << 8, m_job);
-}
-
-// `font_getbgrgb`
-uint32_t FontChunkPainter::getBackgroundRGB()
-{
-    const FontColourState& colours(m_colours.current());
-    if (!colours.backgroundUsesGCOL())
-        return colours.backgroundRGB();
-
-    uint32_t gcol = colours.backgroundGCOL();
-
-    return gcol_lookup(gcol << 8, m_job);
-}
-
-// `font_dorubout` - Print a chunk of rubout box.
-MyError FontChunkPainter::outputRubout(uint32_t bbGGRR00,
-                                       OS::Millipoint left,
-                                       OS::Millipoint right)
-{
-    MyError err;
-
-    Output& output(m_job.output());
-    const FontPaintState& fontState(CoreWS::instance().fontPaint());
-    Font::Rect box(fontState.m_ruboutBox);
-
-    if (left < box.x0)  left = box.x0;
-    if (left > box.x1)  left = box.x1;
-    if (right < box.x0) right = box.x0;
-    if (right > box.x1) right = box.x1;
-
-    if (right <= left || box.y1 <= box.y0)
-        return nullptr;
-
-    if ((err = colour_setrealrgb(bbGGRR00, m_job)) != nullptr)
-        return err;
-#if PSCoordSpeedUps
-    if ((err = colour_ensure(m_job)) != nullptr)
-        return err;
-#endif
-
-    if ((err = output.writeCoordPair(left, box.y0)) != nullptr)
-        return err;
-    if ((err = output.writeCoordPair(right, box.y1)) != nullptr)
-        return err;
-
-    return output.str("Bx fill\n");
 }
 
 // `font_paintchunk_text` (after not jumping to `font_paintchunk_fontunchanged`)
-MyError FontChunkPainter::fontChanged()
+MyError PSFontChunkPainter::selectFont(FontHandle font, const Font::ReadDefn& defn)
 {
     MyError err;
     Output& output(m_job.output());
-    Font::ReadDefn defn;
-
-    // Read font definition; needed to get size even if the font is in fontmapping
-    const FontPaintState& fontState(CoreWS::instance().fontPaint());
-    if ((err = defn.init(fontState.m_font)) != nullptr)
-        return err;
 
     // See if we know about this font handle already
     PS::Document& doc(m_job.document());
     PrinterFontMapping& mapping(doc.fonts().fontMapping());
 
-    PrinterFontResolution resolution = mapping.resolveForHandle(fontState.m_font,
+    PrinterFontResolution resolution = mapping.resolveForHandle(font,
                                                                 defn.getIdentifier(),
                                                                 doc.verbose(),
                                                                 m_job.jobfontlist,
@@ -142,14 +60,14 @@ MyError FontChunkPainter::fontChanged()
 #if PSDebugFont
     if (resolution.fromCache()) {
         (void)output.str("% Font handle ");
-        (void)output.str((int32_t)font_handle);
+        (void)output.str((int32_t)font);
         (void)output.str(" maps to ");
         (void)output.str(resolution.name());
         (void)output.str('\n');
     }
     if (resolution.wasDeclared()) {
         (void)output.str("% Mapping font handle ");
-        (void)output.str((int32_t)font_handle);
+        (void)output.str((int32_t)font);
         (void)output.str(" to ");
         (void)output.str(resolution.name());
         (void)output.str('\n');
@@ -176,9 +94,30 @@ MyError FontChunkPainter::fontChanged()
     return output.str("Fn\n");
 }
 
+// `font_dorubout` - Print a chunk of rubout box.
+MyError PSFontChunkPainter::fillRect(const Font::Rect& rect, uint32_t bbGGRR00)
+{
+    MyError err;
+    Output& output(m_job.output());
+
+    if ((err = colour_setrealrgb(bbGGRR00, m_job)) != nullptr)
+        return err;
+#if PSCoordSpeedUps
+    if ((err = colour_ensure(m_job)) != nullptr)
+        return err;
+#endif
+
+    if ((err = output.writeCoordPair(rect.x0, rect.y0)) != nullptr)
+        return err;
+    if ((err = output.writeCoordPair(rect.x1, rect.y1)) != nullptr)
+        return err;
+
+    return output.str("Bx fill\n");
+}
+
 // `font_paintchunk_NoMatrixToSend` - justifying case
-MyError FontChunkPainter::justifying(const uint8_t* chunk, size_t length,
-                                     const Font::Point& position)
+MyError PSFontChunkPainter::justifying(const uint8_t* chunk, size_t length,
+                                       const Font::Point& position)
 {
     MyError err;
     Output& output(m_job.output());
@@ -228,7 +167,7 @@ MyError FontChunkPainter::justifying(const uint8_t* chunk, size_t length,
             underlineOffset = start - end;
         }
 
-        int32_t ulpos_signed = (int32_t)((int8_t)ulpos);
+        int32_t ulposSigned = (int32_t)((int8_t)ulpos);
         if ((err = output.writeCoordPair(underlineOffset)) != nullptr)
             return err;
 #if PSAxisAlignedJustification
@@ -238,7 +177,7 @@ MyError FontChunkPainter::justifying(const uint8_t* chunk, size_t length,
         }
 #endif
 
-        if ((err = output.writeCoordPair(ulpos_signed, ulthick)) != nullptr)
+        if ((err = output.writeCoordPair(ulposSigned, ulthick)) != nullptr)
             return err;
     }
 
@@ -264,8 +203,8 @@ MyError FontChunkPainter::justifying(const uint8_t* chunk, size_t length,
 }
 
 // `font_paintchunk_notjustifying`
-MyError FontChunkPainter::notJustifying(const uint8_t* chunk, size_t length,
-                                        const Font::Point& position)
+MyError PSFontChunkPainter::notJustifying(const uint8_t* chunk, size_t length,
+                                          const Font::Point& position)
 {
     MyError err;
     Output& output(m_job.output());
@@ -292,8 +231,8 @@ MyError FontChunkPainter::notJustifying(const uint8_t* chunk, size_t length,
     int32_t ulpos = fontState.m_underlinePosition.raw();
     int32_t ulthick = fontState.m_underlineThickness.raw();
     if (ulthick != 0) {
-        int32_t ulpos_signed = (int32_t)((int8_t)ulpos);
-        if ((err = output.writeCoordPair(ulpos_signed, ulthick)) != nullptr)
+        int32_t ulposSigned = (int32_t)((int8_t)ulpos);
+        if ((err = output.writeCoordPair(ulposSigned, ulthick)) != nullptr)
             return err;
 
         if ((flags & Font::PaintFlag_Kern) != 0) {
@@ -311,57 +250,19 @@ MyError FontChunkPainter::notJustifying(const uint8_t* chunk, size_t length,
     return nullptr;
 }
 
-
-// `font_paintchunk`
-MyError FontChunkPainter::paint(const uint8_t *chunk, size_t length,
-                                const Geometry::Point<OS::Millipoint>& position,
-                                uint32_t pass)
+MyError PSFontChunkPainter::paintText(const FontChunkPaint& paint, uint32_t bbGGRR00)
 {
     MyError err;
     Output& output(m_job.output());
+    const uint8_t* chunk = paint.chunk();
+    size_t length = paint.length();
+    const Font::Point& position = paint.position();
+    const FontPaintState& fontState = paint.state();
 
 #if PSDebugFont
     if ((err = output.str("% font_paintchunk\n")) != nullptr)
         return err;
 #endif
-
-    if (pass == 2) {
-        uint32_t new_rgb = getBackgroundRGB();
-
-        if (new_rgb != pendingrubout_rgb) {
-            if ((err = outputRubout(pendingrubout_rgb, pendingrubout_left, position.x)) != nullptr)
-                return err;
-
-            pendingrubout_rgb = new_rgb;
-            pendingrubout_left = position.x;
-        }
-
-        return nullptr;
-    }
-
-    const FontPaintState& fontState(CoreWS::instance().fontPaint());
-    FontHandle fontHandle = fontState.m_font; // `fontpaint_font`
-    bool fontHasChanged = false;
-
-#if PSTextSpeedUps
-    // Are we out of step with the PostScript font? If so, we want to
-    // update PostScript.
-    GraphicsContext& ctx(m_job.m_context.current());
-    if (ctx.m_font != fontHandle) {
-        ctx.m_font = fontHandle;
-        fontHasChanged = true;
-    }
-#else
-    if (currentPSfont != fontHandle) {
-        currentPSfont = fontHandle;
-        fontHasChanged = true;
-    }
-#endif
-
-    if (fontHasChanged) {
-        if ((err = fontChanged()) != nullptr)
-            return err;
-    }
 
     // `font_paintchunk_fontunchanged`
     const Font::PaintFlag flags = fontState.m_flags;
@@ -374,8 +275,7 @@ MyError FontChunkPainter::paint(const uint8_t *chunk, size_t length,
     if (err)
         return err;
 
-    uint32_t rgb = getForegroundRGB();
-    if ((err = colour_setrealrgb(rgb, m_job)) != nullptr)
+    if ((err = colour_setrealrgb(bbGGRR00, m_job)) != nullptr)
         return err;
 #if PSCoordSpeedUps
     if ((err = colour_ensure(m_job)) != nullptr)
@@ -422,7 +322,7 @@ MyError FontChunkPainter::paint(const uint8_t *chunk, size_t length,
     return nullptr;
 }
 
-MyError FontChunkPainter::outputMatrix()
+MyError PSFontChunkPainter::outputMatrix()
 {
     MyError err;
     Output& output(m_job.output());
