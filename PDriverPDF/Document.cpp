@@ -173,6 +173,39 @@ ImageRecord* Document::registerImage(const uint8_t* jpeg, uint32_t length,
     return imageRecord;
 }
 
+ImageRecord* Document::registerImage(uint32_t width, uint32_t height,
+                                     ImageColourSpace colourSpace,
+                                     uint32_t bitsPerComponent,
+                                     const uint8_t* data, uint32_t length,
+                                     const uint8_t* palette,
+                                     uint32_t paletteLength,
+                                     bool imageMask,
+                                     ObjectId mask,
+                                     ObjectId softMask)
+{
+    ImageRecord* imageRecord;
+
+    imageRecord = new ImageRecord(newObject(),
+                                  width,
+                                  height,
+                                  colourSpace,
+                                  bitsPerComponent,
+                                  data,
+                                  length,
+                                  palette,
+                                  paletteLength,
+                                  imageMask,
+                                  mask,
+                                  softMask);
+    if (imageRecord == nullptr || !imageRecord->init()) {
+        delete imageRecord;
+        return nullptr;
+    }
+
+    m_resources.addImage(imageRecord);
+    return imageRecord;
+}
+
 MyError Document::registerFont(const char* fontName,
                                         FontEncoding encoding,
                                         PDriverWS& pdfWS,

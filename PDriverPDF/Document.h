@@ -135,6 +135,15 @@ public:
 
     ImageRecord* registerImage(const uint8_t* jpeg, uint32_t length,
                                const JPEG::Info& info);
+    ImageRecord* registerImage(uint32_t width, uint32_t height,
+                               ImageColourSpace colourSpace,
+                               uint32_t bitsPerComponent,
+                               const uint8_t* data, uint32_t length,
+                               const uint8_t* palette = nullptr,
+                               uint32_t paletteLength = 0,
+                               bool imageMask = false,
+                               ObjectId mask = ObjectId(),
+                               ObjectId softMask = ObjectId());
     MyError registerFont(const char* fontName,
                          FontEncoding encoding,
                          PDriverWS& pdfWS,

@@ -507,17 +507,61 @@ static MyError pdf_output_images(JobWS& job)
             return err;
         if ((err = output.num(rec->height())) != nullptr)
             return err;
-        if ((err = output.str(" /ColorSpace ")) != nullptr)
-            return err;
-        if (rec->colourSpace() == PDF::ImageColourSpace_Gray) {
-            err = output.str("/DeviceGray");
+        if (rec->isImageMask()) {
+            if ((err = output.str(" /ImageMask true")) != nullptr)
+                return err;
         } else {
-            err = output.str("/DeviceRGB");
+            if ((err = output.str(" /ColorSpace ")) != nullptr)
+                return err;
+            if (rec->colourSpace() == PDF::ImageColourSpace_Gray) {
+                err = output.str("/DeviceGray");
+            } else if (rec->colourSpace() == PDF::ImageColourSpace_Indexed) {
+                if ((err = output.str("[/Indexed /DeviceRGB ")) != nullptr)
+                    return err;
+                if ((err = output.num(rec->paletteEntries() - 1)) != nullptr)
+                    return err;
+                if ((err = output.str(" <")) != nullptr)
+                    return err;
+                const uint8_t* palette = rec->palette();
+                for (uint32_t i = 0; i < rec->paletteLength(); ++i) {
+                    if ((err = output.hex(palette[i])) != nullptr)
+                        return err;
+                }
+                err = output.str(">]");
+            } else {
+                err = output.str("/DeviceRGB");
+            }
+            if (err)
+                return err;
         }
-        if (err) {
+
+        if ((err = output.str(" /BitsPerComponent ")) != nullptr)
             return err;
+        if ((err = output.num(rec->bitsPerComponent())) != nullptr)
+            return err;
+
+        if (rec->mask().value() != 0) {
+            if ((err = output.str(" /Mask ")) != nullptr)
+                return err;
+            if ((err = output.num(rec->mask().value())) != nullptr)
+                return err;
+            if ((err = output.str(" 0 R")) != nullptr)
+                return err;
         }
-        if ((err = output.str(" /BitsPerComponent 8 /Filter /DCTDecode /Length ")) != nullptr)
+        if (rec->softMask().value() != 0) {
+            if ((err = output.str(" /SMask ")) != nullptr)
+                return err;
+            if ((err = output.num(rec->softMask().value())) != nullptr)
+                return err;
+            if ((err = output.str(" 0 R")) != nullptr)
+                return err;
+        }
+
+        if (rec->filter() == PDF::ImageFilter_DCT) {
+            if ((err = output.str(" /Filter /DCTDecode")) != nullptr)
+                return err;
+        }
+        if ((err = output.str(" /Length ")) != nullptr)
             return err;
         if ((err = output.num(rec->length())) != nullptr)
             return err;

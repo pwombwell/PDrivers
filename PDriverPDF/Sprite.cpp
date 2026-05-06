@@ -20,76 +20,6 @@
 
 #include <stddef.h>
 
-#if Medusa
-static const uint32_t sprite_fake_mask_colour = 0x00FFFFFFu;
-#endif
-
-#if PSDebugEscapes
-static MyError readescapestate(int *escaped) {
-    MyError err = XOS_ReadEscapeState(escaped);
-    if (!err) {
-        volatile uint32_t *debug_ptr = (volatile uint32_t *)(uintptr_t)0x100000;
-        *debug_ptr = (*escaped) ? 1u : 0u;
-    }
-    return err;
-}
-#endif
-
-static MyError sprite_check_escape(void) {
-    int escaped = 0;
-#if PSDebugEscapes
-    MyError err = readescapestate(&escaped);
-#else
-    MyError err = XOS_ReadEscapeState(&escaped);
-#endif
-    if (err)
-        return err;
-
-    if (escaped)
-        return ErrorBlock_Escape;
-
-    return nullptr;
-}
-
-static MyError sprite_inline_begin(int32_t width,
-                                           int32_t height,
-                                   Output& output)
-{
-    MyError err = output.str("BI\n/W ");
-    if (err) {
-        return err;
-    }
-    if ((err = output.num(width)) != nullptr)
-        return err;
-    if ((err = output.str(" /H ")) != nullptr)
-        return err;
-    if ((err = output.num(height)) != nullptr)
-        return err;
-    return output.str(" /CS /RGB /BPC 8 /F /AHx\nID\n");
-}
-
-static MyError sprite_inline_end(Output& output)
-{
-    return output.str(">\nEI\n");
-}
-
-static MyError sprite_inline_mask_begin(int32_t width,
-                                                int32_t height,
-                                        Output& output)
-{
-    MyError err = output.str("BI\n/W ");
-    if (err) {
-        return err;
-    }
-    if ((err = output.str(width)) != nullptr)
-        return err;
-    if ((err = output.str(" /H ")) != nullptr)
-        return err;
-    if ((err = output.str(height)) != nullptr)
-        return err;
-    return output.str(" /BPC 1 /IM true /F /AHx\nID\n");
-}
-
 static uint32_t sprite_ror(uint32_t value, uint32_t shift) {
     shift &= 31u;
     if (shift == 0u) {
@@ -122,249 +52,503 @@ static MyError sprite_translateby(int32_t dx,
     return output.str("cm\n");
 }
 
-static MyError sprite_output32bpp_inline(const Sprite::ResolvedSelector& sprite,
-                                                  const Sprite::Info& spriteInfo,
-                                                 bool useMask,
-                                                 JobWS& jobWS)
+static MyError sprite_do_image(PDF::ImageRecord& imageRecord, Output& output)
 {
     MyError err;
-    Output& output(jobWS.output());
-    
-    const Sprite::HeaderView hdr = sprite.header();
-    const uint8_t* image = hdr.imagePtr();
-    const uint8_t* mask = nullptr;
-
-    if (useMask)
-        mask = hdr.maskPtr();
-
-    uint32_t image_row_bytes = hdr.rowBytes();
-
-    uint32_t modeFlags;
-    if ((err = OS::xreadModeVariable(hdr.mode(), OS::ModeVar_ModeFlags,
-                                     modeFlags)) != nullptr)
+    if ((err = output.str("/Im")) != nullptr)
         return err;
-
-    modeFlags &= ModeFlag_DataFormatFamily_Mask | ModeFlag_DataFormatSub_RGB;
-
-    uint32_t mask_row_bytes = 0;
-    if (mask)
-        mask_row_bytes = ((spriteInfo.width() + 31u) >> 5) * 4u;
-
-    uint32_t row_index = hdr.height() - 1 - (uint32_t)jobWS.sourceclip_y;
-    image += row_index * image_row_bytes;
-    if (mask) {
-        mask += row_index * mask_row_bytes;
-    }
-
-    if ((err = sprite_inline_begin(spriteInfo.width(), spriteInfo.height(), output)) != nullptr)
+    if ((err = output.num(imageRecord.objectId().value())) != nullptr)
         return err;
-
-    int line_bytes = 0;
-
-    for (uint32_t row = 0; row < spriteInfo.height(); ++row) {
-        if ((err = sprite_check_escape()) != nullptr)
-            return err;
-
-        uint32_t pixel_index = (uint32_t)jobWS.sourceclip_x;
-        const uint8_t *img_ptr = image + (pixel_index << 2);
-        const uint8_t *mask_ptr = mask;
-        uint32_t mask_word = 0;
-        if (mask) {
-            uint32_t word_index = pixel_index >> 5;
-            mask_ptr = mask + (word_index << 2);
-            mask_word = *(const uint32_t *)mask_ptr;
-            mask_ptr += 4;
-            mask_word >>= (pixel_index & 31u);
-        }
-
-        for (uint32_t col = 0; col < spriteInfo.width(); ++col) {
-            uint32_t pixel;
-            int do_swizzle = 0;
-            if (mask) {
-                if ((mask_word & 1u) == 0u) {
-                    img_ptr += 4;
-                    pixel = sprite_fake_mask_colour;
-                } else {
-                    pixel = *(const uint32_t *)img_ptr;
-                    img_ptr += 4;
-                    do_swizzle = 1;
-                }
-                mask_word >>= 1;
-            } else {
-                pixel = *(const uint32_t *)img_ptr;
-                img_ptr += 4;
-                do_swizzle = 1;
-            }
-
-            if (do_swizzle && (modeFlags & ModeFlag_DataFormatSub_RGB) != 0u) {
-                uint32_t lr = pixel << 8;
-                pixel &= 0x0000FF00u;
-                pixel |= sprite_ror(lr, 24u);
-            }
-
-            if ((err = output.hex((uint8_t)(pixel & 0xFFu))) != nullptr)
-                return err;
-            if ((err = output.hex((uint8_t)((pixel >> 8) & 0xFFu))) != nullptr)
-                return err;
-            if ((err = output.hex((uint8_t)((pixel >> 16) & 0xFFu))) != nullptr)
-                return err;
-
-            line_bytes += 3;
-            if (line_bytes >= 96) {
-                if ((err = output.str('\n')) != nullptr)
-                    return err;
-                line_bytes = 0;
-            }
-
-            pixel_index++;
-            if (mask && (pixel_index & 31u) == 0u) {
-                mask_word = *(const uint32_t *)mask_ptr;
-                mask_ptr += 4;
-            }
-        }
-
-        image -= image_row_bytes;
-        if (mask) {
-            mask -= mask_row_bytes;
-        }
-    }
-
-    if (line_bytes != 0) {
-        if ((err = output.str('\n')) != nullptr)
-            return err;
-    }
-
-    return sprite_inline_end(output);
+    return output.str(" Do\n");
 }
 
-static MyError sprite_output16bpp_inline(const Sprite::ResolvedSelector& sprite,
-                                                  const Sprite::Info& spriteInfo,
-                                                  bool useMask,
-                                                  JobWS& jobWS)
+static uint32_t sprite_mask_row_bytes(Sprite::Pixel width)
+{
+    return ((uint32_t(width) + 31u) >> 5) * 4u;
+}
+
+static uint32_t sprite_packed_row_bytes(Sprite::Pixel width, uint32_t bitsPerPixel)
+{
+    return (uint32_t(width) * bitsPerPixel + 7u) >> 3;
+}
+
+static int32_t sprite_scaled_extent(Sprite::Pixels pixels,
+                                    int32_t multiplier,
+                                    int32_t divisor,
+                                    uint32_t eigFactor)
+{
+    int64_t value = (int64_t)pixels * multiplier * (1 << eigFactor);
+    if (divisor != 0)
+        value /= divisor;
+    return (int32_t)value;
+}
+
+static void sprite_store_rgb(uint32_t bbggrr00, uint8_t* out)
+{
+    out[0] = (uint8_t)((bbggrr00 >> 8) & 0xFFu);
+    out[1] = (uint8_t)((bbggrr00 >> 16) & 0xFFu);
+    out[2] = (uint8_t)((bbggrr00 >> 24) & 0xFFu);
+}
+
+static uint32_t sprite_lookup_rgb(const JobWS& job,
+                                  uint32_t pixval,
+                                  const ColourMapping& mapping);
+
+static uint32_t sprite_modeword_bpp(Sprite::Type type)
+{
+    switch (type) {
+        case Sprite::Type_Bpp1:      return 1;
+        case Sprite::Type_Bpp2:      return 2;
+        case Sprite::Type_Bpp4:      return 4;
+        case Sprite::Type_Bpp8:      return 8;
+        case Sprite::Type_Bpp16:
+        case Sprite::Type_Bpp16_565: return 16;
+        case Sprite::Type_Bpp32:     return 32;
+        case Sprite::Type_Packed24:  return 24;
+        default:                     return 0;
+    }
+}
+
+class SpritePDFImageBuilder
+{
+public:
+    SpritePDFImageBuilder(const Sprite::ResolvedSelector& sprite,
+                          const Sprite::Info& spriteInfo,
+                          const Sprite::PixelRect& sourceRect,
+                          const ColourMapping& mapping,
+                          bool useMask,
+                          JobWS& job)
+        : m_spriteInfo(spriteInfo)
+        , m_sourceRect(sourceRect)
+        , m_mapping(mapping)
+        , m_useMask(useMask)
+        , m_job(job)
+        , m_hdr(sprite.header())
+        , m_spritePalette()
+        , m_log2bpp(0)
+        , m_bitsPerPixel(0)
+        , m_modeFlags(0)
+        , m_nColour(0)
+        , m_type(Sprite::Type_Old)
+    {
+    }
+
+    MyError init();
+    MyError registerColourImage(PDF::ImageRecord*& imageRecord);
+    MyError registerMaskImage(PDF::ImageRecord*& imageRecord);
+
+private:
+    typedef uint32_t (*Map16Fn)(uint32_t, int);
+
+    Sprite::Pixel width() const { return m_sourceRect.width(); }
+    Sprite::Pixel height() const { return m_sourceRect.height(); }
+    bool isPaletted() const { return m_bitsPerPixel <= 8; }
+    bool hasAlpha() const {
+        return m_bitsPerPixel == 32 &&
+               (m_modeFlags & ModeFlag_DataFormatSub_Alpha) != 0u;
+    }
+    bool hasSpritePalette() const { return !m_spritePalette.isEmpty(); }
+
+    const uint8_t* imageRow(Sprite::Pixel y) const {
+        uint32_t row = m_hdr.height() - 1u - uint32_t(y);
+        return m_hdr.imagePtr() + row * m_hdr.rowBytes();
+    }
+
+    const uint8_t* maskRow(Sprite::Pixel y) const {
+        uint32_t row = m_hdr.height() - 1u - uint32_t(y);
+        return m_hdr.maskPtr() + row * sprite_mask_row_bytes((Sprite::Pixel)m_spriteInfo.width());
+    }
+
+    uint32_t readPalettedPixel(Point<Sprite::Pixel> point) const;
+    uint32_t read16Pixel(Point<Sprite::Pixel> point) const;
+    uint32_t read24Pixel(Point<Sprite::Pixel> point) const;
+    uint32_t read32Pixel(Point<Sprite::Pixel> point, uint8_t* alpha) const;
+    bool readMaskPixel(Point<Sprite::Pixel> point) const;
+
+    uint32_t lookupRGB(uint32_t pixval) const;
+    Map16Fn map16Fn() const;
+    MyError buildIndexed(uint8_t*& data, uint32_t& length,
+                         uint8_t*& palette, uint32_t& paletteLength);
+    MyError buildRGB(uint8_t*& data, uint32_t& length);
+    MyError buildMask(uint8_t*& data, uint32_t& length);
+    MyError buildSoftMask(uint8_t*& data, uint32_t& length);
+
+private:
+    const Sprite::Info&             m_spriteInfo;
+    const Sprite::PixelRect&        m_sourceRect;
+    const ColourMapping&            m_mapping;
+    bool                            m_useMask;
+    JobWS&                          m_job;
+    const Sprite::HeaderView        m_hdr;
+    Sprite::Palette                 m_spritePalette;
+    uint32_t                        m_log2bpp;
+    uint32_t                        m_bitsPerPixel;
+    uint32_t                        m_modeFlags;
+    uint32_t                        m_nColour;
+    Sprite::Type                    m_type;
+};
+
+MyError SpritePDFImageBuilder::init()
 {
     MyError err;
-    Output& output(jobWS.output());
- 
-    const Sprite::HeaderView hdr = sprite.header();
-    const uint8_t* image = hdr.imagePtr();
-    const uint8_t* mask = nullptr;
-
-    if (useMask)
-        mask = hdr.maskPtr();
-
-    uint32_t image_row_bytes = hdr.rowBytes();
-
-    uint32_t modeFlags;
-    if ((err = OS::xreadModeVariable(hdr.mode(), OS::ModeVar_ModeFlags, modeFlags)) != nullptr)
+    if ((err = OS::xreadModeVariable(m_hdr.mode(),
+                                     OS::ModeVar_Log2BPP,
+                                     m_log2bpp)) != nullptr)
+    {
         return err;
-
-    uint32_t nColour;
-    if ((err = OS::xreadModeVariable(hdr.mode(), OS::ModeVar_NColour, nColour)) != nullptr)
+    }
+    if ((err = OS::xreadModeVariable(m_hdr.mode(),
+                                     OS::ModeVar_ModeFlags,
+                                     m_modeFlags)) != nullptr)
+    {
         return err;
-
-    nColour++;
-    if (nColour == 65536 && !!(modeFlags & ModeFlag_FullPalette))
-        nColour >>= 1;
-
-    uint32_t (*map_fn)(uint32_t, int) = sprite_map565;
-    if (nColour < 32768)
-        map_fn = sprite_map444;
-    else if (nColour == 32768)
-        map_fn = sprite_map555;
-
-    int rgb = (modeFlags & ModeFlag_DataFormatSub_RGB) != 0u;
-
-    uint32_t mask_row_bytes = 0;
-    if (mask)
-        mask_row_bytes = ((spriteInfo.width() + 31u) >> 5) * 4u;
-
-    uint32_t row_index = hdr.height() - 1 - (uint32_t)jobWS.sourceclip_y;
-    image += row_index * image_row_bytes;
-    if (mask)
-        mask += row_index * mask_row_bytes;
-
-    if ((err = sprite_inline_begin(spriteInfo.width(), spriteInfo.height(), output)) != nullptr)
+    }
+    if ((err = OS::xreadModeVariable(m_hdr.mode(),
+                                     OS::ModeVar_NColour,
+                                     m_nColour)) != nullptr)
+    {
         return err;
+    }
 
-    int line_bytes = 0;
+    m_type = Sprite::ModeWord(m_hdr.mode()).isModeNumber()
+           ? Sprite::Type_Old
+           : Sprite::ModeWord(m_hdr.mode()).type();
 
-    for (uint32_t row = 0; row < spriteInfo.height(); ++row) {
-        if ((err = sprite_check_escape()) != nullptr)
-            return err;
+    m_bitsPerPixel = sprite_modeword_bpp(m_type);
+    if (m_bitsPerPixel == 0) {
+        if (m_log2bpp <= 5u)
+            m_bitsPerPixel = 1u << m_log2bpp;
+        else if (m_log2bpp == 6u)
+            m_bitsPerPixel = 24;
+    }
 
-        uint32_t pixel_index = (uint32_t)jobWS.sourceclip_x;
-        const uint8_t *img_ptr = image + (pixel_index << 1);
-        img_ptr = (const uint8_t *)((uintptr_t)img_ptr & ~3u);
-        uint32_t pixel_word = *(const uint32_t *)img_ptr;
-        img_ptr += 4;
-        if ((pixel_index & 1u) != 0)
-            pixel_word >>= 16;
+    if (isPaletted() && m_hdr.hasPalette()) {
+        Sprite::Palette palette = m_hdr.palette();
+        if (palette.size() >= (1u << m_bitsPerPixel))
+            m_spritePalette = palette;
+    }
 
-        const uint8_t *mask_ptr = mask;
-        uint32_t mask_word = 0;
-        if (mask) {
-            uint32_t word_index = pixel_index >> 5;
-            mask_ptr = mask + (word_index << 2);
-            mask_word = *(const uint32_t *)mask_ptr;
-            mask_ptr += 4;
-            mask_word >>= (pixel_index & 31u);
+    return nullptr;
+}
+
+uint32_t SpritePDFImageBuilder::lookupRGB(uint32_t pixval) const
+{
+    if (m_mapping.kind == ColourMapping::None &&
+        hasSpritePalette() &&
+        pixval < m_spritePalette.size())
+    {
+        return m_spritePalette[pixval].on;
+    }
+
+    return sprite_lookup_rgb(m_job, pixval, m_mapping);
+}
+
+SpritePDFImageBuilder::Map16Fn SpritePDFImageBuilder::map16Fn() const
+{
+    uint32_t colours = m_nColour + 1u;
+    if (colours == 65536u && !!(m_modeFlags & ModeFlag_FullPalette))
+        colours >>= 1;
+
+    if (colours < 32768u)
+        return sprite_map444;
+    if (colours == 32768u)
+        return sprite_map555;
+    return sprite_map565;
+}
+
+uint32_t SpritePDFImageBuilder::readPalettedPixel(Point<Sprite::Pixel> point) const
+{
+    uint32_t bitIndex = uint32_t(point.x) * m_bitsPerPixel;
+    const uint32_t* wordPtr =
+        (const uint32_t*)(imageRow(point.y) + ((bitIndex >> 5) << 2));
+    uint32_t word = *wordPtr;
+    if ((bitIndex & 31u) != 0u)
+        word = sprite_ror(word, bitIndex & 31u);
+
+    return word & ((1u << m_bitsPerPixel) - 1u);
+}
+
+uint32_t SpritePDFImageBuilder::read16Pixel(Point<Sprite::Pixel> point) const
+{
+    const uint8_t* ptr = imageRow(point.y) + (uint32_t(point.x) << 1);
+    ptr = (const uint8_t*)((uintptr_t)ptr & ~3u);
+    uint32_t word = *(const uint32_t*)ptr;
+    if ((uint32_t(point.x) & 1u) != 0u)
+        word >>= 16;
+
+    int rgb = (m_modeFlags & ModeFlag_DataFormatSub_RGB) != 0u;
+    return map16Fn()(word & 0xffffu, rgb);
+}
+
+uint32_t SpritePDFImageBuilder::read24Pixel(Point<Sprite::Pixel> point) const
+{
+    const uint8_t* ptr = imageRow(point.y) + uint32_t(point.x) * 3u;
+    if ((m_modeFlags & ModeFlag_DataFormatSub_RGB) != 0u)
+        return (uint32_t(ptr[2]) << 16) | (uint32_t(ptr[1]) << 8) | ptr[0];
+
+    return (uint32_t(ptr[0]) << 16) | (uint32_t(ptr[1]) << 8) | ptr[2];
+}
+
+uint32_t SpritePDFImageBuilder::read32Pixel(Point<Sprite::Pixel> point,
+                                            uint8_t* alpha) const
+{
+    const uint8_t* ptr = imageRow(point.y) + (uint32_t(point.x) << 2);
+    uint32_t pixel = *(const uint32_t*)ptr;
+
+    if (alpha != nullptr)
+        *alpha = (uint8_t)((pixel >> 24) & 0xffu);
+
+    if ((m_modeFlags & ModeFlag_DataFormatSub_RGB) != 0u) {
+        uint32_t lr = pixel << 8;
+        pixel &= 0x0000FF00u;
+        pixel |= sprite_ror(lr, 24u);
+    }
+
+    return pixel;
+}
+
+bool SpritePDFImageBuilder::readMaskPixel(Point<Sprite::Pixel> point) const
+{
+    const uint8_t* row = maskRow(point.y);
+    const uint32_t* wordPtr = (const uint32_t*)(row + ((uint32_t(point.x) >> 5) << 2));
+    uint32_t word = *wordPtr;
+    word >>= (uint32_t(point.x) & 31u);
+    return (word & 1u) != 0u;
+}
+
+MyError SpritePDFImageBuilder::buildIndexed(uint8_t*& data, uint32_t& length,
+                                            uint8_t*& palette, uint32_t& paletteLength)
+{
+    uint32_t entries = 1u << m_bitsPerPixel;
+    paletteLength = entries * 3u;
+    palette = new uint8_t[paletteLength];
+    if (palette == nullptr)
+        return MyError::OOM();
+
+    for (uint32_t i = 0; i < entries; ++i)
+        sprite_store_rgb(lookupRGB(i), palette + i * 3u);
+
+    uint32_t rowBytes = sprite_packed_row_bytes(width(), m_bitsPerPixel);
+    length = rowBytes * uint32_t(height());
+    data = new uint8_t[length];
+    if (data == nullptr)
+        return MyError::OOM();
+
+    uint8_t* out = data;
+    for (Sprite::Pixel y = 0; y < height(); ++y) {
+        uint8_t outByte = 0;
+        uint32_t outBits = 0;
+
+        for (Sprite::Pixel x = 0; x < width(); ++x) {
+            Point<Sprite::Pixel> point(m_sourceRect.x0 + x, m_sourceRect.y0 + y);
+            uint32_t pixval = readPalettedPixel(point);
+            outByte |= (uint8_t)(pixval << (8u - m_bitsPerPixel - outBits));
+            outBits += m_bitsPerPixel;
+            if (outBits == 8u) {
+                *out++ = outByte;
+                outByte = 0;
+                outBits = 0;
+            }
         }
 
-        for (uint32_t col = 0; col < spriteInfo.width(); ++col) {
-            uint32_t packed_pixel;
-            if (mask) {
-                if ((mask_word & 1u) != 0u) {
-                    packed_pixel = pixel_word & 0xFFFFu;
-                } else {
-                    packed_pixel = sprite_fake_mask_colour & 0xFFFFu;
-                }
-                mask_word >>= 1;
-            } else {
-                packed_pixel = pixel_word & 0xFFFFu;
-            }
+        if (outBits != 0u)
+            *out++ = outByte;
+    }
 
-            uint32_t pixel = map_fn(packed_pixel, rgb);
+    return nullptr;
+}
 
-            if ((err = output.hex((uint8_t)(pixel & 0xFFu))) != nullptr)
-                return err;
-            if ((err = output.hex((uint8_t)((pixel >> 8) & 0xFFu))) != nullptr)
-                return err;
-            if ((err = output.hex((uint8_t)((pixel >> 16) & 0xFFu))) != nullptr)
-                return err;
+MyError SpritePDFImageBuilder::buildRGB(uint8_t*& data, uint32_t& length)
+{
+    length = uint32_t(width()) * uint32_t(height()) * 3u;
+    data = new uint8_t[length];
+    if (data == nullptr)
+        return MyError::OOM();
 
-            line_bytes += 3;
-            if (line_bytes >= 96) {
-                if ((err = output.str('\n')) != nullptr)
-                    return err;
-                line_bytes = 0;
-            }
+    uint8_t* out = data;
+    for (Sprite::Pixel y = 0; y < height(); ++y) {
+        for (Sprite::Pixel x = 0; x < width(); ++x) {
+            Point<Sprite::Pixel> point(m_sourceRect.x0 + x, m_sourceRect.y0 + y);
+            uint32_t rgb;
+            if (m_bitsPerPixel <= 8)
+                rgb = lookupRGB(readPalettedPixel(point));
+            else if (m_bitsPerPixel == 16)
+                rgb = read16Pixel(point);
+            else if (m_bitsPerPixel == 24)
+                rgb = read24Pixel(point);
+            else
+                rgb = read32Pixel(point, nullptr);
 
-            if ((pixel_index & 1u) == 0u) {
-                pixel_word >>= 16;
-            } else {
-                pixel_word = *(const uint32_t *)img_ptr;
-                img_ptr += 4;
-            }
-            pixel_index++;
-
-            if (mask && (pixel_index & 31u) == 0u) {
-                mask_word = *(const uint32_t *)mask_ptr;
-                mask_ptr += 4;
-            }
-        }
-
-        image -= image_row_bytes;
-        if (mask) {
-            mask -= mask_row_bytes;
+            out[0] = (uint8_t)(rgb & 0xffu);
+            out[1] = (uint8_t)((rgb >> 8) & 0xffu);
+            out[2] = (uint8_t)((rgb >> 16) & 0xffu);
+            out += 3;
         }
     }
 
-    if (line_bytes != 0) {
-        if ((err = output.str('\n')) != nullptr)
+    return nullptr;
+}
+
+MyError SpritePDFImageBuilder::buildMask(uint8_t*& data, uint32_t& length)
+{
+    uint32_t rowBytes = sprite_packed_row_bytes(width(), 1);
+    length = rowBytes * uint32_t(height());
+    data = new uint8_t[length];
+    if (data == nullptr)
+        return MyError::OOM();
+
+    uint8_t* out = data;
+    for (Sprite::Pixel y = 0; y < height(); ++y) {
+        uint8_t outByte = 0;
+        uint32_t outBits = 0;
+
+        for (Sprite::Pixel x = 0; x < width(); ++x) {
+            Point<Sprite::Pixel> point(m_sourceRect.x0 + x, m_sourceRect.y0 + y);
+            if (readMaskPixel(point))
+                outByte |= (uint8_t)(0x80u >> outBits);
+
+            outBits++;
+            if (outBits == 8u) {
+                *out++ = outByte;
+                outByte = 0;
+                outBits = 0;
+            }
+        }
+
+        if (outBits != 0u)
+            *out++ = outByte;
+    }
+
+    return nullptr;
+}
+
+MyError SpritePDFImageBuilder::buildSoftMask(uint8_t*& data, uint32_t& length)
+{
+    length = uint32_t(width()) * uint32_t(height());
+    data = new uint8_t[length];
+    if (data == nullptr)
+        return MyError::OOM();
+
+    uint8_t* out = data;
+    for (Sprite::Pixel y = 0; y < height(); ++y) {
+        for (Sprite::Pixel x = 0; x < width(); ++x) {
+            Point<Sprite::Pixel> point(m_sourceRect.x0 + x, m_sourceRect.y0 + y);
+            uint8_t alpha = 255;
+            read32Pixel(point, &alpha);
+            *out++ = alpha;
+        }
+    }
+
+    return nullptr;
+}
+
+MyError SpritePDFImageBuilder::registerMaskImage(PDF::ImageRecord*& imageRecord)
+{
+    imageRecord = nullptr;
+
+    if (width() <= 0 || height() <= 0)
+        return nullptr;
+
+    uint8_t* data = nullptr;
+    uint32_t length = 0;
+    MyError err = buildMask(data, length);
+    if (err != nullptr) {
+        delete[] data;
+        return err;
+    }
+
+    imageRecord = m_job.m_pdfDocument.registerImage(uint32_t(width()),
+                                                    uint32_t(height()),
+                                                    PDF::ImageColourSpace_Gray,
+                                                    1,
+                                                    data,
+                                                    length,
+                                                    nullptr,
+                                                    0,
+                                                    true);
+    delete[] data;
+    if (imageRecord == nullptr)
+        return MyError::OOM();
+    return nullptr;
+}
+
+MyError SpritePDFImageBuilder::registerColourImage(PDF::ImageRecord*& imageRecord)
+{
+    imageRecord = nullptr;
+
+    PDF::ImageRecord* maskRecord = nullptr;
+    if (m_useMask && m_hdr.maskPtr() != nullptr) {
+        MyError err = registerMaskImage(maskRecord);
+        if (err != nullptr)
             return err;
     }
 
-    return sprite_inline_end(output);
+    PDF::ImageRecord* softMaskRecord = nullptr;
+    if (hasAlpha()) {
+        uint8_t* softMask = nullptr;
+        uint32_t softMaskLength = 0;
+        MyError err = buildSoftMask(softMask, softMaskLength);
+        if (err != nullptr) {
+            delete[] softMask;
+            return err;
+        }
+
+        softMaskRecord = m_job.m_pdfDocument.registerImage(uint32_t(width()),
+                                                           uint32_t(height()),
+                                                           PDF::ImageColourSpace_Gray,
+                                                           8,
+                                                           softMask,
+                                                           softMaskLength);
+        delete[] softMask;
+        if (softMaskRecord == nullptr)
+            return MyError::OOM();
+    }
+
+    uint8_t* data = nullptr;
+    uint32_t length = 0;
+    uint8_t* palette = nullptr;
+    uint32_t paletteLength = 0;
+    PDF::ImageColourSpace colourSpace = PDF::ImageColourSpace_Rgb;
+    uint32_t bitsPerComponent = 8;
+
+    MyError err;
+    if (isPaletted()) {
+        colourSpace = PDF::ImageColourSpace_Indexed;
+        bitsPerComponent = m_bitsPerPixel;
+        err = buildIndexed(data, length, palette, paletteLength);
+    } else {
+        err = buildRGB(data, length);
+    }
+    if (err != nullptr) {
+        delete[] data;
+        delete[] palette;
+        return err;
+    }
+
+    PDF::ObjectId maskObject;
+    if (maskRecord != nullptr)
+        maskObject = maskRecord->objectId();
+
+    PDF::ObjectId softMaskObject;
+    if (softMaskRecord != nullptr)
+        softMaskObject = softMaskRecord->objectId();
+
+    imageRecord = m_job.m_pdfDocument.registerImage(uint32_t(width()),
+                                                    uint32_t(height()),
+                                                    colourSpace,
+                                                    bitsPerComponent,
+                                                    data,
+                                                    length,
+                                                    palette,
+                                                    paletteLength,
+                                                    false,
+                                                    maskObject,
+                                                    softMaskObject);
+    delete[] data;
+    delete[] palette;
+    if (imageRecord == nullptr)
+        return MyError::OOM();
+    return nullptr;
 }
 
 static uint32_t sprite_lookup_rgb(const JobWS& job,
@@ -386,7 +570,7 @@ static uint32_t sprite_lookup_rgb(const JobWS& job,
         }
 
         case ColourMapping::ColourTrans: {
-            uint8_t value = mapping.byteTable()[pixval >> 2];
+            uint8_t value = mapping.byteTable()[pixval];
 
             if (job.info.isColour()) {
                 const ColourJob& colourJob(toColourJob(job));
@@ -400,128 +584,6 @@ static uint32_t sprite_lookup_rgb(const JobWS& job,
     }
 
     return pixval_lookup(pixval, job);
-}
-
-static MyError sprite_output_paletted_inline(const Sprite::ResolvedSelector& sprite,
-                                                      const Sprite::Info& spriteInfo,
-                                                      bool useMask,
-                                             const ColourMapping& mapping,
-                                                      JobWS& job)
-{
-    MyError err;
-    Output& output(job.output());
-
-    const Sprite::HeaderView hdr = sprite.header();
-    const uint8_t* image = hdr.imagePtr();
-    const uint8_t* mask = nullptr;
-    if (useMask)
-        mask = hdr.maskPtr();
-
-    uint32_t image_row_bytes = hdr.rowBytes();
-
-    uint32_t log2bpp;
-    if ((err = OS::xreadModeVariable(hdr.mode(),
-                                     OS::ModeVar_Log2BPP,
-                                     log2bpp)) != nullptr)
-        return err;
-
-    if (log2bpp > 3u)
-        return nullptr;
-
-    uint32_t bits_per_pixel = 1u << log2bpp;
-    uint32_t pixel_mask = (1u << bits_per_pixel) - 1u;
-
-    uint32_t mask_row_bytes = 0;
-    if (mask)
-        mask_row_bytes = ((spriteInfo.width() + 31u) >> 5) * 4u;
-
-    uint32_t row_index = hdr.height() - 1 - (uint32_t)job.sourceclip_y;
-    image += row_index * image_row_bytes;
-    if (mask) {
-        mask += row_index * mask_row_bytes;
-    }
-
-    if ((err = sprite_inline_begin(spriteInfo.width(), spriteInfo.height(), output)) != nullptr)
-        return err;
-
-    int line_bytes = 0;
-
-    for (uint32_t row = 0; row < spriteInfo.height(); ++row) {
-        if ((err = sprite_check_escape()) != nullptr)
-            return err;
-
-        uint32_t pixel_index = (uint32_t)job.sourceclip_x;
-        uint32_t bit_index = pixel_index * bits_per_pixel;
-        const uint8_t *row_ptr = image;
-        const uint32_t *data_word_ptr = (const uint32_t *)(row_ptr + ((bit_index >> 5) << 2));
-        uint32_t data_word = *data_word_ptr++;
-        if ((bit_index & 31u) != 0u) {
-            data_word = sprite_ror(data_word, bit_index & 31u);
-        }
-
-        const uint8_t *mask_ptr = mask;
-        uint32_t mask_word = 0;
-        if (mask) {
-            uint32_t word_index = pixel_index >> 5;
-            mask_ptr = mask + (word_index << 2);
-            mask_word = *(const uint32_t *)mask_ptr;
-            mask_ptr += 4;
-            mask_word >>= (pixel_index & 31u);
-        }
-
-        for (uint32_t col = 0; col < spriteInfo.width(); ++col) {
-            uint32_t pixval = data_word & pixel_mask;
-            data_word = sprite_ror(data_word, bits_per_pixel);
-            bit_index += bits_per_pixel;
-            if ((bit_index & 31u) == 0u) {
-                data_word = *data_word_ptr++;
-            }
-
-            uint32_t pixel;
-            if (mask) {
-                if ((mask_word & 1u) == 0u) {
-                    pixel = sprite_fake_mask_colour;
-                } else {
-                    pixel = sprite_lookup_rgb(job, pixval, mapping);
-                }
-                mask_word >>= 1;
-                if ((pixel_index & 31u) == 31u) {
-                    mask_word = *(const uint32_t *)mask_ptr;
-                    mask_ptr += 4;
-                }
-            } else {
-                pixel = sprite_lookup_rgb(job, pixval, mapping);
-            }
-
-            if ((err = output.hex((uint8_t)(pixel & 0xFFu))) != nullptr)
-                return err;
-            if ((err = output.hex((uint8_t)((pixel >> 8) & 0xFFu))) != nullptr)
-                return err;
-            if ((err = output.hex((uint8_t)((pixel >> 16) & 0xFFu))) != nullptr)
-                return err;
-
-            line_bytes += 3;
-            if (line_bytes >= 96) {
-                if ((err = output.str('\n')) != nullptr)
-                    return err;
-                line_bytes = 0;
-            }
-
-            pixel_index++;
-        }
-
-        image -= image_row_bytes;
-        if (mask) {
-            mask -= mask_row_bytes;
-        }
-    }
-
-    if (line_bytes != 0) {
-        if ((err = output.str('\n')) != nullptr)
-            return err;
-    }
-
-    return sprite_inline_end(output);
 }
 
 MyError sprite_mask_commonoutput(const Sprite::Selector& spriteIn,
@@ -538,82 +600,26 @@ MyError sprite_mask_commonoutput(const Sprite::Selector& spriteIn,
     Sprite::ResolvedSelector sprite;
     if ((err = spriteIn.resolve(sprite)) != nullptr)
         return err;
-    
+
     const Sprite::HeaderView hdr = sprite.header();
-    const uint8_t* mask = hdr.maskPtr();
-    if (mask == nullptr)
+    if (hdr.maskPtr() == nullptr)
         return output.str("0 0 1 1 re\nf\n");
 
-    // Calulate mask's width from the sprite's pixel width.
-    uint32_t mask_row_bytes = ((spriteInfo.width() + 31u) >> 5) * 4u;
-
-    uint32_t row_index = hdr.height() - 1 - (uint32_t)job.sourceclip_y;
-    mask += row_index * mask_row_bytes;
-
-    if ((err = sprite_inline_mask_begin(spriteInfo.width(), spriteInfo.height(), output)) != nullptr)
+    Sprite::PixelRect sourceRect(job.sourceclip_x,
+                                 job.sourceclip_y,
+                                 job.sourceclip_x + (Sprite::Pixel)clip.width,
+                                 job.sourceclip_y + (Sprite::Pixel)clip.height);
+    ColourMapping maskMapping(nullptr);
+    SpritePDFImageBuilder builder(sprite, spriteInfo, sourceRect,
+                                  maskMapping, false, job);
+    if ((err = builder.init()) != nullptr)
         return err;
 
-    int line_bytes = 0;
-    for (uint32_t row = 0; row < spriteInfo.height(); ++row) {
-        if ((err = sprite_check_escape()) != nullptr)
-            return err;
+    PDF::ImageRecord* imageRecord;
+    if ((err = builder.registerMaskImage(imageRecord)) != nullptr)
+        return err;
 
-        uint32_t pixel_index = (uint32_t)job.sourceclip_x;
-        uint32_t word_index = pixel_index >> 5;
-        const uint8_t *mask_ptr = mask + (word_index << 2);
-        uint32_t mask_word = *(const uint32_t *)mask_ptr;
-        mask_ptr += 4;
-        mask_word >>= (pixel_index & 31u);
-
-        uint8_t out_byte = 0;
-        uint32_t out_bits = 0;
-
-        for (uint32_t col = 0; col < spriteInfo.width(); ++col) {
-            if ((mask_word & 1u) != 0u) {
-                out_byte |= (uint8_t)(0x80u >> out_bits);
-            }
-            out_bits++;
-            if (out_bits == 8u) {
-                if ((err = output.hex(out_byte)) != nullptr)
-                    return err;
-                line_bytes++;
-                if (line_bytes >= 48) {
-                    if ((err = output.str('\n')) != nullptr)
-                        return err;
-                    line_bytes = 0;
-                }
-                out_bits = 0;
-                out_byte = 0;
-            }
-
-            mask_word >>= 1;
-            pixel_index++;
-            if ((pixel_index & 31u) == 0u) {
-                mask_word = *(const uint32_t *)mask_ptr;
-                mask_ptr += 4;
-            }
-        }
-
-        if (out_bits != 0u) {
-            if ((err = output.hex(out_byte)) != nullptr)
-                return err;
-            line_bytes++;
-            if (line_bytes >= 48) {
-                if ((err = output.str('\n')) != nullptr)
-                    return err;
-                line_bytes = 0;
-            }
-        }
-
-        mask -= mask_row_bytes;
-    }
-
-    if (line_bytes != 0) {
-        if ((err = output.str('\n')) != nullptr)
-            return err;
-    }
-
-    return sprite_inline_end(output);
+    return sprite_do_image(*imageRecord, output);
 }
 
 
@@ -628,25 +634,24 @@ MyError sprite_commonoutput(const Sprite::Selector& spriteIn,
     MyError err;
     (void)log2bpc;
 
-    uint32_t log2bpp;
-    if ((err = OS::xreadModeVariable(spriteInfo.mode(), OS::ModeVar_Log2BPP, log2bpp)) != nullptr)
-        return err;
-
     Sprite::ResolvedSelector sprite;
     if ((err = spriteIn.resolve(sprite)) != nullptr)
         return err;
 
-    if (log2bpp == 5u) {
-        return sprite_output32bpp_inline(sprite, spriteInfo,
-                                         useMask, job);
-    }
-    if (log2bpp == 4u) {
-        return sprite_output16bpp_inline(sprite, spriteInfo,
-                                         useMask, job);
-    }
+    Sprite::PixelRect sourceRect(job.sourceclip_x,
+                                 job.sourceclip_y,
+                                 job.sourceclip_x + (Sprite::Pixel)clip.width,
+                                 job.sourceclip_y + (Sprite::Pixel)clip.height);
+    SpritePDFImageBuilder builder(sprite, spriteInfo, sourceRect,
+                                  mapping, useMask, job);
+    if ((err = builder.init()) != nullptr)
+        return err;
 
-    return sprite_output_paletted_inline(sprite, spriteInfo,
-                                         useMask, mapping, job);
+    PDF::ImageRecord* imageRecord;
+    if ((err = builder.registerColourImage(imageRecord)) != nullptr)
+        return err;
+
+    return sprite_do_image(*imageRecord, job.output());
 }
 
 MyError sprite_put(const Sprite::Selector& sprite,
@@ -669,7 +674,8 @@ MyError sprite_put(const Sprite::Selector& sprite,
     job.sourceclip_x = 0;
     job.sourceclip_y = 0;
 
-    ScopedPassthrough(ws.interceptMgr(), Passthrough_Sprite);
+    ScopedPassthrough passthrough(ws.interceptMgr(), Passthrough_Sprite);
+    (void)passthrough;
 
 #if PSCoordSpeedUps
     if ((err = ensure_OScoords(output, job)) != nullptr)
@@ -745,21 +751,22 @@ MyError sprite_put(const Sprite::Selector& sprite,
             scale_y_div = (int32_t)scale_factors->divisorY;
         }
 
-        int64_t pixel_scale_x = (int64_t)scale_x * (1 << job.screenVars.currxeig);
-        int64_t pixel_scale_y = (int64_t)scale_y * (1 << job.screenVars.curryeig);
-        pixel_scale_x = scale_x_div ? (pixel_scale_x / scale_x_div) : pixel_scale_x;
-        pixel_scale_y = scale_y_div ? (pixel_scale_y / scale_y_div) : pixel_scale_y;
+        int32_t draw_w = sprite_scaled_extent((Sprite::Pixels)spriteInfo.width(),
+                                              scale_x,
+                                              scale_x_div,
+                                              job.screenVars.currxeig);
+        int32_t draw_h = sprite_scaled_extent((Sprite::Pixels)spriteInfo.height(),
+                                              scale_y,
+                                              scale_y_div,
+                                              job.screenVars.curryeig);
 
-        int64_t draw_w = (int64_t)spriteInfo.width() * pixel_scale_x;
-        int64_t draw_h = (int64_t)spriteInfo.height() * pixel_scale_y;
-
-        if ((err = output.numSpace((int32_t)draw_w)) != nullptr)
+        if ((err = output.numSpace(draw_w)) != nullptr)
             goto sprite_put_cleanup;
         if ((err = output.numSpace(0)) != nullptr)
             goto sprite_put_cleanup;
         if ((err = output.numSpace(0)) != nullptr)
             goto sprite_put_cleanup;
-        if ((err = output.numSpace((int32_t)draw_h)) != nullptr)
+        if ((err = output.numSpace(draw_h)) != nullptr)
             goto sprite_put_cleanup;
         if ((err = output.numSpace(0)) != nullptr)
             goto sprite_put_cleanup;
@@ -796,7 +803,6 @@ static MyError sprite_mask(const Sprite::Selector& sprite,
     MyError err;
     CoreWS& ws = CoreWS::instance();
 
-    PDriverWS& psWS = *(PDriverWS *)&ws;
     Output& output(job.output());
 
     Sprite::Info spriteInfo;
@@ -804,7 +810,10 @@ static MyError sprite_mask(const Sprite::Selector& sprite,
     job.sourceclip_x = 0;
     job.sourceclip_y = 0;
 
-    ScopedPassthrough(ws.interceptMgr(), Passthrough_Sprite);
+    ScopedPassthrough passthrough(ws.interceptMgr(), Passthrough_Sprite);
+    (void)passthrough;
+    (void)gcolAction;
+    (void)trans_table;
 
 #if PSCoordSpeedUps
     if ((err = ensure_OScoords(output, job)) != nullptr)
@@ -826,7 +835,6 @@ static MyError sprite_mask(const Sprite::Selector& sprite,
         goto sprite_mask_cleanup;
     }
 
-    (void)scale;
     {
         int32_t scale_x = 1;
         int32_t scale_y = 1;
@@ -841,21 +849,22 @@ static MyError sprite_mask(const Sprite::Selector& sprite,
             scale_y_div = (int32_t)scale->divisorY;
         }
 
-        int64_t pixel_scale_x = (int64_t)scale_x * (1 << job.screenVars.currxeig);
-        int64_t pixel_scale_y = (int64_t)scale_y * (1 << job.screenVars.curryeig);
-        pixel_scale_x = scale_x_div ? (pixel_scale_x / scale_x_div) : pixel_scale_x;
-        pixel_scale_y = scale_y_div ? (pixel_scale_y / scale_y_div) : pixel_scale_y;
+        int32_t draw_w = sprite_scaled_extent((Sprite::Pixels)spriteInfo.width(),
+                                              scale_x,
+                                              scale_x_div,
+                                              job.screenVars.currxeig);
+        int32_t draw_h = sprite_scaled_extent((Sprite::Pixels)spriteInfo.height(),
+                                              scale_y,
+                                              scale_y_div,
+                                              job.screenVars.curryeig);
 
-        int64_t draw_w = (int64_t)spriteInfo.width() * pixel_scale_x;
-        int64_t draw_h = (int64_t)spriteInfo.height() * pixel_scale_y;
-
-        if ((err = output.numSpace((int32_t)draw_w)) != nullptr)
+        if ((err = output.numSpace(draw_w)) != nullptr)
             goto sprite_mask_cleanup;
         if ((err = output.numSpace(0)) != nullptr)
             goto sprite_mask_cleanup;
         if ((err = output.numSpace(0)) != nullptr)
             goto sprite_mask_cleanup;
-        if ((err = output.numSpace((int32_t)draw_h)) != nullptr)
+        if ((err = output.numSpace(draw_h)) != nullptr)
             goto sprite_mask_cleanup;
         if ((err = output.numSpace(0)) != nullptr)
             goto sprite_mask_cleanup;

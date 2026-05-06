@@ -184,6 +184,92 @@ extern const uint32_t PDumperReason_MiscOp = 7u;
 
 extern const uint32_t SpriteType_New16bpp = 5u;
 extern const uint32_t SpriteType_New32bpp = 6u;
+
+static bool replayModeVars(OS::Mode mode,
+                           uint32_t& modeFlags,
+                           uint32_t& nColour,
+                           uint32_t& log2bpp)
+{
+    modeFlags = 0;
+    nColour = 255;
+    log2bpp = 3;
+
+    uint32_t modeWordValue = mode.toNumber();
+    if (modeWordValue < 256u) {
+        switch (modeWordValue) {
+            case 0: case 18:
+                nColour = 1;
+                log2bpp = 0;
+                return true;
+
+            case 1: case 4: case 8: case 11: case 15: case 19:
+                nColour = 3;
+                log2bpp = 1;
+                return true;
+
+            case 2: case 5: case 9: case 12: case 16: case 20:
+            case 22: case 25: case 27:
+                nColour = 15;
+                log2bpp = 2;
+                if (modeWordValue == 27)
+                    modeFlags = ModeFlag_GreyscalePalette;
+                return true;
+
+            default:
+                nColour = 255;
+                log2bpp = 3;
+                return true;
+        }
+    }
+
+    Sprite::ModeWord modeWord(mode);
+    modeFlags = modeWord.modeFlags();
+    switch (modeWord.type()) {
+        case Sprite::Type_Bpp1:
+            nColour = 1;
+            log2bpp = 0;
+            return true;
+
+        case Sprite::Type_Bpp2:
+            nColour = 3;
+            log2bpp = 1;
+            return true;
+
+        case Sprite::Type_Bpp4:
+            nColour = 15;
+            log2bpp = 2;
+            return true;
+
+        case Sprite::Type_Bpp8:
+            nColour = 255;
+            log2bpp = 3;
+            return true;
+
+        case Sprite::Type_Bpp16:
+            nColour = 32767;
+            log2bpp = 4;
+            return true;
+
+        case Sprite::Type_Bpp16_565:
+            nColour = 65535;
+            log2bpp = 4;
+            modeFlags |= ModeFlag_64k;
+            return true;
+
+        case Sprite::Type_Bpp32:
+            nColour = 0xffffffffu;
+            log2bpp = 5;
+            return true;
+
+        case Sprite::Type_Packed24:
+            nColour = 16777215;
+            log2bpp = 6;
+            return true;
+
+        default:
+            return false;
+    }
+}
 extern const uint32_t UpCall_PDumperAction = 23u;
 
 static bool replayDebugEnabled()
@@ -365,18 +451,11 @@ extern "C" _kernel_oserror* _swix(int swiNo, unsigned int flags, ...)
             OS::Mode* outMode = va_arg(args, OS::Mode*);
             if (header != nullptr) {
                 Sprite::HeaderView view(header);
-                uint32_t bpp = 8;
-                switch (Sprite::ModeWord(header->mode).type()) {
-                case Sprite::Type_Bpp1: bpp = 1; break;
-                case Sprite::Type_Bpp2: bpp = 2; break;
-                case Sprite::Type_Bpp4: bpp = 4; break;
-                case Sprite::Type_Bpp8: bpp = 8; break;
-                case Sprite::Type_Bpp16:
-                case Sprite::Type_Bpp16_565: bpp = 16; break;
-                case Sprite::Type_Bpp32:
-                case Sprite::Type_Packed24: bpp = 32; break;
-                default: bpp = 8; break;
-                }
+                uint32_t modeFlags, nColour, log2bpp;
+                replayModeVars(header->mode, modeFlags, nColour, log2bpp);
+                UNUSED(modeFlags);
+                UNUSED(nColour);
+                uint32_t bpp = log2bpp == 6u ? 24u : (1u << log2bpp);
                 if (outWidth != nullptr)
                     *outWidth = (int)view.width((uint8_t)bpp);
                 if (outHeight != nullptr)
@@ -482,6 +561,11 @@ MyError CoreJobWS::makePersistentNoSuffix(MyError err)
 uint32_t InterceptColTrans::readPalette(uint32_t pixval, uint32_t type)
 {
     UNUSED(type);
+    if (pixval < 16u) {
+        uint32_t grey = pixval * 17u;
+        return (grey << 24) | (grey << 16) | (grey << 8);
+    }
+
     return pixval << 8;
 }
 
@@ -1159,19 +1243,21 @@ MyError convertCardinal4(uint32_t value, char* buffer, uint32_t size)
 
 MyError xreadModeVariable(Mode mode, ModeVar var, uint32_t& value)
 {
-    UNUSED(mode);
+    uint32_t modeFlags, nColour, log2bpp;
+    replayModeVars(mode, modeFlags, nColour, log2bpp);
+
     switch (var) {
     case ModeVar_ModeFlags:
-        value = 0;
+        value = modeFlags;
         break;
     case ModeVar_NColour:
-        value = 255;
+        value = nColour;
         break;
     case ModeVar_Log2BPP:
-        value = 3;
+        value = log2bpp;
         break;
     case ModeVar_Log2BPC:
-        value = 3;
+        value = log2bpp;
         break;
     case ModeVar_XEigFactor:
     case ModeVar_YEigFactor:
