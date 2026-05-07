@@ -9,6 +9,16 @@ namespace PDF {
 class FontRecord;
 }
 
+#ifdef PSTextSpeedUps
+#if PSTextSpeedUps
+#define PDFTextSpeedUps 1
+#endif
+#endif
+
+#ifndef PDFTextSpeedUps
+#define PDFTextSpeedUps 0
+#endif
+
 class PDFFontChunkPainter : public FontChunkRenderer
 {
 public:
@@ -40,7 +50,8 @@ private:
     PDF::FontRecord*    m_fontRecord;
     int32_t             m_fontSize16;
 
-#if !defined(PSTextSpeedUps) || !PSTextSpeedUps
+#if PDFTextSpeedUps
+#else
     FontHandle          m_currentPDFFont;
 #endif
 };

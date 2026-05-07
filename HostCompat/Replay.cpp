@@ -605,7 +605,7 @@ static void addCapturedFontMap(ReplayState& replay, const std::string& name)
     (void)currentJob(replay).jobfontlist.addFont(CtrlString(name.c_str()),
                                                  CtrlString(psName.c_str()),
                                                  FontBlockWord(PDriverMiscOp_PS_Font),
-                                                 FontBlockAddFlag_OverwriteExisting);
+                                                 FontBlockAddFlag_None);
 }
 
 static void preScanReplay(const std::vector<std::vector<std::string> >& lines,

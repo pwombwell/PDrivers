@@ -73,7 +73,6 @@ public:
     static bool startsIgnoreCase(const char* text, const char* prefix);
     static bool isPdfSymbolic(const char* name);
     static const char* trimName(const char* name, char* buffer, size_t size);
-    static const char* mapToPdfBase14(const char* name, bool* symbolicOut);
 
 private:
     static uint8_t lowercaseAscii(char c);

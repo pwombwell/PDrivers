@@ -125,6 +125,7 @@ capture_REPLAY_SRCS := $(REPLAY_COMMON_SRCS) \
 pdf_REPLAY_SRCS := $(REPLAY_COMMON_SRCS) $(filter-out PDriverPDF/PDriverPDF.cpp,$(sort $(wildcard PDriverPDF/*.cpp))) \
  Common/Ascii85.cpp \
  Common/ColTrans.cpp \
+ Common/FontChunkPainter.cpp \
  Common/OutputBuffer.cpp \
  Common/PrinterFontName.cpp \
  Common/Font.cpp
@@ -132,6 +133,7 @@ pdf_REPLAY_SRCS := $(REPLAY_COMMON_SRCS) $(filter-out PDriverPDF/PDriverPDF.cpp,
 ps_REPLAY_SRCS := $(REPLAY_COMMON_SRCS) $(filter-out PDriverPS/PDriverPS.cpp,$(sort $(wildcard PDriverPS/*.cpp))) \
  Common/Ascii85.cpp \
  Common/ColTrans.cpp \
+ Common/FontChunkPainter.cpp \
  Common/OutputBuffer.cpp \
  Common/PrinterFontName.cpp \
  Common/Font.cpp

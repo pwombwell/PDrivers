@@ -125,7 +125,8 @@ static MyError handleParallelogram(Output& output, TransformedSprite& block, boo
 
 static MyError handleMatrix(Output& output, const Sprite::Info& spriteInfo,
                             Sprite::Pixels spriteWidth, Sprite::Pixels spriteHeight,
-                            TransformedSprite& block, JobWS& job)
+                            TransformedSprite& block, bool flippedX, bool flippedY,
+                            JobWS& job)
 {
     MyError err;
 
@@ -163,7 +164,12 @@ static MyError handleMatrix(Output& output, const Sprite::Info& spriteInfo,
             return err;
     }
 
-    return transsprite_output_integer_cm(spriteWidth, 0, 0, spriteHeight, 0, 0, output);
+    int32_t a = flippedX ? -spriteWidth : spriteWidth;
+    int32_t d = flippedY ? -spriteHeight : spriteHeight;
+    int32_t e = flippedX ? spriteWidth : 0;
+    int32_t f = flippedY ? spriteHeight : 0;
+
+    return transsprite_output_integer_cm(a, 0, 0, d, e, f, output);
 }
 
 MyError sprite_plottransformed(TransformedSprite& block, CoreJobWS& coreJob)
@@ -220,7 +226,6 @@ MyError sprite_plottransformed(TransformedSprite& block, CoreJobWS& coreJob)
         job.sourceclip_y = 0;
     }
 
-    // Flipped only applies to the parallelogram case, not transform case.
     bool flippedX = false, flippedY = false;
 
     if (spriteWidth < 0)  { flippedX = true; spriteWidth = -spriteWidth; }
@@ -274,7 +279,8 @@ MyError sprite_plottransformed(TransformedSprite& block, CoreJobWS& coreJob)
     if (block.isParallelogram())
         err = handleParallelogram(output, block, flippedX, flippedY, job);
     else
-        err = handleMatrix(output, spriteInfo, spriteWidth, spriteHeight, block, job);
+        err = handleMatrix(output, spriteInfo, spriteWidth, spriteHeight,
+                           block, flippedX, flippedY, job);
     
     if (err)
         return err;

@@ -202,12 +202,38 @@ static MyError draw_outputtransformandflatness(const Draw::Matrix* matrix,
         return err;
 #endif
 
-    // draw_matrix = matrix ? *matrix : Draw::Matrix::identity();
+    Draw::Matrix drawMatrix = matrix ? *matrix : Draw::Matrix::identity();
+    Offset<OS::Unit> translation = job.origin - job.usersoffset;
+    drawMatrix.e += translation.dx;
+    drawMatrix.f += translation.dy;
 
-    (void)matrix;
+    if (!drawMatrix.isIdentity()) {
+        if ((err = output.writeReal(drawMatrix.a.raw(), 65536)) != nullptr)
+            return err;
+        if ((err = output.str(' ')) != nullptr)
+            return err;
+        if ((err = output.writeReal(drawMatrix.b.raw(), 65536)) != nullptr)
+            return err;
+        if ((err = output.str(' ')) != nullptr)
+            return err;
+        if ((err = output.writeReal(drawMatrix.c.raw(), 65536)) != nullptr)
+            return err;
+        if ((err = output.str(' ')) != nullptr)
+            return err;
+        if ((err = output.writeReal(drawMatrix.d.raw(), 65536)) != nullptr)
+            return err;
+        if ((err = output.str(' ')) != nullptr)
+            return err;
+        if ((err = output.numSpace(drawMatrix.e)) != nullptr)
+            return err;
+        if ((err = output.numSpace(drawMatrix.f)) != nullptr)
+            return err;
+        if ((err = output.str("cm\n")) != nullptr)
+            return err;
+    }
+
     (void)flatness;
-
-    // FIXME: This can't be right, but what is? Modify matrix then push?
+    (void)ws;
 
     return nullptr;
 }

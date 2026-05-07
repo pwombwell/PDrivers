@@ -577,9 +577,9 @@ static uint32_t sprite_lookup_rgb(const JobWS& job,
                 return colourJob.lookupPixelValue(value);
             }
 
-            return (uint32_t(value) << 16) |
-                   (uint32_t(value) << 8) |
-                   uint32_t(value);
+            return (uint32_t(value) << 24) |
+                   (uint32_t(value) << 16) |
+                   (uint32_t(value) << 8);
         }
     }
 
@@ -766,11 +766,11 @@ MyError sprite_put(const Sprite::Selector& sprite,
             goto sprite_put_cleanup;
         if ((err = output.numSpace(0)) != nullptr)
             goto sprite_put_cleanup;
+        if ((err = output.numSpace(-draw_h)) != nullptr)
+            goto sprite_put_cleanup;
+        if ((err = output.numSpace(0)) != nullptr)
+            goto sprite_put_cleanup;
         if ((err = output.numSpace(draw_h)) != nullptr)
-            goto sprite_put_cleanup;
-        if ((err = output.numSpace(0)) != nullptr)
-            goto sprite_put_cleanup;
-        if ((err = output.numSpace(0)) != nullptr)
             goto sprite_put_cleanup;
         if ((err = output.str("cm\n")) != nullptr)
             goto sprite_put_cleanup;
@@ -864,11 +864,11 @@ static MyError sprite_mask(const Sprite::Selector& sprite,
             goto sprite_mask_cleanup;
         if ((err = output.numSpace(0)) != nullptr)
             goto sprite_mask_cleanup;
+        if ((err = output.numSpace(-draw_h)) != nullptr)
+            goto sprite_mask_cleanup;
+        if ((err = output.numSpace(0)) != nullptr)
+            goto sprite_mask_cleanup;
         if ((err = output.numSpace(draw_h)) != nullptr)
-            goto sprite_mask_cleanup;
-        if ((err = output.numSpace(0)) != nullptr)
-            goto sprite_mask_cleanup;
-        if ((err = output.numSpace(0)) != nullptr)
             goto sprite_mask_cleanup;
         if ((err = output.str("cm\n")) != nullptr)
             goto sprite_mask_cleanup;

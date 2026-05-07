@@ -1122,6 +1122,31 @@ MyError scanStringWithKerning(FontHandle handle, const uint8_t* str, size_t len,
     return replayScanString(handle, flags, offset, uint32_t(len), nullptr);
 }
 
+MyError scanString(FontHandle handle, const uint8_t* str, size_t len,
+                   ScanStringFlag flags, const ScanStringBlock& coordBlock,
+                   Font::Offset& offset)
+{
+    UNUSED(str);
+    UNUSED(coordBlock);
+    return replayScanString(handle, flags, offset, uint32_t(len), nullptr);
+}
+
+MyError scanString(FontHandle handle, const uint8_t* str, size_t len,
+                   ScanStringFlag flags, Font::Offset& offset)
+{
+    UNUSED(str);
+    return replayScanString(handle, flags, offset, uint32_t(len), nullptr);
+}
+
+MyError scanString(FontHandle handle, const uint8_t* str, size_t len,
+                   ScanStringFlag flags, const ScanStringBlock& coordBlock,
+                   Font::Offset& offset, uint32_t& splitCount)
+{
+    UNUSED(str);
+    UNUSED(coordBlock);
+    return replayScanString(handle, flags, offset, uint32_t(len), &splitCount);
+}
+
 MyError scanString(FontHandle handle,
                    const uint8_t* str,
                    uint32_t flags,

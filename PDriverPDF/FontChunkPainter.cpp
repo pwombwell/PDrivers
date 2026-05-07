@@ -12,8 +12,6 @@
 #include "Core/Device.h"
 #include "Core/Workspace.h"
 
-#include "RLibX/MakePSFont.h"
-
 #include <string.h>
 
 PDFFontChunkPainter::PDFFontChunkPainter(JobWS& job)
@@ -77,31 +75,19 @@ static MyError fontOutputIdentityTextMatrix(const Font::Point& pos,
     return output.str("Tm\n");
 }
 
-static const char* fontMakePSFontResolveName(const char* name,
-                                             uint32_t paintFlags,
-                                             char* buffer,
-                                             uint32_t bufferSize)
+static const char* fontResolvePDFBaseName(const char* printerName,
+                                          const char* configuredName,
+                                          char* buffer,
+                                          size_t bufferSize)
 {
-    if (name == nullptr || buffer == nullptr || bufferSize == 0)
-        return name;
+    bool hasConfiguredName = configuredName != nullptr &&
+                             !PrinterFontName::equalsIgnoreCase(configuredName,
+                                                                PrinterFontName::nullName());
 
-    memset(buffer, 0, bufferSize);
+    if (hasConfiguredName)
+        return PrinterFontName::trimName(configuredName, buffer, bufferSize);
 
-    uint32_t flags = 0;
-    /* Use transient naming path (RO_/RK_) and RF/RFE remap semantics. */
-    flags |= (1u << 2) | (1u << 4);
-    if ((paintFlags & Font::PaintFlag_Kern) != 0)
-        flags |= (1u << 3);
-
-    MyError err = MakePSFont::xmakeFont(MakePSFont::OutputHandle_NameOnly,
-                                        name,
-                                        buffer,
-                                        &bufferSize,
-                                        flags);
-    if (err != nullptr || buffer[0] == '\0')
-        return name;
-
-    return buffer;
+    return PrinterFontName::trimName(printerName, buffer, bufferSize);
 }
 
 static MyError fontOutputPDFCharLiteral(uint8_t c, Output& output)
@@ -284,7 +270,7 @@ static MyError fontDrawUnderline(Output& output,
 
 void PDFFontChunkPainter::resetCurrentFont()
 {
-#if defined(PSTextSpeedUps) && PSTextSpeedUps
+#if PDFTextSpeedUps
     m_job.m_context.current().m_font = 0xffffffffu;
 #else
     m_currentPDFFont = 0xffffffffu;
@@ -294,7 +280,7 @@ void PDFFontChunkPainter::resetCurrentFont()
 
 bool PDFFontChunkPainter::changeFont(FontHandle font)
 {
-#if defined(PSTextSpeedUps) && PSTextSpeedUps
+#if PDFTextSpeedUps
     GraphicsContext& ctx(m_job.m_context.current());
     if (ctx.m_font == font)
         return false;
@@ -313,24 +299,22 @@ bool PDFFontChunkPainter::changeFont(FontHandle font)
 MyError PDFFontChunkPainter::selectFont(FontHandle font, const Font::ReadDefn& defn)
 {
     PDriverWS& pdfWS = PDriverWS::instance();
-    const FontPaintState& fontPaint = CoreWS::instance().fontPaint();
+    Font::Identifier identifier = defn.getIdentifier();
+    const char* configuredName = m_job.jobfontlist.locateName(identifier,
+                                                             FontBlockWord(PDriverMiscOp_PS_Font));
 
     PrinterFontResolution resolution = m_job.fontMapping().resolveForHandle(font,
-                                                                            defn.getIdentifier(),
+                                                                            identifier,
                                                                             m_job.jobverbose != 0,
                                                                             m_job.jobfontlist,
                                                                             FontBlockWord(PDriverMiscOp_PS_Font),
                                                                             FontBlockWord(PDriverMiscOp_PS_DF));
 
     char nameBuffer[80];
-    char makePSFontName[128];
-    const char* resolvedName = fontMakePSFontResolveName(resolution.name(),
-                                                         fontPaint.m_flags,
-                                                         makePSFontName,
-                                                         (uint32_t)sizeof(makePSFontName));
-    const char* pdfBaseName = PrinterFontName::trimName(resolvedName,
-                                                        nameBuffer,
-                                                        sizeof(nameBuffer));
+    const char* pdfBaseName = fontResolvePDFBaseName(resolution.name(),
+                                                     configuredName,
+                                                     nameBuffer,
+                                                     sizeof(nameBuffer));
     bool symbolic = PrinterFontName::isPdfSymbolic(pdfBaseName);
     PDF::FontEncoding fontEncoding = symbolic ? PDF::FontEncoding_BuiltIn
                                               : PDF::FontEncoding_WinAnsi;
@@ -422,8 +406,6 @@ MyError PDFFontChunkPainter::paintText(const FontChunkPaint& paint, uint32_t bbG
     int32_t ulthick = fontPaint.m_underlineThickness.raw();
 
     int needsPositioning = 0;
-    if ((flags & Font::PaintFlag_Kern) != 0)
-        needsPositioning = 1;
 
     if (spaceAdd.dx != 0 || spaceAdd.dy != 0 || charAdd.dx != 0 || charAdd.dy != 0)
         needsPositioning = 1;
@@ -448,19 +430,14 @@ MyError PDFFontChunkPainter::paintText(const FontChunkPaint& paint, uint32_t bbG
         renderChunk = renderAlloc;
     }
 
-    /* Built-in PDF fonts use a baseline origin; the RISC OS paint position
-       passed here is the top of the character cell. Really?! Seems unlikely. */
-    OS::Millipoint fontHeight(m_fontSize16 * 25);
-    start.y += fontHeight;
-    end.y += fontHeight;
-
     if ((err = output.str("BT\n/F")) != nullptr)
         goto cleanup;
     if ((err = output.num(m_fontRecord->resourceId())) != nullptr)
         goto cleanup;
     if ((err = output.str(' ')) != nullptr)
         goto cleanup;
-    if ((err = output.writeReal(m_fontSize16, 16)) != nullptr)
+    /* The page CTM is still in OS units, so Tf must be output in OS units too. */
+    if ((err = output.writeReal(m_fontSize16 * 5, 32)) != nullptr)
         goto cleanup;
     if ((err = output.str(" Tf\n")) != nullptr)
         goto cleanup;
@@ -493,7 +470,7 @@ MyError PDFFontChunkPainter::paintText(const FontChunkPaint& paint, uint32_t bbG
             goto cleanup;
     } else {
         for (uint32_t i = 0; i < codeunitCount; ++i) {
-            Font::Offset offset;
+            Font::Offset offset(0, 0);
 
             if (i != 0) {
                 uint32_t prefixLength = i * codeunitBytes;

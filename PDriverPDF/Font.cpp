@@ -8,6 +8,7 @@
 #include "Private.h"
 
 #include "Core/Constants.h"
+#include "Core/Device.h"
 #include "Core/Job.h"
 #include "Core/Workspace.h"
 
@@ -121,6 +122,8 @@ MyError font_stringstart(uint32_t *max_chars_minus1,
 
     PDriverWS& psWS = (PDriverWS&)ws;
     Output& output(jobWS.output());
+    MyError err;
+
     if (max_chars_minus1) {
         *max_chars_minus1 = 0xFF00u;
     }
@@ -136,6 +139,9 @@ MyError font_stringstart(uint32_t *max_chars_minus1,
     jobWS.m_context.current().m_font = 0xffffffffu;
 #endif
     (void)psWS;
+    if ((err = pagebox_setmaxbox(coreJob)) != nullptr)
+        return err;
+
     return ensure_OScoords(output, jobWS);
 }
 
