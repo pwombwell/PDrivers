@@ -57,7 +57,7 @@ VectorReturn InterceptDraw::fill(OS::Regs& regs)
     {
         uint32_t rgb;
         if (!gcol_lookupfg(Disabled_VDU, rgb, m_job))
-            return esc.disableAndCheck(); // ie. claim if no error
+            return esc.disableAndCheck(); // ie. return 'claim()' if no error
 
         if ((err = colour_setrealrgb(rgb, m_job)) != nullptr)
             return err;
@@ -104,7 +104,10 @@ VectorReturn InterceptDraw::fill(OS::Regs& regs)
         break;
     }
 
-    return err;
+    if (err)
+        return err;
+
+    return esc.disableAndCheck(); // ie. return 'claim()' if no error
 }
 
 VectorReturn InterceptDraw::stroke(OS::Regs& regs)
@@ -128,7 +131,7 @@ VectorReturn InterceptDraw::stroke(OS::Regs& regs)
     {
         uint32_t rgb;
         if (!gcol_lookupfg(Disabled_VDU, rgb, m_job))
-            return VectorReturn::claim();
+            return esc.disableAndCheck(); // ie. return 'claim()' if no error
 
         if ((err = colour_setrealrgb(rgb, m_job)) != nullptr)
             return err;
@@ -205,7 +208,7 @@ VectorReturn InterceptDraw::stroke(OS::Regs& regs)
         }
     }
 
-    return err;
+    return esc.disableAndCheck(); // ie. return 'claim()' if no error
 }
 
 VectorReturn InterceptDraw::intercept(OS::Regs& regs, CoreWS& ws)

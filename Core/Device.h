@@ -452,12 +452,12 @@ MyError sprite_plottransformed(TransformedSprite& block, CoreJobWS& coreJob);
  * x,y are the top-left character position in OS units, relative to lower-left
  * of user's box. (y is one screen-pixel row above the graphics cursor.)
  */
-MyError vdu5_char(uint8_t ch, Point<OS::Unit> p, CoreWS& ws);
+MyError vdu5_char(uint8_t ch, const Point<OS::Unit>& p, CoreJobWS& coreJob);
 
 /*
  * Handle VDU 5 DELETE (solid block in background colour at x,y).
  */
-MyError vdu5_delete(Point<OS::Unit> p, CoreWS& ws);
+MyError vdu5_delete(const Point<OS::Unit>& p, CoreJobWS& coreJob);
 
 /*
  * Flush buffered VDU 5 output.

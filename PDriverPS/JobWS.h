@@ -57,7 +57,7 @@ public:
     // only if bit (C MOD 32) is set in word (C DIV 32)-1 in the following array
     // of seven words, or equivalently if bit (C MOD 8) is set in byte
     // (C DIV 8)-4.
-    uint32_t vducharsdefined[7];
+    uint8_t vducharsdefined[7*4];
 
 #if PSCoordSpeedUps
     uint32_t coordsystem;

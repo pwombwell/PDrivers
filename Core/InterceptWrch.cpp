@@ -9,7 +9,6 @@
 #include "OS.h"
 #include "VDU5.h"
 #include "Workspace.h"
-#include "cmhg.h"
 
 #include "RLib/Geometry.h"
 #include "RLib/OS/Error.h"
@@ -18,8 +17,13 @@
 
 #define ARRAY_SIZE(a) (sizeof(a) / sizeof((a)[0]))
 
+static const uint8_t wrch_lengths[] = {
+    0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 1, 2, 5, 0, 0, 1, 9, 8, 5, 0, 0, 4, 4, 0, 2
+};
+
 /* Helpers from other core modules. */
-extern void broadcast_vdu5_changed(CoreWS& ws, uint32_t code);
+extern void broadcast_vdu5_changed(uint32_t code);
 
 typedef MyError (*PlotFn)(const Point<OS::Unit>& p0, // new point
                           const Point<OS::Unit>& p1, // old point
@@ -31,23 +35,12 @@ typedef struct PlotDispatch {
     const OS::ErrorNumber* err;
 } PlotDispatch;
 
-VectorReturn InterceptWrch::finish(VectorReturn ret)
+MyError lookup(const OS::ErrorView& err)
 {
-    MyError escapeErr = m_ws.m_escapeState.disableAndCheck();
-    if (escapeErr) {
-        debugLog("wrch_finish escape_error\n");
-        ret = escapeErr;
-    }
-
-    if (ret.isError()) {
-        debugLog("wrch_finish persistent_error\n");
-        ret = m_job.makePersistentError(ret.toError());
-    }
-
-    return ret;
+    return CoreWS::instance().messages.lookupError(err);
 }
 
-static uint8_t *wrch_queue_end(CoreJobWS& job)
+static uint8_t* wrch_queue_end(CoreJobWS& job)
 {
     return job.wrch().queueEnd();
 }
@@ -58,12 +51,20 @@ static uint32_t wrch_queue_word(const CoreJobWS& job,
     return job.wrch().queueWord(offset_from_end);
 }
 
-static void wrch_autoadvance(CoreJobWS& job)
+// `wrch_charplotted`
+static VectorReturn charplotted(CoreJobWS& job)
 {
+    // After successful plotting, do whatever automatic movement of the current
+    // graphics position is required. Note that this does NOT affect older
+    // graphics positions.
+
     const Offset<OS::Unit>& advance(job.vdu5().autoAdvance());
     job.oldpoint += advance;
+
+    return VectorReturn::claim();
 }
 
+// `wrch_updatecursor`
 static void wrch_updatecursor(CoreJobWS& job, Offset<OS::Unit> advance)
 {
     job.oldpoint += advance;
@@ -103,17 +104,19 @@ static void wrch_tabcursor_common(CoreJobWS& job,
     job.oldpoint = point;
 }
 
-VectorReturn InterceptWrch::passDownChar(uint8_t ch)
+// `wrch_passdownchar`
+VectorReturn InterceptWrch::passDownChar(uint32_t ch)
 {
-    // Pass directly to the remaining WrchV chain with passthrough set so our
-    // interceptor declines the recursive call.
-    m_ws.m_interceptMgr.addPassthrough(Passthrough_Wrch);
+    // Subroutine to pass the character in R0 to the previous owner of the WrchV
+    // vector.
+    OS::Regs regs;
+    regs[0] = ch;
 
-    m_regs[0] = ch;
-
-    return VectorReturn::pass();
+    OS::KernelRegsWrapper kernelRegs(regs);
+    return (*m_trap)(kernelRegs, m_trappw);
 }
 
+// `wrch_passdownstring`
 VectorReturn InterceptWrch::passDownString(const uint8_t *str, uint32_t length)
 {
     for (uint32_t i = 0; i < length; ++i) {
@@ -122,17 +125,7 @@ VectorReturn InterceptWrch::passDownString(const uint8_t *str, uint32_t length)
             return ret;
     }
 
-    return VectorReturn::pass();
-}
-
-MyError InterceptWrch::noPrinterControl()
-{
-    return m_ws.messages.lookupError(ErrorBlock_PrintCantPrinterVDU);
-}
-
-MyError InterceptWrch::noVDU4Chars()
-{
-    return m_ws.messages.lookupError(ErrorBlock_PrintCantVDU4);
+    return VectorReturn::claim();
 }
 
 static void wrch_enable(CoreJobWS& coreJob)
@@ -197,16 +190,6 @@ static void wrch_setgcol(CoreJobWS& job, uint8_t colour, uint8_t action)
     job.screenVars.setGCOLandColour(OS::GCOLAction(action), colour);
 }
 
-MyError InterceptWrch::noModeChanges()
-{
-    return m_ws.messages.lookupError(ErrorBlock_PrintCantModeChange);
-}
-
-MyError InterceptWrch::cannotHandleVDU23()
-{
-    return m_ws.messages.lookupError(ErrorBlock_PrintCantThisVDU23);
-}
-
 MyError InterceptWrch::deleteChar()
 {
     uint32_t rgb;
@@ -229,7 +212,7 @@ MyError InterceptWrch::deleteChar()
     p += m_job.origin;
     p -= m_job.usersoffset;
 
-    return vdu5_delete(p, m_ws);
+    return vdu5_delete(p, m_job);
 }
 
 VectorReturn InterceptWrch::passControlSeq(uint8_t initial)
@@ -238,16 +221,11 @@ VectorReturn InterceptWrch::passControlSeq(uint8_t initial)
     if (ret.isError())
         return ret;
 
-    static const uint8_t wrch_lengths[] = {
-        0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 1, 2, 5, 0, 0, 1, 9, 8, 5, 0, 0, 4, 4, 0, 2
-    };
-
     if (initial < ARRAY_SIZE(wrch_lengths)) {
         uint8_t length = wrch_lengths[initial];
-        if (length != 0u) {
-            const uint8_t *queue_end = wrch_queue_end(m_job);
-            const uint8_t *start = queue_end - length;
+        if (length != 0) {
+            const uint8_t* queue_end = wrch_queue_end(m_job);
+            const uint8_t* start = queue_end - length;
             ret = passDownString(start, length);
         }
     }
@@ -328,7 +306,7 @@ VectorReturn InterceptWrch::vdu23_17()
     case 0:
     case 1:
     case 5:
-        return VectorReturn::pass();
+        return VectorReturn::claim();
     case 2:
         return setFGTint();
     case 3:
@@ -340,7 +318,7 @@ VectorReturn InterceptWrch::vdu23_17()
     case 7:
         return changeCharSize();
     default:
-        return cannotHandleVDU23();
+        return lookup(OS::ErrorView(ErrorBlock_PrintCantThisVDU23));
     }
 }
 
@@ -353,8 +331,8 @@ VectorReturn InterceptWrch::vdu23()
     uint8_t* queue_end = wrch_queue_end(m_job);
     uint8_t reason = queue_end[-9];
 
-    if (reason >= 32u) {
-        broadcast_vdu5_changed(m_ws, reason);
+    if (reason >= 32) {
+        broadcast_vdu5_changed(reason);
         return passControlSeq(23);
     }
 
@@ -375,7 +353,7 @@ VectorReturn InterceptWrch::vdu23()
         return passControlSeq(23);
     case 6:
         m_job.setDotPattern(queue_end - 8);
-        return VectorReturn::pass();
+        return VectorReturn::claim();
     case 7:
     case 8:
     case 18:
@@ -389,7 +367,7 @@ VectorReturn InterceptWrch::vdu23()
     case 29:
     case 30:
     case 31:
-        return cannotHandleVDU23();
+        return lookup(OS::ErrorView(ErrorBlock_PrintCantThisVDU23));
     case 16:
         return setCursorControl();
     case 17:
@@ -399,15 +377,15 @@ VectorReturn InterceptWrch::vdu23()
     case 26:
     case 27:
         /* TODO: font/sprite VDU 23 handlers. */
-        return cannotHandleVDU23();
+        return lookup(OS::ErrorView(ErrorBlock_PrintCantThisVDU23));
 #else
     case 25:
     case 26:
     case 27:
-        return m_ws.messages.lookupError(ErrorBlock_PrintCantFontSpriteVDU);
+        return lookup(OS::ErrorView(ErrorBlock_PrintCantFontSpriteVDU));
 #endif
     default:
-        return cannotHandleVDU23();
+        return lookup(OS::ErrorView(ErrorBlock_PrintCantThisVDU23));
     }
 }
 
@@ -506,12 +484,6 @@ static MyError wrch_plot_spritecall_dispatch(const Point<OS::Unit>& p0,
 }
 #endif
 
-static MyError wrch_plot_dispatch_error(CoreWS& ws,
-                                        const OS::ErrorNumber& err_block)
-{
-    return ws.messages.lookupError(OS::ErrorView(err_block));
-}
-
 #define ERRVIEW_PTR(e) ((const OS::ErrorNumber*)(const void*)&(e))
 
 static const PlotDispatch wrch_plot_dispatch[] = {
@@ -572,7 +544,6 @@ MyError InterceptWrch::plot()
     uint8_t *queue_end = wrch_queue_end(m_job);
     uint8_t plot_type = queue_end[-5];
     uint32_t rgb = 0;
-    int want_background = 0;
     MyError err = nullptr;
 
     if (plot_type == 0xB8u || plot_type == 0xBCu) {
@@ -581,11 +552,11 @@ MyError InterceptWrch::plot()
 
     uint32_t group = (uint32_t)plot_type >> 3;
     if (group >= ARRAY_SIZE(wrch_plot_dispatch))
-        return wrch_plot_dispatch_error(m_ws, ErrorBlock_PrintCantUndefPlot.errnum);
+        return lookup(OS::ErrorView(ErrorBlock_PrintCantUndefPlot));
 
     PlotDispatch dispatch = wrch_plot_dispatch[group];
     if (dispatch.err != nullptr)
-        return wrch_plot_dispatch_error(m_ws, *dispatch.err);
+        return lookup(*dispatch.err);
 
     uint32_t word = wrch_queue_word(m_job, 4);
 
@@ -610,10 +581,10 @@ MyError InterceptWrch::plot()
     p2 -= m_job.usersoffset;
 
     uint32_t colour_type = plot_type & 0x03u;
+    bool want_background = (colour_type == 3); // can't move forward due to goto.
     if (colour_type == 0|| colour_type == 2)
         goto normal_return;
 
-    want_background = (colour_type == 3);
     if (!gcol_lookupfgorbg(want_background, Disabled_None, rgb, m_job))
         goto normal_return;
 
@@ -636,6 +607,7 @@ normal_return:
     return nullptr;
 }
 
+// `wrch_controlsequence`
 VectorReturn InterceptWrch::controlSequence(uint8_t initial)
 {
     CoreJobWS& job = m_job;
@@ -647,62 +619,62 @@ VectorReturn InterceptWrch::controlSequence(uint8_t initial)
         return err;
 
     if ((job.disabled & Disabled_VDU) != 0u && initial != 6u)
-        return VectorReturn::pass();
+        return VectorReturn::claim();
 
     switch (initial) {
     case 0:
-        return VectorReturn::pass();
+        return VectorReturn::claim();
     case 1:
     case 2:
-        return noPrinterControl();
+        return lookup(OS::ErrorView(ErrorBlock_PrintCantPrinterVDU));
     case 3:
-        return VectorReturn::pass();
+        return VectorReturn::claim();
     case 4:
-        return noVDU4Chars();
+        return lookup(OS::ErrorView(ErrorBlock_PrintCantVDU4));
     case 5:
-        return VectorReturn::pass();
+        return VectorReturn::claim();
     case 6:
         wrch_enable(job);
-        return VectorReturn::pass();
+        return VectorReturn::claim();
     case 7:
         return passControlSeq(initial);
     case 8:
         wrch_backspace(job);
-        return VectorReturn::pass();
+        return VectorReturn::claim();
     case 9:
         wrch_forwardspace(job);
-        return VectorReturn::pass();
+        return VectorReturn::claim();
     case 10:
         wrch_linefeed(job);
-        return VectorReturn::pass();
+        return VectorReturn::claim();
     case 11:
         wrch_lineback(job);
-        return VectorReturn::pass();
+        return VectorReturn::claim();
     case 12:
         return clearBox();
     case 13:
         wrch_carriagereturn(job);
-        return VectorReturn::pass();
+        return VectorReturn::claim();
     case 14:
     case 15:
-        return VectorReturn::pass();
+        return VectorReturn::claim();
     case 16:
         return clearBox();
     case 17:
-        return VectorReturn::pass();
+        return VectorReturn::claim();
     case 18: {
         uint8_t *queue_end = wrch_queue_end(job);
         wrch_setgcol(job, queue_end[-1], queue_end[-2]);
-        return VectorReturn::pass();
+        return VectorReturn::claim();
     }
     case 19:
     case 20:
         return passControlSeq(initial);
     case 21:
         wrch_disable(m_job);
-        return VectorReturn::pass();
+        return VectorReturn::claim();
     case 22:
-        return noModeChanges();
+        return lookup(OS::ErrorView(ErrorBlock_PrintCantModeChange));
     case 23:
         return vdu23();
     case 24:
@@ -713,26 +685,26 @@ VectorReturn InterceptWrch::controlSequence(uint8_t initial)
         return wrch_defaultbox(m_job);
     case 27:
     case 28:
-        return VectorReturn::pass();
+        return VectorReturn::claim();
     case 29: {
         uint32_t word = wrch_queue_word(job, 4);
         job.origin = Offset<OS::Unit>(int16_t(word & 0xFFFFu), int16_t(word >> 16));
-        return VectorReturn::pass();
+        return VectorReturn::claim();
     }
     case 30:
         wrch_tabcursor_common(job, 0, 0);
-        return VectorReturn::pass();
+        return VectorReturn::claim();
     case 31: {
         uint8_t *queue_end = wrch_queue_end(job);
         uint8_t tabX = queue_end[-2];
         uint8_t tabY = queue_end[-1];
         wrch_tabcursor_common(job, tabX, tabY);
-        return VectorReturn::pass();
+        return VectorReturn::claim();
     }
     case 32:
         return deleteChar();
     default:
-        return VectorReturn::pass();
+        return VectorReturn::claim();
     }
 }
 
@@ -767,6 +739,7 @@ MyError wrch_defaultbox(CoreJobWS& job)
 MyError wrch_selectsprite(const Sprite::Selector& sprite, CoreJobWS& job)
 {
     (void)sprite;
+    (void)job;
 #if DoFontSpriteVdu
     /* TODO: still to be implemented. */
     return nullptr;
@@ -777,96 +750,102 @@ MyError wrch_selectsprite(const Sprite::Selector& sprite, CoreJobWS& job)
 #endif
 }
 
-VectorReturn InterceptWrch::handler(OS::Regs& regs, CoreWS& ws)
+VectorReturn InterceptWrch::intercept(uint32_t c,
+                                      vectortrap_f trap,
+                                      void* trappw)
 {
+    CoreWS& ws(CoreWS::instance());
+
     // Is this VDU output we're not interested in?
     if (ws.m_interceptMgr.hasPassthrough(Passthrough_Wrch))
         return VectorReturn::pass();
 
     // intercept but do precisely nothing if it is a counting pass
     if (ws.m_countingPass)
-        return VectorReturn::pass();
+        return VectorReturn::claim();
 
     // Pick up current job's workspace, check for persistent errors, enable
     // ESCAPEs and pass through recursive OS_WriteC's
 
-    InterceptWrch self(ws, *ws.currentJob(), regs);
+    CoreJobWS& job(*ws.currentJob());
+    if (job.hasPersistentError())
+        return job.getPersistentError();
 
-    return self.handler();
+    InterceptWrch self(job, trap, trappw);
+
+    VectorReturn ret = self.intercept(c);
+    if (ret.isError())
+        return job.makePersistentError(ret.toError());
+
+    return ret;
 }
 
-VectorReturn InterceptWrch::handler()
+VectorReturn InterceptWrch::intercept(uint32_t c)
 {
     // Continuation of `interceptwrch`, but as a class member.
-    VectorReturn ret = m_job.checkPersistentError();
+
+    ScopedEscapeEnable esc(CoreWS::instance().m_escapeState);
+    VectorReturn ret = esc.enable();
     if (ret.isError())
         return ret;
 
-    ret = m_ws.m_escapeState.enable();
-    if (ret.isError())
-        return finish(ret);
-
 #if DoFontSpriteVdu
-        LDRB    R2,doingfontplot
-        CMP     R2,#0                           ;NB clears V
-        BNE     interceptwrch_fontplot
+    LDRB    R2,doingfontplot
+    CMP     R2,#0                           ;NB clears V
+    BNE     interceptwrch_fontplot
 #endif
 
-    // Note 'ch' can apparently be > 0xff, which Acorn's printer
-    // drivers do not handle.
-    uint8_t c = (uint8_t)m_regs[0];
-
     // Are we queueing VDU characters?
-    if (m_job.wrch().queueActive()) {
-        // Yes. Add it to the queue, then deal with the complete sequence if it's
-        // finished.
-        uint8_t pos = m_job.wrch().appendQueued(c);
-
-        if (pos == 0) {
-            uint8_t initial = m_job.wrch().initialChar();
-            const uint8_t* queueEnd = m_job.wrch().queueEnd();
-            debugLog("wrch_sequence %u bytes %02x %02x %02x %02x %02x %02x %02x %02x %02x\n",
-                     (uint32_t)initial,
-                     (uint32_t)queueEnd[-9], (uint32_t)queueEnd[-8], (uint32_t)queueEnd[-7],
-                     (uint32_t)queueEnd[-6], (uint32_t)queueEnd[-5], (uint32_t)queueEnd[-4],
-                     (uint32_t)queueEnd[-3], (uint32_t)queueEnd[-2], (uint32_t)queueEnd[-1]);
-            ret = controlSequence(initial);
-        }
-
-        return finish(ret);
+    if (!m_job.wrch().queueActive()) {
+        ret = notQueueing(c);
+        return ret.isClaim() ? VectorReturn(esc.disableAndCheck()) : ret;
     }
 
+    // Yes. Add it to the queue, then deal with the complete sequence if it's
+    // finished.
+    if (m_job.wrch().appendQueued(c) != 0)
+        return esc.disableAndCheck(); // ie. claims if no error.
+
+    uint8_t initial = m_job.wrch().initialChar();
+    const uint8_t* queueEnd = m_job.wrch().queueEnd();
+    debugLog("wrch_sequence %u complete (%u bytes) %02x %02x %02x %02x %02x %02x %02x %02x %02x\n",
+             (uint32_t)initial, initial < 32 ? wrch_lengths[initial] : 0xffffffffu,
+             (uint32_t)queueEnd[-9], (uint32_t)queueEnd[-8], (uint32_t)queueEnd[-7],
+             (uint32_t)queueEnd[-6], (uint32_t)queueEnd[-5], (uint32_t)queueEnd[-4],
+             (uint32_t)queueEnd[-3], (uint32_t)queueEnd[-2], (uint32_t)queueEnd[-1]);
+    ret = controlSequence(initial);
+    return ret.isClaim() ? VectorReturn(esc.disableAndCheck()) : ret;
+}
+
+// `interceptwrch_notqueueing`
+VectorReturn InterceptWrch::notQueueing(uint32_t c)
+{
     // No. Start by separating out control characters and DELETEs.
     if (c < 32) {
-        static const uint8_t wrch_lengths[] = {
-            0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-            0, 1, 2, 5, 0, 0, 1, 9, 8, 5, 0, 0, 4, 4, 0, 2
-        };
+        // `interceptwrch_control`
         uint8_t length = wrch_lengths[c];
-        if (length != 0u) {
+        if (length != 0) {
             debugLog("wrch_begin_sequence %u length %u\n", (uint32_t)c, (uint32_t)length);
             m_job.wrch().beginSequence(c, length);
-            return finish(VectorReturn::pass());
+            return VectorReturn::claim();
         }
-        ret = controlSequence(c);
-        return finish(ret);
+
+        return controlSequence(c);
     }
 
-    if (c == 127) {
-        ret = controlSequence(32);
-        return finish(ret);
-    }
+    if (c == 127)
+        return controlSequence(32); // Give DELETE an index of 32.
 
-    /* This is a text character. First set the correct colour. */
+    // This is a text character. First set the correct colour.
     uint32_t rgb;
     if (!gcol_lookupfg(Disabled_None, rgb, m_job)) {
-        wrch_autoadvance(m_job);
-        return finish(VectorReturn::pass());
+        // `interceptwrch_charplotted`
+        return charplotted(m_job);
     }
 
-    ret = colour_setrealrgb(rgb, m_job);
-    if (ret.isError())
-        return finish(ret);
+    MyError err = colour_setrealrgb(rgb, m_job);
+    if (err)
+        return err;
 
     // Then calculate the top left corner of the character - one screen pixel up
     // from the indicated position, and adjusted by graphics origin and user's
@@ -879,19 +858,9 @@ VectorReturn InterceptWrch::handler()
     pos += m_job.origin;
     pos -= m_job.usersoffset;
 
-    ret = vdu5_char(c, pos, m_ws);
-    if (ret.isError())
-        return finish(ret);
+    err = vdu5_char(c, pos, m_job);
+    if (err)
+        return err;
 
-    wrch_autoadvance(m_job);
-
-    return finish(VectorReturn::pass());
-}
-
-// cmhg entry point.
-int wrch_vector_handler(_kernel_swi_regs* kernelRegs, void* pw)
-{
-    OS::KernelRegsWrapper regs(kernelRegs);
-
-    return InterceptWrch::handler(regs, CoreWS::instance()).toCMHG();
+    return charplotted(m_job);
 }

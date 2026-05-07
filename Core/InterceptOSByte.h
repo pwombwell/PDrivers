@@ -11,12 +11,6 @@
 class CoreWS;
 class CoreJobWS;
 
-struct _kernel_oserror;
-struct _kernel_swi_regs;
-
-// Defined in cmhg.h, but that drags in swis.h and kernel.h.
-typedef _kernel_oserror *(*vectortrap_f)(_kernel_swi_regs *regs,void *trappw);
-
 class InterceptOSByte : public InterceptorBase
 {
 public:

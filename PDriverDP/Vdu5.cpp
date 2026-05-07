@@ -10,14 +10,14 @@
 
 static const uint8_t set_text_width_string[] = {4, 23, 17, 7, 6};
 
-MyError vdu5_char(uint8_t ch, Point<OS::Unit>p, CoreWS& ws)
+MyError vdu5_char(uint8_t c, const Point<OS::Unit>& p, CoreJobWS& coreJob)
 {
-    JobWS& job = toJobWS(*ws.currentJob());
+    JobWS& job(toJobWS(coreJob));
 
     if (job.disabled & Disabled_NullClip)
         return nullptr;
 
-    ScopedPassthrough scopedPT(ws.m_interceptMgr, Passthrough_Sprite);
+    ScopedPassthrough scopedPT(CoreWS::instance().m_interceptMgr, Passthrough_Sprite);
 
     MyError err;
     
@@ -55,16 +55,18 @@ MyError vdu5_char(uint8_t ch, Point<OS::Unit>p, CoreWS& ws)
     if ((err = vdu_pair((uint32_t)y_pos)) != nullptr)
         return err;
 
-    return vdu_char(ch);
+    return vdu_char(c);
 }
 
-MyError vdu5_delete(Point<OS::Unit> p, CoreWS& ws)
+MyError vdu5_delete(const Point<OS::Unit>& p, CoreJobWS& coreJob)
 {
-    MyError err = vdu5_char((uint8_t)' ', p, ws);
+    MyError err = vdu5_char((uint8_t)' ', p, coreJob);
     if (err)
         return err;
 
-    ScopedPassthrough scopedPT(ws.m_interceptMgr, Passthrough_Sprite);
+    ScopedPassthrough scopedPT(CoreWS::instance().m_interceptMgr, Passthrough_Sprite);
+
+    // FIXME: wrong.
     return vdu_char(127);
 }
 

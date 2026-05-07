@@ -100,12 +100,15 @@ VectorReturn InterceptOSByte::handle218(OS::Regs& regs, vectortrap_f trap,
                                         void* trappw)
 {
     // 0xda = read/write bytes in VDU queue
+    // wrch() maintains its own VDU queue of a few bytes. This returns its
+    // current size, if queried.
 
     // This is OS_Byte &DA (read/write bytes in VDU queue). First call the next
     // owner of the vector to set R2's return value, then do the main body of
     // the call on our own variables.
     uint32_t origR0 = regs[0];
     uint32_t origR1 = regs[1];
+    uint32_t origR2 = regs[2];
 
     regs[0] = 0xda; // Don't change VDU's variable.
     regs[1] = 0;
@@ -117,20 +120,19 @@ VectorReturn InterceptOSByte::handle218(OS::Regs& regs, vectortrap_f trap,
         return err;
 
     CoreJobWS& job(*CoreWS::instance().currentJob());
-    uint32_t oldQueuePos, newQueuePos;
 
-    oldQueuePos = job.wrch().queuePos();    // old +ve queue position
-    oldQueuePos = 0 - oldQueuePos;          // old -ve queue position
+    uint32_t oldPositive = job.wrch().queuePos();
+    uint32_t oldNegative = 0 - oldPositive;
 
-    newQueuePos = oldQueuePos & origR1;     // new -ve queue position
-    newQueuePos ^= origR0;
-    newQueuePos = 0 - newQueuePos;          // new +ve queue position
+    uint32_t newNegative = (oldNegative & origR2) ^ origR1;
+    uint32_t newPositive = 0 - newNegative;
 
     // Update our queue position.
-    job.wrch().setQueuePos((uint8_t)newQueuePos);
+    job.wrch().setQueuePos((uint8_t)newPositive);
 
     // Produce correct r1 to return.
-    regs[1] = oldQueuePos & 0xff;
+    regs[0] = origR0;
+    regs[1] = oldNegative & 0xff;
 
     // Claim call.
     return VectorReturn::claim();

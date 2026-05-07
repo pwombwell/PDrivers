@@ -32,9 +32,9 @@ static bool canInterceptOutput(const CoreWS& ws)
 }
 
 
-void broadcast_vdu5_changed(CoreWS& ws, uint32_t code)
+void broadcast_vdu5_changed(uint32_t code)
 {
-    JobManager& jobMgr(ws.jobMgr());
+    JobManager& jobMgr(CoreWS::instance().jobMgr());
 
     CoreJobWS* job = jobMgr.firstJob();
 
@@ -88,7 +88,7 @@ MyError InterceptManager::change(Intercept wanted, bool recursed)
         if (!!(wanted & Intercept_Wrch)) {
             err = ws.claimVector(OS::Vector_WrchV, wrch_vector);
             if (err == nullptr)
-                broadcast_vdu5_changed(m_ws, 0);
+                broadcast_vdu5_changed(0);
         } else {
             err = ws.releaseVector(OS::Vector_WrchV, wrch_vector);
         }

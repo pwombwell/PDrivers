@@ -28,6 +28,8 @@ CoreJobWS* JobManager::findJob(FileHandle handle)
     while (job) {
         if (job->jobhandle == handle)
             return job;
+
+        job = m_jobs.next(job);
     }
 
     return nullptr;
@@ -106,6 +108,8 @@ MyError JobManager::selectJob(FileHandle newHandle,
         err = MyError::OOM();
         goto selectJobPreviousJob;
     }
+
+    m_ws.resetTemporaryWorkspace();
 
     (void)newJob->info.setName(m_ws.globalInfo.printerName());
 
@@ -251,13 +255,13 @@ MyError JobManager::reset()
 {
     MyError err = nullptr;
 
-    while (m_jobs.empty() && !err) {
+    while (!m_jobs.empty() && !err) {
         CoreJobWS* job = m_jobs.first();
 
-        MyError abortErr = managejob_abort(*job);
+        err = managejob_abort(*job);
         MyError deleteErr = deleteJob(job);
-
-        err = abortErr ? abortErr : deleteErr;
+        if (!err)
+            err = deleteErr;
     }
 
     m_current = nullptr;

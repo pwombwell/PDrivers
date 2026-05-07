@@ -15,32 +15,24 @@
 
 #include <string.h>
 
-static uint8_t *vducharsdefined_bytes(JobWS& job)
+static int vdu5_glyph_cached(uint8_t c, JobWS& job)
 {
-    return (uint8_t *)job.vducharsdefined;
-}
-
-static uint8_t *vducharsdefined_base(JobWS& job)
-{
-    return vducharsdefined_bytes(job) - 4;
-}
-
-static int vdu5_glyph_cached(uint8_t ch, JobWS& job)
-{
-    if (ch < 32u) {
+    if (c < 32)
         return 0;
-    }
-    const uint8_t *base = vducharsdefined_base(job);
-    return (base[ch >> 3] & (uint8_t)(1u << (ch & 7u))) != 0u;
+
+    uint32_t index = (c - 32) >> 3;
+    uint8_t mask = (uint8_t)(1 << (c & 7));
+    return (job.vducharsdefined[index] & mask) != 0;
 }
 
-static void vdu5_mark_glyph_cached(uint8_t ch, JobWS& job)
+static void vdu5_mark_glyph_cached(uint8_t c, JobWS& job)
 {
-    if (ch < 32u) {
+    if (c < 32)
         return;
-    }
-    uint8_t *base = vducharsdefined_base(job);
-    base[ch >> 3] |= (uint8_t)(1u << (ch & 7u));
+
+    uint32_t index = (c - 32) >> 3;
+    uint8_t mask = (uint8_t)(1 << (c & 7));
+    job.vducharsdefined[index] |= mask;
 }
 
 static MyError vdu5_fill_rect(Rect<OS::Unit> rect, Output& output)
@@ -61,29 +53,27 @@ static MyError vdu5_fill_rect(Rect<OS::Unit> rect, Output& output)
     return output.str("re\nf\n");
 }
 
-static MyError vdu5_plotchar(uint8_t ch, Point<OS::Unit> p, CoreWS& ws)
+static MyError vdu5_plotchar(uint8_t c, const Point<OS::Unit>& p, CoreJobWS& coreJob)
 {
-    CoreJobWS& coreJob = *ws.currentJob();
-    JobWS& job(*(JobWS*)ws.currentJob());
-    PDriverWS& psWS = *(PDriverWS *)&ws;
+    JobWS& job(toJobWS(coreJob));
     Output& output(job.output());
 
-    const Size<OS::Unit>& size(coreJob.vdu5().charSize());
+    const Size<OS::Unit>& size(job.vdu5().charSize());
     if (size.width == 0 || size.height == 0)
         return nullptr;
 
-    const uint8_t *glyph = job.vduchardata[ch];
+    const uint8_t* glyph = job.vduchardata[c];
     MyError err = nullptr;
-    if (!vdu5_glyph_cached(ch, job)) {
-        uint8_t *block = (uint8_t *)psWS.globaltempws.vdu5Plotting.chardefnblock;
-        block[0] = ch;
+    if (!vdu5_glyph_cached(c, job)) {
+        uint8_t *block = (uint8_t *)PDriverWS::instance().globaltempws.vdu5Plotting.chardefnblock;
+        block[0] = c;
         if ((err = XOS_Word(0x0A, block)) != nullptr)
             return err;
 
         for (int row = 0; row < 8; ++row) {
-            job.vduchardata[ch][row] = block[8 - row];
+            job.vduchardata[c][row] = block[8 - row];
         }
-        vdu5_mark_glyph_cached(ch, job);
+        vdu5_mark_glyph_cached(c, job);
     }
 
     for (int row = 0; row < 8; ++row) {
@@ -136,12 +126,12 @@ static MyError vdu5_plotchar(uint8_t ch, Point<OS::Unit> p, CoreWS& ws)
     return nullptr;
 }
 
-static MyError vdu5_emptybuffer(uint32_t count, CoreWS& ws)
+static MyError vdu5_emptybuffer(uint32_t count, CoreJobWS& coreJob)
 {
     MyError err;
-    CoreJobWS& coreJob = *ws.currentJob();
-    JobWS& job(*(JobWS*)ws.currentJob());
+    JobWS& job(toJobWS(coreJob));
     Output& output(job.output());
+
     if (count == 0)
         return nullptr;
 
@@ -164,7 +154,7 @@ static MyError vdu5_emptybuffer(uint32_t count, CoreWS& ws)
     Offset<OS::Unit> advance(coreJob.vdu5().autoAdvance());
 
     for (uint32_t i = 0; i < count; ++i) {
-        if ((err = vdu5_plotchar(buf[i], p, ws)) != nullptr)
+        if ((err = vdu5_plotchar(buf[i], p, job)) != nullptr)
             return err;
 
         p += advance;
@@ -175,33 +165,35 @@ static MyError vdu5_emptybuffer(uint32_t count, CoreWS& ws)
     return nullptr;
 }
 
-MyError vdu5_char(uint8_t ch, Point<OS::Unit> p, CoreWS& ws)
+MyError vdu5_char(uint8_t c, const Point<OS::Unit>& p, CoreJobWS& coreJob)
 {
-    CoreJobWS& coreJob = *ws.currentJob();
-    JobWS& job(*(JobWS*)ws.currentJob());
+    JobWS& job(toJobWS(coreJob));
+
     uint32_t pos = coreJob.wrch().textBufferPos();
     if (pos == 0)
         job.startofvdu5str = p;
 
     uint8_t *buf = (uint8_t *)coreJob.textbuffer;
-    buf[pos] = ch;
+    buf[pos] = c;
     pos++;
     coreJob.wrch().setTextBufferPos((uint8_t)pos);
 
     if (pos >= textbufferlen) {
-        return vdu5_emptybuffer(pos, ws);
+        return vdu5_emptybuffer(pos, job);
     }
     return nullptr;
 }
 
-MyError vdu5_delete(Point<OS::Unit> p, CoreWS& ws)
+MyError vdu5_delete(const Point<OS::Unit>& p, CoreJobWS& coreJob)
 {
     MyError err;
-    if ((err = vdu5_flush(*ws.currentJob())) != nullptr)
+    JobWS& job(toJobWS(coreJob));
+
+    if ((err = vdu5_flush(job)) != nullptr)
         return err;
 
-    JobWS& job(*(JobWS*)ws.currentJob());
     Output& output(job.output());
+
 #if PSCoordSpeedUps
     if ((err = ensure_OScoords(output, job)) != nullptr)
         return err;
@@ -209,17 +201,16 @@ MyError vdu5_delete(Point<OS::Unit> p, CoreWS& ws)
         return err;
 #endif
 
-    return vdu5_plotchar(127, p, ws);
+    return vdu5_plotchar(127, p, job);
 }
 
 MyError vdu5_flush(CoreJobWS& coreJob)
 {
-    CoreWS& ws = CoreWS::instance();
     uint8_t count = coreJob.wrch().textBufferPos();
     if (count == 0)
         return nullptr;
 
-    return vdu5_emptybuffer(count, ws);
+    return vdu5_emptybuffer(count, coreJob);
 }
 
 void vdu5_changed(CoreJobWS& coreJob, uint32_t code)
@@ -231,8 +222,11 @@ void vdu5_changed(CoreJobWS& coreJob, uint32_t code)
         return;
     }
 
-    uint8_t *base = vducharsdefined_base(job);
-    uint32_t index = code >> 3;
+    if (code < 32)
+        return;
+
+    uint32_t index = (code - 32) >> 3;
     uint8_t mask = (uint8_t)(1u << (code & 7u));
-    base[index] &= (uint8_t)~mask;
+
+    job.vducharsdefined[index] &= (uint8_t)~mask;
 }

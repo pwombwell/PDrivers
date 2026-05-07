@@ -537,16 +537,20 @@ VectorReturn InterceptColTrans::intercept(OS::Regs& regs, CoreWS& ws)
     // Norcroft doesn't support (colTrans.*handler)(regs);
     VectorReturn ret = ((&colTrans)->*handler)(regs);
 
-    if (ret.isClaim())
+    if (ret.isPass())
         return ret;
+
+    MyError retErr = nullptr;
+    if (ret.isError())
+        retErr = ret.toError();
 
     err = ws.m_escapeState.disableAndCheck();
     if (err)
-        err = job->makePersistentError(err);
+        retErr = err;
 
-    if (ret.isError())
-        return ret;
+    if (retErr)
+        return VectorReturn(job->makePersistentError(retErr));
 
-    return VectorReturn(err);
+    return ret;
 }
 

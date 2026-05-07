@@ -1091,18 +1091,16 @@ MyError sprite_plottransformed(TransformedSprite& block, CoreJobWS& job)
                                         block.colTable, job);
 }
 
-MyError vdu5_char(uint8_t ch, Point<OS::Unit> p, CoreWS& ws)
+MyError vdu5_char(uint8_t c, const Point<OS::Unit>& p, CoreJobWS& job)
 {
-    JobWS& job = *(JobWS*)ws.currentJob();
     return captureLogf(job, "vdu5_char %u %ld %ld",
-                       (unsigned)ch,
+                       (unsigned)c,
                        (long)p.x.raw(),
                        (long)p.y.raw());
 }
 
-MyError vdu5_delete(Point<OS::Unit> p, CoreWS& ws)
+MyError vdu5_delete(const Point<OS::Unit>& p, CoreJobWS& job)
 {
-    JobWS& job = *(JobWS*)ws.currentJob();
     return captureLogf(job, "vdu5_delete %ld %ld",
                        (long)p.x.raw(),
                        (long)p.y.raw());

@@ -339,7 +339,8 @@ _kernel_oserror* PDriver_DrawPage_Handler(int number,
     }
 
     regs[0] = copiesRemaining;
-    regs[2] = rectId;
+    if (copiesRemaining != 0)
+        regs[2] = rectId;
 
     debugLog("drawpage returning ok copies:%u rectId:%u rect:[%d,%d][%d,%d]",
              regs[0], regs[2], rect->x0.raw(), rect->y0.raw(), rect->x1.raw(), rect->y1.raw());
@@ -356,14 +357,14 @@ _kernel_oserror* PDriver_GetRectangle_Handler(int number,
     debugLog("getrectangle");
 
     Rect<OS::Unit>* rect = regs.as<Rect<OS::Unit>* >(1);
-    uint32_t copiesRemaining;
-    uint32_t rectId;
 
     if (rect == nullptr) {
         MsgCode& msg(CoreWS::instance().messages);
         return msg.lookupError(ErrorBlock_PrintRectanglesMiss).toKernelOSError();
     }
 
+    uint32_t copiesRemaining;
+    uint32_t rectId;
     MyError err = PDriver::getRectangle(*rect, copiesRemaining, rectId);
     if (err) {
         _kernel_oserror* e = err.toKernelOSError();
@@ -372,7 +373,8 @@ _kernel_oserror* PDriver_GetRectangle_Handler(int number,
     }
 
     regs[0] = copiesRemaining;
-    regs[2] = rectId;
+    if (copiesRemaining != 0)
+        regs[2] = rectId;
 
     debugLog("getrectangle returning ok copies:%u rectId:%u rect:[%d,%d][%d,%d]",
              regs[0], regs[2], rect->x0.raw(), rect->y0.raw(), rect->x1.raw(), rect->y1.raw());
@@ -625,4 +627,13 @@ int sprite_vector_handler(_kernel_swi_regs* r, void* pw)
     }
 
     return ret.toCMHG();
+}
+
+// cmhg entry point.
+_kernel_oserror* wrch_vector_handler(_kernel_swi_regs* r, void* pw,
+                                     vectortrap_f trap, void* trappw)
+{
+    OS::KernelRegsWrapper regs(r);
+
+    return InterceptWrch::intercept(regs[0], trap, trappw).toCMHGTrap();
 }

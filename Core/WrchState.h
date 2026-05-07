@@ -37,10 +37,10 @@ public:
         m_queuePos = length;
     }
 
-    uint8_t appendQueued(uint8_t ch) {
+    uint8_t appendQueued(uint8_t c) {
         uint8_t* end = queueEnd();
-        end[-m_queuePos] = ch;
-        m_queuePos -= 1;
+        end[-m_queuePos] = c;
+        m_queuePos--;
         return m_queuePos;
     }
 

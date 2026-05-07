@@ -12,18 +12,21 @@ class CoreWS;
 
 class InterceptWrch : public InterceptorBase {
 public:
-    static VectorReturn handler(OS::Regs& regs, CoreWS& ws);
+    static VectorReturn intercept(uint32_t c, vectortrap_f trap, void* trappw);
 
 private:
-    InterceptWrch(CoreWS& ws, CoreJobWS& job, OS::Regs& regs)
-        : m_ws(ws), m_job(job), m_regs(regs)
+    InterceptWrch(CoreJobWS& job, vectortrap_f trap, void* trappw)
+        : m_job(job), m_trap(trap), m_trappw(trappw)
     { }
 
     // Continuation of `interceptwrch`, but as a class member.
-    VectorReturn handler();
+    VectorReturn intercept(uint32_t c);
+
+    // `interceptwrch_notqueueing`
+    VectorReturn notQueueing(uint32_t c);
 
     VectorReturn finish(VectorReturn ret);
-    VectorReturn passDownChar(uint8_t ch);
+    VectorReturn passDownChar(uint32_t c);
     VectorReturn passDownString(const uint8_t* str, uint32_t length);
     VectorReturn passControlSeq(uint8_t initial);
     VectorReturn controlSequence(uint8_t initial);
@@ -44,10 +47,10 @@ private:
     MyError plot();
 
 private:
-    CoreWS&     m_ws;
-    CoreJobWS&  m_job;
+    CoreJobWS&      m_job;
 
-    OS::Regs&   m_regs;
+    vectortrap_f    m_trap;
+    void*           m_trappw;
 };
 
 

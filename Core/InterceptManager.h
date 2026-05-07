@@ -29,6 +29,11 @@ enum Passthrough /* : uint8_t */ {
 };
 DEFINE_ENUM_BITWISE_OPERATORS(Passthrough);
 
+// Defined in cmhg.h, but that drags in swis.h and kernel.h.
+struct _kernel_oserror;
+struct _kernel_swi_regs;
+typedef _kernel_oserror *(*vectortrap_f)(_kernel_swi_regs *regs,void *trappw);
+
 class CoreWS;
 
 class InterceptorBase {

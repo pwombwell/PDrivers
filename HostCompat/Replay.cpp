@@ -1104,17 +1104,19 @@ static bool dispatch(const std::vector<std::string>& tokens,
         }
     } else if (op == "vdu5_char") {
         err = ensureJob(replay);
+        CoreJobWS& job = currentJob(replay);
         if (err == nullptr)
             err = vdu5_char((uint8_t)argUnsigned(tokens, 1, 0),
                             Point<OS::Unit>(argSigned(tokens, 2, 0),
                                             argSigned(tokens, 3, 0)),
-                            replay.m_ws);
+                            job);
     } else if (op == "vdu5_delete") {
         err = ensureJob(replay);
+        CoreJobWS& job = currentJob(replay);
         if (err == nullptr)
             err = vdu5_delete(Point<OS::Unit>(argSigned(tokens, 1, 0),
                                               argSigned(tokens, 2, 0)),
-                              replay.m_ws);
+                              job);
     } else if (op == "vdu5_flush") {
         err = ensureJob(replay);
         if (err == nullptr)
