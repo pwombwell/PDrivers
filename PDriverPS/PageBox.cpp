@@ -655,7 +655,7 @@ MyError pagebox_generateprologue(JobWS& job)
                     }
 
                     if (Font::Identifier::compareSegmentCaseless(namePtr, blockNamePtr) == 0) {
-                        (void)font_declare(listfont, DeclareFont_Flag::None, job);
+                        (void)font_declare(listfont, DeclareFont_Flag_None, job);
                         break;
                     }
                     block = block->next();

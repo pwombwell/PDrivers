@@ -28,9 +28,9 @@ using namespace riscos::Geometry;
 
 // Flags for PDriver_DeclareFont and font_declare() (ie. both APIs).
 enum DeclareFont_Flag {
-    None        = 0,
-    NoDownload  = 1u<<0, // set => don't download font if not present on device
-    Kern        = 1u<<1  // kerning is applied
+    DeclareFont_Flag_None        = 0,
+    DeclareFont_Flag_NoDownload  = 1u<<0, // set => don't download font if not present on device
+    DeclareFont_Flag_Kern        = 1u<<1  // kerning is applied
 };
 
 #endif
