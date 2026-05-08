@@ -14,15 +14,6 @@
 
 extern const uint32_t VarType_String;
 
-extern const uint32_t PDriverColour_Greys;
-extern const uint32_t PDriverInfo_TransformedSprites;
-extern const uint32_t PDriverInfo_TransformedFonts;
-extern const uint32_t PDriverInfo_ArbitraryTransforms;
-extern const uint32_t PDriverInfo_MiscOp;
-extern const uint32_t PDriverInfo_SetDevice;
-extern const uint32_t PDriverInfo_DeclareFont;
-extern const uint32_t PDriverInfo_DrawPageFlags;
-
 static const char prologue_name[] = "PDriver$PSprologue";
 static const char prologue_val[] = "Printers:ps.PSfiles.PSprolog";
 static const char prologue2_name[] = "PDriver$PSprologue2";
