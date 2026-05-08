@@ -641,7 +641,7 @@ MyError pagebox_generateprologue(JobWS& job)
                 if (namePtr == nullptr)
                     continue;
 
-                const FontMapEntry* block = job.jobfontlist.head();
+                const FontNameEntry* block = job.jobfontlist.head();
                 while (block != nullptr) {
                     if (block->word() != PDriverMiscOp_PS_Font) {
                         block = block->next();

@@ -1,7 +1,7 @@
 #include "Core/PDriver.h"
 #include "PrinterFontName.h"
 
-#include "Core/FontMap.h"
+#include "Core/FontNameMap.h"
 #include "Core/OS.h"
 
 #include "RLibX/Font/Identifier.h"
@@ -11,23 +11,23 @@
 static const char defaultFont[] = "Courier";
 static const char nullString[] = "XXXX";
 
-PrinterFontMapEntry::PrinterFontMapEntry()
+PrinterFontNameEntry::PrinterFontNameEntry()
 {
     clear();
 }
 
-void PrinterFontMapEntry::clear()
+void PrinterFontNameEntry::clear()
 {
     memset(m_names, 0, sizeof(m_names));
 }
 
 // `font_paintchunk_scanlist`
-PrinterFontResolution PrinterFontMapEntry::resolveForHandle(FontHandle handle,
+PrinterFontResolution PrinterFontNameEntry::resolveForHandle(FontHandle handle,
                                                            Font::Identifier identifier,
                                                            bool verbose,
-                                                           FontMap& fontList,
-                                                           FontMapEntry::Word resourceWord,
-                                                           FontMapEntry::Word declaredWord)
+                                                           FontNameMap& fontList,
+                                                           FontNameEntry::Word resourceWord,
+                                                           FontNameEntry::Word declaredWord)
 {
     // is it known?
     const char* name = lookup(handle);
@@ -68,7 +68,7 @@ PrinterFontResolution PrinterFontMapEntry::resolveForHandle(FontHandle handle,
     (void)fontList.addFont(name,
                            PrinterFontName::nullName(),
                            declaredWord,
-                           FontMapEntry::AddFlag_None);
+                           FontNameEntry::AddFlag_None);
 
     return PrinterFontResolution(name, PrinterFontResolution::Source_Declared);
 }

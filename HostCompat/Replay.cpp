@@ -62,7 +62,7 @@ extern "C" void HostReplay_SetFontDefn(FontHandle handle,
 extern "C" void HostReplay_SetFontPaintPosition(FontHandle handle,
                                                 int32_t x,
                                                 int32_t y);
-extern "C" void HostReplay_AddFontMap(const char* riscosName,
+extern "C" void HostReplay_AddFontNameMap(const char* riscosName,
                                        const char* alienName,
                                        uint32_t word);
 extern "C" void HostReplay_AddMakePSFont(const char* fontName,
@@ -599,13 +599,13 @@ static std::string replayPSFontName(const std::string& name)
     return out;
 }
 
-static void addCapturedFontMap(ReplayState& replay, const std::string& name)
+static void addCapturedFontNameMap(ReplayState& replay, const std::string& name)
 {
     std::string psName = replayPSFontName(name);
     (void)currentJob(replay).jobfontlist.addFont(CtrlString(name.c_str()),
                                                  CtrlString(psName.c_str()),
-                                                 FontMapEntry::Word(PDriverMiscOp_PS_Font),
-                                                 FontMapEntry::AddFlag_None);
+                                                 FontNameEntry::Word(PDriverMiscOp_PS_Font),
+                                                 FontNameEntry::AddFlag_None);
 }
 
 static void preScanReplay(const std::vector<std::vector<std::string> >& lines,
@@ -637,11 +637,11 @@ static std::string stripCaptureQuotes(const std::string& token)
     return token;
 }
 
-static void addReplayFontMap(const char* riscosName,
+static void addReplayFontNameMap(const char* riscosName,
                              const char* alienName,
                              uint32_t word)
 {
-    HostReplay_AddFontMap(riscosName, alienName, word);
+    HostReplay_AddFontNameMap(riscosName, alienName, word);
 }
 
 static uint8_t hexNibble(char ch)
@@ -1129,7 +1129,7 @@ static bool dispatch(const std::vector<std::string>& tokens,
         if (tokens.size() >= 4) {
             std::string riscosName = stripCaptureQuotes(tokens[2]);
             std::string alienName = stripCaptureQuotes(tokens[3]);
-            addReplayFontMap(riscosName.c_str(),
+            addReplayFontNameMap(riscosName.c_str(),
                              alienName.c_str(),
                              argUnsigned(tokens, 1, 0));
         }
@@ -1153,7 +1153,7 @@ static bool dispatch(const std::vector<std::string>& tokens,
                                    argSigned(tokens, 12, 12000),
                                    fontPaint.m_paintEndPosition.x.raw(),
                                    fontPaint.m_paintEndPosition.y.raw());
-            addCapturedFontMap(replay, name);
+            addCapturedFontNameMap(replay, name);
         }
     } else if (op == "font_declare") {
         err = ensureJob(replay);

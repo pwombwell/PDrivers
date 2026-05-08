@@ -5,7 +5,7 @@
 #include "Core/PDriverEntry.h"
 
 #include "Core/Constants.h"
-#include "Core/FontMap.h"
+#include "Core/FontNameMap.h"
 #include "Core/InterceptColTrans.h"
 #include "Core/InterceptManager.h"
 #include "Core/Job.h"
@@ -51,7 +51,7 @@ struct ReplayFontDefinition
     bool        m_hasPaint;
 };
 
-struct ReplayFontMap
+struct ReplayFontNameMap
 {
     std::string m_riscosName;
     std::string m_alienName;
@@ -66,7 +66,7 @@ struct ReplayMakePSFontBody
 };
 
 static std::vector<ReplayFontDefinition> g_replayFontDefinitions;
-static std::vector<ReplayFontMap> g_replayFontMaps;
+static std::vector<ReplayFontNameMap> g_replayFontNameMaps;
 static std::vector<ReplayMakePSFontBody> g_makePSFontBodies;
 
 static const ReplayFontDefinition* findReplayFontDefinition(FontHandle handle)
@@ -127,15 +127,15 @@ extern "C" void HostReplay_SetFontPaintPosition(FontHandle handle,
     }
 }
 
-extern "C" void HostReplay_AddFontMap(const char* riscosName,
+extern "C" void HostReplay_AddFontNameMap(const char* riscosName,
                                        const char* alienName,
                                        uint32_t word)
 {
-    ReplayFontMap map;
+    ReplayFontNameMap map;
     map.m_riscosName = riscosName != nullptr ? riscosName : "";
     map.m_alienName = alienName != nullptr ? alienName : "";
     map.m_word = word;
-    g_replayFontMaps.push_back(map);
+    g_replayFontNameMaps.push_back(map);
 }
 
 extern "C" void HostReplay_AddMakePSFont(const char* fontName,
@@ -917,30 +917,30 @@ MyError XPDriver_MiscOp(uint32_t reason,
     }
 
     if (reason == 1) {
-        g_replayFontMaps.clear();
+        g_replayFontNameMaps.clear();
         return nullptr;
     }
 
     if (reason == 2) {
         if (buffer == nullptr || sizeInOut == nullptr || handleInOut == nullptr ||
-            *sizeInOut < sizeof(FontMapEnumerationRecord)) {
+            *sizeInOut < sizeof(FontNameMapEnumerationRecord)) {
             return nullptr;
         }
 
         uint32_t index = *handleInOut;
-        if (index >= g_replayFontMaps.size()) {
+        if (index >= g_replayFontNameMaps.size()) {
             *handleInOut = 0;
             return nullptr;
         }
 
-        FontMapEnumerationRecord* record = (FontMapEnumerationRecord*)buffer;
-        record->riscosName = g_replayFontMaps[index].m_riscosName.c_str();
-        record->alienName = g_replayFontMaps[index].m_alienName.c_str();
-        record->word = (FontMapEntry::Word)g_replayFontMaps[index].m_word;
+        FontNameMapEnumerationRecord* record = (FontNameMapEnumerationRecord*)buffer;
+        record->riscosName = g_replayFontNameMaps[index].m_riscosName.c_str();
+        record->alienName = g_replayFontNameMaps[index].m_alienName.c_str();
+        record->word = (FontNameEntry::Word)g_replayFontNameMaps[index].m_word;
         *sizeInOut = 0;
-        *handleInOut = (index + 1 < g_replayFontMaps.size()) ? index + 1 : 0;
+        *handleInOut = (index + 1 < g_replayFontNameMaps.size()) ? index + 1 : 0;
         if (flagsInOut != nullptr)
-            *flagsInOut = g_replayFontMaps[index].m_word;
+            *flagsInOut = g_replayFontNameMaps[index].m_word;
     }
 
     return nullptr;

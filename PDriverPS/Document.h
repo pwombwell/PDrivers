@@ -43,16 +43,16 @@ public:
         m_declaredFonts.addHead(node);
     }
 
-    PrinterFontMapEntry& FontMapEntry() { return m_FontMapEntry; }
-    const PrinterFontMapEntry& FontMapEntry() const { return m_FontMapEntry; }
+    PrinterFontNameEntry& FontNameEntry() { return m_FontNameEntry; }
+    const PrinterFontNameEntry& FontNameEntry() const { return m_FontNameEntry; }
 
-    const char* mappedFont(FontHandle handle) const { return m_FontMapEntry.lookup(handle); }
-    void setMappedFont(FontHandle handle, const char* psFontName) { m_FontMapEntry.remember(handle, psFontName); }
-    void clearMappedFont(FontHandle handle) { m_FontMapEntry.forget(handle); }
+    const char* mappedFont(FontHandle handle) const { return m_FontNameEntry.lookup(handle); }
+    void setMappedFont(FontHandle handle, const char* psFontName) { m_FontNameEntry.remember(handle, psFontName); }
+    void clearMappedFont(FontHandle handle) { m_FontNameEntry.forget(handle); }
 
 private:
     DeclaredFontList m_declaredFonts;
-    PrinterFontMapEntry m_FontMapEntry;
+    PrinterFontNameEntry m_FontNameEntry;
     bool             m_hasDeclaredFonts;
 };
 

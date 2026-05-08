@@ -3,7 +3,7 @@
 
 #include "Constants.h"
 #include "EscapeState.h"
-#include "FontMap.h"
+#include "FontNameMap.h"
 #include "FontPaintState.h"
 #include "InterceptManager.h"
 #include "Module.h"
@@ -71,7 +71,7 @@ public:
     PDriverPageSize pageSize;
 
     /* Workspace used by PDriver_MiscOp to allocate records for fonts. */
-    FontMap fontlist;
+    FontNameMap fontlist;
 
     /* Font_Paint intercept workspace. Coordinates are millipoints. */
     FontPaintState m_fontPaint;

@@ -103,7 +103,7 @@ REPLAY_COMMON_SRCS ?= \
  Core/Colour.cpp \
  Core/ColourUtils.cpp \
  Core/ErrorBlocks.cpp \
- Core/FontMap.cpp \
+ Core/FontNameMap.cpp \
  Core/Job.cpp \
  Core/Module.cpp \
  Core/Workspace.cpp \

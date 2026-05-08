@@ -12,7 +12,7 @@ If style rules conflict elsewhere, this file is the source of truth.
 Examples:
 - Member: `m_head`, `m_fontList`, `m_next`
 - Local: `newBlock`, `fontFlags`, `rectCount`
-- Type: `FontMap`, `UserRectangleList`
+- Type: `FontNameMap`, `UserRectangleList`
 
 Do NOT use:
 - Member lowerCamelCase like `mHead`

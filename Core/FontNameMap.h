@@ -4,23 +4,24 @@
 #include <stddef.h>
 
 #include "CtrlString.h"
+#include "PDriver.h"
 
 #include "RLibX/Font/Identifier.h"
 #include "RLibX/Utils/List.h"
 
 class CoreWS;
 
-/* MiscOp add-font block. Used for RO font name to Postscript font mappings.
- * Quite distinct from PDriver_DeclareFont.
- *
- * The FontMapEntry is followed immediately by two variable-length strings:
- *  - RISC OS name (control-terminated on input, stored NUL-terminated)
- *  - alien name (stored NUL-terminated)
- *
- * This is modelled on the original asm code, and maintained for equivalence,
- * not because I think it's the right thing to do.
- */
-class FontMapEntry {
+// RISC OS font name to Postscript font name mappings.
+//
+// MiscOp AddFont block - quite distinct from PDriver_DeclareFont.
+//
+// The FontNameEntry is followed immediately by two variable-length strings:
+//  - RISC OS name (control-terminated on input, stored NUL-terminated)
+//  - alien name (stored NUL-terminated)
+//
+// This is modelled on the original asm code, and maintained for equivalence,
+// not because I think it's the right thing to do.
+class FontNameEntry {
 public:
     // Opaque "flags" word passed in/out by MiscOp 0 (add) and 2 (enumerate).
     // The Printer Driver core code doesn't interpret the value, it just
@@ -42,11 +43,11 @@ public:
         AddFlag_OverwriteExisting = 1u<<0
     };
 
-    static FontMapEntry* create(const CtrlString& riscos,
-                                const CtrlString& alien,
-                                FontMapEntry::Word word);
+    static FontNameEntry* create(const CtrlString& riscos,
+                                 const CtrlString& alien,
+                                 FontNameEntry::Word word);
 
-    FontMapEntry* clone() const;
+    FontNameEntry* clone() const;
     static void operator delete(void* p);
 
     const char* riscos() const { return (const char *)this + sizeof(*this); }
@@ -57,12 +58,12 @@ public:
 
     bool matchesRiscosName(const CtrlString& riscosName) const;
 
-    FontMapEntry* next() const { return m_next; }
-    FontMapEntry* m_next;
+    FontNameEntry* next() const { return m_next; }
+    FontNameEntry* m_next;
 
 private:
     static void* operator new(size_t objectSize, size_t totalSize);
-    FontMapEntry(size_t size, Word flags);
+    FontNameEntry(size_t size, Word flags);
 
 private:
     size_t  m_size;
@@ -72,36 +73,36 @@ private:
 
 // Memory layout returned to caller by PDriver_MiscOp (2).
 // On RISC OS 'Classic' this must be 12 bytes.
-struct FontMapEnumerationRecord {
+struct FontNameMapEnumerationRecord {
     const char*         riscosName;
     const char*         alienName;
-    FontMapEntry::Word  word;
+    FontNameEntry::Word  word;
 };
 
-class FontMap : private Utils::List<FontMapEntry>
+class FontNameMap : private Utils::List<FontNameEntry>
 {
 public:
-    ~FontMap();
+    ~FontNameMap();
 
-    FontMapEntry* head() const;
+    FontNameEntry* head() const;
 
-    FontMapEntry* findByRiscosName(const CtrlString& riscosName) const;
+    FontNameEntry* findByRiscosName(const CtrlString& riscosName) const;
     const char* locateName(Font::Identifier identifier,
-                           FontMapEntry::Word resourceWord) const;
+                           FontNameEntry::Word resourceWord) const;
 
     MyError addFont(const CtrlString& riscosName,
                     const CtrlString& alienName,
-                    FontMapEntry::Word word,
-                    FontMapEntry::AddFlag addFlags);
+                    FontNameEntry::Word word,
+                    FontNameEntry::AddFlag addFlags);
 
     void removeFonts();
 
-    void enumerate(FontMapEnumerationRecord*& buffer,
+    void enumerate(FontNameMapEnumerationRecord*& buffer,
                    uint32_t& size, uint32_t& handle) const;
 
-    MyError duplicate(FontMap& globalList);
+    MyError duplicate(FontNameMap& globalList);
 };
 
-DEFINE_ENUM_BITWISE_OPERATORS(FontMapEntry::AddFlag);
+DEFINE_ENUM_BITWISE_OPERATORS(FontNameEntry::AddFlag);
 
 #endif

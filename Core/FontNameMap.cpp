@@ -1,5 +1,5 @@
 #include "PDriver.h"
-#include "FontMap.h"
+#include "FontNameMap.h"
 
 #include "MsgCode.h"
 #include "Workspace.h"
@@ -7,33 +7,33 @@
 #include <stdlib.h>
 #include <string.h>
 
-FontMapEntry::FontMapEntry(size_t size, FontMapEntry::Word word)
+FontNameEntry::FontNameEntry(size_t size, FontNameEntry::Word word)
     : m_size(size)
     , m_word(word)
     , m_alienName(nullptr)
     , m_next(nullptr)
 { }
 
-void* FontMapEntry::operator new(size_t, size_t totalSize)
+void* FontNameEntry::operator new(size_t, size_t totalSize)
 {
     return malloc(totalSize);
 }
 
-void FontMapEntry::operator delete(void* p)
+void FontNameEntry::operator delete(void* p)
 {
     free(p);
 }
 
-FontMapEntry* FontMapEntry::create(const CtrlString& riscos,
+FontNameEntry* FontNameEntry::create(const CtrlString& riscos,
                                    const CtrlString& alien,
-                                   FontMapEntry::Word word)
+                                   FontNameEntry::Word word)
 {
     size_t riscosLen = riscos.size();
     size_t alienLen = alien.size();
-    size_t total = sizeof(FontMapEntry) + riscosLen + alienLen;
+    size_t total = sizeof(FontNameEntry) + riscosLen + alienLen;
     total = (total + 3) & ~size_t(3);
 
-    FontMapEntry* block = new (total) FontMapEntry(total, word);
+    FontNameEntry* block = new (total) FontNameEntry(total, word);
     if (!block)
         return nullptr;
 
@@ -53,14 +53,14 @@ FontMapEntry* FontMapEntry::create(const CtrlString& riscos,
 }
 
 // `selectjob_copyfontsloop`
-FontMapEntry* FontMapEntry::clone() const
+FontNameEntry* FontNameEntry::clone() const
 {
     // FontBlock has two strings appended past it.
-    FontMapEntry* block = new (m_size) FontMapEntry(m_size, m_word);
+    FontNameEntry* block = new (m_size) FontNameEntry(m_size, m_word);
     if (!block)
         return nullptr;
 
-    size_t dataLen = m_size - sizeof(FontMapEntry);
+    size_t dataLen = m_size - sizeof(FontNameEntry);
     memcpy(block + 1, this + 1, dataLen);
 
     if (m_alienName == nullptr) {
@@ -73,7 +73,7 @@ FontMapEntry* FontMapEntry::clone() const
     return block;
 }
 
-bool FontMapEntry::matchesRiscosName(const CtrlString& riscosName) const
+bool FontNameEntry::matchesRiscosName(const CtrlString& riscosName) const
 {
     return CtrlString(riscos()).equalsIgnoreCase(riscosName);
 }
@@ -144,15 +144,15 @@ static bool fontNameFieldEquals(const char* lhs, const char* rhs)
     }
 }
 
-// FontMapEntry ----------------------------------------------------------------
-FontMap::~FontMap()
+// FontNameEntry ----------------------------------------------------------------
+FontNameMap::~FontNameMap()
 {
     removeFonts();
 }
 
-FontMapEntry* FontMap::findByRiscosName(const CtrlString& riscosName) const
+FontNameEntry* FontNameMap::findByRiscosName(const CtrlString& riscosName) const
 {
-    FontMapEntry* block = head();
+    FontNameEntry* block = head();
     while (block != nullptr) {
         if (block->matchesRiscosName(riscosName))
             return block;
@@ -164,11 +164,11 @@ FontMapEntry* FontMap::findByRiscosName(const CtrlString& riscosName) const
 }
 
 // `font_locatename`
-const char* FontMap::locateName(Font::Identifier identifier,
-                                FontMapEntry::Word resourceWord) const
+const char* FontNameMap::locateName(Font::Identifier identifier,
+                                FontNameEntry::Word resourceWord) const
 {
     CtrlString identifierString(identifier.text());
-    for (const FontMapEntry* block = head(); block != nullptr; block = block->next()) {
+    for (const FontNameEntry* block = head(); block != nullptr; block = block->next()) {
         if (block->word() != resourceWord)
             continue;
 
@@ -190,15 +190,15 @@ const char* FontMap::locateName(Font::Identifier identifier,
     return nullptr;
 }
 
-MyError FontMap::addFont(const CtrlString& riscosName,
+MyError FontNameMap::addFont(const CtrlString& riscosName,
                          const CtrlString& alienName,
-                         FontMapEntry::Word word,
-                         FontMapEntry::AddFlag addFlags)
+                         FontNameEntry::Word word,
+                         FontNameEntry::AddFlag addFlags)
 {
-    FontMapEntry* existing = findByRiscosName(riscosName);
+    FontNameEntry* existing = findByRiscosName(riscosName);
 
     if (existing != nullptr) {
-        if (!!(addFlags & FontMapEntry::AddFlag_OverwriteExisting)) {
+        if (!!(addFlags & FontNameEntry::AddFlag_OverwriteExisting)) {
             // Remove existing entry from from list, and free it.
             remove(existing);
             delete existing;
@@ -211,7 +211,7 @@ MyError FontMap::addFont(const CtrlString& riscosName,
         return msgs.lookupError(ErrorBlock_PrintNoDuplicates);
     }
 
-    FontMapEntry* newBlock = FontMapEntry::create(riscosName, alienName, word);
+    FontNameEntry* newBlock = FontNameEntry::create(riscosName, alienName, word);
     if (newBlock == nullptr)
         return MyError::OOM();
 
@@ -220,9 +220,9 @@ MyError FontMap::addFont(const CtrlString& riscosName,
     return nullptr;
 }
 
-void FontMap::removeFonts()
+void FontNameMap::removeFonts()
 {
-    FontMapEntry* block;
+    FontNameEntry* block;
 
     while ((block = detachHead()) != nullptr) {
         delete block;
@@ -230,12 +230,12 @@ void FontMap::removeFonts()
 }
 
 // `miscop_enumfonts` (but caller is responsible for determining which list.
-void FontMap::enumerate(FontMapEnumerationRecord*& buffer,
+void FontNameMap::enumerate(FontNameMapEnumerationRecord*& buffer,
                         uint32_t& size, uint32_t& handle) const
 {
-//    FontMapEntry* block = List::head(); <- Norcroft doesn't like the shorthand.
+//    FontNameEntry* block = List::head(); <- Norcroft doesn't like the shorthand.
 
-    FontMapEntry* block = Utils::List<FontMapEntry>::head();
+    FontNameEntry* block = Utils::List<FontNameEntry>::head();
     uint32_t skip = handle;
 
     // `miscop_enumfontsskip`
@@ -251,7 +251,7 @@ void FontMap::enumerate(FontMapEnumerationRecord*& buffer,
 
     if (buffer == nullptr) {
         while (block != nullptr) {
-            size += sizeof(FontMapEnumerationRecord);
+            size += sizeof(FontNameMapEnumerationRecord);
             handle++;
             block = block->next();
         }
@@ -263,7 +263,7 @@ void FontMap::enumerate(FontMapEnumerationRecord*& buffer,
     }
 
     while (block != nullptr) {
-        if (size < sizeof(FontMapEnumerationRecord))
+        if (size < sizeof(FontNameMapEnumerationRecord))
             return;
 
         buffer->riscosName = block->riscos();
@@ -271,7 +271,7 @@ void FontMap::enumerate(FontMapEnumerationRecord*& buffer,
         buffer->word = block->word();
 
         buffer++;
-        size -= sizeof(FontMapEnumerationRecord);
+        size -= sizeof(FontNameMapEnumerationRecord);
         handle++;
         block = block->next();
     }
@@ -279,11 +279,11 @@ void FontMap::enumerate(FontMapEnumerationRecord*& buffer,
     handle = 0;
 }
 
-FontMapEntry*
-FontMap::head() const
+FontNameEntry*
+FontNameMap::head() const
 {
     // Norcroft doesn't like the shorthand (see enumerate)
-    return Utils::List<FontMapEntry>::head();
+    return Utils::List<FontNameEntry>::head();
 }
 
 // `selectjob_copyfontlist`
@@ -291,13 +291,13 @@ FontMap::head() const
 // this is required so that the global list can be removed and not disturb
 // the local one to this job.  Copying the blocks results in them being linked
 // in the wrong order.
-MyError FontMap::duplicate(FontMap& other)
+MyError FontNameMap::duplicate(FontNameMap& other)
 {
-    for (const FontMapEntry* block = other.head();
+    for (const FontNameEntry* block = other.head();
          block != nullptr;
          block = block->next())
     {
-        FontMapEntry* clone = block->clone();
+        FontNameEntry* clone = block->clone();
         if (clone == nullptr)
             return MyError::OOM();
 
