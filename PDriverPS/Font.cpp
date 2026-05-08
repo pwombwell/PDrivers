@@ -54,26 +54,24 @@ MyError font_declare(const char* nameIn, DeclareFont_Flag flags, CoreJobWS& core
 #endif
 
     if (nameIn == nullptr) {
-        if (!fonts.hasDeclaredFonts()) {
+        if (!fonts.hasDeclaredFonts())
             fonts.resetDeclaredFonts();
-        }
+
 #if PSDebugFont
         MyError err = output.str("% End of declared fonts\n");
-        if (err) {
+        if (err)
             return err;
-        }
 #endif
         return nullptr;
     }
 
     CtrlString name(nameIn);
 
-    size_t size = sizeof(DeclaredFont) + name.length();
+    size_t size = sizeof(DeclaredFont) + name.length() + 1;
     void* block;
     MyError err = rma_claim(size, block);
-    if (err) {
+    if (err)
         return err;
-    }
 
 #if PSDebugFont
     if ((err = output.str("% Declare font '")) != nullptr)
@@ -82,6 +80,7 @@ MyError font_declare(const char* nameIn, DeclareFont_Flag flags, CoreJobWS& core
 
     DeclaredFont* node = (DeclaredFont*)block;
     node->flags = flags;
+    node->m_next = nullptr;
     char* bytes = node->chars();
 
     name.copyAsNul(bytes);

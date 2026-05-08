@@ -26,6 +26,11 @@ using namespace riscos::Geometry;
 #define ASSERT_RISCOS_WORDS(Type, Size)
 #endif
 
+// Capture sits on the Device.h API boundary - sometimes we need to capture more.
+#if CaptureTrace
+MyError capturetrace_log(const CoreJobWS& job, const char* format, ...);
+#endif
+
 // Flags for PDriver_DeclareFont and font_declare() (ie. both APIs).
 enum DeclareFont_Flag {
     DeclareFont_Flag_None        = 0,

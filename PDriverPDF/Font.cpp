@@ -41,43 +41,38 @@ static void invalidate_fontstack(FontHandle font,
 }
 
 /* Printer specific code for SWI PDriver_DeclareFont. */
-MyError font_declare(const char *name, DeclareFont_Flag flags, CoreJobWS& coreJob)
+MyError font_declare(const char* nameIn, DeclareFont_Flag flags, CoreJobWS& coreJob)
 {
     JobWS& jobWS = (JobWS&)coreJob;
 
-    if (name == nullptr) {
+    if (nameIn == nullptr)
         return nullptr;
-    }
 
-    size_t count = 0;
-    while ((unsigned char)name[count] > ' ') {
-        count++;
-    }
-    count++;
+    CtrlString name(nameIn);
 
-    size_t size = count + 8;
-    void *block = nullptr;
+    size_t size = sizeof(DeclaredFont) + name.length() + 1;
+    void* block;
     MyError err = rma_claim(size, block);
-    if (err) {
+    if (err)
         return err;
-    }
 
-    uint8_t *bytes = (uint8_t *)block;
-    *(uint32_t *)(bytes + 4) = flags;
+#if PSDebugFont
+    if ((err = output.str("% Declare font '")) != nullptr)
+        return err;
+#endif
 
-    size_t idx = 0;
-    while (1) {
-        unsigned char ch = (unsigned char)*name++;
-        if (ch <= ' ') {
-            bytes[8 + idx] = 0;
-            idx++;
-            break;
-        }
-        bytes[8 + idx] = (uint8_t)ch;
-        idx++;
-    }
+    DeclaredFont* node = (DeclaredFont*)block;
+    node->m_next = nullptr;
+    node->flags = flags;
+    char* bytes = node->chars();
 
-    DeclaredFont *node = (DeclaredFont *)block;
+    name.copyAsNul(bytes);
+
+#if PSDebugFont
+    if ((err = output.str("'\n")) != nullptr)
+        return err;
+#endif
+
     jobWS.declaredfonts.addHead(node);
     return nullptr;
 }

@@ -146,7 +146,6 @@ public:
                                ObjectId softMask = ObjectId());
     MyError registerFont(const char* fontName,
                          FontEncoding encoding,
-                         PDriverWS& pdfWS,
                          FontRecord*& fontRecord);
 
 private:

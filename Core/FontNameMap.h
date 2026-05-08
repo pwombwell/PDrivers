@@ -92,6 +92,9 @@ public:
     const char* locateName(Font::Identifier identifier,
                            FontNameEntry::Word resourceWord) const;
 
+    const char* locateNameNoEncoding(Font::Identifier identifier,
+                                     FontNameEntry::Word resourceWord) const;
+
     MyError addFont(const CtrlString& riscosName,
                     const CtrlString& alienName,
                     FontNameEntry::Word word,

@@ -477,7 +477,7 @@ _kernel_oserror* PDriver_MiscOp_Handler(int, _kernel_swi_regs* r, void* pw)
 
     switch (reason) {
     case MiscOp::PDriverMiscOp_AddFont:
-        err = MiscOp::addFont(regs, ws);
+        err = MiscOp::addFont(regs);
         break;
 
     case MiscOp::PDriverMiscOp_RemoveFonts:

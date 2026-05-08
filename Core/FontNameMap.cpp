@@ -111,6 +111,7 @@ static bool fontIdentifierIsBareName(const char* s)
     return true;
 }
 
+// FIXME: Should update to use FontIdentifier
 static bool fontNameFieldEquals(const char* lhs, const char* rhs)
 {
     lhs = fontNameField(lhs);
@@ -165,9 +166,10 @@ FontNameEntry* FontNameMap::findByRiscosName(const CtrlString& riscosName) const
 
 // `font_locatename`
 const char* FontNameMap::locateName(Font::Identifier identifier,
-                                FontNameEntry::Word resourceWord) const
+                                    FontNameEntry::Word resourceWord) const
 {
     CtrlString identifierString(identifier.text());
+
     for (const FontNameEntry* block = head(); block != nullptr; block = block->next()) {
         if (block->word() != resourceWord)
             continue;
@@ -190,10 +192,31 @@ const char* FontNameMap::locateName(Font::Identifier identifier,
     return nullptr;
 }
 
+// FIXME: For PDF while we don't handle encodings.
+const char* FontNameMap::locateNameNoEncoding(Font::Identifier identifier,
+                                              FontNameEntry::Word resourceWord) const
+{
+    CtrlString identifierString(identifier.text());
+
+    for (const FontNameEntry* block = head(); block != nullptr; block = block->next()) {
+        if (block->word() != resourceWord)
+            continue;
+
+        const char* local = block->riscos();
+        if (fontNameFieldEquals(local, identifier.text()))
+            return block->alien();
+
+//        debugLog("FontNameEntry %s %s %u  id:%.*s cmp:%d", block->riscos(), block->alien(), block->word(),
+//                 identifierString.length(), identifierString.text(), cmp);
+    }
+
+    return nullptr;
+}
+
 MyError FontNameMap::addFont(const CtrlString& riscosName,
-                         const CtrlString& alienName,
-                         FontNameEntry::Word word,
-                         FontNameEntry::AddFlag addFlags)
+                             const CtrlString& alienName,
+                             FontNameEntry::Word word,
+                             FontNameEntry::AddFlag addFlags)
 {
     FontNameEntry* existing = findByRiscosName(riscosName);
 
@@ -231,7 +254,7 @@ void FontNameMap::removeFonts()
 
 // `miscop_enumfonts` (but caller is responsible for determining which list.
 void FontNameMap::enumerate(FontNameMapEnumerationRecord*& buffer,
-                        uint32_t& size, uint32_t& handle) const
+                            uint32_t& size, uint32_t& handle) const
 {
 //    FontNameEntry* block = List::head(); <- Norcroft doesn't like the shorthand.
 

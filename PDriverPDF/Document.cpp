@@ -208,7 +208,6 @@ ImageRecord* Document::registerImage(uint32_t width, uint32_t height,
 
 MyError Document::registerFont(const char* fontName,
                                         FontEncoding encoding,
-                                        PDriverWS& pdfWS,
                                         FontRecord*& fontRecord)
 {
     fontRecord = m_resources.findFont(fontName, encoding);

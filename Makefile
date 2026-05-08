@@ -105,6 +105,7 @@ REPLAY_COMMON_SRCS ?= \
  Core/ErrorBlocks.cpp \
  Core/FontNameMap.cpp \
  Core/Job.cpp \
+ Core/MiscOp.cpp \
  Core/Workspace.cpp \
  RLib/Module.cpp \
  RLibX/Draw.cpp \

@@ -31,9 +31,8 @@ PrinterFontResolution PrinterFontNameEntry::resolveForHandle(FontHandle handle,
 {
     // is it known?
     const char* name = lookup(handle);
-    if (name) { // yes, so just output it.
+    if (name) // yes, so just output it.
         return PrinterFontResolution(name, PrinterFontResolution::Source_Cache);
-    }
 
     // Font handle not known; we'll have to do a little more work.
 
@@ -58,6 +57,40 @@ PrinterFontResolution PrinterFontNameEntry::resolveForHandle(FontHandle handle,
 
     // equiv to SWI XPDriver_MiscOp.
     name = fontList.locateName(identifier, resourceWord);
+
+    if (name == nullptr)
+        name = PrinterFontName::defaultName(); // failure!
+
+    // preserve next handle
+    remember(handle, name);
+
+    (void)fontList.addFont(name,
+                           PrinterFontName::nullName(),
+                           declaredWord,
+                           FontNameEntry::AddFlag_None);
+
+    return PrinterFontResolution(name, PrinterFontResolution::Source_Declared);
+}
+
+// FIXME: Temporary simplified PDF variant for no encodings.
+PrinterFontResolution PrinterFontNameEntry::resolveForHandlePDF(FontHandle handle,
+                                                           Font::Identifier identifier,
+                                                           bool verbose,
+                                                           FontNameMap& fontList,
+                                                           FontNameEntry::Word resourceWord,
+                                                           FontNameEntry::Word declaredWord)
+{
+    // is it known?
+    const char* name = lookup(handle);
+    if (name) // yes, so just output it.
+        return PrinterFontResolution(name, PrinterFontResolution::Source_Cache);
+
+    // Font handle not known; we'll have to do a little more work.
+
+    // Scan the fontlist for a name-only match.
+    // Output the corresponding foreign font name.
+
+    name = fontList.locateNameNoEncoding(identifier, resourceWord);
 
     if (name == nullptr)
         name = PrinterFontName::defaultName(); // failure!
@@ -141,34 +174,4 @@ bool PrinterFontName::startsIgnoreCase(const char* text, const char* prefix)
     }
 
     return true;
-}
-
-bool PrinterFontName::isPdfSymbolic(const char* name)
-{
-    return equalsIgnoreCase(name, "Symbol") ||
-           equalsIgnoreCase(name, "ZapfDingbats");
-}
-
-const char* PrinterFontName::trimName(const char* name, char* buffer, size_t size)
-{
-    if (name == nullptr || size == 0)
-        return defaultName();
-
-    size_t out = 0;
-    if (*name == '/')
-        ++name;
-
-    while ((unsigned char)*name >= 32 && *name != '\\' && out + 1 < size) {
-        char c = *name++;
-        if (c == '*')
-            continue;
-
-        buffer[out++] = c;
-    }
-
-    buffer[out] = '\0';
-    if (out == 0)
-        return defaultName();
-
-    return buffer;
 }

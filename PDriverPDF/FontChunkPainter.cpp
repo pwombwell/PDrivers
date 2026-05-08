@@ -75,21 +75,6 @@ static MyError fontOutputIdentityTextMatrix(const Font::Point& pos,
     return output.str("Tm\n");
 }
 
-static const char* fontResolvePDFBaseName(const char* printerName,
-                                          const char* configuredName,
-                                          char* buffer,
-                                          size_t bufferSize)
-{
-    bool hasConfiguredName = configuredName != nullptr &&
-                             !PrinterFontName::equalsIgnoreCase(configuredName,
-                                                                PrinterFontName::nullName());
-
-    if (hasConfiguredName)
-        return PrinterFontName::trimName(configuredName, buffer, bufferSize);
-
-    return PrinterFontName::trimName(printerName, buffer, bufferSize);
-}
-
 static MyError fontOutputPDFCharLiteral(uint8_t c, Output& output)
 {
     MyError err;
@@ -298,29 +283,15 @@ bool PDFFontChunkPainter::changeFont(FontHandle font)
 
 MyError PDFFontChunkPainter::selectFont(FontHandle font, const Font::ReadDefn& defn)
 {
-    PDriverWS& pdfWS = PDriverWS::instance();
-    Font::Identifier identifier = defn.getIdentifier();
-    const char* configuredName = m_job.jobfontlist.locateName(identifier,
-                                                             FontNameEntry::Word(PDriverMiscOp_PS_Font));
-
-    PrinterFontResolution resolution = m_job.FontNameEntry().resolveForHandle(font,
-                                                                            identifier,
-                                                                            m_job.jobverbose != 0,
+    PrinterFontResolution resolution = m_job.FontNameEntry().resolveForHandlePDF(font,
+                                                                              defn.getIdentifier(),
+                                                                            m_job.jobverbose,
                                                                             m_job.jobfontlist,
                                                                             FontNameEntry::Word(PDriverMiscOp_PS_Font),
                                                                             FontNameEntry::Word(PDriverMiscOp_PS_DF));
 
-    char nameBuffer[80];
-    const char* pdfBaseName = fontResolvePDFBaseName(resolution.name(),
-                                                     configuredName,
-                                                     nameBuffer,
-                                                     sizeof(nameBuffer));
-    bool symbolic = PrinterFontName::isPdfSymbolic(pdfBaseName);
-    PDF::FontEncoding fontEncoding = symbolic ? PDF::FontEncoding_BuiltIn
-                                              : PDF::FontEncoding_WinAnsi;
-    MyError err = m_job.m_pdfDocument.registerFont(pdfBaseName,
-                                                   fontEncoding,
-                                                   pdfWS,
+    MyError err = m_job.m_pdfDocument.registerFont(resolution.name(),
+                                                   PDF::FontEncoding_BuiltIn,
                                                    m_fontRecord);
     if (err)
         return err;

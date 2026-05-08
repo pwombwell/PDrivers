@@ -58,17 +58,19 @@ MyError configure_init(CoreWS& ws)
     const PDriverInfo::Features features = PDriverInfo::Colour_Colour |
                                            PDriverInfo::Plotting_TransformedSprites |
                                            PDriverInfo::Plotting_TransformedFonts |
-                                           PDriverInfo::Plotting_DrawPageFlags |
                                            PDriverInfo::Features_ArbitraryTransforms |
                                            PDriverInfo::Features_MiscOp |
                                            PDriverInfo::Features_SetDevice |
-                                           PDriverInfo::Features_DeclareFont;
+                                           PDriverInfo::Features_DeclareFont |
+                                           PDriverInfo::Plotting_DrawPageFlags;
     const char* printerName = nullptr;
     const uint32_t htoneResX = 40;
     const uint32_t htoneResY = 40;
     const uint32_t printer = 0;
     ws.globalInfo = SetPDriverInfo(pixelResX, pixelResY, features, printerName,
                                    htoneResX, htoneResY, printer);
+
+    debugLog("ps configure_init features:0x%x", ws.globalInfo.features());
 
     // Picked up from LaserWriter.
     ws.pageSize.size = Font::Size(594960, 841920);

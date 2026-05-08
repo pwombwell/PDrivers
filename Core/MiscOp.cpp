@@ -1,4 +1,5 @@
 #include "MiscOp.h"
+#include "Workspace.h"
 
 #include "FontNameMap.h"
 
@@ -10,14 +11,24 @@ static FontNameMap& fontList(CoreWS& ws)
     return ws.fontlist;
 }
 
-MyError addFont(const OS::Regs& regs, CoreWS& ws)
+namespace MiscOp {
+
+MyError addFont(const OS::Regs& regs)
 {
     CtrlString riscosName(regs.as<const char*>(1));
     CtrlString alienName(regs.as<const char*>(2));
     FontNameEntry::Word word = regs.as<FontNameEntry::Word>(3);
-    FontNameEntry::AddFlag addFlags = regs.as<FontNameEntry::AddFlag>(4);
+    FontNameEntry::AddFlag flags = regs.as<FontNameEntry::AddFlag>(4);
 
-    return fontList(ws).addFont(riscosName, alienName, word, addFlags);
+    return addFont(riscosName, alienName, word, flags);
+}
+
+MyError addFont(const CtrlString& riscosName,
+                const CtrlString& alienName,
+                FontNameEntry::Word word,
+                FontNameEntry::AddFlag addFlags)
+{
+    return fontList(CoreWS::instance()).addFont(riscosName, alienName, word, addFlags);
 }
 
 MyError removeFonts(CoreWS& ws)
@@ -40,3 +51,4 @@ MyError enumFonts(OS::Regs& regs, CoreWS& ws)
     return nullptr;
 }
 
+} // namespace MiscOp

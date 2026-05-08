@@ -55,6 +55,14 @@ public:
                                            FontNameEntry::Word resourceWord,
                                            FontNameEntry::Word declaredWord);
 
+    // FIXME: Temporary
+    PrinterFontResolution resolveForHandlePDF(FontHandle handle,
+                                           Font::Identifier identifier,
+                                           bool verbose,
+                                           FontNameMap& fontList,
+                                           FontNameEntry::Word resourceWord,
+                                           FontNameEntry::Word declaredWord);
+
 private:
     // Array to map RISCOS font handles to PostScript font names.  The pointers
     // are to entries in the MiscOp list, so we don't free them from here.
@@ -71,8 +79,6 @@ public:
     static bool equalsIgnoreCase(const char* lhs, const char* rhs);
     static bool containsIgnoreCase(const char* text, const char* needle);
     static bool startsIgnoreCase(const char* text, const char* prefix);
-    static bool isPdfSymbolic(const char* name);
-    static const char* trimName(const char* name, char* buffer, size_t size);
 
 private:
     static uint8_t lowercaseAscii(char c);

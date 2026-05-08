@@ -2,6 +2,7 @@
 
 #include "Core/Device.h"
 #include "Core/Job.h"
+#include "Core/MiscOp.h"
 #include "Core/Workspace.h"
 #include "Common/PlotDraw.h"
 #include "GlobalWS.h"
@@ -45,6 +46,52 @@ struct ReplayState
     std::vector<std::string> m_drawBeginTokens;
     std::vector<ReplayPageboxResult> m_pageboxResults;
     size_t m_nextPageboxSetupResult;
+};
+
+
+// Capture can only start capturing once a job is allocated (as only a job has
+// a file handle. Hard-code some Acorn->Postscript font mappings.
+struct FontNameMappings {
+    const char* riscos;
+    const char* alien;
+};
+
+static const FontNameMappings s_fontMappings[] = {
+    { R"(\FSelwyn\EAdobe.Special)",                        "ZapfDingbats" },
+    { R"(\FChurchill.Medium.Italic\EAdobe.Standard)",      "ZapfChancery-MediumItalic" },
+    { R"(\FTrinity.Medium\EAdobe.Standard)",               "Times-Roman" },
+    { R"(\FTrinity.Medium.Italic\EAdobe.Standard)",        "Times-Italic" },
+    { R"(\FTrinity.Bold.Italic\EAdobe.Standard)",          "Times-BoldItalic" },
+    { R"(\FTrinity.Bold\EAdobe.Standard)",                 "Times-Bold" },
+    { R"(\FSidney\EAdobe.Special)",                        "Symbol" },
+    { R"(\FPembroke.Medium\EAdobe.Standard)",              "Palatino-Roman" },
+    { R"(\FPembroke.Medium.Italic\EAdobe.Standard)",       "Palatino-Italic" },
+    { R"(\FPembroke.Bold.Italic\EAdobe.Standard)",         "Palatino-BoldItalic" },
+    { R"(\FPembroke.Bold\EAdobe.Standard)",                "Palatino-Bold" },
+    { R"(\FNewHall.Medium\EAdobe.Standard)",               "NewCenturySchlbk-Roman" },
+    { R"(\FNewHall.Medium.Italic\EAdobe.Standard)",        "NewCenturySchlbk-Italic" },
+    { R"(\FNewHall.Bold.Italic\EAdobe.Standard)",          "NewCenturySchlbk-BoldItalic" },
+    { R"(\FNewHall.Bold\EAdobe.Standard)",                 "NewCenturySchlbk-Bold" },
+    { R"(\FHomerton.Medium.Oblique\EAdobe.Standard)",      "Helvetica-Oblique" },
+    { R"(\FHomerton.Narrow.Oblique\EAdobe.Standard)",      "Helvetica-Narrow-Oblique" },
+    { R"(\FHomerton.Narrow.Bold.Oblique\EAdobe.Standard)", "Helvetica-Narrow-BoldOblique" },
+    { R"(\FHomerton.Narrow.Bold\EAdobe.Standard)",         "Helvetica-Narrow-Bold" },
+    { R"(\FHomerton.Narrow\EAdobe.Standard)",              "Helvetica-Narrow" },
+    { R"(\FHomerton.Bold.Oblique\EAdobe.Standard)",        "Helvetica-BoldOblique" },
+    { R"(\FHomerton.Bold\EAdobe.Standard)",                "Helvetica-Bold" },
+    { R"(\FHomerton.Medium\EAdobe.Standard)",              "Helvetica" },
+    { R"(\FCorpus.Medium.Oblique\EAdobe.Standard)",        "Courier-Oblique" },
+    { R"(\FCorpus.Bold.Oblique\EAdobe.Standard)",          "Courier-BoldOblique" },
+    { R"(\FCorpus.Bold\EAdobe.Standard)",                  "Courier-Bold" },
+    { R"(\FCorpus.Medium\EAdobe.Standard)",                "Courier" },
+    { R"(\FRobinson.Light.Italic\EAdobe.Standard)",        "Bookman-LightItalic" },
+    { R"(\FRobinson.Light\EAdobe.Standard)",               "Bookman-Light" },
+    { R"(\FRobinson.Demi.Italic\EAdobe.Standard)",         "Bookman-DemiItalic" },
+    { R"(\FRobinson.Demi\EAdobe.Standard)",                "Bookman-Demi" },
+    { R"(\FClare.Demi.Oblique\EAdobe.Standard)",           "AvantGarde-DemiOblique" },
+    { R"(\FClare.Demi\EAdobe.Standard)",                   "AvantGarde-Demi" },
+    { R"(\FClare.Medium.Oblique\EAdobe.Standard)",         "AvantGarde-BookOblique" },
+    { R"(\FClare.Medium\EAdobe.Standard)",                 "AvantGarde-Book" }
 };
 
 // TODO(capture-replay): this dispatcher currently replays scalar arguments
@@ -1337,6 +1384,13 @@ int main(int argc, char** argv)
     }
 
     static PDriverWS wsStorage(nullptr);
+
+    // Install a hard-coded set of RISC OS to Postscript font mappings.
+    // Capture files start when a job starts, and this needs to be before that.
+    for (const auto& mapping : s_fontMappings) {
+        MiscOp::addFont(mapping.riscos, mapping.alien,
+                        FontNameEntry::Word(0), FontNameEntry::AddFlag_None);
+    }
 
     ReplayState replay = {
         wsStorage,
