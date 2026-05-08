@@ -6,13 +6,13 @@
 #include "FontNameMap.h"
 #include "FontPaintState.h"
 #include "InterceptManager.h"
-#include "Module.h"
 #include "JobManager.h"
 #include "MsgCode.h"
 #include "OS.h"
 #include "PDriverInfo.h"
 #include "SpriteMonitor.h"
 
+#include "RLib/Module.h"
 #include "RLibX/MessageTrans.h"
 
 class CoreJobWS;
