@@ -109,8 +109,6 @@ MyError JobManager::selectJob(FileHandle newHandle,
         goto selectJobPreviousJob;
     }
 
-    m_ws.resetTemporaryWorkspace();
-
     (void)newJob->info.setName(m_ws.globalInfo.printerName());
 
     m_jobs.push_back(*newJob);
