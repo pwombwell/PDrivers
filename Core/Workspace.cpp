@@ -3,6 +3,7 @@
 #include "Job.h"
 #include "Device.h"
 #include "PDriver.h"
+#include "PDriverEntry.h"
 #include "Workspace.h"
 
 #include "RLib/Constants/Service.h"

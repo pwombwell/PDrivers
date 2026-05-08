@@ -8,7 +8,7 @@
 #include "Common/OutputBuffer.h"
 #include "Common/PlotDraw.h"
 #include "Core/Device.h"
-#include "Core/FontBlock.h"
+#include "Core/FontMap.h"
 #include "Core/Job.h"
 #include "Core/UserRectangle.h"
 #include "Core/Workspace.h"
@@ -237,12 +237,12 @@ static MyError captureWriteSourceRect(OutputBuffer& out, const Rect<OS::Unit>* s
     return err;
 }
 
-static MyError captureLogFontMappings(CoreJobWS& job)
+static MyError captureLogFontMapEntrys(CoreJobWS& job)
 {
     if (job.jobfontlist.head() == nullptr)
         debugLog("No font mappings to output.");
 
-    for (const FontBlock* block = job.jobfontlist.head();
+    for (const FontMapEntry* block = job.jobfontlist.head();
          block != nullptr;
          block = block->next()) {
         if (block->riscos() == nullptr || block->alien() == nullptr)
@@ -570,7 +570,7 @@ MyError pagebox_setup(int32_t copies,
     job.m_currentRect = job.rectlist.head();
     ws.m_countingPass = false;
 
-    MyError err = captureLogFontMappings(job);
+    MyError err = captureLogFontMapEntrys(job);
     if (err != nullptr)
         return err;
 
@@ -1116,7 +1116,7 @@ void vdu5_changed(CoreJobWS& job, uint32_t code)
     (void)captureLogf(job, "vdu5_changed %u", (unsigned)code);
 }
 
-MyError font_declare(const char* name, uint32_t flags, CoreJobWS& job)
+MyError font_declare(const char* name, DeclareFont_Flag flags, CoreJobWS& job)
 {
     char line[512];
     int count = snprintf(line, sizeof(line), "font_declare ");

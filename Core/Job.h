@@ -3,7 +3,7 @@
 
 #include "Constants.h"
 #include "Colour.h"
-#include "FontBlock.h"
+#include "FontMap.h"
 #include "PDriverInfo.h"
 #include "ScreenVars.h"
 #include "UserRectangle.h"
@@ -95,7 +95,7 @@ public:
     // PDriver_PageSize.
     PDriverPageSize pageSize;
 
-    FontBlockList jobfontlist;
+    FontMap jobfontlist;
 
     uint32_t numberofpages;
 

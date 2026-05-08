@@ -641,7 +641,7 @@ MyError pagebox_generateprologue(JobWS& job)
                 if (namePtr == nullptr)
                     continue;
 
-                const FontBlock* block = job.jobfontlist.head();
+                const FontMapEntry* block = job.jobfontlist.head();
                 while (block != nullptr) {
                     if (block->word() != PDriverMiscOp_PS_Font) {
                         block = block->next();
@@ -655,7 +655,7 @@ MyError pagebox_generateprologue(JobWS& job)
                     }
 
                     if (Font::Identifier::compareSegmentCaseless(namePtr, blockNamePtr) == 0) {
-                        (void)font_declare(listfont, 0, job);
+                        (void)font_declare(listfont, DeclareFont_Flag::None, job);
                         break;
                     }
                     block = block->next();

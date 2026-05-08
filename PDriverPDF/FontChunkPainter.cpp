@@ -301,14 +301,14 @@ MyError PDFFontChunkPainter::selectFont(FontHandle font, const Font::ReadDefn& d
     PDriverWS& pdfWS = PDriverWS::instance();
     Font::Identifier identifier = defn.getIdentifier();
     const char* configuredName = m_job.jobfontlist.locateName(identifier,
-                                                             FontBlockWord(PDriverMiscOp_PS_Font));
+                                                             FontMapEntry::Word(PDriverMiscOp_PS_Font));
 
-    PrinterFontResolution resolution = m_job.fontMapping().resolveForHandle(font,
+    PrinterFontResolution resolution = m_job.FontMapEntry().resolveForHandle(font,
                                                                             identifier,
                                                                             m_job.jobverbose != 0,
                                                                             m_job.jobfontlist,
-                                                                            FontBlockWord(PDriverMiscOp_PS_Font),
-                                                                            FontBlockWord(PDriverMiscOp_PS_DF));
+                                                                            FontMapEntry::Word(PDriverMiscOp_PS_Font),
+                                                                            FontMapEntry::Word(PDriverMiscOp_PS_DF));
 
     char nameBuffer[80];
     const char* pdfBaseName = fontResolvePDFBaseName(resolution.name(),

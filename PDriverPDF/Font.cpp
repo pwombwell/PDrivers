@@ -41,9 +41,7 @@ static void invalidate_fontstack(FontHandle font,
 }
 
 /* Printer specific code for SWI PDriver_DeclareFont. */
-MyError font_declare(const char *name,
-                             uint32_t flags,
-                             CoreJobWS& coreJob)
+MyError font_declare(const char *name, DeclareFont_Flag flags, CoreJobWS& coreJob)
 {
     JobWS& jobWS = (JobWS&)coreJob;
 

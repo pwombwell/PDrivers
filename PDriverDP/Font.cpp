@@ -142,7 +142,7 @@ static void copyWidthValue(uint8_t*& out,
         *out++ = (uint8_t)value;
 }
 
-MyError font_declare(const char* name, uint32_t flags, CoreJobWS& job)
+MyError font_declare(const char* name, DeclareFont_Flag flags, CoreJobWS& job)
 {
     (void)name;
     (void)flags;

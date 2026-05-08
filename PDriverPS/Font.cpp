@@ -40,7 +40,7 @@ static void invalidate_fontstack(FontHandle font,
 }
 
 /* Printer specific code for SWI PDriver_DeclareFont. */
-MyError font_declare(const char* nameIn, uint32_t flags, CoreJobWS& coreJob)
+MyError font_declare(const char* nameIn, DeclareFont_Flag flags, CoreJobWS& coreJob)
 {
     JobWS& jobWS = (JobWS&)coreJob;
     PS::FontCatalogue& fonts(jobWS.document().fonts());
@@ -49,7 +49,7 @@ MyError font_declare(const char* nameIn, uint32_t flags, CoreJobWS& coreJob)
     int32_t len = -1;
     MyError dev_err = OS::xreadVarValSize(forcekerns_name, nullptr, &len, 0);
     if (!dev_err && len != 0) {
-        flags |= 2u;
+        flags |= DeclareFont_Flag::Kern;
     }
 #endif
 

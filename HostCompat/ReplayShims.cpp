@@ -2,9 +2,10 @@
 #include "swis.h"
 
 #include "Core/PDriver.h"
+#include "Core/PDriverEntry.h"
 
 #include "Core/Constants.h"
-#include "Core/FontBlock.h"
+#include "Core/FontMap.h"
 #include "Core/InterceptColTrans.h"
 #include "Core/InterceptManager.h"
 #include "Core/Job.h"
@@ -922,7 +923,7 @@ MyError XPDriver_MiscOp(uint32_t reason,
 
     if (reason == 2) {
         if (buffer == nullptr || sizeInOut == nullptr || handleInOut == nullptr ||
-            *sizeInOut < sizeof(FontBlockEnumerationRecord)) {
+            *sizeInOut < sizeof(FontMapEnumerationRecord)) {
             return nullptr;
         }
 
@@ -932,10 +933,10 @@ MyError XPDriver_MiscOp(uint32_t reason,
             return nullptr;
         }
 
-        FontBlockEnumerationRecord* record = (FontBlockEnumerationRecord*)buffer;
+        FontMapEnumerationRecord* record = (FontMapEnumerationRecord*)buffer;
         record->riscosName = g_replayFontMaps[index].m_riscosName.c_str();
         record->alienName = g_replayFontMaps[index].m_alienName.c_str();
-        record->word = (FontBlockWord)g_replayFontMaps[index].m_word;
+        record->word = (FontMapEntry::Word)g_replayFontMaps[index].m_word;
         *sizeInOut = 0;
         *handleInOut = (index + 1 < g_replayFontMaps.size()) ? index + 1 : 0;
         if (flagsInOut != nullptr)

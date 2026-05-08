@@ -2,12 +2,12 @@
 #define COMMON_PRINTERFONTNAME_H
 
 #include "Core/PDriver.h"
-#include "Core/FontBlock.h"
+#include "Core/FontMap.h"
 
 // Norcroft won't let me do 'namespace Font { class Identifier; }'
 #include "RLibX/Font/Identifier.h"
 
-struct FontBlockEnumerationRecord;
+struct FontMapEnumerationRecord;
 
 class PrinterFontResolution
 {
@@ -38,10 +38,10 @@ private:
     Source      m_source;
 };
 
-class PrinterFontMapping
+class PrinterFontMapEntry
 {
 public:
-    PrinterFontMapping();
+    PrinterFontMapEntry();
 
     const char* lookup(FontHandle handle) const { return m_names[handle]; }
     void remember(FontHandle handle, const char* printerFontName) { m_names[handle] = printerFontName; }
@@ -51,9 +51,9 @@ public:
     PrinterFontResolution resolveForHandle(FontHandle handle,
                                            Font::Identifier identifier,
                                            bool verbose,
-                                           FontBlockList& fontList,
-                                           FontBlockWord resourceWord,
-                                           FontBlockWord declaredWord);
+                                           FontMap& fontList,
+                                           FontMapEntry::Word resourceWord,
+                                           FontMapEntry::Word declaredWord);
 
 private:
     // Array to map RISCOS font handles to PostScript font names.  The pointers

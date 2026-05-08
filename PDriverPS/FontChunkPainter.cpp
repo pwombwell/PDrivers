@@ -48,14 +48,14 @@ MyError PSFontChunkPainter::selectFont(FontHandle font, const Font::ReadDefn& de
 
     // See if we know about this font handle already
     PS::Document& doc(m_job.document());
-    PrinterFontMapping& mapping(doc.fonts().fontMapping());
+    PrinterFontMapEntry& mapping(doc.fonts().FontMapEntry());
 
     PrinterFontResolution resolution = mapping.resolveForHandle(font,
                                                                 defn.getIdentifier(),
                                                                 doc.verbose(),
                                                                 m_job.jobfontlist,
-                                                                FontBlockWord(PDriverMiscOp_PS_Font),
-                                                                FontBlockWord(PDriverMiscOp_PS_DF));
+                                                                FontMapEntry::Word(PDriverMiscOp_PS_Font),
+                                                                FontMapEntry::Word(PDriverMiscOp_PS_DF));
 
 #if PSDebugFont
     if (resolution.fromCache()) {

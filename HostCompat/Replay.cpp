@@ -604,8 +604,8 @@ static void addCapturedFontMap(ReplayState& replay, const std::string& name)
     std::string psName = replayPSFontName(name);
     (void)currentJob(replay).jobfontlist.addFont(CtrlString(name.c_str()),
                                                  CtrlString(psName.c_str()),
-                                                 FontBlockWord(PDriverMiscOp_PS_Font),
-                                                 FontBlockAddFlag_None);
+                                                 FontMapEntry::Word(PDriverMiscOp_PS_Font),
+                                                 FontMapEntry::AddFlag_None);
 }
 
 static void preScanReplay(const std::vector<std::vector<std::string> >& lines,
@@ -1160,7 +1160,7 @@ static bool dispatch(const std::vector<std::string>& tokens,
         if (err == nullptr) {
             std::string name = tokens.size() >= 2 ? decodeCaptureString(tokens[1]) : std::string();
             const char* namePtr = name == "<null>" ? nullptr : name.c_str();
-            err = font_declare(namePtr, argUnsigned(tokens, tokens.size() - 1, 0), currentJob(replay));
+            err = font_declare(namePtr, (DeclareFont_Flag)argUnsigned(tokens, tokens.size() - 1, 0), currentJob(replay));
         }
     } else if (op == "font_losefont") {
         err = ensureJob(replay);

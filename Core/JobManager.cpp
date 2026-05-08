@@ -5,7 +5,7 @@
 #include "JobManager.h"
 
 #include "Device.h"
-#include "FontBlock.h"
+#include "FontMap.h"
 #include "InterceptManager.h"
 #include "Job.h"
 #include "OS.h"

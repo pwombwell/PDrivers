@@ -3,6 +3,7 @@
 
 #include "Config.h"
 #include "OS.h"
+#include "PDriver.h"
 #include "PDriverInfo.h"
 
 // should probably be able to forward declare these.
@@ -542,8 +543,7 @@ MyError font_losefont(FontHandle handle, CoreJobWS& coreJob);
 /* Soft-reset notification: all fonts were lost; clear any master/slave cache. */
 void font_fontslost(CoreJobWS& coreJob);
 
-// Declare a document font; flags: bit0 fail on download failure, bit1 kerned.
-MyError font_declare(const char* name, uint32_t flags, CoreJobWS& coreJob);
+MyError font_declare(const char* name, DeclareFont_Flag flags, CoreJobWS& coreJob);
 
 
 /* JPEG routines. */

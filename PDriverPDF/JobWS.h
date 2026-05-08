@@ -31,14 +31,14 @@ public:
     PDFFontChunkPainter& chunkPainter() { return m_chunkPainter; }
     const PDFFontChunkPainter& chunkPainter() const { return m_chunkPainter; }
 
-    PrinterFontMapping& fontMapping() { return m_fontMapping; }
-    const PrinterFontMapping& fontMapping() const { return m_fontMapping; }
+    PrinterFontMapEntry& FontMapEntry() { return m_FontMapEntry; }
+    const PrinterFontMapEntry& FontMapEntry() const { return m_FontMapEntry; }
 
-    const char* mappedFont(FontHandle handle) const { return m_fontMapping.lookup(handle); }
-    void setMappedFont(FontHandle handle, const char* psFontName) { m_fontMapping.remember(handle, psFontName); }
+    const char* mappedFont(FontHandle handle) const { return m_FontMapEntry.lookup(handle); }
+    void setMappedFont(FontHandle handle, const char* psFontName) { m_FontMapEntry.remember(handle, psFontName); }
 
-    void clearMappedFont(FontHandle handle) { m_fontMapping.forget(handle); }
-    void clearMappedFonts() { m_fontMapping.clear(); }
+    void clearMappedFont(FontHandle handle) { m_FontMapEntry.forget(handle); }
+    void clearMappedFonts() { m_FontMapEntry.clear(); }
 
     Output& output() { return m_output; }
 
@@ -87,7 +87,7 @@ private:
 
 private:
     Output              m_output;
-    PrinterFontMapping  m_fontMapping;
+    PrinterFontMapEntry  m_FontMapEntry;
     PDFFontChunkPainter m_chunkPainter;
 };
 
