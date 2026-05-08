@@ -78,7 +78,8 @@ struct FontNameMapEnumerationRecord {
     const char*         alienName;
     FontNameEntry::Word  word;
 };
-RISCOS_SIZE_ASSERT(FontNameMapEnumerationRecord, 12);
+ASSERT_RISCOS_BYTES(FontNameMapEnumerationRecord, 12);
+ASSERT_RISCOS_WORDS(FontNameMapEnumerationRecord, 3);
 
 class FontNameMap : private Utils::List<FontNameEntry>
 {
