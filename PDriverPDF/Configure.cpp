@@ -1,5 +1,4 @@
 #include "Core/PDriver.h"
-#include "Configure.h"
 
 #include "GlobalWS.h"
 
@@ -23,12 +22,6 @@ extern const uint32_t PDriverInfo_SetDevice;
 extern const uint32_t PDriverInfo_DeclareFont;
 extern const uint32_t PDriverInfo_DrawPageFlags;
 
-static const char prologue_name[] = "PDriver$PSprologue";
-static const char prologue_val[] = "Printers:ps.PSfiles.PSprolog";
-static const char prologue2_name[] = "PDriver$PSprologue2";
-static const char prologue2_val[] = "Printers:ps.PSfiles.PSprolog2";
-static const char epilogue_name[] = "PDriver$PSepilogue";
-static const char epilogue_val[] = "Printers:ps.PSfiles.PSepilog";
 static const char extra_name[] = "PDriver$PSextra";
 static const char extra_val[] = "";
 
@@ -77,12 +70,6 @@ MyError configure_init(CoreWS& ws)
     ws.pageSize.rect = Font::Rect(17280, 22080, 577680, 819840);
 
     /* Set up default values (if necessary) for the environment variables. */
-    if ((err = ensureSystemVariable(prologue_name, prologue_val)) != nullptr)
-        return err;
-    if ((err = ensureSystemVariable(prologue2_name, prologue2_val)) != nullptr)
-        return err;
-    if ((err = ensureSystemVariable(epilogue_name, epilogue_val)) != nullptr)
-        return err;
     if ((err = ensureSystemVariable(extra_name, extra_val)) != nullptr)
         return err;
 
@@ -105,8 +92,6 @@ MyError configure_setprinter(CoreWS& ws)
 
 MyError configure_setdriver(const OS::Regs& regs, CoreWS& ws)
 {
-    PDriverWS& psWS = *(PDriverWS *)&ws;
-
     return nullptr;
 }
 

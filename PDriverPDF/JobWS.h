@@ -4,9 +4,9 @@
 #include <stdint.h>
 
 #include "PDriverPDF.h"
-#include "Document.h"
 #include "FontChunkPainter.h"
 #include "Output.h"
+#include "PDF/Document.h"
 
 #include "Common/Ascii85.h"
 #include "Common/ColTrans.h"

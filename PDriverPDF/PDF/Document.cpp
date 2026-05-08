@@ -1,5 +1,8 @@
 #include "Core/PDriver.h"
+
 #include "Document.h"
+#include "FontRecord.h"
+#include "PageRef.h"
 
 #include "GlobalWS.h"
 
@@ -11,134 +14,6 @@
 
 namespace PDF {
 
-ImageRegistry::~ImageRegistry()
-{
-    ImageRecord* image = m_head;
-    m_head = nullptr;
-
-    while (image != nullptr) {
-        ImageRecord* next = image->next();
-        delete image;
-        image = next;
-    }
-}
-
-void ImageRegistry::addHead(ImageRecord* image)
-{
-    image->m_next = m_head;
-    m_head = image;
-}
-
-FontRegistry::FontRegistry()
-{
-    m_head = nullptr;
-    m_nextResourceId = 1;
-}
-
-FontRegistry::~FontRegistry()
-{
-    FontRecord* font = m_head;
-    m_head = nullptr;
-
-    while (font != nullptr) {
-        FontRecord* next = font->next();
-        delete font;
-        font = next;
-    }
-}
-
-void FontRegistry::addHead(FontRecord* font)
-{
-    font->m_next = m_head;
-    m_head = font;
-}
-
-FontRecord* FontRegistry::find(const char* fontName, FontEncoding encoding) const
-{
-    FontRecord* font = m_head;
-    while (font != nullptr) {
-        if (font->encoding() == encoding && strcmp(font->name(), fontName) == 0)
-            return font;
-
-        font = font->next();
-    }
-
-    return nullptr;
-}
-
-uint32_t FontRegistry::newResourceId()
-{
-    uint32_t resourceId = m_nextResourceId;
-    m_nextResourceId += 1;
-    return resourceId;
-}
-
-ObjectTable::ObjectTable()
-    : m_nextObject(1)
-{}
-
-ObjectId ObjectTable::newObject()
-{
-    ObjectId objectId(m_nextObject);
-    m_nextObject += 1;
-    return objectId;
-}
-
-bool ObjectTable::setObjectOffset(ObjectId objectId, size_t offset)
-{
-    // Object IDs are 1-based, so index 0 is unused. The objectId is likely
-    // to be the next slot, but it may not be - populate gaps with 0.
-    while (m_offsets.size() < objectId.value()) {
-        if (!m_offsets.append(0))
-            return false;
-    }
-
-    if (m_offsets.size() == objectId.value())
-        return m_offsets.append(offset);
-
-    m_offsets[objectId.value()] = offset;
-
-    return true;
-}
-
-Page::Page()
-    : m_streamStartOffset(0)
-    , m_streamLength(0)
-    , m_inPage(false)
-{}
-
-void Page::beginNewPage(ObjectTable& objectTable)
-{
-    m_pageObject = PageObjectId(objectTable.newObject());
-    m_contentsObject = ContentsObjectId(objectTable.newObject());
-    m_lengthObject = LengthObjectId(objectTable.newObject());
-    m_streamStartOffset = 0;
-    m_streamLength = 0;
-    m_inPage = false;
-}
-
-void Page::beginStream(size_t fileOffset)
-{
-    m_streamStartOffset = fileOffset;
-    m_streamLength = 0;
-    m_inPage = true;
-}
-
-void Page::closeStream(size_t fileOffset)
-{
-    m_streamLength = fileOffset - m_streamStartOffset;
-}
-
-void Page::endStream()
-{
-    m_inPage = false;
-}
-
-Resources::Resources(ObjectTable& objectTable)
-    : m_resourcesObject(ResourcesObjectId(objectTable.newObject()))
-{}
-
-// Document --------------------------------------------------------------------
 Document::Document()
     : m_pagesRootObject(PagesRootObjectId(m_objectTable.newObject()))
     , m_catalogObject(CatalogObjectId(m_objectTable.newObject()))

@@ -7,6 +7,7 @@
 #include "JobWS.h"
 #include "Output.h"
 #include "Private.h"
+#include "PDF/FontRecord.h"
 
 #include "Common/PrinterFontName.h"
 #include "Core/Device.h"

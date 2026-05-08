@@ -4,6 +4,8 @@
 #include "JobWS.h"
 #include "Output.h"
 #include "PDriverPDF.h"
+#include "PDF/FontRecord.h"
+#include "PDF/PageRef.h"
 
 #include "Core/Job.h"
 #include "Core/Workspace.h"

@@ -50,7 +50,8 @@ $(1)_CMHG_DIR := $(CMHG_BUILD_DIR)/$$($(1)_NAME)
 $(1)_CMHG_HDR := $$($(1)_CMHG_DIR)/cmhg.h
 $(1)_CMHG_ASM := $$($(1)_CMHG_DIR)/cmhg.s
 $(1)_CMHG_GEN_DEP := $$($(1)_CMHG_DIR)/cmunge.d
-$(1)_SRCS := $$(sort $$(filter-out $$($(1)_EXCLUDE_SRCS),$$(SHARED_SRCS) $$(wildcard $$($(1)_DIR)/*.cpp)))
+$(1)_LOCAL_SRCS := $$(wildcard $$($(1)_DIR)/*.cpp $$($(1)_DIR)/*/*.cpp)
+$(1)_SRCS := $$(sort $$(filter-out $$($(1)_EXCLUDE_SRCS),$$(SHARED_SRCS) $$($(1)_LOCAL_SRCS)))
 $(1)_OBJS := $$(patsubst %.cpp,$(BUILD_DIR)/$(1)/%.o,$$($(1)_SRCS))
 $(1)_DEPS := $$($(1)_OBJS:.o=.d)
 $(1)_CMHG_OBJ := $(BUILD_DIR)/$(1)/$$($(1)_DIR)/cmhg.o
@@ -123,7 +124,7 @@ capture_REPLAY_SRCS := $(REPLAY_COMMON_SRCS) \
  PDriverCapture/Capture.cpp \
  Common/OutputBuffer.cpp
 
-pdf_REPLAY_SRCS := $(REPLAY_COMMON_SRCS) $(filter-out PDriverPDF/PDriverPDF.cpp,$(sort $(wildcard PDriverPDF/*.cpp))) \
+pdf_REPLAY_SRCS := $(REPLAY_COMMON_SRCS) $(filter-out PDriverPDF/PDriverPDF.cpp,$(sort $(wildcard PDriverPDF/*.cpp PDriverPDF/*/*.cpp))) \
  Common/Ascii85.cpp \
  Common/ColTrans.cpp \
  Common/FontChunkPainter.cpp \
@@ -131,7 +132,7 @@ pdf_REPLAY_SRCS := $(REPLAY_COMMON_SRCS) $(filter-out PDriverPDF/PDriverPDF.cpp,
  Common/PrinterFontName.cpp \
  Common/Font.cpp
 
-ps_REPLAY_SRCS := $(REPLAY_COMMON_SRCS) $(filter-out PDriverPS/PDriverPS.cpp,$(sort $(wildcard PDriverPS/*.cpp))) \
+ps_REPLAY_SRCS := $(REPLAY_COMMON_SRCS) $(filter-out PDriverPS/PDriverPS.cpp,$(sort $(wildcard PDriverPS/*.cpp PDriverPS/*/*.cpp))) \
  Common/Ascii85.cpp \
  Common/ColTrans.cpp \
  Common/FontChunkPainter.cpp \
@@ -139,7 +140,7 @@ ps_REPLAY_SRCS := $(REPLAY_COMMON_SRCS) $(filter-out PDriverPS/PDriverPS.cpp,$(s
  Common/PrinterFontName.cpp \
  Common/Font.cpp
 
-dp_REPLAY_SRCS := $(REPLAY_COMMON_SRCS) $(filter-out PDriverDP/PDriverDP.cpp,$(sort $(wildcard PDriverDP/*.cpp))) \
+dp_REPLAY_SRCS := $(REPLAY_COMMON_SRCS) $(filter-out PDriverDP/PDriverDP.cpp,$(sort $(wildcard PDriverDP/*.cpp PDriverDP/*/*.cpp))) \
  Common/ColTrans.cpp \
  Common/OutputBuffer.cpp \
  Common/PrinterFontName.cpp \
