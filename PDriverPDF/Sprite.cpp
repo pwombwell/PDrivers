@@ -22,9 +22,7 @@
 #include <stddef.h>
 
 
-static MyError sprite_translateby(int32_t dx,
-                                  int32_t dy,
-                                  Output& output)
+static MyError sprite_translateby(int32_t dx, int32_t dy, Output& output)
 {
     if ((dx | dy) == 0)
         return nullptr;

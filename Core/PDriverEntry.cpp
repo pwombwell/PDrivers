@@ -17,6 +17,7 @@
 #include "InterceptWrch.h"
 #include "Job.h"
 #include "JobManager.h"
+#include "MiscOp.h"
 #include "MsgCode.h"
 #include "OS.h"
 #include "PDriver.h"
@@ -32,43 +33,6 @@
 
 #include <stdio.h>
 
-enum PDriverMiscOp {
-    PDriverMiscOp_AddFont       = 0,
-    PDriverMiscOp_RemoveFonts   = 1,
-    PDriverMiscOp_ListFonts     = 2
-};
-
-static FontBlockList& miscop_fontList(CoreWS& ws);
-
-static MyError miscop_addfont(const OS::Regs& regs, CoreWS& ws)
-{
-    CtrlString riscosName(regs.as<const char*>(1));
-    CtrlString alienName(regs.as<const char*>(2));
-    FontBlockWord word = regs.as<FontBlockWord>(3);
-    FontBlockAddFlag addFlags = regs.as<FontBlockAddFlag>(4);
-
-    return miscop_fontList(ws).addFont(riscosName, alienName, word, addFlags);
-}
-
-static MyError miscop_removefonts(CoreWS& ws)
-{
-    miscop_fontList(ws).removeFonts();
-    return nullptr;
-}
-
-static MyError miscop_enumfonts(OS::Regs& regs, CoreWS& ws)
-{
-    FontBlockEnumerationRecord* buffer = regs.as<FontBlockEnumerationRecord*>(1);
-    uint32_t& size = regs[2];
-    uint32_t& handle = regs[3]; // enumeration handle (aliases into regs)
-
-    miscop_fontList(ws).enumerate(buffer, size, handle);
-
-    // Update buffer (size and handle are updated, too).
-    regs.set<FontBlockEnumerationRecord>(1, buffer);
-
-    return nullptr;
-}
 
 _kernel_oserror* PDriver_Info_Handler(int number, _kernel_swi_regs* r, void* pw)
 {
@@ -422,14 +386,6 @@ _kernel_oserror* PDriver_DeclareFont_Handler(int number,
     return PDriver::declareFont(fontHandle, name, flags).toKernelOSError();
 }
 
-static FontBlockList& miscop_fontList(CoreWS& ws)
-{
-    if (ws.currentJob() != nullptr)
-        return ws.currentJob()->jobfontlist;
-
-    return ws.fontlist;
-}
-
 _kernel_oserror* PDriver_SetPrinter_Handler(int number,
                                             _kernel_swi_regs* r,
                                             void* pw)
@@ -513,23 +469,23 @@ _kernel_oserror* PDriver_MiscOp_Handler(int, _kernel_swi_regs* r, void* pw)
 
     uint32_t reason = regs[0];
 
-    // If bit 31 set then pass to device specific code
+    // If bit 31 set then pass to device specific code (via Device.h)
     if ((reason & TopBit) != 0u)
         return miscop_decode(reason, regs, ws).toKernelOSError();
 
     MyError err;
 
     switch (reason) {
-    case PDriverMiscOp_AddFont:
-        err = miscop_addfont(regs, ws);
+    case MiscOp::PDriverMiscOp_AddFont:
+        err = MiscOp::addFont(regs, ws);
         break;
 
-    case PDriverMiscOp_RemoveFonts:
-        err = miscop_removefonts(ws);
+    case MiscOp::PDriverMiscOp_RemoveFonts:
+        err = MiscOp::removeFonts(ws);
         break;
 
-    case PDriverMiscOp_ListFonts:
-        err = miscop_enumfonts(regs, ws);
+    case MiscOp::PDriverMiscOp_ListFonts:
+        err = MiscOp::enumFonts(regs, ws);
         break;
 
     default:
