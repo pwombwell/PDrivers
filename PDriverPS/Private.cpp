@@ -13,7 +13,7 @@
 
 #include "RLib/OS/Convert.h"
 
-#include "RLibX/Font.h"
+#include "RLib/Font.h"
 #include "RLibX/OS.h"
 
 #include <stddef.h>
@@ -99,15 +99,14 @@ MyError ensure_OScoords(Output& output, JobWS& job)
  */
 MyError ensure_textcoords(Output& output, JobWS& jobWS)
 {
-    int32_t scale_x, scale_y;
-    MyError err = Font::xreadScaleFactor(scale_x, scale_y);
-    if (err) {
+    uint32_t scaleX, scaleY;
+    MyError err = Font::readScaleFactor(scaleX, scaleY);
+    if (err)
         return err;
-    }
 
     if (jobWS.coordsystem == 1 &&
-        jobWS.coordscaleX == scale_x &&
-        jobWS.coordscaleY == scale_y) {
+        jobWS.coordscaleX == scaleX &&
+        jobWS.coordscaleY == scaleY) {
         return nullptr;
     }
 
@@ -115,13 +114,13 @@ MyError ensure_textcoords(Output& output, JobWS& jobWS)
         return err;
 
     jobWS.coordsystem = 1;
-    jobWS.coordscaleX = scale_x;
-    jobWS.coordscaleY = scale_y;
+    jobWS.coordscaleX = scaleX;
+    jobWS.coordscaleY = scaleY;
 
     if ((err = output_gsave(jobWS)) != nullptr)
         return err;
 
-    if ((err = output_coordpair(scale_x, scale_y, output)) != nullptr)
+    if ((err = output_coordpair(scaleX, scaleY, output)) != nullptr)
         return err;
     return output.str("TS\n");
 }

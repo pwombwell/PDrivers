@@ -1,7 +1,7 @@
 #ifndef FONTENCODINGCACHE_H
 #define FONTENCODINGCACHE_H
 
-#include "RLibX/Font/ReadDefn.h"
+#include "RLib/Font/ReadDefn.h"
 
 // Called every char(!). Determines if the font handle's changed,
 // if not returns the previous is-utf8 flag.

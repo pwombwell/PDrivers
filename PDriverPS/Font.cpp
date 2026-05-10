@@ -13,8 +13,8 @@
 #include "Core/Job.h"
 #include "Core/Workspace.h"
 
-#include "RLibX/Font.h"
-#include "RLibX/Font/ReadDefn.h"
+#include "RLib/Font/ReadDefn.h"
+#include "RLib/Font.h"
 #include "RLibX/OS.h"
 
 #include <stddef.h>
@@ -155,8 +155,8 @@ MyError font_stringstart(uint32_t *max_chars_minus1,
     if (passes)
         *passes = passcount;
 
-    int32_t scale_x, scale_y;
-    if ((err = Font::xreadScaleFactor(scale_x, scale_y)) != nullptr)
+    uint32_t scale_x, scale_y;
+    if ((err = Font::readScaleFactor(scale_x, scale_y)) != nullptr)
         return err;
     if ((err = output_gsave(output, jobWS)) != nullptr)
         return err;

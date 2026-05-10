@@ -7,30 +7,25 @@
 namespace riscos {
 namespace Font {
 
-MyError xreadScaleFactor(int32_t& x, int32_t& y)
+MyError readScaleFactor(uint32_t& x, uint32_t& y)
 {
     return _swix(Font_ReadScaleFactor, _OUTR(1,2), &x, &y);
 }
 
-MyError xcurrentFont(FontHandle& font, uint32_t& bg, uint32_t& fg, uint32_t& offset)
-{
-    return _swix(Font_CurrentFont, _OUTR(0,3), &font, &bg, &fg, &offset);
-}
-
-MyError Font::convertToPoints(OS::Unit x, OS::Unit y,
+MyError convertToPoints(OS::Unit x, OS::Unit y,
                         OS::Millipoint& xOut, OS::Millipoint& yOut)
 {
     return _swix(Font_Converttopoints, _INR(1,2) | _OUTR(1,2),
                  x, y, &xOut, &yOut);
 }
 
-MyError Font::convertToPoints(Geometry::Point<OS::Unit> p, Font::Point& pOut)
+MyError convertToPoints(Geometry::Point<OS::Unit> p, Font::Point& pOut)
 {
     return _swix(Font_Converttopoints, _INR(1,2) | _OUTR(1,2),
                  p.x, p.y, &pOut.x, &pOut.y);
 }
 
-MyError Font::convertToPoints(Geometry::Offset<OS::Unit> p, Font::Offset& pOut)
+MyError convertToPoints(Geometry::Offset<OS::Unit> p, Font::Offset& pOut)
 {
     return _swix(Font_Converttopoints, _INR(1,2) | _OUTR(1,2),
                  p.dx, p.dy, &pOut.dx, &pOut.dy);
@@ -88,17 +83,17 @@ MyError scanString(FontHandle handle, const uint8_t* str, size_t len,
                  &offset.dx, &offset.dy, &splitCount);
 }
 
-MyError xsetFont(FontHandle font)
+MyError setFont(FontHandle font)
 {
-    return _swix(Font_SetFont, _IN(1), font);
+    return _swix(Font_SetFont, _IN(0), font);
 }
 
-MyError xlistFonts(char* buffer, int32_t* context, int32_t path)
+MyError listFonts(char* buffer, int32_t* context, int32_t path)
 {
     int32_t currentContext = (context != nullptr) ? *context : 0;
     char* end;
     MyError err = _swix(Font_ListFonts, _INR(1,3) | _OUT(1) | _OUT(2),
-                       buffer, currentContext, path, &end, &currentContext);
+                        buffer, currentContext, path, &end, &currentContext);
     if (err != nullptr)
         return err;
 

@@ -108,9 +108,9 @@ REPLAY_COMMON_SRCS ?= \
  Core/Job.cpp \
  Core/MiscOp.cpp \
  Core/Workspace.cpp \
+ RLib/Font/Identifier.cpp \
  RLib/Module.cpp \
  RLibX/Draw.cpp \
- RLibX/Font/Identifier.cpp \
  RLibX/JPEG.cpp \
  RLibX/Sprite.cpp \
  ROSLib/OSSpriteOp.cpp

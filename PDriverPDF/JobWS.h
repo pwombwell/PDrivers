@@ -60,8 +60,8 @@ public:
 
 #if PSCoordSpeedUps
     uint32_t coordsystem;
-    int32_t coordscaleX;
-    int32_t coordscaleY;
+    uint32_t coordscaleX;
+    uint32_t coordscaleY;
 #endif
 
     /* Declared fonts list head. */

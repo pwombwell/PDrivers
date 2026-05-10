@@ -1,5 +1,5 @@
-#ifndef RLIBX_FONT_IDENTIFIER_H
-#define RLIBX_FONT_IDENTIFIER_H
+#ifndef RLIB_FONT_IDENTIFIER_H
+#define RLIB_FONT_IDENTIFIER_H
 
 namespace riscos {
 namespace Font {

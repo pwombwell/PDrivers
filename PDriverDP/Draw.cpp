@@ -1,5 +1,4 @@
 #include "Core/PDriver.h"
-#include "Draw.h"
 
 #include "Private.h"
 
@@ -58,9 +57,8 @@ static MyError draw_fill(Draw::Path path,
                          Draw::Unit flatness,
                          CoreJobWS& coreJob)
 {
-    if (coreJob.disabled & Disabled_NullClip) {
+    if (coreJob.disabled & Disabled_NullClip)
         return nullptr;
-    }
 
     JobWS& job = toJobWS(coreJob);
     flatness = compute_flatness(job, flatness);

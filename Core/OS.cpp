@@ -247,18 +247,6 @@ MyError XOS_SetColour(uint32_t flags, uint32_t colour) {
     return _swix(OS_SetColour, _INR(0,1), flags, colour);
 }
 
-MyError XFont_ReadScaleFactor(int32_t &x, int32_t &y)
-{
-    uint32_t r1 = 0;
-    uint32_t r2 = 0;
-    MyError err = _swix(Font_ReadScaleFactor, _OUTR(1,2), &r1, &r2);
-    if (!err) {
-        x = (int32_t)r1;
-        y = (int32_t)r2;
-    }
-    return err;
-}
-
 MyError XFont_CurrentFont(FontHandle &font, uint32_t &bg, uint32_t &fg, uint32_t &offset) {
     uint32_t v0, v1, v2, v3;
     MyError err = _swix(Font_CurrentFont,
@@ -330,26 +318,6 @@ MyError XFont_Converttopoints(int32_t *x_in_out, int32_t *y_in_out) {
             *y_in_out = (int32_t)r2;
         }
     }
-    return err;
-}
-
-MyError XFont_SetFont(FontHandle font) {
-    return _swix(Font_SetFont, _IN(0), font);
-}
-
-MyError XFont_ListFonts(char *buffer, int32_t *context, int32_t path) {
-    const char* r1 = buffer;
-    uint32_t r2 = (context != nullptr) ? (uint32_t)(*context) : 0u;
-    MyError err = _swix(Font_ListFonts,
-                                 _INR(1,3) | _OUT(1) | _OUT(2),
-                                 buffer,
-                                 r2,
-                                 (uint32_t)path,
-                                 &r1,
-                                 &r2);
-    if (!err)
-        *context = (int32_t)r2;
-
     return err;
 }
 

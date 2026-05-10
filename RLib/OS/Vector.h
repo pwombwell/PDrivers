@@ -44,13 +44,6 @@ enum Vector {
     Vector_ByteV       = 0x06
 };
 
-// Module contains cleaner variants of claimVector and releaseVector.
-// Note that:
-//      `entry` is the entry point defined by cmhg.
-//      `pw` is the Module's private word, which is an opaque pointer.
-MyError claimVector(OS::Vector vector, void(*entry)(void), void* pw);
-MyError releaseVector(OS::Vector vector, void (*entry)(void), void* pw);
-
 } // namespace OS
 } // namespace riscos
 

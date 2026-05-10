@@ -415,7 +415,7 @@ VectorReturn InterceptColTrans::setFontCols(OS::Regs& regs)
             return err;
     }
 
-    if ((err = XFont_SetFont(font_handle)) != nullptr)
+    if ((err = Font::setFont(font_handle)) != nullptr)
         return err;
 
     regs[0] = 0; // Further calls should not change the handle

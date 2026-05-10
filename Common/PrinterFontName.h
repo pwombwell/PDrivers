@@ -5,7 +5,7 @@
 #include "Core/FontNameMap.h"
 
 // Norcroft won't let me do 'namespace Font { class Identifier; }'
-#include "RLibX/Font/Identifier.h"
+#include "RLib/Font/Identifier.h"
 
 struct FontNameMapEnumerationRecord;
 

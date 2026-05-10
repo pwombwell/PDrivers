@@ -89,8 +89,7 @@ static MyError fontSetScaleFactor(JobWS& job)
     uint32_t scaleX(job.m_prevFontScaleX);
     uint32_t scaleY(job.m_prevFontScaleY);
 
-    MyError err = _swix(Font_ReadScaleFactor, _OUTR(1,2),
-                        &job.m_prevFontScaleX, &job.m_prevFontScaleY);
+    MyError err = Font::readScaleFactor(job.m_prevFontScaleX, job.m_prevFontScaleY);
     if (err != nullptr)
         return err;
 

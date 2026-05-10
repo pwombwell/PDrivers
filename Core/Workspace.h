@@ -13,7 +13,7 @@
 #include "SpriteMonitor.h"
 
 #include "RLib/Module.h"
-#include "RLibX/MessageTrans.h"
+#include "RLib/MessageTrans.h"
 
 class CoreJobWS;
 class JobWS;

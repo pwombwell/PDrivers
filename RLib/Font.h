@@ -14,8 +14,7 @@ typedef Geometry::Point<OS::Millipoint> Point;
 typedef Geometry::Rect<OS::Millipoint> Rect;
 typedef Geometry::Size<OS::Millipoint> Size;
 
-MyError xreadScaleFactor(int32_t& x, int32_t& y);
-MyError xcurrentFont(FontHandle& font, uint32_t& bg, uint32_t& fg, uint32_t& offset);
+MyError readScaleFactor(uint32_t& x, uint32_t& y);
 
 MyError convertToPoints(OS::Unit x, OS::Unit y,
                         OS::Millipoint& xOut, OS::Millipoint& yOut);
@@ -95,8 +94,8 @@ MyError scanString(FontHandle handle, const uint8_t* str, size_t len,
                    ScanStringFlag flags, const ScanStringBlock& coordBlock,
                    Font::Offset& offset, uint32_t& splitCount);
 
-MyError xsetFont(FontHandle font);
-MyError xlistFonts(char* buffer, int32_t* context, int32_t path);
+MyError setFont(FontHandle font);
+MyError listFonts(char* buffer, int32_t* context, int32_t path);
 
 MyError currentFont(FontHandle& font);
 

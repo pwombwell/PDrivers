@@ -13,10 +13,10 @@
 #include "PDriver.h"
 #include "Workspace.h"
 
+#include "RLib/Font/Identifier.h"
+#include "RLib/Font/ReadDefn.h"
 #include "RLib/OS/Error.h"
-#include "RLibX/Font/Identifier.h"
-#include "RLibX/Font/ReadDefn.h"
-#include "RLibX/Font.h"
+#include "RLib/Font.h"
 
 #include <stdint.h>
 #include <string.h>
@@ -773,7 +773,7 @@ fontswi_paint_passdone:
         }
     }
 
-    MyError restoreErr = XFont_SetFont(fontPaint.m_font);
+    MyError restoreErr = Font::setFont(fontPaint.m_font);
     if (!err)
         err = restoreErr;
 

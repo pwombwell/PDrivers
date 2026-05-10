@@ -15,7 +15,7 @@
 #include "RLib/OS/Convert.h"
 #include "RLib/OS/File.h"
 
-#include "RLibX/Font.h"
+#include "RLib/Font.h"
 #include "RLibX/MakePSFont.h"
 #include "RLibX/OS.h"
 
@@ -629,7 +629,7 @@ MyError pagebox_generateprologue(JobWS& job)
 
             for (;;) {
                 int32_t context = list_context;
-                if ((err = Font::xlistFonts(buffer, &context, -1)) != nullptr)
+                if ((err = Font::listFonts(buffer, &context, -1)) != nullptr)
                     return err;
                 if (context == -1) {
                     break;

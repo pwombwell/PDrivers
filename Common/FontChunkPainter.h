@@ -5,10 +5,10 @@
 
 #include "Core/FontPaintState.h"
 
+#include "RLib/Font/ReadDefn.h"
 #include "RLib/Geometry/Point.h"
 #include "RLib/OS.h"
-#include "RLibX/Font.h"
-#include "RLibX/Font/ReadDefn.h"
+#include "RLib/Font.h"
 #include "RLibX/OS.h"
 
 class CoreJobWS;

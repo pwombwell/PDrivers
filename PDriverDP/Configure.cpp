@@ -96,31 +96,29 @@ MyError configure_makeerror(PDriverInfo::Features mask,
     UNUSED(mask);
     uint32_t mismatch = value ^ features;
 
-    /* If configured for colour, ignore colour request mismatch. */
-    if (features & 0x1u) {
-        mismatch &= ~0x1u;
-    }
+    // Ignore colour restrictions and plotting capability mismatches.
+    mismatch &= ~0x6; // don't really have good names for these bitfields
+    mismatch &= ~(PDriverInfo::Plotting_FilledShapes |
+                  PDriverInfo::Plotting_ThickLines |
+                  PDriverInfo::Plotting_OverwritingPossible);
 
-    /* Ignore colour restrictions and plotting capability mismatches. */
-    mismatch &= ~0x6u;
-    mismatch &= ~0x700u;
-
-    if (mismatch == 0) {
+    if (mismatch == 0)
         return nullptr;
-    }
 
-    if ((mismatch & 0x1u) != 0)
+    // `error_table`
+    if (!!(mismatch & PDriverInfo::Colour_Colour)) // bit 0
         return ws.messages.lookupError(ErrorBlock_PrintNoColour, title_string);
 
-    if ((mismatch & 0x1000000u) != 0)
+    if (!!(mismatch & PDriverInfo::Features_ScreenDumps)) // bit 24
         return ws.messages.lookupError(ErrorBlock_PrintNoScreenDump, title_string);
 
-    if ((mismatch & 0x2000000u) != 0)
+    if (!!(mismatch & PDriverInfo::Features_ArbitraryTransforms)) // bit 25
         return ws.messages.lookupError(ErrorBlock_PrintBadTransform, title_string);
 
-    if ((mismatch & 0x4000000u) != 0)
+    if (!!(mismatch & PDriverInfo::Features_InsertIllustration)) // bit 26
         return ws.messages.lookupError(ErrorBlock_PrintNoIncludedFiles, title_string);
 
+    // Everything else.
     return ws.messages.lookupError(ErrorBlock_PrintBadFeatures, title_string);
 }
 
@@ -143,54 +141,54 @@ MyError configure_setdriver(const OS::Regs& regs, CoreWS& ws)
     if (config_block)
         memcpy(&dp_ws->printer_dump_depth, config_block, 256);
 
-    /* Accumulate extended dump string lengths. */
+    // Accumulate extended dump string lengths.
     uint8_t* base = &dp_ws->printer_dump_depth;
     uint32_t total_len = 0;
     for (size_t i = 0; i < sizeof(setdriver_table); ++i) {
         uint8_t offset = setdriver_table[i];
-        if (offset == 255) {
+        if (offset == 255)
             break;
-        }
+
         uint8_t entry = base[offset];
-        if (entry == 0) {
+        if (entry == 0)
             continue;
-        }
+
         uint32_t str_off = (uint32_t)entry + dp_data_dlm;
-        if (base[str_off] != 0) {
+        if (base[str_off] != 0)
             continue;
-        }
+
         uint32_t len3 = (*(uint32_t *)(base + str_off)) >> 8;
         total_len += len3;
     }
 
     if (total_len != 0) {
         if (total_len > dp_ws->printer_stringblocksize) {
-            if (dp_ws->printer_stringblocksize != 0) {
-            (void)rma_free(dp_ws->printer_stringblockptr);
-            }
+            if (dp_ws->printer_stringblocksize != 0)
+                (void)rma_free(dp_ws->printer_stringblockptr);
+
             void *block;
             MyError err = rma_claim(total_len, block);
-            if (err) {
+            if (err)
                 return err;
-            }
-        dp_ws->printer_stringblockptr = block;
+
+            dp_ws->printer_stringblockptr = block;
             dp_ws->printer_stringblocksize = total_len;
         }
 
-        uint8_t *dest = (uint8_t *)dp_ws->printer_stringblockptr;
+        uint8_t* dest = (uint8_t*)dp_ws->printer_stringblockptr;
         for (size_t i = 0; i < sizeof(setdriver_table); ++i) {
             uint8_t offset = setdriver_table[i];
-            if (offset == 255) {
+            if (offset == 255)
                 break;
-            }
+
             uint8_t entry = base[offset];
-            if (entry == 0) {
+            if (entry == 0)
                 continue;
-            }
+
             uint32_t str_off = (uint32_t)entry + dp_data_dlm;
-            if (base[str_off] != 0) {
+            if (base[str_off] != 0)
                 continue;
-            }
+
             uint32_t word = *(uint32_t *)(base + str_off);
             uint32_t len3 = word >> 8;
             uint32_t *src_ptr = (uint32_t *)(base + str_off + 4);
@@ -203,7 +201,7 @@ MyError configure_setdriver(const OS::Regs& regs, CoreWS& ws)
         }
     }
 
-    /* Look for the requested PDumper in the list. */
+    // Look for the requested PDumper in the list.
     PDumper* pdumper = dp_ws->pdumper_list.head();
     while (pdumper) {
         if (pdumper->number == pdumper_number) {
@@ -235,12 +233,12 @@ MyError configure_setdriver(const OS::Regs& regs, CoreWS& ws)
     if (command) {
         size_t i = 0;
         for (; i < sizeof(dp_ws->pending_pdumper_command); ++i) {
-            char ch = command[i];
-            if (ch < 32 || ch == '\0') {
+            char c = command[i];
+            if (c < 32 || c == '\0') {
                 dp_ws->pending_pdumper_command[i] = 0;
                 break;
             }
-            dp_ws->pending_pdumper_command[i] = (uint8_t)ch;
+            dp_ws->pending_pdumper_command[i] = (uint8_t)c;
         }
         if (i >= sizeof(dp_ws->pending_pdumper_command)) {
             return ws.messages.lookupError(ErrorBlock_PrintOverflow);
@@ -250,7 +248,9 @@ MyError configure_setdriver(const OS::Regs& regs, CoreWS& ws)
     }
 
     if (pdumper_data) {
-        memcpy(dp_ws->pending_info_data, pdumper_data, sizeof(dp_ws->pending_info_data));
+        memcpy(dp_ws->pending_info_data,
+               pdumper_data,
+               sizeof(dp_ws->pending_info_data));
     }
 
     return nullptr;

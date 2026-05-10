@@ -42,8 +42,8 @@ MyError MsgCode::open()
     shared = (SharedMessages*)block;
     shared->refCount = 0;
 
-    if ((err = MessageTrans::xopenFile(*shared,
-                                       "Resources:$.Resources.PDrivers.Messages")) != nullptr)
+    if ((err = MessageTrans::openFile(*shared,
+                                      "Resources:$.Resources.PDrivers.Messages")) != nullptr)
     {
         rma_free(shared);
         return err;
@@ -60,7 +60,7 @@ void MsgCode::close()
     if (!m_shared || m_shared->refCount == 0)
         return;
 
-    MessageTrans::xcloseFile(*m_shared);
+    MessageTrans::closeFile(*m_shared);
 
     m_shared->refCount--;
     if (m_shared->refCount != 0)
@@ -81,11 +81,8 @@ MyError MsgCode::lookupError(OS::ErrorView token,
     // `err` could be a pointer to our workspaces's error buffer,
     // or the passed in 'error' if the lookup failed. Or, potentially,
     // a MessageTrans buffer if there're no shared messages.
-    err = MessageTrans::xerrorLookup(token,
-                                     *m_shared,
-                                     buffer,
-                                     param0, param1,
-                                     param2, param3);
+    err = MessageTrans::errorLookup(token, *m_shared, buffer,
+                                    param0, param1, param2, param3);
 
     close();
 

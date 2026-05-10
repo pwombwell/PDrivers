@@ -18,9 +18,9 @@
 #include "GlobalWS.h"
 
 #include "RLib/Constants/Sprite.h"
+#include "RLib/Font/ReadDefn.h"
 #include "RLib/OS/Convert.h"
-#include "RLibX/Font.h"
-#include "RLibX/Font/ReadDefn.h"
+#include "RLib/Font.h"
 #include "RLibX/MakePSFont.h"
 #include "RLibX/OSGBPB.h"
 
@@ -805,13 +805,6 @@ MyError XOS_Word(uint32_t reason, void* block)
     return nullptr;
 }
 
-MyError XFont_ReadScaleFactor(int32_t& x, int32_t& y)
-{
-    x = 400;
-    y = 400;
-    return nullptr;
-}
-
 MyError XFont_ReadDefn(FontHandle handle,
                        char* buffer,
                        uint32_t flags,
@@ -837,26 +830,6 @@ MyError XFont_ReadDefn(FontHandle handle,
         *xOut = sizeX;
     if (yOut != nullptr)
         *yOut = sizeY;
-    return nullptr;
-}
-
-MyError XFont_ListFonts(char* buffer, int32_t* context, int32_t path)
-{
-    UNUSED(path);
-
-    if (context == nullptr)
-        return nullptr;
-
-    if (*context < 0) {
-        *context = 0;
-        if (buffer != nullptr)
-            strcpy(buffer, "Homerton.Medium");
-    } else {
-        *context = -1;
-        if (buffer != nullptr)
-            *buffer = '\0';
-    }
-
     return nullptr;
 }
 
@@ -1053,14 +1026,31 @@ bool readEscapeState()
 
 namespace Font {
 
-MyError xreadScaleFactor(int32_t& x, int32_t& y)
+MyError readScaleFactor(uint32_t& x, uint32_t& y)
 {
-    return XFont_ReadScaleFactor(x, y);
+    x = 400;
+    y = 400;
+    return nullptr;
 }
 
-MyError xlistFonts(char* buffer, int32_t* context, int32_t path)
+MyError listFonts(char* buffer, int32_t* context, int32_t path)
 {
-    return XFont_ListFonts(buffer, context, path);
+    UNUSED(path);
+
+    if (context == nullptr)
+        return nullptr;
+
+    if (*context < 0) {
+        *context = 0;
+        if (buffer != nullptr)
+            strcpy(buffer, "Homerton.Medium");
+    } else {
+        *context = -1;
+        if (buffer != nullptr)
+            *buffer = '\0';
+    }
+
+    return nullptr;
 }
 
 static bool replayScanOffsetIsUsable(int32_t dx, int32_t dy)

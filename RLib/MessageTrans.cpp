@@ -5,13 +5,13 @@
 
 #include "swis.h"
 
-MyError MessageTrans::xopenFile(const Block& block, const char* filename,
+MyError MessageTrans::openFile(const Block& block, const char* filename,
                                char* buffer)
 {
     return _swix(MessageTrans_OpenFile, _INR(0,2), &block, filename, buffer);
 }
 
-MyError MessageTrans::xopenFile(const Block& block, const char* filename)
+MyError MessageTrans::openFile(const Block& block, const char* filename)
 {
     return _swix(MessageTrans_OpenFile, _INR(0,2), &block, filename, 0);
 }
@@ -43,17 +43,17 @@ MyError MessageTrans::lookup(const Block& block, char const* token,
                  &result, &resultLen);
 }
 
-MyError MessageTrans::xcloseFile(const Block& block)
+MyError MessageTrans::closeFile(const Block& block)
 {
     return _swix(MessageTrans_CloseFile, _IN(0), &block);
 }
 
-MyError MessageTrans::xerrorLookup(OS::ErrorView error, const Block& block,
-                                   OS::MaxErrorBlock& buffer, const char* param0,
-                                   const char* param1, const char* param2,
-                                   const char* param3)
+MyError MessageTrans::errorLookup(OS::ErrorView error, const Block& block,
+                                  OS::MaxErrorBlock& buffer, const char* param0,
+                                  const char* param1, const char* param2,
+                                  const char* param3)
 {
     return _swix(MessageTrans_ErrorLookup, _INR(0,7),
-                  error.data(), &block, &buffer, sizeof(buffer),
-                  param0, param1, param2, param3);
+                 error.data(), &block, &buffer, sizeof(buffer),
+                 param0, param1, param2, param3);
 }
