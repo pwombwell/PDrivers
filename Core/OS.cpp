@@ -376,34 +376,6 @@ MyError XColourTrans_GenerateTable(const _kernel_swi_regs& regs)
                  regs.r[5], regs.r[6], regs.r[7]);
 }
 
-MyError XColourTrans_ReturnGCOLForMode(uint32_t *r0,
-                                                uint32_t *r1,
-                                                uint32_t *r2)
-{
-    uint32_t value0 = (r0 != nullptr) ? *r0 : 0u;
-    uint32_t value1 = (r1 != nullptr) ? *r1 : 0u;
-    uint32_t value2 = (r2 != nullptr) ? *r2 : 0u;
-    MyError err = _swix(ColourTrans_ReturnGCOLForMode,
-                                 _INR(0,2) | _OUTR(0,2),
-                                 value0, value1, value2,
-                                 &value0, &value1, &value2);
-    if (err != nullptr)
-        return err;
-
-    if (r0 != nullptr)
-        *r0 = value0;
-    if (r1 != nullptr)
-        *r1 = value1;
-    if (r2 != nullptr)
-        *r2 = value2;
-
-    return nullptr;
-}
-
-MyError XColourTrans_InvalidateCache(void) {
-    return _swix(ColourTrans_InvalidateCache, 0);
-}
-
 MyError XOS_SpriteInitArea(Sprite::Area* area)
 {
     return _swix(OS_SpriteOp, _INR(0,1), 9+256, area);

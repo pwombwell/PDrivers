@@ -122,7 +122,7 @@ static MyError managejob_abortalt(JobWS& job, uint32_t fatalityFlags)
     }
 
     job.output().markSpriteAreaUnavailable();
-    (void)XColourTrans_InvalidateCache();
+    (void)ColourTrans::invalidateCache();
 
     return firstErr;
 }

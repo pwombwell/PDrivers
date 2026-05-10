@@ -280,13 +280,23 @@ uint32_t FontPaintStream::readColour()
     return (blue << 24) | (green << 16) | (red << 8);
 }
 
-Draw::Matrix FontPaintStream::readMatrix(bool hasTranslateTerms)
+const Draw::Matrix& FontPaintStream::readMatrix()
 {
     uintptr_t aligned = (uintptr_t(m_current) + 3) & ~3;
-    int32_t* ptr = (int32_t*)aligned;
 
-    if (hasTranslateTerms)
-        return Draw::Matrix::fromRaw6(ptr);
-    else
-        return Draw::Matrix::fromRaw4(ptr);
+    const Draw::Matrix* matrix = (const Draw::Matrix*)aligned;
+    m_current = (const uint8_t*)(matrix + 1);
+
+    return *matrix;
+}
+
+const Draw::DimensionlessTransform& FontPaintStream::readDimensionlessMatrix()
+{
+    uintptr_t aligned = (uintptr_t(m_current) + 3) & ~3;
+
+    const Draw::DimensionlessTransform* matrix =
+        (const Draw::DimensionlessTransform*)aligned;
+    m_current = (const uint8_t*)(matrix + 1);
+
+    return *matrix;
 }

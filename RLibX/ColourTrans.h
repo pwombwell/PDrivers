@@ -61,5 +61,6 @@ MyError returnGCOLForMode(uint32_t paletteEntry,
                                  uint32_t* palette,
                                  uint32_t& gcol);
 
+MyError invalidateCache();
 
 } } // namespace riscos::ColourTrans

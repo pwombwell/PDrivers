@@ -10,17 +10,17 @@ using riscos::MyError;
 using namespace riscos::Draw;
 
 MyError fill(Draw::Path path,
-              uint32_t flags,
-              const Matrix* matrix,
+             uint32_t flags,
+             const Matrix* matrix,
              Draw::Unit flatness);
 
 MyError stroke(Draw::Path path,
-                uint32_t flags,
-                const Matrix* matrix,
+               uint32_t flags,
+               const Matrix* matrix,
                Draw::Unit flatness,
                Draw::Unit thickness,
-                const Draw::CapJoin* capJoin,
-                const Draw::DashPattern* dashPattern);
+               const Draw::CapJoin* capJoin,
+               const Draw::DashPattern* dashPattern);
 
 MyError processPath(Draw::Path path,
                     uint32_t flags,

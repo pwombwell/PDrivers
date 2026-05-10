@@ -99,10 +99,10 @@ static void spriteBuildScaledDestination(JobWS& job,
 }
 
 static MyError spriteNormaliseSelector(const Sprite::Selector& sprite,
-                                                uint32_t reason,
-                                                uint32_t& normalisedReason,
-                                                Sprite::Area*& areaOut,
-                                                const void*& nameOrPtrOut)
+                                       uint32_t reason,
+                                       uint32_t& normalisedReason,
+                                       Sprite::Area*& areaOut,
+                                       const void*& nameOrPtrOut)
 {
     normalisedReason = reason;
     areaOut = sprite.area().ptr();
@@ -176,37 +176,6 @@ static MyError spritePrepareTranslationTable(const Sprite::Info& spriteInfo,
     return nullptr;
 }
 
-static MyError spritePassTransformed(uint32_t reason,
-                                     const Sprite::Selector& sprite,
-                                     uint32_t flags,
-                                     const int32_t* sourceRect,
-                                     Sprite::PlotAction plotAction,
-                                     const int32_t* transform,
-                                     const ColourTrans::Table* table,
-                                     JobWS& job)
-{
-    uint32_t normalisedReason = 0;
-    Sprite::Area* area = nullptr;
-    const void* nameOrPtr = nullptr;
-    MyError err = spriteNormaliseSelector(sprite,
-                                          reason,
-                                          normalisedReason,
-                                          area,
-                                          nameOrPtr);
-    if (err != nullptr)
-        return err;
-
-    InterceptManager& interceptMgr(CoreWS::instance().interceptMgr());
-
-    ScopedPassthrough scopedPT(interceptMgr, Passthrough_Sprite);
-    (void)scopedPT;
-
-    return _swix(OS_SpriteOp, _INR(0, 7),
-                 normalisedReason, area, nameOrPtr, flags,
-                 sourceRect, plotAction, transform, table);
-}
-
-// FIXME: Duplicates the above for type-safety of parallogram. Have a think!
 static MyError spritePassTransformed(const TransformedSprite& block, JobWS& job)
 {
     uint32_t normalisedReason = 0;

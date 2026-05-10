@@ -274,7 +274,7 @@ MyError redirect_output(JobWS *job_ws, CoreWS& ws)
     // we must invalidate ColourTrans's cache, as output bitmap is changing
     // (also done in PDriverDP.ManageJob: restore_output_state)
 
-    return XColourTrans_InvalidateCache();
+    return ColourTrans::invalidateCache();
 }
 
 // Swap output away from our sprite.
@@ -294,7 +294,7 @@ MyError restore_output_state(JobWS& job)
 
     // we must invalidate ColourTrans's cache, as output bitmap is changing
     // (also done in PDriverDP.Private2: redirect_output)
-    return XColourTrans_InvalidateCache();
+    return ColourTrans::invalidateCache();
 }
 
 /* ---- Geometry helpers ---- */

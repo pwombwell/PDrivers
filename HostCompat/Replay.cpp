@@ -372,6 +372,21 @@ static MyError dispatchDrawBlock(ReplayDrawBlock& block,
                            job);
 }
 
+static Draw::Matrix argMatrix(const std::vector<std::string>& tokens,
+                              size_t offset)
+{
+    Draw::Matrix matrix;
+
+    matrix.a = Draw::TransformUnit::fromRaw(argSigned(tokens, offset, 65536));
+    matrix.b = Draw::TransformUnit::fromRaw(argSigned(tokens, offset, 0));
+    matrix.c = Draw::TransformUnit::fromRaw(argSigned(tokens, offset, 0));
+    matrix.d = Draw::TransformUnit::fromRaw(argSigned(tokens, offset, 65536));
+    matrix.e = Draw::Unit::fromRaw(argSigned(tokens, offset, 0));
+    matrix.f = Draw::Unit::fromRaw(argSigned(tokens, offset, 0));
+
+    return matrix;
+}
+
 static bool collectDrawBlockLine(const std::vector<std::string>& tokens,
                                  uint32_t lineNumber,
                                  ReplayState& replay,
@@ -386,10 +401,7 @@ static bool collectDrawBlockLine(const std::vector<std::string>& tokens,
             return true;
         }
 
-        int32_t raw[6];
-        for (size_t i = 0; i < 6; i++)
-            raw[i] = argSigned(tokens, i + 1, i == 0 || i == 3 ? 65536 : 0);
-        block.m_matrix = Draw::Matrix::fromRaw6(raw);
+        block.m_matrix = argMatrix(tokens, 1);
         block.m_hasMatrix = true;
         return true;
     }
@@ -1109,10 +1121,8 @@ static bool dispatch(const std::vector<std::string>& tokens,
             Sprite::PlotAction plotAction = (Sprite::PlotAction)argUnsigned(tokens, 3, 0);
             Sprite::PixelRect rect;
             const Sprite::PixelRect* sourceRect = sourceRectFromTokens(tokens, 4, rect);
-            int32_t raw[6];
-            for (size_t i = 0; i < 6; i++)
-                raw[i] = argSigned(tokens, 9 + i, i == 0 || i == 3 ? 65536 : 0);
-            Draw::Matrix matrix = Draw::Matrix::fromRaw6(raw);
+
+            Draw::Matrix matrix = argMatrix(tokens, 9);
             std::vector<uint8_t> spriteBytes;
             std::vector<uint8_t> areaStorage;
             decodeQuotedBytes(joinTokensFrom(tokens, 15), spriteBytes);
@@ -1188,10 +1198,8 @@ static bool dispatch(const std::vector<std::string>& tokens,
             fontPaint.m_flags = (Font::PaintFlag)argUnsigned(tokens, 2, 0);
             fontPaint.m_paintEndPosition.x = OS::Millipoint(argSigned(tokens, 3, 0));
             fontPaint.m_paintEndPosition.y = OS::Millipoint(argSigned(tokens, 4, 0));
-            int32_t matrix[6];
-            for (size_t i = 0; i < 6; i++)
-                matrix[i] = argSigned(tokens, 5 + i, i == 0 || i == 3 ? 65536 : 0);
-            fontPaint.m_matrix = Draw::Matrix::fromRaw6(matrix);
+
+            fontPaint.m_matrix = argMatrix(tokens, 5);
 
             std::string name = decodeCaptureString(joinTokensFrom(tokens, 13));
             HostReplay_SetFontDefn(fontPaint.m_font,
@@ -1308,10 +1316,8 @@ static bool dispatch(const std::vector<std::string>& tokens,
         if (err == nullptr) {
             std::vector<uint8_t> jpeg;
             decodeQuotedBytes(joinTokensFrom(tokens, 7), jpeg);
-            int32_t raw[6];
-            for (size_t i = 0; i < 6; i++)
-                raw[i] = argSigned(tokens, 1 + i, i == 0 || i == 3 ? 65536 : 0);
-            Draw::Matrix matrix = Draw::Matrix::fromRaw6(raw);
+
+            Draw::Matrix matrix = argMatrix(tokens, 1);
             err = jpeg_plottransformed(jpeg.empty() ? nullptr : &jpeg[0],
                                        (uint32_t)jpeg.size(),
                                        matrix,

@@ -782,19 +782,17 @@ MyError XWimp_ClaimFreeMemory(uint32_t reason, uint32_t& bytesInOut, uint32_t& s
     return nullptr;
 }
 
-MyError XColourTrans_InvalidateCache()
+MyError ColourTrans::invalidateCache()
 {
     return nullptr;
 }
 
-MyError XColourTrans_ReturnGCOLForMode(uint32_t* r0, uint32_t* r1, uint32_t* r2)
+MyError ColourTrans::returnGCOLForMode(uint32_t paletteEntry,
+                                       uint32_t mode,
+                                       uint32_t* palette,
+                                       uint32_t& gcol)
 {
-    if (r0 != nullptr)
-        *r0 = 0;
-    if (r1 != nullptr)
-        *r1 = 0;
-    if (r2 != nullptr)
-        *r2 = 0;
+    gcol = 0;
     return nullptr;
 }
 

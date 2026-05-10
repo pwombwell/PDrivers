@@ -102,12 +102,11 @@ public:
         m_spaceCount = spaceCount;
     }
 
-    void setInitialMatrix(const int32_t* rawMatrix) {
-        if (rawMatrix == nullptr) {
-            m_initialMatrix.setIdentity();
-        } else {
-            m_initialMatrix = Draw::Matrix::fromRaw6(rawMatrix);
-        }
+    void setInitialMatrix(const Draw::Matrix* matrix) {
+        if (matrix == nullptr)
+            m_initialMatrix = Draw::Matrix::identity();
+        else
+            m_initialMatrix = *matrix;
     }
 
     void setInitialState(FontHandle initialFont,
@@ -143,6 +142,10 @@ public:
 
     void setCurrentMatrix(const Draw::Matrix& matrix) {
         m_matrix = matrix;
+    }
+
+    void setCurrentMatrix(const Draw::DimensionlessTransform& transform) {
+        m_matrix = transform;
     }
 
     /* Font_Paint coordinates here are millipoints relative to the user's box. */

@@ -69,10 +69,6 @@ MyError XMakePSFont_MakeFont(FileHandle output_handle,
 MyError XPDriver_MiscOp(uint32_t reason, void *buffer, uint32_t *size_in_out,
                                 uint32_t *handle_in_out, uint32_t *flags_in_out);
 
-MyError XColourTrans_ReturnGCOLForMode(uint32_t *r0, uint32_t *r1, uint32_t *r2);
-MyError XColourTrans_InvalidateCache(void);
-
-
 MyError XOS_SpriteInitArea(Sprite::Area* area); // SpriteOp 9 + 256
 MyError XOS_SpriteReadPalette(uint32_t *r0, uint32_t *r1, uint32_t *r2, uint32_t *r3,
                              uint32_t *r4, uint32_t *r5, uint32_t *r6, uint32_t *r7);

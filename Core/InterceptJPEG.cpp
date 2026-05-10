@@ -63,7 +63,7 @@ InterceptJPEG::plotTransformed(const uint8_t* jpeg, uint32_t len,
 
         err = jpeg_plottransformed(jpeg, len, coords, m_job);
     } else {
-        Draw::Matrix matrix(Draw::Matrix::fromRaw6(matrixOrCoords));
+        Draw::Matrix matrix(*(const Draw::Matrix*)matrixOrCoords);
         matrix.e += m_job.origin.dx - m_job.usersoffset.dx;
         matrix.f += m_job.origin.dy - m_job.usersoffset.dy;
 

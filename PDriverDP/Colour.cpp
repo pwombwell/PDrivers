@@ -104,7 +104,7 @@ static const uint8_t eightbyeightECFbytes[] = {
     0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF
 };
 
-uint32_t colour_rgbto256colpixval(uint32_t bbGGRR00, JobWS& job)
+uint8_t colour_rgbto256colpixval(uint32_t bbGGRR00, JobWS& job)
 {
     PDumperCall call = {0};
     call.r0 = bbGGRR00;
@@ -128,15 +128,13 @@ uint8_t colour_rgbtopixval(uint32_t bbGGRR00,
 
 #if Libra1
     if (job.config().stripType() == 4 || job.config().stripType() == 5) {
-        uint32_t r0 = bbGGRR00;
-        uint32_t r1 = 21;
-        uint32_t r2 = 0;
-        (void)XColourTrans_ReturnGCOLForMode(&r0, &r1, &r2);
-        return (uint8_t)(r0 & 0xFFu);
+        uint32_t gcol;
+        (void)ColourTrans::returnGCOLForMode(bbGGRR00, 21, 0, gcol);
+        return uint8_t(gcol);
     }
 #endif
 
-    return (uint8_t)(colour_rgbto256colpixval(bbGGRR00, job) & 0xFFu);
+    return colour_rgbto256colpixval(bbGGRR00, job);
 }
 
 void colour_rgbtopixvalwide(uint32_t bbGGRR00,
@@ -160,11 +158,7 @@ void colour_rgbtopixvalwide(uint32_t bbGGRR00,
         mode_word |= (90u << 1);
         mode_word |= 1u;
 
-        uint32_t r0 = bbGGRR00;
-        uint32_t r1 = mode_word;
-        uint32_t r2 = 0;
-        (void)XColourTrans_ReturnGCOLForMode(&r0, &r1, &r2);
-        value = r0;
+        (void)ColourTrans::returnGCOLForMode(bbGGRR00, mode_word, 0, value);
         return;
     }
 #endif
@@ -173,11 +167,9 @@ void colour_rgbtopixvalwide(uint32_t bbGGRR00,
     bytes = 1;
 }
 
-MyError colour_setrealrgb(uint32_t bbGGRR00,
-                          CoreJobWS& coreJob)
+MyError colour_setrealrgb(uint32_t bbGGRR00, CoreJobWS& coreJob)
 {
     JobWS& job = toJobWS(coreJob);
-    CoreWS& ws = CoreWS::instance();
 
 #if Libra1
     if (job.config().stripType() == 4 || job.config().stripType() == 5) {

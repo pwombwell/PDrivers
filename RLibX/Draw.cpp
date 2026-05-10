@@ -1,5 +1,3 @@
-#include "kernel.h"
-
 #include "Draw.h"
 
 #include "swis.h"
@@ -30,11 +28,11 @@ MyError stroke(Draw::Path path,
 }
 
 MyError processPath(Draw::Path path,
-                     uint32_t flags,
-                     const Matrix* matrix,
+                    uint32_t flags,
+                    const Matrix* matrix,
                     Draw::Unit flatness,
-                     uint32_t reasonOrBuffer,
-                     uint32_t& sizeOut)
+                    uint32_t reasonOrBuffer,
+                    uint32_t& sizeOut)
 {
     return _swix(Draw_ProcessPath, _INR(0,5) | _OUT(5),
                  path.components(), flags, matrix, flatness.raw(), reasonOrBuffer, sizeOut,

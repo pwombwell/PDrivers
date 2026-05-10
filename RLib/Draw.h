@@ -29,9 +29,26 @@ typedef Geometry::Rect<Unit> Rect;
 typedef Geometry::Point<Unit> Point;
 typedef Geometry::Offset<Unit> Offset;
 
+// Used more in Printer drivers and sprites than Draw.
+struct DimensionlessTransform {
+    TransformUnit a, b, c, d;
+};
+
+// Draw's Transformational Matrix.
 struct Matrix {
     TransformUnit a, b, c, d;
     Unit e, f;
+
+    Matrix& operator=(const Matrix& rhs) {
+        a = rhs.a; b = rhs.b; c = rhs.c; d = rhs.d; e = rhs.e;
+        return *this;
+    }
+
+    Matrix& operator=(const DimensionlessTransform& rhs) {
+        a = rhs.a; b = rhs.b; c = rhs.c; d = rhs.d;
+        e = Unit::zero(); f = Unit::zero();
+        return *this;
+    }
 
     static Matrix identity() {
         Matrix matrix;
@@ -42,32 +59,6 @@ struct Matrix {
         matrix.e = Unit::fromInt(0);
         matrix.f = Unit::fromInt(0);
         return matrix;
-    }
-
-    static Matrix fromRaw4(const int32_t* raw) {
-        Matrix matrix;
-        matrix.a = TransformUnit::fromRaw(raw[0]);
-        matrix.b = TransformUnit::fromRaw(raw[1]);
-        matrix.c = TransformUnit::fromRaw(raw[2]);
-        matrix.d = TransformUnit::fromRaw(raw[3]);
-        matrix.e = Unit::fromInt(0);
-        matrix.f = Unit::fromInt(0);
-        return matrix;
-    }
-
-    static Matrix fromRaw6(const int32_t* raw) {
-        Matrix matrix;
-        matrix.a = TransformUnit::fromRaw(raw[0]);
-        matrix.b = TransformUnit::fromRaw(raw[1]);
-        matrix.c = TransformUnit::fromRaw(raw[2]);
-        matrix.d = TransformUnit::fromRaw(raw[3]);
-        matrix.e = Unit::fromRaw(raw[4]);
-        matrix.f = Unit::fromRaw(raw[5]);
-        return matrix;
-    }
-
-    int32_t* raw() {
-        return (int32_t*)(void*)this;
     }
 
     const int32_t* raw() const {
@@ -81,10 +72,6 @@ struct Matrix {
                d == TransformUnit::fromInt(1) &&
                e.raw() == 0 &&
                f.raw() == 0;
-    }
-
-    void setIdentity() {
-        *this = identity();
     }
 
     void scaleX(const TransformUnit& s) {
@@ -111,11 +98,6 @@ struct Matrix {
         int64_t y = ((int64_t)b.raw() * p.x.raw()) + ((int64_t)d.raw() * p.y.raw());
         return Point(Unit::fromRaw(x >> 16) + e, Unit::fromRaw(y >> 16) + f);
     }
-};
-
-// Used more in Printer drivers and sprites than Draw.
-struct DimensionlessTransform {
-    TransformUnit a, b, c, d;
 };
 
 // A path consists of a DrawOp, a Draw::Unit, or a pointer to a continuation

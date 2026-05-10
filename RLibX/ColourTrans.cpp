@@ -36,8 +36,13 @@ MyError returnGCOLForMode(uint32_t paletteEntry,
                           uint32_t* palette,
                           uint32_t& gcol)
 {
-    return _swix(ColourTrans_ReturnGCOLForMode, _INR(0, 3) | _OUT(0),
+    return _swix(ColourTrans_ReturnGCOLForMode, _INR(0,2) | _OUT(0),
                  paletteEntry, mode, palette, &gcol);
+}
+
+MyError invalidateCache()
+{
+    return _swix(ColourTrans_InvalidateCache, 0);
 }
 
 } } // namespace riscos::ColourTrans

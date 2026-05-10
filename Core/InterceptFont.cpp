@@ -440,7 +440,7 @@ MyError InterceptFont::paint()
     Font::PaintFlag flags = m_regs.as<Font::PaintFlag>(2);
     Point<int32_t> pos(m_regs.as<int32_t>(3), m_regs.as<int32_t>(4)); // unknown unit
     const FontPaintCoords* coordBlock = m_regs.as<const FontPaintCoords*>(5);
-    const int32_t* matrix = m_regs.as<const int32_t*>(6);
+    const Draw::Matrix* matrix = m_regs.as<const Draw::Matrix*>(6);
     uint32_t length = m_regs[7];
 
 #if CaptureTrace
@@ -469,12 +469,12 @@ MyError InterceptFont::paint()
     if (matrix != nullptr) {
         (void)capturetrace_log(m_job,
                                "trace_fontpaint_matrix %ld %ld %ld %ld %ld %ld",
-                               (long)matrix[0],
-                               (long)matrix[1],
-                               (long)matrix[2],
-                               (long)matrix[3],
-                               (long)matrix[4],
-                               (long)matrix[5]);
+                               (long)matrix->a.raw(),
+                               (long)matrix->b.raw(),
+                               (long)matrix->c.raw(),
+                               (long)matrix->d.raw(),
+                               (long)matrix->e.raw(),
+                               (long)matrix->f.raw());
     }
 #endif
 
@@ -528,7 +528,7 @@ MyError InterceptFont::paint(FontHandle font,
                              Font::PaintFlag paintFlags,
                              Font::Point position,
                              const FontPaintCoords* coordBlock,
-                             const int32_t* matrix,
+                             const Draw::Matrix* matrix,
                              uint32_t length)
 {
     MyError err;
@@ -579,7 +579,10 @@ MyError InterceptFont::paint(FontHandle font,
             return err;
     }
 
-    fontPaint.setInitialMatrix((paintFlags & Font::PaintFlag_Matrix) ? matrix : nullptr);
+    if (!(paintFlags & Font::PaintFlag_Matrix))
+        matrix = nullptr;
+
+    fontPaint.setInitialMatrix(matrix);
 
     if (!!(paintFlags & Font::PaintFlag_Length))
         string_end = string + length;
@@ -743,8 +746,11 @@ MyError InterceptFont::paint(FontHandle font,
                 }
 
                 case FontPaintControl_Matrix4:
+                    fontPaint.setCurrentMatrix(stream.readMatrix());
+                    break;
+
                 case FontPaintControl_Matrix6:
-                    fontPaint.setCurrentMatrix(stream.readMatrix(c == FontPaintControl_Matrix6));
+                    fontPaint.setCurrentMatrix(stream.readDimensionlessMatrix());
                     break;
 
                 default:
