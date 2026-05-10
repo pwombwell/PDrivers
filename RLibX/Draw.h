@@ -9,24 +9,24 @@ namespace Draw {
 using riscos::MyError;
 using namespace riscos::Draw;
 
-MyError xfill(Draw::Path path,
+MyError fill(Draw::Path path,
               uint32_t flags,
               const Matrix* matrix,
-              int32_t flatness);
+             Draw::Unit flatness);
 
-MyError xstroke(Draw::Path path,
+MyError stroke(Draw::Path path,
                 uint32_t flags,
                 const Matrix* matrix,
-                int32_t flatness,
-                int32_t thickness,
+               Draw::Unit flatness,
+               Draw::Unit thickness,
                 const Draw::CapJoin* capJoin,
-                const Draw::DashPattern* dash);
+                const Draw::DashPattern* dashPattern);
 
 MyError processPath(Draw::Path path,
                     uint32_t flags,
                     const Matrix* matrix,
-                    uint32_t flatness,
-                    uint32_t thickness,
+                    Draw::Unit flatness,
+                    Draw::Unit thickness,
                     const Draw::CapJoin* capJoin,
                     const Draw::DashPattern* dashPattern,
                     Draw::Path buffer);
@@ -35,8 +35,8 @@ MyError processPath(Draw::Path path,
 MyError processPathSpecial(Draw::Path path,
                            uint32_t flags,
                            const Matrix* matrix,
-                           uint32_t flatness,
-                           uint32_t thickness,
+                           Draw::Unit flatness,
+                           Draw::Unit thickness,
                            const Draw::CapJoin* capJoin,
                            const Draw::DashPattern* dashPattern,
                            uint32_t special,

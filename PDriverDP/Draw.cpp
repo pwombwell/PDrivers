@@ -5,8 +5,9 @@
 #include "Core/Constants.h"
 #include "Core/InterceptManager.h"
 #include "Core/Job.h"
-#include "Core/OS.h"
 #include "Core/Workspace.h"
+
+#include "RLibX/Draw.h"
 
 static Draw::Unit compute_flatness(JobWS& jobWS,
                                    Draw::Unit flatness)
@@ -66,7 +67,7 @@ static MyError draw_fill(Draw::Path path,
 
     CoreWS& ws = CoreWS::instance();
     ScopedPassthrough scopedPT(ws.m_interceptMgr, Passthrough_Draw);
-    return XDraw_Fill(path, flags, &drawMatrix, flatness);
+    return Draw::fill(path, flags, &drawMatrix, flatness);
 }
 
 static MyError draw_stroke_internal(Draw::Path path,
@@ -88,7 +89,7 @@ static MyError draw_stroke_internal(Draw::Path path,
 
     CoreWS& ws = CoreWS::instance();
     ScopedPassthrough scopedPT(ws.m_interceptMgr, Passthrough_Draw);
-    return XDraw_Stroke(path, flags, &drawMatrix, flatness,
+    return Draw::stroke(path, flags, &drawMatrix, flatness,
                         thickness, capJoin, dash);
 }
 

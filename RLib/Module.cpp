@@ -11,8 +11,6 @@
 extern "C" void __cpp_initialise(void);
 extern "C" void __cpp_finalise(void);
 
-Module* Module::s_instance = nullptr;
-
 // Entry points from cmhg.
 _kernel_oserror* Module_Initialisation(const char* tail,
                                        int podule_base,
@@ -73,6 +71,11 @@ void Module_Service(int service, _kernel_swi_regs* r, void* pw)
     Module::instance()->handleServiceCall(service, regs);
 }
 
+// namespace riscos ------------------------------------------------------------
+namespace riscos {
+
+Module* Module::s_instance = nullptr;
+
 MyError Module::claimVector(OS::Vector vector, void(*entry)(void))
 {
     return _swix(OS_Claim, _INR(0,2), vector, entry, m_privateWord);
@@ -82,3 +85,5 @@ MyError Module::releaseVector(OS::Vector vector, void (*entry)(void))
 {
     return _swix(OS_Release, _INR(0,2), vector, entry, m_privateWord);
 }
+
+} // namespace riscos

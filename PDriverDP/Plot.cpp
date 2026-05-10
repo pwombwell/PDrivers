@@ -5,8 +5,9 @@
 
 #include "Core/Constants.h"
 #include "Core/Job.h"
-#include "Core/OS.h"
 #include "Common/PlotDraw.h"
+
+#include "RLibX/Draw.h"
 
 #include <stdint.h>
 
@@ -45,7 +46,7 @@ static MyError plot_strokeit(Draw::Path path,
     Draw::Matrix matrix = buildDrawMatrix(job);
     const Draw::DashPattern* dash = job.plotWS().dashStyle();
     const Draw::CapJoin* capJoin = (const Draw::CapJoin*)(const void*)joinstyles;
-    return XDraw_Stroke(path, flags, &matrix,
+    return Draw::stroke(path, flags, &matrix,
                         Draw::Unit::zero(), Draw::Unit::fromRaw(512),
                         capJoin, dash);
 }
@@ -59,7 +60,7 @@ static MyError plot_fillonly(Draw::Path path,
 #endif
 
     const Draw::Matrix matrix = buildDrawMatrix(job);
-    return XDraw_Fill(path, flags, &matrix, Draw::Unit::zero());
+    return Draw::fill(path, flags, &matrix, Draw::Unit::zero());
 }
 
 static MyError plot_fillit(Draw::Path path,

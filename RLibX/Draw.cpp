@@ -7,65 +7,66 @@
 namespace riscos {
 namespace Draw {
 
-MyError xfill(Draw::Path path,
-              uint32_t flags,
-              const Matrix* matrix,
-              int32_t flatness)
+MyError fill(Draw::Path path,
+             uint32_t flags,
+             const Matrix* matrix,
+             Draw::Unit flatness)
 {
     return _swix(Draw_Fill, _INR(0,3),
-                 path.components(), flags, matrix, flatness);
+                 path.components(), flags, matrix, flatness.raw());
 }
 
-MyError xstroke(Draw::Path path,
-                uint32_t flags,
-                const Matrix* matrix,
-                int32_t flatness,
-                int32_t thickness,
-                const Draw::CapJoin* capJoin,
-                const Draw::DashPattern* dashPattern)
+MyError stroke(Draw::Path path,
+               uint32_t flags,
+               const Matrix* matrix,
+               Draw::Unit flatness,
+               Draw::Unit thickness,
+               const Draw::CapJoin* capJoin,
+               const Draw::DashPattern* dashPattern)
 {
     return _swix(Draw_Stroke, _INR(0,6),
-                 path.components(), flags, matrix, flatness, thickness, capJoin, dashPattern);
+                 path.components(), flags, matrix,
+                 flatness.raw(), thickness.raw(), capJoin, dashPattern);
 }
 
-MyError xprocessPath(Draw::Path path,
+MyError processPath(Draw::Path path,
                      uint32_t flags,
                      const Matrix* matrix,
-                     uint32_t flatness,
+                    Draw::Unit flatness,
                      uint32_t reasonOrBuffer,
                      uint32_t& sizeOut)
 {
     return _swix(Draw_ProcessPath, _INR(0,5) | _OUT(5),
-                 path.components(), flags, matrix, flatness, reasonOrBuffer, sizeOut,
+                 path.components(), flags, matrix, flatness.raw(), reasonOrBuffer, sizeOut,
                  &sizeOut);
 }
 
 MyError processPath(Draw::Path path,
                     uint32_t flags,
                     const Matrix* matrix,
-                    uint32_t flatness,
-                    uint32_t thickness,
+                    Draw::Unit flatness,
+                    Draw::Unit thickness,
                     const Draw::CapJoin* capJoin,
                     const Draw::DashPattern* dashPattern,
                     Draw::Path buffer)
 {
     return _swix(Draw_ProcessPath, _INR(0,7),
-                 path.components(), flags, matrix, flatness, thickness,
+                 path.components(), flags, matrix, flatness.raw(), thickness.raw(),
                  capJoin, dashPattern, buffer.components());
 }
 
 MyError processPathSpecial(Draw::Path path,
                            uint32_t flags,
                            const Matrix* matrix,
-                           uint32_t flatness,
-                           uint32_t thickness,
+                           Draw::Unit flatness,
+                           Draw::Unit thickness,
                            const Draw::CapJoin* capJoin,
                            const Draw::DashPattern* dashPattern,
                            uint32_t special,
                            uint32_t& sizeOut)
 {
     return _swix(Draw_ProcessPath, _INR(0,7) | _OUT(5),
-                 path.components(), flags, matrix, flatness, thickness,
+                 path.components(), flags, matrix, flatness.raw(), thickness.raw(),
                  capJoin, dashPattern, special,
                  &sizeOut);
 }

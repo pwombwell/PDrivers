@@ -409,45 +409,6 @@ MyError XOS_SpriteInitArea(Sprite::Area* area)
     return _swix(OS_SpriteOp, _INR(0,1), 9+256, area);
 }
 
-
-MyError XDraw_Fill(Draw::Path path, uint32_t flags,
-                   const Draw::Matrix* matrix, Draw::Unit flatness)
-{
-    return _swix(Draw_Fill,
-                 _INR(0,3),
-                 path.components(),
-                 flags,
-                 matrix,
-                 (uint32_t)flatness.raw());
-}
-
-MyError XDraw_Stroke(Draw::Path path, uint32_t flags,
-                     const Draw::Matrix* matrix, Draw::Unit flatness,
-                     Draw::Unit thickness, const Draw::CapJoin* capJoin,
-                     const Draw::DashPattern* dashPattern)
-{
-    return _swix(Draw_Stroke,
-                 _INR(0,6),
-                 path.components(),
-                 flags,
-                 matrix,
-                 (uint32_t)flatness.raw(),
-                 (uint32_t)thickness.raw(),
-                 capJoin,
-                 dashPattern);
-}
-
-MyError XMessageTrans_OpenFile(MessageTrans::Block *block,
-                                        const char* filename)
-{
-    return _swix(MessageTrans_OpenFile, _INR(0,3), 
-                 block, filename, nullptr);
-}
-
-MyError XMessageTrans_CloseFile(MessageTrans::Block *block) {
-    return _swix(MessageTrans_CloseFile, _IN(0), block);
-}
-
 #if 0
 MyError XMessageTrans_ErrorLookup(uint32_t *r0, uint32_t *r1, uint32_t *r2,
                                           uint32_t *r3, uint32_t *r4, uint32_t *r5,
