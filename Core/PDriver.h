@@ -17,15 +17,6 @@ struct SetPDriverInfo;
 
 using namespace riscos::Geometry;
 
-// Check the size of a struct when compiling for RISC OS Classic.
-#ifdef __NORCROFT
-#define ASSERT_RISCOS_BYTES(Type, Size) static_assert(sizeof(Type) == (Size))
-#define ASSERT_RISCOS_WORDS(Type, Size) static_assert(sizeof(Type) == (Size * 4))
-#else
-#define ASSERT_RISCOS_BYTES(Type, Size)
-#define ASSERT_RISCOS_WORDS(Type, Size)
-#endif
-
 // Capture sits on the Device.h API boundary - sometimes we need to capture more.
 #if CaptureTrace
 MyError capturetrace_log(const CoreJobWS& job, const char* format, ...);

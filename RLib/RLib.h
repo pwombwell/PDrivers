@@ -20,6 +20,15 @@ typedef unsigned long long uint64_t;
 #endif
 #endif // CC_NORCROFT
 
+// Check the size of a struct when compiling for RISC OS Classic.
+#ifdef __NORCROFT
+#define ASSERT_RISCOS_BYTES(Type, Size) static_assert(sizeof(Type) == (Size))
+#define ASSERT_RISCOS_WORDS(Type, Size) static_assert(sizeof(Type) == (Size * 4))
+#else
+#define ASSERT_RISCOS_BYTES(Type, Size)
+#define ASSERT_RISCOS_WORDS(Type, Size)
+#endif
+
 // Not compatible with old versions of kernel.h
 struct _kernel_oserror;
 

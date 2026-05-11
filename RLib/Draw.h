@@ -33,6 +33,7 @@ typedef Geometry::Offset<Unit> Offset;
 struct DimensionlessTransform {
     TransformUnit a, b, c, d;
 };
+ASSERT_RISCOS_WORDS(DimensionlessTransform, 4);
 
 // Draw's Transformational Matrix.
 struct Matrix {
@@ -99,6 +100,7 @@ struct Matrix {
         return Point(Unit::fromRaw(x >> 16) + e, Unit::fromRaw(y >> 16) + f);
     }
 };
+ASSERT_RISCOS_WORDS(Matrix, 6);
 
 // A path consists of a DrawOp, a Draw::Unit, or a pointer to a continuation
 // path. Only parsing the path can tell you what it actually is.
@@ -143,6 +145,7 @@ private:
 private:
     uint32_t m_v;
 };
+ASSERT_RISCOS_WORDS(PathComponent, 1);
 
 // FIXME: Should become a PathIterator.
 class Path {
