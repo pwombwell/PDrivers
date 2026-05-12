@@ -1160,6 +1160,28 @@ MyError scanString(FontHandle handle,
     return replayScanString(handle, flags, offset, length, splitOut);
 }
 
+MyError enumerateCharacters(FontHandle font,
+                            uint32_t character,
+                            int32_t& nextCharacter,
+                            int32_t& internalCode)
+{
+    UNUSED(font);
+
+    if (character >= 255) {
+        nextCharacter = -1;
+        internalCode = -1;
+        return nullptr;
+    }
+
+    if (character < 32)
+        nextCharacter = 32;
+    else
+        nextCharacter = (int32_t)character + 1;
+
+    internalCode = nextCharacter;
+    return nullptr;
+}
+
 ReadDefn::ReadDefn()
     : m_buffer(nullptr)
     , m_pointsX(Font::PointSize::fromInt(12))

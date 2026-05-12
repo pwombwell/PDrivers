@@ -962,12 +962,16 @@ static MyError pdf_output_fonts(JobWS& job)
         MyError err;
 
         if (rec->isEmbeddedType1C()) {
+            if (!rec->prepareEmbeddedData())
+                return MyError::OOM();
             if ((err = pdf_output_embedded_font(job, rec)) != nullptr)
                 return err;
             rec = rec->next();
             continue;
         }
         if (rec->isEmbeddedCIDType0C()) {
+            if (!rec->prepareEmbeddedData())
+                return MyError::OOM();
             if ((err = pdf_output_embedded_cid_font(job, rec)) != nullptr)
                 return err;
             rec = rec->next();

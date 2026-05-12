@@ -53,7 +53,8 @@ struct GlyphMetrics
 class Glyph
 {
 public:
-    Glyph(const char* name, uint16_t sid, const GlyphMetrics& metrics);
+    Glyph(char* name, uint16_t sid, const GlyphMetrics& metrics);
+    ~Glyph();
 
     const char* name() const { return m_name; }
     uint16_t sid() const { return m_sid; }
@@ -62,7 +63,10 @@ public:
     const GlyphPath& path() const { return m_path; }
 
 private:
-    const char*  m_name;
+    Glyph(const Glyph&);
+    Glyph& operator=(const Glyph&);
+
+    char*        m_name;
     uint16_t     m_sid;
     GlyphMetrics m_metrics;
     GlyphPath    m_path;

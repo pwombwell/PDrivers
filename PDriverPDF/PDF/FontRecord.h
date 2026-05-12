@@ -4,6 +4,9 @@
 #include "ObjectId.h"
 #include "ObjectRecord.h"
 
+#include "Font/CIDSubset.h"
+#include "Font/Subset.h"
+
 #include <stdint.h>
 
 namespace PDF {
@@ -34,6 +37,12 @@ public:
                int32_t bboxY1);
     FontRecord(ObjectId objectId,
                uint32_t resourceId,
+               FontEncoding encoding,
+               const char* name,
+               ObjectId descriptorObjectId,
+               ObjectId fontFileObjectId);
+    FontRecord(ObjectId objectId,
+               uint32_t resourceId,
                const char* name,
                ObjectId descendantObjectId,
                ObjectId descriptorObjectId,
@@ -49,9 +58,17 @@ public:
                int32_t bboxY0,
                int32_t bboxX1,
                int32_t bboxY1);
+    FontRecord(ObjectId objectId,
+               uint32_t resourceId,
+               const char* name,
+               ObjectId descendantObjectId,
+               ObjectId descriptorObjectId,
+               ObjectId fontFileObjectId,
+               ObjectId toUnicodeObjectId);
     ~FontRecord();
 
     bool init();
+    bool prepareEmbeddedData();
 
     FontRecord* next() const { return m_next; }
 
@@ -83,11 +100,19 @@ public:
 
     const uint8_t* fontFileData() const { return m_fontFileData; }
     uint32_t fontFileLength() const { return m_fontFileLength; }
+    bool emptyEmbeddedSubset() const;
+    bool type1CContains(uint8_t code) const;
+    bool cidContains(uint16_t cid) const;
+    PDFFont::Subset& type1CSubset() { return m_type1CSubset; }
+    PDFFont::CIDSubset& cidSubset() { return m_cidSubset; }
 
     char* name() { return m_name; }
     const char* name() const { return m_name; }
 
 private:
+    FontRecord(const FontRecord&);
+    FontRecord& operator=(const FontRecord&);
+
     FontRecord*   m_next;
     uint32_t      m_resourceId;
     FontEncoding  m_encoding;
@@ -105,6 +130,7 @@ private:
     const uint32_t* m_initialUnicodes;
     uint8_t*      m_fontFileData;
     uint32_t      m_fontFileLength;
+    bool          m_dynamicEmbedded;
     uint8_t       m_firstChar;
     uint8_t       m_lastChar;
     int32_t       m_widths[256];
@@ -116,6 +142,8 @@ private:
     int32_t*      m_cidWidths;
     uint32_t*     m_unicodes;
     uint32_t      m_cidCount;
+    PDFFont::Subset    m_type1CSubset;
+    PDFFont::CIDSubset m_cidSubset;
 };
 
 } // namespace PDF

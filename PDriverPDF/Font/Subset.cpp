@@ -2,6 +2,8 @@
 
 #include "Subset.h"
 
+#include <string.h>
+
 namespace PDFFont {
 
 bool GlyphPath::moveTo(int32_t x, int32_t y)
@@ -40,12 +42,17 @@ bool GlyphPath::append(GlyphPathOpType type,
     return m_ops.append(op);
 }
 
-Glyph::Glyph(const char* name, uint16_t sid, const GlyphMetrics& metrics)
+Glyph::Glyph(char* name, uint16_t sid, const GlyphMetrics& metrics)
     : m_name(name)
     , m_sid(sid)
     , m_metrics(metrics)
     , m_path()
 {
+}
+
+Glyph::~Glyph()
+{
+    delete[] m_name;
 }
 
 SubsetCodeMap::SubsetCodeMap()
@@ -99,9 +106,17 @@ Glyph* Subset::addGlyph(uint8_t code,
     if (m_glyphCount >= 256)
         return nullptr;
 
-    Glyph* glyph = new Glyph(name, sid, metrics);
-    if (glyph == nullptr)
+    size_t nameLength = strlen(name);
+    char* nameCopy = new char[nameLength + 1];
+    if (nameCopy == nullptr)
         return nullptr;
+    memcpy(nameCopy, name, nameLength + 1);
+
+    Glyph* glyph = new Glyph(nameCopy, sid, metrics);
+    if (glyph == nullptr) {
+        delete[] nameCopy;
+        return nullptr;
+    }
 
     if (!m_codeMap.add(code, glyph, m_glyphCount)) {
         delete glyph;

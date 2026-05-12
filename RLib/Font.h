@@ -96,6 +96,11 @@ MyError listFonts(char* buffer, int32_t* context, int32_t path);
 
 MyError currentFont(FontHandle& font);
 
+MyError enumerateCharacters(FontHandle font,
+                            uint32_t character,
+                            int32_t& nextCharacter,
+                            int32_t& internalCode);
+
 MyError readScaleFactor(uint32_t& x, uint32_t& y);
 
 MyError convertToPoints(OS::Unit x, OS::Unit y,

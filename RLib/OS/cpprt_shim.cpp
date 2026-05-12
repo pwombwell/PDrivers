@@ -37,6 +37,48 @@ void operator delete(void* p)
     free(p);
 }
 
+extern "C" void* __nw_v__FPvUiT2PFPv_v(void* existing,
+                                        unsigned int count,
+                                        unsigned int size,
+                                        void (*ctor)(void*))
+{
+    if (size != 0 && count > ((unsigned int)-1) / size)
+        return 0;
+
+    unsigned int bytes = count * size;
+    if (bytes == 0)
+        bytes = 1;
+
+    void* p = existing != 0 ? existing : malloc(bytes);
+    if (p == 0)
+        return 0;
+
+    if (ctor != 0) {
+        char* element = (char*)p;
+        for (unsigned int i = 0; i < count; ++i) {
+            ctor(element);
+            element += size;
+        }
+    }
+
+    return p;
+}
+
+extern "C" void __dl_v__FPvUiPFPvi_v(void* p,
+                                      unsigned int size,
+                                      void (*dtor)(void*, int))
+{
+    if (p == 0)
+        return;
+
+    // This ABI entry point does not carry the element count.  Norcroft uses it
+    // for vectors whose bounds are tracked elsewhere, so leave destruction to
+    // __vc and only release the allocation here.
+    (void)size;
+    (void)dtor;
+    free(p);
+}
+
 
 // Norcroft emits the scalar __nw/__dl entry points for the array new/delete
 // uses, but it does not parse global operator new[]/delete[] definitions correctly.

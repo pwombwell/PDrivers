@@ -718,6 +718,8 @@ extern _kernel_oserror *_swix (int swi_no, unsigned int, ...);
 #define Font_ApplyFields 0x000400A7
 #undef Font_LookupFont
 #define Font_LookupFont 0x000400A8
+#undef Font_EnumerateCharacters
+#define Font_EnumerateCharacters 0x000400A9
 #undef Font_ChangeArea
 #define Font_ChangeArea 0x000400BF
 #undef FPEmulator_Version

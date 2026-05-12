@@ -4,10 +4,17 @@
 
 #include "CIDSubset.h"
 
+#include "RLibX/Utils/Debug.h"
 #include "RLib/Font/Identifier.h"
 
 #include <stdio.h>
 #include <string.h>
+
+#ifdef __CC_NORCROFT
+#define SEPARATOR '.'
+#else
+#define SEPARATOR '/'
+#endif
 
 namespace PDFFont {
 
@@ -34,19 +41,18 @@ static uint32_t readU32(const uint8_t* p)
            (uint32_t(p[3]) << 24);
 }
 
-static char pathSeparator(const char* path)
-{
-    return strchr(path, '/') != nullptr ? '/' : '.';
-}
-
 static bool makePath(char* out, uint32_t outSize, const char* directory, const char* leaf)
 {
     uint32_t directoryLength = (uint32_t)strlen(directory);
     uint32_t leafLength = (uint32_t)strlen(leaf);
-    char separator = pathSeparator(directory);
+
+#ifdef __CC_NORCROFT
+    bool needsSeparator = true;
+#else
     bool needsSeparator = directoryLength != 0 &&
-                          directory[directoryLength - 1] != separator &&
-                          directory[directoryLength - 1] != '/';
+                          directory[directoryLength - 1] != 'SEPARATOR';
+#endif
+
     uint32_t total = directoryLength + (needsSeparator ? 1 : 0) + leafLength + 1;
     if (total > outSize)
         return false;
@@ -54,8 +60,10 @@ static bool makePath(char* out, uint32_t outSize, const char* directory, const c
     memcpy(out, directory, directoryLength);
     uint32_t pos = directoryLength;
     if (needsSeparator)
-        out[pos++] = separator;
+        out[pos++] = SEPARATOR;
     memcpy(out + pos, leaf, leafLength + 1);
+
+    debugLog("[makePath] trying to load:%s", out);
     return true;
 }
 
@@ -69,21 +77,20 @@ static bool makeAliasDirectory(char* out,
     if (prefixLength + 1 > outSize)
         return false;
 
-    char separator = pathSeparator(prefix);
     memcpy(out, prefix, prefixLength);
     pos = prefixLength;
 
-    if (pos != 0 && out[pos - 1] != separator && out[pos - 1] != '/') {
+    if (pos != 0 && out[pos - 1] != SEPARATOR) {
         if (pos + 1 >= outSize)
             return false;
-        out[pos++] = separator;
+        out[pos++] = SEPARATOR;
     }
 
     const char* ptr = aliasName;
     while (*ptr != '\0' && *ptr != '\\' && uint8_t(*ptr) >= 32) {
         if (pos + 1 >= outSize)
             return false;
-        out[pos++] = (*ptr == '.') ? separator : *ptr;
+        out[pos++] = (*ptr == '.') ? SEPARATOR : *ptr;
         ++ptr;
     }
 
@@ -296,6 +303,7 @@ bool RiscosFontFace::loadResolved(const char* directory, uint32_t encoding, uint
         (uint32_t)metricLeafNoTypeLength >= sizeof(metricLeafNoType))
         return false;
 
+        debugLog("[loadResolved] dir:%s leaf:%s", directory, outlineLeaf);
     if (!loadFirstExisting(m_outlines,
                            directory,
                            outlineLeaf,
@@ -411,7 +419,7 @@ bool RiscosFontFace::loadAliasedOutlines(const char* directory,
 
     char aliasDirectory[768];
     uint32_t prefixLength = (uint32_t)strlen(directory);
-    char separator = pathSeparator(directory);
+
     for (;;) {
         if (makeAliasDirectory(aliasDirectory,
                                sizeof(aliasDirectory),
@@ -460,12 +468,11 @@ bool RiscosFontFace::loadAliasedOutlines(const char* directory,
             break;
 
         while (prefixLength > 0 &&
-               (directory[prefixLength - 1] == separator ||
-                directory[prefixLength - 1] == '/'))
+               (directory[prefixLength - 1] == SEPARATOR))
             --prefixLength;
-        while (prefixLength > 0 && directory[prefixLength - 1] != separator)
+        while (prefixLength > 0 && directory[prefixLength - 1] != SEPARATOR)
             --prefixLength;
-        if (prefixLength > 0 && directory[prefixLength - 1] == separator)
+        if (prefixLength > 0 && directory[prefixLength - 1] == SEPARATOR)
             --prefixLength;
     }
 

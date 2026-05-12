@@ -60,9 +60,14 @@ public:
                                FontEncoding encoding,
                                const PDFFont::Subset& subset,
                                FontRecord*& fontRecord);
+    MyError registerDynamicType1CFont(const char* fontName,
+                                      FontEncoding encoding,
+                                      FontRecord*& fontRecord);
     MyError registerCIDType0CFont(const char* fontName,
                                   const PDFFont::CIDSubset& subset,
                                   FontRecord*& fontRecord);
+    MyError registerDynamicCIDType0CFont(const char* fontName,
+                                         FontRecord*& fontRecord);
     MyError registerSyntheticType1CFont(const char* fontName,
                                         FontEncoding encoding,
                                         FontRecord*& fontRecord);

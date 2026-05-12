@@ -126,32 +126,30 @@ int main(int argc, char** argv)
         }
 
         if (cidMode) {
-            PDFFont::CIDSubset subset;
-            if (!fontFace.addGlyphToCIDSubset('A', smokeCID, 'A', subset)) {
-                fprintf(stderr, "Unable to read glyph A from %s\n", fontDirectory);
+            err = job.m_pdfDocument.registerDynamicCIDType0CFont("RiscosCID", font);
+            if (reportError("registerDynamicCIDType0CFont", err)) {
                 close(fd);
                 return 1;
             }
 
-            err = job.m_pdfDocument.registerCIDType0CFont("RiscosCID", subset, font);
-            if (reportError("registerCIDType0CFont", err)) {
+            if (!fontFace.addGlyphToCIDSubset('A', smokeCID, 'A', font->cidSubset())) {
+                fprintf(stderr, "Unable to read glyph A from %s\n", fontDirectory);
                 close(fd);
                 return 1;
             }
         } else {
-            PDFFont::Subset subset;
             smokeCode = 1;
-            if (!fontFace.addGlyphToSubset('A', smokeCode, "g0", 391, subset)) {
-                fprintf(stderr, "Unable to read glyph A from %s\n", fontDirectory);
+
+            err = job.m_pdfDocument.registerDynamicType1CFont("RiscosA",
+                                                              PDF::FontEncoding_BuiltIn,
+                                                              font);
+            if (reportError("registerDynamicType1CFont", err)) {
                 close(fd);
                 return 1;
             }
 
-            err = job.m_pdfDocument.registerType1CFont("RiscosA",
-                                                       PDF::FontEncoding_BuiltIn,
-                                                       subset,
-                                                       font);
-            if (reportError("registerType1CFont", err)) {
+            if (!fontFace.addGlyphToSubset('A', smokeCode, "g0", 391, font->type1CSubset())) {
+                fprintf(stderr, "Unable to read glyph A from %s\n", fontDirectory);
                 close(fd);
                 return 1;
             }

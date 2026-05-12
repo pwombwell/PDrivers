@@ -107,4 +107,17 @@ MyError currentFont(FontHandle& font)
     return _swix(Font_CurrentFont, _OUT(0), &font);
 }
 
+MyError enumerateCharacters(FontHandle font,
+                            uint32_t character,
+                            int32_t& nextCharacter,
+                            int32_t& internalCode)
+{
+    return _swix(Font_EnumerateCharacters,
+                 _INR(0,1) | _OUTR(1,2),
+                 font,
+                 character,
+                 &nextCharacter,
+                 &internalCode);
+}
+
 } } // namespace riscos::Font

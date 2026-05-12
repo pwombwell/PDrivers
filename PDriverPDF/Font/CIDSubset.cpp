@@ -2,6 +2,8 @@
 
 #include "CIDSubset.h"
 
+#include <string.h>
+
 namespace PDFFont {
 
 CIDSubset::CIDSubset()
@@ -23,9 +25,18 @@ Glyph* CIDSubset::addGlyph(uint16_t cid,
             return m_glyphs[i].glyph;
     }
 
-    Glyph* glyph = new Glyph(".notdef", 0, metrics);
-    if (glyph == nullptr)
+    const char* name = ".notdef";
+    size_t nameLength = strlen(name);
+    char* nameCopy = new char[nameLength + 1];
+    if (nameCopy == nullptr)
         return nullptr;
+    memcpy(nameCopy, name, nameLength + 1);
+
+    Glyph* glyph = new Glyph(nameCopy, 0, metrics);
+    if (glyph == nullptr) {
+        delete[] nameCopy;
+        return nullptr;
+    }
 
     CIDGlyphEntry entry;
     entry.cid = cid;

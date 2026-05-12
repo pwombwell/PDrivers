@@ -6,6 +6,8 @@
 #include "Font/Encoding.h"
 #include "Font/RiscosFontFace.h"
 
+#include "RLibX/Utils/Vector.h"
+
 class JobWS;
 
 namespace PDF {
@@ -21,6 +23,12 @@ class FontRecord;
 #ifndef PDFTextSpeedUps
 #define PDFTextSpeedUps 0
 #endif
+
+struct PDFRiscosGlyphCodeMapEntry
+{
+    uint32_t character;
+    uint32_t glyphCode;
+};
 
 class PDFFontChunkPainter : public FontChunkRenderer
 {
@@ -50,6 +58,16 @@ public:
 private:
     MyError registerRiscosWinAnsiFont();
     MyError registerRiscosCIDFallbackFont();
+    MyError loadRiscosGlyphCodeMap(FontHandle font);
+    bool riscosGlyphCodeForCharacter(uint32_t character, uint32_t& glyphCode) const;
+    MyError ensureRiscosWinAnsiGlyphs(const uint8_t* bytes,
+                                      uint32_t length,
+                                      bool utf8Text,
+                                      bool& complete);
+    MyError ensureRiscosCIDGlyphs(const uint8_t* bytes,
+                                  uint32_t length,
+                                  bool utf8Text,
+                                  bool& complete);
     void updateRiscosCIDEncodingMap();
     bool canUseRiscosCIDFallbackString(const uint8_t* bytes, uint32_t length) const;
 
@@ -64,6 +82,9 @@ private:
     PDFFont::SimpleEncoding m_simpleEncoding;
     PDFFont::RiscosFontFace m_riscosFontFace;
     bool                    m_riscosFontFaceLoaded;
+    bool                    m_riscosGlyphCodeAvailable[256];
+    uint32_t                m_riscosGlyphCodeForCode[256];
+    RLib::Vector<PDFRiscosGlyphCodeMapEntry> m_riscosGlyphCodeMap;
     bool                    m_riscosCIDCodeAvailable[256];
     uint16_t                m_riscosCIDForCode[256];
 

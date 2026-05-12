@@ -179,6 +179,30 @@ MyError Document::registerType1CFont(const char* fontName,
     return nullptr;
 }
 
+MyError Document::registerDynamicType1CFont(const char* fontName,
+                                            FontEncoding encoding,
+                                            FontRecord*& fontRecord)
+{
+    fontRecord = m_resources.findFont(fontName, encoding, FontProgram_Type1C);
+    if (fontRecord != nullptr)
+        return nullptr;
+
+    fontRecord = new FontRecord(newObject(),
+                                m_resources.newFontResourceId(),
+                                encoding,
+                                fontName,
+                                newObject(),
+                                newObject());
+    if (fontRecord == nullptr || !fontRecord->init()) {
+        delete fontRecord;
+        fontRecord = nullptr;
+        return MyError::OOM();
+    }
+
+    m_resources.addFont(fontRecord);
+    return nullptr;
+}
+
 MyError Document::registerCIDType0CFont(const char* fontName,
                                         const PDFFont::CIDSubset& subset,
                                         FontRecord*& fontRecord)
@@ -229,6 +253,30 @@ MyError Document::registerCIDType0CFont(const char* fontName,
                                 bboxY0,
                                 bboxX1,
                                 bboxY1);
+    if (fontRecord == nullptr || !fontRecord->init()) {
+        delete fontRecord;
+        fontRecord = nullptr;
+        return MyError::OOM();
+    }
+
+    m_resources.addFont(fontRecord);
+    return nullptr;
+}
+
+MyError Document::registerDynamicCIDType0CFont(const char* fontName,
+                                               FontRecord*& fontRecord)
+{
+    fontRecord = m_resources.findFont(fontName, FontEncoding_BuiltIn, FontProgram_CIDType0C);
+    if (fontRecord != nullptr)
+        return nullptr;
+
+    fontRecord = new FontRecord(newObject(),
+                                m_resources.newFontResourceId(),
+                                fontName,
+                                newObject(),
+                                newObject(),
+                                newObject(),
+                                newObject());
     if (fontRecord == nullptr || !fontRecord->init()) {
         delete fontRecord;
         fontRecord = nullptr;
