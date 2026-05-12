@@ -280,11 +280,11 @@ uint32_t FontPaintStream::readColour()
     return (blue << 24) | (green << 16) | (red << 8);
 }
 
-const Draw::Matrix& FontPaintStream::readMatrix()
+const Font::Matrix& FontPaintStream::readMatrix()
 {
     uintptr_t aligned = (uintptr_t(m_current) + 3) & ~3;
 
-    const Draw::Matrix* matrix = (const Draw::Matrix*)aligned;
+    const Font::Matrix* matrix = (const Font::Matrix*)aligned;
     m_current = (const uint8_t*)(matrix + 1);
 
     return *matrix;

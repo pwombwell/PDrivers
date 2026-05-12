@@ -11,6 +11,13 @@ enum FontEncoding
     FontEncoding_BuiltIn
 };
 
+enum FontProgram
+{
+    FontProgram_Base14,
+    FontProgram_Type1C,
+    FontProgram_CIDType0C
+};
+
 class FontRecord;
 
 class FontRegistry
@@ -20,7 +27,9 @@ public:
     ~FontRegistry();
 
     void addHead(FontRecord* font);
-    FontRecord* find(const char* fontName, FontEncoding encoding) const;
+    FontRecord* find(const char* fontName,
+                     FontEncoding encoding,
+                     FontProgram program) const;
     uint32_t newResourceId();
 
     FontRecord* head() const { return m_head; }

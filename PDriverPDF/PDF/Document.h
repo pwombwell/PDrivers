@@ -10,6 +10,11 @@
 
 #include "RLibX/Utils/Vector.h"
 
+namespace PDFFont {
+class CIDSubset;
+class Subset;
+}
+
 namespace PDF {
 
 class Document
@@ -51,6 +56,16 @@ public:
     MyError registerFont(const char* fontName,
                          FontEncoding encoding,
                          FontRecord*& fontRecord);
+    MyError registerType1CFont(const char* fontName,
+                               FontEncoding encoding,
+                               const PDFFont::Subset& subset,
+                               FontRecord*& fontRecord);
+    MyError registerCIDType0CFont(const char* fontName,
+                                  const PDFFont::CIDSubset& subset,
+                                  FontRecord*& fontRecord);
+    MyError registerSyntheticType1CFont(const char* fontName,
+                                        FontEncoding encoding,
+                                        FontRecord*& fontRecord);
 
 private:
     ObjectId newObject() { return m_objectTable.newObject(); }

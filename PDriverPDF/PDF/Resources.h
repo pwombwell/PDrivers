@@ -23,9 +23,11 @@ public:
 
     void addImage(ImageRecord* image) { m_images.addHead(image); }
     void addFont(FontRecord* font) { m_fonts.addHead(font); }
-    FontRecord* findFont(const char* fontName, FontEncoding encoding) const
+    FontRecord* findFont(const char* fontName,
+                         FontEncoding encoding,
+                         FontProgram program) const
     {
-        return m_fonts.find(fontName, encoding);
+        return m_fonts.find(fontName, encoding, program);
     }
     uint32_t newFontResourceId() { return m_fonts.newResourceId(); }
 

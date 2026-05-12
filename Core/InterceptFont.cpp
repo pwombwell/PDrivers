@@ -440,7 +440,7 @@ MyError InterceptFont::paint()
     Font::PaintFlag flags = m_regs.as<Font::PaintFlag>(2);
     Point<int32_t> pos(m_regs.as<int32_t>(3), m_regs.as<int32_t>(4)); // unknown unit
     const FontPaintCoords* coordBlock = m_regs.as<const FontPaintCoords*>(5);
-    const Draw::Matrix* matrix = m_regs.as<const Draw::Matrix*>(6);
+    const Font::Matrix* matrix = m_regs.as<const Font::Matrix*>(6);
     uint32_t length = m_regs[7];
 
 #if CaptureTrace
@@ -528,7 +528,7 @@ MyError InterceptFont::paint(FontHandle font,
                              Font::PaintFlag paintFlags,
                              Font::Point position,
                              const FontPaintCoords* coordBlock,
-                             const Draw::Matrix* matrix,
+                             const Font::Matrix* matrix,
                              uint32_t length)
 {
     MyError err;

@@ -15,6 +15,7 @@
 
 #include "RLib/Font.h"
 #include "RLibX/OS.h"
+#include "RLibX/Utils/Vector.h"
 
 #include <stddef.h>
 #include <string.h>
@@ -579,6 +580,348 @@ static MyError pdf_output_images(JobWS& job)
     return nullptr;
 }
 
+static MyError pdf_output_font_reference(PDF::ObjectId objectId, Output& output)
+{
+    MyError err;
+
+    if ((err = output.num(objectId.value())) != nullptr)
+        return err;
+
+    return output.str(" 0 R");
+}
+
+static MyError pdf_output_embedded_font_widths(PDF::FontRecord* rec, Output& output)
+{
+    MyError err;
+
+    if ((err = output.str(" /FirstChar ")) != nullptr)
+        return err;
+    if ((err = output.num(rec->firstChar())) != nullptr)
+        return err;
+    if ((err = output.str(" /LastChar ")) != nullptr)
+        return err;
+    if ((err = output.num(rec->lastChar())) != nullptr)
+        return err;
+    if ((err = output.str(" /Widths [")) != nullptr)
+        return err;
+
+    for (uint32_t c = rec->firstChar(); c <= rec->lastChar(); ++c) {
+        if (c != rec->firstChar()) {
+            if ((err = output.str(' ')) != nullptr)
+                return err;
+        }
+        if ((err = output.num(rec->width((uint8_t)c))) != nullptr)
+            return err;
+    }
+
+    return output.str(']');
+}
+
+static MyError pdf_output_embedded_font(JobWS& job, PDF::FontRecord* rec)
+{
+    MyError err;
+    Output& output(job.output());
+
+    if ((err = pdf_begin_obj(job, rec->objectId())) != nullptr)
+        return err;
+    if ((err = output.str("<< /Type /Font /Subtype /Type1 /BaseFont /")) != nullptr)
+        return err;
+    if ((err = output.str(rec->name())) != nullptr)
+        return err;
+    if (rec->usesWinAnsiEncoding()) {
+        if ((err = output.str(" /Encoding /WinAnsiEncoding")) != nullptr)
+            return err;
+    }
+    if ((err = pdf_output_embedded_font_widths(rec, output)) != nullptr)
+        return err;
+    if ((err = output.str(" /FontDescriptor ")) != nullptr)
+        return err;
+    if ((err = pdf_output_font_reference(rec->descriptorObjectId(), output)) != nullptr)
+        return err;
+    if ((err = output.str(" >>\n")) != nullptr)
+        return err;
+    if ((err = pdf_end_obj(output)) != nullptr)
+        return err;
+
+    if ((err = pdf_begin_obj(job, rec->descriptorObjectId())) != nullptr)
+        return err;
+    if ((err = output.str("<< /Type /FontDescriptor /FontName /")) != nullptr)
+        return err;
+    if ((err = output.str(rec->name())) != nullptr)
+        return err;
+    if ((err = output.str(" /Flags 32 /FontBBox [")) != nullptr)
+        return err;
+    if ((err = output.numSpace(rec->bboxX0())) != nullptr)
+        return err;
+    if ((err = output.numSpace(rec->bboxY0())) != nullptr)
+        return err;
+    if ((err = output.numSpace(rec->bboxX1())) != nullptr)
+        return err;
+    if ((err = output.num(rec->bboxY1())) != nullptr)
+        return err;
+    if ((err = output.str(']')) != nullptr)
+        return err;
+    if ((err = output.str(" /ItalicAngle 0 /Ascent ")) != nullptr)
+        return err;
+    if ((err = output.num(rec->bboxY1())) != nullptr)
+        return err;
+    if ((err = output.str(" /Descent ")) != nullptr)
+        return err;
+    if ((err = output.num(rec->bboxY0())) != nullptr)
+        return err;
+    if ((err = output.str(" /CapHeight ")) != nullptr)
+        return err;
+    if ((err = output.num(rec->bboxY1())) != nullptr)
+        return err;
+    if ((err = output.str(" /StemV 80 /FontFile3 ")) != nullptr)
+        return err;
+    if ((err = pdf_output_font_reference(rec->fontFileObjectId(), output)) != nullptr)
+        return err;
+    if ((err = output.str(" >>\n")) != nullptr)
+        return err;
+    if ((err = pdf_end_obj(output)) != nullptr)
+        return err;
+
+    if ((err = pdf_begin_obj(job, rec->fontFileObjectId())) != nullptr)
+        return err;
+    if ((err = output.str("<< /Length ")) != nullptr)
+        return err;
+    if ((err = output.num(rec->fontFileLength())) != nullptr)
+        return err;
+    if ((err = output.str(" /Subtype /Type1C >>\nstream\n")) != nullptr)
+        return err;
+    if ((err = output_bytes(rec->fontFileData(), rec->fontFileLength(), output)) != nullptr)
+        return err;
+    if ((err = output.str("\nendstream\n")) != nullptr)
+        return err;
+
+    return pdf_end_obj(output);
+}
+
+static bool pdf_append_cmap_string(RLib::Vector<uint8_t>& bytes, const char* text)
+{
+    while (*text != '\0') {
+        if (!bytes.append((uint8_t)*text++))
+            return false;
+    }
+
+    return true;
+}
+
+static bool pdf_append_cmap_decimal(RLib::Vector<uint8_t>& bytes, uint32_t value)
+{
+    char buffer[12];
+    uint32_t pos = sizeof(buffer);
+    buffer[--pos] = '\0';
+
+    do {
+        buffer[--pos] = (char)('0' + (value % 10));
+        value /= 10;
+    } while (value != 0);
+
+    return pdf_append_cmap_string(bytes, buffer + pos);
+}
+
+static bool pdf_append_cmap_hex4(RLib::Vector<uint8_t>& bytes, uint32_t value)
+{
+    static const char* hex = "0123456789ABCDEF";
+
+    if (!bytes.append('<'))
+        return false;
+    for (int shift = 12; shift >= 0; shift -= 4) {
+        if (!bytes.append((uint8_t)hex[(value >> shift) & 0xf]))
+            return false;
+    }
+
+    return bytes.append('>');
+}
+
+static bool pdf_build_to_unicode_cmap(PDF::FontRecord* rec,
+                                      RLib::Vector<uint8_t>& bytes)
+{
+    if (!pdf_append_cmap_string(bytes,
+                                "/CIDInit /ProcSet findresource begin\n"
+                                "12 dict begin\n"
+                                "begincmap\n"
+                                "/CIDSystemInfo << /Registry (PDriverPDF) /Ordering (UCS) /Supplement 0 >> def\n"
+                                "/CMapName /PDriverPDF-UTF16 def\n"
+                                "/CMapType 2 def\n"
+                                "1 begincodespacerange\n"
+                                "<0000> <FFFF>\n"
+                                "endcodespacerange\n"))
+        return false;
+
+    uint32_t index = 0;
+    while (index < rec->cidCount()) {
+        uint32_t group = rec->cidCount() - index;
+        if (group > 100)
+            group = 100;
+
+        if (!pdf_append_cmap_decimal(bytes, group) ||
+            !pdf_append_cmap_string(bytes, " beginbfchar\n"))
+            return false;
+
+        for (uint32_t i = 0; i < group; ++i) {
+            uint32_t entry = index + i;
+            if (!pdf_append_cmap_hex4(bytes, rec->cidAt(entry)) ||
+                !bytes.append(' ') ||
+                !pdf_append_cmap_hex4(bytes, rec->unicodeAt(entry)) ||
+                !bytes.append('\n'))
+                return false;
+        }
+
+        if (!pdf_append_cmap_string(bytes, "endbfchar\n"))
+            return false;
+
+        index += group;
+    }
+
+    return pdf_append_cmap_string(bytes,
+                                  "endcmap\n"
+                                  "CMapName currentdict /CMap defineresource pop\n"
+                                  "end\n"
+                                  "end\n");
+}
+
+static MyError pdf_output_cid_widths(PDF::FontRecord* rec, Output& output)
+{
+    MyError err;
+    if ((err = output.str(" /W [")) != nullptr)
+        return err;
+
+    for (uint32_t i = 0; i < rec->cidCount(); ++i) {
+        if (i != 0) {
+            if ((err = output.str(' ')) != nullptr)
+                return err;
+        }
+        if ((err = output.num((uint32_t)rec->cidAt(i))) != nullptr)
+            return err;
+        if ((err = output.str(" [")) != nullptr)
+            return err;
+        if ((err = output.num(rec->cidWidthAt(i))) != nullptr)
+            return err;
+        if ((err = output.str(']')) != nullptr)
+            return err;
+    }
+
+    return output.str(']');
+}
+
+static MyError pdf_output_embedded_cid_font(JobWS& job, PDF::FontRecord* rec)
+{
+    MyError err;
+    Output& output(job.output());
+
+    if ((err = pdf_begin_obj(job, rec->objectId())) != nullptr)
+        return err;
+    if ((err = output.str("<< /Type /Font /Subtype /Type0 /BaseFont /")) != nullptr)
+        return err;
+    if ((err = output.str(rec->name())) != nullptr)
+        return err;
+    if ((err = output.str(" /Encoding /Identity-H /DescendantFonts [")) != nullptr)
+        return err;
+    if ((err = pdf_output_font_reference(rec->descendantObjectId(), output)) != nullptr)
+        return err;
+    if ((err = output.str("] /ToUnicode ")) != nullptr)
+        return err;
+    if ((err = pdf_output_font_reference(rec->toUnicodeObjectId(), output)) != nullptr)
+        return err;
+    if ((err = output.str(" >>\n")) != nullptr)
+        return err;
+    if ((err = pdf_end_obj(output)) != nullptr)
+        return err;
+
+    if ((err = pdf_begin_obj(job, rec->descendantObjectId())) != nullptr)
+        return err;
+    if ((err = output.str("<< /Type /Font /Subtype /CIDFontType0 /BaseFont /")) != nullptr)
+        return err;
+    if ((err = output.str(rec->name())) != nullptr)
+        return err;
+    if ((err = output.str(" /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >>")) != nullptr)
+        return err;
+    if ((err = output.str(" /FontDescriptor ")) != nullptr)
+        return err;
+    if ((err = pdf_output_font_reference(rec->descriptorObjectId(), output)) != nullptr)
+        return err;
+    if ((err = pdf_output_cid_widths(rec, output)) != nullptr)
+        return err;
+    if ((err = output.str(" >>\n")) != nullptr)
+        return err;
+    if ((err = pdf_end_obj(output)) != nullptr)
+        return err;
+
+    if ((err = pdf_begin_obj(job, rec->descriptorObjectId())) != nullptr)
+        return err;
+    if ((err = output.str("<< /Type /FontDescriptor /FontName /")) != nullptr)
+        return err;
+    if ((err = output.str(rec->name())) != nullptr)
+        return err;
+    if ((err = output.str(" /Flags 32 /FontBBox [")) != nullptr)
+        return err;
+    if ((err = output.numSpace(rec->bboxX0())) != nullptr)
+        return err;
+    if ((err = output.numSpace(rec->bboxY0())) != nullptr)
+        return err;
+    if ((err = output.numSpace(rec->bboxX1())) != nullptr)
+        return err;
+    if ((err = output.num(rec->bboxY1())) != nullptr)
+        return err;
+    if ((err = output.str("] /ItalicAngle 0 /Ascent ")) != nullptr)
+        return err;
+    if ((err = output.num(rec->bboxY1())) != nullptr)
+        return err;
+    if ((err = output.str(" /Descent ")) != nullptr)
+        return err;
+    if ((err = output.num(rec->bboxY0())) != nullptr)
+        return err;
+    if ((err = output.str(" /CapHeight ")) != nullptr)
+        return err;
+    if ((err = output.num(rec->bboxY1())) != nullptr)
+        return err;
+    if ((err = output.str(" /StemV 80 /FontFile3 ")) != nullptr)
+        return err;
+    if ((err = pdf_output_font_reference(rec->fontFileObjectId(), output)) != nullptr)
+        return err;
+    if ((err = output.str(" >>\n")) != nullptr)
+        return err;
+    if ((err = pdf_end_obj(output)) != nullptr)
+        return err;
+
+    if ((err = pdf_begin_obj(job, rec->fontFileObjectId())) != nullptr)
+        return err;
+    if ((err = output.str("<< /Length ")) != nullptr)
+        return err;
+    if ((err = output.num(rec->fontFileLength())) != nullptr)
+        return err;
+    if ((err = output.str(" /Subtype /CIDFontType0C >>\nstream\n")) != nullptr)
+        return err;
+    if ((err = output_bytes(rec->fontFileData(), rec->fontFileLength(), output)) != nullptr)
+        return err;
+    if ((err = output.str("\nendstream\n")) != nullptr)
+        return err;
+    if ((err = pdf_end_obj(output)) != nullptr)
+        return err;
+
+    RLib::Vector<uint8_t> cmap;
+    if (!pdf_build_to_unicode_cmap(rec, cmap))
+        return MyError::OOM();
+
+    if ((err = pdf_begin_obj(job, rec->toUnicodeObjectId())) != nullptr)
+        return err;
+    if ((err = output.str("<< /Length ")) != nullptr)
+        return err;
+    if ((err = output.num(cmap.size())) != nullptr)
+        return err;
+    if ((err = output.str(" >>\nstream\n")) != nullptr)
+        return err;
+    if ((err = output_bytes(cmap.data(), cmap.size(), output)) != nullptr)
+        return err;
+    if ((err = output.str("\nendstream\n")) != nullptr)
+        return err;
+
+    return pdf_end_obj(output);
+}
+
 static MyError pdf_output_fonts(JobWS& job)
 {
     PDF::Document& pdf(job.m_pdfDocument);
@@ -587,7 +930,20 @@ static MyError pdf_output_fonts(JobWS& job)
 
     while (rec) {
         MyError err;
-        
+
+        if (rec->isEmbeddedType1C()) {
+            if ((err = pdf_output_embedded_font(job, rec)) != nullptr)
+                return err;
+            rec = rec->next();
+            continue;
+        }
+        if (rec->isEmbeddedCIDType0C()) {
+            if ((err = pdf_output_embedded_cid_font(job, rec)) != nullptr)
+                return err;
+            rec = rec->next();
+            continue;
+        }
+
         if ((err = pdf_begin_obj(job, rec->objectId())) != nullptr)
             return err;
         if ((err = output.str("<< /Type /Font /Subtype /Type1 /BaseFont /")) != nullptr)

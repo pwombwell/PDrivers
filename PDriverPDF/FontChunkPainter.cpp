@@ -12,15 +12,164 @@
 #include "Common/PrinterFontName.h"
 #include "Core/Device.h"
 #include "Core/Workspace.h"
+#include "Font/CIDSubset.h"
+#include "Font/StringView.h"
 
+#include "RLibX/Utils/ScopedPtr.h"
+
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+
+#ifdef __CC_NORCROFT
+#define SEPARATOR '.'
+#else
+#define SEPARATOR '/'
+#endif
 
 PDFFontChunkPainter::PDFFontChunkPainter(JobWS& job)
     : m_job(job)
     , m_painter(*this, job)
     , m_fontRecord(nullptr)
-    , m_fontSize16(160)
+    , m_winAnsiFontRecord(nullptr)
+    , m_riscosCIDFontRecord(nullptr)
+    , m_simpleEncoding(PDFFont::SimpleEncoding_None)
+    , m_riscosFontFace()
+    , m_riscosFontFaceLoaded(false)
+    , m_fontTransformUsed(false)
 {
+    for (uint32_t i = 0; i < 256; ++i) {
+        m_riscosCIDCodeAvailable[i] = false;
+        m_riscosCIDForCode[i] = 0;
+    }
+}
+
+static bool fontAppendDirectoryComponent(char* out,
+                                         uint32_t outSize,
+                                         uint32_t& pos,
+                                         const PDFFont::StringView& component)
+{
+    if (component.empty())
+        return true;
+
+    if (pos != 0 && out[pos - 1] != SEPARATOR) {
+        if (pos + 1 >= outSize)
+            return false;
+        out[pos++] = SEPARATOR;
+    }
+
+    const char* ptr = component.data();
+    const char* end = component.end();
+    while (ptr < end) {
+        char c = *ptr++;
+        if (c == '.')
+            c = SEPARATOR;
+        if (pos + 1 >= outSize)
+            return false;
+        out[pos++] = c;
+    }
+    out[pos] = '\0';
+    return true;
+}
+
+static bool fontResolveOutlineDirectory(const Font::Identifier& id,
+                                        char* out,
+                                        uint32_t outSize)
+{
+    const char* root = getenv("PDRIVERPDF_FONT_ROOT");
+    if (root == nullptr)
+        root = getenv("PDF_FONT_ROOT");
+    if (root == nullptr)
+        root = "Font:";
+
+    const char* name = id.locateName();
+    if (name == nullptr)
+        return false;
+
+    uint32_t rootLength = (uint32_t)strlen(root);
+    if (rootLength + 1 > outSize)
+        return false;
+
+    memcpy(out, root, rootLength);
+    out[rootLength] = '\0';
+
+    const char* nameEnd = name;
+    while (*nameEnd != '\0' && *nameEnd != '\\' && uint8_t(*nameEnd) >= 32)
+        ++nameEnd;
+
+    uint32_t pos = rootLength;
+
+    return fontAppendDirectoryComponent(out, outSize, pos,
+                                        PDFFont::StringView(name, (uint32_t)(nameEnd - name)));
+}
+
+static bool fontReadIdentifierMatrix(const Font::Identifier& id,
+                                     Font::Matrix& matrix)
+{
+    const char* matrixText = id.findField('M');
+    if (matrixText == nullptr)
+        return false;
+
+    int32_t raw[6];
+
+    if (sscanf(matrixText, "%d %d %d %d %d %d",
+                  &raw[0], &raw[1], &raw[2], &raw[3], &raw[4], &raw[5]) != 6)
+        return false;
+
+    matrix = *reinterpret_cast<Font::Matrix*>(raw);
+
+    return true;
+}
+
+static bool fontMakeEmbeddedName(char* out,
+                                 uint32_t outSize,
+                                 const char* prefix,
+                                 const char* resolvedDirectory)
+{
+    uint32_t pos = 0;
+    while (*prefix != '\0') {
+        if (pos + 1 >= outSize)
+            return false;
+        out[pos++] = *prefix++;
+    }
+
+    const char* name = resolvedDirectory;
+    const char* lastSlash = strrchr(resolvedDirectory, '/');
+    if (lastSlash != nullptr)
+        name = lastSlash + 1;
+
+    const char* parentStart = resolvedDirectory;
+    const char* parentEnd = name;
+    if (lastSlash != nullptr) {
+        parentEnd = lastSlash;
+        const char* parentSlash = parentEnd;
+        while (parentSlash > resolvedDirectory && parentSlash[-1] != '/')
+            --parentSlash;
+        parentStart = parentSlash;
+    }
+
+    const char* parts[2] = { parentStart, name };
+    const char* ends[2] = { parentEnd, resolvedDirectory + strlen(resolvedDirectory) };
+    for (uint32_t part = 0; part < 2; ++part) {
+        if (parts[part] >= ends[part])
+            continue;
+        if (pos + 1 >= outSize)
+            return false;
+        out[pos++] = '-';
+        for (const char* ptr = parts[part]; ptr < ends[part]; ++ptr) {
+            char c = *ptr;
+            if (!((c >= 'A' && c <= 'Z') ||
+                  (c >= 'a' && c <= 'z') ||
+                  (c >= '0' && c <= '9')))
+                c = '-';
+            if (pos + 1 >= outSize)
+                return false;
+            out[pos++] = c;
+        }
+    }
+
+    out[pos] = '\0';
+    return pos != 0;
 }
 
 static MyError fontOutputRealSpace(int32_t numerator,
@@ -40,7 +189,7 @@ static MyError fontOutputMillipointSpace(OS::Millipoint value,
     return fontOutputRealSpace(value.raw(), 400, output);
 }
 
-static MyError fontOutputTextMatrix(const Draw::Matrix& matrix,
+static MyError fontOutputTextMatrix(const Font::Matrix& matrix,
                                     const Font::Point& pos,
                                     Output& output)
 {
@@ -62,6 +211,31 @@ static MyError fontOutputTextMatrix(const Draw::Matrix& matrix,
     return output.str("Tm\n");
 }
 
+static MyError fontOutputTextMatrixValues(int32_t a,
+                                          int32_t b,
+                                          int32_t c,
+                                          int32_t d,
+                                          const Font::Point& pos,
+                                          Output& output)
+{
+    MyError err;
+
+    if ((err = fontOutputRealSpace(a, 65536, output)) != nullptr)
+        return err;
+    if ((err = fontOutputRealSpace(b, 65536, output)) != nullptr)
+        return err;
+    if ((err = fontOutputRealSpace(c, 65536, output)) != nullptr)
+        return err;
+    if ((err = fontOutputRealSpace(d, 65536, output)) != nullptr)
+        return err;
+    if ((err = fontOutputMillipointSpace(pos.x, output)) != nullptr)
+        return err;
+    if ((err = fontOutputMillipointSpace(pos.y, output)) != nullptr)
+        return err;
+
+    return output.str("Tm\n");
+}
+
 static MyError fontOutputIdentityTextMatrix(const Font::Point& pos,
                                             Output& output)
 {
@@ -74,6 +248,56 @@ static MyError fontOutputIdentityTextMatrix(const Font::Point& pos,
         return err;
 
     return output.str("Tm\n");
+}
+
+static Font::Offset fontTransformOffset(const Draw::Matrix& transform,
+                                        Base::Fixed<4> fontSize)
+{
+    return Font::Offset(OS::Millipoint((int32_t)(((int64_t)fontSize.raw() * transform.e.raw()) >> 12)),
+                        OS::Millipoint((int32_t)(((int64_t)fontSize.raw() * transform.f.raw()) >> 12)));
+}
+
+static Font::Offset fontMatrixTransformOffset(const Font::Matrix& matrix,
+                                              const Draw::Matrix& transform,
+                                              Base::Fixed<4> fontSize)
+{
+    return fontTransformOffset(transform, fontSize).transformBy(matrix);
+}
+
+static MyError fontOutputTransformedTextMatrix(const Font::Matrix& matrix,
+                                               const Draw::Matrix& transform,
+                                               Base::Fixed<4> fontSize,
+                                               const Font::Point& pos,
+                                               Output& output)
+{
+    int32_t a = (int32_t)(((int64_t)matrix.a.raw() * transform.a.raw() +
+                           (int64_t)matrix.c.raw() * transform.b.raw()) >> 16);
+    int32_t b = (int32_t)(((int64_t)matrix.b.raw() * transform.a.raw() +
+                           (int64_t)matrix.d.raw() * transform.b.raw()) >> 16);
+    int32_t c = (int32_t)(((int64_t)matrix.a.raw() * transform.c.raw() +
+                           (int64_t)matrix.c.raw() * transform.d.raw()) >> 16);
+    int32_t d = (int32_t)(((int64_t)matrix.b.raw() * transform.c.raw() +
+                           (int64_t)matrix.d.raw() * transform.d.raw()) >> 16);
+
+    Font::Point transformedPos = pos + fontMatrixTransformOffset(matrix,
+                                                                 transform,
+                                                                 fontSize);
+
+    return fontOutputTextMatrixValues(a, b, c, d, transformedPos, output);
+}
+
+static MyError fontOutputTransformedIdentityTextMatrix(const Draw::Matrix& transform,
+                                                       Base::Fixed<4> fontSize,
+                                                       const Font::Point& pos,
+                                                       Output& output)
+{
+    Font::Point transformedPos = pos + fontTransformOffset(transform, fontSize);
+    return fontOutputTextMatrixValues(transform.a.raw(),
+                                      transform.b.raw(),
+                                      transform.c.raw(),
+                                      transform.d.raw(),
+                                      transformedPos,
+                                      output);
 }
 
 static MyError fontOutputPDFCharLiteral(uint8_t c, Output& output)
@@ -145,19 +369,210 @@ static MyError fontMakeReversedUnits(const uint8_t* chunk,
     if (chunk == nullptr || length == 0)
         return nullptr;
 
-    void* block;
-    MyError err = rma_claim(length, block);
-    if (err)
-        return err;
+    ScopedPtr<uint8_t> block;
+    if (!block.allocate(length))
+        return MyError::OOM();
 
-    uint8_t* dst = (uint8_t*)block;
+    uint8_t* dst = block.get();
     uint32_t units = length / unitBytes;
     for (uint32_t i = 0; i < units; ++i) {
         const uint8_t* src = chunk + ((units - 1 - i) * unitBytes);
         memcpy(dst + (i * unitBytes), src, unitBytes);
     }
 
-    *reversedOut = dst;
+    *reversedOut = block.release();
+    return nullptr;
+}
+
+static MyError fontMakeCIDUnits(const uint8_t* chunk,
+                                uint32_t length,
+                                const uint16_t cids[256],
+                                bool reverse,
+                                uint8_t** cidOut)
+{
+    *cidOut = nullptr;
+    if (chunk == nullptr || length == 0)
+        return nullptr;
+
+    ScopedPtr<uint8_t> block;
+    if (!block.allocate(length * 2))
+        return MyError::OOM();
+
+    uint8_t* dst = block.get();
+    for (uint32_t i = 0; i < length; ++i) {
+        uint32_t sourceIndex = reverse ? (length - 1 - i) : i;
+        uint16_t cid = cids[chunk[sourceIndex]];
+        dst[i * 2] = (uint8_t)(cid >> 8);
+        dst[(i * 2) + 1] = (uint8_t)cid;
+    }
+
+    *cidOut = block.release();
+    return nullptr;
+}
+
+static bool fontNextUTF8(const uint8_t* bytes,
+                         uint32_t length,
+                         uint32_t& pos,
+                         uint32_t& unicode)
+{
+    if (pos >= length)
+        return false;
+
+    uint32_t first = bytes[pos++];
+    if (first <= 0x7f) {
+        unicode = first;
+        return true;
+    }
+
+    uint32_t need = 0;
+    uint32_t code = 0;
+    uint32_t minValue = 0;
+    if ((first & 0xe0) == 0xc0) {
+        need = 1;
+        code = first & 0x1f;
+        minValue = 0x80;
+    } else if ((first & 0xf0) == 0xe0) {
+        need = 2;
+        code = first & 0x0f;
+        minValue = 0x800;
+    } else if ((first & 0xf8) == 0xf0) {
+        need = 3;
+        code = first & 0x07;
+        minValue = 0x10000;
+    } else {
+        unicode = 0xfffd;
+        return true;
+    }
+
+    if (pos + need > length) {
+        unicode = 0xfffd;
+        pos = length;
+        return true;
+    }
+
+    for (uint32_t i = 0; i < need; ++i) {
+        uint32_t cont = bytes[pos];
+        if ((cont & 0xc0) != 0x80) {
+            unicode = 0xfffd;
+            return true;
+        }
+        ++pos;
+        code = (code << 6) | (cont & 0x3f);
+    }
+
+    if (code < minValue ||
+        code > 0x10ffff ||
+        (code >= 0xd800 && code <= 0xdfff))
+        code = 0xfffd;
+
+    unicode = code;
+    return true;
+}
+
+static bool fontCIDRecordHasCID(const PDF::FontRecord* fontRecord, uint16_t cid)
+{
+    if (fontRecord == nullptr)
+        return false;
+
+    for (uint32_t i = 0; i < fontRecord->cidCount(); ++i) {
+        if (fontRecord->cidAt(i) == cid)
+            return true;
+    }
+
+    return false;
+}
+
+static MyError fontMakeUTF8WinAnsiString(const uint8_t* bytes,
+                                         uint32_t length,
+                                         const uint8_t*& mappedBytes,
+                                         uint8_t*& mappedAlloc,
+                                         uint32_t& mappedLength,
+                                         bool& mappable)
+{
+    mappedBytes = bytes;
+    mappedAlloc = nullptr;
+    mappedLength = length;
+    mappable = false;
+
+    ScopedPtr<uint8_t> mapped;
+    if (!mapped.allocate(length))
+        return MyError::OOM();
+
+    uint32_t inPos = 0;
+    uint32_t outPos = 0;
+    bool changed = false;
+    while (inPos < length) {
+        uint32_t before = inPos;
+        uint32_t unicode = 0;
+        if (!fontNextUTF8(bytes, length, inPos, unicode))
+            return nullptr;
+
+        uint8_t winAnsi = 0;
+        if (!PDFFont::mapUnicodeToWinAnsi(unicode, winAnsi))
+            return nullptr;
+
+        mapped[outPos++] = winAnsi;
+        if (inPos - before != 1 || winAnsi != bytes[before])
+            changed = true;
+    }
+
+    mappable = true;
+    mappedLength = outPos;
+    if (!changed)
+        return nullptr;
+
+    mappedBytes = mapped.get();
+    mappedAlloc = mapped.release();
+    return nullptr;
+}
+
+static MyError fontMakeUTF8CIDUnits(const uint8_t* bytes,
+                                    uint32_t length,
+                                    const PDF::FontRecord* fontRecord,
+                                    bool reverse,
+                                    uint8_t** cidOut,
+                                    uint32_t& cidLength,
+                                    bool& mappable)
+{
+    *cidOut = nullptr;
+    cidLength = 0;
+    mappable = false;
+
+    ScopedPtr<uint16_t> cids;
+    if (!cids.allocate(length))
+        return MyError::OOM();
+
+    uint32_t inPos = 0;
+    uint32_t cidCount = 0;
+    while (inPos < length) {
+        uint32_t unicode = 0;
+        if (!fontNextUTF8(bytes, length, inPos, unicode))
+            return nullptr;
+        if (unicode == 0 || unicode > 0xffff)
+            return nullptr;
+
+        uint16_t cid = (uint16_t)unicode;
+        if (!fontCIDRecordHasCID(fontRecord, cid))
+            return nullptr;
+
+        cids[cidCount++] = cid;
+    }
+
+    ScopedPtr<uint8_t> block;
+    if (!block.allocate(cidCount * 2))
+        return MyError::OOM();
+
+    uint8_t* dst = block.get();
+    for (uint32_t i = 0; i < cidCount; ++i) {
+        uint32_t sourceIndex = reverse ? (cidCount - 1 - i) : i;
+        uint16_t cid = cids[sourceIndex];
+        dst[i * 2] = (uint8_t)(cid >> 8);
+        dst[(i * 2) + 1] = (uint8_t)cid;
+    }
+
+    *cidOut = block.release();
+    cidLength = cidCount * 2;
+    mappable = true;
     return nullptr;
 }
 
@@ -209,7 +624,7 @@ static MyError fontDrawUnderline(Output& output,
     int32_t ey = endY;
 
     if ((flags & Font::PaintFlag_Matrix) != 0) {
-        const Draw::Matrix& m = fontPaint.m_matrix;
+        const Font::Matrix& m = fontPaint.m_matrix;
         int32_t offx = (int32_t)(((int64_t)m.c.raw() * ulposSigned) >> 16);
         int32_t offy = (int32_t)(((int64_t)m.d.raw() * ulposSigned) >> 16);
         sx += offx;
@@ -262,6 +677,15 @@ void PDFFontChunkPainter::resetCurrentFont()
     m_currentPDFFont = 0xffffffffu;
 #endif
     m_fontRecord = nullptr;
+    m_winAnsiFontRecord = nullptr;
+    m_riscosCIDFontRecord = nullptr;
+    m_simpleEncoding = PDFFont::SimpleEncoding_None;
+    m_riscosFontFaceLoaded = false;
+    m_fontTransformUsed = false;
+    for (uint32_t i = 0; i < 256; ++i) {
+        m_riscosCIDCodeAvailable[i] = false;
+        m_riscosCIDForCode[i] = 0;
+    }
 }
 
 bool PDFFontChunkPainter::changeFont(FontHandle font)
@@ -297,13 +721,233 @@ MyError PDFFontChunkPainter::selectFont(FontHandle font, const Font::ReadDefn& d
     if (err)
         return err;
 
-    m_fontSize16 = defn.pointsY().raw();
-    if (m_fontSize16 <= 0)
-        m_fontSize16 = defn.pointsX().raw();
-    if (m_fontSize16 <= 0)
-        m_fontSize16 = 160;
+    m_winAnsiFontRecord = nullptr;
+    m_riscosCIDFontRecord = nullptr;
+    m_simpleEncoding = PDFFont::simpleEncodingForIdentifier(defn.getIdentifier());
+    m_riscosFontFaceLoaded = false;
+    m_fontTransformUsed = false;
+    Font::Matrix identifierMatrix;
+    bool identifierTransformUsed = fontReadIdentifierMatrix(defn.getIdentifier(),
+                                                            identifierMatrix);
+    for (uint32_t i = 0; i < 256; ++i) {
+        m_riscosCIDCodeAvailable[i] = false;
+        m_riscosCIDForCode[i] = 0;
+    }
+    char outlineDirectory[768];
+    if (fontResolveOutlineDirectory(defn.getIdentifier(),
+                                    outlineDirectory,
+                                    sizeof(outlineDirectory)))
+    {
+        m_riscosFontFaceLoaded = m_riscosFontFace.load(outlineDirectory);
+        if (m_riscosFontFaceLoaded) {
+            if (m_riscosFontFace.transformUsed()) {
+                m_fontTransform = m_riscosFontFace.transform();
+                m_fontTransformUsed = true;
+            }
+
+            err = registerRiscosWinAnsiFont();
+            if (err)
+                return err;
+            err = registerRiscosCIDFallbackFont();
+            if (err)
+                return err;
+            updateRiscosCIDEncodingMap();
+        }
+    }
+
+    if (!m_riscosFontFaceLoaded &&
+        m_simpleEncoding != PDFFont::SimpleEncoding_None &&
+        m_simpleEncoding != PDFFont::SimpleEncoding_UTF8) {
+        err = m_job.m_pdfDocument.registerFont(resolution.name(),
+                                               PDF::FontEncoding_WinAnsi,
+                                               m_winAnsiFontRecord);
+        if (err)
+            return err;
+    }
+
+    if (identifierTransformUsed) {
+        m_fontTransform = identifierMatrix;
+        m_fontTransformUsed = true;
+    }
+
+    m_fontSize = defn.pointsY();
+
+    if (defn.pointsY() != defn.pointsX()) {
+        // FIXME: Do we need to set/modify the font transform here, if the
+        // two point sizes don't match.
+    }
 
     return nullptr;
+}
+
+MyError PDFFontChunkPainter::registerRiscosWinAnsiFont()
+{
+    if (!m_riscosFontFaceLoaded || m_winAnsiFontRecord != nullptr)
+        return nullptr;
+
+    char glyphNames[256][8];
+    PDFFont::Subset subset;
+    uint32_t glyphCount = 0;
+    bool usedWinAnsi[256];
+    for (uint32_t i = 0; i < 256; ++i)
+        usedWinAnsi[i] = false;
+
+    for (uint32_t encoding = PDFFont::SimpleEncoding_AcornLatin1WinAnsi;
+         encoding <= PDFFont::SimpleEncoding_AcornLatin10WinAnsi;
+         ++encoding) {
+        for (uint32_t sourceCode = 1; sourceCode < 256; ++sourceCode) {
+            uint8_t winAnsi = 0;
+            if (!PDFFont::mapAcornLatinToWinAnsi((PDFFont::SimpleEncoding)encoding,
+                                                 (uint8_t)sourceCode,
+                                                 winAnsi))
+                continue;
+            if (usedWinAnsi[winAnsi])
+                continue;
+
+            if (snprintf(glyphNames[glyphCount],
+                         sizeof(glyphNames[glyphCount]),
+                         "g%02X",
+                         (unsigned)winAnsi) < 0)
+                return nullptr;
+
+            uint16_t sid = (uint16_t)(391 + glyphCount);
+            if (!m_riscosFontFace.addGlyphToSubset(sourceCode,
+                                                   winAnsi,
+                                                   glyphNames[glyphCount],
+                                                   sid,
+                                                   subset))
+                continue;
+
+            usedWinAnsi[winAnsi] = true;
+            ++glyphCount;
+        }
+    }
+
+    if (subset.empty())
+        return nullptr;
+
+    char fontName[96];
+    if (!fontMakeEmbeddedName(fontName,
+                              sizeof(fontName),
+                              "PDRW",
+                              m_riscosFontFace.resolvedDirectory()))
+        return nullptr;
+
+    MyError err = m_job.m_pdfDocument.registerType1CFont(fontName,
+                                                         PDF::FontEncoding_WinAnsi,
+                                                         subset,
+                                                         m_winAnsiFontRecord);
+    if (err)
+        return err;
+
+    return nullptr;
+}
+
+MyError PDFFontChunkPainter::registerRiscosCIDFallbackFont()
+{
+    if (!m_riscosFontFaceLoaded || m_riscosCIDFontRecord != nullptr)
+        return nullptr;
+
+    PDFFont::CIDSubset subset;
+    uint32_t glyphCount = 0;
+
+    for (uint32_t encoding = PDFFont::SimpleEncoding_AcornLatin1WinAnsi;
+         encoding <= PDFFont::SimpleEncoding_AcornLatin10WinAnsi;
+         ++encoding) {
+        for (uint32_t sourceCode = 1; sourceCode < 256; ++sourceCode) {
+            uint32_t unicode = 0;
+            if (!PDFFont::mapAcornLatinToUnicode((PDFFont::SimpleEncoding)encoding,
+                                                 (uint8_t)sourceCode,
+                                                 unicode))
+                continue;
+            if (unicode == 0 || unicode > 0xffff)
+                continue;
+
+            uint16_t cid = (uint16_t)unicode;
+            bool alreadyAdded = false;
+            for (uint32_t glyph = 0; glyph < subset.glyphCount(); ++glyph) {
+                if (subset.cidAt(glyph) != cid)
+                    continue;
+                alreadyAdded = true;
+                break;
+            }
+            if (alreadyAdded)
+                continue;
+
+            if (!m_riscosFontFace.addGlyphToCIDSubset(sourceCode,
+                                                      cid,
+                                                      unicode,
+                                                      subset))
+                continue;
+
+            ++glyphCount;
+        }
+    }
+
+    if (subset.empty())
+        return nullptr;
+
+    char fontName[96];
+    if (!fontMakeEmbeddedName(fontName,
+                              sizeof(fontName),
+                              "PDRU",
+                              m_riscosFontFace.resolvedDirectory()))
+        return nullptr;
+
+    MyError err = m_job.m_pdfDocument.registerCIDType0CFont(fontName,
+                                                            subset,
+                                                            m_riscosCIDFontRecord);
+    if (err)
+        return err;
+
+    return nullptr;
+}
+
+void PDFFontChunkPainter::updateRiscosCIDEncodingMap()
+{
+    for (uint32_t i = 0; i < 256; ++i) {
+        m_riscosCIDCodeAvailable[i] = false;
+        m_riscosCIDForCode[i] = 0;
+    }
+
+    if (m_riscosCIDFontRecord == nullptr ||
+        m_simpleEncoding < PDFFont::SimpleEncoding_AcornLatin1WinAnsi ||
+        m_simpleEncoding > PDFFont::SimpleEncoding_AcornLatin10WinAnsi)
+        return;
+
+    for (uint32_t sourceCode = 1; sourceCode < 256; ++sourceCode) {
+        uint32_t unicode = 0;
+        if (!PDFFont::mapAcornLatinToUnicode(m_simpleEncoding,
+                                             (uint8_t)sourceCode,
+                                             unicode))
+            continue;
+        if (unicode == 0 || unicode > 0xffff)
+            continue;
+
+        uint16_t cid = (uint16_t)unicode;
+        for (uint32_t glyph = 0; glyph < m_riscosCIDFontRecord->cidCount(); ++glyph) {
+            if (m_riscosCIDFontRecord->cidAt(glyph) != cid)
+                continue;
+
+            m_riscosCIDCodeAvailable[sourceCode] = true;
+            m_riscosCIDForCode[sourceCode] = cid;
+            break;
+        }
+    }
+}
+
+bool PDFFontChunkPainter::canUseRiscosCIDFallbackString(const uint8_t* bytes,
+                                                        uint32_t length) const
+{
+    if (m_riscosCIDFontRecord == nullptr)
+        return false;
+
+    for (uint32_t i = 0; i < length; ++i) {
+        if (!m_riscosCIDCodeAvailable[bytes[i]])
+            return false;
+    }
+
+    return true;
 }
 
 MyError PDFFontChunkPainter::fillRect(const Font::Rect& rect, uint32_t bbGGRR00)
@@ -381,6 +1025,8 @@ MyError PDFFontChunkPainter::paintText(const FontChunkPaint& paint, uint32_t bbG
 
     if (spaceAdd.dx != 0 || spaceAdd.dy != 0 || charAdd.dx != 0 || charAdd.dy != 0)
         needsPositioning = 1;
+    if ((flags & Font::PaintFlag_Kern) != 0)
+        needsPositioning = 1;
 
     uint32_t codeunitBytes = fontCodeunitBytes(flags);
     if (codeunitBytes == 0 || (length % codeunitBytes) != 0)
@@ -393,6 +1039,13 @@ MyError PDFFontChunkPainter::paintText(const FontChunkPaint& paint, uint32_t bbG
 
     const uint8_t* renderChunk = chunk;
     uint8_t* renderAlloc = nullptr;
+    const uint8_t* textChunk = chunk;
+    uint8_t* textAlloc = nullptr;
+    uint32_t textLength = length;
+    uint32_t textCodeunitBytes = codeunitBytes;
+    PDF::FontRecord* fontRecord = m_fontRecord;
+    bool utf8Text = codeunitBytes == 1 &&
+                    m_simpleEncoding == PDFFont::SimpleEncoding_UTF8;
 
     if ((flags & Font::PaintFlag_Reversed) != 0 &&
         codeunitCount > 1 &&
@@ -402,38 +1055,123 @@ MyError PDFFontChunkPainter::paintText(const FontChunkPaint& paint, uint32_t bbG
         renderChunk = renderAlloc;
     }
 
+    textChunk = renderChunk;
+    if (codeunitBytes == 1 && m_winAnsiFontRecord != nullptr) {
+        bool mappable = false;
+        if (utf8Text && !needsPositioning) {
+            err = fontMakeUTF8WinAnsiString(renderChunk,
+                                            length,
+                                            textChunk,
+                                            textAlloc,
+                                            textLength,
+                                            mappable);
+        } else if (!utf8Text) {
+            err = PDFFont::makeSimpleString(m_simpleEncoding,
+                                            renderChunk,
+                                            length,
+                                            textChunk,
+                                            textAlloc,
+                                            mappable);
+            textLength = length;
+        }
+        if (err)
+            goto cleanup;
+
+        if (mappable)
+            fontRecord = m_winAnsiFontRecord;
+    }
+
+    if (utf8Text &&
+        !needsPositioning &&
+        fontRecord == m_fontRecord &&
+        m_riscosCIDFontRecord != nullptr) {
+        bool mappable = false;
+        bool reverseCID = (flags & Font::PaintFlag_Reversed) != 0 &&
+                          renderAlloc == nullptr;
+        err = fontMakeUTF8CIDUnits(renderChunk,
+                                   length,
+                                   m_riscosCIDFontRecord,
+                                   reverseCID,
+                                   &textAlloc,
+                                   textLength,
+                                   mappable);
+        if (err)
+            goto cleanup;
+
+        if (mappable) {
+            textChunk = textAlloc;
+            textCodeunitBytes = 2;
+            fontRecord = m_riscosCIDFontRecord;
+        }
+    }
+
+    if (!utf8Text &&
+        codeunitBytes == 1 &&
+        fontRecord == m_fontRecord &&
+        canUseRiscosCIDFallbackString(renderChunk, length)) {
+        bool reverseCID = (flags & Font::PaintFlag_Reversed) != 0 &&
+                          renderAlloc == nullptr;
+        err = fontMakeCIDUnits(renderChunk,
+                               length,
+                               m_riscosCIDForCode,
+                               reverseCID,
+                               &textAlloc);
+        if (err)
+            goto cleanup;
+
+        textChunk = textAlloc;
+        textLength = length * 2;
+        textCodeunitBytes = 2;
+        fontRecord = m_riscosCIDFontRecord;
+    }
+
     if ((err = output.str("BT\n/F")) != nullptr)
         goto cleanup;
-    if ((err = output.num(m_fontRecord->resourceId())) != nullptr)
+    if ((err = output.num(fontRecord->resourceId())) != nullptr)
         goto cleanup;
     if ((err = output.str(' ')) != nullptr)
         goto cleanup;
-    /* The page CTM is still in OS units, so Tf must be output in OS units too. */
-    if ((err = output.writeReal(m_fontSize16 * 5, 32)) != nullptr)
+    // The page CTM is still in OS units, so Tf must be output in OS units too.
+    if ((err = output.writeReal(m_fontSize.raw() * 5, 32)) != nullptr)
         goto cleanup;
     if ((err = output.str(" Tf\n")) != nullptr)
         goto cleanup;
 
     if (!needsPositioning) {
         if ((flags & Font::PaintFlag_Matrix) != 0) {
-            const Draw::Matrix& m = fontPaint.m_matrix;
-            Font::Offset offset(m.e.raw() >> 8, m.f.raw() >> 8);
-            Font::Point t = start + offset;
-            err = fontOutputTextMatrix(m, t, output);
+            const Font::Matrix& m = fontPaint.m_matrix;
+            Font::Point t = start + m.translation();
+            if (m_fontTransformUsed)
+                err = fontOutputTransformedTextMatrix(m,
+                                                      m_fontTransform,
+                                                      m_fontSize,
+                                                      t,
+                                                      output);
+            else
+                err = fontOutputTextMatrix(m, t, output);
         } else {
-            err = fontOutputIdentityTextMatrix(start, output);
+            if (m_fontTransformUsed)
+                err = fontOutputTransformedIdentityTextMatrix(m_fontTransform,
+                                                             m_fontSize,
+                                                             start,
+                                                             output);
+            else
+                err = fontOutputIdentityTextMatrix(start, output);
         }
         if (err)
             goto cleanup;
 
         if ((flags & Font::PaintFlag_Reversed) != 0) {
             if (renderAlloc != nullptr) {
-                err = output_PSstring(renderChunk, length, output);
+                err = output_PSstring(textChunk, textLength, output);
             } else {
-                err = output_PSstringBackwards(chunk, length, output);
+                if (textCodeunitBytes == 1)
+                    err = output_PSstringBackwards(textChunk, textLength, output);
+                else
+                    err = output_PSstring(textChunk, textLength, output);
             }
         } else {
-            err = output_PSstring(chunk, length, output);
+            err = output_PSstring(textChunk, textLength, output);
         }
         if (err)
             goto cleanup;
@@ -459,20 +1197,35 @@ MyError PDFFontChunkPainter::paintText(const FontChunkPaint& paint, uint32_t bbG
 
             Font::Point glyphPos = start + offset;
 
-            if ((flags & Font::PaintFlag_Matrix) != 0) {
-                const Draw::Matrix& m = fontPaint.m_matrix;
-                Font::Offset matrixOffset(m.e.raw() >> 8, m.f.raw() >> 8);
+            if (!!(flags & Font::PaintFlag_Matrix)) {
+                // Font_Paint was called with a transform.
+                const Font::Matrix& m = fontPaint.m_matrix;
 
-                Font::Point t = glyphPos + matrixOffset;
-                err = fontOutputTextMatrix(m, t, output);
+                Font::Point t = glyphPos + m.translation();
+                if (m_fontTransformUsed)
+                    err = fontOutputTransformedTextMatrix(m,
+                                                          m_fontTransform,
+                                                          m_fontSize,
+                                                          t,
+                                                          output);
+                else
+                    err = fontOutputTextMatrix(m, t, output);
             } else {
-                err = fontOutputIdentityTextMatrix(glyphPos, output);
+                if (m_fontTransformUsed)
+                    err = fontOutputTransformedIdentityTextMatrix(m_fontTransform,
+                                                                 m_fontSize,
+                                                                 glyphPos,
+                                                                 output);
+                else
+                    err = fontOutputIdentityTextMatrix(glyphPos, output);
             }
             if (err)
                 goto cleanup;
 
             const uint8_t* glyph = renderChunk + (i * codeunitBytes);
-            if ((err = fontOutputGlyphTJ(glyph, codeunitBytes, output)) != nullptr)
+            if (codeunitBytes == 1)
+                glyph = textChunk + (i * textCodeunitBytes);
+            if ((err = fontOutputGlyphTJ(glyph, textCodeunitBytes, output)) != nullptr)
                 goto cleanup;
         }
     }
@@ -495,8 +1248,10 @@ MyError PDFFontChunkPainter::paintText(const FontChunkPaint& paint, uint32_t bbG
     }
 
 cleanup:
+    if (textAlloc != nullptr)
+        delete[] textAlloc;
     if (renderAlloc != nullptr)
-        (void)rma_free(renderAlloc);
+        delete[] renderAlloc;
 
     return err;
 }

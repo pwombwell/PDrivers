@@ -3,6 +3,9 @@
 
 #include "Common/FontChunkPainter.h"
 
+#include "Font/Encoding.h"
+#include "Font/RiscosFontFace.h"
+
 class JobWS;
 
 namespace PDF {
@@ -45,14 +48,35 @@ public:
     virtual MyError paintText(const FontChunkPaint& paint, uint32_t bbGGRR00);
 
 private:
-    JobWS&              m_job;
-    FontChunkPainter    m_painter;
-    PDF::FontRecord*    m_fontRecord;
-    int32_t             m_fontSize16;
+    MyError registerRiscosWinAnsiFont();
+    MyError registerRiscosCIDFallbackFont();
+    void updateRiscosCIDEncodingMap();
+    bool canUseRiscosCIDFallbackString(const uint8_t* bytes, uint32_t length) const;
+
+    PDFFontChunkPainter(const PDFFontChunkPainter&);
+    PDFFontChunkPainter& operator=(const PDFFontChunkPainter&);
+
+    JobWS&                   m_job;
+    FontChunkPainter         m_painter;
+    PDF::FontRecord*         m_fontRecord;
+    PDF::FontRecord*         m_winAnsiFontRecord;
+    PDF::FontRecord*         m_riscosCIDFontRecord;
+    PDFFont::SimpleEncoding  m_simpleEncoding;
+    PDFFont::RiscosFontFace  m_riscosFontFace;
+    bool                     m_riscosFontFaceLoaded;
+    bool                     m_riscosCIDCodeAvailable[256];
+    uint16_t                 m_riscosCIDForCode[256];
+
+    // Info about the currently-used font.
+    // The chunk painter outputs PDF to transform the font (eg. for oblique),
+    // rather than generating a second (set of) fonts.
+    Base::Fixed<4>           m_fontSize;
+    bool                     m_fontTransformUsed;
+    Draw::Matrix             m_fontTransform;
 
 #if PDFTextSpeedUps
 #else
-    FontHandle          m_currentPDFFont;
+    FontHandle               m_currentPDFFont;
 #endif
 };
 

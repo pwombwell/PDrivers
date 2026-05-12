@@ -23,6 +23,7 @@ ReadDefn::~ReadDefn()
 
 MyError ReadDefn::init(FontHandle handle)
 {
+    // Avoid a leak if re-used.
     delete[] m_buffer;
     m_buffer = nullptr;
 

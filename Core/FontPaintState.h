@@ -40,8 +40,8 @@ public:
         , m_lastCharacter(0)
         , m_maxOffset(Font::Offset(0,0))
         , m_spaceCount(0)
-        , m_initialMatrix(Draw::Matrix::identity())
-        , m_matrix(Draw::Matrix::identity())
+        , m_initialMatrix(Font::Matrix::identity())
+        , m_matrix(Font::Matrix::identity())
     {
         m_ruboutBox.set(0, 0, 0, 0);
     }
@@ -102,9 +102,9 @@ public:
         m_spaceCount = spaceCount;
     }
 
-    void setInitialMatrix(const Draw::Matrix* matrix) {
+    void setInitialMatrix(const Font::Matrix* matrix) {
         if (matrix == nullptr)
-            m_initialMatrix = Draw::Matrix::identity();
+            m_initialMatrix = Font::Matrix::identity();
         else
             m_initialMatrix = *matrix;
     }
@@ -140,7 +140,7 @@ public:
         m_font = font;
     }
 
-    void setCurrentMatrix(const Draw::Matrix& matrix) {
+    void setCurrentMatrix(const Font::Matrix& matrix) {
         m_matrix = matrix;
     }
 
@@ -173,8 +173,8 @@ public:
     Font::Offset        m_maxOffset;            // Maximum horiz/vert offset
     uint32_t            m_spaceCount;           // Number of spaces within the line
 
-    Draw::Matrix        m_initialMatrix;
-    Draw::Matrix        m_matrix;
+    Font::Matrix        m_initialMatrix;
+    Font::Matrix        m_matrix;
 };
 
 #endif

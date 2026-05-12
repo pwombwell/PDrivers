@@ -387,6 +387,21 @@ static Draw::Matrix argMatrix(const std::vector<std::string>& tokens,
     return matrix;
 }
 
+static Font::Matrix argFontMatrix(const std::vector<std::string>& tokens,
+                                  size_t offset)
+{
+    Font::Matrix matrix;
+
+    matrix.a = Draw::TransformUnit::fromRaw(argSigned(tokens, offset, 65536));
+    matrix.b = Draw::TransformUnit::fromRaw(argSigned(tokens, offset, 0));
+    matrix.c = Draw::TransformUnit::fromRaw(argSigned(tokens, offset, 0));
+    matrix.d = Draw::TransformUnit::fromRaw(argSigned(tokens, offset, 65536));
+    matrix.e = OS::Millipoint(argSigned(tokens, offset, 0));
+    matrix.f = OS::Millipoint(argSigned(tokens, offset, 0));
+
+    return matrix;
+}
+
 static bool collectDrawBlockLine(const std::vector<std::string>& tokens,
                                  uint32_t lineNumber,
                                  ReplayState& replay,
@@ -1199,7 +1214,7 @@ static bool dispatch(const std::vector<std::string>& tokens,
             fontPaint.m_paintEndPosition.x = OS::Millipoint(argSigned(tokens, 3, 0));
             fontPaint.m_paintEndPosition.y = OS::Millipoint(argSigned(tokens, 4, 0));
 
-            fontPaint.m_matrix = argMatrix(tokens, 5);
+            fontPaint.m_matrix = argFontMatrix(tokens, 5);
 
             std::string name = decodeCaptureString(joinTokensFrom(tokens, 13));
             HostReplay_SetFontDefn(fontPaint.m_font,

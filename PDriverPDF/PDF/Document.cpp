@@ -4,11 +4,13 @@
 #include "FontRecord.h"
 #include "PageRef.h"
 
-#include "GlobalWS.h"
-
 #include "Core/MsgCode.h"
 #include "Core/OS.h"
 #include "Core/Workspace.h"
+#include "Font/CFFBuilder.h"
+#include "Font/CIDSubset.h"
+#include "Font/Subset.h"
+#include "GlobalWS.h"
 
 #include <string.h>
 
@@ -82,10 +84,10 @@ ImageRecord* Document::registerImage(uint32_t width, uint32_t height,
 }
 
 MyError Document::registerFont(const char* fontName,
-                                        FontEncoding encoding,
-                                        FontRecord*& fontRecord)
+                               FontEncoding encoding,
+                               FontRecord*& fontRecord)
 {
-    fontRecord = m_resources.findFont(fontName, encoding);
+    fontRecord = m_resources.findFont(fontName, encoding, FontProgram_Base14);
     if (fontRecord != nullptr)
         return nullptr;
 
@@ -93,6 +95,132 @@ MyError Document::registerFont(const char* fontName,
                                 m_resources.newFontResourceId(),
                                 encoding,
                                 fontName);
+    if (fontRecord == nullptr || !fontRecord->init()) {
+        delete fontRecord;
+        fontRecord = nullptr;
+        return MyError::OOM();
+    }
+
+    m_resources.addFont(fontRecord);
+    return nullptr;
+}
+
+MyError Document::registerSyntheticType1CFont(const char* fontName,
+                                              FontEncoding encoding,
+                                              FontRecord*& fontRecord)
+{
+    PDFFont::GlyphMetrics metrics;
+    metrics.advanceWidth = 600;
+    metrics.bbox.set(0, 0, 600, 700);
+
+    PDFFont::Subset subset;
+    PDFFont::Glyph* glyph = subset.addGlyph('A', "A", 34, metrics);
+    if (glyph == nullptr)
+        return MyError::OOM();
+
+    if (!glyph->path().moveTo(50, 0) ||
+        !glyph->path().lineTo(550, 0) ||
+        !glyph->path().lineTo(550, 700) ||
+        !glyph->path().lineTo(50, 700) ||
+        !glyph->path().lineTo(50, 0) ||
+        !glyph->path().closePath())
+        return MyError::OOM();
+
+    return registerType1CFont(fontName, encoding, subset, fontRecord);
+}
+
+MyError Document::registerType1CFont(const char* fontName,
+                                     FontEncoding encoding,
+                                     const PDFFont::Subset& subset,
+                                     FontRecord*& fontRecord)
+{
+    fontRecord = m_resources.findFont(fontName, encoding, FontProgram_Type1C);
+    if (fontRecord != nullptr)
+        return nullptr;
+
+    PDFFont::CFFBuilder builder;
+    if (!builder.buildType1C(fontName, subset))
+        return MyError::OOM();
+
+    int32_t widths[256];
+    for (uint32_t i = 0; i < 256; ++i)
+        widths[i] = subset.width((uint8_t)i);
+
+    int32_t bboxX0;
+    int32_t bboxY0;
+    int32_t bboxX1;
+    int32_t bboxY1;
+    subset.fontBBox(bboxX0, bboxY0, bboxX1, bboxY1);
+
+    fontRecord = new FontRecord(newObject(),
+                                m_resources.newFontResourceId(),
+                                encoding,
+                                fontName,
+                                newObject(),
+                                newObject(),
+                                builder.data(),
+                                builder.length(),
+                                subset.firstCode(),
+                                subset.lastCode(),
+                                widths,
+                                bboxX0,
+                                bboxY0,
+                                bboxX1,
+                                bboxY1);
+    if (fontRecord == nullptr || !fontRecord->init()) {
+        delete fontRecord;
+        fontRecord = nullptr;
+        return MyError::OOM();
+    }
+
+    m_resources.addFont(fontRecord);
+    return nullptr;
+}
+
+MyError Document::registerCIDType0CFont(const char* fontName,
+                                        const PDFFont::CIDSubset& subset,
+                                        FontRecord*& fontRecord)
+{
+    fontRecord = m_resources.findFont(fontName, FontEncoding_BuiltIn, FontProgram_CIDType0C);
+    if (fontRecord != nullptr)
+        return nullptr;
+
+    PDFFont::CFFBuilder builder;
+    if (!builder.buildCIDType0C(fontName, subset))
+        return MyError::OOM();
+
+    uint16_t cids[256];
+    int32_t widths[256];
+    uint32_t unicodes[256];
+    for (uint32_t i = 0; i < subset.glyphCount(); ++i) {
+        cids[i] = subset.cidAt(i);
+        widths[i] = subset.widthAt(i);
+        unicodes[i] = subset.unicodeAt(i);
+    }
+
+    int32_t bboxX0;
+    int32_t bboxY0;
+    int32_t bboxX1;
+    int32_t bboxY1;
+    subset.fontBBox(bboxX0, bboxY0, bboxX1, bboxY1);
+
+    fontRecord = new FontRecord(newObject(),
+                                m_resources.newFontResourceId(),
+                                fontName,
+                                newObject(),
+                                newObject(),
+                                newObject(),
+                                newObject(),
+                                builder.data(),
+                                builder.length(),
+                                cids,
+                                widths,
+                                unicodes,
+                                subset.glyphCount(),
+                                bboxX0,
+                                bboxY0,
+                                bboxX1,
+                                bboxY1);
     if (fontRecord == nullptr || !fontRecord->init()) {
         delete fontRecord;
         fontRecord = nullptr;

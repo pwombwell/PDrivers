@@ -67,6 +67,7 @@ public:
 
     Fixed operator+(const Fixed& o) const { Fixed r(*this); r += o; return r; }
     Fixed operator-(const Fixed& o) const { Fixed r(*this); r -= o; return r; }
+    Fixed operator*(const Fixed& o) const { Fixed r(*this); r *= o; return r; }
     Fixed operator*(int32_t i) const { Fixed r(*this); r *= i; return r; }
     Fixed operator/(int32_t i) const { Fixed r(*this); r /= i; return r; }
 
@@ -86,7 +87,7 @@ public:
     //template<uint8_t S> Fixed64<Shift+S> mul64(const Fixed<S>& rhs) const;
     // Norcroft can't cope with the templated variant.
     Fixed64<16> mul64(const Fixed<8>& rhs) const;
-    Fixed64<16> mul64(const Fixed<16>& rhs) const;
+    Fixed64<16> mul64(const Fixed<16>& rhs) const; // hmm, should it return <16>?
 
     // Norcroft can't do Fixed64<Shift> mul64(int i) const;
     Fixed64<16> mul64(int i) const;
@@ -123,6 +124,7 @@ public:
     // template<uint8_t S>
     // Fixed<S> toFixed() const { return Fixed<S>::fromRaw(m_v >> (Shift - S)); }
     Fixed<8> toFixed() const { return Fixed<8>::fromRaw(m_v >> (Shift - 8)); }
+    Fixed<16> toFixed16() const { return Fixed<16>::fromRaw(m_v >> (Shift - 16)); }
 
     Fixed64 operator-() const { return Fixed64::fromRaw(-m_v); }
 
@@ -191,7 +193,7 @@ template<> inline Fixed64<16> Fixed<16>::mul64(int i) const {
 }
 
 inline Fixed<8> operator/(const Fixed64<16>& a, const Fixed<8>& b) {
-    return Fixed<8>::fromRaw(a.raw() / b.raw());
+    return Fixed<8>::fromRaw(int32_t(a.raw() / b.raw()));
 }
 
 // Fails on Norcroft C++.

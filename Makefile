@@ -172,6 +172,24 @@ $(eval $(call DEFINE_REPLAY,pdf))
 $(eval $(call DEFINE_REPLAY,ps))
 $(eval $(call DEFINE_REPLAY,dp))
 
+PDF_FONT_SMOKE_BIN ?= $(HOST_BUILD_DIR)/pdf-font-smoke
+PDF_FONT_SMOKE_OBJ_DIR := $(REPLAY_OBJ_DIR)/pdf-font-smoke
+PDF_FONT_SMOKE_SRCS := $(filter-out HostCompat/Replay.cpp,$(pdf_REPLAY_SRCS)) HostCompat/PDFSmoke.cpp
+PDF_FONT_SMOKE_OBJS := $(addprefix $(PDF_FONT_SMOKE_OBJ_DIR)/,$(PDF_FONT_SMOKE_SRCS:.cpp=.o))
+PDF_FONT_SMOKE_DEPS := $(PDF_FONT_SMOKE_OBJS:.o=.d)
+PDF_FONT_SMOKE_CPPFLAGS ?= $(REPLAY_CPPFLAGS_COMMON) -I$(pdf_CMHG_DIR) -I$(pdf_DIR)
+
+$(PDF_FONT_SMOKE_OBJ_DIR)/%.o: %.cpp $(pdf_CMHG_HDR)
+	@mkdir -p "$(@D)"
+	$(GXX) $(REPLAY_CXXFLAGS) $(PDF_FONT_SMOKE_CPPFLAGS) -MMD -MP -c "$<" -o "$@"
+
+$(PDF_FONT_SMOKE_BIN): $(PDF_FONT_SMOKE_OBJS)
+	@mkdir -p "$(@D)"
+	$(GXX) $(REPLAY_CXXFLAGS) $(REPLAY_LDFLAGS) $^ $(REPLAY_LDLIBS) -o "$@"
+
+pdf-font-smoke: check-gxx $(PDF_FONT_SMOKE_BIN)
+	@echo "Built PDF font smoke binary: $(PDF_FONT_SMOKE_BIN)"
+
 REPLAY_TARGETS := $(addprefix replay-,$(MODULES))
 REPLAY_BINS := $(foreach module,$(MODULES),$($(module)_REPLAY_BIN))
 REPLAY_DEPS := $(foreach module,$(MODULES),$($(module)_REPLAY_DEPS))
@@ -180,7 +198,7 @@ MODULE_DEPS := $(foreach module,$(MODULES),$($(module)_DEPS) $($(module)_CMHG_GE
 
 .DEFAULT_GOAL := pdf
 
-.PHONY: help all all-objs modules replay replay-capture replay-pdf replay-ps replay-dp clean         check-cc check-as check-cmunge check-drlink check-module-tools check-gxx         $(MODULES) $(addsuffix -objs,$(MODULES))
+.PHONY: help all all-objs modules replay replay-capture replay-pdf replay-ps replay-dp pdf-font-smoke clean         check-cc check-as check-cmunge check-drlink check-module-tools check-gxx         $(MODULES) $(addsuffix -objs,$(MODULES))
 
 help:
 	@echo "Targets:"
@@ -197,6 +215,7 @@ help:
 	@echo "  replay-pdf    Build the host replay binary for PDriverPDF"
 	@echo "  replay-ps     Build the host replay binary for PDriverPS"
 	@echo "  replay-dp     Build the host replay binary for PDriverDP"
+	@echo "  pdf-font-smoke Build a host smoke binary for generated PDF fonts"
 	@echo "  all-objs      Compile all four RISC OS variants"
 	@echo "  modules       Link all four RISC OS modules"
 	@echo "  all           Build all modules, then replay"
@@ -245,4 +264,4 @@ check-gxx:
 clean:
 	rm -rf "$(BUILD_DIR)"
 
--include $(MODULE_DEPS) $(REPLAY_DEPS)
+-include $(MODULE_DEPS) $(REPLAY_DEPS) $(PDF_FONT_SMOKE_DEPS)

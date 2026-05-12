@@ -29,9 +29,24 @@ typedef Geometry::Rect<Unit> Rect;
 typedef Geometry::Point<Unit> Point;
 typedef Geometry::Offset<Unit> Offset;
 
-// Used more in Printer drivers and sprites than Draw.
+// Used more in Printer drivers, fonts and sprites than Draw.
 struct DimensionlessTransform {
     TransformUnit a, b, c, d;
+
+
+    DimensionlessTransform& operator*=(const DimensionlessTransform& rhs)
+    {
+        a = TransformUnit::fromRaw((int32_t)(((int64_t)a.raw() * rhs.a.raw() +
+                                              (int64_t)c.raw() * rhs.b.raw()) >> 16));
+        b = TransformUnit::fromRaw((int32_t)(((int64_t)b.raw() * rhs.a.raw() +
+                                              (int64_t)d.raw() * rhs.b.raw()) >> 16));
+        c = TransformUnit::fromRaw((int32_t)(((int64_t)a.raw() * rhs.c.raw() +
+                                              (int64_t)c.raw() * rhs.d.raw()) >> 16));
+        d = TransformUnit::fromRaw((int32_t)(((int64_t)b.raw() * rhs.c.raw() +
+                                              (int64_t)d.raw() * rhs.d.raw()) >> 16));
+
+        return *this;
+    }
 };
 ASSERT_RISCOS_WORDS(DimensionlessTransform, 4);
 
@@ -62,9 +77,9 @@ struct Matrix {
         return matrix;
     }
 
-    const int32_t* raw() const {
-        return (const int32_t*)(const void*)this;
-    }
+//    const int32_t* raw() const {
+//        return (const int32_t*)(const void*)this;
+//    }
 
     bool isIdentity() const {
         return a == TransformUnit::fromInt(1) &&
@@ -74,6 +89,8 @@ struct Matrix {
                e.raw() == 0 &&
                f.raw() == 0;
     }
+
+    Matrix& operator *= (const Matrix& rhs);
 
     void scaleX(const TransformUnit& s) {
         a *= s;
@@ -97,7 +114,7 @@ struct Matrix {
     Point transformPoint(const Point& p) const {
         int64_t x = ((int64_t)a.raw() * p.x.raw()) + ((int64_t)c.raw() * p.y.raw());
         int64_t y = ((int64_t)b.raw() * p.x.raw()) + ((int64_t)d.raw() * p.y.raw());
-        return Point(Unit::fromRaw(x >> 16) + e, Unit::fromRaw(y >> 16) + f);
+        return Point(Unit::fromRaw(int32_t(x >> 16)) + e, Unit::fromRaw(int32_t(y >> 16)) + f);
     }
 };
 ASSERT_RISCOS_WORDS(Matrix, 6);
