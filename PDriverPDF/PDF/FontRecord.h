@@ -99,7 +99,10 @@ private:
     ObjectId      m_descriptorObjectId;
     ObjectId      m_fontFileObjectId;
     ObjectId      m_toUnicodeObjectId;
-    const uint8_t*  m_initialFontFileData;
+    const uint8_t* m_initialFontFileData;
+    const uint16_t* m_initialCids;
+    const int32_t* m_initialCidWidths;
+    const uint32_t* m_initialUnicodes;
     uint8_t*      m_fontFileData;
     uint32_t      m_fontFileLength;
     uint8_t       m_firstChar;
@@ -109,9 +112,9 @@ private:
     int32_t       m_bboxY0;
     int32_t       m_bboxX1;
     int32_t       m_bboxY1;
-    uint16_t      m_cids[256];
-    int32_t       m_cidWidths[256];
-    uint32_t      m_unicodes[256];
+    uint16_t*     m_cids;
+    int32_t*      m_cidWidths;
+    uint32_t*     m_unicodes;
     uint32_t      m_cidCount;
 };
 

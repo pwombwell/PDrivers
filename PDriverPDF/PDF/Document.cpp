@@ -12,6 +12,8 @@
 #include "Font/Subset.h"
 #include "GlobalWS.h"
 
+#include "RLibX/Utils/Vector.h"
+
 #include <string.h>
 
 namespace PDF {
@@ -189,13 +191,19 @@ MyError Document::registerCIDType0CFont(const char* fontName,
     if (!builder.buildCIDType0C(fontName, subset))
         return MyError::OOM();
 
-    uint16_t cids[256];
-    int32_t widths[256];
-    uint32_t unicodes[256];
+    RLib::Vector<uint16_t> cids;
+    RLib::Vector<int32_t> widths;
+    RLib::Vector<uint32_t> unicodes;
+    if (!cids.reserve(subset.glyphCount()) ||
+        !widths.reserve(subset.glyphCount()) ||
+        !unicodes.reserve(subset.glyphCount()))
+        return MyError::OOM();
+
     for (uint32_t i = 0; i < subset.glyphCount(); ++i) {
-        cids[i] = subset.cidAt(i);
-        widths[i] = subset.widthAt(i);
-        unicodes[i] = subset.unicodeAt(i);
+        if (!cids.append(subset.cidAt(i)) ||
+            !widths.append(subset.widthAt(i)) ||
+            !unicodes.append(subset.unicodeAt(i)))
+            return MyError::OOM();
     }
 
     int32_t bboxX0;
@@ -213,9 +221,9 @@ MyError Document::registerCIDType0CFont(const char* fontName,
                                 newObject(),
                                 builder.data(),
                                 builder.length(),
-                                cids,
-                                widths,
-                                unicodes,
+                                cids.data(),
+                                widths.data(),
+                                unicodes.data(),
                                 subset.glyphCount(),
                                 bboxX0,
                                 bboxY0,

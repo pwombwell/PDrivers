@@ -5,6 +5,8 @@
 #include "CIDSubset.h"
 #include "Subset.h"
 
+#include "RLibX/Utils/ScopedPtr.h"
+
 #include <string.h>
 
 namespace PDFFont {
@@ -240,12 +242,12 @@ static bool appendCIDCharset(RLib::Vector<uint8_t>& bytes, const CIDSubset& subs
     return true;
 }
 
-static bool appendCIDFDSelect(RLib::Vector<uint8_t>& bytes, uint16_t glyphCount)
+static bool appendCIDFDSelect(RLib::Vector<uint8_t>& bytes, uint32_t glyphCount)
 {
     if (!appendByte(bytes, 0))
         return false;
 
-    for (uint16_t i = 0; i < glyphCount; ++i) {
+    for (uint32_t i = 0; i < glyphCount; ++i) {
         if (!appendByte(bytes, 0))
             return false;
     }
@@ -348,17 +350,24 @@ bool CFFBuilder::buildType1C(const char* fontName, const Subset& subset)
     if (nameLength == 0 || nameLength > 255)
         return false;
 
-    uint16_t glyphCount = (uint16_t)subset.glyphCount();
-    uint16_t charStringCount = glyphCount + 1;
-    RLib::Vector<uint8_t> charStrings[257];
-    const uint8_t* charStringObjects[257];
-    uint32_t charStringLengths[257];
+    uint32_t glyphCount = subset.glyphCount();
+    if (glyphCount >= 65535)
+        return false;
+
+    uint16_t charStringCount = (uint16_t)(glyphCount + 1);
+    ScopedPtr<RLib::Vector<uint8_t> > charStrings;
+    ScopedPtr<const uint8_t*> charStringObjects;
+    ScopedPtr<uint32_t> charStringLengths;
+    if (!charStrings.allocate(charStringCount) ||
+        !charStringObjects.allocate(charStringCount) ||
+        !charStringLengths.allocate(charStringCount))
+        return false;
 
     if (!appendByte(charStrings[0], 14))
         return false;
 
     int32_t defaultWidth = subset.defaultWidth();
-    for (uint16_t i = 0; i < glyphCount; ++i) {
+    for (uint32_t i = 0; i < glyphCount; ++i) {
         const Glyph* glyph = subset.glyphAt(i);
         if (glyph == nullptr)
             return false;
@@ -366,7 +375,7 @@ bool CFFBuilder::buildType1C(const char* fontName, const Subset& subset)
             return false;
     }
 
-    for (uint16_t i = 0; i < charStringCount; ++i) {
+    for (uint32_t i = 0; i < charStringCount; ++i) {
         charStringObjects[i] = charStrings[i].data();
         charStringLengths[i] = charStrings[i].size();
     }
@@ -413,7 +422,7 @@ bool CFFBuilder::buildType1C(const char* fontName, const Subset& subset)
     uint16_t charsetOffset = encodingOffset + 2 + glyphCount;
     uint16_t charStringsOffset = charsetOffset + 1 + (glyphCount * 2);
     uint16_t privateOffset = (uint16_t)(charStringsOffset +
-                                        cffIndexLength(charStringLengths,
+                                        cffIndexLength(charStringLengths.get(),
                                                        charStringCount));
 
     RLib::Vector<uint8_t> topDict;
@@ -472,7 +481,10 @@ bool CFFBuilder::buildType1C(const char* fontName, const Subset& subset)
             return false;
     }
 
-    if (!appendIndex(m_bytes, charStringObjects, charStringLengths, charStringCount))
+    if (!appendIndex(m_bytes,
+                     charStringObjects.get(),
+                     charStringLengths.get(),
+                     charStringCount))
         return false;
 
     return appendBytes(m_bytes, privateDict.data(), privateDict.size());
@@ -489,17 +501,24 @@ bool CFFBuilder::buildCIDType0C(const char* fontName, const CIDSubset& subset)
     if (nameLength == 0 || nameLength > 255)
         return false;
 
-    uint16_t glyphCount = (uint16_t)subset.glyphCount();
-    uint16_t charStringCount = glyphCount + 1;
-    RLib::Vector<uint8_t> charStrings[257];
-    const uint8_t* charStringObjects[257];
-    uint32_t charStringLengths[257];
+    uint32_t glyphCount = subset.glyphCount();
+    if (glyphCount >= 65535)
+        return false;
+
+    uint16_t charStringCount = (uint16_t)(glyphCount + 1);
+    ScopedPtr<RLib::Vector<uint8_t> > charStrings;
+    ScopedPtr<const uint8_t*> charStringObjects;
+    ScopedPtr<uint32_t> charStringLengths;
+    if (!charStrings.allocate(charStringCount) ||
+        !charStringObjects.allocate(charStringCount) ||
+        !charStringLengths.allocate(charStringCount))
+        return false;
 
     if (!appendByte(charStrings[0], 14))
         return false;
 
     int32_t defaultWidth = subset.defaultWidth();
-    for (uint16_t i = 0; i < glyphCount; ++i) {
+    for (uint32_t i = 0; i < glyphCount; ++i) {
         const Glyph* glyph = subset.glyphAt(i);
         if (glyph == nullptr)
             return false;
@@ -507,7 +526,7 @@ bool CFFBuilder::buildCIDType0C(const char* fontName, const CIDSubset& subset)
             return false;
     }
 
-    for (uint16_t i = 0; i < charStringCount; ++i) {
+    for (uint32_t i = 0; i < charStringCount; ++i) {
         charStringObjects[i] = charStrings[i].data();
         charStringLengths[i] = charStrings[i].size();
     }
@@ -532,7 +551,7 @@ bool CFFBuilder::buildCIDType0C(const char* fontName, const CIDSubset& subset)
     uint32_t topDictIndexLength = cffIndexLength(topDictLength, 1);
     uint32_t stringIndexLength = cffIndexLength(stringLengths, 2);
     uint32_t globalSubrIndexLength = 2;
-    uint32_t charStringsIndexLength = cffIndexLength(charStringLengths,
+    uint32_t charStringsIndexLength = cffIndexLength(charStringLengths.get(),
                                                      charStringCount);
     uint32_t fdArrayIndexLength = cffIndexLength(fdDictLength, 1);
 
@@ -595,7 +614,10 @@ bool CFFBuilder::buildCIDType0C(const char* fontName, const CIDSubset& subset)
 
     if (!appendCIDCharset(m_bytes, subset))
         return false;
-    if (!appendIndex(m_bytes, charStringObjects, charStringLengths, charStringCount))
+    if (!appendIndex(m_bytes,
+                     charStringObjects.get(),
+                     charStringLengths.get(),
+                     charStringCount))
         return false;
     if (!appendIndex(m_bytes, fdDictObjects, fdDictLength, 1))
         return false;

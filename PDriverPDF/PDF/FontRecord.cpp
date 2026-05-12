@@ -20,6 +20,9 @@ FontRecord::FontRecord(ObjectId objectId,
     m_fontFileObjectId(),
     m_toUnicodeObjectId(),
     m_initialFontFileData(nullptr),
+    m_initialCids(nullptr),
+    m_initialCidWidths(nullptr),
+    m_initialUnicodes(nullptr),
     m_fontFileData(nullptr),
     m_fontFileLength(0),
     m_firstChar(0),
@@ -28,13 +31,13 @@ FontRecord::FontRecord(ObjectId objectId,
     m_bboxY0(0),
     m_bboxX1(0),
     m_bboxY1(0),
+    m_cids(nullptr),
+    m_cidWidths(nullptr),
+    m_unicodes(nullptr),
     m_cidCount(0)
 {
     for (uint32_t i = 0; i < 256; ++i) {
         m_widths[i] = 0;
-        m_cids[i] = 0;
-        m_cidWidths[i] = 0;
-        m_unicodes[i] = 0;
     }
 }
 
@@ -65,6 +68,9 @@ FontRecord::FontRecord(ObjectId objectId,
     m_fontFileObjectId(fontFileObjectId),
     m_toUnicodeObjectId(),
     m_initialFontFileData(fontFileData),
+    m_initialCids(nullptr),
+    m_initialCidWidths(nullptr),
+    m_initialUnicodes(nullptr),
     m_fontFileData(nullptr),
     m_fontFileLength(fontFileLength),
     m_firstChar(firstChar),
@@ -73,13 +79,13 @@ FontRecord::FontRecord(ObjectId objectId,
     m_bboxY0(bboxY0),
     m_bboxX1(bboxX1),
     m_bboxY1(bboxY1),
+    m_cids(nullptr),
+    m_cidWidths(nullptr),
+    m_unicodes(nullptr),
     m_cidCount(0)
 {
     for (uint32_t i = 0; i < 256; ++i) {
         m_widths[i] = widths[i];
-        m_cids[i] = 0;
-        m_cidWidths[i] = 0;
-        m_unicodes[i] = 0;
     }
 }
 
@@ -112,6 +118,9 @@ FontRecord::FontRecord(ObjectId objectId,
     m_fontFileObjectId(fontFileObjectId),
     m_toUnicodeObjectId(toUnicodeObjectId),
     m_initialFontFileData(fontFileData),
+    m_initialCids(cids),
+    m_initialCidWidths(widths),
+    m_initialUnicodes(unicodes),
     m_fontFileData(nullptr),
     m_fontFileLength(fontFileLength),
     m_firstChar(0),
@@ -120,26 +129,22 @@ FontRecord::FontRecord(ObjectId objectId,
     m_bboxY0(bboxY0),
     m_bboxX1(bboxX1),
     m_bboxY1(bboxY1),
+    m_cids(nullptr),
+    m_cidWidths(nullptr),
+    m_unicodes(nullptr),
     m_cidCount(cidCount)
 {
-    for (uint32_t i = 0; i < 256; ++i) {
+    for (uint32_t i = 0; i < 256; ++i)
         m_widths[i] = 0;
-        if (i < cidCount) {
-            m_cids[i] = cids[i];
-            m_cidWidths[i] = widths[i];
-            m_unicodes[i] = unicodes[i];
-        } else {
-            m_cids[i] = 0;
-            m_cidWidths[i] = 0;
-            m_unicodes[i] = 0;
-        }
-    }
 }
 
 FontRecord::~FontRecord()
 {
     delete[] m_name;
     delete[] m_fontFileData;
+    delete[] m_cids;
+    delete[] m_cidWidths;
+    delete[] m_unicodes;
 }
 
 bool FontRecord::init()
@@ -162,6 +167,25 @@ bool FontRecord::init()
 
         memcpy(m_fontFileData, m_initialFontFileData, m_fontFileLength);
         m_initialFontFileData = nullptr;
+    }
+
+    if (m_cidCount != 0 && m_cids == nullptr) {
+        m_cids = new uint16_t[m_cidCount];
+        m_cidWidths = new int32_t[m_cidCount];
+        m_unicodes = new uint32_t[m_cidCount];
+        if (m_cids == nullptr ||
+            m_cidWidths == nullptr ||
+            m_unicodes == nullptr)
+            return false;
+
+        for (uint32_t i = 0; i < m_cidCount; ++i) {
+            m_cids[i] = m_initialCids[i];
+            m_cidWidths[i] = m_initialCidWidths[i];
+            m_unicodes[i] = m_initialUnicodes[i];
+        }
+        m_initialCids = nullptr;
+        m_initialCidWidths = nullptr;
+        m_initialUnicodes = nullptr;
     }
 
     return true;

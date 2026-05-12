@@ -3,7 +3,16 @@
 
 #include "Subset.h"
 
+#include "RLibX/Utils/Vector.h"
+
 namespace PDFFont {
+
+struct CIDGlyphEntry
+{
+    uint16_t cid;
+    uint32_t unicode;
+    Glyph*   glyph;
+};
 
 class CIDSubset
 {
@@ -15,12 +24,12 @@ public:
                     uint32_t unicode,
                     const GlyphMetrics& metrics);
 
-    uint32_t glyphCount() const { return m_glyphCount; }
-    uint16_t cidAt(uint32_t index) const { return m_cids[index]; }
-    uint32_t unicodeAt(uint32_t index) const { return m_unicodes[index]; }
-    const Glyph* glyphAt(uint32_t index) const { return m_glyphs[index]; }
+    uint32_t glyphCount() const { return m_glyphs.size(); }
+    uint16_t cidAt(uint32_t index) const { return m_glyphs[index].cid; }
+    uint32_t unicodeAt(uint32_t index) const { return m_glyphs[index].unicode; }
+    const Glyph* glyphAt(uint32_t index) const { return m_glyphs[index].glyph; }
 
-    bool empty() const { return m_glyphCount == 0; }
+    bool empty() const { return m_glyphs.empty(); }
     uint16_t maxCID() const;
     int32_t widthAt(uint32_t index) const;
     int32_t defaultWidth() const;
@@ -30,10 +39,7 @@ private:
     CIDSubset(const CIDSubset&);
     CIDSubset& operator=(const CIDSubset&);
 
-    uint16_t m_cids[256];
-    uint32_t m_unicodes[256];
-    Glyph*   m_glyphs[256];
-    uint32_t m_glyphCount;
+    RLib::Vector<CIDGlyphEntry> m_glyphs;
 };
 
 } // namespace PDFFont

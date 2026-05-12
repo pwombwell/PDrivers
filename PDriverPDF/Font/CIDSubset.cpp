@@ -5,41 +5,36 @@
 namespace PDFFont {
 
 CIDSubset::CIDSubset()
-    : m_glyphCount(0)
 {
-    for (uint32_t i = 0; i < 256; ++i) {
-        m_cids[i] = 0;
-        m_unicodes[i] = 0;
-        m_glyphs[i] = nullptr;
-    }
 }
 
 CIDSubset::~CIDSubset()
 {
-    for (uint32_t i = 0; i < m_glyphCount; ++i)
-        delete m_glyphs[i];
+    for (uint32_t i = 0; i < m_glyphs.size(); ++i)
+        delete m_glyphs[i].glyph;
 }
 
 Glyph* CIDSubset::addGlyph(uint16_t cid,
                            uint32_t unicode,
                            const GlyphMetrics& metrics)
 {
-    for (uint32_t i = 0; i < m_glyphCount; ++i) {
-        if (m_cids[i] == cid)
-            return m_glyphs[i];
+    for (uint32_t i = 0; i < m_glyphs.size(); ++i) {
+        if (m_glyphs[i].cid == cid)
+            return m_glyphs[i].glyph;
     }
-
-    if (m_glyphCount >= 256)
-        return nullptr;
 
     Glyph* glyph = new Glyph(".notdef", 0, metrics);
     if (glyph == nullptr)
         return nullptr;
 
-    m_cids[m_glyphCount] = cid;
-    m_unicodes[m_glyphCount] = unicode;
-    m_glyphs[m_glyphCount] = glyph;
-    ++m_glyphCount;
+    CIDGlyphEntry entry;
+    entry.cid = cid;
+    entry.unicode = unicode;
+    entry.glyph = glyph;
+    if (!m_glyphs.append(entry)) {
+        delete glyph;
+        return nullptr;
+    }
 
     return glyph;
 }
@@ -47,9 +42,9 @@ Glyph* CIDSubset::addGlyph(uint16_t cid,
 uint16_t CIDSubset::maxCID() const
 {
     uint16_t max = 0;
-    for (uint32_t i = 0; i < m_glyphCount; ++i) {
-        if (m_cids[i] > max)
-            max = m_cids[i];
+    for (uint32_t i = 0; i < m_glyphs.size(); ++i) {
+        if (m_glyphs[i].cid > max)
+            max = m_glyphs[i].cid;
     }
 
     return max;
@@ -57,23 +52,23 @@ uint16_t CIDSubset::maxCID() const
 
 int32_t CIDSubset::widthAt(uint32_t index) const
 {
-    if (index >= m_glyphCount)
+    if (index >= m_glyphs.size())
         return 0;
 
-    return m_glyphs[index]->metrics().advanceWidth;
+    return m_glyphs[index].glyph->metrics().advanceWidth;
 }
 
 int32_t CIDSubset::defaultWidth() const
 {
-    if (m_glyphCount == 0)
+    if (m_glyphs.empty())
         return 0;
 
-    return m_glyphs[0]->metrics().advanceWidth;
+    return m_glyphs[0].glyph->metrics().advanceWidth;
 }
 
 void CIDSubset::fontBBox(int32_t& x0, int32_t& y0, int32_t& x1, int32_t& y1) const
 {
-    if (m_glyphCount == 0) {
+    if (m_glyphs.empty()) {
         x0 = 0;
         y0 = 0;
         x1 = 0;
@@ -81,10 +76,10 @@ void CIDSubset::fontBBox(int32_t& x0, int32_t& y0, int32_t& x1, int32_t& y1) con
         return;
     }
 
-    Geometry::Rect<int32_t> bbox(m_glyphs[0]->metrics().bbox);
+    Geometry::Rect<int32_t> bbox(m_glyphs[0].glyph->metrics().bbox);
 
-    for (uint32_t i = 1; i < m_glyphCount; ++i)
-        bbox.unionWith(m_glyphs[i]->metrics().bbox);
+    for (uint32_t i = 1; i < m_glyphs.size(); ++i)
+        bbox.unionWith(m_glyphs[i].glyph->metrics().bbox);
 
     x0 = bbox.x0;
     y0 = bbox.y0;

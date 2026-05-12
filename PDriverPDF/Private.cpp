@@ -736,6 +736,36 @@ static bool pdf_append_cmap_hex4(RLib::Vector<uint8_t>& bytes, uint32_t value)
     return bytes.append('>');
 }
 
+static bool pdf_append_cmap_utf16(RLib::Vector<uint8_t>& bytes, uint32_t value)
+{
+    static const char* hex = "0123456789ABCDEF";
+
+    uint16_t words[2];
+    uint32_t wordCount = 1;
+    if (value <= 0xffff) {
+        words[0] = (uint16_t)value;
+    } else if (value <= 0x10ffff) {
+        value -= 0x10000;
+        words[0] = (uint16_t)(0xd800 + (value >> 10));
+        words[1] = (uint16_t)(0xdc00 + (value & 0x3ff));
+        wordCount = 2;
+    } else {
+        return false;
+    }
+
+    if (!bytes.append('<'))
+        return false;
+    for (uint32_t word = 0; word < wordCount; ++word) {
+        uint16_t value16 = words[word];
+        for (int shift = 12; shift >= 0; shift -= 4) {
+            if (!bytes.append((uint8_t)hex[(value16 >> shift) & 0xf]))
+                return false;
+        }
+    }
+
+    return bytes.append('>');
+}
+
 static bool pdf_build_to_unicode_cmap(PDF::FontRecord* rec,
                                       RLib::Vector<uint8_t>& bytes)
 {
@@ -765,7 +795,7 @@ static bool pdf_build_to_unicode_cmap(PDF::FontRecord* rec,
             uint32_t entry = index + i;
             if (!pdf_append_cmap_hex4(bytes, rec->cidAt(entry)) ||
                 !bytes.append(' ') ||
-                !pdf_append_cmap_hex4(bytes, rec->unicodeAt(entry)) ||
+                !pdf_append_cmap_utf16(bytes, rec->unicodeAt(entry)) ||
                 !bytes.append('\n'))
                 return false;
         }
