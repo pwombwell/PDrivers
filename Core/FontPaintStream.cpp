@@ -290,12 +290,12 @@ const Font::PaintTransform& FontPaintStream::readMatrix()
     return *matrix;
 }
 
-const Draw::DimensionlessTransform& FontPaintStream::readDimensionlessMatrix()
+const Geometry::LinearTransform& FontPaintStream::readLinearTransform()
 {
     uintptr_t aligned = (uintptr_t(m_current) + 3) & ~3;
 
-    const Draw::DimensionlessTransform* matrix =
-        (const Draw::DimensionlessTransform*)aligned;
+    const Geometry::LinearTransform* matrix =
+        (const Geometry::LinearTransform*)aligned;
     m_current = (const uint8_t*)(matrix + 1);
 
     return *matrix;

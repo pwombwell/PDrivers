@@ -746,7 +746,7 @@ MyError InterceptFont::paint(FontHandle font,
                 }
 
                 case FontPaintControl_Matrix4:
-                    fontPaint.setCurrentMatrix(stream.readDimensionlessMatrix());
+                    fontPaint.setCurrentMatrix(stream.readLinearTransform());
                     break;
 
                 case FontPaintControl_Matrix6:

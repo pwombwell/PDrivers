@@ -10,6 +10,7 @@
 #include "Font/Offset.h"
 #include "Font/PaintTransform.h"
 #include "Font/FindTransform.h"
+#include "Font/PointSize.h"
 
 namespace riscos {
 namespace Font {

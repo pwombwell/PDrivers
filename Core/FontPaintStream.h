@@ -46,7 +46,7 @@ public:
     int32_t readDelta();
     uint32_t readColour();
     const Font::PaintTransform& readMatrix();
-    const Draw::DimensionlessTransform& readDimensionlessMatrix();
+    const Geometry::LinearTransform& readLinearTransform();
     OS::Millipoint readMillipoint();
 
 private:

@@ -2,9 +2,9 @@
 #define RLIBX_FONT_READDEFN_H
 
 #include "RLib/RLib.h"
-#include "RLib/Draw.h"
 
 #include "Identifier.h"
+#include "PointSize.h"
 
 namespace riscos { namespace Font {
 
@@ -16,14 +16,14 @@ public:
     MyError init(FontHandle handle);
 
     Identifier getIdentifier() const { return Identifier(m_buffer); }
-    Base::Fixed<4> pointsX() const { return m_pointsX; }
-    Base::Fixed<4> pointsY() const { return m_pointsY; }
+    Font::PointSize pointsX() const { return m_pointsX; }
+    Font::PointSize pointsY() const { return m_pointsY; }
 
 private:
     char*           m_buffer;
 
-    Base::Fixed<4>  m_pointsX;
-    Base::Fixed<4>  m_pointsY;
+    Font::PointSize m_pointsX;
+    Font::PointSize m_pointsY;
     uint32_t        m_dpiX;
     uint32_t        m_dpiY;
     uint32_t        m_age;

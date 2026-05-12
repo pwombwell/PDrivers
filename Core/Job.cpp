@@ -46,7 +46,7 @@ void CoreJobWS::clearRectangles()
 
 bool CoreJobWS::addNewUserRect(uint32_t id,
                                const Rect<OS::Unit>& box,
-                               const Draw::DimensionlessTransform& transform,
+                               const Geometry::LinearTransform& transform,
                                const Point<OS::Millipoint>& bottomLeft,
                                uint32_t bgColour)
 {

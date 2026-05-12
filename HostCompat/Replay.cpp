@@ -31,7 +31,7 @@ struct ReplayPageboxResult
     Point<OS::Millipoint> m_bottomLeft;
     Offset<OS::Unit> m_offset;
     Size<OS::Unit> m_size;
-    Draw::DimensionlessTransform m_transform;
+    Geometry::LinearTransform m_transform;
 };
 
 struct ReplayState

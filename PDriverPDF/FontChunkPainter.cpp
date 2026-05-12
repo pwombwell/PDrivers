@@ -36,7 +36,7 @@ PDFFontChunkPainter::PDFFontChunkPainter(JobWS& job)
     , m_simpleEncoding(PDFFont::SimpleEncoding_None)
     , m_riscosFontFace()
     , m_riscosFontFaceLoaded(false)
-    , m_fontSize(Base::Fixed<4>::fromRaw(160))
+    , m_fontSize(Font::PointSize::fromRaw(160))
     , m_fontTransformUsed(false)
 {
     for (uint32_t i = 0; i < 256; ++i) {
@@ -251,7 +251,7 @@ static MyError fontOutputIdentityTextMatrix(const Font::Point& pos,
 }
 
 static Font::Offset fontTransformOffset(const Font::FindTransform& transform,
-                                        Base::Fixed<4> fontSize)
+                                        Font::PointSize fontSize)
 {
     return Font::Offset(OS::Millipoint((int32_t)(((int64_t)fontSize.raw() * transform.e()) / 16)),
                         OS::Millipoint((int32_t)(((int64_t)fontSize.raw() * transform.f()) / 16)));
@@ -259,25 +259,25 @@ static Font::Offset fontTransformOffset(const Font::FindTransform& transform,
 
 static Font::Offset fontMatrixTransformOffset(const Font::PaintTransform& matrix,
                                               const Font::FindTransform& transform,
-                                              Base::Fixed<4> fontSize)
+                                              Font::PointSize fontSize)
 {
     return fontTransformOffset(transform, fontSize).transformBy(matrix);
 }
 
 static MyError fontOutputTransformedTextMatrix(const Font::PaintTransform& matrix,
                                                const Font::FindTransform& transform,
-                                               Base::Fixed<4> fontSize,
+                                               Font::PointSize fontSize,
                                                const Font::Point& pos,
                                                Output& output)
 {
-    int32_t a = (int32_t)(((int64_t)matrix.a.raw() * transform.a().raw() +
-                           (int64_t)matrix.c.raw() * transform.b().raw()) >> 16);
-    int32_t b = (int32_t)(((int64_t)matrix.b.raw() * transform.a().raw() +
-                           (int64_t)matrix.d.raw() * transform.b().raw()) >> 16);
-    int32_t c = (int32_t)(((int64_t)matrix.a.raw() * transform.c().raw() +
-                           (int64_t)matrix.c.raw() * transform.d().raw()) >> 16);
-    int32_t d = (int32_t)(((int64_t)matrix.b.raw() * transform.c().raw() +
-                           (int64_t)matrix.d.raw() * transform.d().raw()) >> 16);
+    int32_t a = (int32_t)(((int64_t)matrix.a.raw() * transform.a.raw() +
+                           (int64_t)matrix.c.raw() * transform.b.raw()) >> 16);
+    int32_t b = (int32_t)(((int64_t)matrix.b.raw() * transform.a.raw() +
+                           (int64_t)matrix.d.raw() * transform.b.raw()) >> 16);
+    int32_t c = (int32_t)(((int64_t)matrix.a.raw() * transform.c.raw() +
+                           (int64_t)matrix.c.raw() * transform.d.raw()) >> 16);
+    int32_t d = (int32_t)(((int64_t)matrix.b.raw() * transform.c.raw() +
+                           (int64_t)matrix.d.raw() * transform.d.raw()) >> 16);
 
     Font::Point transformedPos = pos + fontMatrixTransformOffset(matrix,
                                                                  transform,
@@ -287,15 +287,15 @@ static MyError fontOutputTransformedTextMatrix(const Font::PaintTransform& matri
 }
 
 static MyError fontOutputTransformedIdentityTextMatrix(const Font::FindTransform& transform,
-                                                       Base::Fixed<4> fontSize,
+                                                       Font::PointSize fontSize,
                                                        const Font::Point& pos,
                                                        Output& output)
 {
     Font::Point transformedPos = pos + fontTransformOffset(transform, fontSize);
-    return fontOutputTextMatrixValues(transform.a().raw(),
-                                      transform.b().raw(),
-                                      transform.c().raw(),
-                                      transform.d().raw(),
+    return fontOutputTextMatrixValues(transform.a.raw(),
+                                      transform.b.raw(),
+                                      transform.c.raw(),
+                                      transform.d.raw(),
                                       transformedPos,
                                       output);
 }

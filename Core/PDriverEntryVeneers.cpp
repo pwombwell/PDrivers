@@ -262,7 +262,7 @@ _kernel_oserror* PDriver_GiveRectangle_Handler(int number,
 
     uint32_t id = regs[0];
     const Rect<OS::Unit>* box = regs.as<const Rect<OS::Unit>* >(1);
-    const Draw::DimensionlessTransform* transform = regs.as<const Draw::DimensionlessTransform*>(2);
+    const Geometry::LinearTransform* transform = regs.as<const Geometry::LinearTransform*>(2);
     const Point<OS::Millipoint>* bottomLeft = regs.as<const Point<OS::Millipoint>* >(3);
     const uint32_t bgColour = regs[4];
 

@@ -12,7 +12,7 @@ public:
     UserRectangle() { }
     UserRectangle(uint32_t id,
                   const Rect<OS::Unit>& box,
-                  const Draw::DimensionlessTransform& transform,
+                  const Geometry::LinearTransform& transform,
                   const Point<OS::Millipoint>& bottomLeft,
                   uint32_t bgColour)
         : rectangleid(id)
@@ -31,7 +31,7 @@ public:
 
     Offset<OS::Unit> rectoffset;
     Size<OS::Unit> rectbox;
-    Draw::DimensionlessTransform recttransform;
+    Geometry::LinearTransform recttransform;
     Point<OS::Millipoint> rectbottomleft;
 
 public: // FIXME: Norcroft bug - can't friend namespaces

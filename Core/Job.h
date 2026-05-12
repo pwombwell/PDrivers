@@ -46,7 +46,7 @@ public:
 
     bool addNewUserRect(uint32_t id,
                         const Rect<OS::Unit>& box,
-                        const Draw::DimensionlessTransform& transform,
+                        const Geometry::LinearTransform& transform,
                         const Point<OS::Millipoint>& bottomLeft,
                         uint32_t bgColour);
 
@@ -80,7 +80,7 @@ public:
 
     // The user's transformation for the current rectangle, as supplied.
     // Dimensionless, fixed binary with 16 binary places.
-    Draw::DimensionlessTransform userstransform;
+    Geometry::LinearTransform userstransform;
 
     // Where the user wants the bottom left corner of the current rectangle to go.
     // Units are millipoints.

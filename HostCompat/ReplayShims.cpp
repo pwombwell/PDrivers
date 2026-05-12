@@ -1162,8 +1162,8 @@ MyError scanString(FontHandle handle,
 
 ReadDefn::ReadDefn()
     : m_buffer(nullptr)
-    , m_pointsX(Base::Fixed<4>::fromInt(12))
-    , m_pointsY(Base::Fixed<4>::fromInt(12))
+    , m_pointsX(Font::PointSize::fromInt(12))
+    , m_pointsY(Font::PointSize::fromInt(12))
     , m_dpiX(400)
     , m_dpiY(400)
     , m_age(0)
@@ -1188,8 +1188,8 @@ MyError ReadDefn::init(FontHandle handle)
         return MyError::OOM();
 
     memcpy(m_buffer, font, size);
-    m_pointsX = Base::Fixed<4>::fromRaw(definition != nullptr ? definition->m_sizeX : 12 * 1000);
-    m_pointsY = Base::Fixed<4>::fromRaw(definition != nullptr ? definition->m_sizeY : 12 * 1000);
+    m_pointsX = Font::PointSize::fromRaw(definition != nullptr ? definition->m_sizeX : 12 * 1000);
+    m_pointsY = Font::PointSize::fromRaw(definition != nullptr ? definition->m_sizeY : 12 * 1000);
     return nullptr;
 }
 

@@ -70,7 +70,7 @@ private:
     // Info about the currently-used font.
     // The chunk painter outputs PDF to transform the font (eg. for oblique),
     // rather than generating a second (set of) fonts.
-    Base::Fixed<4>          m_fontSize;
+    Font::PointSize         m_fontSize;
     bool                    m_fontTransformUsed;
     Font::FindTransform     m_fontTransform;
 

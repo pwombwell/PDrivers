@@ -144,7 +144,7 @@ public:
         m_matrix = matrix;
     }
 
-    void setCurrentMatrix(const Draw::DimensionlessTransform& transform) {
+    void setCurrentMatrix(const Geometry::LinearTransform& transform) {
         m_matrix = transform;
     }
 

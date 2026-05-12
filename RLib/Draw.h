@@ -29,32 +29,6 @@ typedef Geometry::Rect<Unit> Rect;
 typedef Geometry::Point<Unit> Point;
 typedef Geometry::Offset<Unit> Offset;
 
-// Used more in Printer drivers, fonts and sprites than Draw.
-struct DimensionlessTransform {
-    TransformUnit a, b, c, d;
-
-
-    DimensionlessTransform& operator*=(const DimensionlessTransform& rhs)
-    {
-        TransformUnit oldA(a);
-        TransformUnit oldB(b);
-        TransformUnit oldC(c);
-        TransformUnit oldD(d);
-
-        a = TransformUnit::fromRaw((int32_t)(((int64_t)oldA.raw() * rhs.a.raw() +
-                                              (int64_t)oldC.raw() * rhs.b.raw()) >> 16));
-        b = TransformUnit::fromRaw((int32_t)(((int64_t)oldB.raw() * rhs.a.raw() +
-                                              (int64_t)oldD.raw() * rhs.b.raw()) >> 16));
-        c = TransformUnit::fromRaw((int32_t)(((int64_t)oldA.raw() * rhs.c.raw() +
-                                              (int64_t)oldC.raw() * rhs.d.raw()) >> 16));
-        d = TransformUnit::fromRaw((int32_t)(((int64_t)oldB.raw() * rhs.c.raw() +
-                                              (int64_t)oldD.raw() * rhs.d.raw()) >> 16));
-
-        return *this;
-    }
-};
-ASSERT_RISCOS_WORDS(DimensionlessTransform, 4);
-
 // Draw's Transformational Matrix.
 struct Matrix {
     TransformUnit a, b, c, d;
@@ -66,7 +40,7 @@ struct Matrix {
         return *this;
     }
 
-    Matrix& operator=(const DimensionlessTransform& rhs) {
+    Matrix& operator=(const Geometry::LinearTransform& rhs) {
         a = rhs.a; b = rhs.b; c = rhs.c; d = rhs.d;
         e = Unit::zero(); f = Unit::zero();
         return *this;
