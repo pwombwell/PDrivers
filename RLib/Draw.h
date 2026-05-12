@@ -36,14 +36,19 @@ struct DimensionlessTransform {
 
     DimensionlessTransform& operator*=(const DimensionlessTransform& rhs)
     {
-        a = TransformUnit::fromRaw((int32_t)(((int64_t)a.raw() * rhs.a.raw() +
-                                              (int64_t)c.raw() * rhs.b.raw()) >> 16));
-        b = TransformUnit::fromRaw((int32_t)(((int64_t)b.raw() * rhs.a.raw() +
-                                              (int64_t)d.raw() * rhs.b.raw()) >> 16));
-        c = TransformUnit::fromRaw((int32_t)(((int64_t)a.raw() * rhs.c.raw() +
-                                              (int64_t)c.raw() * rhs.d.raw()) >> 16));
-        d = TransformUnit::fromRaw((int32_t)(((int64_t)b.raw() * rhs.c.raw() +
-                                              (int64_t)d.raw() * rhs.d.raw()) >> 16));
+        TransformUnit oldA(a);
+        TransformUnit oldB(b);
+        TransformUnit oldC(c);
+        TransformUnit oldD(d);
+
+        a = TransformUnit::fromRaw((int32_t)(((int64_t)oldA.raw() * rhs.a.raw() +
+                                              (int64_t)oldC.raw() * rhs.b.raw()) >> 16));
+        b = TransformUnit::fromRaw((int32_t)(((int64_t)oldB.raw() * rhs.a.raw() +
+                                              (int64_t)oldD.raw() * rhs.b.raw()) >> 16));
+        c = TransformUnit::fromRaw((int32_t)(((int64_t)oldA.raw() * rhs.c.raw() +
+                                              (int64_t)oldC.raw() * rhs.d.raw()) >> 16));
+        d = TransformUnit::fromRaw((int32_t)(((int64_t)oldB.raw() * rhs.c.raw() +
+                                              (int64_t)oldD.raw() * rhs.d.raw()) >> 16));
 
         return *this;
     }
@@ -57,6 +62,7 @@ struct Matrix {
 
     Matrix& operator=(const Matrix& rhs) {
         a = rhs.a; b = rhs.b; c = rhs.c; d = rhs.d; e = rhs.e;
+        f = rhs.f;
         return *this;
     }
 

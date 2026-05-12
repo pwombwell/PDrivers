@@ -1,3 +1,5 @@
+#ifndef RLIB_GEOMETRY_SIZE_H
+#define RLIB_GEOMETRY_SIZE_H
 #pragma once
 
 #include "RLib/RLib.h"
@@ -16,3 +18,5 @@ struct Size {
 };
 
 } } // namespace riscos::Geometry
+
+#endif

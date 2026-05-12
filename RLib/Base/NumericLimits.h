@@ -1,3 +1,5 @@
+#ifndef RLIB_BASE_NUMERICLIMITS_H
+#define RLIB_BASE_NUMERICLIMITS_H
 #pragma once
 
 #include <float.h>
@@ -44,3 +46,5 @@ inline float numericMax(float*)    { return FLT_MAX; }
 inline float numericLowest(float*) { return -FLT_MAX; }
 
 } } // namespace riscos::Base
+
+#endif

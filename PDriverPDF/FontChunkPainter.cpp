@@ -36,6 +36,7 @@ PDFFontChunkPainter::PDFFontChunkPainter(JobWS& job)
     , m_simpleEncoding(PDFFont::SimpleEncoding_None)
     , m_riscosFontFace()
     , m_riscosFontFaceLoaded(false)
+    , m_fontSize(Base::Fixed<4>::fromRaw(160))
     , m_fontTransformUsed(false)
 {
     for (uint32_t i = 0; i < 256; ++i) {
@@ -104,7 +105,7 @@ static bool fontResolveOutlineDirectory(const Font::Identifier& id,
 }
 
 static bool fontReadIdentifierMatrix(const Font::Identifier& id,
-                                     Font::Matrix& matrix)
+                                     Font::FindTransform& matrix)
 {
     const char* matrixText = id.findField('M');
     if (matrixText == nullptr)
@@ -116,8 +117,7 @@ static bool fontReadIdentifierMatrix(const Font::Identifier& id,
                   &raw[0], &raw[1], &raw[2], &raw[3], &raw[4], &raw[5]) != 6)
         return false;
 
-    matrix = *reinterpret_cast<Font::Matrix*>(raw);
-
+    matrix.setRaw(raw);
     return true;
 }
 
@@ -189,7 +189,7 @@ static MyError fontOutputMillipointSpace(OS::Millipoint value,
     return fontOutputRealSpace(value.raw(), 400, output);
 }
 
-static MyError fontOutputTextMatrix(const Font::Matrix& matrix,
+static MyError fontOutputTextMatrix(const Font::PaintTransform& matrix,
                                     const Font::Point& pos,
                                     Output& output)
 {
@@ -250,34 +250,34 @@ static MyError fontOutputIdentityTextMatrix(const Font::Point& pos,
     return output.str("Tm\n");
 }
 
-static Font::Offset fontTransformOffset(const Draw::Matrix& transform,
+static Font::Offset fontTransformOffset(const Font::FindTransform& transform,
                                         Base::Fixed<4> fontSize)
 {
-    return Font::Offset(OS::Millipoint((int32_t)(((int64_t)fontSize.raw() * transform.e.raw()) >> 12)),
-                        OS::Millipoint((int32_t)(((int64_t)fontSize.raw() * transform.f.raw()) >> 12)));
+    return Font::Offset(OS::Millipoint((int32_t)(((int64_t)fontSize.raw() * transform.e()) / 16)),
+                        OS::Millipoint((int32_t)(((int64_t)fontSize.raw() * transform.f()) / 16)));
 }
 
-static Font::Offset fontMatrixTransformOffset(const Font::Matrix& matrix,
-                                              const Draw::Matrix& transform,
+static Font::Offset fontMatrixTransformOffset(const Font::PaintTransform& matrix,
+                                              const Font::FindTransform& transform,
                                               Base::Fixed<4> fontSize)
 {
     return fontTransformOffset(transform, fontSize).transformBy(matrix);
 }
 
-static MyError fontOutputTransformedTextMatrix(const Font::Matrix& matrix,
-                                               const Draw::Matrix& transform,
+static MyError fontOutputTransformedTextMatrix(const Font::PaintTransform& matrix,
+                                               const Font::FindTransform& transform,
                                                Base::Fixed<4> fontSize,
                                                const Font::Point& pos,
                                                Output& output)
 {
-    int32_t a = (int32_t)(((int64_t)matrix.a.raw() * transform.a.raw() +
-                           (int64_t)matrix.c.raw() * transform.b.raw()) >> 16);
-    int32_t b = (int32_t)(((int64_t)matrix.b.raw() * transform.a.raw() +
-                           (int64_t)matrix.d.raw() * transform.b.raw()) >> 16);
-    int32_t c = (int32_t)(((int64_t)matrix.a.raw() * transform.c.raw() +
-                           (int64_t)matrix.c.raw() * transform.d.raw()) >> 16);
-    int32_t d = (int32_t)(((int64_t)matrix.b.raw() * transform.c.raw() +
-                           (int64_t)matrix.d.raw() * transform.d.raw()) >> 16);
+    int32_t a = (int32_t)(((int64_t)matrix.a.raw() * transform.a().raw() +
+                           (int64_t)matrix.c.raw() * transform.b().raw()) >> 16);
+    int32_t b = (int32_t)(((int64_t)matrix.b.raw() * transform.a().raw() +
+                           (int64_t)matrix.d.raw() * transform.b().raw()) >> 16);
+    int32_t c = (int32_t)(((int64_t)matrix.a.raw() * transform.c().raw() +
+                           (int64_t)matrix.c.raw() * transform.d().raw()) >> 16);
+    int32_t d = (int32_t)(((int64_t)matrix.b.raw() * transform.c().raw() +
+                           (int64_t)matrix.d.raw() * transform.d().raw()) >> 16);
 
     Font::Point transformedPos = pos + fontMatrixTransformOffset(matrix,
                                                                  transform,
@@ -286,16 +286,16 @@ static MyError fontOutputTransformedTextMatrix(const Font::Matrix& matrix,
     return fontOutputTextMatrixValues(a, b, c, d, transformedPos, output);
 }
 
-static MyError fontOutputTransformedIdentityTextMatrix(const Draw::Matrix& transform,
+static MyError fontOutputTransformedIdentityTextMatrix(const Font::FindTransform& transform,
                                                        Base::Fixed<4> fontSize,
                                                        const Font::Point& pos,
                                                        Output& output)
 {
     Font::Point transformedPos = pos + fontTransformOffset(transform, fontSize);
-    return fontOutputTextMatrixValues(transform.a.raw(),
-                                      transform.b.raw(),
-                                      transform.c.raw(),
-                                      transform.d.raw(),
+    return fontOutputTextMatrixValues(transform.a().raw(),
+                                      transform.b().raw(),
+                                      transform.c().raw(),
+                                      transform.d().raw(),
                                       transformedPos,
                                       output);
 }
@@ -624,7 +624,7 @@ static MyError fontDrawUnderline(Output& output,
     int32_t ey = endY;
 
     if ((flags & Font::PaintFlag_Matrix) != 0) {
-        const Font::Matrix& m = fontPaint.m_matrix;
+        const Font::PaintTransform& m = fontPaint.m_matrix;
         int32_t offx = (int32_t)(((int64_t)m.c.raw() * ulposSigned) >> 16);
         int32_t offy = (int32_t)(((int64_t)m.d.raw() * ulposSigned) >> 16);
         sx += offx;
@@ -682,6 +682,7 @@ void PDFFontChunkPainter::resetCurrentFont()
     m_simpleEncoding = PDFFont::SimpleEncoding_None;
     m_riscosFontFaceLoaded = false;
     m_fontTransformUsed = false;
+    m_fontTransform = Font::FindTransform::identity();
     for (uint32_t i = 0; i < 256; ++i) {
         m_riscosCIDCodeAvailable[i] = false;
         m_riscosCIDForCode[i] = 0;
@@ -726,7 +727,8 @@ MyError PDFFontChunkPainter::selectFont(FontHandle font, const Font::ReadDefn& d
     m_simpleEncoding = PDFFont::simpleEncodingForIdentifier(defn.getIdentifier());
     m_riscosFontFaceLoaded = false;
     m_fontTransformUsed = false;
-    Font::Matrix identifierMatrix;
+    m_fontTransform = Font::FindTransform::identity();
+    Font::FindTransform identifierMatrix;
     bool identifierTransformUsed = fontReadIdentifierMatrix(defn.getIdentifier(),
                                                             identifierMatrix);
     for (uint32_t i = 0; i < 256; ++i) {
@@ -742,7 +744,7 @@ MyError PDFFontChunkPainter::selectFont(FontHandle font, const Font::ReadDefn& d
         if (m_riscosFontFaceLoaded) {
             if (m_riscosFontFace.transformUsed()) {
                 m_fontTransform = m_riscosFontFace.transform();
-                m_fontTransformUsed = true;
+                m_fontTransformUsed = !m_fontTransform.isIdentity();
             }
 
             err = registerRiscosWinAnsiFont();
@@ -766,8 +768,8 @@ MyError PDFFontChunkPainter::selectFont(FontHandle font, const Font::ReadDefn& d
     }
 
     if (identifierTransformUsed) {
-        m_fontTransform = identifierMatrix;
-        m_fontTransformUsed = true;
+        m_fontTransform.append(identifierMatrix);
+        m_fontTransformUsed = !m_fontTransform.isIdentity();
     }
 
     m_fontSize = defn.pointsY();
@@ -1139,7 +1141,7 @@ MyError PDFFontChunkPainter::paintText(const FontChunkPaint& paint, uint32_t bbG
 
     if (!needsPositioning) {
         if ((flags & Font::PaintFlag_Matrix) != 0) {
-            const Font::Matrix& m = fontPaint.m_matrix;
+            const Font::PaintTransform& m = fontPaint.m_matrix;
             Font::Point t = start + m.translation();
             if (m_fontTransformUsed)
                 err = fontOutputTransformedTextMatrix(m,
@@ -1199,7 +1201,7 @@ MyError PDFFontChunkPainter::paintText(const FontChunkPaint& paint, uint32_t bbG
 
             if (!!(flags & Font::PaintFlag_Matrix)) {
                 // Font_Paint was called with a transform.
-                const Font::Matrix& m = fontPaint.m_matrix;
+                const Font::PaintTransform& m = fontPaint.m_matrix;
 
                 Font::Point t = glyphPos + m.translation();
                 if (m_fontTransformUsed)

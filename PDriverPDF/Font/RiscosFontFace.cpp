@@ -101,7 +101,7 @@ static bool copyString(char* out, uint32_t outSize, const char* text)
     return true;
 }
 
-static bool readMatrix(const char* text, Draw::Matrix& matrix)
+static bool readFontTransform(const char* text, Font::FindTransform& matrix)
 {
     if (text == nullptr)
         return false;
@@ -112,8 +112,7 @@ static bool readMatrix(const char* text, Draw::Matrix& matrix)
                &raw[0], &raw[1], &raw[2], &raw[3], &raw[4], &raw[5]) != 6)
         return false;
 
-    matrix = *reinterpret_cast<const Draw::Matrix*>(raw);
-
+    matrix.setRaw(raw);
     return true;
 }
 
@@ -431,9 +430,11 @@ bool RiscosFontFace::loadAliasedOutlines(const char* directory,
                                 aliasDirectory))
                     return false;
 
-                Draw::Matrix matrix;
-                if (readMatrix(aliasId.findField('M'), matrix))
-                    m_transform *= matrix;
+                Font::FindTransform matrix;
+                if (readFontTransform(aliasId.findField('M'), matrix)) {
+                    m_transform.append(matrix);
+                    m_transformUsed = !m_transform.isIdentity();
+                }
 
                 return true;
             }
@@ -446,9 +447,11 @@ bool RiscosFontFace::loadAliasedOutlines(const char* directory,
                                       depth + 1))
                 return false;
 
-            Draw::Matrix matrix;
-            if (readMatrix(aliasId.findField('M'), matrix))
-                m_transform *= matrix;
+            Font::FindTransform matrix;
+            if (readFontTransform(aliasId.findField('M'), matrix)) {
+                m_transform.append(matrix);
+                m_transformUsed = !m_transform.isIdentity();
+            }
 
             return true;
         }
@@ -472,7 +475,7 @@ bool RiscosFontFace::loadAliasedOutlines(const char* directory,
 void RiscosFontFace::clearTransform()
 {
     m_transformUsed = false;
-    m_transform = Draw::Matrix::identity();
+    m_transform = Font::FindTransform::identity();
 }
 
 int32_t RiscosFontFace::scaled(int32_t value) const

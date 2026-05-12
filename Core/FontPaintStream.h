@@ -45,7 +45,7 @@ public:
     int32_t readSigned();
     int32_t readDelta();
     uint32_t readColour();
-    const Font::Matrix& readMatrix();
+    const Font::PaintTransform& readMatrix();
     const Draw::DimensionlessTransform& readDimensionlessMatrix();
     OS::Millipoint readMillipoint();
 

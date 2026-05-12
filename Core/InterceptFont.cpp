@@ -440,7 +440,7 @@ MyError InterceptFont::paint()
     Font::PaintFlag flags = m_regs.as<Font::PaintFlag>(2);
     Point<int32_t> pos(m_regs.as<int32_t>(3), m_regs.as<int32_t>(4)); // unknown unit
     const FontPaintCoords* coordBlock = m_regs.as<const FontPaintCoords*>(5);
-    const Font::Matrix* matrix = m_regs.as<const Font::Matrix*>(6);
+    const Font::PaintTransform* matrix = m_regs.as<const Font::PaintTransform*>(6);
     uint32_t length = m_regs[7];
 
 #if CaptureTrace
@@ -528,7 +528,7 @@ MyError InterceptFont::paint(FontHandle font,
                              Font::PaintFlag paintFlags,
                              Font::Point position,
                              const FontPaintCoords* coordBlock,
-                             const Font::Matrix* matrix,
+                             const Font::PaintTransform* matrix,
                              uint32_t length)
 {
     MyError err;
@@ -746,11 +746,11 @@ MyError InterceptFont::paint(FontHandle font,
                 }
 
                 case FontPaintControl_Matrix4:
-                    fontPaint.setCurrentMatrix(stream.readMatrix());
+                    fontPaint.setCurrentMatrix(stream.readDimensionlessMatrix());
                     break;
 
                 case FontPaintControl_Matrix6:
-                    fontPaint.setCurrentMatrix(stream.readDimensionlessMatrix());
+                    fontPaint.setCurrentMatrix(stream.readMatrix());
                     break;
 
                 default:

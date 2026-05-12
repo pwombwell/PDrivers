@@ -1,3 +1,5 @@
+#ifndef RLIB_GEOMETRY_RECT_H
+#define RLIB_GEOMETRY_RECT_H
 #pragma once
 
 #include "Point.h"
@@ -82,3 +84,5 @@ struct Rect {
 typedef Rect<int32_t> IntRect;
 
 } } // namespace riscos::Geometry
+
+#endif

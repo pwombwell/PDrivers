@@ -1,3 +1,5 @@
+#ifndef RLIB_GEOMETRY_OFFSET_H
+#define RLIB_GEOMETRY_OFFSET_H
 #pragma once
 
 #include "RLib/RLib.h"
@@ -26,3 +28,5 @@ struct Offset {
 };
 
 } } // namsepace riscos::Geometry
+
+#endif

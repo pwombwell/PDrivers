@@ -7,79 +7,16 @@
 #include "RLibX/OS.h"
 #include "RLibX/Draw.h"
 
+#include "Font/Offset.h"
+#include "Font/PaintTransform.h"
+#include "Font/FindTransform.h"
+
 namespace riscos {
 namespace Font {
 
 typedef Geometry::Point<OS::Millipoint> Point;
 typedef Geometry::Rect<OS::Millipoint> Rect;
 typedef Geometry::Size<OS::Millipoint> Size;
-
-struct Offset : public Geometry::Offset<OS::Millipoint> {
-    typedef Geometry::Offset<OS::Millipoint> Base;
-
-    Offset() : Base() {}
-    Offset(OS::Millipoint dx, OS::Millipoint dy) : Base(dx, dy) {}
-    /*explicit*/ Offset(const Base& rhs) : Base(rhs) {}
-
-    Offset transformBy(const Draw::DimensionlessTransform& transform) const {
-        int32_t x = dx.raw();
-        int32_t y = dy.raw();
-
-        return Offset(
-            OS::Millipoint((int32_t)(((int64_t)transform.a.raw() * x +
-                                      (int64_t)transform.c.raw() * y) >> 16)),
-            OS::Millipoint((int32_t)(((int64_t)transform.b.raw() * x +
-                                      (int64_t)transform.d.raw() * y) >> 16)));
-    }
-};
-
-// A font matrix is not quite the same as a Draw::Matrix - the translate
-// fields are in OS::Millipoints.
-struct Matrix : public Draw::DimensionlessTransform {
-    typedef Draw::DimensionlessTransform Base;
-
-    OS::Millipoint e, f;
-
-    Matrix() {}
-
-    Matrix& operator=(const Draw::DimensionlessTransform& rhs) {
-        a = rhs.a;
-        b = rhs.b;
-        c = rhs.c;
-        d = rhs.d;
-        e = OS::Millipoint(0);
-        f = OS::Millipoint(0);
-        return *this;
-    }
-
-    static Matrix identity() {
-        Matrix matrix;
-        matrix.a = Draw::TransformUnit::fromInt(1);
-        matrix.b = Draw::TransformUnit::fromInt(0);
-        matrix.c = Draw::TransformUnit::fromInt(0);
-        matrix.d = Draw::TransformUnit::fromInt(1);
-        matrix.e = OS::Millipoint(0);
-        matrix.f = OS::Millipoint(0);
-        return matrix;
-    }
-
-    bool isIdentity() const {
-        return a == Draw::TransformUnit::fromInt(1) &&
-        b.raw() == 0 &&
-        c.raw() == 0 &&
-        d == Draw::TransformUnit::fromInt(1) &&
-        e.raw() == 0 &&
-        f.raw() == 0;
-    }
-
-    Offset translation() const {
-        return Offset(e, f);
-    }
-
-    void appendTransform(const Draw::DimensionlessTransform& transform) {
-        Base::operator*=(transform);
-    }
-};
 
 enum PaintFlag /* : uint32_t */ {
     PaintFlag_None          =      0,

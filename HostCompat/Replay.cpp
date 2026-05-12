@@ -387,10 +387,10 @@ static Draw::Matrix argMatrix(const std::vector<std::string>& tokens,
     return matrix;
 }
 
-static Font::Matrix argFontMatrix(const std::vector<std::string>& tokens,
+static Font::PaintTransform argFontMatrix(const std::vector<std::string>& tokens,
                                   size_t offset)
 {
-    Font::Matrix matrix;
+    Font::PaintTransform matrix;
 
     matrix.a = Draw::TransformUnit::fromRaw(argSigned(tokens, offset, 65536));
     matrix.b = Draw::TransformUnit::fromRaw(argSigned(tokens, offset, 0));

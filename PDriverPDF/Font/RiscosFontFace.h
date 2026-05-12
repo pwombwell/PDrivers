@@ -2,6 +2,7 @@
 #define PDRIVERPDF_FONT_RISCOSFONTFACE_H
 
 #include "FontFace.h"
+#include "RLib/Font/FindTransform.h"
 
 namespace PDFFont {
 
@@ -36,7 +37,7 @@ public:
     bool load(const char* directory, uint32_t encoding);
     void clearTransform();
     bool transformUsed() const { return m_transformUsed; }
-    const Draw::Matrix& transform() const { return m_transform; }
+    const Font::FindTransform& transform() const { return m_transform; }
     const char* resolvedDirectory() const { return m_resolvedDirectory; }
 
     virtual bool addGlyphToSubset(uint32_t sourceCode,
@@ -90,7 +91,7 @@ private:
     uint32_t        m_metricWidthsOffset;
     uint32_t        m_metricCharCount;
     bool            m_transformUsed;
-    Draw::Matrix    m_transform;
+    Font::FindTransform m_transform;
     char            m_resolvedDirectory[768];
 };
 

@@ -56,23 +56,23 @@ private:
     PDFFontChunkPainter(const PDFFontChunkPainter&);
     PDFFontChunkPainter& operator=(const PDFFontChunkPainter&);
 
-    JobWS&                   m_job;
-    FontChunkPainter         m_painter;
-    PDF::FontRecord*         m_fontRecord;
-    PDF::FontRecord*         m_winAnsiFontRecord;
-    PDF::FontRecord*         m_riscosCIDFontRecord;
-    PDFFont::SimpleEncoding  m_simpleEncoding;
-    PDFFont::RiscosFontFace  m_riscosFontFace;
-    bool                     m_riscosFontFaceLoaded;
-    bool                     m_riscosCIDCodeAvailable[256];
-    uint16_t                 m_riscosCIDForCode[256];
+    JobWS&                  m_job;
+    FontChunkPainter        m_painter;
+    PDF::FontRecord*        m_fontRecord;
+    PDF::FontRecord*        m_winAnsiFontRecord;
+    PDF::FontRecord*        m_riscosCIDFontRecord;
+    PDFFont::SimpleEncoding m_simpleEncoding;
+    PDFFont::RiscosFontFace m_riscosFontFace;
+    bool                    m_riscosFontFaceLoaded;
+    bool                    m_riscosCIDCodeAvailable[256];
+    uint16_t                m_riscosCIDForCode[256];
 
     // Info about the currently-used font.
     // The chunk painter outputs PDF to transform the font (eg. for oblique),
     // rather than generating a second (set of) fonts.
-    Base::Fixed<4>           m_fontSize;
-    bool                     m_fontTransformUsed;
-    Draw::Matrix             m_fontTransform;
+    Base::Fixed<4>          m_fontSize;
+    bool                    m_fontTransformUsed;
+    Font::FindTransform     m_fontTransform;
 
 #if PDFTextSpeedUps
 #else

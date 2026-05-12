@@ -23,7 +23,7 @@ private:
                   Font::PaintFlag flags,
                   Font::Point position,
                   const FontPaintCoords* coordBlock,
-                  const Font::Matrix* matrix,
+                  const Font::PaintTransform* matrix,
                   uint32_t length);
     MyError setFontColours(int32_t bg,
                            int32_t fg,
