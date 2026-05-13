@@ -45,10 +45,19 @@ public:
                                   const char* name,
                                   uint16_t sid,
                                   Subset& subset) const;
+    bool addBlankGlyphToSubset(uint32_t sourceCode,
+                               uint8_t subsetCode,
+                               const char* name,
+                               uint16_t sid,
+                               Subset& subset) const;
     bool addGlyphToCIDSubset(uint32_t sourceCode,
                              uint16_t cid,
                              uint32_t unicode,
                              CIDSubset& subset) const;
+    bool addBlankGlyphToCIDSubset(uint32_t sourceCode,
+                                  uint16_t cid,
+                                  uint32_t unicode,
+                                  CIDSubset& subset) const;
 
     int32_t designSize() const { return m_designSize; }
     uint32_t glyphChunkCount() const { return m_chunkCount; }

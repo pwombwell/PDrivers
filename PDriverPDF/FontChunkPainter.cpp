@@ -27,6 +27,81 @@
 #define SEPARATOR '/'
 #endif
 
+static const char* fontWinAnsiGlyphName(uint8_t code)
+{
+    static const char* names[256] = {
+        ".notdef", ".notdef", ".notdef", ".notdef",
+        ".notdef", ".notdef", ".notdef", ".notdef",
+        ".notdef", ".notdef", ".notdef", ".notdef",
+        ".notdef", ".notdef", ".notdef", ".notdef",
+        ".notdef", ".notdef", ".notdef", ".notdef",
+        ".notdef", ".notdef", ".notdef", ".notdef",
+        ".notdef", ".notdef", ".notdef", ".notdef",
+        ".notdef", ".notdef", ".notdef", ".notdef",
+        "space", "exclam", "quotedbl", "numbersign",
+        "dollar", "percent", "ampersand", "quotesingle",
+        "parenleft", "parenright", "asterisk", "plus",
+        "comma", "hyphen", "period", "slash",
+        "zero", "one", "two", "three",
+        "four", "five", "six", "seven",
+        "eight", "nine", "colon", "semicolon",
+        "less", "equal", "greater", "question",
+        "at", "A", "B", "C",
+        "D", "E", "F", "G",
+        "H", "I", "J", "K",
+        "L", "M", "N", "O",
+        "P", "Q", "R", "S",
+        "T", "U", "V", "W",
+        "X", "Y", "Z", "bracketleft",
+        "backslash", "bracketright", "asciicircum", "underscore",
+        "grave", "a", "b", "c",
+        "d", "e", "f", "g",
+        "h", "i", "j", "k",
+        "l", "m", "n", "o",
+        "p", "q", "r", "s",
+        "t", "u", "v", "w",
+        "x", "y", "z", "braceleft",
+        "bar", "braceright", "asciitilde", ".notdef",
+        "Euro", ".notdef", "quotesinglbase", "florin",
+        "quotedblbase", "ellipsis", "dagger", "daggerdbl",
+        "circumflex", "perthousand", "Scaron", "guilsinglleft",
+        "OE", ".notdef", "Zcaron", ".notdef",
+        ".notdef", "quoteleft", "quoteright", "quotedblleft",
+        "quotedblright", "bullet", "endash", "emdash",
+        "tilde", "trademark", "scaron", "guilsinglright",
+        "oe", ".notdef", "zcaron", "Ydieresis",
+        "space", "exclamdown", "cent", "sterling",
+        "currency", "yen", "brokenbar", "section",
+        "dieresis", "copyright", "ordfeminine", "guillemotleft",
+        "logicalnot", "hyphen", "registered", "macron",
+        "degree", "plusminus", "twosuperior", "threesuperior",
+        "acute", "mu", "paragraph", "periodcentered",
+        "cedilla", "onesuperior", "ordmasculine", "guillemotright",
+        "onequarter", "onehalf", "threequarters", "questiondown",
+        "Agrave", "Aacute", "Acircumflex", "Atilde",
+        "Adieresis", "Aring", "AE", "Ccedilla",
+        "Egrave", "Eacute", "Ecircumflex", "Edieresis",
+        "Igrave", "Iacute", "Icircumflex", "Idieresis",
+        "Eth", "Ntilde", "Ograve", "Oacute",
+        "Ocircumflex", "Otilde", "Odieresis", "multiply",
+        "Oslash", "Ugrave", "Uacute", "Ucircumflex",
+        "Udieresis", "Yacute", "Thorn", "germandbls",
+        "agrave", "aacute", "acircumflex", "atilde",
+        "adieresis", "aring", "ae", "ccedilla",
+        "egrave", "eacute", "ecircumflex", "edieresis",
+        "igrave", "iacute", "icircumflex", "idieresis",
+        "eth", "ntilde", "ograve", "oacute",
+        "ocircumflex", "otilde", "odieresis", "divide",
+        "oslash", "ugrave", "uacute", "ucircumflex",
+        "udieresis", "yacute", "thorn", "ydieresis"
+    };
+
+    if (strcmp(names[code], ".notdef") == 0)
+        return nullptr;
+
+    return names[code];
+}
+
 PDFFontChunkPainter::PDFFontChunkPainter(JobWS& job)
     : m_job(job)
     , m_painter(*this, job)
@@ -724,12 +799,8 @@ MyError PDFFontChunkPainter::selectFont(FontHandle font, const Font::ReadDefn& d
                                                                             FontNameEntry::Word(PDriverMiscOp_PS_Font),
                                                                             FontNameEntry::Word(PDriverMiscOp_PS_DF));
 
-    MyError err = m_job.m_pdfDocument.registerFont(resolution.name(),
-                                                   PDF::FontEncoding_BuiltIn,
-                                                   m_fontRecord);
-    if (err)
-        return err;
-
+    MyError err = nullptr;
+    m_fontRecord = nullptr;
     m_winAnsiFontRecord = nullptr;
     m_riscosCIDFontRecord = nullptr;
     m_simpleEncoding = PDFFont::simpleEncodingForIdentifier(defn.getIdentifier());
@@ -761,6 +832,14 @@ MyError PDFFontChunkPainter::selectFont(FontHandle font, const Font::ReadDefn& d
 
             updateRiscosCIDEncodingMap();
         }
+    }
+
+    if (!m_riscosFontFaceLoaded) {
+        err = m_job.m_pdfDocument.registerFont(resolution.name(),
+                                               PDF::FontEncoding_BuiltIn,
+                                               m_fontRecord);
+        if (err)
+            return err;
     }
 
     if (!m_riscosFontFaceLoaded &&
@@ -812,22 +891,22 @@ MyError PDFFontChunkPainter::loadRiscosGlyphCodeMap(FontHandle font)
             return nullptr;
         }
 
-        if (nextCharacter < 0)
-            return nullptr;
-        if ((uint32_t)nextCharacter <= character)
-            return nullptr;
-
-        if (nextCharacter < 256 && internalCode >= 0) {
-            m_riscosGlyphCodeAvailable[nextCharacter] = true;
-            m_riscosGlyphCodeForCode[nextCharacter] = (uint32_t)internalCode;
+        if (character < 256 && internalCode >= 0) {
+            m_riscosGlyphCodeAvailable[character] = true;
+            m_riscosGlyphCodeForCode[character] = (uint32_t)internalCode;
         }
         if (internalCode >= 0) {
             PDFRiscosGlyphCodeMapEntry entry;
-            entry.character = (uint32_t)nextCharacter;
+            entry.character = character;
             entry.glyphCode = (uint32_t)internalCode;
             if (!m_riscosGlyphCodeMap.append(entry))
                 return MyError::OOM();
         }
+
+        if (nextCharacter < 0)
+            return nullptr;
+        if ((uint32_t)nextCharacter <= character)
+            return nullptr;
 
         character = (uint32_t)nextCharacter;
     }
@@ -934,21 +1013,30 @@ MyError PDFFontChunkPainter::ensureRiscosWinAnsiGlyphs(const uint8_t* bytes,
         if (m_winAnsiFontRecord->type1CContains(winAnsi))
             continue;
 
-        uint32_t glyphCode = 0;
-        if (!riscosGlyphCodeForCharacter(character, glyphCode))
-            return nullptr;
-
-        char glyphName[8];
-        if (snprintf(glyphName, sizeof(glyphName), "g%02X", (unsigned)winAnsi) < 0)
+        const char* glyphName = fontWinAnsiGlyphName(winAnsi);
+        if (glyphName == nullptr)
             return nullptr;
 
         uint16_t sid = (uint16_t)(391 + m_winAnsiFontRecord->type1CSubset().glyphCount());
-        if (!m_riscosFontFace.addGlyphToSubset(glyphCode,
-                                               winAnsi,
-                                               glyphName,
-                                               sid,
-                                               m_winAnsiFontRecord->type1CSubset()))
-            return nullptr;
+        if (winAnsi == 32 || winAnsi == 160) {
+            if (!m_riscosFontFace.addBlankGlyphToSubset(32,
+                                                        winAnsi,
+                                                        glyphName,
+                                                        sid,
+                                                        m_winAnsiFontRecord->type1CSubset()))
+                return nullptr;
+        } else {
+            uint32_t glyphCode = 0;
+            if (!riscosGlyphCodeForCharacter(character, glyphCode))
+                return nullptr;
+
+            if (!m_riscosFontFace.addGlyphToSubset(glyphCode,
+                                                   winAnsi,
+                                                   glyphName,
+                                                   sid,
+                                                   m_winAnsiFontRecord->type1CSubset()))
+                return nullptr;
+        }
     }
 
     complete = true;
@@ -999,15 +1087,23 @@ MyError PDFFontChunkPainter::ensureRiscosCIDGlyphs(const uint8_t* bytes,
         if (m_riscosCIDFontRecord->cidContains(cid))
             continue;
 
-        uint32_t glyphCode = 0;
-        if (!riscosGlyphCodeForCharacter(character, glyphCode))
-            return nullptr;
+        if (unicode == 32 || unicode == 160) {
+            if (!m_riscosFontFace.addBlankGlyphToCIDSubset(32,
+                                                           cid,
+                                                           unicode,
+                                                           m_riscosCIDFontRecord->cidSubset()))
+                return nullptr;
+        } else {
+            uint32_t glyphCode = 0;
+            if (!riscosGlyphCodeForCharacter(character, glyphCode))
+                return nullptr;
 
-        if (!m_riscosFontFace.addGlyphToCIDSubset(glyphCode,
-                                                  cid,
-                                                  unicode,
-                                                  m_riscosCIDFontRecord->cidSubset()))
-            return nullptr;
+            if (!m_riscosFontFace.addGlyphToCIDSubset(glyphCode,
+                                                      cid,
+                                                      unicode,
+                                                      m_riscosCIDFontRecord->cidSubset()))
+                return nullptr;
+        }
     }
 
     complete = true;
@@ -1086,7 +1182,7 @@ MyError PDFFontChunkPainter::fillRect(const Font::Rect& rect, uint32_t bbGGRR00)
 
 MyError PDFFontChunkPainter::paintText(const FontChunkPaint& paint, uint32_t bbGGRR00)
 {
-    if (m_fontRecord == nullptr)
+    if (m_fontRecord == nullptr && !m_riscosFontFaceLoaded)
         return nullptr;
 
     MyError err = nullptr;
@@ -1264,6 +1360,9 @@ skipUTF8CID:
         fontRecord = m_riscosCIDFontRecord;
     }
 skipSimpleCID:
+
+    if (fontRecord == nullptr)
+        goto cleanup;
 
     if ((err = output.str("BT\n/F")) != nullptr)
         goto cleanup;

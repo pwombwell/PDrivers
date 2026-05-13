@@ -651,27 +651,27 @@ static MyError pdf_output_embedded_font(JobWS& job, PDF::FontRecord* rec)
         return err;
     if ((err = output.str(" /Flags 32 /FontBBox [")) != nullptr)
         return err;
-    if ((err = output.numSpace(rec->bboxX0())) != nullptr)
+    if ((err = output.numSpace(rec->bbox().x0)) != nullptr)
         return err;
-    if ((err = output.numSpace(rec->bboxY0())) != nullptr)
+    if ((err = output.numSpace(rec->bbox().y0)) != nullptr)
         return err;
-    if ((err = output.numSpace(rec->bboxX1())) != nullptr)
+    if ((err = output.numSpace(rec->bbox().x1)) != nullptr)
         return err;
-    if ((err = output.num(rec->bboxY1())) != nullptr)
+    if ((err = output.num(rec->bbox().y1)) != nullptr)
         return err;
     if ((err = output.str(']')) != nullptr)
         return err;
     if ((err = output.str(" /ItalicAngle 0 /Ascent ")) != nullptr)
         return err;
-    if ((err = output.num(rec->bboxY1())) != nullptr)
+    if ((err = output.num(rec->bbox().y1)) != nullptr)
         return err;
     if ((err = output.str(" /Descent ")) != nullptr)
         return err;
-    if ((err = output.num(rec->bboxY0())) != nullptr)
+    if ((err = output.num(rec->bbox().y0)) != nullptr)
         return err;
     if ((err = output.str(" /CapHeight ")) != nullptr)
         return err;
-    if ((err = output.num(rec->bboxY1())) != nullptr)
+    if ((err = output.num(rec->bbox().y1)) != nullptr)
         return err;
     if ((err = output.str(" /StemV 80 /FontFile3 ")) != nullptr)
         return err;
@@ -888,25 +888,25 @@ static MyError pdf_output_embedded_cid_font(JobWS& job, PDF::FontRecord* rec)
         return err;
     if ((err = output.str(" /Flags 32 /FontBBox [")) != nullptr)
         return err;
-    if ((err = output.numSpace(rec->bboxX0())) != nullptr)
+    if ((err = output.numSpace(rec->bbox().x0)) != nullptr)
         return err;
-    if ((err = output.numSpace(rec->bboxY0())) != nullptr)
+    if ((err = output.numSpace(rec->bbox().y0)) != nullptr)
         return err;
-    if ((err = output.numSpace(rec->bboxX1())) != nullptr)
+    if ((err = output.numSpace(rec->bbox().x1)) != nullptr)
         return err;
-    if ((err = output.num(rec->bboxY1())) != nullptr)
+    if ((err = output.num(rec->bbox().y1)) != nullptr)
         return err;
     if ((err = output.str("] /ItalicAngle 0 /Ascent ")) != nullptr)
         return err;
-    if ((err = output.num(rec->bboxY1())) != nullptr)
+    if ((err = output.num(rec->bbox().y1)) != nullptr)
         return err;
     if ((err = output.str(" /Descent ")) != nullptr)
         return err;
-    if ((err = output.num(rec->bboxY0())) != nullptr)
+    if ((err = output.num(rec->bbox().y0)) != nullptr)
         return err;
     if ((err = output.str(" /CapHeight ")) != nullptr)
         return err;
-    if ((err = output.num(rec->bboxY1())) != nullptr)
+    if ((err = output.num(rec->bbox().y1)) != nullptr)
         return err;
     if ((err = output.str(" /StemV 80 /FontFile3 ")) != nullptr)
         return err;

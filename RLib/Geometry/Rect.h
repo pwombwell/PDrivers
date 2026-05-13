@@ -31,6 +31,8 @@ struct Rect {
         : x0(bottomLeft.dx), y0(bottomLeft.dy), x1(x0 + size.width), y1(y0 + size.height)
     { }
 
+    static Rect makeEmpty() { Rect r; r.setEmpty(); return r; }
+
     T width() const { return x1 - x0; }
     T height() const { return y1 - y0; }
 

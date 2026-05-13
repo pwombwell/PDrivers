@@ -9,37 +9,34 @@ namespace PDF {
 FontRecord::FontRecord(ObjectId objectId,
                        uint32_t resourceId,
                        FontEncoding encoding,
-                       const char* name) :
-    ObjectRecord(objectId),
-    m_next(nullptr),
-    m_resourceId(resourceId),
-    m_encoding(encoding),
-    m_program(FontProgram_Base14),
-    m_initialName(name),
-    m_name(nullptr),
-    m_descendantObjectId(),
-    m_descriptorObjectId(),
-    m_fontFileObjectId(),
-    m_toUnicodeObjectId(),
-    m_initialFontFileData(nullptr),
-    m_initialCids(nullptr),
-    m_initialCidWidths(nullptr),
-    m_initialUnicodes(nullptr),
-    m_fontFileData(nullptr),
-    m_fontFileLength(0),
-    m_dynamicEmbedded(false),
-    m_firstChar(0),
-    m_lastChar(0),
-    m_bboxX0(0),
-    m_bboxY0(0),
-    m_bboxX1(0),
-    m_bboxY1(0),
-    m_cids(nullptr),
-    m_cidWidths(nullptr),
-    m_unicodes(nullptr),
-    m_cidCount(0),
-    m_type1CSubset(),
-    m_cidSubset()
+                       const char* name)
+    : ObjectRecord(objectId)
+    , m_next(nullptr)
+    , m_resourceId(resourceId)
+    , m_encoding(encoding)
+    , m_program(FontProgram_Base14)
+    , m_initialName(name)
+    , m_name(nullptr)
+    , m_descendantObjectId()
+    , m_descriptorObjectId()
+    , m_fontFileObjectId()
+    , m_toUnicodeObjectId()
+    , m_initialFontFileData(nullptr)
+    , m_initialCids(nullptr)
+    , m_initialCidWidths(nullptr)
+    , m_initialUnicodes(nullptr)
+    , m_fontFileData(nullptr)
+    , m_fontFileLength(0)
+    , m_dynamicEmbedded(false)
+    , m_firstChar(0)
+    , m_lastChar(0)
+    , m_bbox(Geometry::Rect<int32_t>::makeEmpty())
+    , m_cids(nullptr)
+    , m_cidWidths(nullptr)
+    , m_unicodes(nullptr)
+    , m_cidCount(0)
+    , m_type1CSubset()
+    , m_cidSubset()
 {
     for (uint32_t i = 0; i < 256; ++i) {
         m_widths[i] = 0;
@@ -57,40 +54,34 @@ FontRecord::FontRecord(ObjectId objectId,
                        uint8_t firstChar,
                        uint8_t lastChar,
                        const int32_t* widths,
-                       int32_t bboxX0,
-                       int32_t bboxY0,
-                       int32_t bboxX1,
-                       int32_t bboxY1) :
-    ObjectRecord(objectId),
-    m_next(nullptr),
-    m_resourceId(resourceId),
-    m_encoding(encoding),
-    m_program(FontProgram_Type1C),
-    m_initialName(name),
-    m_name(nullptr),
-    m_descendantObjectId(),
-    m_descriptorObjectId(descriptorObjectId),
-    m_fontFileObjectId(fontFileObjectId),
-    m_toUnicodeObjectId(),
-    m_initialFontFileData(fontFileData),
-    m_initialCids(nullptr),
-    m_initialCidWidths(nullptr),
-    m_initialUnicodes(nullptr),
-    m_fontFileData(nullptr),
-    m_fontFileLength(fontFileLength),
-    m_dynamicEmbedded(false),
-    m_firstChar(firstChar),
-    m_lastChar(lastChar),
-    m_bboxX0(bboxX0),
-    m_bboxY0(bboxY0),
-    m_bboxX1(bboxX1),
-    m_bboxY1(bboxY1),
-    m_cids(nullptr),
-    m_cidWidths(nullptr),
-    m_unicodes(nullptr),
-    m_cidCount(0),
-    m_type1CSubset(),
-    m_cidSubset()
+                       const Geometry::Rect<int32_t>& bbox)
+    : ObjectRecord(objectId)
+    , m_next(nullptr)
+    , m_resourceId(resourceId)
+    , m_encoding(encoding)
+    , m_program(FontProgram_Type1C)
+    , m_initialName(name)
+    , m_name(nullptr)
+    , m_descendantObjectId()
+    , m_descriptorObjectId(descriptorObjectId)
+    , m_fontFileObjectId(fontFileObjectId)
+    , m_toUnicodeObjectId()
+    , m_initialFontFileData(fontFileData)
+    , m_initialCids(nullptr)
+    , m_initialCidWidths(nullptr)
+    , m_initialUnicodes(nullptr)
+    , m_fontFileData(nullptr)
+    , m_fontFileLength(fontFileLength)
+    , m_dynamicEmbedded(false)
+    , m_firstChar(firstChar)
+    , m_lastChar(lastChar)
+    , m_bbox(bbox)
+    , m_cids(nullptr)
+    , m_cidWidths(nullptr)
+    , m_unicodes(nullptr)
+    , m_cidCount(0)
+    , m_type1CSubset()
+    , m_cidSubset()
 {
     for (uint32_t i = 0; i < 256; ++i) {
         m_widths[i] = widths[i];
@@ -123,10 +114,7 @@ FontRecord::FontRecord(ObjectId objectId,
     m_dynamicEmbedded(true),
     m_firstChar(0),
     m_lastChar(0),
-    m_bboxX0(0),
-    m_bboxY0(0),
-    m_bboxX1(0),
-    m_bboxY1(0),
+    m_bbox(Geometry::Rect<int32_t>::makeEmpty()),
     m_cids(nullptr),
     m_cidWidths(nullptr),
     m_unicodes(nullptr),
@@ -151,10 +139,8 @@ FontRecord::FontRecord(ObjectId objectId,
                        const int32_t* widths,
                        const uint32_t* unicodes,
                        uint32_t cidCount,
-                       int32_t bboxX0,
-                       int32_t bboxY0,
-                       int32_t bboxX1,
-                       int32_t bboxY1) :
+                       const Geometry::Rect<int32_t>& bbox)
+    :
     ObjectRecord(objectId),
     m_next(nullptr),
     m_resourceId(resourceId),
@@ -175,10 +161,7 @@ FontRecord::FontRecord(ObjectId objectId,
     m_dynamicEmbedded(false),
     m_firstChar(0),
     m_lastChar(0),
-    m_bboxX0(bboxX0),
-    m_bboxY0(bboxY0),
-    m_bboxX1(bboxX1),
-    m_bboxY1(bboxY1),
+    m_bbox(bbox),
     m_cids(nullptr),
     m_cidWidths(nullptr),
     m_unicodes(nullptr),
@@ -217,10 +200,7 @@ FontRecord::FontRecord(ObjectId objectId,
     m_dynamicEmbedded(true),
     m_firstChar(0),
     m_lastChar(0),
-    m_bboxX0(0),
-    m_bboxY0(0),
-    m_bboxX1(0),
-    m_bboxY1(0),
+    m_bbox(Geometry::Rect<int32_t>::makeEmpty()),
     m_cids(nullptr),
     m_cidWidths(nullptr),
     m_unicodes(nullptr),
@@ -341,7 +321,8 @@ bool FontRecord::prepareEmbeddedData()
             m_widths[i] = m_type1CSubset.width((uint8_t)i);
         m_firstChar = m_type1CSubset.firstCode();
         m_lastChar = m_type1CSubset.lastCode();
-        m_type1CSubset.fontBBox(m_bboxX0, m_bboxY0, m_bboxX1, m_bboxY1);
+
+        m_bbox = m_type1CSubset.fontBBox();
     } else if (m_program == FontProgram_CIDType0C) {
         if (m_cidSubset.empty()) {
             PDFFont::GlyphMetrics metrics;
@@ -368,7 +349,7 @@ bool FontRecord::prepareEmbeddedData()
             m_unicodes[i] = m_cidSubset.unicodeAt(i);
         }
 
-        m_cidSubset.fontBBox(m_bboxX0, m_bboxY0, m_bboxX1, m_bboxY1);
+        m_bbox = m_cidSubset.fontBBox();
     } else {
         return true;
     }

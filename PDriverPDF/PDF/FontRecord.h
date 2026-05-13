@@ -20,6 +20,7 @@ public:
                uint32_t resourceId,
                FontEncoding encoding,
                const char* name);
+
     FontRecord(ObjectId objectId,
                uint32_t resourceId,
                FontEncoding encoding,
@@ -31,10 +32,8 @@ public:
                uint8_t firstChar,
                uint8_t lastChar,
                const int32_t* widths,
-               int32_t bboxX0,
-               int32_t bboxY0,
-               int32_t bboxX1,
-               int32_t bboxY1);
+               const Geometry::Rect<int32_t>& bbox);
+
     FontRecord(ObjectId objectId,
                uint32_t resourceId,
                FontEncoding encoding,
@@ -54,10 +53,8 @@ public:
                const int32_t* widths,
                const uint32_t* unicodes,
                uint32_t cidCount,
-               int32_t bboxX0,
-               int32_t bboxY0,
-               int32_t bboxX1,
-               int32_t bboxY1);
+               const Geometry::Rect<int32_t>& bbox);
+
     FontRecord(ObjectId objectId,
                uint32_t resourceId,
                const char* name,
@@ -88,10 +85,8 @@ public:
     uint8_t firstChar() const { return m_firstChar; }
     uint8_t lastChar() const { return m_lastChar; }
     int32_t width(uint8_t c) const { return m_widths[c]; }
-    int32_t bboxX0() const { return m_bboxX0; }
-    int32_t bboxY0() const { return m_bboxY0; }
-    int32_t bboxX1() const { return m_bboxX1; }
-    int32_t bboxY1() const { return m_bboxY1; }
+
+    const Geometry::Rect<int32_t>& bbox() const { return m_bbox; }
 
     uint32_t cidCount() const { return m_cidCount; }
     uint16_t cidAt(uint32_t index) const { return m_cids[index]; }
@@ -134,10 +129,9 @@ private:
     uint8_t       m_firstChar;
     uint8_t       m_lastChar;
     int32_t       m_widths[256];
-    int32_t       m_bboxX0;
-    int32_t       m_bboxY0;
-    int32_t       m_bboxX1;
-    int32_t       m_bboxY1;
+
+    Geometry::Rect<int32_t> m_bbox;
+
     uint16_t*     m_cids;
     int32_t*      m_cidWidths;
     uint32_t*     m_unicodes;

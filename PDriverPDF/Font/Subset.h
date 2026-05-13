@@ -112,7 +112,8 @@ public:
     int32_t width(uint8_t code) const;
 
     int32_t defaultWidth() const;
-    void fontBBox(int32_t& x0, int32_t& y0, int32_t& x1, int32_t& y1) const;
+
+    Geometry::Rect<int32_t> fontBBox() const;
 
 private:
     SubsetCodeMap m_codeMap;

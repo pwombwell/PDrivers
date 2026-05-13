@@ -33,7 +33,7 @@ public:
     uint16_t maxCID() const;
     int32_t widthAt(uint32_t index) const;
     int32_t defaultWidth() const;
-    void fontBBox(int32_t& x0, int32_t& y0, int32_t& x1, int32_t& y1) const;
+    Geometry::Rect<int32_t> fontBBox() const;
 
 private:
     CIDSubset(const CIDSubset&);

@@ -1167,7 +1167,7 @@ MyError enumerateCharacters(FontHandle font,
 {
     UNUSED(font);
 
-    if (character >= 255) {
+    if (character > 255) {
         nextCharacter = -1;
         internalCode = -1;
         return nullptr;
@@ -1175,10 +1175,12 @@ MyError enumerateCharacters(FontHandle font,
 
     if (character < 32)
         nextCharacter = 32;
+    else if (character == 255)
+        nextCharacter = -1;
     else
         nextCharacter = (int32_t)character + 1;
 
-    internalCode = nextCharacter;
+    internalCode = character < 32 ? -1 : (int32_t)character;
     return nullptr;
 }
 

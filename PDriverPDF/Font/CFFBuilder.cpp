@@ -121,20 +121,17 @@ static bool appendDictLongInt(RLib::Vector<uint8_t>& bytes, int32_t value)
 }
 
 static bool appendTopDict(RLib::Vector<uint8_t>& bytes,
-                          int32_t bboxX0,
-                          int32_t bboxY0,
-                          int32_t bboxX1,
-                          int32_t bboxY1,
+                          const Geometry::Rect<int32_t>& bbox,
                           uint16_t encodingOffset,
                           uint16_t charsetOffset,
                           uint16_t charStringsOffset,
                           uint16_t privateLength,
                           uint16_t privateOffset)
 {
-    if (!appendDictShortInt(bytes, (int16_t)bboxX0) ||
-        !appendDictShortInt(bytes, (int16_t)bboxY0) ||
-        !appendDictShortInt(bytes, (int16_t)bboxX1) ||
-        !appendDictShortInt(bytes, (int16_t)bboxY1) ||
+    if (!appendDictShortInt(bytes, (int16_t)bbox.x0) ||
+        !appendDictShortInt(bytes, (int16_t)bbox.y0) ||
+        !appendDictShortInt(bytes, (int16_t)bbox.x1) ||
+        !appendDictShortInt(bytes, (int16_t)bbox.y1) ||
         !appendByte(bytes, 5))
         return false;
 
@@ -156,20 +153,17 @@ static bool appendTopDict(RLib::Vector<uint8_t>& bytes,
 }
 
 static bool appendCIDTopDict(RLib::Vector<uint8_t>& bytes,
-                             int32_t bboxX0,
-                             int32_t bboxY0,
-                             int32_t bboxX1,
-                             int32_t bboxY1,
+                             const Geometry::Rect<int32_t>& bbox,
                              uint32_t cidCount,
                              uint32_t charsetOffset,
                              uint32_t charStringsOffset,
                              uint32_t fdArrayOffset,
                              uint32_t fdSelectOffset)
 {
-    if (!appendDictShortInt(bytes, (int16_t)bboxX0) ||
-        !appendDictShortInt(bytes, (int16_t)bboxY0) ||
-        !appendDictShortInt(bytes, (int16_t)bboxX1) ||
-        !appendDictShortInt(bytes, (int16_t)bboxY1) ||
+    if (!appendDictShortInt(bytes, (int16_t)bbox.x0) ||
+        !appendDictShortInt(bytes, (int16_t)bbox.y0) ||
+        !appendDictShortInt(bytes, (int16_t)bbox.x1) ||
+        !appendDictShortInt(bytes, (int16_t)bbox.y1) ||
         !appendByte(bytes, 5))
         return false;
 
@@ -351,7 +345,7 @@ bool CFFBuilder::buildType1C(const char* fontName, const Subset& subset)
         return false;
 
     uint32_t glyphCount = subset.glyphCount();
-    if (glyphCount >= 65535)
+    if (glyphCount >= 0xffffu)
         return false;
 
     uint16_t charStringCount = (uint16_t)(glyphCount + 1);
@@ -429,17 +423,10 @@ bool CFFBuilder::buildType1C(const char* fontName, const Subset& subset)
     if (!topDict.reserve(topDictLength[0]))
         return false;
 
-    int32_t bboxX0;
-    int32_t bboxY0;
-    int32_t bboxX1;
-    int32_t bboxY1;
-    subset.fontBBox(bboxX0, bboxY0, bboxX1, bboxY1);
+    Geometry::Rect<int32_t> bbox(subset.fontBBox());
 
     if (!appendTopDict(topDict,
-                       bboxX0,
-                       bboxY0,
-                       bboxX1,
-                       bboxY1,
+                       bbox,
                        encodingOffset,
                        charsetOffset,
                        charStringsOffset,
@@ -502,7 +489,7 @@ bool CFFBuilder::buildCIDType0C(const char* fontName, const CIDSubset& subset)
         return false;
 
     uint32_t glyphCount = subset.glyphCount();
-    if (glyphCount >= 65535)
+    if (glyphCount >= 0xffffu)
         return false;
 
     uint16_t charStringCount = (uint16_t)(glyphCount + 1);
@@ -569,17 +556,10 @@ bool CFFBuilder::buildCIDType0C(const char* fontName, const CIDSubset& subset)
     if (!topDict.reserve(topDictLength[0]))
         return false;
 
-    int32_t bboxX0;
-    int32_t bboxY0;
-    int32_t bboxX1;
-    int32_t bboxY1;
-    subset.fontBBox(bboxX0, bboxY0, bboxX1, bboxY1);
+    Geometry::Rect<int32_t> bbox = subset.fontBBox();
 
     if (!appendCIDTopDict(topDict,
-                          bboxX0,
-                          bboxY0,
-                          bboxX1,
-                          bboxY1,
+                          bbox,
                           (uint32_t)subset.maxCID() + 1,
                           charsetOffset,
                           charStringsOffset,

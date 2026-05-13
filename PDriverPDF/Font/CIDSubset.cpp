@@ -77,25 +77,18 @@ int32_t CIDSubset::defaultWidth() const
     return m_glyphs[0].glyph->metrics().advanceWidth;
 }
 
-void CIDSubset::fontBBox(int32_t& x0, int32_t& y0, int32_t& x1, int32_t& y1) const
+Geometry::Rect<int32_t> CIDSubset::fontBBox() const
 {
-    if (m_glyphs.empty()) {
-        x0 = 0;
-        y0 = 0;
-        x1 = 0;
-        y1 = 0;
-        return;
-    }
+    Geometry::Rect<int32_t> bbox;
+    bbox.setEmpty();
 
-    Geometry::Rect<int32_t> bbox(m_glyphs[0].glyph->metrics().bbox);
+    if (m_glyphs.empty())
+        return bbox;
 
-    for (uint32_t i = 1; i < m_glyphs.size(); ++i)
+    for (uint32_t i = 0; i < m_glyphs.size(); ++i)
         bbox.unionWith(m_glyphs[i].glyph->metrics().bbox);
 
-    x0 = bbox.x0;
-    y0 = bbox.y0;
-    x1 = bbox.x1;
-    y1 = bbox.y1;
+    return bbox;
 }
 
 } // namespace PDFFont

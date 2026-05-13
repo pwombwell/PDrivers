@@ -50,7 +50,7 @@ static bool makePath(char* out, uint32_t outSize, const char* directory, const c
     bool needsSeparator = true;
 #else
     bool needsSeparator = directoryLength != 0 &&
-                          directory[directoryLength - 1] != 'SEPARATOR';
+                          directory[directoryLength - 1] != SEPARATOR;
 #endif
 
     uint32_t total = directoryLength + (needsSeparator ? 1 : 0) + leafLength + 1;
@@ -303,7 +303,7 @@ bool RiscosFontFace::loadResolved(const char* directory, uint32_t encoding, uint
         (uint32_t)metricLeafNoTypeLength >= sizeof(metricLeafNoType))
         return false;
 
-        debugLog("[loadResolved] dir:%s leaf:%s", directory, outlineLeaf);
+    debugLog("[loadResolved] dir:%s leaf:%s", directory, outlineLeaf);
     if (!loadFirstExisting(m_outlines,
                            directory,
                            outlineLeaf,
@@ -671,6 +671,19 @@ bool RiscosFontFace::addGlyphToSubset(uint32_t sourceCode,
     return true;
 }
 
+bool RiscosFontFace::addBlankGlyphToSubset(uint32_t sourceCode,
+                                           uint8_t subsetCode,
+                                           const char* name,
+                                           uint16_t sid,
+                                           Subset& subset) const
+{
+    GlyphMetrics metrics;
+    metrics.advanceWidth = widthForCode(sourceCode);
+    metrics.bbox.set(0, 0, 0, 0);
+
+    return subset.addGlyph(subsetCode, name, sid, metrics) != nullptr;
+}
+
 bool RiscosFontFace::addGlyphToCIDSubset(uint32_t sourceCode,
                                          uint16_t cid,
                                          uint32_t unicode,
@@ -710,6 +723,18 @@ bool RiscosFontFace::addGlyphToCIDSubset(uint32_t sourceCode,
     }
 
     return true;
+}
+
+bool RiscosFontFace::addBlankGlyphToCIDSubset(uint32_t sourceCode,
+                                              uint16_t cid,
+                                              uint32_t unicode,
+                                              CIDSubset& subset) const
+{
+    GlyphMetrics metrics;
+    metrics.advanceWidth = widthForCode(sourceCode);
+    metrics.bbox.set(0, 0, 0, 0);
+
+    return subset.addGlyph(cid, unicode, metrics) != nullptr;
 }
 
 } // namespace PDFFont

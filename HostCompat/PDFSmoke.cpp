@@ -138,17 +138,17 @@ int main(int argc, char** argv)
                 return 1;
             }
         } else {
-            smokeCode = 1;
+            smokeCode = 'A';
 
             err = job.m_pdfDocument.registerDynamicType1CFont("RiscosA",
-                                                              PDF::FontEncoding_BuiltIn,
+                                                              PDF::FontEncoding_WinAnsi,
                                                               font);
             if (reportError("registerDynamicType1CFont", err)) {
                 close(fd);
                 return 1;
             }
 
-            if (!fontFace.addGlyphToSubset('A', smokeCode, "g0", 391, font->type1CSubset())) {
+            if (!fontFace.addGlyphToSubset('A', smokeCode, "A", 391, font->type1CSubset())) {
                 fprintf(stderr, "Unable to read glyph A from %s\n", fontDirectory);
                 close(fd);
                 return 1;

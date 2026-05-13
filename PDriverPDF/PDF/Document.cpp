@@ -148,11 +148,7 @@ MyError Document::registerType1CFont(const char* fontName,
     for (uint32_t i = 0; i < 256; ++i)
         widths[i] = subset.width((uint8_t)i);
 
-    int32_t bboxX0;
-    int32_t bboxY0;
-    int32_t bboxX1;
-    int32_t bboxY1;
-    subset.fontBBox(bboxX0, bboxY0, bboxX1, bboxY1);
+    Geometry::Rect<int32_t> bbox(subset.fontBBox());
 
     fontRecord = new FontRecord(newObject(),
                                 m_resources.newFontResourceId(),
@@ -165,10 +161,7 @@ MyError Document::registerType1CFont(const char* fontName,
                                 subset.firstCode(),
                                 subset.lastCode(),
                                 widths,
-                                bboxX0,
-                                bboxY0,
-                                bboxX1,
-                                bboxY1);
+                                bbox);
     if (fontRecord == nullptr || !fontRecord->init()) {
         delete fontRecord;
         fontRecord = nullptr;
@@ -230,11 +223,7 @@ MyError Document::registerCIDType0CFont(const char* fontName,
             return MyError::OOM();
     }
 
-    int32_t bboxX0;
-    int32_t bboxY0;
-    int32_t bboxX1;
-    int32_t bboxY1;
-    subset.fontBBox(bboxX0, bboxY0, bboxX1, bboxY1);
+    Geometry::Rect<int32_t> bbox = subset.fontBBox();
 
     fontRecord = new FontRecord(newObject(),
                                 m_resources.newFontResourceId(),
@@ -249,10 +238,7 @@ MyError Document::registerCIDType0CFont(const char* fontName,
                                 widths.data(),
                                 unicodes.data(),
                                 subset.glyphCount(),
-                                bboxX0,
-                                bboxY0,
-                                bboxX1,
-                                bboxY1);
+                                bbox);
     if (fontRecord == nullptr || !fontRecord->init()) {
         delete fontRecord;
         fontRecord = nullptr;

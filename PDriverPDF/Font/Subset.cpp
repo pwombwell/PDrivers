@@ -146,26 +146,15 @@ int32_t Subset::defaultWidth() const
     return m_glyphs[0]->metrics().advanceWidth;
 }
 
-void Subset::fontBBox(int32_t& x0, int32_t& y0, int32_t& x1, int32_t& y1) const
+Geometry::Rect<int32_t> Subset::fontBBox() const
 {
-    if (m_glyphCount == 0) {
-        x0 = 0;
-        y0 = 0;
-        x1 = 0;
-        y1 = 0;
-        return;
-    }
+    Geometry::Rect<int32_t> bbox;
+    bbox.setEmpty();
 
-    Geometry::Rect<int32_t> bbox(m_glyphs[0]->metrics().bbox);
-
-    for (uint32_t i = 1; i < m_glyphCount; ++i) {
+    for (uint32_t i = 0; i < m_glyphCount; ++i)
         bbox.unionWith(m_glyphs[i]->metrics().bbox);
-    }
 
-    x0 = bbox.x0;
-    y0 = bbox.y0;
-    x1 = bbox.x1;
-    y1 = bbox.y1;
+    return bbox;
 }
 
 } // namespace PDFFont
