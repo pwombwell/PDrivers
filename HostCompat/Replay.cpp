@@ -676,8 +676,8 @@ static std::string replayPSFontName(const std::string& name)
 static void addCapturedFontNameMap(ReplayState& replay, const std::string& name)
 {
     std::string psName = replayPSFontName(name);
-    (void)currentJob(replay).jobfontlist.addFont(CtrlString(name.c_str()),
-                                                 CtrlString(psName.c_str()),
+    (void)currentJob(replay).jobfontlist.addFont(Utils::CtrlStringView(name.c_str()),
+                                                 Utils::CtrlStringView(psName.c_str()),
                                                  FontNameEntry::Word(PDriverMiscOp_PS_Font),
                                                  FontNameEntry::AddFlag_None);
 }

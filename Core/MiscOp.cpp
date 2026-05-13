@@ -15,16 +15,16 @@ namespace MiscOp {
 
 MyError addFont(const OS::Regs& regs)
 {
-    CtrlString riscosName(regs.as<const char*>(1));
-    CtrlString alienName(regs.as<const char*>(2));
+    Utils::CtrlStringView riscosName(regs.as<const char*>(1));
+    Utils::CtrlStringView alienName(regs.as<const char*>(2));
     FontNameEntry::Word word = regs.as<FontNameEntry::Word>(3);
     FontNameEntry::AddFlag flags = regs.as<FontNameEntry::AddFlag>(4);
 
     return addFont(riscosName, alienName, word, flags);
 }
 
-MyError addFont(const CtrlString& riscosName,
-                const CtrlString& alienName,
+MyError addFont(const Utils::CtrlStringView& riscosName,
+                const Utils::CtrlStringView& alienName,
                 FontNameEntry::Word word,
                 FontNameEntry::AddFlag addFlags)
 {

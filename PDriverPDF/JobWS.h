@@ -12,7 +12,7 @@
 #include "Common/ColTrans.h"
 #include "Common/ColourPixelValues.h"
 #include "Common/GraphicsContext.h"
-#include "Common/Font.h"
+#include "Common/DeclaredFont.h"
 #include "Common/PrinterFontName.h"
 #include "Core/Job.h"
 

@@ -3,10 +3,10 @@
 
 #include <stddef.h>
 
-#include "CtrlString.h"
 #include "PDriver.h"
 
 #include "RLib/Font/Identifier.h"
+#include "RLibX/Utils/CtrlStringView.h"
 #include "RLibX/Utils/List.h"
 
 class CoreWS;
@@ -43,8 +43,8 @@ public:
         AddFlag_OverwriteExisting = 1u<<0
     };
 
-    static FontNameEntry* create(const CtrlString& riscos,
-                                 const CtrlString& alien,
+    static FontNameEntry* create(const Utils::CtrlStringView& riscos,
+                                 const Utils::CtrlStringView& alien,
                                  FontNameEntry::Word word);
 
     FontNameEntry* clone() const;
@@ -56,7 +56,7 @@ public:
     Word word() const { return m_word; }
     size_t size() const { return m_size; }
 
-    bool matchesRiscosName(const CtrlString& riscosName) const;
+    bool matchesRiscosName(const Utils::CtrlStringView& riscosName) const;
 
     FontNameEntry* next() const { return m_next; }
     FontNameEntry* m_next;
@@ -76,7 +76,7 @@ private:
 struct FontNameMapEnumerationRecord {
     const char*         riscosName;
     const char*         alienName;
-    FontNameEntry::Word  word;
+    FontNameEntry::Word word;
 };
 ASSERT_RISCOS_BYTES(FontNameMapEnumerationRecord, 12);
 ASSERT_RISCOS_WORDS(FontNameMapEnumerationRecord, 3);
@@ -88,15 +88,15 @@ public:
 
     FontNameEntry* head() const;
 
-    FontNameEntry* findByRiscosName(const CtrlString& riscosName) const;
+    FontNameEntry* findByRiscosName(const Utils::CtrlStringView& riscosName) const;
     const char* locateName(Font::Identifier identifier,
                            FontNameEntry::Word resourceWord) const;
 
     const char* locateNameNoEncoding(Font::Identifier identifier,
                                      FontNameEntry::Word resourceWord) const;
 
-    MyError addFont(const CtrlString& riscosName,
-                    const CtrlString& alienName,
+    MyError addFont(const Utils::CtrlStringView& riscosName,
+                    const Utils::CtrlStringView& alienName,
                     FontNameEntry::Word word,
                     FontNameEntry::AddFlag addFlags);
 

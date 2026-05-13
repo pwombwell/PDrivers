@@ -1,6 +1,51 @@
 #ifndef RLIBX_UTILS_STRING_H
 #define RLIBX_UTILS_STRING_H
 
-char* strdup(const char *s1);
+#include "StringView.h"
+
+#include "RLib/RLib.h"
+
+namespace riscos {
+namespace Utils {
+
+class CtrlStringView;
+
+struct StringStorage;
+
+// A simple ref-counted string.
+class String
+{
+public:
+    String() : m_storage(nullptr) { }
+    String(const String& rhs);
+    ~String();
+
+    String& operator=(const String& rhs);
+
+    bool init(const char* s);
+    bool init(const char* s, size_t length);
+    bool init(const StringView& view);
+    bool init(const CtrlStringView& view);
+
+    void clear();
+
+    bool isNull() const { return m_storage == nullptr; }
+    bool empty() const { return length() == 0; }
+
+    const char* text() const;
+    const char* c_str() const { return text(); }
+    const char* data() const { return text(); }
+    size_t length() const;
+    StringView view() const { return StringView(data(), length()); }
+
+private:
+    bool allocate(const char* text, size_t length);
+    void retain(StringStorage* s);
+    void release();
+
+    StringStorage* m_storage;
+};
+
+} } // namespace riscos::Utils
 
 #endif

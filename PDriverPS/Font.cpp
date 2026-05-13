@@ -7,6 +7,7 @@
 #define PDRIVERPS_PRIVATE_NO_COMPAT_MACROS
 #include "Private.h"
 
+#include "Common/DeclaredFont.h"
 #include "Common/PrinterFontName.h"
 #include "Core/Colour.h"
 #include "Core/Constants.h"
@@ -40,7 +41,7 @@ static void invalidate_fontstack(FontHandle font,
 }
 
 /* Printer specific code for SWI PDriver_DeclareFont. */
-MyError font_declare(const char* nameIn, DeclareFont_Flag flags, CoreJobWS& coreJob)
+MyError font_declare(const char* name, DeclareFont_Flag flags, CoreJobWS& coreJob)
 {
     JobWS& jobWS = (JobWS&)coreJob;
     PS::FontCatalogue& fonts(jobWS.document().fonts());
@@ -53,7 +54,7 @@ MyError font_declare(const char* nameIn, DeclareFont_Flag flags, CoreJobWS& core
     }
 #endif
 
-    if (nameIn == nullptr) {
+    if (name == nullptr) {
         if (!fonts.hasDeclaredFonts())
             fonts.resetDeclaredFonts();
 
@@ -65,32 +66,21 @@ MyError font_declare(const char* nameIn, DeclareFont_Flag flags, CoreJobWS& core
         return nullptr;
     }
 
-    CtrlString name(nameIn);
-
-    size_t size = sizeof(DeclaredFont) + name.length() + 1;
-    void* block;
-    MyError err = rma_claim(size, block);
-    if (err)
-        return err;
+    DeclaredFont* node = DeclaredFont::create(name, flags);
+    if (!node)
+        return MyError::OOM();
 
 #if PSDebugFont
     if ((err = output.str("% Declare font '")) != nullptr)
         return err;
-#endif
-
-    DeclaredFont* node = (DeclaredFont*)block;
-    node->flags = flags;
-    node->m_next = nullptr;
-    char* bytes = node->chars();
-
-    name.copyAsNul(bytes);
-
-#if PSDebugFont
+    if ((err = output.str(name)) != nullptr)
+        return err;
     if ((err = output.str("'\n")) != nullptr)
         return err;
 #endif
 
     fonts.addDeclaredFont(node);
+
     return nullptr;
 }
 

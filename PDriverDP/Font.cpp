@@ -365,7 +365,7 @@ MyError font_paintchunk(const uint8_t* chunk,
                 position.x - originMS.dx,
                 position.y - originMS.dy,
                 paintBlock,
-                fontPaint.m_matrix.raw(),
+                &fontPaint.m_matrix,
                 length);
 
     MyError restoreErr = fontRestoreScale(job);

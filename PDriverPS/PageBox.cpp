@@ -247,8 +247,8 @@ debugLog("declaring fonts list %p", node);
     }
 
     while (node != nullptr) {
-        uint32_t flags_word = node->flags;
-        const char *name = (const char *)node->chars();
+        uint32_t flags_word = node->flags();
+        const char *name = (const char *)node->name().c_str();
 
         uint32_t flags = 0;
         if (document.accents())
@@ -265,7 +265,7 @@ debugLog("declaring fonts list %p", node);
         debugLog("pagebox makefont node:%p name:%s flags:0x%x makeFlags:0x%x",
                  node,
                  name,
-                 node->flags,
+                 node->flags(),
                  flags);
 
         
@@ -356,7 +356,7 @@ MyError pagebox_setup(int32_t copies,
     if ((err = output.str("%%Page: ")) != nullptr)
         return err;
     if (page_number != nullptr) {
-        if ((err = output_string(page_number, 33, 126, output)) != nullptr)
+        if ((err = output.str(page_number, 33, 126)) != nullptr)
             return err;
     } else {
         if ((err = output.str('?')) != nullptr)

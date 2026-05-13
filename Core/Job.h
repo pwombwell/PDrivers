@@ -11,7 +11,7 @@
 #include "WrchState.h"
 
 #include "RLib/Geometry.h"
-#include "RLib/OS/Sprite.h"
+#include "RLibX/Sprite.h"
 
 #include "RLibX/Utils/DList.h"
 

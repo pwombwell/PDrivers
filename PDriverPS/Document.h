@@ -5,7 +5,7 @@
 
 #include "Types.h"
 
-#include "Common/Font.h"
+#include "Common/DeclaredFont.h"
 #include "Common/PrinterFontName.h"
 #include "RLib/Geometry.h"
 #include "RLibX/Utils/EnumBitmaskOps.h"

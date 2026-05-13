@@ -11,8 +11,6 @@
 #include "OS.h"
 #include "Workspace.h"
 
-#include "RLibX/Utils/String.h"
-
 #include <string.h>
 
 JobManager::JobManager(CoreWS& ws)
@@ -109,7 +107,7 @@ MyError JobManager::selectJob(FileHandle newHandle,
         goto selectJobPreviousJob;
     }
 
-    (void)newJob->info.setName(m_ws.globalInfo.printerName());
+    newJob->info.setName(m_ws.globalInfo.printerName());
 
     m_jobs.push_back(*newJob);
     m_current = newJob;

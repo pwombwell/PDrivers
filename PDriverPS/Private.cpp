@@ -81,7 +81,7 @@ static MyError output_expansionbuffer(PDriverWS& ws,
                                       int32_t len,
                                       Output& output)
 {
-    return output_stringN((const char*)ws.expansionbuffer, len, 1, 126, output);
+    return output.strN((const char*)ws.expansionbuffer, len, 1, 126);
 }
 
 /* Ensure that we are using the OS co-ordinate system. */
@@ -160,33 +160,6 @@ MyError output_grestore(JobWS& job)
         return err;
 
     return context_pop(job);
-}
-
-MyError output_string(const char* s, uint8_t min, uint8_t max, Output& output)
-{
-    return output.str(s, min, max);
-}
-
-// Send the string pointed to by `s` and containing `len` characters to the file
-// handle, but only outputting characters between `min` and `max`
-// (inclusive).
-MyError output_stringN(const char* s, int32_t len, uint8_t min, uint8_t max,
-                       Output& output)
-{
-    MyError err;
-    const uint8_t range = max - min;
-
-    for (int32_t i = 0; i < len; ++i) {
-        char c = s[i];
-
-        if (uint8_t(c) - min > range)
-            continue;
-
-        if ((err = output.byte(c)) != nullptr)
-            return err;
-    }
-
-    return nullptr;
 }
 
 MyError output_immgstring(const char* s, Output& output)
@@ -275,7 +248,7 @@ MyError output_variable(const char* name, Output& output)
     if (err)
         return err;
 
-    return output_stringN(ws.expansionbuffer, used, 32, 126, output);
+    return output.strN(ws.expansionbuffer, used, 32, 126);
 }
 
 /* Subroutine to multiply two single precision signed numbers together and

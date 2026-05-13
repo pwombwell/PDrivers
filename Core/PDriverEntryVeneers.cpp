@@ -4,7 +4,6 @@
 
 #include "Colour.h"
 #include "Constants.h"
-#include "CtrlString.h"
 #include "Device.h"
 #include "InterceptOSByte.h"
 #include "InterceptColTrans.h"
@@ -27,6 +26,7 @@
 
 #include "RLib/OS/Error.h"
 #include "RLib/KernelWrapper.h"
+#include "RLibX/Utils/CtrlStringView.h"
 
 #include <stddef.h>
 #include <string.h>
@@ -45,7 +45,7 @@ _kernel_oserror* PDriver_Info_Handler(int number, _kernel_swi_regs* r, void* pw)
     regs[1] = info.pixelResX();
     regs[2] = info.pixelResY();
     regs[3] = info.features();
-    regs.set(4, info.printerName());
+    regs.set(4, info.printerName().c_str());
     regs[5] = info.htoneResX();
     regs[6] = info.htoneResY();
     regs[7] = info.printer();

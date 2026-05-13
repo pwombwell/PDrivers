@@ -5,6 +5,8 @@
 #include "RLib/Draw.h"
 #include "RLibX/OS.h"
 
+#define OUTPUT_BUFFER_SIZE 90
+
 // Shared buffer for ASCII85 output and BPUT.
 class OutputBuffer
 {
@@ -18,8 +20,11 @@ public:
     MyError str(char c) { return bput(uint8_t(c)); }    // `output_character`
     MyError str(const char* s);                         // `output_immstring`
     MyError str(const char* s, size_t len);
-    // Output 's', terminated by a character not between min/max (inclusive).
+
+    // Output `s`, terminated by a character not between min/max (inclusive).
     MyError str(const char *s, uint8_t min, uint8_t max); // `output_string`
+    // Output `s`, to a maximum of `s`+`len`, skipping any character between min/max (inc).
+    MyError strN(const char* s, uint32_t len, uint8_t min, uint8_t max);
 
     // Outputs as decimal text.
     MyError num(int8_t v);       // `output_number`
@@ -43,7 +48,7 @@ public:
     MyError flush();
     uint8_t col() const { return m_col; }
     size_t written() const { return m_written; }
-    void append(uint8_t b) { m_bytes[m_col++] = b; }
+    void append(uint8_t b) { m_bytes[m_col++] = b; m_written++; }
 
 protected:
     FileHandle file() const { return m_file; }
@@ -55,7 +60,7 @@ private:
 private:
     const FileHandle    m_file;
 
-    uint8_t             m_bytes[93];
+    uint8_t             m_bytes[OUTPUT_BUFFER_SIZE + 3];
     uint8_t             m_col;
 
     size_t              m_written;

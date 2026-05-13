@@ -23,6 +23,7 @@
 #include "RLib/Font.h"
 #include "RLibX/MakePSFont.h"
 #include "RLibX/OSGBPB.h"
+#include "RLibX/Utils/CtrlStringView.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -338,29 +339,11 @@ void debugLog(const char* fmt, ...)
     va_end(ap);
 }
 
-static char* duplicateCtrlString(const char* name)
-{
-    if (name == nullptr)
-        return nullptr;
-
-    size_t len = 0;
-    while ((uint8_t)name[len] >= 32)
-        len++;
-
-    char* copy = (char*)malloc(len + 1);
-    if (copy == nullptr)
-        return nullptr;
-
-    memcpy(copy, name, len);
-    copy[len] = '\0';
-    return copy;
-}
-
 PDriverInfo::PDriverInfo(const PDriverInfo& rhs)
     : m_pixelResX(rhs.m_pixelResX)
     , m_pixelResY(rhs.m_pixelResY)
     , m_features(rhs.m_features)
-    , m_printerName(duplicateCtrlString(rhs.m_printerName))
+    , m_printerName(rhs.m_printerName)
     , m_htoneResX(rhs.m_htoneResX)
     , m_htoneResY(rhs.m_htoneResY)
     , m_printer(rhs.m_printer)
@@ -369,7 +352,6 @@ PDriverInfo::PDriverInfo(const PDriverInfo& rhs)
 
 PDriverInfo::~PDriverInfo()
 {
-    free(m_printerName);
 }
 
 PDriverInfo& PDriverInfo::operator=(const SetPDriverInfo& rhs)
@@ -389,9 +371,14 @@ PDriverInfo& PDriverInfo::operator=(const SetPDriverInfo& rhs)
 
 const char* PDriverInfo::setName(const char* name)
 {
-    free(m_printerName);
-    m_printerName = duplicateCtrlString(name);
-    return m_printerName;
+    Utils::String newName;
+    if (!Utils::CtrlStringView(name).toString(newName)) {
+        m_printerName.clear();
+        return nullptr;
+    }
+
+    m_printerName = newName;
+    return m_printerName.text();
 }
 
 uint32_t PDriverInfo::setNameToNone(MsgCode& msgs)

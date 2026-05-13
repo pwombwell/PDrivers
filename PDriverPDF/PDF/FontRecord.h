@@ -7,6 +7,8 @@
 #include "Font/CIDSubset.h"
 #include "Font/Subset.h"
 
+#include "RLibX/Utils/String.h"
+
 #include <stdint.h>
 
 struct JobWS;
@@ -30,8 +32,7 @@ public:
     bool usesWinAnsiEncoding() const { return m_encoding == FontEncoding_WinAnsi; }
     FontProgramme programme() const { return m_programme; }
 
-    char* name() { return m_name; }
-    const char* name() const { return m_name; }
+    const char* name() const { return m_name.text(); }
 
     virtual bool prepareEmbeddedData();
     virtual MyError writeObjects(JobWS& job) = 0;
@@ -47,12 +48,12 @@ private:
     FontRecord(const FontRecord&);
     FontRecord& operator=(const FontRecord&);
 
-    FontRecord*  m_next;
-    uint32_t     m_resourceId;
-    FontEncoding m_encoding;
+    FontRecord*    m_next;
+    uint32_t       m_resourceId;
+    FontEncoding   m_encoding;
     FontProgramme  m_programme;
-    const char*  m_initialName;
-    char*        m_name;
+    const char*    m_initialName;
+    Utils::String  m_name;
 };
 
 class Base14FontRecord : public FontRecord

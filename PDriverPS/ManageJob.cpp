@@ -73,7 +73,7 @@ static MyError managejob_outputfontcomment(FontSupplied supplied,
 
             firstLine = false;
 
-            if ((err = output_string(font->riscos(), 32, 126, output)) != nullptr)
+            if ((err = output.str(font->riscos(), 32, 126)) != nullptr)
                 return err;
             if ((err = output.str('\n')) != nullptr)
                 return err;
@@ -159,7 +159,7 @@ MyError managejob_init(const char *title, CoreJobWS& coreJobWS)
     if (title != nullptr) {
         if ((err = output.str("%%Title: ")) != nullptr)
             return err;
-        if ((err = output_string(title, 32, 126, output)) != nullptr)
+        if ((err = output.str(title, 32, 126)) != nullptr)
             return err;
         if ((err = output.str('\n')) != nullptr)
             return err;

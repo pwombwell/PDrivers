@@ -332,7 +332,7 @@ MyError PSFontChunkPainter::outputMatrix()
     if ((err = output.str("GS ")) != nullptr)
         return err;
 
-    const Draw::Matrix& m = fontState.m_matrix;
+    const Font::PaintTransform& m = fontState.m_matrix;
     if ((err = output.writeCoordPair(m.a.raw(), m.b.raw())) != nullptr)
         return err;
     if ((err = output.writeCoordPair(m.c.raw(), m.d.raw())) != nullptr)

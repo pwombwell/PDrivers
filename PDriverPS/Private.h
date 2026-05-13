@@ -27,17 +27,6 @@ MyError output_gsave(JobWS& jobWS);
 MyError output_restore(JobWS& jobWS);
 MyError output_grestore(JobWS& jobWS);
 
-/* Send the string pointed to by s and terminated by any character not
- * between min and max (inclusive).
- */
-MyError output_string(const char* s, uint8_t min, uint8_t max, Output& output);
-
-/* Send the string pointed to by s and containing len characters, but only
- * outputting characters between min and max (inclusive).
- */
-MyError output_stringN(const char* s, int32_t len, uint8_t min, uint8_t max,
-                       Output& output);
-
 /* Put an immediate string through OS_GSTrans and send the results. */
 MyError output_immgstring(const char* s, Output& output);
 

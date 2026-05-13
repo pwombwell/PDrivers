@@ -41,37 +41,16 @@ static void invalidate_fontstack(FontHandle font,
 }
 
 /* Printer specific code for SWI PDriver_DeclareFont. */
-MyError font_declare(const char* nameIn, DeclareFont_Flag flags, CoreJobWS& coreJob)
+MyError font_declare(const char* name, DeclareFont_Flag flags, CoreJobWS& coreJob)
 {
     JobWS& jobWS = (JobWS&)coreJob;
 
-    if (nameIn == nullptr)
+    if (name == nullptr)
         return nullptr;
 
-    CtrlString name(nameIn);
-
-    size_t size = sizeof(DeclaredFont) + name.length() + 1;
-    void* block;
-    MyError err = rma_claim(size, block);
-    if (err)
-        return err;
-
-#if PSDebugFont
-    if ((err = output.str("% Declare font '")) != nullptr)
-        return err;
-#endif
-
-    DeclaredFont* node = (DeclaredFont*)block;
-    node->m_next = nullptr;
-    node->flags = flags;
-    char* bytes = node->chars();
-
-    name.copyAsNul(bytes);
-
-#if PSDebugFont
-    if ((err = output.str("'\n")) != nullptr)
-        return err;
-#endif
+    DeclaredFont* node = DeclaredFont::create(name, flags);
+    if (!node)
+        return MyError::OOM();
 
     jobWS.declaredfonts.addHead(node);
     return nullptr;

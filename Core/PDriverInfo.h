@@ -8,6 +8,7 @@
 #include "RLib/Geometry.h"
 #include "RLibX/OS.h"
 #include "RLibX/Utils/EnumBitmaskOps.h"
+#include "RLibX/Utils/String.h"
 
 using namespace riscos::Geometry;
 
@@ -21,7 +22,6 @@ public:
         : m_pixelResX(0)
         , m_pixelResY(0)
         , m_features((Features)0)
-        , m_printerName(nullptr)
         , m_htoneResX(0)
         , m_htoneResY(0)
         , m_printer(0)
@@ -32,6 +32,7 @@ public:
     PDriverInfo& operator=(const SetPDriverInfo& rhs);
 
     const char* setName(const char*);
+    void setName(const Utils::String& name) { m_printerName = name; }
 
     // The token "none", not nullptr. This doesn't return errors, but instead
     // ensures the string is nullptr.
@@ -70,7 +71,7 @@ public:
     uint32_t    pixelResX() const    { return m_pixelResX; }
     uint32_t    pixelResY() const    { return m_pixelResY; }
     Features    features() const     { return m_features; }
-    const char* printerName() const  { return m_printerName; }
+    const Utils::String& printerName() const  { return m_printerName; }
     uint32_t    htoneResX() const    { return m_htoneResX; }
     uint32_t    htoneResY() const    { return m_htoneResY; }
     uint32_t    printer() const      { return m_printer; }
@@ -83,7 +84,7 @@ private:
     Features    m_features;
 
     // Printer name.
-    char*       m_printerName;
+    Utils::String m_printerName;
 
     // Halfone resolution (repeats/inch). If no halftoning is to be done,
     // these should equal pixelRes above.

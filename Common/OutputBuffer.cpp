@@ -5,6 +5,8 @@
 #include "RLib/OS/Convert.h"
 #include "RLibX/OSGBPB.h"
 
+#include <string.h>
+
 MyError OutputBuffer::flush()
 {
     if (m_col == 0)
@@ -32,13 +34,29 @@ MyError OutputBuffer::str(const char* s)
 
 MyError OutputBuffer::str(const char* s, size_t len)
 {
-    MyError err = nullptr;
-    const char* end = s + len;
+    MyError err;
 
-    while (s < end && !err)
-        err = bput(*s++);
+    // If the buffer would fill, flush it now.
+    if (m_col + len > OUTPUT_BUFFER_SIZE) {
+        if ((err = flush()) != nullptr)
+            return err;
+    }
 
-    return err;
+    // If we're writing a reasonably large chunk, it'd be pointless to
+    // copy then immediately flush - just write the block directly.
+    if (len > OUTPUT_BUFFER_SIZE/2) {
+        uint32_t unwritten;
+        err = OSGBPB::xwrite(m_file, s, len, unwritten);
+        m_written += len - unwritten;
+        return err;
+    }
+
+    // Not many bytes, so copy into buffer.
+    memcpy(m_bytes + m_col, s, len);
+    m_col += (uint8_t)len;
+    m_written += len;
+
+    return nullptr;
 }
 
 MyError OutputBuffer::num(int8_t value)
@@ -191,6 +209,25 @@ MyError OutputBuffer::str(const char* s, uint8_t min, uint8_t max)
     return nullptr;
 }
 
+// `output_stringN`
+MyError OutputBuffer::strN(const char* s, uint32_t len, uint8_t min, uint8_t max)
+{
+    MyError err;
+    const uint8_t range = max - min;
+
+    for (int32_t i = 0; i < len; ++i) {
+        char c = s[i];
+
+        if (uint8_t(c) - min > range)
+            continue;
+
+        if ((err = byte(c)) != nullptr)
+            return err;
+    }
+
+    return nullptr;
+}
+
 // `output_variable`
 #if 0
 MyError OutputBuffer::write(const char* s)
@@ -204,9 +241,8 @@ MyError OutputBuffer::write(const char* s)
 MyError OutputBuffer::bput(uint8_t b)
 {
     append(b);
-    m_written++;
 
-    if (b != '\n' && col() < 90)
+    if (b != '\n' && col() < OUTPUT_BUFFER_SIZE)
         return nullptr;
 
     return flush();

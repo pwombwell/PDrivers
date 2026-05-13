@@ -55,8 +55,7 @@ MyError jpeg_plotscaled(const uint8_t *jpeg,
     if ((err = info.parse(jpeg, length)) != nullptr)
         return err;
 
-    PDF::ImageRecord* imageRecord;
-    imageRecord = job.m_pdfDocument.registerImage(jpeg, length, info);
+    PDF::ImageRecord* imageRecord = job.m_pdfDocument.registerImage(jpeg, length, info);
     if (!imageRecord)
         return MyError::OOM();
 

@@ -13,9 +13,9 @@
 #include "Core/Device.h"
 #include "Core/Workspace.h"
 #include "Font/CIDSubset.h"
-#include "Font/StringView.h"
 
 #include "RLibX/Utils/ScopedPtr.h"
+#include "RLibX/Utils/StringView.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -126,7 +126,7 @@ PDFFontChunkPainter::PDFFontChunkPainter(JobWS& job)
 static bool fontAppendDirectoryComponent(char* out,
                                          uint32_t outSize,
                                          uint32_t& pos,
-                                         const PDFFont::StringView& component)
+                                         const Utils::StringView& component)
 {
     if (component.empty())
         return true;
@@ -181,7 +181,7 @@ static bool fontResolveOutlineDirectory(const Font::Identifier& id,
     uint32_t pos = rootLength;
 
     return fontAppendDirectoryComponent(out, outSize, pos,
-                                        PDFFont::StringView(name, (uint32_t)(nameEnd - name)));
+                                        Utils::StringView(name, (uint32_t)(nameEnd - name)));
 }
 
 static bool fontReadIdentifierMatrix(const Font::Identifier& id,

@@ -86,7 +86,7 @@ MyError restore_output_state(JobWS& job);
 Sprite::Selector myspriteop(JobWS& job, DP::BufferSprite& buffer);
 
 /* Geometry helpers used by sprite transformation. */
-void transform_point(const Draw::DimensionlessTransform& matrix,
+void transform_point(const Geometry::LinearTransform& matrix,
                      OS::Unit x, OS::Unit y,
                      OS::Millipoint& outX, OS::Millipoint& outY);
 void update_limits(int32_t *limits, int32_t x, int32_t y);

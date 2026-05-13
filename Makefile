@@ -113,6 +113,7 @@ REPLAY_COMMON_SRCS ?= \
  RLibX/Draw.cpp \
  RLibX/JPEG.cpp \
  RLibX/Sprite.cpp \
+ RLibX/Utils/String.cpp \
  ROSLib/OSSpriteOp.cpp
 
 REPLAY_CPPFLAGS_COMMON ?= -I. -IHostCompat/include -DPrinterNumber=0 -DVersionNumber=400
@@ -130,7 +131,7 @@ pdf_REPLAY_SRCS := $(REPLAY_COMMON_SRCS) $(filter-out PDriverPDF/PDriverPDF.cpp,
  Common/FontChunkPainter.cpp \
  Common/OutputBuffer.cpp \
  Common/PrinterFontName.cpp \
- Common/Font.cpp
+ Common/DeclaredFont.cpp
 
 ps_REPLAY_SRCS := $(REPLAY_COMMON_SRCS) $(filter-out PDriverPS/PDriverPS.cpp,$(sort $(wildcard PDriverPS/*.cpp PDriverPS/*/*.cpp))) \
  Common/Ascii85.cpp \
@@ -138,13 +139,13 @@ ps_REPLAY_SRCS := $(REPLAY_COMMON_SRCS) $(filter-out PDriverPS/PDriverPS.cpp,$(s
  Common/FontChunkPainter.cpp \
  Common/OutputBuffer.cpp \
  Common/PrinterFontName.cpp \
- Common/Font.cpp
+ Common/DeclaredFont.cpp
 
 dp_REPLAY_SRCS := $(REPLAY_COMMON_SRCS) $(filter-out PDriverDP/PDriverDP.cpp,$(sort $(wildcard PDriverDP/*.cpp PDriverDP/*/*.cpp))) \
  Common/ColTrans.cpp \
  Common/OutputBuffer.cpp \
  Common/PrinterFontName.cpp \
- Common/Font.cpp
+ Common/DeclaredFont.cpp
 
 capture_REPLAY_CPPFLAGS_EXTRA := -DREPLAY_BACKEND_CAPTURE=1
 

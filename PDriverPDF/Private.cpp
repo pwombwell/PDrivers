@@ -58,7 +58,7 @@ static MyError output_expansionbuffer(PDriverWS& ws,
                                       int32_t len,
                                       Output& output)
 {
-    return output_stringN((const char*)ws.expansionbuffer, len, 1, 126, output);
+    return output.strN((const char*)ws.expansionbuffer, len, 1, 126);
 }
 
 /* Output a string of printable characters as a PostScript string, taking care:
@@ -270,24 +270,6 @@ MyError output_grestore(JobWS& job)
     return output_restorecommon(job);
 }
 
-MyError output_stringN(const char *s, int32_t len, uint8_t min, uint8_t max,
-                               Output& output)
-{
-    MyError err;
-    const uint8_t range = (uint8_t)(max - min);
-
-    for (int32_t i = 0; i < len; ++i) {
-        uint8_t c = (uint8_t)s[i];
-
-        if (c - min <= range) {
-            if ((err = output.str(c)) != nullptr)
-                return err;
-        }
-    }
-
-    return nullptr;
-}
-
 MyError output_immgstring(const char* s, Output& output)
 {
     return output_gstring(s, output);
@@ -313,13 +295,7 @@ MyError output_bytes(const uint8_t* data,
                      uint32_t length,
                      Output& output)
 {
-    for (uint32_t i = 0; i < length; ++i) {
-        MyError err = output.byte(data[i]);
-        if (err)
-            return err;
-    }
-
-    return nullptr;
+    return output.str((const char*)data, length);
 }
 
 MyError output_coordpair(int32_t x, int32_t y, Output& output)
@@ -357,7 +333,7 @@ MyError output_variable(const char* name, Output& output)
     if (err)
         return err;
 
-    return output_stringN((const char*)ws.expansionbuffer, used, 32, 126, output);
+    return output.strN((const char*)ws.expansionbuffer, used, 32, 126);
 }
 
 static MyError pdf_begin_obj(JobWS& job, PDF::ObjectId objectId)

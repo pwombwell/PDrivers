@@ -47,13 +47,7 @@ static MyError pdfOutputBytes(const uint8_t* data,
                               uint32_t length,
                               Output& output)
 {
-    for (uint32_t i = 0; i < length; ++i) {
-        MyError err = output.byte(data[i]);
-        if (err)
-            return err;
-    }
-
-    return nullptr;
+    return output.str((const char*)data, length);
 }
 
 FontRecord::FontRecord(ObjectId objectId,
@@ -67,25 +61,21 @@ FontRecord::FontRecord(ObjectId objectId,
     , m_encoding(encoding)
     , m_programme(programme)
     , m_initialName(name)
-    , m_name(nullptr)
+    , m_name()
 {}
 
 FontRecord::~FontRecord()
 {
-    delete[] m_name;
 }
 
 bool FontRecord::init()
 {
-    if (m_name != nullptr)
+    if (!m_name.isNull())
         return true;
 
-    size_t nameLength = strlen(m_initialName);
-    m_name = new char[nameLength + 1];
-    if (m_name == nullptr)
+    if (!m_name.init(m_initialName))
         return false;
 
-    memcpy(m_name, m_initialName, nameLength + 1);
     m_initialName = nullptr;
     return true;
 }

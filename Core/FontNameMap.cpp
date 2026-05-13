@@ -24,9 +24,9 @@ void FontNameEntry::operator delete(void* p)
     free(p);
 }
 
-FontNameEntry* FontNameEntry::create(const CtrlString& riscos,
-                                   const CtrlString& alien,
-                                   FontNameEntry::Word word)
+FontNameEntry* FontNameEntry::create(const Utils::CtrlStringView& riscos,
+                                     const Utils::CtrlStringView& alien,
+                                     FontNameEntry::Word word)
 {
     size_t riscosLen = riscos.size();
     size_t alienLen = alien.size();
@@ -73,9 +73,9 @@ FontNameEntry* FontNameEntry::clone() const
     return block;
 }
 
-bool FontNameEntry::matchesRiscosName(const CtrlString& riscosName) const
+bool FontNameEntry::matchesRiscosName(const Utils::CtrlStringView& riscosName) const
 {
-    return CtrlString(riscos()).equalsIgnoreCase(riscosName);
+    return Utils::CtrlStringView(riscos()).equalsIgnoreCase(riscosName);
 }
 
 static char lowerAscii(char ch)
@@ -151,7 +151,7 @@ FontNameMap::~FontNameMap()
     removeFonts();
 }
 
-FontNameEntry* FontNameMap::findByRiscosName(const CtrlString& riscosName) const
+FontNameEntry* FontNameMap::findByRiscosName(const Utils::CtrlStringView& riscosName) const
 {
     FontNameEntry* block = head();
     while (block != nullptr) {
@@ -168,7 +168,7 @@ FontNameEntry* FontNameMap::findByRiscosName(const CtrlString& riscosName) const
 const char* FontNameMap::locateName(Font::Identifier identifier,
                                     FontNameEntry::Word resourceWord) const
 {
-    CtrlString identifierString(identifier.text());
+    Utils::CtrlStringView identifierString(identifier.text());
 
     for (const FontNameEntry* block = head(); block != nullptr; block = block->next()) {
         if (block->word() != resourceWord)
@@ -176,7 +176,7 @@ const char* FontNameMap::locateName(Font::Identifier identifier,
 
         const char* local = block->riscos();
         int cmp = Font::Identifier(local).compareByNameEncodingMatrix(identifier);
-        CtrlString localString(local);
+        Utils::CtrlStringView localString(local);
 
         if (cmp != 0) {
             if (!fontIdentifierIsBareName(identifier.text()))
@@ -196,7 +196,7 @@ const char* FontNameMap::locateName(Font::Identifier identifier,
 const char* FontNameMap::locateNameNoEncoding(Font::Identifier identifier,
                                               FontNameEntry::Word resourceWord) const
 {
-    CtrlString identifierString(identifier.text());
+    Utils::CtrlStringView identifierString(identifier.text());
 
     for (const FontNameEntry* block = head(); block != nullptr; block = block->next()) {
         if (block->word() != resourceWord)
@@ -213,8 +213,8 @@ const char* FontNameMap::locateNameNoEncoding(Font::Identifier identifier,
     return nullptr;
 }
 
-MyError FontNameMap::addFont(const CtrlString& riscosName,
-                             const CtrlString& alienName,
+MyError FontNameMap::addFont(const Utils::CtrlStringView& riscosName,
+                             const Utils::CtrlStringView& alienName,
                              FontNameEntry::Word word,
                              FontNameEntry::AddFlag addFlags)
 {

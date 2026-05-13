@@ -298,7 +298,7 @@ MyError restore_output_state(JobWS& job)
 }
 
 /* ---- Geometry helpers ---- */
-void transform_point(const Draw::DimensionlessTransform& matrix,
+void transform_point(const Geometry::LinearTransform& matrix,
                      OS::Unit x, OS::Unit y,
                      OS::Millipoint& outX, OS::Millipoint& outY)
 {

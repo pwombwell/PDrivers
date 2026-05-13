@@ -6,6 +6,7 @@
 
 #include "RLib/Draw.h"
 #include "RLib/Geometry.h"
+#include "RLib/Font/PointSize.h"
 #include "RLibX/OS.h"
 
 class CoreWS;
@@ -33,6 +34,7 @@ public:
     MyError writeCoordPair(int32_t x, int32_t y);
     MyError writeCoordPair(Draw::Unit x, Draw::Unit y);
     MyError writeCoordPair(OS::Millipoint x, OS::Millipoint y);
+    MyError writeCoordPair(Font::PointSize x, Font::PointSize y);
     MyError writeCoordPair(Point<OS::Millipoint> value);
     MyError writeCoordPair(Offset<OS::Millipoint> value);
     MyError writeCoordPair(Point<OS::Unit> value);

@@ -45,12 +45,6 @@ MyError output_gsave(JobWS& job);
 MyError output_restore(JobWS& job);
 MyError output_grestore(JobWS& job);
 
-/* Send the string pointed to by s and containing len characters, but only
- * outputting characters between min and max (inclusive).
- */
-MyError output_stringN(const char *s, int32_t len, uint8_t min, uint8_t max,
-                                Output& output);
-
 /* Put an immediate string through OS_GSTrans and send the results. */
 MyError output_immgstring(const char *s, Output& output);
 

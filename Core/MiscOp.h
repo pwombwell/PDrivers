@@ -6,7 +6,9 @@
 
 #include "RLib/RLib.h"
 
-class CtrlString;
+namespace riscos { namespace Utils {
+class CtrlStringView;
+}}
 
 namespace MiscOp {
 enum PDriverMiscOp {
@@ -19,8 +21,8 @@ MyError addFont(const OS::Regs& regs);
 MyError removeFonts(CoreWS& ws);
 MyError enumFonts(OS::Regs& regs, CoreWS& ws);
 
-MyError addFont(const CtrlString& riscosName,
-                const CtrlString& alienName,
+MyError addFont(const Utils::CtrlStringView& riscosName,
+                const Utils::CtrlStringView& alienName,
                 FontNameEntry::Word word,
                 FontNameEntry::AddFlag addFlags);
 

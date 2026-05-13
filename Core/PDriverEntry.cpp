@@ -17,13 +17,14 @@ const PDriverInfo& PDriver::info(uint32_t& version)
     CoreJobWS* job = ws.currentJob();
 
     // If no print job active, use global values, else local
+    // norcroft wouldn't let this be a reference.
     PDriverInfo* info = job ? &job->info : &ws.globalInfo;
 
     // The original ARM code effectively initialises the name on whichever
     // info block is being queried, but it only records the length globally.
     // Keep the non-leaking behaviour of setNameToNone(), while updating the
     // queried block consistently.
-    if (info->printerName() == nullptr)
+    if (info->printerName().empty())
         info->setNameToNone(ws.messages);
 
     version = (PrinterNumber << 16) + VersionNumber;
