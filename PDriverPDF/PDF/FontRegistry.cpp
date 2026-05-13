@@ -32,12 +32,12 @@ void FontRegistry::addHead(FontRecord* font)
 
 FontRecord* FontRegistry::find(const char* fontName,
                                FontEncoding encoding,
-                               FontProgram program) const
+                               FontProgramme programme) const
 {
     FontRecord* font = m_head;
     while (font != nullptr) {
         if (font->encoding() == encoding &&
-            font->program() == program &&
+            font->programme() == programme &&
             strcmp(font->name(), fontName) == 0)
             return font;
 

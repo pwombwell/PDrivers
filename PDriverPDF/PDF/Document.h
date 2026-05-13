@@ -17,6 +17,8 @@ class Subset;
 
 namespace PDF {
 
+class CIDType0CFontRecord;
+class Type1CFontRecord;
 class Document
 {
 public:
@@ -62,12 +64,12 @@ public:
                                FontRecord*& fontRecord);
     MyError registerDynamicType1CFont(const char* fontName,
                                       FontEncoding encoding,
-                                      FontRecord*& fontRecord);
+                                      Type1CFontRecord*& fontRecord);
     MyError registerCIDType0CFont(const char* fontName,
                                   const PDFFont::CIDSubset& subset,
                                   FontRecord*& fontRecord);
     MyError registerDynamicCIDType0CFont(const char* fontName,
-                                         FontRecord*& fontRecord);
+                                         CIDType0CFontRecord*& fontRecord);
     MyError registerSyntheticType1CFont(const char* fontName,
                                         FontEncoding encoding,
                                         FontRecord*& fontRecord);

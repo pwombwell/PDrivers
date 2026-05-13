@@ -11,7 +11,9 @@
 class JobWS;
 
 namespace PDF {
+class CIDType0CFontRecord;
 class FontRecord;
+class Type1CFontRecord;
 }
 
 #ifdef PSTextSpeedUps
@@ -78,7 +80,8 @@ private:
     FontChunkPainter        m_painter;
     PDF::FontRecord*        m_fontRecord;
     PDF::FontRecord*        m_winAnsiFontRecord;
-    PDF::FontRecord*        m_riscosCIDFontRecord;
+    PDF::Type1CFontRecord*  m_riscosWinAnsiFontRecord;
+    PDF::CIDType0CFontRecord* m_riscosCIDFontRecord;
     PDFFont::SimpleEncoding m_simpleEncoding;
     PDFFont::RiscosFontFace m_riscosFontFace;
     bool                    m_riscosFontFaceLoaded;

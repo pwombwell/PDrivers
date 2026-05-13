@@ -107,6 +107,7 @@ PDFFontChunkPainter::PDFFontChunkPainter(JobWS& job)
     , m_painter(*this, job)
     , m_fontRecord(nullptr)
     , m_winAnsiFontRecord(nullptr)
+    , m_riscosWinAnsiFontRecord(nullptr)
     , m_riscosCIDFontRecord(nullptr)
     , m_simpleEncoding(PDFFont::SimpleEncoding_None)
     , m_riscosFontFace()
@@ -554,12 +555,12 @@ static bool fontNextUTF8(const uint8_t* bytes,
     return true;
 }
 
-static bool fontCIDRecordHasCID(const PDF::FontRecord* fontRecord, uint16_t cid)
+static bool fontCIDRecordHasCID(const PDF::CIDType0CFontRecord* fontRecord, uint16_t cid)
 {
     if (fontRecord == nullptr)
         return false;
 
-    return fontRecord->cidContains(cid);
+    return fontRecord->contains(cid);
 }
 
 static MyError fontMakeUTF8WinAnsiString(const uint8_t* bytes,
@@ -608,7 +609,7 @@ static MyError fontMakeUTF8WinAnsiString(const uint8_t* bytes,
 
 static MyError fontMakeUTF8CIDUnits(const uint8_t* bytes,
                                     uint32_t length,
-                                    const PDF::FontRecord* fontRecord,
+                                    const PDF::CIDType0CFontRecord* fontRecord,
                                     bool reverse,
                                     uint8_t** cidOut,
                                     uint32_t& cidLength,
@@ -758,6 +759,7 @@ void PDFFontChunkPainter::resetCurrentFont()
 #endif
     m_fontRecord = nullptr;
     m_winAnsiFontRecord = nullptr;
+    m_riscosWinAnsiFontRecord = nullptr;
     m_riscosCIDFontRecord = nullptr;
     m_simpleEncoding = PDFFont::SimpleEncoding_None;
     m_riscosFontFaceLoaded = false;
@@ -802,6 +804,7 @@ MyError PDFFontChunkPainter::selectFont(FontHandle font, const Font::ReadDefn& d
     MyError err = nullptr;
     m_fontRecord = nullptr;
     m_winAnsiFontRecord = nullptr;
+    m_riscosWinAnsiFontRecord = nullptr;
     m_riscosCIDFontRecord = nullptr;
     m_simpleEncoding = PDFFont::simpleEncodingForIdentifier(defn.getIdentifier());
     m_riscosFontFaceLoaded = false;
@@ -933,7 +936,7 @@ bool PDFFontChunkPainter::riscosGlyphCodeForCharacter(uint32_t character,
 
 MyError PDFFontChunkPainter::registerRiscosWinAnsiFont()
 {
-    if (!m_riscosFontFaceLoaded || m_winAnsiFontRecord != nullptr)
+    if (!m_riscosFontFaceLoaded || m_riscosWinAnsiFontRecord != nullptr)
         return nullptr;
 
     char fontName[96];
@@ -945,7 +948,7 @@ MyError PDFFontChunkPainter::registerRiscosWinAnsiFont()
 
     MyError err = m_job.m_pdfDocument.registerDynamicType1CFont(fontName,
                                                                 PDF::FontEncoding_WinAnsi,
-                                                                m_winAnsiFontRecord);
+                                                                m_riscosWinAnsiFontRecord);
     if (err)
         return err;
 
@@ -981,12 +984,12 @@ MyError PDFFontChunkPainter::ensureRiscosWinAnsiGlyphs(const uint8_t* bytes,
     if (!m_riscosFontFaceLoaded)
         return nullptr;
 
-    if (m_winAnsiFontRecord == nullptr) {
+    if (m_riscosWinAnsiFontRecord == nullptr) {
         MyError err = registerRiscosWinAnsiFont();
         if (err)
             return err;
     }
-    if (m_winAnsiFontRecord == nullptr)
+    if (m_riscosWinAnsiFontRecord == nullptr)
         return nullptr;
 
     if (!utf8Text && !fontSimpleEncodingIsAcornLatin(m_simpleEncoding))
@@ -1010,20 +1013,20 @@ MyError PDFFontChunkPainter::ensureRiscosWinAnsiGlyphs(const uint8_t* bytes,
                 return nullptr;
         }
 
-        if (m_winAnsiFontRecord->type1CContains(winAnsi))
+        if (m_riscosWinAnsiFontRecord->contains(winAnsi))
             continue;
 
         const char* glyphName = fontWinAnsiGlyphName(winAnsi);
         if (glyphName == nullptr)
             return nullptr;
 
-        uint16_t sid = (uint16_t)(391 + m_winAnsiFontRecord->type1CSubset().glyphCount());
+        uint16_t sid = (uint16_t)(391 + m_riscosWinAnsiFontRecord->subset().glyphCount());
         if (winAnsi == 32 || winAnsi == 160) {
             if (!m_riscosFontFace.addBlankGlyphToSubset(32,
                                                         winAnsi,
                                                         glyphName,
                                                         sid,
-                                                        m_winAnsiFontRecord->type1CSubset()))
+                                                        m_riscosWinAnsiFontRecord->subset()))
                 return nullptr;
         } else {
             uint32_t glyphCode = 0;
@@ -1034,7 +1037,7 @@ MyError PDFFontChunkPainter::ensureRiscosWinAnsiGlyphs(const uint8_t* bytes,
                                                    winAnsi,
                                                    glyphName,
                                                    sid,
-                                                   m_winAnsiFontRecord->type1CSubset()))
+                                                   m_riscosWinAnsiFontRecord->subset()))
                 return nullptr;
         }
     }
@@ -1084,14 +1087,14 @@ MyError PDFFontChunkPainter::ensureRiscosCIDGlyphs(const uint8_t* bytes,
             return nullptr;
 
         uint16_t cid = (uint16_t)unicode;
-        if (m_riscosCIDFontRecord->cidContains(cid))
+        if (m_riscosCIDFontRecord->contains(cid))
             continue;
 
         if (unicode == 32 || unicode == 160) {
             if (!m_riscosFontFace.addBlankGlyphToCIDSubset(32,
                                                            cid,
                                                            unicode,
-                                                           m_riscosCIDFontRecord->cidSubset()))
+                                                           m_riscosCIDFontRecord->subset()))
                 return nullptr;
         } else {
             uint32_t glyphCode = 0;
@@ -1101,7 +1104,7 @@ MyError PDFFontChunkPainter::ensureRiscosCIDGlyphs(const uint8_t* bytes,
             if (!m_riscosFontFace.addGlyphToCIDSubset(glyphCode,
                                                       cid,
                                                       unicode,
-                                                      m_riscosCIDFontRecord->cidSubset()))
+                                                      m_riscosCIDFontRecord->subset()))
                 return nullptr;
         }
     }
@@ -1292,7 +1295,9 @@ MyError PDFFontChunkPainter::paintText(const FontChunkPaint& paint, uint32_t bbG
             }
         }
 
-        if (mappable && m_winAnsiFontRecord != nullptr)
+        if (mappable && m_riscosWinAnsiFontRecord != nullptr)
+            fontRecord = m_riscosWinAnsiFontRecord;
+        else if (mappable && m_winAnsiFontRecord != nullptr)
             fontRecord = m_winAnsiFontRecord;
     }
 

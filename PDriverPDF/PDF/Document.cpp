@@ -89,14 +89,14 @@ MyError Document::registerFont(const char* fontName,
                                FontEncoding encoding,
                                FontRecord*& fontRecord)
 {
-    fontRecord = m_resources.findFont(fontName, encoding, FontProgram_Base14);
+    fontRecord = m_resources.findFont(fontName, encoding, FontProgramme_Base14);
     if (fontRecord != nullptr)
         return nullptr;
 
-    fontRecord = new FontRecord(newObject(),
-                                m_resources.newFontResourceId(),
-                                encoding,
-                                fontName);
+    fontRecord = new Base14FontRecord(newObject(),
+                                      m_resources.newFontResourceId(),
+                                      encoding,
+                                      fontName);
     if (fontRecord == nullptr || !fontRecord->init()) {
         delete fontRecord;
         fontRecord = nullptr;
@@ -136,7 +136,7 @@ MyError Document::registerType1CFont(const char* fontName,
                                      const PDFFont::Subset& subset,
                                      FontRecord*& fontRecord)
 {
-    fontRecord = m_resources.findFont(fontName, encoding, FontProgram_Type1C);
+    fontRecord = m_resources.findFont(fontName, encoding, FontProgramme_Type1C);
     if (fontRecord != nullptr)
         return nullptr;
 
@@ -150,18 +150,18 @@ MyError Document::registerType1CFont(const char* fontName,
 
     Geometry::Rect<int32_t> bbox(subset.fontBBox());
 
-    fontRecord = new FontRecord(newObject(),
-                                m_resources.newFontResourceId(),
-                                encoding,
-                                fontName,
-                                newObject(),
-                                newObject(),
-                                builder.data(),
-                                builder.length(),
-                                subset.firstCode(),
-                                subset.lastCode(),
-                                widths,
-                                bbox);
+    fontRecord = new Type1CFontRecord(newObject(),
+                                      m_resources.newFontResourceId(),
+                                      encoding,
+                                      fontName,
+                                      newObject(),
+                                      newObject(),
+                                      builder.data(),
+                                      builder.length(),
+                                      subset.firstCode(),
+                                      subset.lastCode(),
+                                      widths,
+                                      bbox);
     if (fontRecord == nullptr || !fontRecord->init()) {
         delete fontRecord;
         fontRecord = nullptr;
@@ -174,18 +174,20 @@ MyError Document::registerType1CFont(const char* fontName,
 
 MyError Document::registerDynamicType1CFont(const char* fontName,
                                             FontEncoding encoding,
-                                            FontRecord*& fontRecord)
+                                            Type1CFontRecord*& fontRecord)
 {
-    fontRecord = m_resources.findFont(fontName, encoding, FontProgram_Type1C);
-    if (fontRecord != nullptr)
+    FontRecord* existing = m_resources.findFont(fontName, encoding, FontProgramme_Type1C);
+    if (existing != nullptr) {
+        fontRecord = (Type1CFontRecord*)existing;
         return nullptr;
+    }
 
-    fontRecord = new FontRecord(newObject(),
-                                m_resources.newFontResourceId(),
-                                encoding,
-                                fontName,
-                                newObject(),
-                                newObject());
+    fontRecord = new Type1CFontRecord(newObject(),
+                                      m_resources.newFontResourceId(),
+                                      encoding,
+                                      fontName,
+                                      newObject(),
+                                      newObject());
     if (fontRecord == nullptr || !fontRecord->init()) {
         delete fontRecord;
         fontRecord = nullptr;
@@ -200,7 +202,7 @@ MyError Document::registerCIDType0CFont(const char* fontName,
                                         const PDFFont::CIDSubset& subset,
                                         FontRecord*& fontRecord)
 {
-    fontRecord = m_resources.findFont(fontName, FontEncoding_BuiltIn, FontProgram_CIDType0C);
+    fontRecord = m_resources.findFont(fontName, FontEncoding_BuiltIn, FontProgramme_CIDType0C);
     if (fontRecord != nullptr)
         return nullptr;
 
@@ -225,20 +227,20 @@ MyError Document::registerCIDType0CFont(const char* fontName,
 
     Geometry::Rect<int32_t> bbox = subset.fontBBox();
 
-    fontRecord = new FontRecord(newObject(),
-                                m_resources.newFontResourceId(),
-                                fontName,
-                                newObject(),
-                                newObject(),
-                                newObject(),
-                                newObject(),
-                                builder.data(),
-                                builder.length(),
-                                cids.data(),
-                                widths.data(),
-                                unicodes.data(),
-                                subset.glyphCount(),
-                                bbox);
+    fontRecord = new CIDType0CFontRecord(newObject(),
+                                         m_resources.newFontResourceId(),
+                                         fontName,
+                                         newObject(),
+                                         newObject(),
+                                         newObject(),
+                                         newObject(),
+                                         builder.data(),
+                                         builder.length(),
+                                         cids.data(),
+                                         widths.data(),
+                                         unicodes.data(),
+                                         subset.glyphCount(),
+                                         bbox);
     if (fontRecord == nullptr || !fontRecord->init()) {
         delete fontRecord;
         fontRecord = nullptr;
@@ -250,19 +252,21 @@ MyError Document::registerCIDType0CFont(const char* fontName,
 }
 
 MyError Document::registerDynamicCIDType0CFont(const char* fontName,
-                                               FontRecord*& fontRecord)
+                                               CIDType0CFontRecord*& fontRecord)
 {
-    fontRecord = m_resources.findFont(fontName, FontEncoding_BuiltIn, FontProgram_CIDType0C);
-    if (fontRecord != nullptr)
+    FontRecord* existing = m_resources.findFont(fontName, FontEncoding_BuiltIn, FontProgramme_CIDType0C);
+    if (existing != nullptr) {
+        fontRecord = (CIDType0CFontRecord*)existing;
         return nullptr;
+    }
 
-    fontRecord = new FontRecord(newObject(),
-                                m_resources.newFontResourceId(),
-                                fontName,
-                                newObject(),
-                                newObject(),
-                                newObject(),
-                                newObject());
+    fontRecord = new CIDType0CFontRecord(newObject(),
+                                         m_resources.newFontResourceId(),
+                                         fontName,
+                                         newObject(),
+                                         newObject(),
+                                         newObject(),
+                                         newObject());
     if (fontRecord == nullptr || !fontRecord->init()) {
         delete fontRecord;
         fontRecord = nullptr;

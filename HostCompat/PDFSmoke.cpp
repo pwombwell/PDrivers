@@ -112,6 +112,8 @@ int main(int argc, char** argv)
     }
 
     PDF::FontRecord* font = nullptr;
+    PDF::Type1CFontRecord* type1CFont = nullptr;
+    PDF::CIDType0CFontRecord* cidFont = nullptr;
     uint8_t smokeCode = 'A';
     uint16_t smokeCID = 'A';
     if (cidMode && argc > 4)
@@ -126,13 +128,14 @@ int main(int argc, char** argv)
         }
 
         if (cidMode) {
-            err = job.m_pdfDocument.registerDynamicCIDType0CFont("RiscosCID", font);
+            err = job.m_pdfDocument.registerDynamicCIDType0CFont("RiscosCID", cidFont);
             if (reportError("registerDynamicCIDType0CFont", err)) {
                 close(fd);
                 return 1;
             }
+            font = cidFont;
 
-            if (!fontFace.addGlyphToCIDSubset('A', smokeCID, 'A', font->cidSubset())) {
+            if (!fontFace.addGlyphToCIDSubset('A', smokeCID, 'A', cidFont->subset())) {
                 fprintf(stderr, "Unable to read glyph A from %s\n", fontDirectory);
                 close(fd);
                 return 1;
@@ -142,13 +145,14 @@ int main(int argc, char** argv)
 
             err = job.m_pdfDocument.registerDynamicType1CFont("RiscosA",
                                                               PDF::FontEncoding_WinAnsi,
-                                                              font);
+                                                              type1CFont);
             if (reportError("registerDynamicType1CFont", err)) {
                 close(fd);
                 return 1;
             }
+            font = type1CFont;
 
-            if (!fontFace.addGlyphToSubset('A', smokeCode, "A", 391, font->type1CSubset())) {
+            if (!fontFace.addGlyphToSubset('A', smokeCode, "A", 391, type1CFont->subset())) {
                 fprintf(stderr, "Unable to read glyph A from %s\n", fontDirectory);
                 close(fd);
                 return 1;
