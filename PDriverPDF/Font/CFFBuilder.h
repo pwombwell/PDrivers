@@ -3,6 +3,10 @@
 
 #include "RLibX/Utils/Vector.h"
 
+namespace riscos { namespace Utils {
+class String;
+} }
+
 namespace PDFFont {
 
 class CIDSubset;
@@ -11,9 +15,9 @@ class Subset;
 class CFFBuilder
 {
 public:
-    bool buildType1C(const char* fontName, const Subset& subset);
-    bool buildCIDType0C(const char* fontName, const CIDSubset& subset);
-    bool buildSyntheticA(const char* fontName);
+    bool buildType1C(const Utils::String& fontName, const Subset& subset);
+    bool buildCIDType0C(const Utils::String& fontName, const CIDSubset& subset);
+    bool buildSyntheticA(const Utils::String& fontName);
 
     const uint8_t* data() const { return m_bytes.data(); }
     uint32_t length() const { return m_bytes.size(); }

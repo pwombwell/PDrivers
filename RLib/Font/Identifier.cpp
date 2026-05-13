@@ -35,62 +35,41 @@ const char* Identifier::findField(char letter) const
     }
 }
 
-const char* Identifier::locateName() const
+Utils::StringView Identifier::locateName() const
 {
-    const char* name = findField('F');
-    if (name)
+    Utils::StringView name = findField(Field_Name);
+    if (!name.empty())
         return name;
 
-    if (!m_text)
-        return nullptr;
+    if (m_str.empty())
+        return Utils::StringView();
 
-    /* Keep the original ARM/C++ behaviour here, even though the test is odd. */
-    if ((uintptr_t)m_text == (uintptr_t)'\\')
-        return nullptr;
+//    // Keep the original ARM/C++ behaviour here, even though the test is odd.
+//    if ((uintptr_t)m_text == (uintptr_t)'\\')
+//        return nullptr;
 
-    return m_text;
+    return m_str;
 }
 
-char* Identifier::locateName()
+bool Identifier::fieldEqualsAscii(Field field, const char* text) const
 {
-    const Identifier* self(this);
-    return (char*)(self)->locateName();
-}
-
-const char* Identifier::locateAndTerminateName()
-{
-    char* name = locateName();
-    if (!name)
-        return nullptr;
-
-    char* c = name;
-    while (*c != '\0' && *c != '\\')
-        ++c;
-
-    *c = '\0';
-
-    return name;
-}
-
-bool Identifier::fieldEqualsAscii(char letter, const char* text) const
-{
-    return compareSegmentCaseless(findField(letter), text) == 0;
+    return compareSegmentCaseless(findField(field), text) == 0;
 }
 
 int Identifier::compareByNameEncodingMatrix(const Font::Identifier& other) const
 {
-    const char* name = locateName();
-    const char* otherName = other.locateName();
-    if (!name || !otherName)
+    const Utils::StringView name = locateName();
+    const Utils::StringView otherName = other.locateName();
+    if (name.empty() || otherName.empty())
         return -1;
 
     if (compareSegmentCaseless(name, otherName) != 0)
         return -1;
 
-    if (compareSegmentCaseless(findField('E'), other.findField('E')) != 0)
+    if (compareSegmentCaseless(findField(Field_Encoding), other.findField(Field_Encoding)) != 0)
         return -1;
 
-    if (compareSegmentCaseless(findField('M'), other.findField('M')) != 0)
+    if (compareSegmentCaseless(findField(Field_Matrix), other.findField(Field_Matrix)) != 0)
         return -1;
 
     return 0;

@@ -158,14 +158,6 @@ int main(int argc, char** argv)
                 return 1;
             }
         }
-    } else {
-        err = job.m_pdfDocument.registerSyntheticType1CFont("SyntheticA",
-                                                            PDF::FontEncoding_WinAnsi,
-                                                            font);
-        if (reportError("registerSyntheticType1CFont", err)) {
-            close(fd);
-            return 1;
-        }
     }
 
     Rect<PDF::Point> mediaBox(PDF::Point(0),

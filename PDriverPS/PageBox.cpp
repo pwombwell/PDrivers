@@ -637,8 +637,8 @@ MyError pagebox_generateprologue(JobWS& job)
                 list_context = context;
 
                 const char* listfont = buffer;
-                const char* namePtr = Font::Identifier(listfont).locateName();
-                if (namePtr == nullptr)
+                const Utils::StringView namePtr = Font::Identifier(listfont).locateName();
+                if (namePtr.empty())
                     continue;
 
                 const FontNameEntry* block = job.jobfontlist.head();
@@ -648,8 +648,8 @@ MyError pagebox_generateprologue(JobWS& job)
                         continue;
                     }
 
-                    const char* blockNamePtr = Font::Identifier(block->riscos()).locateName();
-                    if (blockNamePtr == nullptr) {
+                    const Utils::StringView blockNamePtr = Font::Identifier(block->riscos()).locateName();
+                    if (blockNamePtr.empty()) {
                         block = block->next();
                         continue;
                     }

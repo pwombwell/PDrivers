@@ -15,7 +15,10 @@ class PDriverInfo;
 struct PDriverPageSize;
 struct SetPDriverInfo;
 
+namespace riscos { namespace Utils { class String; } }
+
 using namespace riscos::Geometry;
+using String = riscos::Utils::String;
 
 // Capture sits on the Device.h API boundary - sometimes we need to capture more.
 #if CaptureTrace

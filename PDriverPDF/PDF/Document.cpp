@@ -85,7 +85,7 @@ ImageRecord* Document::registerImage(uint32_t width, uint32_t height,
     return imageRecord;
 }
 
-MyError Document::registerFont(const char* fontName,
+MyError Document::registerFont(const Utils::String& fontName,
                                FontEncoding encoding,
                                FontRecord*& fontRecord)
 {
@@ -107,31 +107,7 @@ MyError Document::registerFont(const char* fontName,
     return nullptr;
 }
 
-MyError Document::registerSyntheticType1CFont(const char* fontName,
-                                              FontEncoding encoding,
-                                              FontRecord*& fontRecord)
-{
-    PDFFont::GlyphMetrics metrics;
-    metrics.advanceWidth = 600;
-    metrics.bbox.set(0, 0, 600, 700);
-
-    PDFFont::Subset subset;
-    PDFFont::Glyph* glyph = subset.addGlyph('A', "A", 34, metrics);
-    if (glyph == nullptr)
-        return MyError::OOM();
-
-    if (!glyph->path().moveTo(50, 0) ||
-        !glyph->path().lineTo(550, 0) ||
-        !glyph->path().lineTo(550, 700) ||
-        !glyph->path().lineTo(50, 700) ||
-        !glyph->path().lineTo(50, 0) ||
-        !glyph->path().closePath())
-        return MyError::OOM();
-
-    return registerType1CFont(fontName, encoding, subset, fontRecord);
-}
-
-MyError Document::registerType1CFont(const char* fontName,
+MyError Document::registerType1CFont(const Utils::String& fontName,
                                      FontEncoding encoding,
                                      const PDFFont::Subset& subset,
                                      FontRecord*& fontRecord)
@@ -172,7 +148,7 @@ MyError Document::registerType1CFont(const char* fontName,
     return nullptr;
 }
 
-MyError Document::registerDynamicType1CFont(const char* fontName,
+MyError Document::registerDynamicType1CFont(const Utils::String& fontName,
                                             FontEncoding encoding,
                                             Type1CFontRecord*& fontRecord)
 {
@@ -198,7 +174,7 @@ MyError Document::registerDynamicType1CFont(const char* fontName,
     return nullptr;
 }
 
-MyError Document::registerCIDType0CFont(const char* fontName,
+MyError Document::registerCIDType0CFont(const Utils::String& fontName,
                                         const PDFFont::CIDSubset& subset,
                                         FontRecord*& fontRecord)
 {
@@ -251,7 +227,7 @@ MyError Document::registerCIDType0CFont(const char* fontName,
     return nullptr;
 }
 
-MyError Document::registerDynamicCIDType0CFont(const char* fontName,
+MyError Document::registerDynamicCIDType0CFont(const Utils::String& fontName,
                                                CIDType0CFontRecord*& fontRecord)
 {
     FontRecord* existing = m_resources.findFont(fontName, FontEncoding_BuiltIn, FontProgramme_CIDType0C);

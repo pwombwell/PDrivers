@@ -1,25 +1,26 @@
 #ifndef RLIB_FONT_IDENTIFIER_H
 #define RLIB_FONT_IDENTIFIER_H
 
+#include "RLibX/Utils/String.h"
+
 namespace riscos {
 namespace Font {
 
 // Trivial parsing of escaped font identifier strings such as \F...\E...\M....
+// Does not own the string - only use on the stack.
 class Identifier
 {
 public:
-    Identifier(const char* text) : m_text(text) {}
+    Identifier(const Utils::StringView& str) : m_str(str) {}
 
-    const char* text() const { return m_text; }
+    const Utils::StringView& text() const { return m_str; }
 
-    const char* findField(char letter) const;
-    const char* locateName() const;
+    enum Field { Field_FontName, Field_Encoding, Field_Matrix };
 
-    // Accept the buffer may be modified by caller (to terminate).
-    char* locateName();
-    const char* locateAndTerminateName();
+    Utils::StringView findField(Field field) const;
+    Utils::StringView locateName() const;
 
-    bool fieldEqualsAscii(char letter, const char* text) const;
+    bool fieldEqualsAscii(Field field, const char* text) const;
 
     int compareByNameEncodingMatrix(const Identifier& other) const;
 
@@ -28,7 +29,7 @@ public:
 private:
     static char lowercaseAscii(char c);
 
-    const char* m_text;
+    const Utils::StringView m_str;
 };
 
 } } // namespace riscos::Font

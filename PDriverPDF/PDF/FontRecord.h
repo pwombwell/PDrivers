@@ -32,7 +32,7 @@ public:
     bool usesWinAnsiEncoding() const { return m_encoding == FontEncoding_WinAnsi; }
     FontProgramme programme() const { return m_programme; }
 
-    const char* name() const { return m_name.text(); }
+    const Utils::String& name() const { return m_name; }
 
     virtual bool prepareEmbeddedData();
     virtual MyError writeObjects(JobWS& job) = 0;
@@ -42,7 +42,7 @@ protected:
                uint32_t resourceId,
                FontEncoding encoding,
                FontProgramme programme,
-               const char* name);
+               const Utils::String& name);
 
 private:
     FontRecord(const FontRecord&);
@@ -52,7 +52,6 @@ private:
     uint32_t       m_resourceId;
     FontEncoding   m_encoding;
     FontProgramme  m_programme;
-    const char*    m_initialName;
     Utils::String  m_name;
 };
 
@@ -62,7 +61,7 @@ public:
     Base14FontRecord(ObjectId objectId,
                      uint32_t resourceId,
                      FontEncoding encoding,
-                     const char* name);
+                     const Utils::String& name);
 
     virtual MyError writeObjects(JobWS& job);
 
@@ -77,7 +76,7 @@ public:
     Type1CFontRecord(ObjectId objectId,
                      uint32_t resourceId,
                      FontEncoding encoding,
-                     const char* name,
+                     const Utils::String& name,
                      ObjectId descriptorObjectId,
                      ObjectId fontFileObjectId,
                      const uint8_t* fontFileData,
@@ -90,7 +89,7 @@ public:
     Type1CFontRecord(ObjectId objectId,
                      uint32_t resourceId,
                      FontEncoding encoding,
-                     const char* name,
+                     const Utils::String& name,
                      ObjectId descriptorObjectId,
                      ObjectId fontFileObjectId);
     virtual ~Type1CFontRecord();
@@ -130,7 +129,7 @@ class CIDType0CFontRecord : public FontRecord
 public:
     CIDType0CFontRecord(ObjectId objectId,
                         uint32_t resourceId,
-                        const char* name,
+                        const Utils::String& name,
                         ObjectId descendantObjectId,
                         ObjectId descriptorObjectId,
                         ObjectId fontFileObjectId,
@@ -145,7 +144,7 @@ public:
 
     CIDType0CFontRecord(ObjectId objectId,
                         uint32_t resourceId,
-                        const char* name,
+                        const Utils::String& name,
                         ObjectId descendantObjectId,
                         ObjectId descriptorObjectId,
                         ObjectId fontFileObjectId,

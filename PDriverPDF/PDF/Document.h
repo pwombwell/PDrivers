@@ -8,6 +8,7 @@
 #include "PageRef.h"
 #include "Resources.h"
 
+#include "RLibX/Utils/String.h"
 #include "RLibX/Utils/Vector.h"
 
 namespace PDFFont {
@@ -55,24 +56,21 @@ public:
                                bool imageMask = false,
                                ObjectId mask = ObjectId(),
                                ObjectId softMask = ObjectId());
-    MyError registerFont(const char* fontName,
+    MyError registerFont(const Utils::String& fontName,
                          FontEncoding encoding,
                          FontRecord*& fontRecord);
-    MyError registerType1CFont(const char* fontName,
+    MyError registerType1CFont(const Utils::String& fontName,
                                FontEncoding encoding,
                                const PDFFont::Subset& subset,
                                FontRecord*& fontRecord);
-    MyError registerDynamicType1CFont(const char* fontName,
+    MyError registerDynamicType1CFont(const Utils::String& fontName,
                                       FontEncoding encoding,
                                       Type1CFontRecord*& fontRecord);
-    MyError registerCIDType0CFont(const char* fontName,
+    MyError registerCIDType0CFont(const Utils::String& fontName,
                                   const PDFFont::CIDSubset& subset,
                                   FontRecord*& fontRecord);
-    MyError registerDynamicCIDType0CFont(const char* fontName,
+    MyError registerDynamicCIDType0CFont(const Utils::String& fontName,
                                          CIDType0CFontRecord*& fontRecord);
-    MyError registerSyntheticType1CFont(const char* fontName,
-                                        FontEncoding encoding,
-                                        FontRecord*& fontRecord);
 
 private:
     ObjectId newObject() { return m_objectTable.newObject(); }

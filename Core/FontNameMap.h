@@ -13,14 +13,14 @@ class CoreWS;
 
 // RISC OS font name to Postscript font name mappings.
 //
-// MiscOp AddFont block - quite distinct from PDriver_DeclareFont.
+// MiscOp AddFont block - not to be confused with PDriver_DeclareFont.
 //
-// The FontNameEntry is followed immediately by two variable-length strings:
-//  - RISC OS name (control-terminated on input, stored NUL-terminated)
-//  - alien name (stored NUL-terminated)
+// The FontNameEntry contains two strings:
+//  - RISC OS name (control-terminated on input)
+//  - alien name
 //
-// This is modelled on the original asm code, and maintained for equivalence,
-// not because I think it's the right thing to do.
+// This original asm code would store this struct and both names in one
+// memory block, which is more efficient but much more faff.
 class FontNameEntry {
 public:
     // Opaque "flags" word passed in/out by MiscOp 0 (add) and 2 (enumerate).
@@ -43,32 +43,40 @@ public:
         AddFlag_OverwriteExisting = 1u<<0
     };
 
+    // `selectjob_copyfontsloop`
+    FontNameEntry(const FontNameEntry& rhs)
+        : m_riscos(rhs.m_riscos)
+        , m_alien(rhs.m_alien)
+        , m_word(rhs.m_word)
+    {}
+
     static FontNameEntry* create(const Utils::CtrlStringView& riscos,
                                  const Utils::CtrlStringView& alien,
                                  FontNameEntry::Word word);
 
     FontNameEntry* clone() const;
-    static void operator delete(void* p);
 
-    const char* riscos() const { return (const char *)this + sizeof(*this); }
-    const char* alien() const { return m_alienName; }
+    const Utils::String& riscos() const { return m_riscos; }
+    const Utils::String& alien() const { return m_alien; }
 
     Word word() const { return m_word; }
-    size_t size() const { return m_size; }
 
-    bool matchesRiscosName(const Utils::CtrlStringView& riscosName) const;
+    bool matches(const Utils::CtrlStringView& riscos) const;
 
     FontNameEntry* next() const { return m_next; }
-    FontNameEntry* m_next;
+    FontNameEntry* m_next; // norcroft won't let me friend m_next with the List.
 
 private:
-    static void* operator new(size_t objectSize, size_t totalSize);
-    FontNameEntry(size_t size, Word flags);
+    FontNameEntry(const String& riscos, const String& alien, Word word)
+        : m_riscos(riscos)
+        , m_alien(alien)
+        , m_word(word)
+    {}
 
 private:
-    size_t  m_size;
+    String  m_riscos;
+    String  m_alien;
     Word    m_word;
-    char*   m_alienName;
 };
 
 // Memory layout returned to caller by PDriver_MiscOp (2).
@@ -88,12 +96,12 @@ public:
 
     FontNameEntry* head() const;
 
-    FontNameEntry* findByRiscosName(const Utils::CtrlStringView& riscosName) const;
-    const char* locateName(Font::Identifier identifier,
-                           FontNameEntry::Word resourceWord) const;
+    FontNameEntry* find(const Utils::CtrlStringView& riscosName) const;
+    String locateName(const Font::Identifier& identifier,
+                      FontNameEntry::Word resourceWord) const;
 
-    const char* locateNameNoEncoding(Font::Identifier identifier,
-                                     FontNameEntry::Word resourceWord) const;
+    String locateNameNoEncoding(const Font::Identifier& identifier,
+                                FontNameEntry::Word resourceWord) const;
 
     MyError addFont(const Utils::CtrlStringView& riscosName,
                     const Utils::CtrlStringView& alienName,

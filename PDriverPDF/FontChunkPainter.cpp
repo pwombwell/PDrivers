@@ -967,7 +967,11 @@ MyError PDFFontChunkPainter::registerRiscosCIDFallbackFont()
                               m_riscosFontFace.resolvedDirectory()))
         return nullptr;
 
-    MyError err = m_job.m_pdfDocument.registerDynamicCIDType0CFont(fontName,
+    Utils::String name;
+    if (!name.init(fontName))
+        return MyError::OOM();
+
+    MyError err = m_job.m_pdfDocument.registerDynamicCIDType0CFont(name,
                                                                    m_riscosCIDFontRecord);
     if (err)
         return err;

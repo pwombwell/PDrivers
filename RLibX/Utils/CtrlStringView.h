@@ -24,28 +24,26 @@ public:
     // Size includes terminator.
     size_t size() const { return m_str == nullptr ? 0 : length() + 1; }
 
-    void copyAsNul(char* dst) const
-    {
-        if (m_str == nullptr)
-            return;
-
-        memcpy(dst, m_str, m_len);
-        dst[m_len] = '\0';
-    }
-
-    bool toString(Utils::String& out) const
-    {
+    bool toString(Utils::String& out) const {
         return out.init(m_str, m_len);
     }
 
-    bool equalsIgnoreCase(const CtrlStringView& other) const
-    {
+    bool equalsIgnoreCase(const CtrlStringView& rhs) const {
+        return equalsIgnoreCase(rhs.m_str, rhs.m_len);
+    }
+
+    bool equalsIgnoreCase(const String& rhs) const {
+        return equalsIgnoreCase(rhs.c_str(), rhs.length());
+    }
+
+private:
+    bool equalsIgnoreCase(const char* rhsString, size_t rhsLength) const {
         size_t lhsPos = 0;
         size_t rhsPos = 0;
 
         for (;;) {
             char lhsCh = normalise(m_str, m_len, lhsPos);
-            char rhsCh = normalise(other.m_str, other.m_len, rhsPos);
+            char rhsCh = normalise(rhsString, rhsLength, rhsPos);
             if (lhsCh != rhsCh)
                 return false;
 
@@ -54,7 +52,6 @@ public:
         }
     }
 
-private:
     static char lowercaseAscii(char c) {
         if (c >= 'A' && c <= 'Z')
             return c + ('a' - 'A');

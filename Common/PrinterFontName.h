@@ -18,24 +18,23 @@ public:
         Source_Declared
     };
 
-    PrinterFontResolution(const char* name, Source source)
+    PrinterFontResolution(const Utils::String& name, Source source)
         : m_name(name), m_source(source)
     {}
 
     PrinterFontResolution()
-        : m_name(nullptr),
-          m_source(Source_Declared)
+        : m_source(Source_Declared)
     {}
 
-    const char* name() const { return m_name; }
+    const Utils::String& name() const { return m_name; }
     bool fromCache() const { return m_source == Source_Cache; }
     bool wasDeclared() const { return m_source == Source_Declared; }
 
 private:
     friend class PrinterFontName;
 
-    const char* m_name;
-    Source      m_source;
+    Utils::String   m_name;
+    Source          m_source;
 };
 
 class PrinterFontNameEntry

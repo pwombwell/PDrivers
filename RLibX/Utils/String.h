@@ -22,6 +22,8 @@ public:
 
     String& operator=(const String& rhs);
 
+    bool operator==(const String& rhs) const;
+
     bool init(const char* s);
     bool init(const char* s, size_t length);
     bool init(const StringView& view);
@@ -43,8 +45,19 @@ private:
     void retain(StringStorage* s);
     void release();
 
+    bool compare(const String& rhs) const;
+
+private:
     StringStorage* m_storage;
 };
+
+inline bool String::operator==(const String& rhs) const {
+    if (m_storage == rhs.m_storage)
+        return true;
+
+    return compare(rhs);
+}
+
 
 } } // namespace riscos::Utils
 

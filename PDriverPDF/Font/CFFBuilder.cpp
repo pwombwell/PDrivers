@@ -6,6 +6,7 @@
 #include "Subset.h"
 
 #include "RLibX/Utils/ScopedPtr.h"
+#include "RLibX/Utils/String.h"
 
 #include <string.h>
 
@@ -333,14 +334,14 @@ static bool appendPrivateDict(RLib::Vector<uint8_t>& bytes, int32_t defaultWidth
            appendByte(bytes, 21);
 }
 
-bool CFFBuilder::buildType1C(const char* fontName, const Subset& subset)
+bool CFFBuilder::buildType1C(const Utils::String& fontName, const Subset& subset)
 {
     m_bytes.clear();
 
-    if (fontName == nullptr || subset.empty())
+    if (fontName.empty() || subset.empty())
         return false;
 
-    uint32_t nameLength = (uint32_t)strlen(fontName);
+    size_t nameLength = fontName.length();
     if (nameLength == 0 || nameLength > 255)
         return false;
 
@@ -378,8 +379,8 @@ bool CFFBuilder::buildType1C(const char* fontName, const Subset& subset)
     if (!appendPrivateDict(privateDict, defaultWidth))
         return false;
 
-    const uint8_t* nameObjects[1] = { (const uint8_t*)fontName };
-    uint32_t nameLengths[1] = { nameLength };
+    const uint8_t* nameObjects[1] = { (const uint8_t*)fontName.c_str() };
+    uint32_t nameLengths[1] = { static_cast<uint32_t>(nameLength) };
 
     const uint8_t* customStringObjects[256];
     uint32_t customStringLengths[256];
@@ -477,15 +478,11 @@ bool CFFBuilder::buildType1C(const char* fontName, const Subset& subset)
     return appendBytes(m_bytes, privateDict.data(), privateDict.size());
 }
 
-bool CFFBuilder::buildCIDType0C(const char* fontName, const CIDSubset& subset)
+bool CFFBuilder::buildCIDType0C(const Utils::String& fontName, const CIDSubset& subset)
 {
     m_bytes.clear();
 
-    if (fontName == nullptr || subset.empty())
-        return false;
-
-    uint32_t nameLength = (uint32_t)strlen(fontName);
-    if (nameLength == 0 || nameLength > 255)
+    if (fontName.empty() || fontName.length() > 255 || subset.empty())
         return false;
 
     uint32_t glyphCount = subset.glyphCount();
@@ -522,8 +519,8 @@ bool CFFBuilder::buildCIDType0C(const char* fontName, const CIDSubset& subset)
     if (!appendPrivateDict(privateDict, defaultWidth))
         return false;
 
-    const uint8_t* nameObjects[1] = { (const uint8_t*)fontName };
-    uint32_t nameLengths[1] = { nameLength };
+    const uint8_t* nameObjects[1] = { (const uint8_t*)fontName.c_str() };
+    uint32_t nameLengths[1] = { uint32_t(fontName.length()) };
 
     const uint8_t* stringObjects[2] = {
         (const uint8_t*)"Adobe",
@@ -607,7 +604,7 @@ bool CFFBuilder::buildCIDType0C(const char* fontName, const CIDSubset& subset)
     return appendBytes(m_bytes, privateDict.data(), privateDict.size());
 }
 
-bool CFFBuilder::buildSyntheticA(const char* fontName)
+bool CFFBuilder::buildSyntheticA(const Utils::String& fontName)
 {
     GlyphMetrics metrics;
     metrics.advanceWidth = 600;

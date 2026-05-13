@@ -3,6 +3,12 @@
 
 #include <stdint.h>
 
+namespace riscos { namespace Utils {
+class String;
+}}
+
+using namespace riscos;
+
 namespace PDF {
 
 enum FontEncoding
@@ -27,7 +33,7 @@ public:
     ~FontRegistry();
 
     void addHead(FontRecord* font);
-    FontRecord* find(const char* fontName,
+    FontRecord* find(const Utils::String& fontName,
                      FontEncoding encoding,
                      FontProgramme programme) const;
     uint32_t newResourceId();

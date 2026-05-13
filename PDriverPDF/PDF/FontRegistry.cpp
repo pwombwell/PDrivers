@@ -2,6 +2,8 @@
 
 #include "FontRecord.h"
 
+#include "RLibX/Utils/String.h"
+
 #include <string.h>
 
 namespace PDF {
@@ -30,7 +32,7 @@ void FontRegistry::addHead(FontRecord* font)
     m_head = font;
 }
 
-FontRecord* FontRegistry::find(const char* fontName,
+FontRecord* FontRegistry::find(const Utils::String& fontName,
                                FontEncoding encoding,
                                FontProgramme programme) const
 {
@@ -38,7 +40,7 @@ FontRecord* FontRegistry::find(const char* fontName,
     while (font != nullptr) {
         if (font->encoding() == encoding &&
             font->programme() == programme &&
-            strcmp(font->name(), fontName) == 0)
+            font->name() == fontName)
             return font;
 
         font = font->next();

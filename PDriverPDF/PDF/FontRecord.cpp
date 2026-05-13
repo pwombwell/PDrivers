@@ -54,30 +54,17 @@ FontRecord::FontRecord(ObjectId objectId,
                        uint32_t resourceId,
                        FontEncoding encoding,
                        FontProgramme programme,
-                       const char* name)
+                       const Utils::String& name)
     : ObjectRecord(objectId)
     , m_next(nullptr)
     , m_resourceId(resourceId)
     , m_encoding(encoding)
     , m_programme(programme)
-    , m_initialName(name)
-    , m_name()
+    , m_name(name)
 {}
 
 FontRecord::~FontRecord()
 {
-}
-
-bool FontRecord::init()
-{
-    if (!m_name.isNull())
-        return true;
-
-    if (!m_name.init(m_initialName))
-        return false;
-
-    m_initialName = nullptr;
-    return true;
 }
 
 bool FontRecord::prepareEmbeddedData()
@@ -88,7 +75,7 @@ bool FontRecord::prepareEmbeddedData()
 Base14FontRecord::Base14FontRecord(ObjectId objectId,
                                    uint32_t resourceId,
                                    FontEncoding encoding,
-                                   const char* name)
+                                   const Utils::String& name)
     : FontRecord(objectId,
                  resourceId,
                  encoding,
@@ -120,7 +107,7 @@ MyError Base14FontRecord::writeObjects(JobWS& job)
 Type1CFontRecord::Type1CFontRecord(ObjectId objectId,
                                    uint32_t resourceId,
                                    FontEncoding encoding,
-                                   const char* name,
+                                   const Utils::String& name,
                                    ObjectId descriptorObjectId,
                                    ObjectId fontFileObjectId,
                                    const uint8_t* fontFileData,
@@ -152,7 +139,7 @@ Type1CFontRecord::Type1CFontRecord(ObjectId objectId,
 Type1CFontRecord::Type1CFontRecord(ObjectId objectId,
                                    uint32_t resourceId,
                                    FontEncoding encoding,
-                                   const char* name,
+                                   const Utils::String& name,
                                    ObjectId descriptorObjectId,
                                    ObjectId fontFileObjectId)
     : FontRecord(objectId,
@@ -352,7 +339,7 @@ MyError Type1CFontRecord::writeObjects(JobWS& job)
 
 CIDType0CFontRecord::CIDType0CFontRecord(ObjectId objectId,
                                          uint32_t resourceId,
-                                         const char* name,
+                                         const Utils::String& name,
                                          ObjectId descendantObjectId,
                                          ObjectId descriptorObjectId,
                                          ObjectId fontFileObjectId,
@@ -390,7 +377,7 @@ CIDType0CFontRecord::CIDType0CFontRecord(ObjectId objectId,
 
 CIDType0CFontRecord::CIDType0CFontRecord(ObjectId objectId,
                                          uint32_t resourceId,
-                                         const char* name,
+                                         const Utils::String& name,
                                          ObjectId descendantObjectId,
                                          ObjectId descriptorObjectId,
                                          ObjectId fontFileObjectId,

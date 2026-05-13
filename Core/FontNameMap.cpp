@@ -7,75 +7,21 @@
 #include <stdlib.h>
 #include <string.h>
 
-FontNameEntry::FontNameEntry(size_t size, FontNameEntry::Word word)
-    : m_size(size)
-    , m_word(word)
-    , m_alienName(nullptr)
-    , m_next(nullptr)
-{ }
-
-void* FontNameEntry::operator new(size_t, size_t totalSize)
-{
-    return malloc(totalSize);
-}
-
-void FontNameEntry::operator delete(void* p)
-{
-    free(p);
-}
-
-FontNameEntry* FontNameEntry::create(const Utils::CtrlStringView& riscos,
-                                     const Utils::CtrlStringView& alien,
+FontNameEntry* FontNameEntry::create(const Utils::CtrlStringView& riscosName,
+                                     const Utils::CtrlStringView& alienName,
                                      FontNameEntry::Word word)
 {
-    size_t riscosLen = riscos.size();
-    size_t alienLen = alien.size();
-    size_t total = sizeof(FontNameEntry) + riscosLen + alienLen;
-    total = (total + 3) & ~size_t(3);
+    String riscos, alien;
 
-    FontNameEntry* block = new (total) FontNameEntry(total, word);
-    if (!block)
+    if (!riscos.init(riscosName) || !alien.init(alienName))
         return nullptr;
 
-    char* riscosDst = (char*)(block+1);
-    if (riscosLen != 0)
-        riscos.copyAsNul(riscosDst);
-
-    if (alienLen == 0) {
-        block->m_alienName = nullptr;
-    } else {
-        char* alienDst = riscosDst + riscosLen;
-        block->m_alienName = alienDst;
-        alien.copyAsNul(alienDst);
-    }
-
-    return block;
+    return new FontNameEntry(riscos, alien, word);
 }
 
-// `selectjob_copyfontsloop`
-FontNameEntry* FontNameEntry::clone() const
+bool FontNameEntry::matches(const Utils::CtrlStringView& riscosName) const
 {
-    // FontBlock has two strings appended past it.
-    FontNameEntry* block = new (m_size) FontNameEntry(m_size, m_word);
-    if (!block)
-        return nullptr;
-
-    size_t dataLen = m_size - sizeof(FontNameEntry);
-    memcpy(block + 1, this + 1, dataLen);
-
-    if (m_alienName == nullptr) {
-        block->m_alienName = nullptr;
-    } else {
-        ptrdiff_t alienOffset = m_alienName - (const char*)this;
-        block->m_alienName = ((char*)block) + alienOffset;
-    }
-
-    return block;
-}
-
-bool FontNameEntry::matchesRiscosName(const Utils::CtrlStringView& riscosName) const
-{
-    return Utils::CtrlStringView(riscos()).equalsIgnoreCase(riscosName);
+    return riscosName.equalsIgnoreCase(m_riscos);
 }
 
 static char lowerAscii(char ch)
@@ -151,11 +97,11 @@ FontNameMap::~FontNameMap()
     removeFonts();
 }
 
-FontNameEntry* FontNameMap::findByRiscosName(const Utils::CtrlStringView& riscosName) const
+FontNameEntry* FontNameMap::find(const Utils::CtrlStringView& riscosName) const
 {
     FontNameEntry* block = head();
     while (block != nullptr) {
-        if (block->matchesRiscosName(riscosName))
+        if (block->matches(riscosName))
             return block;
 
         block = block->next();
@@ -165,8 +111,8 @@ FontNameEntry* FontNameMap::findByRiscosName(const Utils::CtrlStringView& riscos
 }
 
 // `font_locatename`
-const char* FontNameMap::locateName(Font::Identifier identifier,
-                                    FontNameEntry::Word resourceWord) const
+String FontNameMap::locateName(const Font::Identifier& identifier,
+                               FontNameEntry::Word resourceWord) const
 {
     Utils::CtrlStringView identifierString(identifier.text());
 
@@ -174,7 +120,7 @@ const char* FontNameMap::locateName(Font::Identifier identifier,
         if (block->word() != resourceWord)
             continue;
 
-        const char* local = block->riscos();
+        const String& local = block->riscos();
         int cmp = Font::Identifier(local).compareByNameEncodingMatrix(identifier);
         Utils::CtrlStringView localString(local);
 
@@ -189,12 +135,12 @@ const char* FontNameMap::locateName(Font::Identifier identifier,
         return block->alien();
     }
 
-    return nullptr;
+    return String();
 }
 
 // FIXME: For PDF while we don't handle encodings.
-const char* FontNameMap::locateNameNoEncoding(Font::Identifier identifier,
-                                              FontNameEntry::Word resourceWord) const
+const String FontNameMap::locateNameNoEncoding(Font::Identifier identifier,
+                                               FontNameEntry::Word resourceWord) const
 {
     Utils::CtrlStringView identifierString(identifier.text());
 
@@ -202,15 +148,14 @@ const char* FontNameMap::locateNameNoEncoding(Font::Identifier identifier,
         if (block->word() != resourceWord)
             continue;
 
-        const char* local = block->riscos();
-        if (fontNameFieldEquals(local, identifier.text()))
+        if (fontNameFieldEquals(block->riscos(), identifier.text()))
             return block->alien();
 
 //        debugLog("FontNameEntry %s %s %u  id:%.*s cmp:%d", block->riscos(), block->alien(), block->word(),
 //                 identifierString.length(), identifierString.text(), cmp);
     }
 
-    return nullptr;
+    return String();
 }
 
 MyError FontNameMap::addFont(const Utils::CtrlStringView& riscosName,
@@ -218,7 +163,7 @@ MyError FontNameMap::addFont(const Utils::CtrlStringView& riscosName,
                              FontNameEntry::Word word,
                              FontNameEntry::AddFlag addFlags)
 {
-    FontNameEntry* existing = findByRiscosName(riscosName);
+    FontNameEntry* existing = find(riscosName);
 
     if (existing != nullptr) {
         if (!!(addFlags & FontNameEntry::AddFlag_OverwriteExisting)) {
@@ -226,7 +171,7 @@ MyError FontNameMap::addFont(const Utils::CtrlStringView& riscosName,
             remove(existing);
             delete existing;
 
-            // Attempt to add again and hope that it.
+            // Attempt to add again.
             return addFont(riscosName, alienName, word, addFlags);
         }
 
@@ -289,8 +234,8 @@ void FontNameMap::enumerate(FontNameMapEnumerationRecord*& buffer,
         if (size < sizeof(FontNameMapEnumerationRecord))
             return;
 
-        buffer->riscosName = block->riscos();
-        buffer->alienName = block->alien();
+        buffer->riscosName = block->riscos().c_str();
+        buffer->alienName = block->alien().c_str();
         buffer->word = block->word();
 
         buffer++;

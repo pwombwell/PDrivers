@@ -12,7 +12,9 @@ struct StringStorage
 {
     size_t  refCount;
     size_t  length;
-    char    text[1];
+
+    const char* text() const { return (const char*)(this + 1); }
+    char* text() { return (char*)(this + 1); }
 };
 
 String::String(const String& rhs)
@@ -76,7 +78,7 @@ const char* String::text() const
     if (m_storage == nullptr)
         return nullptr;
 
-    return m_storage->text;
+    return m_storage->text();
 }
 
 size_t String::length() const
@@ -95,8 +97,8 @@ bool String::allocate(const char* text, size_t length)
 
     m_storage->refCount = 1;
     m_storage->length = length;
-    memcpy(m_storage->text, text, length);
-    m_storage->text[length] = '\0';
+    memcpy(m_storage->text(), text, length);
+    m_storage->text()[length] = '\0';
     return true;
 }
 
@@ -111,6 +113,18 @@ void String::release()
 {
     if (m_storage != nullptr && --m_storage->refCount == 0)
         free(m_storage);
+}
+
+bool String::compare(const String& rhs) const
+{
+    // The two m_storage members have been checked and don't match.
+    if (m_storage == nullptr || rhs.m_storage == nullptr)
+        return false;
+
+    if (m_storage->length != rhs.m_storage->length)
+        return false;
+
+    return strcmp(m_storage->text(), rhs.m_storage->text());
 }
 
 } } // namespace riscos::Utils

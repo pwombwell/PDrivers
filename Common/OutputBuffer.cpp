@@ -4,6 +4,7 @@
 
 #include "RLib/OS/Convert.h"
 #include "RLibX/OSGBPB.h"
+#include "RLibX/Utils/String.h"
 
 #include <string.h>
 
@@ -30,6 +31,11 @@ MyError OutputBuffer::str(const char* s)
         err = bput(*s++);
 
     return err;
+}
+
+MyError OutputBuffer::str(const Utils::String& s)
+{
+    return str(s.c_str(), s.length());
 }
 
 MyError OutputBuffer::str(const char* s, size_t len)

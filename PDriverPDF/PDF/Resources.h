@@ -5,6 +5,10 @@
 #include "ImageRegistry.h"
 #include "ObjectId.h"
 
+namespace riscos { namespace Utils {
+class String;
+}}
+
 namespace PDF {
 
 class ImageRecord;
@@ -23,7 +27,7 @@ public:
 
     void addImage(ImageRecord* image) { m_images.addHead(image); }
     void addFont(FontRecord* font) { m_fonts.addHead(font); }
-    FontRecord* findFont(const char* fontName,
+    FontRecord* findFont(const Utils::String& fontName,
                          FontEncoding encoding,
                          FontProgramme programme) const
     {

@@ -7,6 +7,8 @@
 
 #define OUTPUT_BUFFER_SIZE 90
 
+namespace riscos { namespace Utils { class String; }}
+
 // Shared buffer for ASCII85 output and BPUT.
 class OutputBuffer
 {
@@ -20,6 +22,7 @@ public:
     MyError str(char c) { return bput(uint8_t(c)); }    // `output_character`
     MyError str(const char* s);                         // `output_immstring`
     MyError str(const char* s, size_t len);
+    MyError str(const Utils::String& s);
 
     // Output `s`, terminated by a character not between min/max (inclusive).
     MyError str(const char *s, uint8_t min, uint8_t max); // `output_string`
