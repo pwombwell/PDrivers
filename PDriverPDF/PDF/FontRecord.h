@@ -4,8 +4,8 @@
 #include "ObjectId.h"
 #include "ObjectRecord.h"
 
-#include "Font/CIDSubset.h"
-#include "Font/Subset.h"
+#include "AcornFont/Subset.h"
+#include "PDFFont/CIDSubset.h"
 
 #include "RLibX/Utils/String.h"
 
@@ -104,7 +104,7 @@ public:
     uint8_t firstChar() const { return m_firstChar; }
     uint8_t lastChar() const { return m_lastChar; }
     int32_t width(uint8_t c) const { return m_widths[c]; }
-    PDFFont::Subset& subset() { return m_subset; }
+    AcornFont::Subset& subset() { return m_subset; }
 
 private:
     Type1CFontRecord(const Type1CFontRecord&);
@@ -121,7 +121,7 @@ private:
     int32_t        m_widths[256];
 
     Geometry::Rect<int32_t> m_bbox;
-    PDFFont::Subset         m_subset;
+    AcornFont::Subset      m_subset;
 };
 
 class CIDType0CFontRecord : public FontRecord

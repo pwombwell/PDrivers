@@ -3,8 +3,8 @@
 
 #include "Common/FontChunkPainter.h"
 
-#include "Font/Encoding.h"
-#include "Font/RiscosFontFace.h"
+#include "AcornFont/Encoding.h"
+#include "AcornFont/AcornFontFace.h"
 
 #include "RLibX/Utils/Vector.h"
 
@@ -82,8 +82,8 @@ private:
     PDF::FontRecord*        m_winAnsiFontRecord;
     PDF::Type1CFontRecord*  m_riscosWinAnsiFontRecord;
     PDF::CIDType0CFontRecord* m_riscosCIDFontRecord;
-    PDFFont::SimpleEncoding m_simpleEncoding;
-    PDFFont::RiscosFontFace m_riscosFontFace;
+    AcornFont::SimpleEncoding m_simpleEncoding;
+    AcornFont::AcornFontFace m_riscosFontFace;
     bool                    m_riscosFontFaceLoaded;
     bool                    m_riscosGlyphCodeAvailable[256];
     uint32_t                m_riscosGlyphCodeForCode[256];

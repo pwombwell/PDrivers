@@ -3,7 +3,7 @@
 
 #include "Subset.h"
 
-namespace PDFFont {
+namespace AcornFont {
 
 class FontFace
 {
@@ -17,6 +17,6 @@ public:
                                   Subset& subset) const = 0;
 };
 
-} // namespace PDFFont
+} // namespace AcornFont
 
 #endif

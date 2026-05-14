@@ -7,15 +7,18 @@ namespace riscos { namespace Utils {
 class String;
 } }
 
+namespace AcornFont {
+class Subset;
+}
+
 namespace PDFFont {
 
 class CIDSubset;
-class Subset;
 
 class CFFBuilder
 {
 public:
-    bool buildType1C(const Utils::String& fontName, const Subset& subset);
+    bool buildType1C(const Utils::String& fontName, const AcornFont::Subset& subset);
     bool buildCIDType0C(const Utils::String& fontName, const CIDSubset& subset);
     bool buildSyntheticA(const Utils::String& fontName);
 

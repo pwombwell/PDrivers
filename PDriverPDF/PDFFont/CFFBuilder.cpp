@@ -3,7 +3,8 @@
 #include "CFFBuilder.h"
 
 #include "CIDSubset.h"
-#include "Subset.h"
+
+#include "AcornFont/Subset.h"
 
 #include "RLibX/Utils/ScopedPtr.h"
 #include "RLibX/Utils/String.h"
@@ -11,6 +12,16 @@
 #include <string.h>
 
 namespace PDFFont {
+
+using AcornFont::Glyph;
+using AcornFont::GlyphMetrics;
+using AcornFont::GlyphPath;
+using AcornFont::GlyphPathOp;
+using AcornFont::GlyphPathOp_ClosePath;
+using AcornFont::GlyphPathOp_CurveTo;
+using AcornFont::GlyphPathOp_LineTo;
+using AcornFont::GlyphPathOp_MoveTo;
+using AcornFont::Subset;
 
 static bool appendByte(RLib::Vector<uint8_t>& bytes, uint8_t byte)
 {

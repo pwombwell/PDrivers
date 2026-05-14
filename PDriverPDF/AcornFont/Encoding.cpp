@@ -6,7 +6,7 @@
 
 #include "RLibX/Utils/ScopedPtr.h"
 
-namespace PDFFont {
+namespace AcornFont {
 
 static const uint8_t s_latinToWinAnsi[10][128] =
 {
@@ -432,4 +432,4 @@ MyError makeSimpleString(SimpleEncoding encoding,
     return nullptr;
 }
 
-} // namespace PDFFont
+} // namespace AcornFont

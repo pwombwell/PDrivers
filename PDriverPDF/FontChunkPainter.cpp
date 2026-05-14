@@ -12,7 +12,7 @@
 #include "Common/PrinterFontName.h"
 #include "Core/Device.h"
 #include "Core/Workspace.h"
-#include "Font/CIDSubset.h"
+#include "PDFFont/CIDSubset.h"
 
 #include "RLibX/Utils/ScopedPtr.h"
 #include "RLibX/Utils/StringView.h"
@@ -109,7 +109,7 @@ PDFFontChunkPainter::PDFFontChunkPainter(JobWS& job)
     , m_winAnsiFontRecord(nullptr)
     , m_riscosWinAnsiFontRecord(nullptr)
     , m_riscosCIDFontRecord(nullptr)
-    , m_simpleEncoding(PDFFont::SimpleEncoding_None)
+    , m_simpleEncoding(AcornFont::SimpleEncoding_None)
     , m_riscosFontFace()
     , m_riscosFontFaceLoaded(false)
     , m_fontSize(Font::PointSize::fromRaw(160))
@@ -179,10 +179,10 @@ static bool fontResolveOutlineDirectory(const Font::Identifier& id,
     return fontAppendDirectoryComponent(out, outSize, pos, name);
 }
 
-static bool fontSimpleEncodingIsAcornLatin(PDFFont::SimpleEncoding encoding)
+static bool fontSimpleEncodingIsAcornLatin(AcornFont::SimpleEncoding encoding)
 {
-    return encoding >= PDFFont::SimpleEncoding_AcornLatin1WinAnsi &&
-           encoding <= PDFFont::SimpleEncoding_AcornLatin10WinAnsi;
+    return encoding >= AcornFont::SimpleEncoding_AcornLatin1WinAnsi &&
+           encoding <= AcornFont::SimpleEncoding_AcornLatin10WinAnsi;
 }
 
 static bool fontMakeEmbeddedName(char* out,
@@ -567,7 +567,7 @@ static MyError fontMakeUTF8WinAnsiString(const uint8_t* bytes,
             return nullptr;
 
         uint8_t winAnsi = 0;
-        if (!PDFFont::mapUnicodeToWinAnsi(unicode, winAnsi))
+        if (!AcornFont::mapUnicodeToWinAnsi(unicode, winAnsi))
             return nullptr;
 
         mapped[outPos++] = winAnsi;
@@ -739,7 +739,7 @@ void PDFFontChunkPainter::resetCurrentFont()
     m_winAnsiFontRecord = nullptr;
     m_riscosWinAnsiFontRecord = nullptr;
     m_riscosCIDFontRecord = nullptr;
-    m_simpleEncoding = PDFFont::SimpleEncoding_None;
+    m_simpleEncoding = AcornFont::SimpleEncoding_None;
     m_riscosFontFaceLoaded = false;
     m_riscosGlyphCodeMap.clear();
     m_fontTransformUsed = false;
@@ -782,7 +782,7 @@ MyError PDFFontChunkPainter::selectFont(FontHandle font, const Font::ReadDefn& d
     m_winAnsiFontRecord = nullptr;
     m_riscosWinAnsiFontRecord = nullptr;
     m_riscosCIDFontRecord = nullptr;
-    m_simpleEncoding = PDFFont::simpleEncodingForIdentifier(defn.getIdentifier());
+    m_simpleEncoding = AcornFont::simpleEncodingForIdentifier(defn.getIdentifier());
     m_riscosFontFaceLoaded = false;
     m_fontTransformUsed = false;
     m_fontTransform = Font::FindTransform::identity();
@@ -821,8 +821,8 @@ MyError PDFFontChunkPainter::selectFont(FontHandle font, const Font::ReadDefn& d
     }
 
     if (!m_riscosFontFaceLoaded &&
-        m_simpleEncoding != PDFFont::SimpleEncoding_None &&
-        m_simpleEncoding != PDFFont::SimpleEncoding_UTF8) {
+        m_simpleEncoding != AcornFont::SimpleEncoding_None &&
+        m_simpleEncoding != AcornFont::SimpleEncoding_UTF8) {
         err = m_job.m_pdfDocument.registerFont(resolution,
                                                PDF::FontEncoding_WinAnsi,
                                                m_winAnsiFontRecord);
@@ -986,11 +986,11 @@ MyError PDFFontChunkPainter::ensureRiscosWinAnsiGlyphs(const uint8_t* bytes,
         if (utf8Text) {
             if (!fontNextUTF8(bytes, length, pos, character))
                 return nullptr;
-            if (!PDFFont::mapUnicodeToWinAnsi(character, winAnsi))
+            if (!AcornFont::mapUnicodeToWinAnsi(character, winAnsi))
                 return nullptr;
         } else {
             character = bytes[pos++];
-            if (!PDFFont::mapAcornLatinToWinAnsi(m_simpleEncoding,
+            if (!AcornFont::mapAcornLatinToWinAnsi(m_simpleEncoding,
                                                  (uint8_t)character,
                                                  winAnsi))
                 return nullptr;
@@ -1060,7 +1060,7 @@ MyError PDFFontChunkPainter::ensureRiscosCIDGlyphs(const uint8_t* bytes,
             character = unicode;
         } else {
             character = bytes[pos++];
-            if (!PDFFont::mapAcornLatinToUnicode(m_simpleEncoding,
+            if (!AcornFont::mapAcornLatinToUnicode(m_simpleEncoding,
                                                  (uint8_t)character,
                                                  unicode))
                 return nullptr;
@@ -1108,7 +1108,7 @@ void PDFFontChunkPainter::updateRiscosCIDEncodingMap()
 
     for (uint32_t sourceCode = 1; sourceCode < 256; ++sourceCode) {
         uint32_t unicode = 0;
-        if (!PDFFont::mapAcornLatinToUnicode(m_simpleEncoding,
+        if (!AcornFont::mapAcornLatinToUnicode(m_simpleEncoding,
                                              (uint8_t)sourceCode,
                                              unicode))
             continue;
@@ -1229,7 +1229,7 @@ MyError PDFFontChunkPainter::paintText(const FontChunkPaint& paint, uint32_t bbG
     uint32_t textCodeunitBytes = codeunitBytes;
     PDF::FontRecord* fontRecord = m_fontRecord;
     bool utf8Text = codeunitBytes == 1 &&
-                    m_simpleEncoding == PDFFont::SimpleEncoding_UTF8;
+                    m_simpleEncoding == AcornFont::SimpleEncoding_UTF8;
 
     if ((flags & Font::PaintFlag_Reversed) != 0 &&
         codeunitCount > 1 &&
@@ -1251,7 +1251,7 @@ MyError PDFFontChunkPainter::paintText(const FontChunkPaint& paint, uint32_t bbG
                                             textLength,
                                             mappable);
         } else if (!utf8Text) {
-            err = PDFFont::makeSimpleString(m_simpleEncoding,
+            err = AcornFont::makeSimpleString(m_simpleEncoding,
                                             renderChunk,
                                             length,
                                             textChunk,

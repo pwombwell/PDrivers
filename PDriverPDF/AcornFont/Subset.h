@@ -4,7 +4,7 @@
 #include "RLib/Geometry.h"
 #include "RLibX/Utils/Vector.h"
 
-namespace PDFFont {
+namespace AcornFont {
 
 enum GlyphPathOpType
 {
@@ -121,6 +121,6 @@ private:
     uint32_t      m_glyphCount;
 };
 
-} // namespace PDFFont
+} // namespace AcornFont
 
 #endif

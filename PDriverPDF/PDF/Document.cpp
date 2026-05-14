@@ -7,9 +7,9 @@
 #include "Core/MsgCode.h"
 #include "Core/OS.h"
 #include "Core/Workspace.h"
-#include "Font/CFFBuilder.h"
-#include "Font/CIDSubset.h"
-#include "Font/Subset.h"
+#include "AcornFont/Subset.h"
+#include "PDFFont/CFFBuilder.h"
+#include "PDFFont/CIDSubset.h"
 #include "GlobalWS.h"
 
 #include "RLibX/Utils/Vector.h"
@@ -109,7 +109,7 @@ MyError Document::registerFont(const Utils::String& fontName,
 
 MyError Document::registerType1CFont(const Utils::String& fontName,
                                      FontEncoding encoding,
-                                     const PDFFont::Subset& subset,
+                                     const AcornFont::Subset& subset,
                                      FontRecord*& fontRecord)
 {
     fontRecord = m_resources.findFont(fontName, encoding, FontProgramme_Type1C);

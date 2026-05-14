@@ -5,7 +5,7 @@
 #include "JobWS.h"
 #include "ObjectTable.h"
 #include "Output.h"
-#include "Font/CFFBuilder.h"
+#include "PDFFont/CFFBuilder.h"
 
 #include "RLibX/Utils/Vector.h"
 
@@ -201,7 +201,7 @@ bool Type1CFontRecord::prepareEmbeddedData()
 
     PDFFont::CFFBuilder builder;
     if (m_subset.empty()) {
-        PDFFont::GlyphMetrics metrics;
+        AcornFont::GlyphMetrics metrics;
         metrics.advanceWidth = 0;
         metrics.bbox.set(0, 0, 0, 0);
         if (m_subset.addGlyph(1, ".notdef", 0, metrics) == nullptr)
@@ -480,7 +480,7 @@ bool CIDType0CFontRecord::prepareEmbeddedData()
 
     PDFFont::CFFBuilder builder;
     if (m_subset.empty()) {
-        PDFFont::GlyphMetrics metrics;
+        AcornFont::GlyphMetrics metrics;
         metrics.advanceWidth = 0;
         metrics.bbox.set(0, 0, 0, 0);
         if (m_subset.addGlyph(1, 0, metrics) == nullptr)

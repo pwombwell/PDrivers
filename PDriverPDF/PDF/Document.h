@@ -11,9 +11,12 @@
 #include "RLibX/Utils/String.h"
 #include "RLibX/Utils/Vector.h"
 
+namespace AcornFont {
+class Subset;
+}
+
 namespace PDFFont {
 class CIDSubset;
-class Subset;
 }
 
 namespace PDF {
@@ -61,7 +64,7 @@ public:
                          FontRecord*& fontRecord);
     MyError registerType1CFont(const Utils::String& fontName,
                                FontEncoding encoding,
-                               const PDFFont::Subset& subset,
+                               const AcornFont::Subset& subset,
                                FontRecord*& fontRecord);
     MyError registerDynamicType1CFont(const Utils::String& fontName,
                                       FontEncoding encoding,

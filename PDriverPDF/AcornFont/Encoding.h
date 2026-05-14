@@ -4,7 +4,7 @@
 #include "RLib/RLib.h"
 #include "RLib/Font/Identifier.h"
 
-namespace PDFFont {
+namespace AcornFont {
 
 enum SimpleEncoding
 {
@@ -35,6 +35,6 @@ MyError makeSimpleString(SimpleEncoding encoding,
                          uint8_t*& mappedAlloc,
                          bool& mappable);
 
-} // namespace PDFFont
+} // namespace AcornFont
 
 #endif

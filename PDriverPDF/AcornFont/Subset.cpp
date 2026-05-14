@@ -4,7 +4,7 @@
 
 #include <string.h>
 
-namespace PDFFont {
+namespace AcornFont {
 
 bool GlyphPath::moveTo(int32_t x, int32_t y)
 {
@@ -157,4 +157,4 @@ Geometry::Rect<int32_t> Subset::fontBBox() const
     return bbox;
 }
 
-} // namespace PDFFont
+} // namespace AcornFont

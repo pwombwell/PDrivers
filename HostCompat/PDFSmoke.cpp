@@ -1,12 +1,14 @@
 #include "Core/PDriver.h"
 
-#include "Font/CIDSubset.h"
-#include "Font/RiscosFontFace.h"
+#include "AcornFont/AcornFontFace.h"
+#include "PDFFont/CIDSubset.h"
 #include "GlobalWS.h"
 #include "JobWS.h"
 #include "Output.h"
 #include "PDF/FontRecord.h"
 #include "Private.h"
+
+#include "RLibX/Utils/String.h"
 
 #include <fcntl.h>
 #include <stdio.h>
@@ -120,7 +122,7 @@ int main(int argc, char** argv)
         smokeCID = (uint16_t)strtoul(argv[4], nullptr, 0);
 
     if (fontDirectory != nullptr) {
-        PDFFont::RiscosFontFace fontFace;
+        AcornFont::AcornFontFace fontFace;
         if (!fontFace.load(fontDirectory)) {
             fprintf(stderr, "Unable to load RISC OS font from %s\n", fontDirectory);
             close(fd);
@@ -128,7 +130,13 @@ int main(int argc, char** argv)
         }
 
         if (cidMode) {
-            err = job.m_pdfDocument.registerDynamicCIDType0CFont("RiscosCID", cidFont);
+            Utils::String fontName;
+            if (!fontName.init("RiscosCID")) {
+                close(fd);
+                return 1;
+            }
+
+            err = job.m_pdfDocument.registerDynamicCIDType0CFont(fontName, cidFont);
             if (reportError("registerDynamicCIDType0CFont", err)) {
                 close(fd);
                 return 1;
@@ -143,7 +151,13 @@ int main(int argc, char** argv)
         } else {
             smokeCode = 'A';
 
-            err = job.m_pdfDocument.registerDynamicType1CFont("RiscosA",
+            Utils::String fontName;
+            if (!fontName.init("RiscosA")) {
+                close(fd);
+                return 1;
+            }
+
+            err = job.m_pdfDocument.registerDynamicType1CFont(fontName,
                                                               PDF::FontEncoding_WinAnsi,
                                                               type1CFont);
             if (reportError("registerDynamicType1CFont", err)) {

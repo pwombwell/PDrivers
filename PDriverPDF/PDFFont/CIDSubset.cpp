@@ -16,9 +16,9 @@ CIDSubset::~CIDSubset()
         delete m_glyphs[i].glyph;
 }
 
-Glyph* CIDSubset::addGlyph(uint16_t cid,
-                           uint32_t unicode,
-                           const GlyphMetrics& metrics)
+AcornFont::Glyph* CIDSubset::addGlyph(uint16_t cid,
+                                      uint32_t unicode,
+                                      const AcornFont::GlyphMetrics& metrics)
 {
     for (uint32_t i = 0; i < m_glyphs.size(); ++i) {
         if (m_glyphs[i].cid == cid)
@@ -32,7 +32,7 @@ Glyph* CIDSubset::addGlyph(uint16_t cid,
         return nullptr;
     memcpy(nameCopy, name, nameLength + 1);
 
-    Glyph* glyph = new Glyph(nameCopy, 0, metrics);
+    AcornFont::Glyph* glyph = new AcornFont::Glyph(nameCopy, 0, metrics);
     if (glyph == nullptr) {
         delete[] nameCopy;
         return nullptr;
