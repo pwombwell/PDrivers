@@ -1,6 +1,6 @@
-#include "kernel.h"
-
 #include "Identifier.h"
+
+#include "FindTransform.h"
 
 #include "RLib/RLib.h"
 
@@ -145,6 +145,48 @@ int Identifier::compareSegmentCaseless(const Utils::StringView& lhs,
         if (leftC != rightC)
             return -1;
     }
+}
+
+static bool readNumber(const char*& ptr, const char* end, int32_t& value)
+{
+    // We should have something in RLibX for parsing ints (that isn't a SWI).
+    bool negative = false;
+    if (ptr < end && (*ptr == '-' || *ptr == '+'))
+        negative = *ptr++ == '-';
+
+    if (ptr >= end || *ptr < '0' || *ptr > '9')
+        return false;
+
+    int32_t result = 0;
+    while (ptr < end && *ptr >= '0' && *ptr <= '9')
+        result = result * 10 + (*ptr++ - '0');
+
+    value = negative ? -result : result;
+    return true;
+}
+
+bool Identifier::parseMatrix(Font::FindTransform& matrix)
+{
+    Utils::StringView str(findField(Field_Matrix));
+
+    if (str.empty())
+        return false;
+
+    const char* ptr = str.data();
+    const char* end = str.end();
+
+    int32_t* raw = matrix.rawWords();
+    for (uint32_t i = 0; i < 6; ++i) {
+        if (!readNumber(ptr, end, raw[i]))
+            return false;
+
+        // The docs say even the last entry must have a trailing space, but
+        // I'll be generous.
+        while (ptr < end && *ptr == ' ')
+            ++ptr;
+    }
+
+    return true;
 }
 
 } } // namespace riscos::Font

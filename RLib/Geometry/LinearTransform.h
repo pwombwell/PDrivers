@@ -8,15 +8,14 @@
 namespace riscos {
 namespace Geometry {
 
-// Four-word 2D linear transform. It transforms vectors/offsets, not points,
-// so it deliberately has no translation component.
+// Four-word 2D linear transform. Used for scaling fonts and sprites.
+// It transforms vectors/Offsets, not coordinates.
 struct LinearTransform {
     typedef Base::Fixed<16> Unit;
 
     Unit a, b, c, d;
 
-    LinearTransform& operator*=(const LinearTransform& rhs)
-    {
+    LinearTransform& operator*=(const LinearTransform& rhs) {
         Unit oldA(a);
         Unit oldB(b);
         Unit oldC(c);

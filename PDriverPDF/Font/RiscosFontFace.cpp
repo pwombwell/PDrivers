@@ -109,46 +109,6 @@ static bool copyString(char* out, uint32_t outSize, const char* text)
     return true;
 }
 
-static bool readMatrixComponent(const char*& ptr,
-                                const char* end,
-                                int32_t& value)
-{
-    while (ptr < end && (*ptr == ' ' || *ptr == '\t'))
-        ++ptr;
-
-    bool negative = false;
-    if (ptr < end && (*ptr == '-' || *ptr == '+'))
-        negative = *ptr++ == '-';
-
-    if (ptr >= end || *ptr < '0' || *ptr > '9')
-        return false;
-
-    int32_t result = 0;
-    while (ptr < end && *ptr >= '0' && *ptr <= '9')
-        result = result * 10 + (*ptr++ - '0');
-
-    value = negative ? -result : result;
-    return true;
-}
-
-static bool readFontTransform(const Utils::StringView& text,
-                              Font::FindTransform& matrix)
-{
-    if (text.isNull())
-        return false;
-
-    const char* ptr = text.data();
-    const char* end = text.end();
-    int32_t raw[6];
-    for (uint32_t i = 0; i < 6; ++i) {
-        if (!readMatrixComponent(ptr, end, raw[i]))
-            return false;
-    }
-
-    matrix.setRaw(raw);
-    return true;
-}
-
 class CharReader
 {
 public:
@@ -466,7 +426,7 @@ bool RiscosFontFace::loadAliasedOutlines(const char* directory,
                     return false;
 
                 Font::FindTransform matrix;
-                if (readFontTransform(aliasId.findField(Font::Identifier::Field_Matrix), matrix)) {
+                if (aliasId.parseMatrix(matrix)) {
                     m_transform.append(matrix);
                     m_transformUsed = !m_transform.isIdentity();
                 }
@@ -483,7 +443,7 @@ bool RiscosFontFace::loadAliasedOutlines(const char* directory,
                 return false;
 
             Font::FindTransform matrix;
-            if (readFontTransform(aliasId.findField(Font::Identifier::Field_Matrix), matrix)) {
+            if (aliasId.parseMatrix(matrix)) {
                 m_transform.append(matrix);
                 m_transformUsed = !m_transform.isIdentity();
             }

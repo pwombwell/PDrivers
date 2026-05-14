@@ -20,13 +20,22 @@ typedef unsigned long long uint64_t;
 #endif
 #endif // CC_NORCROFT
 
-// Check the size of a struct when compiling for RISC OS Classic.
+// ASSERT_RISCOS_BYTES and ASSERT_RISCOS_WORDS:
+// Ensure the size of a struct/class matches the RISC OS API when compiling
+//   to target RISC OS (eg. the SWI interface). The ifdefs should be
+//   updated to include RISC OS 64.
+//
+// ASSERT_HOST_BYTES:
+// Regardless of host, ensure a struct matches a given size. eg. ensure a
+//   transform's size matches the size of int32_t[6], for delightful casting.
 #ifdef __NORCROFT
 #define ASSERT_RISCOS_BYTES(Type, Size) static_assert(sizeof(Type) == (Size))
 #define ASSERT_RISCOS_WORDS(Type, Size) static_assert(sizeof(Type) == (Size * 4))
+#define ASSERT_HOST_BYTES(Type, Size) ASSERT_RISCOS_BYTES((Type), (Size))
 #else
 #define ASSERT_RISCOS_BYTES(Type, Size)
 #define ASSERT_RISCOS_WORDS(Type, Size)
+#define ASSERT_HOST_BYTES(Type, Size) static_assert(sizeof(Type) == (Size))
 #endif
 
 // Not compatible with old versions of kernel.h

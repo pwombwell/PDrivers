@@ -179,52 +179,6 @@ static bool fontResolveOutlineDirectory(const Font::Identifier& id,
     return fontAppendDirectoryComponent(out, outSize, pos, name);
 }
 
-static bool fontReadMatrixComponent(const char*& ptr,
-                                    const char* end,
-                                    int32_t& value)
-{
-    while (ptr < end && (*ptr == ' ' || *ptr == '\t'))
-        ++ptr;
-
-    bool negative = false;
-    if (ptr < end && (*ptr == '-' || *ptr == '+'))
-        negative = *ptr++ == '-';
-
-    if (ptr >= end || *ptr < '0' || *ptr > '9')
-        return false;
-
-    int32_t result = 0;
-    while (ptr < end && *ptr >= '0' && *ptr <= '9')
-        result = result * 10 + (*ptr++ - '0');
-
-    value = negative ? -result : result;
-    return true;
-}
-
-static bool fontReadMatrix(const Utils::StringView& text,
-                           Font::FindTransform& matrix)
-{
-    if (text.isNull())
-        return false;
-
-    const char* ptr = text.data();
-    const char* end = text.end();
-    int32_t raw[6];
-    for (uint32_t i = 0; i < 6; ++i) {
-        if (!fontReadMatrixComponent(ptr, end, raw[i]))
-            return false;
-    }
-
-    matrix.setRaw(raw);
-    return true;
-}
-
-static bool fontReadIdentifierMatrix(const Font::Identifier& id,
-                                     Font::FindTransform& matrix)
-{
-    return fontReadMatrix(id.findField(Font::Identifier::Field_Matrix), matrix);
-}
-
 static bool fontSimpleEncodingIsAcornLatin(PDFFont::SimpleEncoding encoding)
 {
     return encoding >= PDFFont::SimpleEncoding_AcornLatin1WinAnsi &&
@@ -833,8 +787,7 @@ MyError PDFFontChunkPainter::selectFont(FontHandle font, const Font::ReadDefn& d
     m_fontTransformUsed = false;
     m_fontTransform = Font::FindTransform::identity();
     Font::FindTransform identifierMatrix;
-    bool identifierTransformUsed = fontReadIdentifierMatrix(defn.getIdentifier(),
-                                                            identifierMatrix);
+    bool identifierTransformUsed = defn.getIdentifier().parseMatrix(identifierMatrix);
     for (uint32_t i = 0; i < 256; ++i) {
         m_riscosCIDCodeAvailable[i] = false;
         m_riscosCIDForCode[i] = 0;

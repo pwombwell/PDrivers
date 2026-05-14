@@ -16,7 +16,10 @@ public:
     const char* text() const { return m_data; }
     const char* end() const { return m_data == nullptr ? nullptr : m_data + m_length; }
     size_t length() const { return m_length; }
+
+    // Null or empty string.
     bool empty() const { return m_length == 0; }
+    // Null string (no pointer).
     bool isNull() const { return m_data == nullptr; }
 
 private:

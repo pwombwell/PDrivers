@@ -6,8 +6,8 @@
 namespace riscos {
 namespace Font {
 
-// RISC OS Font_FindFont \M transform. The linear part is 16.16 fixed point;
-// translation is in 1/1000 em, not Draw units or millipoints.
+// RISC OS Font_FindFont \M transform. The linear part is 16.16 fixed point.
+// Translation is in 1/1000 em (of that font), not Draw units or millipoints.
 class FindTransform : public Geometry::LinearTransform
 {
 public:
@@ -25,18 +25,11 @@ public:
 
     static FindTransform identity() { return FindTransform(); }
 
-    void setRaw(const int32_t raw[6])
-    {
-        a = Base::Unit::fromRaw(raw[0]);
-        b = Base::Unit::fromRaw(raw[1]);
-        c = Base::Unit::fromRaw(raw[2]);
-        d = Base::Unit::fromRaw(raw[3]);
-        m_e = raw[4];
-        m_f = raw[5];
-    }
+    // For casting to/from int32_t[6]. Requires asserts below.
+    int32_t* rawWords() { return reinterpret_cast<int32_t*>(this); }
+    const int32_t* rawWords() const { return reinterpret_cast<const int32_t*>(this); }
 
-    void append(const FindTransform& rhs)
-    {
+    void append(const FindTransform& rhs) {
         Base::Unit oldA(a);
         Base::Unit oldB(b);
         Base::Unit oldC(c);
@@ -58,8 +51,7 @@ public:
                              (int64_t)oldD.raw() * rhs.m_f) >> 16);
     }
 
-    bool isIdentity() const
-    {
+    bool isIdentity() const {
         return a == Base::Unit::fromInt(1) &&
         b.raw() == 0 &&
         c.raw() == 0 &&
@@ -68,6 +60,8 @@ public:
         m_f == 0;
     }
 
+    // Translation, in 1/1000ths em, of the current font.
+    // FIXME: I've not created a type for these yet.
     int32_t e() const { return m_e; }
     int32_t f() const { return m_f; }
 
@@ -76,6 +70,7 @@ private:
     int32_t             m_f;
 };
 ASSERT_RISCOS_WORDS(FindTransform, 6);
+ASSERT_HOST_BYTES(FindTransform, sizeof(int32_t[6]));
 
 } } // namespace riscos::Font
 

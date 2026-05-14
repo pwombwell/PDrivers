@@ -5,6 +5,7 @@
 
 namespace riscos {
 namespace Font {
+class FindTransform;
 
 // Trivial parsing of escaped font identifier strings such as \F...\E...\M....
 // Does not own the string - only use on the stack.
@@ -19,6 +20,8 @@ public:
     enum Field { Field_FontName, Field_Encoding, Field_Matrix };
 
     Utils::StringView findField(Field field) const;
+
+    // Return any font name, even if not specified with '\F'.
     Utils::StringView locateName() const;
 
     bool fieldEqualsAscii(Field field, const char* text) const;
@@ -27,6 +30,8 @@ public:
 
     static int compareSegmentCaseless(const Utils::StringView& lhs,
                                       const Utils::StringView& rhs);
+
+    bool parseMatrix(Font::FindTransform& matrix);
 
 private:
     static char lowercaseAscii(char c);
