@@ -40,37 +40,8 @@ void managejob_destroy(CoreJobWS* coreJob)
 MyError managejob_init(const char* title, CoreJobWS& coreJob)
 {
     JobWS& job(toJobWS(coreJob));
-    MyError err;
 
-#if PSDebugManageJ
-    Output& output(job.output());
-
-    if ((err = output.str("% managejob_init\n")) != nullptr)
-        return err;
-#endif
-
-    /* PDF output never uses CTRL-D/prologues. */
-    job.jobverbose = false;
-    job.jobaccents = false;
-
-    job.m_context.reset();
-    job.jobclipped = false;
-    job.jobbaseclip = 0;
-
-    /* No PostScript prologue in PDF output. */
-    job.sendprologue = 0;
-
-    /* Zero the font mapping table. */
-    job.clearMappedFonts();
-
-    /* VDU5 character cache starts empty. */
-    memset(job.vducharsdefined, 0, sizeof(job.vducharsdefined));
-    memset(job.vduchardata, 0, sizeof(job.vduchardata));
-
-    if ((err = pdf_begin_document(job, title)) != nullptr)
-        return err;
-
-    return nullptr;
+    return job.init(title);
 }
 
 MyError managejob_finalise(CoreJobWS& coreJob)

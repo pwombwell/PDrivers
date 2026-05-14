@@ -4,10 +4,34 @@
 
 #include "RLib/RLib.h"
 
+#include <string.h>
+
 namespace riscos {
 namespace Font {
 
-char Identifier::lowercaseAscii(char c)
+static char identifierFieldLetter(Identifier::Field field)
+{
+    switch (field) {
+    case Identifier::Field_FontName:
+        return 'F';
+    case Identifier::Field_Encoding:
+        return 'E';
+    case Identifier::Field_Matrix:
+        return 'M';
+    }
+
+    return 0;
+}
+
+static const char* identifierSegmentEnd(const char* ptr, const char* end)
+{
+    while (ptr < end && uint8_t(*ptr) >= 32 && *ptr != '\\')
+        ++ptr;
+
+    return ptr;
+}
+
+static char identifierLowercaseAscii(char c)
 {
     if (c >= 'A' && c <= 'Z')
         return c + ('a' - 'A');
@@ -15,45 +39,71 @@ char Identifier::lowercaseAscii(char c)
     return c;
 }
 
-const char* Identifier::findField(char letter) const
+static char identifierSegmentChar(const Utils::StringView& view, size_t& pos)
 {
-    if (!m_text)
-        return nullptr;
+    if (view.isNull() || pos >= view.length())
+        return 0;
 
-    const char* ptr = m_text;
-    for (;;) {
+    char c = view.data()[pos++];
+    if (c == '\\' || uint8_t(c) < 32)
+        return 0;
+
+    return identifierLowercaseAscii(c);
+}
+
+char Identifier::lowercaseAscii(char c)
+{
+    return identifierLowercaseAscii(c);
+}
+
+Utils::StringView Identifier::findField(Field field) const
+{
+    if (m_str.isNull())
+        return Utils::StringView();
+
+    const char letter = identifierFieldLetter(field);
+    const char* ptr = m_str.data();
+    const char* end = m_str.end();
+    while (ptr < end) {
         char c = *ptr++;
         if (uint8_t(c) < 32)
-            return nullptr;
+            return Utils::StringView();
 
         if (c != '\\')
             continue;
 
+        if (ptr >= end)
+            return Utils::StringView();
+
         c = *ptr++;
-        if (c == letter)
-            return ptr;
+        if (c == letter) {
+            const char* fieldEnd = identifierSegmentEnd(ptr, end);
+            return Utils::StringView(ptr, fieldEnd - ptr);
+        }
     }
+
+    return Utils::StringView();
 }
 
 Utils::StringView Identifier::locateName() const
 {
-    Utils::StringView name = findField(Field_Name);
-    if (!name.empty())
+    Utils::StringView name = findField(Field_FontName);
+    if (!name.isNull())
         return name;
 
     if (m_str.empty())
         return Utils::StringView();
 
-//    // Keep the original ARM/C++ behaviour here, even though the test is odd.
-//    if ((uintptr_t)m_text == (uintptr_t)'\\')
-//        return nullptr;
+    const char* ptr = m_str.data();
+    const char* end = identifierSegmentEnd(ptr, m_str.end());
 
-    return m_str;
+    return Utils::StringView(ptr, end - ptr);
 }
 
 bool Identifier::fieldEqualsAscii(Field field, const char* text) const
 {
-    return compareSegmentCaseless(findField(field), text) == 0;
+    return compareSegmentCaseless(findField(field),
+                                  Utils::StringView(text, strlen(text))) == 0;
 }
 
 int Identifier::compareByNameEncodingMatrix(const Font::Identifier& other) const
@@ -75,26 +125,21 @@ int Identifier::compareByNameEncodingMatrix(const Font::Identifier& other) const
     return 0;
 }
 
-int Identifier::compareSegmentCaseless(const char* lhs, const char* rhs)
+int Identifier::compareSegmentCaseless(const Utils::StringView& lhs,
+                                       const Utils::StringView& rhs)
 {
-    if (lhs == 0 && rhs == 0)
+    if (lhs.isNull() && rhs.isNull())
         return 0;
 
-    if (lhs == 0 || rhs == 0)
+    if (lhs.isNull() || rhs.isNull())
         return -1;
 
-    const char* left = lhs;
-    const char* right = rhs;
+    size_t left = 0;
+    size_t right = 0;
     for (;;) {
-        char leftC = lowercaseAscii((uint8_t)*left++);
-        if (leftC == '\\')
-            leftC = 0;
-
-        char rightC = lowercaseAscii((uint8_t)*right++);
-        if (rightC == '\\')
-            rightC = 0;
-
-        if (leftC < 32 && rightC < 32)
+        char leftC = identifierSegmentChar(lhs, left);
+        char rightC = identifierSegmentChar(rhs, right);
+        if (leftC == 0 && rightC == 0)
             return 0;
 
         if (leftC != rightC)

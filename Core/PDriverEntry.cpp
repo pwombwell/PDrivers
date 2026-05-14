@@ -7,6 +7,7 @@
 #include "Workspace.h"
 
 #include "RLib/Font/ReadDefn.h"
+#include "RLibX/Utils/String.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -461,6 +462,7 @@ MyError PDriver::declareFont(FontHandle fontHandle, const char* name,
     // Font's identifier valid until this goes out of scope.
     // font_declare copies it.
     Font::ReadDefn defn;
+    String identifierName;
 
     if (fontHandle != 0) {
         MyError err;
@@ -469,7 +471,10 @@ MyError PDriver::declareFont(FontHandle fontHandle, const char* name,
         if ((err = defn.init(fontHandle)) != nullptr)
             return err;
 
-        name = defn.getIdentifier().text();
+        if (!identifierName.init(defn.getIdentifier().text()))
+            return MyError::OOM();
+
+        name = identifierName.text();
         debugLog("font_declare ReadDefn '%s'", name);
     }
 

@@ -12,6 +12,7 @@ class Identifier
 {
 public:
     Identifier(const Utils::StringView& str) : m_str(str) {}
+    Identifier(const Utils::String& str) : m_str(str.view()) {}
 
     const Utils::StringView& text() const { return m_str; }
 
@@ -24,7 +25,8 @@ public:
 
     int compareByNameEncodingMatrix(const Identifier& other) const;
 
-    static int compareSegmentCaseless(const char* lhs, const char* rhs);
+    static int compareSegmentCaseless(const Utils::StringView& lhs,
+                                      const Utils::StringView& rhs);
 
 private:
     static char lowercaseAscii(char c);

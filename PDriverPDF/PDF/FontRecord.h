@@ -22,7 +22,7 @@ class FontRecord : public ObjectRecord
 public:
     virtual ~FontRecord();
 
-    virtual bool init();
+    virtual bool init() { return true; }
 
     FontRecord* next() const { return m_next; }
 

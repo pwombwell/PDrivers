@@ -71,7 +71,7 @@ static bool makeAliasDirectory(char* out,
                                uint32_t outSize,
                                const char* prefix,
                                uint32_t prefixLength,
-                               const char* aliasName)
+                               const Utils::StringView& aliasName)
 {
     uint32_t pos = 0;
     if (prefixLength + 1 > outSize)
@@ -86,8 +86,9 @@ static bool makeAliasDirectory(char* out,
         out[pos++] = SEPARATOR;
     }
 
-    const char* ptr = aliasName;
-    while (*ptr != '\0' && *ptr != '\\' && uint8_t(*ptr) >= 32) {
+    const char* ptr = aliasName.data();
+    const char* end = aliasName.end();
+    while (ptr < end) {
         if (pos + 1 >= outSize)
             return false;
         out[pos++] = (*ptr == '.') ? SEPARATOR : *ptr;
@@ -108,16 +109,41 @@ static bool copyString(char* out, uint32_t outSize, const char* text)
     return true;
 }
 
-static bool readFontTransform(const char* text, Font::FindTransform& matrix)
+static bool readMatrixComponent(const char*& ptr,
+                                const char* end,
+                                int32_t& value)
 {
-    if (text == nullptr)
+    while (ptr < end && (*ptr == ' ' || *ptr == '\t'))
+        ++ptr;
+
+    bool negative = false;
+    if (ptr < end && (*ptr == '-' || *ptr == '+'))
+        negative = *ptr++ == '-';
+
+    if (ptr >= end || *ptr < '0' || *ptr > '9')
         return false;
 
+    int32_t result = 0;
+    while (ptr < end && *ptr >= '0' && *ptr <= '9')
+        result = result * 10 + (*ptr++ - '0');
+
+    value = negative ? -result : result;
+    return true;
+}
+
+static bool readFontTransform(const Utils::StringView& text,
+                              Font::FindTransform& matrix)
+{
+    if (text.isNull())
+        return false;
+
+    const char* ptr = text.data();
+    const char* end = text.end();
     int32_t raw[6];
-
-    if (sscanf(text, "%d %d %d %d %d %d",
-               &raw[0], &raw[1], &raw[2], &raw[3], &raw[4], &raw[5]) != 6)
-        return false;
+    for (uint32_t i = 0; i < 6; ++i) {
+        if (!readMatrixComponent(ptr, end, raw[i]))
+            return false;
+    }
 
     matrix.setRaw(raw);
     return true;
@@ -412,9 +438,10 @@ bool RiscosFontFace::loadAliasedOutlines(const char* directory,
     }
     aliasText[aliasLength] = '\0';
 
-    Font::Identifier aliasId(aliasText);
-    const char* aliasName = aliasId.locateName();
-    if (aliasName == nullptr)
+    Utils::StringView aliasTextView(aliasText, aliasLength);
+    Font::Identifier aliasId(aliasTextView);
+    Utils::StringView aliasName = aliasId.locateName();
+    if (aliasName.isNull())
         return false;
 
     char aliasDirectory[768];
@@ -439,7 +466,7 @@ bool RiscosFontFace::loadAliasedOutlines(const char* directory,
                     return false;
 
                 Font::FindTransform matrix;
-                if (readFontTransform(aliasId.findField('M'), matrix)) {
+                if (readFontTransform(aliasId.findField(Font::Identifier::Field_Matrix), matrix)) {
                     m_transform.append(matrix);
                     m_transformUsed = !m_transform.isIdentity();
                 }
@@ -456,7 +483,7 @@ bool RiscosFontFace::loadAliasedOutlines(const char* directory,
                 return false;
 
             Font::FindTransform matrix;
-            if (readFontTransform(aliasId.findField('M'), matrix)) {
+            if (readFontTransform(aliasId.findField(Font::Identifier::Field_Matrix), matrix)) {
                 m_transform.append(matrix);
                 m_transformUsed = !m_transform.isIdentity();
             }

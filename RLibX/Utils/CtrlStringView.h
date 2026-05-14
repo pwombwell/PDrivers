@@ -18,6 +18,7 @@ public:
 
     const char* text() const { return m_str; } // Not necessarily null-terminated.
     size_t length() const { return m_len; }
+    StringView view() const { return StringView(m_str, m_len); }
 
     bool isNull() const { return m_str == nullptr; }
 

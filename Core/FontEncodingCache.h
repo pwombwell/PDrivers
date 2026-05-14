@@ -30,7 +30,7 @@ inline MyError FontEncodingCache::lookup(FontHandle font)
 
     Font::Identifier id = defn.getIdentifier();
 
-    m_utf8 = id.fieldEqualsAscii('E', "utf8");
+    m_utf8 = id.fieldEqualsAscii(Font::Identifier::Field_Encoding, "utf8");
     m_font = font;
 
     return nullptr;

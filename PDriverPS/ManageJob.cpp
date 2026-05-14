@@ -48,10 +48,12 @@ static MyError managejob_outputfontcomment(FontSupplied supplied,
     for (FontNameEntry* font = job.jobfontlist.head(); font != nullptr; font = font->next())
     {
         FontNameEntry::Word word = font->word();
+        const char* riscosName = font->riscos().text();
+        const char* alienName = font->alien().text();
         debugLog("managejob fontcomment consider block:%p riscos:%s alien:%s word:0x%x supplied:%u",
                  font,
-                 font->riscos(),
-                 font->alien() != nullptr ? font->alien() : "<null>",
+                 riscosName != nullptr ? riscosName : "<null>",
+                 alienName != nullptr ? alienName : "<null>",
                  word,
                  supplied == FontSupplied_yes ? 1 : 0);
 
@@ -62,8 +64,8 @@ static MyError managejob_outputfontcomment(FontSupplied supplied,
 
         if (wanted) {
             debugLog("managejob fontcomment emit riscos:%s alien:%s word:0x%x supplied:%u",
-                     font->riscos(),
-                     font->alien() != nullptr ? font->alien() : "<null>",
+                     riscosName != nullptr ? riscosName : "<null>",
+                     alienName != nullptr ? alienName : "<null>",
                      word,
                      supplied == FontSupplied_yes ? 1u : 0u);
             if (!firstLine) {
@@ -73,7 +75,7 @@ static MyError managejob_outputfontcomment(FontSupplied supplied,
 
             firstLine = false;
 
-            if ((err = output.str(font->riscos(), 32, 126)) != nullptr)
+            if ((err = output.str(riscosName, 32, 126)) != nullptr)
                 return err;
             if ((err = output.str('\n')) != nullptr)
                 return err;

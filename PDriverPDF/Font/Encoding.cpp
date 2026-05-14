@@ -298,27 +298,27 @@ static const uint32_t s_latinToUnicode[10][128] =
 
 SimpleEncoding simpleEncodingForIdentifier(const Font::Identifier& id)
 {
-    if (id.fieldEqualsAscii('E', "Latin1"))
+    if (id.fieldEqualsAscii(Font::Identifier::Field_Encoding, "Latin1"))
         return SimpleEncoding_AcornLatin1WinAnsi;
-    if (id.fieldEqualsAscii('E', "Latin2"))
+    if (id.fieldEqualsAscii(Font::Identifier::Field_Encoding, "Latin2"))
         return SimpleEncoding_AcornLatin2WinAnsi;
-    if (id.fieldEqualsAscii('E', "Latin3"))
+    if (id.fieldEqualsAscii(Font::Identifier::Field_Encoding, "Latin3"))
         return SimpleEncoding_AcornLatin3WinAnsi;
-    if (id.fieldEqualsAscii('E', "Latin4"))
+    if (id.fieldEqualsAscii(Font::Identifier::Field_Encoding, "Latin4"))
         return SimpleEncoding_AcornLatin4WinAnsi;
-    if (id.fieldEqualsAscii('E', "Latin5"))
+    if (id.fieldEqualsAscii(Font::Identifier::Field_Encoding, "Latin5"))
         return SimpleEncoding_AcornLatin5WinAnsi;
-    if (id.fieldEqualsAscii('E', "Latin6"))
+    if (id.fieldEqualsAscii(Font::Identifier::Field_Encoding, "Latin6"))
         return SimpleEncoding_AcornLatin6WinAnsi;
-    if (id.fieldEqualsAscii('E', "Latin7"))
+    if (id.fieldEqualsAscii(Font::Identifier::Field_Encoding, "Latin7"))
         return SimpleEncoding_AcornLatin7WinAnsi;
-    if (id.fieldEqualsAscii('E', "Latin8"))
+    if (id.fieldEqualsAscii(Font::Identifier::Field_Encoding, "Latin8"))
         return SimpleEncoding_AcornLatin8WinAnsi;
-    if (id.fieldEqualsAscii('E', "Latin9"))
+    if (id.fieldEqualsAscii(Font::Identifier::Field_Encoding, "Latin9"))
         return SimpleEncoding_AcornLatin9WinAnsi;
-    if (id.fieldEqualsAscii('E', "Latin10"))
+    if (id.fieldEqualsAscii(Font::Identifier::Field_Encoding, "Latin10"))
         return SimpleEncoding_AcornLatin10WinAnsi;
-    if (id.fieldEqualsAscii('E', "UTF8"))
+    if (id.fieldEqualsAscii(Font::Identifier::Field_Encoding, "UTF8"))
         return SimpleEncoding_UTF8;
 
     return SimpleEncoding_None;

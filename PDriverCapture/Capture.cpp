@@ -16,6 +16,7 @@
 #include "RLib/Font/ReadDefn.h"
 #include "RLibX/MakePSFont.h"
 #include "RLibX/OSGBPB.h"
+#include "RLibX/Utils/StringView.h"
 
 #include <stdarg.h>
 #include <stdio.h>
@@ -78,14 +79,14 @@ MyError capturetrace_log(const CoreJobWS& job, const char* format, ...)
 }
 #endif
 
-static void captureQuoteString(const char* text, char* line, size_t& out, size_t size)
+static void captureQuoteString(const Utils::StringView& text, char* line, size_t& out, size_t size)
 {
     if (out < size)
         line[out++] = '\'';
 
-    if (text != nullptr) {
-        while (*text != '\0' && out + 2 < size) {
-            unsigned char ch = (unsigned char)*text++;
+    if (!text.isNull()) {
+        for (size_t i = 0; i < text.length() && out + 2 < size; ++i) {
+            unsigned char ch = (unsigned char)text.data()[i];
             if (ch < 32)
                 break;
             if (ch == '\\' || ch == '\'') {
@@ -99,6 +100,16 @@ static void captureQuoteString(const char* text, char* line, size_t& out, size_t
 
     if (out < size)
         line[out++] = '\'';
+}
+
+static void captureQuoteString(const char* text, char* line, size_t& out, size_t size)
+{
+    if (text == nullptr) {
+        captureQuoteString(Utils::StringView(), line, out, size);
+        return;
+    }
+
+    captureQuoteString(Utils::StringView(text, strlen(text)), line, out, size);
 }
 
 static MyError captureMakePSFontVariant(CoreJobWS& job,
@@ -245,7 +256,7 @@ static MyError captureLogFontNameEntrys(CoreJobWS& job)
     for (const FontNameEntry* block = job.jobfontlist.head();
          block != nullptr;
          block = block->next()) {
-        if (block->riscos() == nullptr || block->alien() == nullptr)
+        if (block->riscos().isNull() || block->alien().isNull())
             continue;
 
         char line[320];
@@ -256,10 +267,10 @@ static MyError captureLogFontNameEntrys(CoreJobWS& job)
             continue;
 
         size_t out = (size_t)count;
-        captureQuoteString(block->riscos(), line, out, sizeof(line));
+        captureQuoteString(block->riscos().view(), line, out, sizeof(line));
         if (out + 1 < sizeof(line))
             line[out++] = ' ';
-        captureQuoteString(block->alien(), line, out, sizeof(line));
+        captureQuoteString(block->alien().view(), line, out, sizeof(line));
         if (out >= sizeof(line))
             out = sizeof(line) - 1;
         line[out] = '\0';
@@ -277,7 +288,7 @@ static MyError captureLogFontState(CoreJobWS& job)
     const FontPaintState& fontPaint = CoreWS::instance().fontPaint();
 
     Font::ReadDefn defn;
-    const char* fontName = "";
+    Utils::StringView fontName("", 0);
     int32_t sizeX = 0;
     int32_t sizeY = 0;
     if (defn.init(fontPaint.m_font) == nullptr) {

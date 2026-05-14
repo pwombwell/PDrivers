@@ -9,78 +9,49 @@
 
 struct FontNameMapEnumerationRecord;
 
-class PrinterFontResolution
-{
-public:
-    enum Source {
-        Source_Cache,
-        Source_Verbose,
-        Source_Declared
-    };
-
-    PrinterFontResolution(const Utils::String& name, Source source)
-        : m_name(name), m_source(source)
-    {}
-
-    PrinterFontResolution()
-        : m_source(Source_Declared)
-    {}
-
-    const Utils::String& name() const { return m_name; }
-    bool fromCache() const { return m_source == Source_Cache; }
-    bool wasDeclared() const { return m_source == Source_Declared; }
-
-private:
-    friend class PrinterFontName;
-
-    Utils::String   m_name;
-    Source          m_source;
-};
-
+// Cache RISC OS font *handles* to printer font names. Called from Font_Paint.
+//
+// This caches the font name against a given font handle for quick lookup.
+// The names can come from any FontNameMap list, populated by MiscOp, otherwise
+// it strips the name out from the font handle's FontIdentifier.
 class PrinterFontNameEntry
 {
 public:
     PrinterFontNameEntry();
 
-    const char* lookup(FontHandle handle) const { return m_names[handle]; }
-    void remember(FontHandle handle, const char* printerFontName) { m_names[handle] = printerFontName; }
-    void forget(FontHandle handle) { m_names[handle] = nullptr; }
+    bool init();
+
+    const Utils::String& lookup(FontHandle handle) const { return m_names[handle]; }
+    const char* lookupText(FontHandle handle) const;
+
+    void remember(FontHandle handle, const Utils::String& name) {
+        m_names[handle] = name;
+    }
+
+    void forget(FontHandle handle) { m_names[handle].clear(); }
     void clear();
 
-    PrinterFontResolution resolveForHandle(FontHandle handle,
+    Utils::String resolveForHandle(FontHandle handle,
                                            Font::Identifier identifier,
                                            bool verbose,
                                            FontNameMap& fontList,
                                            FontNameEntry::Word resourceWord,
                                            FontNameEntry::Word declaredWord);
 
-    // FIXME: Temporary
-    PrinterFontResolution resolveForHandlePDF(FontHandle handle,
+    // FIXME: Temporary - though maybe PS can use this...
+    const Utils::String& resolveForHandlePDF(FontHandle handle,
                                            Font::Identifier identifier,
-                                           bool verbose,
                                            FontNameMap& fontList,
                                            FontNameEntry::Word resourceWord,
                                            FontNameEntry::Word declaredWord);
 
 private:
-    // Array to map RISCOS font handles to PostScript font names.  The pointers
-    // are to entries in the MiscOp list, so we don't free them from here.
+    Utils::String m_defaultFont; // "Courier".
+    Utils::String m_nullFont;    // "XXXX".
+
+    // Array to map RISCOS font handles to PostScript font names.
     // XXXX This thing consumes a lot of space!  Replace it with a linked list or something.
-    const char* m_names[256];
-};
-
-class PrinterFontName
-{
-public:
-    static const char* defaultName();
-    static const char* nullName();
-
-    static bool equalsIgnoreCase(const char* lhs, const char* rhs);
-    static bool containsIgnoreCase(const char* text, const char* needle);
-    static bool startsIgnoreCase(const char* text, const char* prefix);
-
-private:
-    static uint8_t lowercaseAscii(char c);
+    Utils::String m_names[256];
 };
 
 #endif

@@ -46,8 +46,8 @@ public:
     PrinterFontNameEntry& FontNameEntry() { return m_FontNameEntry; }
     const PrinterFontNameEntry& FontNameEntry() const { return m_FontNameEntry; }
 
-    const char* mappedFont(FontHandle handle) const { return m_FontNameEntry.lookup(handle); }
-    void setMappedFont(FontHandle handle, const char* psFontName) { m_FontNameEntry.remember(handle, psFontName); }
+//    const char* mappedFont(FontHandle handle) const { return m_FontNameEntry.lookupText(handle); }
+//    void setMappedFont(FontHandle handle, const char* psFontName) { m_FontNameEntry.remember(handle, psFontName); }
     void clearMappedFont(FontHandle handle) { m_FontNameEntry.forget(handle); }
 
 private:

@@ -31,10 +31,14 @@ public:
 
     void clear();
 
+    /// Returns true if null - no storage allocated.
     bool isNull() const { return m_storage == nullptr; }
+
+    /// Returns true if length is zero (may also be null).
     bool empty() const { return length() == 0; }
 
     const char* text() const;
+    // Can return nullptr, "", or a null-terminated string.
     const char* c_str() const { return text(); }
     const char* data() const { return text(); }
     size_t length() const;

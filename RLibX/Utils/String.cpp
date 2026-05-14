@@ -91,7 +91,7 @@ size_t String::length() const
 
 bool String::allocate(const char* text, size_t length)
 {
-    m_storage = (StringStorage*)malloc(sizeof(StringStorage) + length);
+    m_storage = (StringStorage*)malloc(sizeof(StringStorage) + length + 1);
     if (m_storage == nullptr)
         return false;
 
@@ -124,7 +124,7 @@ bool String::compare(const String& rhs) const
     if (m_storage->length != rhs.m_storage->length)
         return false;
 
-    return strcmp(m_storage->text(), rhs.m_storage->text());
+    return memcmp(m_storage->text(), rhs.m_storage->text(), m_storage->length) == 0;
 }
 
 } } // namespace riscos::Utils

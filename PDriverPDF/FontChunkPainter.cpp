@@ -163,8 +163,8 @@ static bool fontResolveOutlineDirectory(const Font::Identifier& id,
     if (root == nullptr)
         root = "Font:";
 
-    const char* name = id.locateName();
-    if (name == nullptr)
+    Utils::StringView name = id.locateName();
+    if (name.isNull())
         return false;
 
     uint32_t rootLength = (uint32_t)strlen(root);
@@ -174,31 +174,55 @@ static bool fontResolveOutlineDirectory(const Font::Identifier& id,
     memcpy(out, root, rootLength);
     out[rootLength] = '\0';
 
-    const char* nameEnd = name;
-    while (*nameEnd != '\0' && *nameEnd != '\\' && uint8_t(*nameEnd) >= 32)
-        ++nameEnd;
-
     uint32_t pos = rootLength;
 
-    return fontAppendDirectoryComponent(out, outSize, pos,
-                                        Utils::StringView(name, (uint32_t)(nameEnd - name)));
+    return fontAppendDirectoryComponent(out, outSize, pos, name);
+}
+
+static bool fontReadMatrixComponent(const char*& ptr,
+                                    const char* end,
+                                    int32_t& value)
+{
+    while (ptr < end && (*ptr == ' ' || *ptr == '\t'))
+        ++ptr;
+
+    bool negative = false;
+    if (ptr < end && (*ptr == '-' || *ptr == '+'))
+        negative = *ptr++ == '-';
+
+    if (ptr >= end || *ptr < '0' || *ptr > '9')
+        return false;
+
+    int32_t result = 0;
+    while (ptr < end && *ptr >= '0' && *ptr <= '9')
+        result = result * 10 + (*ptr++ - '0');
+
+    value = negative ? -result : result;
+    return true;
+}
+
+static bool fontReadMatrix(const Utils::StringView& text,
+                           Font::FindTransform& matrix)
+{
+    if (text.isNull())
+        return false;
+
+    const char* ptr = text.data();
+    const char* end = text.end();
+    int32_t raw[6];
+    for (uint32_t i = 0; i < 6; ++i) {
+        if (!fontReadMatrixComponent(ptr, end, raw[i]))
+            return false;
+    }
+
+    matrix.setRaw(raw);
+    return true;
 }
 
 static bool fontReadIdentifierMatrix(const Font::Identifier& id,
                                      Font::FindTransform& matrix)
 {
-    const char* matrixText = id.findField('M');
-    if (matrixText == nullptr)
-        return false;
-
-    int32_t raw[6];
-
-    if (sscanf(matrixText, "%d %d %d %d %d %d",
-                  &raw[0], &raw[1], &raw[2], &raw[3], &raw[4], &raw[5]) != 6)
-        return false;
-
-    matrix.setRaw(raw);
-    return true;
+    return fontReadMatrix(id.findField(Font::Identifier::Field_Matrix), matrix);
 }
 
 static bool fontSimpleEncodingIsAcornLatin(PDFFont::SimpleEncoding encoding)
@@ -794,9 +818,8 @@ bool PDFFontChunkPainter::changeFont(FontHandle font)
 
 MyError PDFFontChunkPainter::selectFont(FontHandle font, const Font::ReadDefn& defn)
 {
-    PrinterFontResolution resolution = m_job.FontNameEntry().resolveForHandlePDF(font,
+    Utils::String resolution = m_job.FontNameEntry().resolveForHandlePDF(font,
                                                                               defn.getIdentifier(),
-                                                                            m_job.jobverbose,
                                                                             m_job.jobfontlist,
                                                                             FontNameEntry::Word(PDriverMiscOp_PS_Font),
                                                                             FontNameEntry::Word(PDriverMiscOp_PS_DF));
@@ -946,7 +969,11 @@ MyError PDFFontChunkPainter::registerRiscosWinAnsiFont()
                               m_riscosFontFace.resolvedDirectory()))
         return nullptr;
 
-    MyError err = m_job.m_pdfDocument.registerDynamicType1CFont(fontName,
+    Utils::String name;
+    if (!name.init(fontName))
+        return MyError::OOM();
+
+    MyError err = m_job.m_pdfDocument.registerDynamicType1CFont(name,
                                                                 PDF::FontEncoding_WinAnsi,
                                                                 m_riscosWinAnsiFontRecord);
     if (err)

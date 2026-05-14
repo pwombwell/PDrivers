@@ -12,7 +12,7 @@
 class CoreWS;
 
 // RISC OS font name to Postscript font name mappings.
-//
+
 // MiscOp AddFont block - not to be confused with PDriver_DeclareFont.
 //
 // The FontNameEntry contains two strings:
@@ -43,6 +43,12 @@ public:
         AddFlag_OverwriteExisting = 1u<<0
     };
 
+    FontNameEntry(const String& riscos, const String& alien, Word word)
+        : m_riscos(riscos)
+        , m_alien(alien)
+        , m_word(word)
+    {}
+
     // `selectjob_copyfontsloop`
     FontNameEntry(const FontNameEntry& rhs)
         : m_riscos(rhs.m_riscos)
@@ -50,11 +56,10 @@ public:
         , m_word(rhs.m_word)
     {}
 
+    // Convenience constructor that safely creates strings.
     static FontNameEntry* create(const Utils::CtrlStringView& riscos,
                                  const Utils::CtrlStringView& alien,
                                  FontNameEntry::Word word);
-
-    FontNameEntry* clone() const;
 
     const Utils::String& riscos() const { return m_riscos; }
     const Utils::String& alien() const { return m_alien; }
@@ -65,13 +70,6 @@ public:
 
     FontNameEntry* next() const { return m_next; }
     FontNameEntry* m_next; // norcroft won't let me friend m_next with the List.
-
-private:
-    FontNameEntry(const String& riscos, const String& alien, Word word)
-        : m_riscos(riscos)
-        , m_alien(alien)
-        , m_word(word)
-    {}
 
 private:
     String  m_riscos;
@@ -89,6 +87,7 @@ struct FontNameMapEnumerationRecord {
 ASSERT_RISCOS_BYTES(FontNameMapEnumerationRecord, 12);
 ASSERT_RISCOS_WORDS(FontNameMapEnumerationRecord, 3);
 
+// RISC OS font name to Postscript font name mappings.
 class FontNameMap : private Utils::List<FontNameEntry>
 {
 public:
@@ -97,14 +96,19 @@ public:
     FontNameEntry* head() const;
 
     FontNameEntry* find(const Utils::CtrlStringView& riscosName) const;
-    String locateName(const Font::Identifier& identifier,
-                      FontNameEntry::Word resourceWord) const;
+    const String* locateName(const Font::Identifier& identifier,
+                             FontNameEntry::Word resourceWord) const;
 
-    String locateNameNoEncoding(const Font::Identifier& identifier,
-                                FontNameEntry::Word resourceWord) const;
+    const String* locateNameNoEncoding(const Font::Identifier& identifier,
+                                       FontNameEntry::Word resourceWord) const;
 
     MyError addFont(const Utils::CtrlStringView& riscosName,
                     const Utils::CtrlStringView& alienName,
+                    FontNameEntry::Word word,
+                    FontNameEntry::AddFlag addFlags);
+
+    MyError addFont(const Utils::String& riscosName,
+                    const Utils::String& alienName,
                     FontNameEntry::Word word,
                     FontNameEntry::AddFlag addFlags);
 
@@ -113,7 +117,7 @@ public:
     void enumerate(FontNameMapEnumerationRecord*& buffer,
                    uint32_t& size, uint32_t& handle) const;
 
-    MyError duplicate(FontNameMap& globalList);
+    bool duplicate(FontNameMap& globalList);
 };
 
 DEFINE_ENUM_BITWISE_OPERATORS(FontNameEntry::AddFlag);

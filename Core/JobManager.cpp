@@ -142,8 +142,8 @@ MyError JobManager::selectJob(FileHandle newHandle,
 
     if (err == nullptr)
         err = managejob_init(title, *newJob);
-    if (err == nullptr)
-        err = newJob->jobfontlist.duplicate(m_ws.fontlist);
+    if (err == nullptr && !newJob->jobfontlist.duplicate(m_ws.fontlist))
+        err = MyError::OOM();
     if (err == nullptr)
         err = esc.disableAndCheck();
 

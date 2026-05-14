@@ -28,14 +28,16 @@ public:
     { }
     virtual ~JobWS(); // Norcroft warns if not explicitly virtual.
 
+    MyError init(const char* title);
+
     PDFFontChunkPainter& chunkPainter() { return m_chunkPainter; }
     const PDFFontChunkPainter& chunkPainter() const { return m_chunkPainter; }
 
     PrinterFontNameEntry& FontNameEntry() { return m_FontNameEntry; }
     const PrinterFontNameEntry& FontNameEntry() const { return m_FontNameEntry; }
 
-    const char* mappedFont(FontHandle handle) const { return m_FontNameEntry.lookup(handle); }
-    void setMappedFont(FontHandle handle, const char* psFontName) { m_FontNameEntry.remember(handle, psFontName); }
+//    const char* mappedFont(FontHandle handle) const { return m_FontNameEntry.lookupText(handle); }
+//    void setMappedFont(FontHandle handle, const char* psFontName) { m_FontNameEntry.remember(handle, psFontName); }
 
     void clearMappedFont(FontHandle handle) { m_FontNameEntry.forget(handle); }
     void clearMappedFonts() { m_FontNameEntry.clear(); }
@@ -67,12 +69,10 @@ public:
     /* Declared fonts list head. */
     Utils::List<DeclaredFont> declaredfonts;
 
-    /* Job flags. */
-    bool jobverbose;
+    // Job flags.
     bool jobaccents;
     bool    jobclipped;
     uint8_t jobbaseclip;
-    uint8_t sendprologue;
 
     /* Source clipping offsets. */
     int32_t sourceclip_x;

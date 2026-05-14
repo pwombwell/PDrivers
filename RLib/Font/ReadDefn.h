@@ -6,6 +6,8 @@
 #include "Identifier.h"
 #include "PointSize.h"
 
+#include "RLibX/Utils/CtrlStringView.h"
+
 namespace riscos { namespace Font {
 
 class ReadDefn {
@@ -15,7 +17,10 @@ public:
 
     MyError init(FontHandle handle);
 
-    Identifier getIdentifier() const { return Identifier(m_buffer); }
+    Identifier getIdentifier() const {
+        Utils::CtrlStringView buffer(m_buffer);
+        return Identifier(buffer.view());
+    }
     Font::PointSize pointsX() const { return m_pointsX; }
     Font::PointSize pointsY() const { return m_pointsY; }
 

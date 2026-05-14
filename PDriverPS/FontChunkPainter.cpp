@@ -50,12 +50,12 @@ MyError PSFontChunkPainter::selectFont(FontHandle font, const Font::ReadDefn& de
     PS::Document& doc(m_job.document());
     PrinterFontNameEntry& mapping(doc.fonts().FontNameEntry());
 
-    PrinterFontResolution resolution = mapping.resolveForHandle(font,
-                                                                defn.getIdentifier(),
-                                                                doc.verbose(),
-                                                                m_job.jobfontlist,
-                                                                FontNameEntry::Word(PDriverMiscOp_PS_Font),
-                                                                FontNameEntry::Word(PDriverMiscOp_PS_DF));
+    Utils::String resolution = mapping.resolveForHandle(font,
+                                                        defn.getIdentifier(),
+                                                        doc.verbose(),
+                                                        m_job.jobfontlist,
+                                                        FontNameEntry::Word(PDriverMiscOp_PS_Font),
+                                                        FontNameEntry::Word(PDriverMiscOp_PS_DF));
 
 #if PSDebugFont
     if (resolution.fromCache()) {
@@ -77,7 +77,7 @@ MyError PSFontChunkPainter::selectFont(FontHandle font, const Font::ReadDefn& de
     if ((err = output.str('/')) != nullptr)
         return err;
 
-    const char* p = resolution.name();
+    const char* p = resolution.c_str();
     while ((uint8_t)*p >= 32) {
         char c = *p++;
         if (c == '*')

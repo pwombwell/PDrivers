@@ -16,8 +16,10 @@
 #include "RLib/OS/File.h"
 
 #include "RLib/Font.h"
+#include "RLib/Font/Identifier.h"
 #include "RLibX/MakePSFont.h"
 #include "RLibX/OS.h"
+#include "RLibX/Utils/CtrlStringView.h"
 
 #include <stddef.h>
 
@@ -637,7 +639,10 @@ MyError pagebox_generateprologue(JobWS& job)
                 list_context = context;
 
                 const char* listfont = buffer;
-                const Utils::StringView namePtr = Font::Identifier(listfont).locateName();
+                Utils::CtrlStringView listfontControl(listfont);
+                const Utils::StringView listfontView = listfontControl.view();
+                const Font::Identifier listfontId(listfontView);
+                const Utils::StringView namePtr = listfontId.locateName();
                 if (namePtr.empty())
                     continue;
 

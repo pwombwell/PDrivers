@@ -24,71 +24,27 @@ bool FontNameEntry::matches(const Utils::CtrlStringView& riscosName) const
     return riscosName.equalsIgnoreCase(m_riscos);
 }
 
-static char lowerAscii(char ch)
+static bool fontIdentifierIsBareName(const Utils::StringView& s)
 {
-    if (ch >= 'A' && ch <= 'Z')
-        return char(ch + ('a' - 'A'));
-
-    return ch;
-}
-
-static const char* fontNameField(const char* s)
-{
-    if (s == nullptr)
-        return "";
-
-    if (s[0] == '\\' && s[1] == 'F')
-        return s + 2;
-
-    return s;
-}
-
-static bool fontIdentifierIsBareName(const char* s)
-{
-    if (s == nullptr)
+    if (s.isNull())
         return true;
 
-    while ((uint8_t)*s >= 32) {
-        if (*s == '\\')
+    for (size_t pos = 0; pos < s.length(); ++pos) {
+        char c = s.data()[pos];
+        if (uint8_t(c) < 32)
+            return true;
+        if (c == '\\')
             return false;
-        ++s;
     }
 
     return true;
 }
 
-// FIXME: Should update to use FontIdentifier
-static bool fontNameFieldEquals(const char* lhs, const char* rhs)
+static bool fontNameFieldEquals(const Font::Identifier& lhs,
+                                const Font::Identifier& rhs)
 {
-    lhs = fontNameField(lhs);
-    rhs = fontNameField(rhs);
-
-    for (;;) {
-        char lhsCh = *lhs;
-        char rhsCh = *rhs;
-
-        if ((uint8_t)lhsCh < 32)
-            lhsCh = 0;
-        if ((uint8_t)rhsCh < 32)
-            rhsCh = 0;
-
-        if (lhsCh == '\\' && lhs[1] == 'E')
-            lhsCh = 0;
-        if (rhsCh == '\\' && rhs[1] == 'E')
-            rhsCh = 0;
-
-        lhsCh = lowerAscii(lhsCh);
-        rhsCh = lowerAscii(rhsCh);
-
-        if (lhsCh != rhsCh)
-            return false;
-
-        if (lhsCh == 0)
-            return true;
-
-        ++lhs;
-        ++rhs;
-    }
+    return Font::Identifier::compareSegmentCaseless(lhs.locateName(),
+                                                    rhs.locateName()) == 0;
 }
 
 // FontNameEntry ----------------------------------------------------------------
@@ -111,51 +67,46 @@ FontNameEntry* FontNameMap::find(const Utils::CtrlStringView& riscosName) const
 }
 
 // `font_locatename`
-String FontNameMap::locateName(const Font::Identifier& identifier,
-                               FontNameEntry::Word resourceWord) const
+const String* FontNameMap::locateName(const Font::Identifier& identifier,
+                                      FontNameEntry::Word resourceWord) const
 {
-    Utils::CtrlStringView identifierString(identifier.text());
-
     for (const FontNameEntry* block = head(); block != nullptr; block = block->next()) {
         if (block->word() != resourceWord)
             continue;
 
         const String& local = block->riscos();
         int cmp = Font::Identifier(local).compareByNameEncodingMatrix(identifier);
-        Utils::CtrlStringView localString(local);
 
         if (cmp != 0) {
             if (!fontIdentifierIsBareName(identifier.text()))
                 continue;
 
-            if (!fontNameFieldEquals(local, identifier.text()))
+            if (!fontNameFieldEquals(Font::Identifier(local), identifier))
                 continue;
         }
 
-        return block->alien();
+        return &block->alien();
     }
 
-    return String();
+    return nullptr;
 }
 
 // FIXME: For PDF while we don't handle encodings.
-const String FontNameMap::locateNameNoEncoding(Font::Identifier identifier,
-                                               FontNameEntry::Word resourceWord) const
+const String* FontNameMap::locateNameNoEncoding(const Font::Identifier& identifier,
+                                                FontNameEntry::Word resourceWord) const
 {
-    Utils::CtrlStringView identifierString(identifier.text());
-
     for (const FontNameEntry* block = head(); block != nullptr; block = block->next()) {
         if (block->word() != resourceWord)
             continue;
 
-        if (fontNameFieldEquals(block->riscos(), identifier.text()))
-            return block->alien();
+        if (fontNameFieldEquals(Font::Identifier(block->riscos()), identifier))
+            return &block->alien();
 
 //        debugLog("FontNameEntry %s %s %u  id:%.*s cmp:%d", block->riscos(), block->alien(), block->word(),
 //                 identifierString.length(), identifierString.text(), cmp);
     }
 
-    return String();
+    return nullptr;
 }
 
 MyError FontNameMap::addFont(const Utils::CtrlStringView& riscosName,
@@ -180,6 +131,37 @@ MyError FontNameMap::addFont(const Utils::CtrlStringView& riscosName,
     }
 
     FontNameEntry* newBlock = FontNameEntry::create(riscosName, alienName, word);
+    if (newBlock == nullptr)
+        return MyError::OOM();
+
+    addTail(newBlock);
+
+    return nullptr;
+}
+
+MyError FontNameMap::addFont(const Utils::String& riscosName,
+                             const Utils::String& alienName,
+                             FontNameEntry::Word word,
+                             FontNameEntry::AddFlag addFlags)
+{
+    FontNameEntry* existing = find(Utils::CtrlStringView(riscosName.c_str(),
+                                                         riscosName.length()));
+
+    if (existing != nullptr) {
+        if (!!(addFlags & FontNameEntry::AddFlag_OverwriteExisting)) {
+            // Remove existing entry from from list, and free it.
+            remove(existing);
+            delete existing;
+
+            // Attempt to add again.
+            return addFont(riscosName, alienName, word, addFlags);
+        }
+
+        MsgCode& msgs(CoreWS::instance().messages);
+        return msgs.lookupError(ErrorBlock_PrintNoDuplicates);
+    }
+
+    FontNameEntry* newBlock = new FontNameEntry(riscosName, alienName, word);
     if (newBlock == nullptr)
         return MyError::OOM();
 
@@ -259,18 +241,18 @@ FontNameMap::head() const
 // this is required so that the global list can be removed and not disturb
 // the local one to this job.  Copying the blocks results in them being linked
 // in the wrong order.
-MyError FontNameMap::duplicate(FontNameMap& other)
+bool FontNameMap::duplicate(FontNameMap& other)
 {
     for (const FontNameEntry* block = other.head();
          block != nullptr;
          block = block->next())
     {
-        FontNameEntry* clone = block->clone();
+        FontNameEntry* clone = new FontNameEntry(*block);
         if (clone == nullptr)
-            return MyError::OOM();
+            return false;
 
         addHead(clone);
     }
 
-    return nullptr;
+    return true;
 }

@@ -636,16 +636,14 @@ static std::string decodeCaptureString(const std::string& text)
 
 static std::string replayPSFontName(const std::string& name)
 {
-    Font::Identifier identifier(name.c_str());
-    const char* fontName = identifier.locateName();
-    if (fontName == nullptr)
+    Font::Identifier identifier(Utils::StringView(name.data(), name.size()));
+    const Utils::StringView fontName = identifier.locateName();
+    if (fontName.isNull())
         return std::string("Courier");
 
     std::string out("RO_");
-    for (const char* p = fontName;
-         *p != '\0' && *p != '\\' && (uint8_t)*p >= 32;
-         ++p)
-        out += *p;
+    for (size_t pos = 0; pos < fontName.length(); ++pos)
+        out += fontName.data()[pos];
 
     size_t debugPos = out.find(".$.");
     if (debugPos != std::string::npos)
@@ -657,14 +655,12 @@ static std::string replayPSFontName(const std::string& name)
     if (!out.empty() && out[out.size() - 1] == '$')
         out.erase(out.size() - 1);
 
-    const char* encoding = identifier.findField('E');
-    if (encoding != nullptr) {
+    const Utils::StringView encoding = identifier.findField(Font::Identifier::Field_Encoding);
+    if (!encoding.isNull()) {
         out += "_E";
-        for (const char* p = encoding;
-             *p != '\0' && *p != '\\' && (uint8_t)*p >= 32;
-             ++p) {
-            char c = *p;
-            if (p == encoding && c >= 'a' && c <= 'z')
+        for (size_t pos = 0; pos < encoding.length(); ++pos) {
+            char c = encoding.data()[pos];
+            if (pos == 0 && c >= 'a' && c <= 'z')
                 c = c - ('a' - 'A');
             out += c;
         }

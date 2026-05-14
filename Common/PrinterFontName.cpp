@@ -5,173 +5,139 @@
 #include "Core/OS.h"
 
 #include "RLib/Font/Identifier.h"
+#include "RLibX/Utils/String.h"
 
 #include <string.h>
 
-static const char defaultFont[] = "Courier";
-static const char nullString[] = "XXXX";
+static const char s_defaultFont[] = "Courier";
+static const char s_nullFont[]    = "XXXX";      // s'what the arm used.
 
 PrinterFontNameEntry::PrinterFontNameEntry()
 {
     clear();
 }
 
-void PrinterFontNameEntry::clear()
+bool
+PrinterFontNameEntry::init()
 {
-    memset(m_names, 0, sizeof(m_names));
+    if (!m_defaultFont.init(s_defaultFont) || !m_nullFont.init(s_nullFont))
+        return false;
+
+    return true;
 }
 
-// `font_paintchunk_scanlist`
-PrinterFontResolution PrinterFontNameEntry::resolveForHandle(FontHandle handle,
+void PrinterFontNameEntry::clear()
+{
+    for (uint32_t i = 0; i < 256; ++i)
+        m_names[i].clear();
+}
+
+const char* PrinterFontNameEntry::lookupText(FontHandle handle) const
+{
+    const Utils::String& name = lookup(handle);
+    return name.isNull() ? nullptr : name.text();
+}
+
+// `font_paintchunk_text` after BEQ `font_paintchunk_fontunchanged`
+Utils::String PrinterFontNameEntry::resolveForHandle(FontHandle handle,
                                                            Font::Identifier identifier,
                                                            bool verbose,
                                                            FontNameMap& fontList,
                                                            FontNameEntry::Word resourceWord,
                                                            FontNameEntry::Word declaredWord)
 {
-    // is it known?
-    const char* name = lookup(handle);
-    if (name) // yes, so just output it.
-        return PrinterFontResolution(name, PrinterFontResolution::Source_Cache);
+    // Do a quick lookup of handle to name, if we've resolved this previously.
+    const Utils::String& name = lookup(handle);
+    if (!name.isNull()) // yes, so just output it.
+        return name;
 
     // Font handle not known; we'll have to do a little more work.
 
     // If we're not using verbose prologue then go ahead and scan the list.
     if (verbose) {
-        // Verbose prologue.  Skip past the \F (if present) and put a NUL over the next \ (if present).
-        // We are working in the expansionbuffer (still pointed to by r1).
+        // Verbose prologue.  Use the name component in the expansionbuffer (still pointed to by r1).
+        // [ie. substring within Font::Identifier]
         // The font mapping scheme is NOT USED under verbose prologue!
-        name = identifier.locateAndTerminateName();
+        Utils::StringView locatedName = identifier.locateName();
+        if (!locatedName.empty()) {
+            Utils::String verboseName;
+            // This could OOM - we could return a bool and pass the string
+            // as an arg, or temporarily just accept we're doomed anyway so a
+            // mismatch in font mapping isn't going to hurt us... FIXME: TODO.
+            (void)verboseName.init(locatedName);
 
-        if (name == nullptr)
-            name = PrinterFontName::defaultName();
+            return verboseName;
+        }
 
-        return PrinterFontResolution(name, PrinterFontResolution::Source_Verbose);
+        return m_defaultFont; // use Courier
     }
 
     // Scan the fontlist for an exact match of the
     // font name found in expansionbuffer (identifier - actually on stack).
-    // Output the corresponding foreign font name.
+    // Output any corresponding foreign font name.
 
     // `font_paintchunk_scanlist`
 
     // equiv to SWI XPDriver_MiscOp.
-    name = fontList.locateName(identifier, resourceWord);
 
-    if (name == nullptr)
-        name = PrinterFontName::defaultName(); // failure!
+    // Look up using 'resourceWord' to find in declared font mappings.
+    const Utils::String* mapped = fontList.locateName(identifier, resourceWord);
 
-    // preserve next handle
-    remember(handle, name);
+    if (mapped == nullptr)
+        mapped = &m_defaultFont; // failure! Store "Courier" in the slot.
 
-    (void)fontList.addFont(name,
-                           PrinterFontName::nullName(),
+    // Record the result for quick lookup if wanted in future.
+    remember(handle, *mapped);
+
+    // Store in the same list, but with 'declaredWord', so the document
+    // knows which have been used. This reflects the ARM code, but two lists
+    // are probably a more sensible idea.
+    // This is used in the PostScript prologue.
+
+    // Now add the font to the document fonts list.  This can safely be called
+    // multiple times.  The "local" (sic) name is in r1.  The SWI preserves registers.
+    //
+    // Record the resolved output font as used by the document.  The original
+    // driver did this after mapping too: the cache maps handle -> output name,
+    // while the document font list tracks names that must be available in the
+    // generated prologue/resources.  Duplicate AddFont calls are harmless.
+    (void)fontList.addFont(*mapped,
+                           m_nullFont, // no particular "foreign" name
                            declaredWord,
                            FontNameEntry::AddFlag_None);
 
-    return PrinterFontResolution(name, PrinterFontResolution::Source_Declared);
+    return *mapped;
 }
 
 // FIXME: Temporary simplified PDF variant for no encodings.
-PrinterFontResolution PrinterFontNameEntry::resolveForHandlePDF(FontHandle handle,
+const Utils::String& PrinterFontNameEntry::resolveForHandlePDF(FontHandle handle,
                                                            Font::Identifier identifier,
-                                                           bool verbose,
                                                            FontNameMap& fontList,
                                                            FontNameEntry::Word resourceWord,
                                                            FontNameEntry::Word declaredWord)
 {
-    // is it known?
-    const char* name = lookup(handle);
-    if (name) // yes, so just output it.
-        return PrinterFontResolution(name, PrinterFontResolution::Source_Cache);
+    // Do a quick lookup of handle to name, if we've resolved this previously.
+    const Utils::String& name = lookup(handle);
+    if (!name.empty()) // yes, so just output it.
+        return name;
 
     // Font handle not known; we'll have to do a little more work.
 
     // Scan the fontlist for a name-only match.
-    // Output the corresponding foreign font name.
+    // Output any corresponding foreign font name.
 
-    name = fontList.locateNameNoEncoding(identifier, resourceWord);
+    const String* mapped = fontList.locateNameNoEncoding(identifier, resourceWord);
 
-    if (name == nullptr)
-        name = PrinterFontName::defaultName(); // failure!
+    if (mapped == nullptr)
+        mapped = &m_defaultFont; // failure! Store "Courier" in the slot.
 
     // preserve next handle
-    remember(handle, name);
+    remember(handle, *mapped);
 
-    (void)fontList.addFont(name,
-                           PrinterFontName::nullName(),
+    (void)fontList.addFont(*mapped,
+                           m_nullFont, // no particular "foreign" name
                            declaredWord,
                            FontNameEntry::AddFlag_None);
 
-    return PrinterFontResolution(name, PrinterFontResolution::Source_Declared);
-}
-
-uint8_t PrinterFontName::lowercaseAscii(char c)
-{
-    if (c >= 'A' && c <= 'Z')
-        return c + ('a' - 'A');
-
-    return c;
-}
-
-const char* PrinterFontName::defaultName()
-{
-    return defaultFont;
-}
-
-const char* PrinterFontName::nullName()
-{
-    return nullString;
-}
-
-bool PrinterFontName::equalsIgnoreCase(const char* lhs, const char* rhs)
-{
-    if (lhs == nullptr || rhs == nullptr)
-        return false;
-
-    while (*lhs != '\0' && *rhs != '\0') {
-        uint8_t left = lowercaseAscii(*lhs++);
-        uint8_t right = lowercaseAscii(*rhs++);
-        if (left != right)
-            return false;
-    }
-
-    return *lhs == '\0' && *rhs == '\0';
-}
-
-bool PrinterFontName::containsIgnoreCase(const char* text, const char* needle)
-{
-    if (text == nullptr || needle == nullptr || *needle == '\0')
-        return false;
-
-    for (const char* haystack = text; *haystack != '\0'; ++haystack) {
-        const char* lhs = haystack;
-        const char* rhs = needle;
-        while (*lhs != '\0' && *rhs != '\0') {
-            uint8_t left = lowercaseAscii(*lhs++);
-            uint8_t right = lowercaseAscii(*rhs++);
-            if (left != right)
-                break;
-        }
-
-        if (*rhs == '\0')
-            return true;
-    }
-
-    return false;
-}
-
-bool PrinterFontName::startsIgnoreCase(const char* text, const char* prefix)
-{
-    if (text == nullptr || prefix == nullptr)
-        return false;
-
-    while (*prefix != '\0') {
-        uint8_t lhs = lowercaseAscii(*text++);
-        uint8_t rhs = lowercaseAscii(*prefix++);
-        if (lhs != rhs)
-            return false;
-    }
-
-    return true;
+    return *mapped;
 }
