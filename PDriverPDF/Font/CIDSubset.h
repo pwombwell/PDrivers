@@ -20,6 +20,7 @@ public:
     CIDSubset();
     ~CIDSubset();
 
+    // I hadn't considered the case of composite glyphs... 
     Glyph* addGlyph(uint16_t cid,
                     uint32_t unicode,
                     const GlyphMetrics& metrics);
