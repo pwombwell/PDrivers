@@ -1,6 +1,7 @@
 #include "Core/PDriver.h"
 #include "Core/VDU5.h"
 
+#include "JobWS.h"
 #include "Private.h"
 
 #include "Core/Constants.h"

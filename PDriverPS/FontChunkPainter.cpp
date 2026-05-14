@@ -48,28 +48,28 @@ MyError PSFontChunkPainter::selectFont(FontHandle font, const Font::ReadDefn& de
 
     // See if we know about this font handle already
     PS::Document& doc(m_job.document());
-    PrinterFontNameEntry& mapping(doc.fonts().FontNameEntry());
+    FontHandleNameCache& mapping(doc.fonts().fontHandleNameCache());
 
     Utils::String resolution = mapping.resolveForHandle(font,
                                                         defn.getIdentifier(),
                                                         doc.verbose(),
-                                                        m_job.jobfontlist,
                                                         FontNameEntry::Word(PDriverMiscOp_PS_Font),
                                                         FontNameEntry::Word(PDriverMiscOp_PS_DF));
 
 #if PSDebugFont
+    // I've broken this debug by not reporting where the value came from.
     if (resolution.fromCache()) {
         (void)output.str("% Font handle ");
         (void)output.str((int32_t)font);
         (void)output.str(" maps to ");
-        (void)output.str(resolution.name());
+        (void)output.str(resolution);
         (void)output.str('\n');
     }
     if (resolution.wasDeclared()) {
         (void)output.str("% Mapping font handle ");
         (void)output.str((int32_t)font);
         (void)output.str(" to ");
-        (void)output.str(resolution.name());
+        (void)output.str(resolution);
         (void)output.str('\n');
     }
 #endif

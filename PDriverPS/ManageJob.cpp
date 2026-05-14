@@ -87,12 +87,13 @@ static MyError managejob_outputfontcomment(FontSupplied supplied,
 
 CoreJobWS* managejob_allocate(FileHandle file, bool illustration, CoreWS& ws)
 {
+    PDriverWS& psWS(static_cast<PDriverWS&>(ws));
     JobWS* job;
 
     if (ws.globalInfo.isColour())
-        job = new ColourJob(file, illustration, ws);
+        job = new ColourJob(file, illustration, psWS);
     else
-        job = new JobWS(file, illustration, ws);
+        job = new JobWS(file, illustration, psWS);
 
     if (!job)
         return nullptr;
@@ -110,15 +111,6 @@ MyError managejob_init(const char *title, CoreJobWS& coreJobWS)
     MyError err;
     JobWS& job = toJobWS(coreJobWS);
     PDriverWS& psWS = PDriverWS::instance();
-
-    // We want a CTRL-D if it's not an illustration job but not if it is.
-    PS::Document::Flag flags = psWS.m_flags;
-    if (!job.illustrationjob)
-        flags = flags | PS::Document::Flag_UseCtrlD;
-    else
-        flags = flags & ~PS::Document::Flag_UseCtrlD;
-
-    job.document() = PS::Document(flags, psWS.m_level);
 
     Output& output(job.output());
 

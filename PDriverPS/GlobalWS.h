@@ -3,6 +3,7 @@
 
 #include <stdint.h>
 
+#include "Document.h"
 #include "PDriverPS.h"
 #include "RLEncode.h"
 #include "Common/Ascii85.h"

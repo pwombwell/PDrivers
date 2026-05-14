@@ -148,7 +148,4 @@ private:
     bool m_persistentError; // `persistenterror`
 };
 
-// Include from the implementation's directory.
-#include "JobWS.h"
-
 #endif

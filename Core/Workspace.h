@@ -117,7 +117,4 @@ private:
     JobManager m_jobManager;
 };
 
-// Include from the implementation's directory.
-#include "GlobalWS.h"
-
 #endif

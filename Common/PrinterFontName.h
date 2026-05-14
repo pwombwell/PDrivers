@@ -9,15 +9,19 @@
 
 struct FontNameMapEnumerationRecord;
 
-// Cache RISC OS font *handles* to printer font names. Called from Font_Paint.
+// Maps RISC OS font *handles* to printer font names. Called from Font_Paint.
 //
-// This caches the font name against a given font handle for quick lookup.
-// The names can come from any FontNameMap list, populated by MiscOp, otherwise
+// This resolves and caches the printer font name for the given font handle.
+// It currently uses an array for the font handles, reflecting Acorn's
+// mapping table `FontNameEntry`. I've renamed it as I get so confused.
+//
+// The names can come from any FontNameMap list, which is usually populated by
+// !Printers calling PDriver_MiscOp (for PostScript). If there is no match,
 // it strips the name out from the font handle's FontIdentifier.
-class PrinterFontNameEntry
+class FontHandleNameCache
 {
 public:
-    PrinterFontNameEntry();
+    FontHandleNameCache(FontNameMap& fontList);
 
     bool init();
 
@@ -34,24 +38,23 @@ public:
     Utils::String resolveForHandle(FontHandle handle,
                                            Font::Identifier identifier,
                                            bool verbose,
-                                           FontNameMap& fontList,
                                            FontNameEntry::Word resourceWord,
                                            FontNameEntry::Word declaredWord);
 
     // FIXME: Temporary - though maybe PS can use this...
     const Utils::String& resolveForHandlePDF(FontHandle handle,
                                            Font::Identifier identifier,
-                                           FontNameMap& fontList,
                                            FontNameEntry::Word resourceWord,
                                            FontNameEntry::Word declaredWord);
 
 private:
-    Utils::String m_defaultFont; // "Courier".
-    Utils::String m_nullFont;    // "XXXX".
+    FontNameMap&    m_fontNameMap;
+    Utils::String   m_defaultFont; // `defaultfont` = "Courier"
+    Utils::String   m_nullFont;    // `NullString`  = "XXXX"
 
     // Array to map RISCOS font handles to PostScript font names.
     // XXXX This thing consumes a lot of space!  Replace it with a linked list or something.
-    Utils::String m_names[256];
+    Utils::String   m_names[256];  // `FontNameEntry`
 };
 
 #endif

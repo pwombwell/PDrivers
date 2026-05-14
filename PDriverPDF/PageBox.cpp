@@ -1,6 +1,7 @@
 #include "Core/PDriver.h"
 
 #include "Colour.h"
+#include "JobWS.h"
 #include "Output.h"
 #include "PDriverPDF.h"
 #include "Private.h"

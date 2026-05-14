@@ -19,7 +19,10 @@ namespace PS {
 class FontCatalogue
 {
 public:
-    FontCatalogue() : m_hasDeclaredFonts(false) {}
+    FontCatalogue(FontNameMap& fontNameMap)
+        : m_fontHandleNameCache(fontNameMap)
+        , m_hasDeclaredFonts(false)
+    {}
     ~FontCatalogue();
 
     DeclaredFontList& declaredFonts() { return m_declaredFonts; }
@@ -43,16 +46,16 @@ public:
         m_declaredFonts.addHead(node);
     }
 
-    PrinterFontNameEntry& FontNameEntry() { return m_FontNameEntry; }
-    const PrinterFontNameEntry& FontNameEntry() const { return m_FontNameEntry; }
+    FontHandleNameCache& fontHandleNameCache() { return m_fontHandleNameCache; }
+    const FontHandleNameCache& fontHandleNameCache() const { return m_fontHandleNameCache; }
 
-//    const char* mappedFont(FontHandle handle) const { return m_FontNameEntry.lookupText(handle); }
-//    void setMappedFont(FontHandle handle, const char* psFontName) { m_FontNameEntry.remember(handle, psFontName); }
-    void clearMappedFont(FontHandle handle) { m_FontNameEntry.forget(handle); }
+//    const char* mappedFont(FontHandle handle) const { return m_fontHandleNameCache.lookupText(handle); }
+//    void setMappedFont(FontHandle handle, const char* psFontName) { m_fontHandleNameCache.remember(handle, psFontName); }
+    void clearMappedFont(FontHandle handle) { m_fontHandleNameCache.forget(handle); }
 
 private:
     DeclaredFontList m_declaredFonts;
-    PrinterFontNameEntry m_FontNameEntry;
+    FontHandleNameCache m_fontHandleNameCache;
     bool             m_hasDeclaredFonts;
 };
 
@@ -79,7 +82,7 @@ public:
         Level_L1, Level_L2, Level_L3
     };
 
-    Document(Flag flags, Level level);
+    Document(Flag flags, bool illustration, Level level, FontNameMap& fontNameMap);
 
     const UserRectangle* currentRect() const { return m_currentRect; }
     void setCurrentRect(const UserRectangle* rect) { m_currentRect = rect; }

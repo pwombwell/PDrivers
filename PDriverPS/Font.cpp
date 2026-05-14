@@ -4,7 +4,6 @@
 #include "JobWS.h"
 #include "Output.h"
 #include "PDriverPS.h"
-#define PDRIVERPS_PRIVATE_NO_COMPAT_MACROS
 #include "Private.h"
 
 #include "Common/DeclaredFont.h"

@@ -2,6 +2,8 @@
 
 #include "GlobalWS.h"
 
+#include "Document.h"
+
 #include "Core/Device.h"
 #include "Core/Job.h"
 #include "Core/MsgCode.h"

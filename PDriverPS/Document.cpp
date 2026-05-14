@@ -13,12 +13,20 @@ FontCatalogue::~FontCatalogue()
         delete font;
 }
 
-Document::Document(Flag flags, Level level)
+Document::Document(Flag flags, bool illustration,
+                   Level level, FontNameMap& fontNameMap)
     : m_currentRect(nullptr)
+    , m_fonts(fontNameMap)
     , m_flags(Flag(flags | Flag_SendPrologue))
     , m_level(level)
 {
     resetBoundingBox();
+
+    // We want a CTRL-D if it's not an illustration job but not if it is.
+    if (!illustration)
+        flags = flags | PS::Document::Flag_UseCtrlD;
+    else
+        flags = flags & ~PS::Document::Flag_UseCtrlD;
 }
 
 const UserRectangle* Document::takeCurrentRect()

@@ -1,4 +1,6 @@
 #include "MiscOp.h"
+
+#include "Job.h"
 #include "Workspace.h"
 
 #include "FontNameMap.h"

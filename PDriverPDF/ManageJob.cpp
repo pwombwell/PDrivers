@@ -19,12 +19,15 @@ static const char address_name[] = "PDriver$Address";
 
 CoreJobWS* managejob_allocate(FileHandle file, bool illustration, CoreWS& ws)
 {
+    PDriverWS& psWS(static_cast<PDriverWS&>(ws));
     JobWS* job;
 
+    // PDF should probably assume always colour, and have a flag to switch
+    // to monochrome.
     if (ws.globalInfo.isColour())
-        job = new ColourJob(file, illustration, ws);
+        job = new ColourJob(file, illustration, psWS);
     else
-        job = new JobWS(file, illustration, ws);
+        job = new JobWS(file, illustration, psWS);
 
     if (!job)
         return nullptr;

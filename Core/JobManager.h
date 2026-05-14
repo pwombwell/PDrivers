@@ -7,7 +7,6 @@
 #include "RLibX/Utils/DList.h"
 
 class CoreWS;
-class CoreJobWS;
 
 class JobManager
 {

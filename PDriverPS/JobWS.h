@@ -3,6 +3,7 @@
 
 #include <stdint.h>
 
+#include "GlobalWS.h"
 #include "PDriverPS.h"
 #include "Document.h"
 #include "FontChunkPainter.h"
@@ -24,10 +25,10 @@ class ColourJob;
 struct JobWS : public CoreJobWS
 {
 public:
-    JobWS(FileHandle file, bool illustration, CoreWS& ws)
+    JobWS(FileHandle file, bool illustration, PDriverWS& ws)
         : CoreJobWS(file, illustration, ws)
         , m_output(file)
-        , m_document(PS::Document::Flag_None, PS::Document::Level_L1)
+        , m_document(ws.m_flags, illustration, ws.m_level, jobfontlist)
         , m_chunkPainter(*this)
     {
     }
@@ -74,7 +75,7 @@ private:
 class ColourJob : public JobWS
 {
 public:
-    ColourJob(FileHandle file, bool illustration, CoreWS& ws)
+    ColourJob(FileHandle file, bool illustration, PDriverWS& ws)
         : JobWS(file, illustration, ws)
     { }
 

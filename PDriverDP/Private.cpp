@@ -3,6 +3,8 @@
 #include "Private.h"
 
 #include "PDriverDP.h"
+#include "GlobalWS.h"
+#include "JobWS.h"
 
 #include "Core/Constants.h"
 #include "Core/InterceptManager.h"

@@ -2,6 +2,7 @@
 #include "Core/PDriver.h"
 
 #include "Colour.h"
+#include "GlobalWS.h"
 #include "JobWS.h"
 #include "Private.h"
 

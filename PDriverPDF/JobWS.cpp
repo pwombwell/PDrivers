@@ -29,7 +29,7 @@ JobWS::init(const char* title)
     jobbaseclip = 0;
 
     // Set up the font mapping table.
-    if (!m_FontNameEntry.init())
+    if (!m_fontHandleNameCache.init())
         return MyError::OOM();
     clearMappedFonts();
 

@@ -3,6 +3,7 @@
 #include "Core/PDriver.h"
 
 #include "GlobalWS.h"
+#include "JobWS.h"
 #include "Private.h"
 
 #include "Core/Constants.h"

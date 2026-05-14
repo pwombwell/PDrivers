@@ -1,9 +1,9 @@
 #include "Core/PDriver.h"
 #include "Colour.h"
 
+#include "JobWS.h"
 #include "Output.h"
 #include "PDriverPS.h"
-#define PDRIVERPS_PRIVATE_NO_COMPAT_MACROS
 #include "Private.h"
 
 #include "Core/ColourUtils.h"

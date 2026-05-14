@@ -4,6 +4,7 @@
 #include <stdint.h>
 
 #include "PDriverPDF.h"
+#include "GlobalWS.h"
 #include "FontChunkPainter.h"
 #include "Output.h"
 #include "PDF/Document.h"
@@ -21,9 +22,10 @@ class ColourJob;
 struct JobWS : public CoreJobWS
 {
 public:
-    JobWS(FileHandle file, bool illustration, CoreWS& ws)
+    JobWS(FileHandle file, bool illustration, PDriverWS& ws)
         : CoreJobWS(file, illustration, ws)
         , m_output(file)
+        , m_fontHandleNameCache(ws.fontlist)
         , m_chunkPainter(*this)
     { }
     virtual ~JobWS(); // Norcroft warns if not explicitly virtual.
@@ -33,14 +35,14 @@ public:
     PDFFontChunkPainter& chunkPainter() { return m_chunkPainter; }
     const PDFFontChunkPainter& chunkPainter() const { return m_chunkPainter; }
 
-    PrinterFontNameEntry& FontNameEntry() { return m_FontNameEntry; }
-    const PrinterFontNameEntry& FontNameEntry() const { return m_FontNameEntry; }
+    FontHandleNameCache& fontHandleNameCache() { return m_fontHandleNameCache; }
+    const FontHandleNameCache& fontHandleNameCache() const { return m_fontHandleNameCache; }
 
-//    const char* mappedFont(FontHandle handle) const { return m_FontNameEntry.lookupText(handle); }
-//    void setMappedFont(FontHandle handle, const char* psFontName) { m_FontNameEntry.remember(handle, psFontName); }
+//    const char* mappedFont(FontHandle handle) const { return m_fontHandleNameCache.lookupText(handle); }
+//    void setMappedFont(FontHandle handle, const char* psFontName) { m_fontHandleNameCache.remember(handle, psFontName); }
 
-    void clearMappedFont(FontHandle handle) { m_FontNameEntry.forget(handle); }
-    void clearMappedFonts() { m_FontNameEntry.clear(); }
+    void clearMappedFont(FontHandle handle) { m_fontHandleNameCache.forget(handle); }
+    void clearMappedFonts() { m_fontHandleNameCache.clear(); }
 
     Output& output() { return m_output; }
 
@@ -87,14 +89,14 @@ private:
 
 private:
     Output              m_output;
-    PrinterFontNameEntry  m_FontNameEntry;
+    FontHandleNameCache  m_fontHandleNameCache;
     PDFFontChunkPainter m_chunkPainter;
 };
 
 class ColourJob : public JobWS
 {
 public:
-    ColourJob(FileHandle file, bool illustration, CoreWS& ws)
+    ColourJob(FileHandle file, bool illustration, PDriverWS& ws)
         : JobWS(file, illustration, ws)
     { }
 

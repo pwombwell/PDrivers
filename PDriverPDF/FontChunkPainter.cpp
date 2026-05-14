@@ -818,9 +818,8 @@ bool PDFFontChunkPainter::changeFont(FontHandle font)
 
 MyError PDFFontChunkPainter::selectFont(FontHandle font, const Font::ReadDefn& defn)
 {
-    Utils::String resolution = m_job.FontNameEntry().resolveForHandlePDF(font,
+    Utils::String resolution = m_job.fontHandleNameCache().resolveForHandlePDF(font,
                                                                               defn.getIdentifier(),
-                                                                            m_job.jobfontlist,
                                                                             FontNameEntry::Word(PDriverMiscOp_PS_Font),
                                                                             FontNameEntry::Word(PDriverMiscOp_PS_DF));
 
@@ -861,7 +860,7 @@ MyError PDFFontChunkPainter::selectFont(FontHandle font, const Font::ReadDefn& d
     }
 
     if (!m_riscosFontFaceLoaded) {
-        err = m_job.m_pdfDocument.registerFont(resolution.name(),
+        err = m_job.m_pdfDocument.registerFont(resolution,
                                                PDF::FontEncoding_BuiltIn,
                                                m_fontRecord);
         if (err)
@@ -871,7 +870,7 @@ MyError PDFFontChunkPainter::selectFont(FontHandle font, const Font::ReadDefn& d
     if (!m_riscosFontFaceLoaded &&
         m_simpleEncoding != PDFFont::SimpleEncoding_None &&
         m_simpleEncoding != PDFFont::SimpleEncoding_UTF8) {
-        err = m_job.m_pdfDocument.registerFont(resolution.name(),
+        err = m_job.m_pdfDocument.registerFont(resolution,
                                                PDF::FontEncoding_WinAnsi,
                                                m_winAnsiFontRecord);
         if (err)

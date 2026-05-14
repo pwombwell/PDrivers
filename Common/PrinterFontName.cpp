@@ -12,13 +12,14 @@
 static const char s_defaultFont[] = "Courier";
 static const char s_nullFont[]    = "XXXX";      // s'what the arm used.
 
-PrinterFontNameEntry::PrinterFontNameEntry()
+FontHandleNameCache::FontHandleNameCache(FontNameMap& fontNameMap)
+    : m_fontNameMap(fontNameMap)
 {
     clear();
 }
 
 bool
-PrinterFontNameEntry::init()
+FontHandleNameCache::init()
 {
     if (!m_defaultFont.init(s_defaultFont) || !m_nullFont.init(s_nullFont))
         return false;
@@ -26,23 +27,22 @@ PrinterFontNameEntry::init()
     return true;
 }
 
-void PrinterFontNameEntry::clear()
+void FontHandleNameCache::clear()
 {
     for (uint32_t i = 0; i < 256; ++i)
         m_names[i].clear();
 }
 
-const char* PrinterFontNameEntry::lookupText(FontHandle handle) const
+const char* FontHandleNameCache::lookupText(FontHandle handle) const
 {
     const Utils::String& name = lookup(handle);
     return name.isNull() ? nullptr : name.text();
 }
 
 // `font_paintchunk_text` after BEQ `font_paintchunk_fontunchanged`
-Utils::String PrinterFontNameEntry::resolveForHandle(FontHandle handle,
+Utils::String FontHandleNameCache::resolveForHandle(FontHandle handle,
                                                            Font::Identifier identifier,
                                                            bool verbose,
-                                                           FontNameMap& fontList,
                                                            FontNameEntry::Word resourceWord,
                                                            FontNameEntry::Word declaredWord)
 {
@@ -81,7 +81,7 @@ Utils::String PrinterFontNameEntry::resolveForHandle(FontHandle handle,
     // equiv to SWI XPDriver_MiscOp.
 
     // Look up using 'resourceWord' to find in declared font mappings.
-    const Utils::String* mapped = fontList.locateName(identifier, resourceWord);
+    const Utils::String* mapped = m_fontNameMap.locateName(identifier, resourceWord);
 
     if (mapped == nullptr)
         mapped = &m_defaultFont; // failure! Store "Courier" in the slot.
@@ -101,7 +101,7 @@ Utils::String PrinterFontNameEntry::resolveForHandle(FontHandle handle,
     // driver did this after mapping too: the cache maps handle -> output name,
     // while the document font list tracks names that must be available in the
     // generated prologue/resources.  Duplicate AddFont calls are harmless.
-    (void)fontList.addFont(*mapped,
+    (void)m_fontNameMap.addFont(*mapped,
                            m_nullFont, // no particular "foreign" name
                            declaredWord,
                            FontNameEntry::AddFlag_None);
@@ -110,9 +110,8 @@ Utils::String PrinterFontNameEntry::resolveForHandle(FontHandle handle,
 }
 
 // FIXME: Temporary simplified PDF variant for no encodings.
-const Utils::String& PrinterFontNameEntry::resolveForHandlePDF(FontHandle handle,
+const Utils::String& FontHandleNameCache::resolveForHandlePDF(FontHandle handle,
                                                            Font::Identifier identifier,
-                                                           FontNameMap& fontList,
                                                            FontNameEntry::Word resourceWord,
                                                            FontNameEntry::Word declaredWord)
 {
@@ -126,7 +125,7 @@ const Utils::String& PrinterFontNameEntry::resolveForHandlePDF(FontHandle handle
     // Scan the fontlist for a name-only match.
     // Output any corresponding foreign font name.
 
-    const String* mapped = fontList.locateNameNoEncoding(identifier, resourceWord);
+    const String* mapped = m_fontNameMap.locateNameNoEncoding(identifier, resourceWord);
 
     if (mapped == nullptr)
         mapped = &m_defaultFont; // failure! Store "Courier" in the slot.
@@ -134,7 +133,7 @@ const Utils::String& PrinterFontNameEntry::resolveForHandlePDF(FontHandle handle
     // preserve next handle
     remember(handle, *mapped);
 
-    (void)fontList.addFont(*mapped,
+    (void)m_fontNameMap.addFont(*mapped,
                            m_nullFont, // no particular "foreign" name
                            declaredWord,
                            FontNameEntry::AddFlag_None);

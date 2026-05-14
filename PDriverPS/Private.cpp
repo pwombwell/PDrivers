@@ -1,6 +1,5 @@
 #include "Core/PDriver.h"
 
-#define PDRIVERPS_PRIVATE_NO_COMPAT_MACROS
 #include "Private.h"
 
 #include "GlobalWS.h"
