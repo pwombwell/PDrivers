@@ -5,6 +5,7 @@
 
 namespace PDFFont {
 
+// glyph index -> unicode code page lookup.
 class GlyphUnicodeMap
 {
 public:
@@ -18,8 +19,7 @@ public:
     void clear();
 
 private:
-    enum
-    {
+    enum {
         PageCount = 256,
         PageSize = 256
     };
@@ -29,6 +29,8 @@ private:
 
     uint32_t* pageForCode(uint32_t glyphCode, bool create);
 
+private:
+    // Simple two-step lookup handles 16-bit glyph indexes.
     uint32_t* m_pages[PageCount];
 };
 
