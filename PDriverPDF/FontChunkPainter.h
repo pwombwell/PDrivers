@@ -4,7 +4,7 @@
 #include "Common/FontChunkPainter.h"
 
 #include "AcornFont/Encoding.h"
-#include "AcornFont/PDFEmbedder.h"
+#include "PDFText/FontMapper.h"
 
 class JobWS;
 
@@ -55,7 +55,7 @@ private:
     FontChunkPainter        m_painter;
     PDF::FontRecord*        m_fontRecord;
     PDF::FontRecord*        m_winAnsiFontRecord;
-    AcornFont::PDFEmbedder  m_riscosFonts;
+    PDFText::FontMapper     m_fontMapper;
 
     // Info about the currently-used font.
     // The chunk painter outputs PDF to transform the font (eg. for oblique),

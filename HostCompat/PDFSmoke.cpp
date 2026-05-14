@@ -29,6 +29,73 @@ static bool reportError(const char* step, MyError err)
     return true;
 }
 
+static bool copySmokeGlyphPath(const AcornFont::GlyphPath& path,
+                               AcornFont::Glyph& glyph)
+{
+    for (uint32_t i = 0; i < path.count(); ++i) {
+        const AcornFont::GlyphPathOp& op = path.op(i);
+        switch (op.type) {
+        case AcornFont::GlyphPathOp_MoveTo:
+            if (!glyph.path().moveTo(op.p1.x, op.p1.y))
+                return false;
+            break;
+        case AcornFont::GlyphPathOp_LineTo:
+            if (!glyph.path().lineTo(op.p1.x, op.p1.y))
+                return false;
+            break;
+        case AcornFont::GlyphPathOp_CurveTo:
+            if (!glyph.path().curveTo(op.p1.x, op.p1.y,
+                                      op.p2.x, op.p2.y,
+                                      op.p3.x, op.p3.y))
+                return false;
+            break;
+        case AcornFont::GlyphPathOp_ClosePath:
+            if (!glyph.path().closePath())
+                return false;
+            break;
+        }
+    }
+
+    return true;
+}
+
+static bool addSmokeGlyphToSubset(const AcornFont::AcornFontFace& fontFace,
+                                  uint32_t sourceCode,
+                                  uint8_t subsetCode,
+                                  const char* name,
+                                  uint16_t sid,
+                                  AcornFont::Subset& subset)
+{
+    AcornFont::GlyphMetrics metrics;
+    AcornFont::GlyphPath path;
+    if (!fontFace.readGlyphPath(sourceCode, metrics, path))
+        return false;
+
+    AcornFont::Glyph* glyph = subset.addGlyph(subsetCode, name, sid, metrics);
+    if (glyph == nullptr)
+        return false;
+
+    return copySmokeGlyphPath(path, *glyph);
+}
+
+static bool addSmokeGlyphToCIDSubset(const AcornFont::AcornFontFace& fontFace,
+                                     uint32_t sourceCode,
+                                     uint16_t cid,
+                                     uint32_t unicode,
+                                     PDFFont::CIDSubset& subset)
+{
+    AcornFont::GlyphMetrics metrics;
+    AcornFont::GlyphPath path;
+    if (!fontFace.readGlyphPath(sourceCode, metrics, path))
+        return false;
+
+    AcornFont::Glyph* glyph = subset.addGlyph(cid, unicode, metrics);
+    if (glyph == nullptr)
+        return false;
+
+    return copySmokeGlyphPath(path, *glyph);
+}
+
 static MyError outputSmokePage(JobWS& job, PDF::FontRecord* font, uint8_t code)
 {
     Output& output(job.output());
@@ -143,7 +210,7 @@ int main(int argc, char** argv)
             }
             font = cidFont;
 
-            if (!fontFace.addGlyphToCIDSubset('A', smokeCID, 'A', cidFont->subset())) {
+            if (!addSmokeGlyphToCIDSubset(fontFace, 'A', smokeCID, 'A', cidFont->subset())) {
                 fprintf(stderr, "Unable to read glyph A from %s\n", fontDirectory);
                 close(fd);
                 return 1;
@@ -166,7 +233,7 @@ int main(int argc, char** argv)
             }
             font = type1CFont;
 
-            if (!fontFace.addGlyphToSubset('A', smokeCode, "A", 391, type1CFont->subset())) {
+            if (!addSmokeGlyphToSubset(fontFace, 'A', smokeCode, "A", 391, type1CFont->subset())) {
                 fprintf(stderr, "Unable to read glyph A from %s\n", fontDirectory);
                 close(fd);
                 return 1;

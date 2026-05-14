@@ -22,7 +22,7 @@ PDFFontChunkPainter::PDFFontChunkPainter(JobWS& job)
     , m_painter(*this, job)
     , m_fontRecord(nullptr)
     , m_winAnsiFontRecord(nullptr)
-    , m_riscosFonts()
+    , m_fontMapper()
     , m_fontSize(Font::PointSize::fromRaw(160))
     , m_fontTransformUsed(false)
 {
@@ -342,7 +342,7 @@ void PDFFontChunkPainter::resetCurrentFont()
 #endif
     m_fontRecord = nullptr;
     m_winAnsiFontRecord = nullptr;
-    m_riscosFonts.reset();
+    m_fontMapper.reset();
     m_fontTransformUsed = false;
     m_fontTransform = Font::FindTransform::identity();
 }
@@ -382,7 +382,7 @@ MyError PDFFontChunkPainter::selectFont(FontHandle font, const Font::ReadDefn& d
     Font::FindTransform identifierMatrix;
     bool identifierTransformUsed = defn.getIdentifier().parseMatrix(identifierMatrix);
 
-    err = m_riscosFonts.selectFont(m_job.m_pdfDocument,
+    err = m_fontMapper.selectFont(m_job.m_pdfDocument,
                                    font,
                                    defn.getIdentifier(),
                                    simpleEncoding,
@@ -391,7 +391,7 @@ MyError PDFFontChunkPainter::selectFont(FontHandle font, const Font::ReadDefn& d
     if (err)
         return err;
 
-    if (!m_riscosFonts.loaded()) {
+    if (!m_fontMapper.loaded()) {
         err = m_job.m_pdfDocument.registerFont(resolution,
                                                PDF::FontEncoding_BuiltIn,
                                                m_fontRecord);
@@ -399,7 +399,7 @@ MyError PDFFontChunkPainter::selectFont(FontHandle font, const Font::ReadDefn& d
             return err;
     }
 
-    if (!m_riscosFonts.loaded() &&
+    if (!m_fontMapper.loaded() &&
         simpleEncoding != AcornFont::SimpleEncoding_None &&
         simpleEncoding != AcornFont::SimpleEncoding_UTF8) {
         err = m_job.m_pdfDocument.registerFont(resolution,
@@ -458,7 +458,7 @@ MyError PDFFontChunkPainter::fillRect(const Font::Rect& rect, uint32_t bbGGRR00)
 
 MyError PDFFontChunkPainter::paintText(const FontChunkPaint& paint, uint32_t bbGGRR00)
 {
-    if (m_fontRecord == nullptr && !m_riscosFonts.loaded())
+    if (m_fontRecord == nullptr && !m_fontMapper.loaded())
         return nullptr;
 
     MyError err = nullptr;
@@ -513,7 +513,7 @@ MyError PDFFontChunkPainter::paintText(const FontChunkPaint& paint, uint32_t bbG
 
     const uint8_t* renderChunk = chunk;
     uint8_t* renderAlloc = nullptr;
-    AcornFont::PDFPreparedTextRun textRun;
+    PDFText::PreparedRun textRun;
 
     if ((flags & Font::PaintFlag_Reversed) != 0 &&
         codeunitCount > 1 &&
@@ -524,7 +524,7 @@ MyError PDFFontChunkPainter::paintText(const FontChunkPaint& paint, uint32_t bbG
         renderChunk = renderAlloc;
     }
 
-    err = m_riscosFonts.prepareTextRun(renderChunk,
+    err = m_fontMapper.prepareTextRun(renderChunk,
                                        length,
                                        codeunitBytes,
                                        needsPositioning != 0,

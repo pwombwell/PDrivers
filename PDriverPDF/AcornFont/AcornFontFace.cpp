@@ -4,8 +4,6 @@
 
 #include "FontLoader.h"
 
-#include "PDFFont/CIDSubset.h"
-
 #include <string.h>
 
 namespace AcornFont {
@@ -213,114 +211,6 @@ bool AcornFontFace::readGlyphPath(uint32_t sourceCode,
         }
         }
     }
-}
-
-bool AcornFontFace::addGlyphToSubset(uint32_t sourceCode,
-                                      uint8_t subsetCode,
-                                      const char* name,
-                                      uint16_t sid,
-                                      Subset& subset) const
-{
-    GlyphMetrics metrics;
-    GlyphPath path;
-    if (!readGlyphPath(sourceCode, metrics, path))
-        return false;
-
-    Glyph* glyph = subset.addGlyph(subsetCode, name, sid, metrics);
-    if (glyph == nullptr)
-        return false;
-
-    for (uint32_t i = 0; i < path.count(); ++i) {
-        const GlyphPathOp& op = path.op(i);
-        switch (op.type) {
-        case GlyphPathOp_MoveTo:
-            if (!glyph->path().moveTo(op.p1.x, op.p1.y))
-                return false;
-            break;
-        case GlyphPathOp_LineTo:
-            if (!glyph->path().lineTo(op.p1.x, op.p1.y))
-                return false;
-            break;
-        case GlyphPathOp_CurveTo:
-            if (!glyph->path().curveTo(op.p1.x, op.p1.y,
-                                       op.p2.x, op.p2.y,
-                                       op.p3.x, op.p3.y))
-                return false;
-            break;
-        case GlyphPathOp_ClosePath:
-            if (!glyph->path().closePath())
-                return false;
-            break;
-        }
-    }
-
-    return true;
-}
-
-bool AcornFontFace::addBlankGlyphToSubset(uint32_t sourceCode,
-                                           uint8_t subsetCode,
-                                           const char* name,
-                                           uint16_t sid,
-                                           Subset& subset) const
-{
-    GlyphMetrics metrics;
-    metrics.advanceWidth = widthForCode(sourceCode);
-    metrics.bbox.set(0, 0, 0, 0);
-
-    return subset.addGlyph(subsetCode, name, sid, metrics) != nullptr;
-}
-
-bool AcornFontFace::addGlyphToCIDSubset(uint32_t sourceCode,
-                                         uint16_t cid,
-                                         uint32_t unicode,
-                                         PDFFont::CIDSubset& subset) const
-{
-    GlyphMetrics metrics;
-    GlyphPath path;
-    if (!readGlyphPath(sourceCode, metrics, path))
-        return false;
-
-    Glyph* glyph = subset.addGlyph(cid, unicode, metrics);
-    if (glyph == nullptr)
-        return false;
-
-    for (uint32_t i = 0; i < path.count(); ++i) {
-        const GlyphPathOp& op = path.op(i);
-        switch (op.type) {
-        case GlyphPathOp_MoveTo:
-            if (!glyph->path().moveTo(op.p1.x, op.p1.y))
-                return false;
-            break;
-        case GlyphPathOp_LineTo:
-            if (!glyph->path().lineTo(op.p1.x, op.p1.y))
-                return false;
-            break;
-        case GlyphPathOp_CurveTo:
-            if (!glyph->path().curveTo(op.p1.x, op.p1.y,
-                                       op.p2.x, op.p2.y,
-                                       op.p3.x, op.p3.y))
-                return false;
-            break;
-        case GlyphPathOp_ClosePath:
-            if (!glyph->path().closePath())
-                return false;
-            break;
-        }
-    }
-
-    return true;
-}
-
-bool AcornFontFace::addBlankGlyphToCIDSubset(uint32_t sourceCode,
-                                              uint16_t cid,
-                                              uint32_t unicode,
-                                              PDFFont::CIDSubset& subset) const
-{
-    GlyphMetrics metrics;
-    metrics.advanceWidth = widthForCode(sourceCode);
-    metrics.bbox.set(0, 0, 0, 0);
-
-    return subset.addGlyph(cid, unicode, metrics) != nullptr;
 }
 
 } // namespace AcornFont

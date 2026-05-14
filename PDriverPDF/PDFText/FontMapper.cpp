@@ -1,9 +1,10 @@
 #include "Core/PDriver.h"
 
-#include "PDFEmbedder.h"
+#include "FontMapper.h"
 
 #include "PDF/Document.h"
 #include "PDF/FontRecord.h"
+#include "PDFFont/CIDSubset.h"
 
 #include "RLibX/Utils/ScopedPtr.h"
 #include "RLibX/Utils/String.h"
@@ -18,7 +19,7 @@
 #define SEPARATOR '/'
 #endif
 
-namespace AcornFont {
+namespace PDFText {
 
 static const char* pdfWinAnsiGlyphName(uint8_t code)
 {
@@ -95,10 +96,10 @@ static const char* pdfWinAnsiGlyphName(uint8_t code)
     return names[code];
 }
 
-static bool pdfSimpleEncodingIsAcornLatin(SimpleEncoding encoding)
+static bool pdfSimpleEncodingIsAcornLatin(AcornFont::SimpleEncoding encoding)
 {
-    return encoding >= SimpleEncoding_AcornLatin1WinAnsi &&
-           encoding <= SimpleEncoding_AcornLatin10WinAnsi;
+    return encoding >= AcornFont::SimpleEncoding_AcornLatin1WinAnsi &&
+           encoding <= AcornFont::SimpleEncoding_AcornLatin10WinAnsi;
 }
 
 static bool pdfAppendDirectoryComponent(char* out,
@@ -302,7 +303,7 @@ static MyError pdfMakeUTF8WinAnsiString(const uint8_t* bytes,
             return nullptr;
 
         uint8_t winAnsi = 0;
-        if (!mapUnicodeToWinAnsi(unicode, winAnsi))
+        if (!AcornFont::mapUnicodeToWinAnsi(unicode, winAnsi))
             return nullptr;
 
         mapped[outPos++] = winAnsi;
@@ -396,7 +397,101 @@ static MyError pdfMakeCIDUnits(const uint8_t* chunk,
     return nullptr;
 }
 
-PDFPreparedTextRun::PDFPreparedTextRun()
+static bool pdfCopyGlyphPath(const AcornFont::GlyphPath& path,
+                             AcornFont::Glyph& glyph)
+{
+    for (uint32_t i = 0; i < path.count(); ++i) {
+        const AcornFont::GlyphPathOp& op = path.op(i);
+        switch (op.type) {
+        case AcornFont::GlyphPathOp_MoveTo:
+            if (!glyph.path().moveTo(op.p1.x, op.p1.y))
+                return false;
+            break;
+        case AcornFont::GlyphPathOp_LineTo:
+            if (!glyph.path().lineTo(op.p1.x, op.p1.y))
+                return false;
+            break;
+        case AcornFont::GlyphPathOp_CurveTo:
+            if (!glyph.path().curveTo(op.p1.x, op.p1.y,
+                                      op.p2.x, op.p2.y,
+                                      op.p3.x, op.p3.y))
+                return false;
+            break;
+        case AcornFont::GlyphPathOp_ClosePath:
+            if (!glyph.path().closePath())
+                return false;
+            break;
+        }
+    }
+
+    return true;
+}
+
+static bool pdfAddGlyphToSubset(const AcornFont::AcornFontFace& fontFace,
+                                uint32_t sourceCode,
+                                uint8_t subsetCode,
+                                const char* name,
+                                uint16_t sid,
+                                AcornFont::Subset& subset)
+{
+    AcornFont::GlyphMetrics metrics;
+    AcornFont::GlyphPath path;
+    if (!fontFace.readGlyphPath(sourceCode, metrics, path))
+        return false;
+
+    AcornFont::Glyph* glyph = subset.addGlyph(subsetCode, name, sid, metrics);
+    if (glyph == nullptr)
+        return false;
+
+    return pdfCopyGlyphPath(path, *glyph);
+}
+
+static bool pdfAddBlankGlyphToSubset(const AcornFont::AcornFontFace& fontFace,
+                                     uint32_t sourceCode,
+                                     uint8_t subsetCode,
+                                     const char* name,
+                                     uint16_t sid,
+                                     AcornFont::Subset& subset)
+{
+    AcornFont::GlyphMetrics metrics;
+    metrics.advanceWidth = fontFace.widthForCode(sourceCode);
+    metrics.bbox.set(0, 0, 0, 0);
+
+    return subset.addGlyph(subsetCode, name, sid, metrics) != nullptr;
+}
+
+static bool pdfAddGlyphToCIDSubset(const AcornFont::AcornFontFace& fontFace,
+                                   uint32_t sourceCode,
+                                   uint16_t cid,
+                                   uint32_t unicode,
+                                   PDFFont::CIDSubset& subset)
+{
+    AcornFont::GlyphMetrics metrics;
+    AcornFont::GlyphPath path;
+    if (!fontFace.readGlyphPath(sourceCode, metrics, path))
+        return false;
+
+    AcornFont::Glyph* glyph = subset.addGlyph(cid, unicode, metrics);
+    if (glyph == nullptr)
+        return false;
+
+    return pdfCopyGlyphPath(path, *glyph);
+}
+
+static bool pdfAddBlankGlyphToCIDSubset(const AcornFont::AcornFontFace& fontFace,
+                                        uint32_t sourceCode,
+                                        uint16_t cid,
+                                        uint32_t unicode,
+                                        PDFFont::CIDSubset& subset)
+{
+    AcornFont::GlyphMetrics metrics;
+    metrics.advanceWidth = fontFace.widthForCode(sourceCode);
+    metrics.bbox.set(0, 0, 0, 0);
+
+    return subset.addGlyph(cid, unicode, metrics) != nullptr;
+}
+
+PreparedRun::PreparedRun()
     : m_text(nullptr)
     , m_alloc(nullptr)
     , m_length(0)
@@ -405,15 +500,15 @@ PDFPreparedTextRun::PDFPreparedTextRun()
 {
 }
 
-PDFPreparedTextRun::~PDFPreparedTextRun()
+PreparedRun::~PreparedRun()
 {
     delete[] m_alloc;
 }
 
-void PDFPreparedTextRun::reset(const uint8_t* text,
-                               uint32_t length,
-                               uint32_t codeunitBytes,
-                               PDF::FontRecord* fontRecord)
+void PreparedRun::reset(const uint8_t* text,
+                        uint32_t length,
+                        uint32_t codeunitBytes,
+                        PDF::FontRecord* fontRecord)
 {
     delete[] m_alloc;
     m_alloc = nullptr;
@@ -423,10 +518,10 @@ void PDFPreparedTextRun::reset(const uint8_t* text,
     m_fontRecord = fontRecord;
 }
 
-void PDFPreparedTextRun::setAllocated(uint8_t* text,
-                                      uint32_t length,
-                                      uint32_t codeunitBytes,
-                                      PDF::FontRecord* fontRecord)
+void PreparedRun::setAllocated(uint8_t* text,
+                               uint32_t length,
+                               uint32_t codeunitBytes,
+                               PDF::FontRecord* fontRecord)
 {
     delete[] m_alloc;
     m_alloc = text;
@@ -436,9 +531,9 @@ void PDFPreparedTextRun::setAllocated(uint8_t* text,
     m_fontRecord = fontRecord;
 }
 
-PDFEmbedder::PDFEmbedder()
+FontMapper::FontMapper()
     : m_document(nullptr)
-    , m_simpleEncoding(SimpleEncoding_None)
+    , m_simpleEncoding(AcornFont::SimpleEncoding_None)
     , m_fontFace()
     , m_fontFaceLoaded(false)
     , m_winAnsiFontRecord(nullptr)
@@ -447,10 +542,10 @@ PDFEmbedder::PDFEmbedder()
     reset();
 }
 
-void PDFEmbedder::reset()
+void FontMapper::reset()
 {
     m_document = nullptr;
-    m_simpleEncoding = SimpleEncoding_None;
+    m_simpleEncoding = AcornFont::SimpleEncoding_None;
     m_fontFaceLoaded = false;
     m_winAnsiFontRecord = nullptr;
     m_cidFontRecord = nullptr;
@@ -463,12 +558,12 @@ void PDFEmbedder::reset()
     }
 }
 
-MyError PDFEmbedder::selectFont(PDF::Document& document,
-                                FontHandle font,
-                                const Font::Identifier& identifier,
-                                SimpleEncoding encoding,
-                                Font::FindTransform& fontTransform,
-                                bool& fontTransformUsed)
+MyError FontMapper::selectFont(PDF::Document& document,
+                               FontHandle font,
+                               const Font::Identifier& identifier,
+                               AcornFont::SimpleEncoding encoding,
+                               Font::FindTransform& fontTransform,
+                               bool& fontTransformUsed)
 {
     reset();
     m_document = &document;
@@ -497,19 +592,19 @@ MyError PDFEmbedder::selectFont(PDF::Document& document,
     return nullptr;
 }
 
-MyError PDFEmbedder::prepareTextRun(const uint8_t* renderChunk,
-                                    uint32_t length,
-                                    uint32_t codeunitBytes,
-                                    bool needsPositioning,
-                                    bool reverseCID,
-                                    PDF::FontRecord* baseFontRecord,
-                                    PDF::FontRecord* winAnsiFontRecord,
-                                    PDFPreparedTextRun& run)
+MyError FontMapper::prepareTextRun(const uint8_t* renderChunk,
+                                   uint32_t length,
+                                   uint32_t codeunitBytes,
+                                   bool needsPositioning,
+                                   bool reverseCID,
+                                   PDF::FontRecord* baseFontRecord,
+                                   PDF::FontRecord* winAnsiFontRecord,
+                                   PreparedRun& run)
 {
     run.reset(renderChunk, length, codeunitBytes, baseFontRecord);
 
     bool utf8Text = codeunitBytes == 1 &&
-                    m_simpleEncoding == SimpleEncoding_UTF8;
+                    m_simpleEncoding == AcornFont::SimpleEncoding_UTF8;
 
     if (codeunitBytes == 1 &&
         (winAnsiFontRecord != nullptr || m_fontFaceLoaded)) {
@@ -527,12 +622,12 @@ MyError PDFEmbedder::prepareTextRun(const uint8_t* renderChunk,
                                            mappedLength,
                                            mappable);
         } else if (!utf8Text) {
-            err = makeSimpleString(m_simpleEncoding,
-                                   renderChunk,
-                                   length,
-                                   mappedBytes,
-                                   mappedAlloc,
-                                   mappable);
+            err = AcornFont::makeSimpleString(m_simpleEncoding,
+                                              renderChunk,
+                                              length,
+                                              mappedBytes,
+                                              mappedAlloc,
+                                              mappable);
         }
         if (err)
             return err;
@@ -628,7 +723,7 @@ MyError PDFEmbedder::prepareTextRun(const uint8_t* renderChunk,
     return nullptr;
 }
 
-MyError PDFEmbedder::loadGlyphCodeMap(FontHandle font)
+MyError FontMapper::loadGlyphCodeMap(FontHandle font)
 {
     m_glyphCodeMap.clear();
     for (uint32_t i = 0; i < 256; ++i) {
@@ -657,7 +752,7 @@ MyError PDFEmbedder::loadGlyphCodeMap(FontHandle font)
             m_glyphCodeForCode[character] = (uint32_t)internalCode;
         }
         if (internalCode >= 0) {
-            PDFGlyphCodeMapEntry entry;
+            GlyphCodeMapEntry entry;
             entry.character = character;
             entry.glyphCode = (uint32_t)internalCode;
             if (!m_glyphCodeMap.append(entry))
@@ -673,8 +768,8 @@ MyError PDFEmbedder::loadGlyphCodeMap(FontHandle font)
     }
 }
 
-bool PDFEmbedder::glyphCodeForCharacter(uint32_t character,
-                                        uint32_t& glyphCode) const
+bool FontMapper::glyphCodeForCharacter(uint32_t character,
+                                       uint32_t& glyphCode) const
 {
     if (character < 256 && m_glyphCodeAvailable[character]) {
         glyphCode = m_glyphCodeForCode[character];
@@ -692,7 +787,7 @@ bool PDFEmbedder::glyphCodeForCharacter(uint32_t character,
     return false;
 }
 
-MyError PDFEmbedder::registerWinAnsiFont()
+MyError FontMapper::registerWinAnsiFont()
 {
     if (!m_fontFaceLoaded || m_winAnsiFontRecord != nullptr || m_document == nullptr)
         return nullptr;
@@ -717,7 +812,7 @@ MyError PDFEmbedder::registerWinAnsiFont()
     return nullptr;
 }
 
-MyError PDFEmbedder::registerCIDFallbackFont()
+MyError FontMapper::registerCIDFallbackFont()
 {
     if (!m_fontFaceLoaded || m_cidFontRecord != nullptr || m_document == nullptr)
         return nullptr;
@@ -741,10 +836,10 @@ MyError PDFEmbedder::registerCIDFallbackFont()
     return nullptr;
 }
 
-MyError PDFEmbedder::ensureWinAnsiGlyphs(const uint8_t* bytes,
-                                         uint32_t length,
-                                         bool utf8Text,
-                                         bool& complete)
+MyError FontMapper::ensureWinAnsiGlyphs(const uint8_t* bytes,
+                                        uint32_t length,
+                                        bool utf8Text,
+                                        bool& complete)
 {
     complete = false;
     if (!m_fontFaceLoaded)
@@ -769,13 +864,13 @@ MyError PDFEmbedder::ensureWinAnsiGlyphs(const uint8_t* bytes,
         if (utf8Text) {
             if (!pdfNextUTF8(bytes, length, pos, character))
                 return nullptr;
-            if (!mapUnicodeToWinAnsi(character, winAnsi))
+            if (!AcornFont::mapUnicodeToWinAnsi(character, winAnsi))
                 return nullptr;
         } else {
             character = bytes[pos++];
-            if (!mapAcornLatinToWinAnsi(m_simpleEncoding,
-                                        (uint8_t)character,
-                                        winAnsi))
+            if (!AcornFont::mapAcornLatinToWinAnsi(m_simpleEncoding,
+                                                   (uint8_t)character,
+                                                   winAnsi))
                 return nullptr;
         }
 
@@ -788,22 +883,24 @@ MyError PDFEmbedder::ensureWinAnsiGlyphs(const uint8_t* bytes,
 
         uint16_t sid = (uint16_t)(391 + m_winAnsiFontRecord->subset().glyphCount());
         if (winAnsi == 32 || winAnsi == 160) {
-            if (!m_fontFace.addBlankGlyphToSubset(32,
-                                                  winAnsi,
-                                                  glyphName,
-                                                  sid,
-                                                  m_winAnsiFontRecord->subset()))
+            if (!pdfAddBlankGlyphToSubset(m_fontFace,
+                                           32,
+                                           winAnsi,
+                                           glyphName,
+                                           sid,
+                                           m_winAnsiFontRecord->subset()))
                 return nullptr;
         } else {
             uint32_t glyphCode = 0;
             if (!glyphCodeForCharacter(character, glyphCode))
                 return nullptr;
 
-            if (!m_fontFace.addGlyphToSubset(glyphCode,
-                                             winAnsi,
-                                             glyphName,
-                                             sid,
-                                             m_winAnsiFontRecord->subset()))
+            if (!pdfAddGlyphToSubset(m_fontFace,
+                                     glyphCode,
+                                     winAnsi,
+                                     glyphName,
+                                     sid,
+                                     m_winAnsiFontRecord->subset()))
                 return nullptr;
         }
     }
@@ -812,10 +909,10 @@ MyError PDFEmbedder::ensureWinAnsiGlyphs(const uint8_t* bytes,
     return nullptr;
 }
 
-MyError PDFEmbedder::ensureCIDGlyphs(const uint8_t* bytes,
-                                     uint32_t length,
-                                     bool utf8Text,
-                                     bool& complete)
+MyError FontMapper::ensureCIDGlyphs(const uint8_t* bytes,
+                                    uint32_t length,
+                                    bool utf8Text,
+                                    bool& complete)
 {
     complete = false;
     if (!m_fontFaceLoaded)
@@ -843,9 +940,9 @@ MyError PDFEmbedder::ensureCIDGlyphs(const uint8_t* bytes,
             character = unicode;
         } else {
             character = bytes[pos++];
-            if (!mapAcornLatinToUnicode(m_simpleEncoding,
-                                        (uint8_t)character,
-                                        unicode))
+            if (!AcornFont::mapAcornLatinToUnicode(m_simpleEncoding,
+                                                   (uint8_t)character,
+                                                   unicode))
                 return nullptr;
         }
 
@@ -857,20 +954,22 @@ MyError PDFEmbedder::ensureCIDGlyphs(const uint8_t* bytes,
             continue;
 
         if (unicode == 32 || unicode == 160) {
-            if (!m_fontFace.addBlankGlyphToCIDSubset(32,
-                                                     cid,
-                                                     unicode,
-                                                     m_cidFontRecord->subset()))
+            if (!pdfAddBlankGlyphToCIDSubset(m_fontFace,
+                                             32,
+                                             cid,
+                                             unicode,
+                                             m_cidFontRecord->subset()))
                 return nullptr;
         } else {
             uint32_t glyphCode = 0;
             if (!glyphCodeForCharacter(character, glyphCode))
                 return nullptr;
 
-            if (!m_fontFace.addGlyphToCIDSubset(glyphCode,
-                                                cid,
-                                                unicode,
-                                                m_cidFontRecord->subset()))
+            if (!pdfAddGlyphToCIDSubset(m_fontFace,
+                                        glyphCode,
+                                        cid,
+                                        unicode,
+                                        m_cidFontRecord->subset()))
                 return nullptr;
         }
     }
@@ -879,7 +978,7 @@ MyError PDFEmbedder::ensureCIDGlyphs(const uint8_t* bytes,
     return nullptr;
 }
 
-void PDFEmbedder::updateCIDEncodingMap()
+void FontMapper::updateCIDEncodingMap()
 {
     for (uint32_t i = 0; i < 256; ++i) {
         m_cidCodeAvailable[i] = false;
@@ -891,9 +990,9 @@ void PDFEmbedder::updateCIDEncodingMap()
 
     for (uint32_t sourceCode = 1; sourceCode < 256; ++sourceCode) {
         uint32_t unicode = 0;
-        if (!mapAcornLatinToUnicode(m_simpleEncoding,
-                                    (uint8_t)sourceCode,
-                                    unicode))
+        if (!AcornFont::mapAcornLatinToUnicode(m_simpleEncoding,
+                                               (uint8_t)sourceCode,
+                                               unicode))
             continue;
         if (unicode == 0 || unicode > 0xffff)
             continue;
@@ -903,8 +1002,8 @@ void PDFEmbedder::updateCIDEncodingMap()
     }
 }
 
-bool PDFEmbedder::canUseCIDFallbackString(const uint8_t* bytes,
-                                          uint32_t length) const
+bool FontMapper::canUseCIDFallbackString(const uint8_t* bytes,
+                                         uint32_t length) const
 {
     if (!m_fontFaceLoaded)
         return false;
@@ -917,4 +1016,4 @@ bool PDFEmbedder::canUseCIDFallbackString(const uint8_t* bytes,
     return true;
 }
 
-} // namespace AcornFont
+} // namespace PDFText
