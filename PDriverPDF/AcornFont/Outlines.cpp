@@ -25,7 +25,7 @@ bool Outlines::load(FileBuffer& buffer)
     if (memcmp(header->tag, "FONT", 4) != 0)
         return false;
 
-    int32_t designSize = header->designSize.get();
+    int32_t designSize = header->designSize;
     if (designSize <= 0)
         return false;
 
@@ -41,8 +41,8 @@ bool Outlines::load(FileBuffer& buffer)
         const HeaderV8* headerV8 =
             (const HeaderV8*)(buffer.data() +
                                            sizeof(Header));
-        chunkIndexOffset = headerV8->chunkIndexOffset.get();
-        chunkCount = headerV8->chunkCount.get();
+        chunkIndexOffset = headerV8->chunkIndexOffset;
+        chunkCount = headerV8->chunkCount;
     }
 
     if (chunkCount == 0 ||
@@ -87,9 +87,9 @@ const uint8_t* Outlines::charData(uint32_t sourceCode,
         return nullptr;
 
     const uint8_t* outlines = m_buffer.data();
-    const FileU32* chunkIndex = (const FileU32*)(outlines + m_chunkIndexOffset);
-    uint32_t chunkStart = chunkIndex[chunkNo].get();
-    chunkEnd = chunkIndex[chunkNo + 1].get();
+    const uint32_t* chunkIndex = (const uint32_t*)(outlines + m_chunkIndexOffset);
+    uint32_t chunkStart = chunkIndex[chunkNo];
+    chunkEnd = chunkIndex[chunkNo + 1];
     if (chunkStart >= chunkEnd || chunkEnd > m_buffer.length())
         return nullptr;
 
@@ -100,8 +100,8 @@ const uint8_t* Outlines::charData(uint32_t sourceCode,
     if (chunkData + ((charNo + 1) * 4) > chunkEnd)
         return nullptr;
 
-    const FileU32* charIndex = (const FileU32*)(outlines + chunkData);
-    uint32_t charOffset = charIndex[charNo].get();
+    const uint32_t* charIndex = (const uint32_t*)(outlines + chunkData);
+    uint32_t charOffset = charIndex[charNo];
     if (charOffset == 0 || chunkData + charOffset >= chunkEnd)
         return nullptr;
 

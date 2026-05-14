@@ -28,14 +28,20 @@ typedef unsigned long long uint64_t;
 // ASSERT_HOST_BYTES:
 // Regardless of host, ensure a struct matches a given size. eg. ensure a
 //   transform's size matches the size of int32_t[6], for delightful casting.
+//
+// ASSERT_HOST_MATCHES_WORDS:
+// Ensure a struct's size on the host matches the size it would be on RISC OS.
+// Needed for memory-mapped files. Not the best name, and not endian-safe.
 #ifdef __NORCROFT
 #define ASSERT_RISCOS_BYTES(Type, Size) static_assert(sizeof(Type) == (Size))
-#define ASSERT_RISCOS_WORDS(Type, Size) static_assert(sizeof(Type) == (Size * 4))
+#define ASSERT_RISCOS_WORDS(Type, Size) static_assert(sizeof(Type) == (Size) * 4)
 #define ASSERT_HOST_BYTES(Type, Size) ASSERT_RISCOS_BYTES((Type), (Size))
+#define ASSERT_HOST_MATCHES_WORDS(Type, Size) ASSERT_RISCOS_WORDS((Type), (Size))
 #else
 #define ASSERT_RISCOS_BYTES(Type, Size)
 #define ASSERT_RISCOS_WORDS(Type, Size)
 #define ASSERT_HOST_BYTES(Type, Size) static_assert(sizeof(Type) == (Size))
+#define ASSERT_HOST_MATCHES_WORDS(Type, Size) static_assert(sizeof(Type) == (Size) * 4)
 #endif
 
 // Not compatible with old versions of kernel.h

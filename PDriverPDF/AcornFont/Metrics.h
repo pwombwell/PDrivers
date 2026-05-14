@@ -30,13 +30,15 @@ public: // norcroft namespace bug - can't define this outside
     struct Header
     {
         char     name[40];
-        FileU32  xScale;
-        FileU32  yScale;
+        uint32_t xScale;
+        uint32_t yScale;
         uint8_t  charCountLow;
         uint8_t  version;
         uint8_t  flags;
         uint8_t  charCountHigh;
     };
+    ASSERT_RISCOS_WORDS(Header, 13);
+    ASSERT_HOST_BYTES(Header, 52);
 };
 
 } // namespace AcornFont

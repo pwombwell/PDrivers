@@ -24,38 +24,11 @@ private:
     uint32_t m_length;
 };
 
-class FileU16
-{
-public:
-    uint16_t get() const { return uint16_t(m_bytes[0] | (m_bytes[1] << 8)); }
-
-private:
-    uint8_t m_bytes[2];
-};
-
-class FileS16
-{
-public:
-    int16_t get() const { return int16_t(uint16_t(m_bytes[0] | (m_bytes[1] << 8))); }
-
-private:
-    uint8_t m_bytes[2];
-};
-
-class FileU32
-{
-public:
-    uint32_t get() const
-    {
-        return uint32_t(m_bytes[0]) |
-               (uint32_t(m_bytes[1]) << 8) |
-               (uint32_t(m_bytes[2]) << 16) |
-               (uint32_t(m_bytes[3]) << 24);
-    }
-
-private:
-    uint8_t m_bytes[4];
-};
+#if defined(__BYTE_ORDER__) && defined(__ORDER_LITTLE_ENDIAN__)
+#if __BYTE_ORDER__ != __ORDER_LITTLE_ENDIAN__
+#error Acorn font files are read using native little-endian fields.
+#endif
+#endif
 
 } // namespace AcornFont
 

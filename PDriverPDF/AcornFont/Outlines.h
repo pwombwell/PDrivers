@@ -8,7 +8,7 @@ namespace AcornFont {
 
 struct ChunkHeader
 {
-    FileU32 flags;
+    uint32_t flags;
 };
 
 class Outlines
@@ -46,21 +46,25 @@ public: // norcroft namespace bug. bah.
         char     tag[4];
         uint8_t  bitsPerPixel;
         uint8_t  version;
-        FileU16  designSize;
-        FileS16  x0;
-        FileS16  y0;
-        FileS16  width;
-        FileS16  height;
+        uint16_t designSize;
+        int16_t  x0;
+        int16_t  y0;
+        int16_t  width;
+        int16_t  height;
     };
+    ASSERT_RISCOS_WORDS(Header, 4);
+    ASSERT_HOST_MATCHES_WORDS(Header, 4);
 
     struct HeaderV8
     {
-        FileU32 chunkIndexOffset;
-        FileU32 chunkCount;
-        FileU32 scaffoldIndexCount;
-        FileU32 scaffoldFlags;
-        FileU32 reserved[5];
+        uint32_t chunkIndexOffset;
+        uint32_t chunkCount;
+        uint32_t scaffoldIndexCount;
+        uint32_t scaffoldFlags;
+        uint32_t reserved[5];
     };
+    ASSERT_RISCOS_WORDS(HeaderV8, 9);
+    ASSERT_HOST_MATCHES_WORDS(HeaderV8, 9);
 };
 
 } // namespace AcornFont

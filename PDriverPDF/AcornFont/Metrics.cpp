@@ -23,7 +23,7 @@ bool Metrics::load(FileBuffer& buffer)
 
     const Header* header =
         (const Header*)buffer.data();
-    if (header->xScale.get() != 16 || header->yScale.get() != 16)
+    if (header->xScale != 16 || header->yScale != 16)
         return false;
 
     if (header->version != 0 && header->version != 2)
@@ -35,10 +35,10 @@ bool Metrics::load(FileBuffer& buffer)
     uint32_t mapSize = 256;
 
     if ((header->flags & (1u << 5)) != 0) {
-        if (mapOffset + sizeof(FileU16) > buffer.length())
+        if (mapOffset + sizeof(uint16_t) > buffer.length())
             return false;
-        mapSize = ((const FileU16*)(buffer.data() + mapOffset))->get();
-        mapOffset += sizeof(FileU16);
+        mapSize = *(const uint16_t*)(buffer.data() + mapOffset);
+        mapOffset += sizeof(uint16_t);
     }
 
     if (mapOffset + mapSize > buffer.length())
@@ -49,7 +49,7 @@ bool Metrics::load(FileBuffer& buffer)
         widthsOffset = mapOffset + mapSize;
         if ((header->flags & 1u) == 0)
             widthsOffset += charCount * 8;
-        if (widthsOffset + (charCount * sizeof(FileS16)) > buffer.length())
+        if (widthsOffset + (charCount * sizeof(int16_t)) > buffer.length())
             return false;
     }
 
@@ -97,8 +97,8 @@ int32_t Metrics::widthForCode(uint32_t sourceCode) const
     if (index >= m_charCount)
         return 0;
 
-    const FileS16* widths = (const FileS16*)(m_buffer.data() + m_widthsOffset);
-    return widths[index].get();
+    const int16_t* widths = (const int16_t*)(m_buffer.data() + m_widthsOffset);
+    return widths[index];
 }
 
 } // namespace AcornFont
