@@ -14,8 +14,8 @@
 #include "Core/Workspace.h"
 
 #include "RLib/Font/ReadDefn.h"
+#include "RLib/OS/File.h"
 #include "RLibX/MakePSFont.h"
-#include "RLibX/OSGBPB.h"
 #include "RLibX/Utils/StringView.h"
 
 #include <stdarg.h>
@@ -33,7 +33,7 @@ static MyError captureWrite(const CoreJobWS& job, const char* text)
         return nullptr;
 
     uint32_t unwritten = 0;
-    return OSGBPB::xwrite(job.jobhandle, text, (uint32_t)strlen(text), unwritten);
+    return OS::writeBlock(job.jobhandle, text, strlen(text), unwritten);
 }
 
 static MyError captureLog(const CoreJobWS& job, const char* name);

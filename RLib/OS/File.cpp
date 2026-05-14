@@ -37,7 +37,20 @@ MyError bget(FileHandle file, char& c, bool& eof)
     return nullptr;
 }
 
-MyError setExtent(FileHandle file, int ext)
+MyError readBlock(FileHandle file, void* buffer, size_t size, uint32_t& unread)
+{
+    return _swix(OS_GBPB, _INR(0,3)|_OUT(3),
+                 4, file, buffer, size, &unread);
+}
+
+// Calls SWI OS_GBPB (0xC) with R0 = 4
+MyError writeBlock(FileHandle file, const void* data, size_t size, uint32_t& unwritten)
+{
+    return _swix(OS_GBPB, _INR(0,3)|_OUT(3),
+                 2, file, data, size, &unwritten);
+}
+
+MyError setExtent(FileHandle file, uint32_t ext)
 {
     return args(Args_SetExt, file, ext);
 }

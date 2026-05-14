@@ -3,7 +3,7 @@
 #include "Core/OS.h"
 
 #include "RLib/OS/Convert.h"
-#include "RLibX/OSGBPB.h"
+#include "RLib/OS/File.h"
 #include "RLibX/Utils/String.h"
 
 #include <string.h>
@@ -17,7 +17,7 @@ MyError OutputBuffer::flush()
     m_col = 0;
 
     uint32_t unwritten;
-    return OSGBPB::xwrite(m_file, m_bytes, count, unwritten);
+    return OS::writeBlock(m_file, m_bytes, count, unwritten);
 }
 
 // `output_immstring`
@@ -52,7 +52,7 @@ MyError OutputBuffer::str(const char* s, size_t len)
     // copy then immediately flush - just write the block directly.
     if (len > OUTPUT_BUFFER_SIZE/2) {
         uint32_t unwritten;
-        err = OSGBPB::xwrite(m_file, s, len, unwritten);
+        err = OS::writeBlock(m_file, s, len, unwritten);
         m_written += len - unwritten;
         return err;
     }

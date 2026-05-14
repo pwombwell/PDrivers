@@ -13,6 +13,8 @@
 #include "Core/OS.h"
 #include "Core/Workspace.h"
 
+#include "RLib/OS/File.h"
+
 #include <stddef.h>
 #include <string.h>
 
@@ -276,5 +278,5 @@ MyError managejob_resume(CoreJobWS& job)
 MyError managejob_abort(CoreJobWS& job)
 {
     // Set the file extent to 0 if the job is aborted.
-    return nullptr; // FIXME: OS::setExtent(job.jobhandle, 0);
+    return OS::setExtent(job.jobhandle, 0);
 }

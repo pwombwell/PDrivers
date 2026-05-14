@@ -6,6 +6,7 @@
 
 #include "RLibX/Utils/Debug.h"
 #include "RLib/Font/Identifier.h"
+#include "RLib/OS/File.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -169,43 +170,64 @@ FileBuffer::~FileBuffer()
 
 bool FileBuffer::load(const char* path)
 {
+    delete[] m_data;
+    m_data = nullptr;
+    m_length = 0;
+
+#if 0
+    // No point in reporting errors to the caller - they'll be too obscure.
+    FileHandle file;
+    if (!OS::openFile(path, file))
+        return false;
+
+    uint32_t extent;
+    if (OS::getExtent(file, extent) && extent > 0) {
+        m_data = new uint8_t[extent];
+
+        if (m_data != nullptr) {
+            uint32_t read;
+            if (!OS::readBlock(file, m_data, extent, read)) {
+                delete [] m_data;
+                m_data = nullptr;
+
+                return false;
+            }
+
+            m_length = extent;
+        }
+    }
+
+    OS::closeFile(file);
+
+    return true;
+
+#else
     FILE* file = fopen(path, "rb");
     if (file == nullptr)
         return false;
 
-    if (fseek(file, 0, SEEK_END) != 0) {
-        fclose(file);
-        return false;
+    uint8_t* data = nullptr;
+    long length = 0;
+    bool ok = false;
+
+    if (fseek(file, 0, SEEK_END) == 0) {
+        length = ftell(file);
+
+        if (length > 0 && fseek(file, 0, SEEK_SET) == 0) {
+            data = new uint8_t[length];
+
+            if (data && (fread(data, 1, length, file) == (size_t)length)) {
+                m_data = data;
+                m_length = uint32_t(length);
+                ok = true;
+            }
+        }
     }
 
-    long length = ftell(file);
-    if (length <= 0) {
-        fclose(file);
-        return false;
-    }
-
-    if (fseek(file, 0, SEEK_SET) != 0) {
-        fclose(file);
-        return false;
-    }
-
-    uint8_t* data = new uint8_t[length];
-    if (data == nullptr) {
-        fclose(file);
-        return false;
-    }
-
-    bool ok = fread(data, 1, length, file) == (size_t)length;
     fclose(file);
-    if (!ok) {
-        delete[] data;
-        return false;
-    }
 
-    delete[] m_data;
-    m_data = data;
-    m_length = (uint32_t)length;
-    return true;
+    return ok;
+#endif
 }
 
 RiscosFontFace::RiscosFontFace()

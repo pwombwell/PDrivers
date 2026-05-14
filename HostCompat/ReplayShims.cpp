@@ -20,9 +20,9 @@
 #include "RLib/Constants/Sprite.h"
 #include "RLib/Font/ReadDefn.h"
 #include "RLib/OS/Convert.h"
+#include "RLib/OS/File.h"
 #include "RLib/Font.h"
 #include "RLibX/MakePSFont.h"
-#include "RLibX/OSGBPB.h"
 #include "RLibX/Utils/CtrlStringView.h"
 
 #include <errno.h>
@@ -838,7 +838,7 @@ MyError XMakePSFont_MakeFont(FileHandle outputHandle,
     const ReplayMakePSFontBody* body = findMakePSFontBody(name, flags);
     if (body != nullptr && outputHandle >= 0) {
         uint32_t unwritten = 0;
-        return OSGBPB::xwrite(outputHandle,
+        return OS::writeBlock(outputHandle,
                               body->m_body.data(),
                               (uint32_t)body->m_body.size(),
                               unwritten);
@@ -996,7 +996,7 @@ MyError bget(FileHandle file, char& c, bool& eof)
     return nullptr;
 }
 
-MyError setExtent(FileHandle file, int ext)
+MyError setExtent(FileHandle file, uint32_t ext)
 {
     // This is only used to blank the output file on error.
     return nullptr;
@@ -1322,13 +1322,12 @@ MyError xreadDynamicArea(DynamicAreaNo area, void*& address, int& size, int& siz
 } // namespace OS
 } // namespace riscos
 
-MyError OSGBPB::xwrite(FileHandle file,
+MyError OS::writeBlock(FileHandle file,
                        const void* data,
-                       uint32_t size,
+                       size_t size,
                        uint32_t& unwritten)
 {
-    // Capture backend currently writes line traces to the active output
-    // handle.
+    // Capture backend writes traces to the active output handle.
     if (size == 0 || data == nullptr) {
         unwritten = 0;
         return nullptr;
@@ -1340,10 +1339,10 @@ MyError OSGBPB::xwrite(FileHandle file,
 
     ssize_t wrote = write(fd, data, (size_t)size);
     if (wrote < 0) {
-        unwritten = size;
+        unwritten = uint32_t(size);
         return makePosixError("write");
     }
 
-    unwritten = size - (uint32_t)wrote;
+    unwritten = uint32_t(size - wrote);
     return nullptr;
 }

@@ -19,9 +19,19 @@ MyError openFile(const char* filename, FileHandle& file);
 MyError closeFile(FileHandle file);
 
 // Calls OS_Args with reason SetExt.
-MyError setExtent(FileHandle file, int ext);
+MyError setExtent(FileHandle file, uint32_t ext);
 
+// Calls OS_Args with reason GetExt.
+MyError getExtent(FileHandle file, uint32_t& ext);
+
+// Calls OS_BGet
 MyError bget(FileHandle file, char& c, bool& eof);
+
+// Calls SWI OS_GBPB (0xC) with R0 = 2
+MyError readBlock(FileHandle file, void* buffer, size_t size, uint32_t& unread);
+
+// Calls SWI OS_GBPB (0xC) with R0 = 4
+MyError writeBlock(FileHandle file, const void* data, size_t size, uint32_t& unwritten);
 
 enum ArgsReason {
     Args_ReadPtr         = 0,
