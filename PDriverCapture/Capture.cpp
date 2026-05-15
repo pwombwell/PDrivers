@@ -1174,14 +1174,12 @@ MyError font_restorecolours(CoreWS& ws)
     return captureLog(job, "font_restorecolours");
 }
 
-MyError font_stringstart(uint32_t* max_chars_minus1,
-                                 uint32_t* passes,
-                                 CoreJobWS& job)
+MyError font_stringstart(uint32_t& max_chars_minus1,
+                         uint32_t& passes,
+                         CoreJobWS& job)
 {
-    if (max_chars_minus1 != nullptr)
-        *max_chars_minus1 = 0xFFFFu;
-    if (passes != nullptr)
-        *passes = 1;
+    max_chars_minus1 = 0xFFFFu;
+    passes = 1;
     return captureLog(job, "font_stringstart");
 }
 

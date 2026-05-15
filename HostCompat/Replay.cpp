@@ -1245,7 +1245,7 @@ static bool dispatch(const std::vector<std::string>& tokens,
         if (err == nullptr) {
             uint32_t maxChars = 0;
             uint32_t passes = 0;
-            err = font_stringstart(&maxChars, &passes, currentJob(replay));
+            err = font_stringstart(maxChars, passes, currentJob(replay));
         }
     } else if (op == "font_stringend") {
         err = ensureJob(replay);

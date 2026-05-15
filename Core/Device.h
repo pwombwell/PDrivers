@@ -504,8 +504,8 @@ MyError font_savecolours(CoreJobWS& coreJob);
  * max_chars_minus1 receives chunk-size limit minus one.
  * passes receives pass count (>= 1).
  */
-MyError font_stringstart(uint32_t *max_chars_minus1,
-                         uint32_t *passes,
+MyError font_stringstart(uint32_t& max_chars_minus1,
+                         uint32_t& passes,
                          CoreJobWS& coreJob);
 
 

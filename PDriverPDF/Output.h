@@ -39,6 +39,8 @@ public:
 
     MyError writeRect(const Rect<OS::Unit>& rect);
 
+    
+
     MyError moveTo(const Draw::Point& point);
     MyError lineTo(const Draw::Point& point);
     MyError bezierTo(const Draw::Point& control1,

@@ -61,7 +61,13 @@ public:
     uint8_t vducharsdefined[7*4];
 
 #if PSCoordSpeedUps
-    uint32_t coordsystem;
+    // Which co-ordinate system is currently in use. Options are:
+    //   coordsystem = 0: OS units as scaled to the box currently being
+    //                    processed, with origin at the box's origin.
+    //   coordsystem = 1: Ditto, except that units are text units, scaled from
+    //                    OS units by the scale factors 'coordscaleX' and
+    //                    'coordscaleY'.
+    bool coordsystem;
     uint32_t coordscaleX;
     uint32_t coordscaleY;
 #endif

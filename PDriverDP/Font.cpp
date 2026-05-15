@@ -209,8 +209,8 @@ MyError font_savecolours(CoreJobWS& coreJob)
     return nullptr;
 }
 
-MyError font_stringstart(uint32_t* maxCharsMinus1,
-                         uint32_t* passes,
+MyError font_stringstart(uint32_t& maxCharsMinus1,
+                         uint32_t& passes,
                          CoreJobWS& coreJob)
 {
     CoreWS& ws = CoreWS::instance();
@@ -230,10 +230,8 @@ MyError font_stringstart(uint32_t* maxCharsMinus1,
     else
         available -= 4u;
 
-    if (maxCharsMinus1 != nullptr)
-        *maxCharsMinus1 = available;
-    if (passes != nullptr)
-        *passes = 1u;
+    maxCharsMinus1 = available;
+    passes = 1u;
 
     return nullptr;
 }

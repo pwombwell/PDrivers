@@ -619,7 +619,7 @@ MyError InterceptFont::paint(FontHandle font,
 
     debugLog("resolved font_handle:%u current before paint", font);
 
-    err = font_stringstart(&max_chars_minus1, &passes, m_job);
+    err = font_stringstart(max_chars_minus1, passes, m_job);
     (void)max_chars_minus1;
     if (!err) {
         for (uint32_t pass = passes; pass > 0; --pass) {

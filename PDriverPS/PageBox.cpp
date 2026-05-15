@@ -497,7 +497,8 @@ MyError pagebox_nextbox(uint32_t& copies,
         return err;
 
 #if PSCoordSpeedUps
-    job.coordsystem = 0;
+    // Register fact that we are now in the standard "OS co-ordinate system".
+    job.coordsystem = false;
 #endif
 
     coreJob.usersoffset.dx = rect->rectoffset.dx;

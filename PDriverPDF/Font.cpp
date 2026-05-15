@@ -84,9 +84,9 @@ void font_fontslost(CoreJobWS& coreJob)
 }
 
 /* The string initialisation routine. */
-MyError font_stringstart(uint32_t *max_chars_minus1,
-                                 uint32_t *passes,
-                                CoreJobWS& coreJob)
+MyError font_stringstart(uint32_t& max_chars_minus1,
+                         uint32_t& passes,
+                         CoreJobWS& coreJob)
 {
     CoreWS& ws = CoreWS::instance();
     const FontPaintState& fontPaint = ws.fontPaint();
@@ -96,16 +96,13 @@ MyError font_stringstart(uint32_t *max_chars_minus1,
     Output& output(jobWS.output());
     MyError err;
 
-    if (max_chars_minus1) {
-        *max_chars_minus1 = 0xFF00u;
+    max_chars_minus1 = 0xFF00u;
+
+    uint32_t passcount = fontPaint.m_initialFlags & Font::PaintFlag_Rubout;
+    if (passcount == 0) {
+        passcount = 1;
     }
-    if (passes) {
-        uint32_t passcount = fontPaint.m_initialFlags & Font::PaintFlag_Rubout;
-        if (passcount == 0) {
-            passcount = 1;
-        }
-        *passes = passcount;
-    }
+    passes = passcount;
 
 #if PSTextSpeedUps
     jobWS.m_context.current().m_font = 0xffffffffu;

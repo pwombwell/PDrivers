@@ -86,8 +86,8 @@ static MyError output_expansionbuffer(PDriverWS& ws,
 /* Ensure that we are using the OS co-ordinate system. */
 MyError ensure_OScoords(Output& output, JobWS& job)
 {
-    if (job.coordsystem != 0) {
-        job.coordsystem = 0;
+    if (job.coordsystem) {
+        job.coordsystem = false;
         return output_grestore(job);
     }
     return nullptr;
@@ -103,7 +103,7 @@ MyError ensure_textcoords(Output& output, JobWS& jobWS)
     if (err)
         return err;
 
-    if (jobWS.coordsystem == 1 &&
+    if (jobWS.coordsystem &&
         jobWS.coordscaleX == scaleX &&
         jobWS.coordscaleY == scaleY) {
         return nullptr;
@@ -112,7 +112,7 @@ MyError ensure_textcoords(Output& output, JobWS& jobWS)
     if ((err = ensure_OScoords(output, jobWS)) != nullptr)
         return err;
 
-    jobWS.coordsystem = 1;
+    jobWS.coordsystem = true;
     jobWS.coordscaleX = scaleX;
     jobWS.coordscaleY = scaleY;
 

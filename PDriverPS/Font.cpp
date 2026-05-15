@@ -110,8 +110,8 @@ void font_fontslost(CoreJobWS& coreJob)
 }
 
 /* The string initialisation routine. */
-MyError font_stringstart(uint32_t *max_chars_minus1,
-                         uint32_t *passes,
+MyError font_stringstart(uint32_t& max_chars_minus1,
+                         uint32_t& passes,
                          CoreJobWS& coreJob)
 {
     CoreWS& ws = CoreWS::instance();
@@ -124,16 +124,14 @@ MyError font_stringstart(uint32_t *max_chars_minus1,
         return err;
 #endif
 
-    if (max_chars_minus1)
-        *max_chars_minus1 = 0xFF00u;
+    max_chars_minus1 = 0xFF00u;
 
 #if PSCoordSpeedUps
     uint32_t passcount = fontPaint.m_initialFlags & Font::PaintFlag_Rubout;
     if (passcount == 0)
         passcount = 1;
 
-    if (passes)
-        *passes = passcount;
+    passes = passcount;
 
     return ensure_textcoords(output, jobWS);
 #else
@@ -141,8 +139,7 @@ MyError font_stringstart(uint32_t *max_chars_minus1,
     if (passcount == 0)
         passcount = 1;
 
-    if (passes)
-        *passes = passcount;
+    passes = passcount;
 
     uint32_t scale_x, scale_y;
     if ((err = Font::readScaleFactor(scale_x, scale_y)) != nullptr)

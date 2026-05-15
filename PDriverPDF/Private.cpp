@@ -61,11 +61,9 @@ static MyError output_expansionbuffer(PDriverWS& ws,
     return output.strN((const char*)ws.expansionbuffer, len, 1, 126);
 }
 
-/* Output a string of printable characters as a PostScript string, taking care:
- *   (a) not to produce lines of more than 72 characters.
- *   (b) to output characters outside the range ASCII 32-126 as octal escape
- *       sequences.
- *   (c) to output "(", ")" and "\\" as escape sequences.
+/* Output bytes as a PDF literal string, taking care:
+ *   (a) to output '(', ')' and '\' as escape sequences.
+ *   (b) to output characters < 32 as octal escape sequences.
  */
 static MyError output_PSstring_dir(const uint8_t* str,
                                    uint32_t len,
@@ -77,79 +75,42 @@ static MyError output_PSstring_dir(const uint8_t* str,
     if (step < 0 && len != 0) {
         p = str + len - 1;
     }
-    uint32_t linecount = 1;
 
     err = output.str('(');
     if (err)
         return err;
 
     while (len-- > 0) {
-        if (linecount >= 68) {
-            err = output.str('\\');
-            if (err)
-                return err;
-
-            err = output.str('\n');
-            if (err)
-                return err;
-
-            linecount = 0;
-            int escaped = 0;
-#if PSDebugEscapes
-            err = readescapestate(&escaped);
-#else
-            bool escapedBool = false;
-            err = OS::xreadEscapeState(escapedBool);
-            escaped = escapedBool;
-#endif
-            if (err)
-                return err;
-
-            if (escaped)
-                return ErrorBlock_Escape;
-        }
-
         uint8_t ch = *p;
         p += step;
 
-        if (ch < ' ' || ch >= 126) {
-            linecount += 3;
-            err = output.str('\\');
-            if (err)
+        if (ch < ' ') {
+            if ((err = output.str('\\')) != nullptr)
                 return err;
 
-            err = output.str('0' + (ch >> 6));
-            if (err)
+            if ((err = output.str('0' + (ch >> 6))) != nullptr)
                 return err;
 
-            err = output.str('0' + ((ch >> 3) & 0x7));
-            if (err)
+            if ((err = output.str('0' + ((ch >> 3) & 0x7))) != nullptr)
                 return err;
 
             ch = (uint8_t)('0' + (ch & 0x7));
-            linecount += 1;
-            err = output.str(ch);
-            if (err)
+            if ((err = output.str(ch)) != nullptr)
                 return err;
 
             continue;
         }
 
         if (ch == '\\' || ch == '(' || ch == ')') {
-            linecount += 1;
-            err = output.str('\\');
-            if (err)
+            if ((err = output.str('\\')) != nullptr)
                 return err;
         }
 
-        linecount += 1;
-        err = output.str(ch);
-        if (err)
+        if ((err = output.str(ch)) != nullptr)
             return err;
     }
 
-    err = output.str(')');
-    if (err)
+    if ((err = output.str(')')) != nullptr)
         return err;
 
     return output.str('\n');
@@ -190,7 +151,7 @@ MyError ensure_textcoords(Output& output, JobWS& job)
     if (err)
         return err;
 
-    if (job.coordsystem == 1 &&
+    if (job.coordsystem &&
         job.coordscaleX == scaleX &&
         job.coordscaleY == scaleY) {
         return nullptr;
@@ -199,7 +160,7 @@ MyError ensure_textcoords(Output& output, JobWS& job)
     if ((err = ensure_OScoords(output, job)) != nullptr)
         return err;
 
-    job.coordsystem = 1;
+    job.coordsystem = true;
     job.coordscaleX = scaleX;
     job.coordscaleY = scaleY;
 

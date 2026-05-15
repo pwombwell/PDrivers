@@ -550,7 +550,9 @@ MyError PDFFontChunkPainter::paintText(const FontChunkPaint& paint, uint32_t bbG
 
     // We use 1 unit = 1/180th inch (millipoint/400). It's scaled to PDF's
     // unit = 1/72th inch using a global CTM of 0.4. RISC OS font sizes are
-    // 1/16th pt, which is /16*0.4 = *5/32.
+    // 1/16th pt. The document CTM scales text by 0.4, so we emit
+    // pointSize / 0.4 == pointSize * 2.5 == raw * 5 / 32.
+
     // This should definitely be put somewhere central!
     if ((err = output.writeReal(m_fontSize.raw() * 5, 32)) != nullptr)
         return err;

@@ -216,8 +216,9 @@ MyError Output::closePath()
 
 /* Output a string of printable characters as a PostScript string, taking care:
  *   (a) not to produce lines of more than 72 characters.
- *   (b) to output characters outside the range ASCII 32-126 as octal escape
- *       sequences.
+ *   (b) to output characters outside the range ASCII 32-125 as octal escape
+ *       sequences (the asm incorrectly documents this as 32-126, possibly
+ *       because '~' is used for Ascii85).
  *   (c) to output "(", ")" and "\\" as escape sequences.
  */
 MyError Output::psString_dir(const uint8_t* s, size_t len, int step)

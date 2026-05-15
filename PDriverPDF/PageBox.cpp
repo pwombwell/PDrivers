@@ -92,7 +92,9 @@ MyError pagebox_setup(int32_t copies,
     jobWS.currentrect = coreJob.rectlist.head();
     jobWS.jobbaseclip = 0;
     jobWS.jobclipped = false;
-    jobWS.coordsystem = 0;
+
+    // Register fact that we are now in the standard "OS co-ordinate system".
+    jobWS.coordsystem = false;
 
     return pdf_begin_page(Rect<PDF::Point>(0, 0,
                                            coreJob.pageSize.size.width,
