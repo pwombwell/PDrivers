@@ -512,16 +512,18 @@ MyError PDFFontChunkPainter::paintText(const FontChunkPaint& paint, uint32_t bbG
     }
 
     const uint8_t* renderChunk = chunk;
-    uint8_t* renderAlloc = nullptr;
+    ScopedPtr<uint8_t> renderAlloc;
     PDFText::PreparedRun textRun;
 
     if ((flags & Font::PaintFlag_Reversed) != 0 &&
         codeunitCount > 1 &&
         (needsPositioning || codeunitBytes > 1))
     {
-        if ((err = fontMakeReversedUnits(chunk, length, codeunitBytes, &renderAlloc)) != nullptr)
+        uint8_t* reversed = nullptr;
+        if ((err = fontMakeReversedUnits(chunk, length, codeunitBytes, &reversed)) != nullptr)
             return err;
-        renderChunk = renderAlloc;
+        renderAlloc.reset(reversed);
+        renderChunk = renderAlloc.get();
     }
 
     err = m_fontMapper.prepareTextRun(renderChunk,
@@ -529,7 +531,7 @@ MyError PDFFontChunkPainter::paintText(const FontChunkPaint& paint, uint32_t bbG
                                        codeunitBytes,
                                        needsPositioning != 0,
                                        (flags & Font::PaintFlag_Reversed) != 0 &&
-                                           renderAlloc == nullptr,
+                                           renderAlloc.get() == nullptr,
                                        m_fontRecord,
                                        m_winAnsiFontRecord,
                                        textRun);
@@ -576,7 +578,7 @@ MyError PDFFontChunkPainter::paintText(const FontChunkPaint& paint, uint32_t bbG
             goto cleanup;
 
         if ((flags & Font::PaintFlag_Reversed) != 0) {
-            if (renderAlloc != nullptr) {
+            if (renderAlloc.get() != nullptr) {
                 err = output_PSstring(textRun.text(), textRun.length(), output);
             } else {
                 if (textRun.codeunitBytes() == 1)
@@ -662,8 +664,5 @@ MyError PDFFontChunkPainter::paintText(const FontChunkPaint& paint, uint32_t bbG
     }
 
 cleanup:
-    if (renderAlloc != nullptr)
-        delete[] renderAlloc;
-
     return err;
 }

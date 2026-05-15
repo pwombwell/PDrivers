@@ -1,6 +1,8 @@
 #ifndef PDRIVERPDF_PDFTEXT_FONTMAPPER_H
 #define PDRIVERPDF_PDFTEXT_FONTMAPPER_H
 
+#include "ByteLookup.h"
+
 #include "AcornFont/AcornFontFace.h"
 #include "AcornFont/Encoding.h"
 
@@ -104,11 +106,9 @@ private:
     bool                    m_fontFaceLoaded;
     PDF::Type1CFontRecord*  m_winAnsiFontRecord;
     PDF::CIDType0CFontRecord* m_cidFontRecord;
-    bool                    m_glyphCodeAvailable[256];
-    uint32_t                m_glyphCodeForCode[256];
+    ByteLookup<uint32_t>    m_glyphCodeForByte;
     RLib::Vector<GlyphCodeMapEntry> m_glyphCodeMap;
-    bool                    m_cidCodeAvailable[256];
-    uint16_t                m_cidForCode[256];
+    ByteLookup<uint16_t>    m_cidForByte;
 };
 
 } // namespace PDFText
