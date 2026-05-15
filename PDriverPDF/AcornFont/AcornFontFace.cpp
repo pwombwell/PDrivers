@@ -8,11 +8,6 @@
 
 namespace AcornFont {
 
-static const uint8_t CharFlag_12BitCoords = 1u << 0;
-static const uint8_t CharFlag_Outline = 1u << 3;
-static const uint8_t CharFlag_Composite = 1u << 4;
-static const uint8_t CharFlag_Accent = 1u << 5;
-
 class CharReader
 {
 public:
@@ -114,33 +109,25 @@ int32_t AcornFontFace::widthForCode(uint32_t sourceCode) const
     return m_metrics.widthForCode(sourceCode);
 }
 
-const uint8_t* AcornFontFace::charData(uint32_t sourceCode,
-                                        uint32_t& chunkEnd) const
-{
-    return m_outlines.charData(sourceCode, chunkEnd);
-}
-
 bool AcornFontFace::readGlyphPath(uint32_t sourceCode,
                                    GlyphMetrics& metrics,
                                    GlyphPath& path) const
 {
-    uint32_t chunkEndOffset = 0;
-    const uint8_t* charStart = charData(sourceCode, chunkEndOffset);
+    Outlines::GlyphData glyphData = m_outlines.glyphData(sourceCode);
+    const uint8_t* charStart = glyphData.data();
     if (charStart == nullptr)
         return false;
 
-    const uint8_t* outlines = m_outlines.data();
-    const uint8_t* end = outlines + chunkEndOffset;
+    const uint8_t* end = glyphData.end();
     if (charStart >= end)
         return false;
 
-    uint8_t flags = *charStart++;
-    if ((flags & CharFlag_Outline) == 0)
+    if (!glyphData.hasOutline())
         return false;
-    if ((flags & (CharFlag_Composite | CharFlag_Accent)) != 0)
+    if (glyphData.hasComposite() || glyphData.hasAccent())
         return false;
 
-    CharReader reader(charStart, end, (flags & CharFlag_12BitCoords) != 0);
+    CharReader reader(glyphData.body(), end, glyphData.uses12BitCoords());
 
     int32_t x0;
     int32_t y0;

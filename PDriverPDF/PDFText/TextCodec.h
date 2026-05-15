@@ -5,6 +5,10 @@
 
 namespace PDFText {
 
+// One logical character decoded from the source string. character is the
+// original font-manager character value used to find the Acorn glyph; unicode
+// and winAnsi are the PDF-facing encodings if the source encoding provides
+// those mappings.
 struct DecodedCodepoint
 {
     uint32_t character;

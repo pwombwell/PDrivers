@@ -1,9 +1,9 @@
 #ifndef PDRIVERPDF_ACORNFONT_FONTFACE_H
 #define PDRIVERPDF_ACORNFONT_FONTFACE_H
 
+#include "Glyph.h"
 #include "Metrics.h"
 #include "Outlines.h"
-#include "Subset.h"
 
 #include "RLib/Font/FindTransform.h"
 
@@ -35,8 +35,6 @@ private:
     AcornFontFace& operator=(const AcornFontFace&);
 
     int32_t scaled(int32_t value) const;
-    const uint8_t* charData(uint32_t sourceCode,
-                            uint32_t& chunkEnd) const;
 
     Outlines    m_outlines;
     Metrics     m_metrics;

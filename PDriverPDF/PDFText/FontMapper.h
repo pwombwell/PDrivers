@@ -90,10 +90,24 @@ private:
                                 uint32_t length,
                                 bool utf8Text,
                                 bool& complete);
+    MyError tryPrepareWinAnsiRun(const uint8_t* renderChunk,
+                                 uint32_t length,
+                                 bool utf8Text,
+                                 bool needsPositioning,
+                                 PDF::FontRecord* winAnsiFontRecord,
+                                 PreparedRun& run);
     MyError ensureCIDGlyphs(const uint8_t* bytes,
                             uint32_t length,
                             bool utf8Text,
                             bool& complete);
+    MyError tryPrepareUTF8CIDRun(const uint8_t* renderChunk,
+                                 uint32_t length,
+                                 bool reverseCID,
+                                 PreparedRun& run);
+    MyError tryPrepareByteCIDRun(const uint8_t* renderChunk,
+                                 uint32_t length,
+                                 bool reverseCID,
+                                 PreparedRun& run);
     void updateCIDEncodingMap();
     bool canUseCIDFallbackString(const uint8_t* bytes, uint32_t length) const;
 
@@ -106,8 +120,18 @@ private:
     bool                    m_fontFaceLoaded;
     PDF::Type1CFontRecord*  m_winAnsiFontRecord;
     PDF::CIDType0CFontRecord* m_cidFontRecord;
+
+    // Source byte -> Acorn glyph code from Font_EnumerateCharacters. Used
+    // when the text can be emitted through a simple 8-bit PDF font.
     ByteLookup<uint32_t>    m_glyphCodeForByte;
+
+    // Sparse source character -> Acorn glyph code fallback for UTF-8 and
+    // other non-byte source values.
     RLib::Vector<GlyphCodeMapEntry> m_glyphCodeMap;
+
+    // Source byte -> Unicode CID for Type0 fallback output. This is separate
+    // from the glyph-code map because the bytes written to a CID PDF string
+    // are Unicode CIDs, not Acorn glyph codes.
     ByteLookup<uint16_t>    m_cidForByte;
 };
 

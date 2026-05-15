@@ -505,16 +505,68 @@ MyError FontMapper::prepareTextRun(const uint8_t* renderChunk,
     bool utf8Text = codeunitBytes == 1 &&
                     m_simpleEncoding == AcornFont::SimpleEncoding_UTF8;
 
+    // Prefer a simple WinAnsi string when the source can be represented that
+    // way. That keeps the PDF output readable and avoids a Type0 font unless
+    // the text actually needs one.
     if (codeunitBytes == 1 &&
         (winAnsiFontRecord != nullptr || m_fontFaceLoaded)) {
-        const uint8_t* mappedBytes = renderChunk;
-        uint8_t* mappedAlloc = nullptr;
-        uint32_t mappedLength = length;
-        bool mappable = false;
-        MyError err = nullptr;
+        MyError err = tryPrepareWinAnsiRun(renderChunk,
+                                           length,
+                                           utf8Text,
+                                           needsPositioning,
+                                           winAnsiFontRecord,
+                                           run);
+        if (err)
+            return err;
+    }
 
-        if ((utf8Text && !needsPositioning) || !utf8Text)
-            err = makeWinAnsiString(renderChunk,
+    // UTF-8 text that cannot use WinAnsi is emitted as Unicode CIDs. This
+    // path is only used for unpositioned text, because positioned UTF-8 needs
+    // a codepoint-to-byte-span mapping that is not stored yet.
+    if (utf8Text &&
+        !needsPositioning &&
+        run.fontRecord() == baseFontRecord &&
+        m_fontFaceLoaded) {
+        MyError err = tryPrepareUTF8CIDRun(renderChunk,
+                                           length,
+                                           reverseCID,
+                                           run);
+        if (err)
+            return err;
+    }
+
+    // Byte encodings can still use a CID font if every source byte has a
+    // Unicode mapping. The source byte remains the key for glyph lookup.
+    if (!utf8Text &&
+        codeunitBytes == 1 &&
+        run.fontRecord() == baseFontRecord &&
+        canUseCIDFallbackString(renderChunk, length)) {
+        MyError err = tryPrepareByteCIDRun(renderChunk,
+                                           length,
+                                           reverseCID,
+                                           run);
+        if (err)
+            return err;
+    }
+
+    return nullptr;
+}
+
+MyError FontMapper::tryPrepareWinAnsiRun(const uint8_t* renderChunk,
+                                         uint32_t length,
+                                         bool utf8Text,
+                                         bool needsPositioning,
+                                         PDF::FontRecord* winAnsiFontRecord,
+                                         PreparedRun& run)
+{
+    if (utf8Text && needsPositioning)
+        return nullptr;
+
+    const uint8_t* mappedBytes = renderChunk;
+    uint8_t* mappedAlloc = nullptr;
+    uint32_t mappedLength = length;
+    bool mappable = false;
+    MyError err = makeWinAnsiString(renderChunk,
                                     length,
                                     m_simpleEncoding,
                                     utf8Text,
@@ -522,99 +574,103 @@ MyError FontMapper::prepareTextRun(const uint8_t* renderChunk,
                                     mappedAlloc,
                                     mappedLength,
                                     mappable);
-        if (err)
-            return err;
+    ScopedPtr<uint8_t> mappedAllocPtr;
+    mappedAllocPtr.reset(mappedAlloc);
+    if (err)
+        return err;
+    if (!mappable)
+        return nullptr;
 
-        if (mappable && m_fontFaceLoaded) {
-            bool complete = false;
-            err = ensureWinAnsiGlyphs(renderChunk,
-                                      length,
-                                      utf8Text,
-                                      complete);
-            if (err) {
-                delete[] mappedAlloc;
-                return err;
-            }
-            if (!complete) {
-                delete[] mappedAlloc;
-                mappedAlloc = nullptr;
-                mappable = false;
-                mappedBytes = renderChunk;
-                mappedLength = length;
-            }
-        }
-
-        if (mappable && m_winAnsiFontRecord != nullptr) {
-            if (mappedAlloc != nullptr)
-                run.setAllocated(mappedAlloc, mappedLength, 1, m_winAnsiFontRecord);
-            else
-                run.reset(mappedBytes, mappedLength, 1, m_winAnsiFontRecord);
-        } else if (mappable && winAnsiFontRecord != nullptr) {
-            if (mappedAlloc != nullptr)
-                run.setAllocated(mappedAlloc, mappedLength, 1, winAnsiFontRecord);
-            else
-                run.reset(mappedBytes, mappedLength, 1, winAnsiFontRecord);
-        } else {
-            delete[] mappedAlloc;
-        }
-    }
-
-    if (utf8Text &&
-        !needsPositioning &&
-        run.fontRecord() == baseFontRecord &&
-        m_fontFaceLoaded) {
-        bool mappable = false;
-        MyError err = ensureCIDGlyphs(renderChunk,
-                                      length,
-                                      true,
-                                      mappable);
-        if (err)
-            return err;
-        if (mappable) {
-            uint8_t* cidAlloc = nullptr;
-            uint32_t cidLength = 0;
-            err = pdfMakeTextCIDUnits(renderChunk,
-                                      length,
-                                      m_simpleEncoding,
-                                      true,
-                                      m_cidFontRecord,
-                                      reverseCID,
-                                      &cidAlloc,
-                                      cidLength,
-                                      mappable);
-            if (err)
-                return err;
-
-            if (mappable)
-                run.setAllocated(cidAlloc, cidLength, 2, m_cidFontRecord);
-        }
-    }
-
-    if (!utf8Text &&
-        codeunitBytes == 1 &&
-        run.fontRecord() == baseFontRecord &&
-        canUseCIDFallbackString(renderChunk, length)) {
+    if (m_fontFaceLoaded) {
         bool complete = false;
-        MyError err = ensureCIDGlyphs(renderChunk,
-                                      length,
-                                      false,
-                                      complete);
+        err = ensureWinAnsiGlyphs(renderChunk,
+                                  length,
+                                  utf8Text,
+                                  complete);
         if (err)
             return err;
-        if (complete) {
-            uint8_t* cidAlloc = nullptr;
-            err = pdfMakeCIDUnits(renderChunk,
-                                  length,
-                                  m_cidForByte,
-                                  reverseCID,
-                                  &cidAlloc);
-            if (err)
-                return err;
-
-            run.setAllocated(cidAlloc, length * 2, 2, m_cidFontRecord);
-        }
+        if (!complete)
+            return nullptr;
     }
 
+    PDF::FontRecord* fontRecord = m_winAnsiFontRecord;
+    if (fontRecord == nullptr)
+        fontRecord = winAnsiFontRecord;
+    if (fontRecord == nullptr)
+        return nullptr;
+
+    if (mappedAllocPtr.get() != nullptr)
+        run.setAllocated(mappedAllocPtr.release(), mappedLength, 1, fontRecord);
+    else
+        run.reset(mappedBytes, mappedLength, 1, fontRecord);
+
+    return nullptr;
+}
+
+MyError FontMapper::tryPrepareUTF8CIDRun(const uint8_t* renderChunk,
+                                         uint32_t length,
+                                         bool reverseCID,
+                                         PreparedRun& run)
+{
+    bool mappable = false;
+    MyError err = ensureCIDGlyphs(renderChunk,
+                                  length,
+                                  true,
+                                  mappable);
+    if (err)
+        return err;
+    if (!mappable)
+        return nullptr;
+
+    uint8_t* cidAlloc = nullptr;
+    uint32_t cidLength = 0;
+    err = pdfMakeTextCIDUnits(renderChunk,
+                              length,
+                              m_simpleEncoding,
+                              true,
+                              m_cidFontRecord,
+                              reverseCID,
+                              &cidAlloc,
+                              cidLength,
+                              mappable);
+    ScopedPtr<uint8_t> cidAllocPtr;
+    cidAllocPtr.reset(cidAlloc);
+    if (err)
+        return err;
+
+    if (mappable)
+        run.setAllocated(cidAllocPtr.release(), cidLength, 2, m_cidFontRecord);
+
+    return nullptr;
+}
+
+MyError FontMapper::tryPrepareByteCIDRun(const uint8_t* renderChunk,
+                                         uint32_t length,
+                                         bool reverseCID,
+                                         PreparedRun& run)
+{
+    bool complete = false;
+    MyError err = ensureCIDGlyphs(renderChunk,
+                                  length,
+                                  false,
+                                  complete);
+    if (err)
+        return err;
+    if (!complete)
+        return nullptr;
+
+    uint8_t* cidAlloc = nullptr;
+    err = pdfMakeCIDUnits(renderChunk,
+                          length,
+                          m_cidForByte,
+                          reverseCID,
+                          &cidAlloc);
+    ScopedPtr<uint8_t> cidAllocPtr;
+    cidAllocPtr.reset(cidAlloc);
+    if (err)
+        return err;
+
+    run.setAllocated(cidAllocPtr.release(), length * 2, 2, m_cidFontRecord);
     return nullptr;
 }
 

@@ -3,6 +3,8 @@
 
 namespace PDFText {
 
+// Fixed-size optional value table for byte-keyed mappings. This is mostly a
+// typed replacement for the old parallel bool[256] and value[256] arrays.
 template<class T>
 class ByteLookup
 {

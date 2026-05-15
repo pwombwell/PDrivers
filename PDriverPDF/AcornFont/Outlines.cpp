@@ -2,7 +2,6 @@
 
 #include "Outlines.h"
 
-#include <stdio.h>
 #include <string.h>
 
 namespace AcornFont {
@@ -78,34 +77,45 @@ void Outlines::swap(Outlines& other)
     other.m_chunkCount = chunkCount;
 }
 
-const uint8_t* Outlines::charData(uint32_t sourceCode,
-                                           uint32_t& chunkEnd) const
+Outlines::GlyphData Outlines::glyphData(uint32_t sourceCode) const
 {
     uint32_t chunkNo = sourceCode / 32;
     uint32_t charNo = sourceCode % 32;
     if (chunkNo >= m_chunkCount)
-        return nullptr;
+        return GlyphData();
 
     const uint8_t* outlines = m_buffer.data();
     const uint32_t* chunkIndex = (const uint32_t*)(outlines + m_chunkIndexOffset);
     uint32_t chunkStart = chunkIndex[chunkNo];
-    chunkEnd = chunkIndex[chunkNo + 1];
+    uint32_t chunkEnd = chunkIndex[chunkNo + 1];
     if (chunkStart >= chunkEnd || chunkEnd > m_buffer.length())
-        return nullptr;
+        return GlyphData();
 
     uint32_t chunkData = chunkStart;
     if (m_version >= 7)
         chunkData += sizeof(ChunkHeader);
 
     if (chunkData + ((charNo + 1) * 4) > chunkEnd)
-        return nullptr;
+        return GlyphData();
 
     const uint32_t* charIndex = (const uint32_t*)(outlines + chunkData);
     uint32_t charOffset = charIndex[charNo];
     if (charOffset == 0 || chunkData + charOffset >= chunkEnd)
+        return GlyphData();
+
+    const uint8_t* data = outlines + chunkData + charOffset;
+    return GlyphData(data, outlines + chunkEnd);
+}
+
+const uint8_t* Outlines::charData(uint32_t sourceCode,
+                                  uint32_t& chunkEnd) const
+{
+    GlyphData glyph = glyphData(sourceCode);
+    if (!glyph.valid())
         return nullptr;
 
-    return outlines + chunkData + charOffset;
+    chunkEnd = uint32_t(glyph.end() - m_buffer.data());
+    return glyph.data();
 }
 
 } // namespace AcornFont

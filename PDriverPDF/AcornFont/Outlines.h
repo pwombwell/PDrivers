@@ -18,6 +18,15 @@ public:
 
     struct Header;
     struct HeaderV8;
+    class GlyphData;
+
+    enum GlyphFlag
+    {
+        GlyphFlag_12BitCoords = 1u << 0,
+        GlyphFlag_Outline = 1u << 3,
+        GlyphFlag_Composite = 1u << 4,
+        GlyphFlag_Accent = 1u << 5
+    };
 
     bool load(FileBuffer& buffer);
     void swap(Outlines& other);
@@ -28,6 +37,7 @@ public:
     int32_t designSize() const { return m_designSize; }
     uint32_t glyphChunkCount() const { return m_chunkCount; }
 
+    GlyphData glyphData(uint32_t sourceCode) const;
     const uint8_t* charData(uint32_t sourceCode, uint32_t& chunkEnd) const;
 
 private:
@@ -41,6 +51,36 @@ private:
     uint32_t   m_chunkCount;
 
 public: // norcroft namespace bug. bah.
+    class GlyphData
+    {
+    public:
+        GlyphData()
+            : m_data(nullptr)
+            , m_end(nullptr)
+        {}
+
+        GlyphData(const uint8_t* data, const uint8_t* end)
+            : m_data(data)
+            , m_end(end)
+        {}
+
+        bool valid() const { return m_data != nullptr; }
+        const uint8_t* data() const { return m_data; }
+        const uint8_t* end() const { return m_end; }
+        uint8_t flags() const { return valid() ? *m_data : 0; }
+        const uint8_t* body() const { return valid() ? m_data + 1 : nullptr; }
+        uint32_t length() const { return valid() ? uint32_t(m_end - m_data) : 0; }
+
+        bool uses12BitCoords() const { return (flags() & GlyphFlag_12BitCoords) != 0; }
+        bool hasOutline() const { return (flags() & GlyphFlag_Outline) != 0; }
+        bool hasComposite() const { return (flags() & GlyphFlag_Composite) != 0; }
+        bool hasAccent() const { return (flags() & GlyphFlag_Accent) != 0; }
+
+    private:
+        const uint8_t* m_data;
+        const uint8_t* m_end;
+    };
+
     struct Header
     {
         char     tag[4];

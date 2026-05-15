@@ -536,22 +536,26 @@ MyError PDFFontChunkPainter::paintText(const FontChunkPaint& paint, uint32_t bbG
                                        m_winAnsiFontRecord,
                                        textRun);
     if (err)
-        goto cleanup;
+        return err;
 
     if (textRun.fontRecord() == nullptr)
-        goto cleanup;
+        return nullptr;
 
     if ((err = output.str("BT\n/F")) != nullptr)
-        goto cleanup;
+        return err;
     if ((err = output.num(textRun.fontRecord()->resourceId())) != nullptr)
-        goto cleanup;
+        return err;
     if ((err = output.str(' ')) != nullptr)
-        goto cleanup;
-    // The page CTM is still in OS units, so Tf must be output in OS units too.
+        return err;
+
+    // We use 1 unit = 1/180th inch (millipoint/400). It's scaled to PDF's
+    // unit = 1/72th inch using a global CTM of 0.4. RISC OS font sizes are
+    // 1/16th pt, which is /16*0.4 = *5/32.
+    // This should definitely be put somewhere central!
     if ((err = output.writeReal(m_fontSize.raw() * 5, 32)) != nullptr)
-        goto cleanup;
+        return err;
     if ((err = output.str(" Tf\n")) != nullptr)
-        goto cleanup;
+        return err;
 
     if (!needsPositioning) {
         if ((flags & Font::PaintFlag_Matrix) != 0) {
@@ -575,7 +579,7 @@ MyError PDFFontChunkPainter::paintText(const FontChunkPaint& paint, uint32_t bbG
                 err = fontOutputIdentityTextMatrix(start, output);
         }
         if (err)
-            goto cleanup;
+            return err;
 
         if ((flags & Font::PaintFlag_Reversed) != 0) {
             if (renderAlloc.get() != nullptr) {
@@ -590,10 +594,10 @@ MyError PDFFontChunkPainter::paintText(const FontChunkPaint& paint, uint32_t bbG
             err = output_PSstring(textRun.text(), textRun.length(), output);
         }
         if (err)
-            goto cleanup;
+            return err;
 
         if ((err = output.str("Tj\n")) != nullptr)
-            goto cleanup;
+            return err;
     } else {
         for (uint32_t i = 0; i < codeunitCount; ++i) {
             Font::Offset offset(0, 0);
@@ -608,7 +612,7 @@ MyError PDFFontChunkPainter::paintText(const FontChunkPaint& paint, uint32_t bbG
                                            charAdd,
                                            offset);
                 if (err)
-                    goto cleanup;
+                    return err;
             }
 
             Font::Point glyphPos = start + offset;
@@ -636,18 +640,18 @@ MyError PDFFontChunkPainter::paintText(const FontChunkPaint& paint, uint32_t bbG
                     err = fontOutputIdentityTextMatrix(glyphPos, output);
             }
             if (err)
-                goto cleanup;
+                return err;
 
             const uint8_t* glyph = renderChunk + (i * codeunitBytes);
             if (codeunitBytes == 1)
                 glyph = textRun.text() + (i * textRun.codeunitBytes());
             if ((err = fontOutputGlyphTJ(glyph, textRun.codeunitBytes(), output)) != nullptr)
-                goto cleanup;
+                return err;
         }
     }
 
     if ((err = output.str("ET\n")) != nullptr)
-        goto cleanup;
+        return err;
 
     if (ulthick != 0) {
         err = fontDrawUnderline(output,
@@ -660,9 +664,8 @@ MyError PDFFontChunkPainter::paintText(const FontChunkPaint& paint, uint32_t bbG
                                 ulthick,
                                 m_job);
         if (err)
-            goto cleanup;
+            return err;
     }
 
-cleanup:
-    return err;
+    return nullptr;
 }

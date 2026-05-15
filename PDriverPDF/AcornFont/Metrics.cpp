@@ -2,7 +2,6 @@
 
 #include "Metrics.h"
 
-#include <stdio.h>
 #include <string.h>
 
 namespace AcornFont {
