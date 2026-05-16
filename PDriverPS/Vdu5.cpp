@@ -142,9 +142,9 @@ MyError vdu5_delete(const Point<OS::Unit>& p, CoreJobWS& coreJob)
 
     if ((err = output.str("(\\177) ")) != nullptr)
         return err;
-    if ((err = output_coordpair(p, output)) != nullptr)
+    if ((err = output.writeCoordPair(p)) != nullptr)
         return err;
-    if ((err = output_coordpair(job.vdu5().charSize(), output)) != nullptr)
+    if ((err = output.writeCoordPair(job.vdu5().charSize())) != nullptr)
         return err;
     return output.str("0 0 V\n");
 }

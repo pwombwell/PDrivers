@@ -37,15 +37,6 @@ MyError output_gstring(const char* s, Output& output);
 MyError output_coordpair(int32_t x, int32_t y, Output& output);
 MyError output_coordpair(OS::Millipoint x, OS::Millipoint y, Output& output);
 
-/* Output a coordinate pair (x, y) in decimal format. */
-MyError output_coordpair(Point<OS::Unit> value, Output& output);
-MyError output_coordpair(Offset<OS::Unit> value, Output& output);
-MyError output_coordpair(Size<OS::Unit> value, Output& output);
-
-MyError output_coordpair(Point<Draw::Unit> value, Output& output);
-MyError output_coordpair(Point<OS::Millipoint> value, Output& output);
-MyError output_coordpair(Offset<OS::Millipoint> value, Output& output);
-
 /* Output the RGB value in the top 24 bits of bbGGRR00 in decimal format. */
 MyError output_rgbvalue(uint32_t bbGGRR00, Output& output);
 

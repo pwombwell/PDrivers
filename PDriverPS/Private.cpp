@@ -172,12 +172,13 @@ MyError output_gstring(const char* s, Output& output)
 
     size_t size = sizeof(ws.expansionbuffer);
     uint32_t written;
-    MyError err = OS::gsTrans(s, (char*)ws.expansionbuffer, size, written);
+    bool overflowed;
+    MyError err = OS::gsTrans(s, (char*)ws.expansionbuffer, size, written, overflowed);
     if (err)
         return err;
 
-    if (written > 0)
-        written -= 1;
+    if (overflowed && written > 0)
+        written--;
 
     return output_expansionbuffer(ws, written, output);
 }
@@ -190,36 +191,6 @@ MyError output_coordpair(int32_t x, int32_t y, Output& output)
 MyError output_coordpair(OS::Millipoint x, OS::Millipoint y, Output& output)
 {
     return output.writeCoordPair(x, y);
-}
-
-MyError output_coordpair(Point<OS::Unit> value, Output& output)
-{
-    return output.writeCoordPair(value);
-}
-
-MyError output_coordpair(Offset<OS::Unit> value, Output& output)
-{
-    return output.writeCoordPair(value);
-}
-
-MyError output_coordpair(Size<OS::Unit> value, Output& output)
-{
-    return output.writeCoordPair(value);
-}
-
-MyError output_coordpair(Point<Draw::Unit> value, Output& output)
-{
-    return output.writeCoordPair(value);
-}
-
-MyError output_coordpair(Point<OS::Millipoint> point, Output& output)
-{
-    return output.writeCoordPair(point);
-}
-
-MyError output_coordpair(Offset<OS::Millipoint> offset, Output& output)
-{
-    return output.writeCoordPair(offset);
 }
 
 MyError output_rgbvalue(uint32_t bbGGRR00, Output& output)

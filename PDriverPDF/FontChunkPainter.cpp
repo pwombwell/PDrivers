@@ -28,134 +28,6 @@ PDFFontChunkPainter::PDFFontChunkPainter(JobWS& job)
 {
 }
 
-static MyError fontOutputRealSpace(int32_t numerator,
-                                   int32_t denominator,
-                                   Output& output)
-{
-    MyError err = output.writeReal(numerator, denominator);
-    if (err)
-        return err;
-
-    return output.str(' ');
-}
-
-static MyError fontOutputMillipointSpace(OS::Millipoint value,
-                                         Output& output)
-{
-    return fontOutputRealSpace(value.raw(), 400, output);
-}
-
-static MyError fontOutputTextMatrix(const Font::PaintTransform& matrix,
-                                    const Font::Point& pos,
-                                    Output& output)
-{
-    MyError err;
-
-    if ((err = fontOutputRealSpace(matrix.a.raw(), 65536, output)) != nullptr)
-        return err;
-    if ((err = fontOutputRealSpace(matrix.b.raw(), 65536, output)) != nullptr)
-        return err;
-    if ((err = fontOutputRealSpace(matrix.c.raw(), 65536, output)) != nullptr)
-        return err;
-    if ((err = fontOutputRealSpace(matrix.d.raw(), 65536, output)) != nullptr)
-        return err;
-    if ((err = fontOutputMillipointSpace(pos.x, output)) != nullptr)
-        return err;
-    if ((err = fontOutputMillipointSpace(pos.y, output)) != nullptr)
-        return err;
-
-    return output.str("Tm\n");
-}
-
-static MyError fontOutputTextMatrixValues(int32_t a,
-                                          int32_t b,
-                                          int32_t c,
-                                          int32_t d,
-                                          const Font::Point& pos,
-                                          Output& output)
-{
-    MyError err;
-
-    if ((err = fontOutputRealSpace(a, 65536, output)) != nullptr)
-        return err;
-    if ((err = fontOutputRealSpace(b, 65536, output)) != nullptr)
-        return err;
-    if ((err = fontOutputRealSpace(c, 65536, output)) != nullptr)
-        return err;
-    if ((err = fontOutputRealSpace(d, 65536, output)) != nullptr)
-        return err;
-    if ((err = fontOutputMillipointSpace(pos.x, output)) != nullptr)
-        return err;
-    if ((err = fontOutputMillipointSpace(pos.y, output)) != nullptr)
-        return err;
-
-    return output.str("Tm\n");
-}
-
-static MyError fontOutputIdentityTextMatrix(const Font::Point& pos,
-                                            Output& output)
-{
-    MyError err;
-    if ((err = output.str("1 0 0 1 ")) != nullptr)
-        return err;
-    if ((err = fontOutputMillipointSpace(pos.x, output)) != nullptr)
-        return err;
-    if ((err = fontOutputMillipointSpace(pos.y, output)) != nullptr)
-        return err;
-
-    return output.str("Tm\n");
-}
-
-static Font::Offset fontTransformOffset(const Font::FindTransform& transform,
-                                        Font::PointSize fontSize)
-{
-    return Font::Offset(OS::Millipoint((int32_t)(((int64_t)fontSize.raw() * transform.e()) / 16)),
-                        OS::Millipoint((int32_t)(((int64_t)fontSize.raw() * transform.f()) / 16)));
-}
-
-static Font::Offset fontMatrixTransformOffset(const Font::PaintTransform& matrix,
-                                              const Font::FindTransform& transform,
-                                              Font::PointSize fontSize)
-{
-    return fontTransformOffset(transform, fontSize).transformBy(matrix);
-}
-
-static MyError fontOutputTransformedTextMatrix(const Font::PaintTransform& matrix,
-                                               const Font::FindTransform& transform,
-                                               Font::PointSize fontSize,
-                                               const Font::Point& pos,
-                                               Output& output)
-{
-    int32_t a = (int32_t)(((int64_t)matrix.a.raw() * transform.a.raw() +
-                           (int64_t)matrix.c.raw() * transform.b.raw()) >> 16);
-    int32_t b = (int32_t)(((int64_t)matrix.b.raw() * transform.a.raw() +
-                           (int64_t)matrix.d.raw() * transform.b.raw()) >> 16);
-    int32_t c = (int32_t)(((int64_t)matrix.a.raw() * transform.c.raw() +
-                           (int64_t)matrix.c.raw() * transform.d.raw()) >> 16);
-    int32_t d = (int32_t)(((int64_t)matrix.b.raw() * transform.c.raw() +
-                           (int64_t)matrix.d.raw() * transform.d.raw()) >> 16);
-
-    Font::Point transformedPos = pos + fontMatrixTransformOffset(matrix,
-                                                                 transform,
-                                                                 fontSize);
-
-    return fontOutputTextMatrixValues(a, b, c, d, transformedPos, output);
-}
-
-static MyError fontOutputTransformedIdentityTextMatrix(const Font::FindTransform& transform,
-                                                       Font::PointSize fontSize,
-                                                       const Font::Point& pos,
-                                                       Output& output)
-{
-    Font::Point transformedPos = pos + fontTransformOffset(transform, fontSize);
-    return fontOutputTextMatrixValues(transform.a.raw(),
-                                      transform.b.raw(),
-                                      transform.c.raw(),
-                                      transform.d.raw(),
-                                      transformedPos,
-                                      output);
-}
-
 static MyError fontOutputPDFCharLiteral(uint8_t c, Output& output)
 {
     MyError err;
@@ -214,6 +86,157 @@ static MyError fontOutputGlyphTJ(const uint8_t* glyph,
         return err;
 
     return output.str("Tj\n");
+}
+
+/* Temporary font-size probe for PDF text output.
+ *
+ * Set PDFFontSizeProbe to one of:
+ * 0: existing behaviour, raw * 5 / 32
+ * 1: raw / 16 (OS units; page CTM applies 0.4)
+ * 2: raw (1/16 OS units directly)
+ * 3: raw * current text scale Y / 16 (compensate for ensure_textcoords)
+ */
+#ifndef PDFFontSizeProbe
+#define PDFFontSizeProbe 4
+#endif
+
+static MyError fontOutputProbeFontSize(Font::PointSize size,
+                                       const JobWS& job,
+                                       Output& output)
+{
+#if PDFFontSizeProbe == 0
+    (void)job;
+    return output.writeReal(size.raw() * 5, 32);
+#elif PDFFontSizeProbe == 1
+    (void)job;
+    return output.writeReal(size.raw(), 16);
+#elif PDFFontSizeProbe == 2
+    (void)job;
+    return output.num(size.raw());
+#elif PDFFontSizeProbe == 3
+    uint32_t scaleY = job.coordscaleY;
+    if (scaleY == 0)
+        scaleY = 400;
+
+    return output.writeReal((int32_t)((int64_t)size.raw() * (int64_t)scaleY), 16);
+#elif PDFFontSizeProbe == 4
+    uint32_t scaleY = job.coordscaleY;
+    if (scaleY == 0)
+        scaleY = 400;
+
+    return output.writeReal(
+        (int32_t)((int64_t)size.raw() * 5 * (int64_t)scaleY),
+        32);
+#else
+#error Unknown PDFFontSizeProbe value
+#endif
+}
+
+static MyError fontOutputFixed16Space(int32_t raw, Output& output)
+{
+    MyError err = output.writeReal(raw, 65536);
+    if (err)
+        return err;
+
+    return output.str(' ');
+}
+
+static int32_t fontMulFixed16(int32_t lhs, int32_t rhs)
+{
+    return (int32_t)(((int64_t)lhs * (int64_t)rhs) >> 16);
+}
+
+static MyError fontOutputTextMatrixRaw(int32_t a,
+                                       int32_t b,
+                                       int32_t c,
+                                       int32_t d,
+                                       Font::Point position,
+                                       Output& output)
+{
+    MyError err = fontOutputFixed16Space(a, output);
+    if (err)
+        return err;
+    if ((err = fontOutputFixed16Space(b, output)) != nullptr)
+        return err;
+    if ((err = fontOutputFixed16Space(c, output)) != nullptr)
+        return err;
+    if ((err = fontOutputFixed16Space(d, output)) != nullptr)
+        return err;
+    if ((err = output.numSpace(position.x)) != nullptr)
+        return err;
+    if ((err = output.numSpace(position.y)) != nullptr)
+        return err;
+
+    return output.str("Tm\n");
+}
+
+static MyError fontOutputIdentityTextMatrix(Font::Point position,
+                                            Output& output)
+{
+    return fontOutputTextMatrixRaw(65536, 0, 0, 65536, position, output);
+}
+
+static MyError fontOutputTextMatrix(const Font::PaintTransform& matrix,
+                                    Font::Point position,
+                                    Output& output)
+{
+    return fontOutputTextMatrixRaw(matrix.a.raw(),
+                                   matrix.b.raw(),
+                                   matrix.c.raw(),
+                                   matrix.d.raw(),
+                                   position,
+                                   output);
+}
+
+static Font::Offset fontTransformOffset(const Font::FindTransform& transform,
+                                        Font::PointSize fontSize)
+{
+    return Font::Offset(OS::Millipoint((int32_t)(((int64_t)fontSize.raw() * transform.e()) / 16)),
+                        OS::Millipoint((int32_t)(((int64_t)fontSize.raw() * transform.f()) / 16)));
+}
+
+static Font::Offset fontMatrixTransformOffset(const Font::PaintTransform& matrix,
+                                              const Font::FindTransform& transform,
+                                              Font::PointSize fontSize)
+{
+    return fontTransformOffset(transform, fontSize).transformBy(matrix);
+}
+
+static MyError fontOutputTransformedTextMatrix(const Font::PaintTransform& matrix,
+                                               const Font::FindTransform& fontTransform,
+                                               Font::PointSize fontSize,
+                                               Font::Point position,
+                                               Output& output)
+{
+    int32_t a = fontMulFixed16(matrix.a.raw(), fontTransform.a.raw()) +
+                fontMulFixed16(matrix.c.raw(), fontTransform.b.raw());
+    int32_t b = fontMulFixed16(matrix.b.raw(), fontTransform.a.raw()) +
+                fontMulFixed16(matrix.d.raw(), fontTransform.b.raw());
+    int32_t c = fontMulFixed16(matrix.a.raw(), fontTransform.c.raw()) +
+                fontMulFixed16(matrix.c.raw(), fontTransform.d.raw());
+    int32_t d = fontMulFixed16(matrix.b.raw(), fontTransform.c.raw()) +
+                fontMulFixed16(matrix.d.raw(), fontTransform.d.raw());
+
+    Font::Point transformedPosition =
+        position + fontMatrixTransformOffset(matrix, fontTransform, fontSize);
+
+    return fontOutputTextMatrixRaw(a, b, c, d, transformedPosition, output);
+}
+
+static MyError fontOutputTransformedIdentityTextMatrix(const Font::FindTransform& fontTransform,
+                                                       Font::PointSize fontSize,
+                                                       Font::Point position,
+                                                       Output& output)
+{
+    Font::Point transformedPosition =
+        position + fontTransformOffset(fontTransform, fontSize);
+
+    return fontOutputTextMatrixRaw(fontTransform.a.raw(),
+                                   fontTransform.b.raw(),
+                                   fontTransform.c.raw(),
+                                   fontTransform.d.raw(),
+                                   transformedPosition,
+                                   output);
 }
 
 static MyError fontMakeReversedUnits(const uint8_t* chunk,
@@ -311,21 +334,21 @@ static MyError fontDrawUnderline(Output& output,
     if (err)
         return err;
 
-    if ((err = fontOutputMillipointSpace(OS::Millipoint(lineWidth), output)) != nullptr)
+    if ((err = output.writeCoordSpace(OS::Millipoint(lineWidth))) != nullptr)
         return err;
     if ((err = output.str("w\n")) != nullptr)
         return err;
 
-    if ((err = fontOutputMillipointSpace(OS::Millipoint(sx), output)) != nullptr)
+    if ((err = output.writeCoordSpace(OS::Millipoint(sx))) != nullptr)
         return err;
-    if ((err = fontOutputMillipointSpace(OS::Millipoint(sy), output)) != nullptr)
+    if ((err = output.writeCoordSpace(OS::Millipoint(sy))) != nullptr)
         return err;
     if ((err = output.str("m\n")) != nullptr)
         return err;
 
-    if ((err = fontOutputMillipointSpace(OS::Millipoint(ex), output)) != nullptr)
+    if ((err = output.writeCoordSpace(OS::Millipoint(ex))) != nullptr)
         return err;
-    if ((err = fontOutputMillipointSpace(OS::Millipoint(ey), output)) != nullptr)
+    if ((err = output.writeCoordSpace(OS::Millipoint(ey))) != nullptr)
         return err;
     if ((err = output.str("l\nS\n")) != nullptr)
         return err;
@@ -436,21 +459,18 @@ MyError PDFFontChunkPainter::fillRect(const Font::Rect& rect, uint32_t bbGGRR00)
         return err;
 #endif
 
-    if ((err = ensure_OScoords(output, m_job)) != nullptr)
-        return err;
-
     OS::Millipoint width = rect.x1 - rect.x0;
     OS::Millipoint height = rect.y1 - rect.y0;
     if (width <= 0 || height <= 0)
         return nullptr;
 
-    if ((err = fontOutputMillipointSpace(rect.x0, output)) != nullptr)
+    if ((err = output.num(rect.x0)) != nullptr)
         return err;
-    if ((err = fontOutputMillipointSpace(rect.y0, output)) != nullptr)
+    if ((err = output.num(rect.y0)) != nullptr)
         return err;
-    if ((err = fontOutputMillipointSpace(width, output)) != nullptr)
+    if ((err = output.num(width)) != nullptr)
         return err;
-    if ((err = fontOutputMillipointSpace(height, output)) != nullptr)
+    if ((err = output.num(height)) != nullptr)
         return err;
 
     return output.str("re\nf\n");
@@ -478,9 +498,6 @@ MyError PDFFontChunkPainter::paintText(const FontChunkPaint& paint, uint32_t bbG
     if ((err = colour_ensure(m_job)) != nullptr)
         return err;
 #endif
-
-    if ((err = ensure_OScoords(output, m_job)) != nullptr)
-        return err;
 
     Font::Point start = paint.position();
     Font::Point end = fontPaint.m_paintEndPosition;
@@ -548,13 +565,7 @@ MyError PDFFontChunkPainter::paintText(const FontChunkPaint& paint, uint32_t bbG
     if ((err = output.str(' ')) != nullptr)
         return err;
 
-    // We use 1 unit = 1/180th inch (millipoint/400). It's scaled to PDF's
-    // unit = 1/72th inch using a global CTM of 0.4. RISC OS font sizes are
-    // 1/16th pt. The document CTM scales text by 0.4, so we emit
-    // pointSize / 0.4 == pointSize * 2.5 == raw * 5 / 32.
-
-    // This should definitely be put somewhere central!
-    if ((err = output.writeReal(m_fontSize.raw() * 5, 32)) != nullptr)
+    if ((err = fontOutputProbeFontSize(m_fontSize, m_job, output)) != nullptr)
         return err;
     if ((err = output.str(" Tf\n")) != nullptr)
         return err;

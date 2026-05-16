@@ -126,21 +126,12 @@ MyError font_stringstart(uint32_t& max_chars_minus1,
 
     max_chars_minus1 = 0xFF00u;
 
+    bool hasRubout = !!(fontPaint.m_initialFlags & Font::PaintFlag_Rubout);
+    passes = hasRubout ? 2 : 1;
+
 #if PSCoordSpeedUps
-    uint32_t passcount = fontPaint.m_initialFlags & Font::PaintFlag_Rubout;
-    if (passcount == 0)
-        passcount = 1;
-
-    passes = passcount;
-
     return ensure_textcoords(output, jobWS);
 #else
-    uint32_t passcount = fontPaint.m_flags & Font::PaintFlag_Rubout;
-    if (passcount == 0)
-        passcount = 1;
-
-    passes = passcount;
-
     uint32_t scale_x, scale_y;
     if ((err = Font::readScaleFactor(scale_x, scale_y)) != nullptr)
         return err;

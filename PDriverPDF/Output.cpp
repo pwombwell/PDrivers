@@ -15,6 +15,11 @@ MyError Output::writeCoord(Draw::Unit value)
     return num(value);
 }
 
+MyError Output::writeCoord(Draw::TransformUnit value)
+{
+    return writeReal(value.raw(), 65536);
+}
+
 MyError Output::writeCoord(OS::Unit value)
 {
     return num(value.raw());
@@ -35,6 +40,15 @@ MyError Output::writeCoordSpace(int32_t value)
 }
 
 MyError Output::writeCoordSpace(Draw::Unit value)
+{
+    MyError err = writeCoord(value);
+    if (err)
+        return err;
+
+    return str(' ');
+}
+
+MyError Output::writeCoordSpace(Draw::TransformUnit value)
 {
     MyError err = writeCoord(value);
     if (err)

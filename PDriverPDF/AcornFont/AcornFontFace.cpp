@@ -8,53 +8,6 @@
 
 namespace AcornFont {
 
-class CharReader
-{
-public:
-    CharReader(const uint8_t* ptr, const uint8_t* end, bool twelveBitCoords)
-        : m_ptr(ptr)
-        , m_end(end)
-        , m_twelveBitCoords(twelveBitCoords)
-    {}
-
-    bool getCoords(int32_t& x, int32_t& y)
-    {
-        if (m_twelveBitCoords) {
-            if (m_end - m_ptr < 3)
-                return false;
-
-            uint32_t b0 = m_ptr[0];
-            uint32_t b1 = m_ptr[1];
-            uint32_t b2 = m_ptr[2];
-            x = int32_t((b0 << 20) | (b1 << 28)) >> 20;
-            y = int32_t((b1 << 16) | (b2 << 24)) >> 20;
-            m_ptr += 3;
-            return true;
-        }
-
-        if (m_end - m_ptr < 2)
-            return false;
-
-        x = int8_t(*m_ptr++);
-        y = int8_t(*m_ptr++);
-        return true;
-    }
-
-    bool getByte(uint8_t& byte)
-    {
-        if (m_ptr >= m_end)
-            return false;
-
-        byte = *m_ptr++;
-        return true;
-    }
-
-private:
-    const uint8_t* m_ptr;
-    const uint8_t* m_end;
-    bool           m_twelveBitCoords;
-};
-
 AcornFontFace::AcornFontFace()
     : m_outlines()
     , m_metrics()
@@ -118,8 +71,7 @@ bool AcornFontFace::readGlyphPath(uint32_t sourceCode,
     if (charStart == nullptr)
         return false;
 
-    const uint8_t* end = glyphData.end();
-    if (charStart >= end)
+    if (charStart >= glyphData.end())
         return false;
 
     if (!glyphData.hasOutline())
@@ -127,75 +79,53 @@ bool AcornFontFace::readGlyphPath(uint32_t sourceCode,
     if (glyphData.hasComposite() || glyphData.hasAccent())
         return false;
 
-    CharReader reader(glyphData.body(), end, glyphData.uses12BitCoords());
-
-    int32_t x0;
-    int32_t y0;
-    int32_t width;
-    int32_t height;
-    if (!reader.getCoords(x0, y0) || !reader.getCoords(width, height))
+    Outlines::GlyphBounds bounds;
+    if (!glyphData.readBounds(bounds))
         return false;
 
     metrics.advanceWidth = widthForCode(sourceCode);
-    metrics.bbox.set(scaled(x0),
-                     scaled(y0),
-                     scaled(x0 + width),
-                     scaled(y0 + height));
+    metrics.bbox.set(scaled(bounds.x0),
+                     scaled(bounds.y0),
+                     scaled(bounds.x0 + bounds.width),
+                     scaled(bounds.y0 + bounds.height));
 
+    Outlines::GlyphData::PathCursor cursor = glyphData.pathCursor();
     bool pathOpen = false;
     for (;;) {
-        uint8_t opByte;
-        if (!reader.getByte(opByte))
+        Outlines::GlyphDrawOp op;
+        Outlines::GlyphPoint p1;
+        Outlines::GlyphPoint p2;
+        Outlines::GlyphPoint p3;
+        if (!cursor.next(op, p1, p2, p3))
             return false;
 
-        switch (opByte & 3) {
-        case 0:
+        switch (op) {
+        case Outlines::GlyphDrawOp_End:
             if (pathOpen && !path.closePath())
                 return false;
             return true;
 
-        case 1: {
+        case Outlines::GlyphDrawOp_MoveTo:
             if (pathOpen && !path.closePath())
                 return false;
-            int32_t x;
-            int32_t y;
-            if (!reader.getCoords(x, y))
-                return false;
-            if (!path.moveTo(scaled(x), scaled(y)))
+            if (!path.moveTo(scaled(p1.x), scaled(p1.y)))
                 return false;
             pathOpen = false;
             break;
-        }
 
-        case 2: {
-            int32_t x;
-            int32_t y;
-            if (!reader.getCoords(x, y))
-                return false;
-            if (!path.lineTo(scaled(x), scaled(y)))
+        case Outlines::GlyphDrawOp_LineTo:
+            if (!path.lineTo(scaled(p1.x), scaled(p1.y)))
                 return false;
             pathOpen = true;
             break;
-        }
 
-        case 3: {
-            int32_t x1;
-            int32_t y1;
-            int32_t x2;
-            int32_t y2;
-            int32_t x3;
-            int32_t y3;
-            if (!reader.getCoords(x1, y1) ||
-                !reader.getCoords(x2, y2) ||
-                !reader.getCoords(x3, y3))
-                return false;
-            if (!path.curveTo(scaled(x1), scaled(y1),
-                              scaled(x2), scaled(y2),
-                              scaled(x3), scaled(y3)))
+        case Outlines::GlyphDrawOp_CurveTo:
+            if (!path.curveTo(scaled(p1.x), scaled(p1.y),
+                              scaled(p2.x), scaled(p2.y),
+                              scaled(p3.x), scaled(p3.y)))
                 return false;
             pathOpen = true;
             break;
-        }
         }
     }
 }

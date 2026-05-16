@@ -133,8 +133,8 @@ MyError output_PSstring(const uint8_t* str,
 /* Ensure that we are using the OS co-ordinate system. */
 MyError ensure_OScoords(Output& output, JobWS& job)
 {
-    if (job.coordsystem != 0) {
-        job.coordsystem = 0;
+    if (job.coordsystem) {
+        job.coordsystem = false;
         return output_grestore(job);
     }
 
@@ -167,10 +167,16 @@ MyError ensure_textcoords(Output& output, JobWS& job)
     if ((err = output_gsave(job)) != nullptr)
         return err;
 
-    if ((err = output_coordpair(scaleX, scaleY, output)) != nullptr)
-        return err;
+    // Convert from Font Manager text co-ordinates back to driver co-ordinates.
+    // Default Font scale factor is 400, so 400/400 is identity.
 
-    return output.str("TS\n");
+    if ((err = output.writeReal(1, scaleX)) != nullptr)
+        return err;
+    if ((err = output.str(" 0 0 ")) != nullptr)
+        return err;
+    if ((err = output.writeReal(1, scaleY)) != nullptr)
+        return err;
+    return output.str(" 0 0 cm\n");
 }
 
 static MyError output_savecommon(JobWS& jobWS)
@@ -242,12 +248,14 @@ MyError output_gstring(const char* s, Output& output)
 
     size_t size = sizeof(ws.expansionbuffer);
     uint32_t written;
-    MyError err = OS::gsTrans(s, (char*)ws.expansionbuffer, size, written);
+    bool overflowed;
+    MyError err = OS::gsTrans(s, (char*)ws.expansionbuffer, size,
+                              written, overflowed);
     if (err)
         return err;
 
-    if (written > 0)
-        written -= 1;
+    if (overflowed && written > 0)
+        written--;
 
     return output_expansionbuffer(ws, written, output);
 }

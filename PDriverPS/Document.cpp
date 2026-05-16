@@ -24,9 +24,9 @@ Document::Document(Flag flags, bool illustration,
 
     // We want a CTRL-D if it's not an illustration job but not if it is.
     if (!illustration)
-        flags = flags | PS::Document::Flag_UseCtrlD;
+        m_flags |= PS::Document::Flag_UseCtrlD;
     else
-        flags = flags & ~PS::Document::Flag_UseCtrlD;
+        m_flags &= ~PS::Document::Flag_UseCtrlD;
 }
 
 const UserRectangle* Document::takeCurrentRect()

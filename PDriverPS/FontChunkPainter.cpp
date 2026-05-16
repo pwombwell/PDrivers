@@ -347,8 +347,10 @@ MyError PSFontChunkPainter::outputMatrix()
         return err;
 
     Point<OS::Millipoint> start;
-    if ((flags & Font::PaintFlag_Reversed) != 0)
+    if (!!(flags & Font::PaintFlag_Reversed))
         start = fontState.m_paintEndPosition;
+    else
+        start = fontState.m_paintPosition;
 
     if ((err = output.writeCoordPair(start)) != nullptr)
         return err;

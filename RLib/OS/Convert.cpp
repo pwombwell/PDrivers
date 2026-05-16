@@ -25,4 +25,16 @@ MyError gsTrans(const char* string, char* buffer, size_t size, uint32_t& written
                  string, buffer, size, &written);
 }
 
+MyError gsTrans(const char* string, char* buffer, size_t size,
+                uint32_t& written, bool& overflowed)
+{
+    uint32_t flags;
+    _kernel_oserror* e = _swix(OS_GSTrans, _INR(0,2) | _OUT(2) | _OUT(_FLAGS),
+                               string, buffer, size, &written, &flags);
+
+    overflowed = (flags & _C) != 0;
+
+    return e;                  
+}
+
 } } // namespace riscos::OS

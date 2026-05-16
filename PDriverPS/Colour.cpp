@@ -72,7 +72,7 @@ MyError colour_ensure(JobWS& job)
         if ((err = output.num(grey)) != nullptr)
             return err;
 
-        return output.str(" G ");
+        return output.str("G ");
     }
 
     rgb &= ~0xFFu;
@@ -84,7 +84,7 @@ MyError colour_ensure(JobWS& job)
     if ((err = output_rgbvalue(rgb, output)) != nullptr)
         return err;
 
-    return output.str(" C ");
+    return output.str("C ");
 #else
     return nullptr;
 #endif

@@ -28,6 +28,28 @@ public:
         GlyphFlag_Accent = 1u << 5
     };
 
+    enum GlyphDrawOp
+    {
+        GlyphDrawOp_End,
+        GlyphDrawOp_MoveTo,
+        GlyphDrawOp_LineTo,
+        GlyphDrawOp_CurveTo
+    };
+
+    struct GlyphPoint
+    {
+        int32_t x;
+        int32_t y;
+    };
+
+    struct GlyphBounds
+    {
+        int32_t x0;
+        int32_t y0;
+        int32_t width;
+        int32_t height;
+    };
+
     bool load(FileBuffer& buffer);
     void swap(Outlines& other);
 
@@ -54,6 +76,37 @@ public: // norcroft namespace bug. bah.
     class GlyphData
     {
     public:
+        class PathCursor
+        {
+        public:
+            PathCursor()
+                : m_ptr(nullptr)
+                , m_end(nullptr)
+                , m_twelveBitCoords(false)
+            {}
+
+            PathCursor(const uint8_t* ptr,
+                       const uint8_t* end,
+                       bool twelveBitCoords)
+                : m_ptr(ptr)
+                , m_end(end)
+                , m_twelveBitCoords(twelveBitCoords)
+            {}
+
+            bool next(GlyphDrawOp& op,
+                      GlyphPoint& p1,
+                      GlyphPoint& p2,
+                      GlyphPoint& p3);
+
+        private:
+            bool getPoint(GlyphPoint& point);
+            bool getByte(uint8_t& byte);
+
+            const uint8_t* m_ptr;
+            const uint8_t* m_end;
+            bool           m_twelveBitCoords;
+        };
+
         GlyphData()
             : m_data(nullptr)
             , m_end(nullptr)
@@ -76,7 +129,12 @@ public: // norcroft namespace bug. bah.
         bool hasComposite() const { return (flags() & GlyphFlag_Composite) != 0; }
         bool hasAccent() const { return (flags() & GlyphFlag_Accent) != 0; }
 
+        bool readBounds(GlyphBounds& bounds) const;
+        PathCursor pathCursor() const;
+
     private:
+        uint32_t coordBytes() const { return uses12BitCoords() ? 3 : 2; }
+
         const uint8_t* m_data;
         const uint8_t* m_end;
     };

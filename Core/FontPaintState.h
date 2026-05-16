@@ -12,8 +12,8 @@
 struct FontPaintAdjustments
 {
     bool hasAdjustments() const {
-        return m_spaceAdd.dx == 0 && m_spaceAdd.dy == 0 &&
-               m_charAdd.dx == 0 && m_charAdd.dy == 0;
+        return m_spaceAdd.dx != 0 || m_spaceAdd.dy != 0 ||
+               m_charAdd.dx != 0 || m_charAdd.dy != 0;
     }
 
     Offset<OS::Millipoint> m_spaceAdd;

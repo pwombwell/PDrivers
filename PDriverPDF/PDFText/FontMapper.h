@@ -26,6 +26,23 @@ struct GlyphCodeMapEntry
     uint32_t glyphCode;
 };
 
+class SourceGlyphLookup
+{
+public:
+    void clear();
+    MyError set(uint32_t character, uint32_t glyphCode);
+    bool find(uint32_t character, uint32_t& glyphCode) const;
+
+private:
+    // Fast path for the common 8-bit case. The key is the source character
+    // value seen by the RISC OS Font Manager, and the value is the Acorn
+    // outline glyph code returned by Font_EnumerateCharacters.
+    ByteLookup<uint32_t> m_byteGlyphs;
+
+    // Sparse fallback for source character values outside the byte range.
+    RLib::Vector<GlyphCodeMapEntry> m_sparseGlyphs;
+};
+
 class PreparedRun
 {
 public:
@@ -121,18 +138,12 @@ private:
     PDF::Type1CFontRecord*  m_winAnsiFontRecord;
     PDF::CIDType0CFontRecord* m_cidFontRecord;
 
-    // Source byte -> Acorn glyph code from Font_EnumerateCharacters. Used
-    // when the text can be emitted through a simple 8-bit PDF font.
-    ByteLookup<uint32_t>    m_glyphCodeForByte;
-
-    // Sparse source character -> Acorn glyph code fallback for UTF-8 and
-    // other non-byte source values.
-    RLib::Vector<GlyphCodeMapEntry> m_glyphCodeMap;
+    SourceGlyphLookup      m_sourceGlyphs;
 
     // Source byte -> Unicode CID for Type0 fallback output. This is separate
     // from the glyph-code map because the bytes written to a CID PDF string
     // are Unicode CIDs, not Acorn glyph codes.
-    ByteLookup<uint16_t>    m_cidForByte;
+    ByteLookup<uint16_t>    m_unicodeCIDForByte;
 };
 
 } // namespace PDFText

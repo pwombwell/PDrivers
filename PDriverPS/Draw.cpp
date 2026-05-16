@@ -62,14 +62,9 @@ static MyError draw_check_escape(void) {
     return nullptr;
 }
 
-static MyError draw_outputcoords(Draw::Point p, Output& output)
-{
-    return output_coordpair(p, output);
-}
-
 static MyError draw_moveto(Draw::Point p, Output& output)
 {
-    MyError err = draw_outputcoords(p, output);
+    MyError err = output.writeCoordPair(p);
     if (err) {
         return err;
     }
@@ -80,7 +75,7 @@ static MyError draw_moveto(Draw::Point p, Output& output)
 
 static MyError draw_lineto(Draw::Point p, Output& output)
 {
-    MyError err = draw_outputcoords(p, output);
+    MyError err = output.writeCoordPair(p);
     if (err) {
         return err;
     }
@@ -91,7 +86,7 @@ static MyError draw_lineto(Draw::Point p, Output& output)
 
 static MyError draw_curveto(Draw::Point p, Output& output)
 {
-    MyError err = draw_outputcoords(p, output);
+    MyError err = output.writeCoordPair(p);
     if (err)
         return err;
 
@@ -103,11 +98,11 @@ static MyError draw_curveto(Draw::Point p, Output& output)
 
 static MyError draw_bezierto(Draw::Path& path, Output& output)
 {
-    MyError err = draw_outputcoords(path.readPoint(), output);
+    MyError err = output.writeCoordPair(path.readPoint());
     if (err)
         return err;
 
-    err = draw_outputcoords(path.readPoint(), output);
+    err = output.writeCoordPair(path.readPoint());
     if (err)
         return err;
 
@@ -213,7 +208,7 @@ static MyError draw_outputtransformandflatness(const Draw::Matrix* matrix,
         return err;
 
     Offset<OS::Unit> t = job.origin - job.usersoffset;
-    if ((err = output_coordpair(t, output)) != nullptr)
+    if ((err = output.writeCoordPair(t)) != nullptr)
         return err;
     if ((err = output.str("T DM\n")) != nullptr)
         return err;

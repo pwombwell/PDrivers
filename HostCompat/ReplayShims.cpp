@@ -1251,6 +1251,12 @@ MyError setVarVal(char const* var, void const* value, size_t size, VarType varTy
     return nullptr;
 }
 
+MyError gsTrans(const char* string, char* buffer, size_t size, uint32_t& written, bool& overflowed)
+{
+    overflowed = false;
+    return gsTrans(string, buffer, size, written);
+}
+
 MyError gsTrans(const char* string, char* buffer, size_t size, uint32_t& written)
 {
     if (string == nullptr || buffer == nullptr || size == 0) {

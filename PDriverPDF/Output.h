@@ -20,11 +20,13 @@ public:
 
     MyError writeCoord(int32_t value);
     MyError writeCoord(Draw::Unit value);
+    MyError writeCoord(Draw::TransformUnit value);
     MyError writeCoord(OS::Unit value);
     MyError writeCoord(PDF::Point value);
 
     MyError writeCoordSpace(int32_t value);
     MyError writeCoordSpace(Draw::Unit value);
+    MyError writeCoordSpace(Draw::TransformUnit value);
     MyError writeCoordSpace(OS::Unit value);
     MyError writeCoordSpace(PDF::Point value);
 

@@ -98,11 +98,8 @@ MyError font_stringstart(uint32_t& max_chars_minus1,
 
     max_chars_minus1 = 0xFF00u;
 
-    uint32_t passcount = fontPaint.m_initialFlags & Font::PaintFlag_Rubout;
-    if (passcount == 0) {
-        passcount = 1;
-    }
-    passes = passcount;
+    bool hasRubout = !!(fontPaint.m_initialFlags & Font::PaintFlag_Rubout);
+    passes = hasRubout ? 2 : 1;
 
 #if PSTextSpeedUps
     jobWS.m_context.current().m_font = 0xffffffffu;
@@ -111,7 +108,7 @@ MyError font_stringstart(uint32_t& max_chars_minus1,
     if ((err = pagebox_setmaxbox(coreJob)) != nullptr)
         return err;
 
-    return ensure_OScoords(output, jobWS);
+    return ensure_textcoords(output, jobWS);
 }
 
 /* The string finalisation routine. */
