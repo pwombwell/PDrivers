@@ -1,111 +1,706 @@
 %% Main prologue (Level 2) for the PostScript printer driver module.
 %% Version 4.02 first used with version 4.36 of the module
-/PDdict 200 dict def PDdict begin/BD{bind def}bind def/LD{load
-def}BD/LW/setlinewidth LD/St/stroke LD/T/translate LD/S/save LD/R/restore
-LD/GS/gsave LD/GR/grestore LD/CP/clippath LD/Cl/closepath LD/M/moveto
-LD/RM/rmoveto LD/L/lineto LD/B/curveto LD/I/index LD/SW/stringwidth
-LD/GCF/currentfont LD/GCM/currentmatrix LD/SCM/setmatrix LD/CCM/concatmatrix
-LD/ED{exch def}BD/Copies{/#copies ED showpage}BD/MP{400. div}BD/Fb{65536.
-div}BD/WM1 matrix def/WM2 matrix def/IM1 matrix def/UM{Fb 4 1 roll Fb 4 1
-roll Fb 4 1 roll Fb 4 1 roll 0. 0. WM1 astore concat}BD/Bx{4 copy 5 1 roll 4
-2 roll 5 -1 roll M L L L Cl}BD/Cp{Bx clip newpath}BD/PS{72. 180. div dup
-scale newpath Cp[]0. setdash}BD/MC{0. 0. Cp}BD/G{255. div setgray}BD/C{255.
-div 3 1 roll 255. div 3 1 roll 255. div 3 1 roll setrgbcolor}BD/Eps 0.1 MP
-def/VSt{2 setlinecap 0 setlinejoin 2.000001 setmiterlimit 2. LW 0. Eps
-rlineto St}BD/VFl{Cl GS fill GR VSt}BD/Li{M L VSt}BD/Pt{M VSt}BD/Tr{M L L
-VFl}BD/Rc{Bx VFl}BD/Pr{6 copy M L L 5 -1 roll 4 -1 roll sub add 4 1 roll
-exch sub add exch L VFl}BD/Ln{dup mul exch dup mul add sqrt}BD/Cir{0. 360.
-arc}BD/VC{Ln Cir}BD/CS{VC VSt}BD/CF{VC VFl}BD/VA{2 copy Ln 5 1 roll exch
-atan 3 1 roll exch atan arc}BD/Ac{VA VSt}BD/Cd{VA VFl}BD/Sc{5 I 5 I M VA
-VFl}BD/VE{0. 5 1 roll WM1 astore WM2 GCM exch concat 0. 0. 1. Cir
-SCM}BD/ES{VE VSt}BD/EF{VE VFl}BD/Max{2 copy lt{exch}if pop}BD/DM{256. div 6
-1 roll 256. div 6 1 roll Fb 256. div 6 1 roll Fb 256. div 6 1 roll Fb 256.
-div 6 1 roll Fb 256. div 6 1 roll WM1 astore concat}BD/SDM{256. div 6 1 roll
-256. div 6 1 roll Fb 6 1 roll Fb 6 1 roll Fb 6 1 roll Fb 6 1 roll 6 copy WM1
-astore concat pop pop 0 0 IM1 astore pop}BD/IT{IM1 itransform}BD/CJ{2 I 0
-eq{Fb setmiterlimit}{pop}ifelse setlinecap setlinejoin}BD/WS 4096 string
-def/SMat matrix def/SS{div 3 1 roll div exch scale}BD/SM{1. exch div 0. 0.
-1. 0. 0. SMat astore pop}BD/RC{WS 0 3 I put dup 1 gt{WS 1 3 I put dup 2
-gt{WS 2 3 I put WS 3 3 I put dup 4 gt{WS 4 WS 0 4 getinterval putinterval
-dup 8 gt{WS 8 WS 0 8 getinterval putinterval dup 16 gt{WS 16 WS 0 16
-getinterval putinterval dup 32 gt{WS 32 WS 0 32 getinterval putinterval dup
-64 gt{WS 64 WS 0 64 getinterval putinterval dup 128 gt{WS 128 WS 0 128
-getinterval putinterval dup 256 gt{WS 256 WS 0 256 getinterval putinterval
-dup 512 gt{WS 512 WS 0 512 getinterval putinterval dup 1024 gt{WS 1024 WS 0
-1024 getinterval putinterval dup 2048 gt{WS 2048 WS 0 2048 getinterval
-putinterval}if}if}if}if}if}if}if}if}if}if}if}if pop
-pop}BD/RLEFilt{currentfile/ASCII85Decode filter/RunLengthDecode
-filter}BD/S1{true SMat RLEFilt imagemask}BD 255 2048 RC/FFs WS 0 2048
-getinterval 2048 string copy def/SF{/WS2 FFs 0 4 I 7 add 8 idiv 4 I mul
-getinterval def true SMat{WS2}imagemask}BD/SN{8 SMat RLEFilt
-image}BD/D32{currentfile/ASCII85Decode filter}BD/S32{2 copy  mul 3 mul/Rem
-exch def 8 SMat D32 false 3 colorimage}BD/JM{1. 0. 0. -1. 0. 6 -1 roll cvr
-SMat astore pop}BD/JPFilt{currentfile/ASCII85Decode filter 1 dict/DCTDecode
-filter}BD/J8{8 SMat JPFilt image}BD/J8G{2 copy mul/Rem exch def 8[1 0 0 1 0
-0]{currentfile Rem WS length lt{WS 0 Rem getinterval}{WS}ifelse
-readhexstring pop/Rem Rem WS length sub def}image}BD/J32{8 SMat JPFilt false
-3 colorimage}BD/TS{1. exch div exch 1. exch div exch scale}BD/Fn{0.016 div
-exch 0.016 div exch dup/fheight ED 0. 0. 3 -1 roll 0. 0. WM1 astore exch
-findfont exch makefont setfont}BD/Ul{GS 2 copy Ln ulpos ulthick 2. div sub
-256. div fheight mul exch div dup 2 I neg mul exch 3 I mul RM 2 copy rlineto
-ulthick 256. div fheight mul LW 0 setlinecap St GR}BD/AC{3 -1 roll exch sub
-3 I length div 4 1 roll sub 1 I length div 3 1 roll}BD/Tx{M 2 I SW AC
-ashow}BD/JTx{M 7 I dup 4 1 roll SW AC pop exch 4 -1 roll add 3 1 roll add 6
--1 roll awidthshow}BD/UTx{/ulthick ED/ulpos ED M Ul 2 I SW AC
-ashow}BD/UJTx{M/ulthick ED/ulpos ED Ul pop pop 7 I dup 4 1 roll SW AC pop
-exch 4 -1 roll add 3 1 roll add 6 -1 roll
-awidthshow}BD/kload{{ceiling}stopped{aload pop}{0}ifelse}BD/kproc{5 I 5 I RM
-2 I{exch 256 mul  add 2 I exch 2 copy known{WM2 SCM  get kload RM  WM1
-SCM}{pop pop}ifelse}{pop pop}ifelse}BD/KTx{WM1 GCM GCF/FontMatrix get exch
-WM2 CCM pop M 2 I SW AC GCF/KernData known{GCF/KernData get true}{null
-false}ifelse{kproc}4 -1 roll    kshow pop pop pop pop}BD/UKTx{6 2
-roll/ulthick ED/ulpos ED 2 copy M   4 2 roll Ul  pop pop KTx}BD/jkproc{5 I 5
-I RM 1 I 7 I eq{8 I 8 I RM}if 2 I{exch 256 mul  add 2 I exch 2 copy
+
+/PDdict 200 dict def
+PDdict begin
+
+/BD { bind def } bind def
+/LD { load def } BD
+
+/LW  /setlinewidth   LD
+/St  /stroke         LD
+/T   /translate      LD
+
+%% VM save/restore (only used by Pagebox). Save/restore PS variables and setup
+%% used per page, eg. VDU 5 char definitions.
+/S   /save           LD
+/R   /restore        LD
+
+%% Graphics save/restore
+%%  eg. CTM, clipping path, colour, font, line width, join, dash...
+/GS  /gsave          LD
+/GR  /grestore       LD
+/CP  /clippath       LD
+/Cl  /closepath      LD
+/M   /moveto         LD
+/RM  /rmoveto        LD
+/L   /lineto         LD
+/B   /curveto        LD
+/I   /index          LD
+/SW  /stringwidth    LD
+/GCF /currentfont    LD
+/GCM /currentmatrix  LD
+/SCM /setmatrix      LD
+/CCM /concatmatrix   LD
+
+/ED { exch def } BD
+
+/Copies{/#copies ED showpage}BD
+
+%% MP = divide by 400, the default scale factor from millipoint to OS units.
+%% Used for page size setup, which is defined to be millipoints (and Eps below)
+/MP { 400. div } BD
+
+%% Fixed-point conversion of Draw::TransformUnit.
+/Fb { 65536. div } BD
+
+/WM1 matrix def
+/WM2 matrix def
+/IM1 matrix def
+
+%% Convert a fixed-point Geometry::LinearTransform to PostScript matrix.
+%% 4xFb = 4 [16:16] values. `userstransform` (See also `DM` and `SDM` below)
+/UM { Fb 4 1 roll Fb 4 1 roll Fb 4 1 roll Fb 4 1 roll 0. 0. WM1 astore concat } BD
+
+/Bx { 4 copy 5 1 roll 4 2 roll 5 -1 roll M L L L Cl } BD
+/Cp { Bx clip newpath } BD
+
+%% Page setup. Sets a global scale from 180 units/inch to 72 units/inch (=0.4),
+%% so the PDriver can output in OS units most of the time.
+/PS {
+    72. 180. div dup scale
+    newpath
+    Cp
+    [] 0. setdash
+} BD
+
+/MC{0. 0. Cp}BD/G{255. div setgray}BD/C{255.
+div 3 1 roll 255. div 3 1 roll 255. div 3 1 roll setrgbcolor}BD
+
+%% `Eps` = 0.1/400
+/Eps 0.1 MP def
+
+%% OS_Plot (Vertical?) Stroke
+%% Draws with line cap round, mitre, mitre-limit 2.00001, width = 2 OS units.
+%% Unsure:
+%%   "0 Eps rlineto stroke" probably makes zero-length paths paint as dots.
+%%   2.00001 mitre limit seems deliberate, and curious.
+/VSt {
+    2 setlinecap
+    0 setlinejoin
+    2.000001 setmiterlimit
+    2. LW
+    0. Eps rlineto
+    St
+} BD
+
+%% OS_Plot line. "x0 y0 x1 y1 Li"
+/Li { M L VSt } BD
+
+%% OS_Plot `plot_point`.
+/Pt { M VSt } BD
+
+%% OS_Plot filled triangle with stroke.
+/Tr { M L L VFl } BD
+
+%% OS_Plot rectangle (filled and stroked).
+/Rc { Bx VFl } BD
+
+%% OS_Plot parallelogram.
+/Pr { 6 copy M L L 5 -1 roll 4 -1 roll sub add 4 1 roll exch sub add exch L VFl } BD
+
+%% Circle/arc/ellipse helpers.
+
+%% Length of vector "dx dy Ln" -> sqrt(dx*dx + dy*dy)
+/Ln { dup mul exch dup mul add sqrt } BD
+
+%% Used by CS and CF to convert to PS circle. "x y radius Cir"
+/Cir { 0. 360. arc } BD
+/VC { Ln Cir } BD
+
+%% OS_Plot circle stroke.
+/CS { VC VSt } BD
+
+%% OS_Plot circle fill.
+/CF { VC VFl } BD
+
+%% Arc helper, used by Ac and
+/VA { 2 copy Ln 5 1 roll exch atan 3 1 roll exch atan arc} BD
+
+%% OS_Plot stroke arc.
+/Ac{VA VSt}BD
+
+%% OS_Plot helper filled chord, from `plot_strokearc`
+/Cd { VA VFl } BD
+
+%% OS_Plot filled sector. `plot_fillsector`
+/Sc { 5 I 5 I M VA VFl } BD
+
+%% ellipse setup `plot_setupellipse`. Sets up a transform and draws a circle.
+/VE { 0. 5 1 roll WM1 astore WM2 GCM exch concat 0. 0. 1. Cir SCM } BD
+
+%% OS_Plot ellipse stroke.
+/ES { VE VSt } BD
+
+%% OS_Plot ellipse fill.
+/EF { VE VFl } BD
+
+%% unused?
+/Max { 2 copy lt { exch } if pop } BD
+
+%% Convert a fixed-point Draw::Matrix to PostScript matrix.
+/DM {
+    256. div 6 1 roll
+    256. div 6 1 roll
+    Fb 256. div 6 1 roll Fb 256. div 6 1 roll Fb 256. div 6 1 roll Fb 256. div 6 1 roll WM1 astore concat
+} BD
+
+%% As DM but also stores an inverse matrix into `IM1`, for `/IT` below.
+/SDM {
+    256. div 6 1 roll 256. div 6 1 roll Fb 6 1 roll Fb 6 1 roll Fb 6 1 roll Fb 6 1 roll 6 copy WM1
+    astore concat pop pop 0 0 IM1 astore pop
+} BD
+
+%% Inverse transform.
+/IT { IM1 itransform } BD
+
+/CJ {
+    2 I 0 eq {
+        Fb setmiterlimit
+    }
+    {
+        pop
+    } ifelse setlinecap setlinejoin
+} BD
+
+/WS 4096 string def
+/SMat matrix def
+
+%% Sprite scaling - Sprite::ScaleFactor.
+/SS { div 3 1 roll div exch scale } BD
+
+%% Image matrix with 1/xscale in first component. Used after `SS`.
+/SM { 1. exch div 0. 0. 1. 0. 0. SMat astore pop } BD
+
+%% Build repeated character string efficiently, into `WS`.
+%% (unrolled doubling fill - fills two bytes, then doubles `WS`, etc...)
+/RC
+{ WS 0 3 I put dup 1 gt
+{ WS 1 3 I put dup 2 gt
+{ WS 2 3 I put WS 3 3 I put dup 4 gt
+{ WS 4 WS 0 4 getinterval putinterval dup 8 gt
+{ WS 8 WS 0 8 getinterval putinterval dup 16 gt
+{ WS 16 WS 0 16 getinterval putinterval dup 32 gt
+{ WS 32 WS 0 32 getinterval putinterval dup 64 gt
+{ WS 64 WS 0 64 getinterval putinterval dup 128 gt
+{ WS 128 WS 0 128 getinterval putinterval dup 256 gt
+{ WS 256 WS 0 256 getinterval putinterval dup 512 gt
+{ WS 512 WS 0 512 getinterval putinterval dup 1024 gt
+{ WS 1024 WS 0 1024 getinterval putinterval dup 2048 gt
+{ WS 2048 WS 0 2048 getinterval putinterval
+}if }if}if}if}if}if}if}if}if}if}if}if pop pop} BD
+
+%% RLE Ascii85
+/RLEFilt { currentfile/ASCII85Decode filter/RunLengthDecodefilter } BD
+
+%% Image mask, RLE/Ascii85 source data.
+/S1 { true SMat RLEFilt imagemask } BD
+
+%% Make `FFs` a string of 2048 0xFFs, using `RC`, above. It creates the string
+%% in `WS` and copies it into `FFs`.
+255 2048 RC
+/FFs WS 0 2048 getinterval 2048 string copy def
+
+%% Solid fill mask using 0xFF.
+/SF {
+    /WS2 FFs 0 4 I 7 add 8 idiv 4 I mul getinterval def
+    true SMat { WS2 } imagemask
+}BD
+
+%% Greyscale image with RLE/Ascii85
+/SN { 8 SMat RLEFilt image } BD
+
+%% Ascii85 decode filter
+/D32 { currentfile/ASCII85Decode filter } BD
+
+%% RGB colour image, Ascii85 encoded.
+/S32 { 2 copy  mul 3 mul/Rem exch def 8 SMat D32 false 3 colorimage } BD
+
+%% Image matrix with vertical flip
+/JM { 1. 0. 0. -1. 0. 6 -1 roll cvr SMat astore pop } BD
+
+%% Ascii85 + DCTDecode (JPEG)
+/JPFilt { currentfile/ASCII85Decode filter 1 dict/DCTDecode filter } BD
+
+%% JPEG greyscale image
+/J8 { 8 SMat JPFilt image } BD
+
+%% Colour JPEG on a grey printer.
+/J8G {
+    2 copy mul/Rem exch def 8[1 0 0 1 0 0] {
+        currentfile Rem WS length lt {
+            WS 0 Rem getinterval
+        }
+        {WS} ifelse readhexstring pop/Rem Rem WS length sub def
+    }
+    image
+} BD
+
+%% JPEG RGB image
+/J32 { 8 SMat JPFilt false 3 colorimage } BD
+
+%% Text scale, converts millipoints to OS units (Font_SetScaleFactor, usually
+%% 400).
+%% This scales by the inverse. eg. "400 400 TS" becomes "0.0025 0.0025 scale".
+/TS {
+    1. exch div
+    exch
+    1. exch div
+    exch
+    scale
+} BD
+
+%% Set font size, in RISC OS 1/16th units (so PDriverPS outputs an integer of
+%% fontSize * 16). Fn converts this to millipoints, ie.
+%%     raw/16 * 1000 = raw / 0.016.
+%%
+%% Text output is always wrapped in TS. With the default Font Manager scale,
+%% "400 400 TS" applies a reciprocal 1/400 scale, converting Font Manager
+%% millipoints back to OS units. OS units are converted by the global scale
+%% factor set in page setup "PS" of 0.4, into PostScript units.
+/Fn {
+    0.016 div
+    exch
+    0.016 div
+    exch
+
+    dup /fheight ED
+
+    0. 0. 3 -1 roll 0. 0. WM1 astore
+    exch
+    findfont
+    exch
+    makefont
+    setfont
+} BD
+
+%% Underline - calculate thickness and position from font height (RISC OS way)
+/Ul {
+    GS 2 copy Ln ulpos ulthick 2. div sub 256. div fheight mul exch div dup 2 I neg mul exch 3 I mul RM 2 copy rlineto
+ulthick 256. div fheight mul LW 0 setlinecap St GR
+} BD
+
+%% Text - computes extra x/y spacing.
+/AC { 3 -1 roll exch sub 3 I length div 4 1 roll sub 1 I length div 3 1 roll } BD
+
+%% Text - moveto + ashow
+/Tx { M 2 I SW AC ashow } BD
+
+%% Justified text - awidthshow
+/JTx { M 7 I dup 4 1 roll SW AC pop exch 4 -1 roll add 3 1 roll add 6 -1 roll awidthshow } BD
+
+
+%% Underlined text (`Tx`)
+/UTx { /ulthick ED/ulpos ED M Ul 2 I SW AC ashow } BD
+
+%% Underlined justified text ()
+/UJTx {
+    M/ulthick ED/ulpos ED Ul pop pop 7 I dup 4 1 roll SW AC pop exch
+    4 -1 roll add 3 1 roll add 6 -1 roll awidthshow
+} BD
+
+%% Kerning helpers.
+/kload {
+    { ceiling } stopped {
+        aload pop
+    } {
+        0
+    } ifelse
+} BD
+
+/kproc {
+    5 I
+    5 I
+    RM
+
+    2 I {
+        exch
+        256 mul
+        add
+
+        2 I
+        exch
+        2 copy
+        known {
+            WM2 SCM
+            get
+            kload
+            RM
+            WM1 SCM
+        } {
+            pop
+            pop
+        } ifelse
+    } {
+        pop
+        pop
+    } ifelse
+} BD
+
+%% kshow with KernData
+%%
+%% look up a kern adjustment for the character pair, apply it in the font’s
+%% coordinate space, then continue showing text in normal text coordinates.
+/KTx {
+    WM1 GCM
+    GCF/FontMatrix get exch
+    WM2 CCM pop
+    M 2 I SW AC
+    GCF/KernData known {
+        GCF/KernData get true
+    }
+    {null false}ifelse {kproc}4 -1 roll
+    kshow
+    pop pop pop pop
+} BD
+
+%% Underlined kerned text
+/UKTx { 6 2 roll/ulthick ED/ulpos ED 2 copy M 4 2 roll Ul pop pop KTx } BD
+
+/jkproc{5 I 5 I RM 1 I 7 I eq{8 I 8 I RM}if 2 I{exch 256 mul  add 2 I exch 2 copy
 known{WM2 SCM  get kload RM  WM1 SCM}{pop pop}ifelse}{pop
-pop}ifelse}BD/JKTx{WM1 GCM GCF/FontMatrix get exch WM2 CCM pop M 8 -1 roll
-dup 4 1 roll SW AC 5 1 roll exch 4 -1 roll add 3 1 roll add GCF/KernData
-known{GCF/KernData get true}{null false}ifelse{jkproc}6 -1 roll  kshow
-7{pop}repeat}BD/UJKTx{2 copy M 6 2 roll/ulthick ED/ulpos ED Ul pop pop
-JKTx}BD/cdefs 224 8 mul string def cdefs 127 32 sub 8 mul FFs 0 8
-getinterval putinterval/DC{32 sub 8 mul cdefs exch 8 getinterval currentfile
-exch readhexstring pop pop}BD/ArcFont dup 6 dict dup begin/FontMatrix[1. 0.
-0. 1. 0. -1.]def/FontType 3 def/FontBBox[0. 0. 1. 1.]def/Encoding 256 array
-def 0 1 255{Encoding exch/.notdef put}for/BuildChar{xgap ygap setcharwidth 8
-8 true 8. 0. 0. 8. 0. 0. WM2 astore 5 -1 roll 32 sub 8 mul cdefs exch 8
-getinterval imagemask pop}BD end definefont def/V{GS 2 I div/ygap ED 2 I
-div/xgap ED 0. 0. 3 -1 roll 0. 0. WM1 astore ArcFont exch makefont setfont M
-show GR}BD/PAR{6 -2 roll pop pop 10 dict begin dup 0 lt/hflip ED abs/h ED
-dup 0 lt/wflip ED abs/w ED 256. div/uly ED 256. div/ulx ED 256. div/lry ED
-256. div/lrx ED 256. div/lly ED 256. div/llx ED[lrx llx sub w div lry lly
-sub w div ulx llx sub h div uly lly sub h div llx lly]concat hflip{0 h T 1
--1 scale}if wflip{w 0 T -1 1 scale}if end}BD/VALACC 14 dict dup begin/acute
-1 def/grave 1 def/circumflex 1 def/dieresis 1 def/ring 1 def/tilde 1
-def/breve 1 def/caron 1 def/cedilla 1 def/dotaccent 1 def/hungarumlaut 1
-def/slash 1 def/macron 1 def/ogonek 1 def end def/CKN{2 copy known{get
-type/arraytype ne}{pop pop false}ifelse}def/OKA{2 copy known{pop pop
-false}{dup length dup 1 gt{string cvs dup 0 1 getinterval cvn exch 1 1 I
-length 1 sub getinterval cvn 3 -1 roll dup 2 I CKN exch 3 I CKN and VALACC 2
-I known and{true}{pop pop false}ifelse}{pop pop pop
-false}ifelse}ifelse}def/RF{findfont false 3 1 roll _RFE}def/_RFE{dup length
-dict begin{1 I/FID ne{def}{pop pop}ifelse}forall dup type/arraytype
-eq{/FontMatrix FontMatrix 3 -1 roll 6 array CCM def}{pop}ifelse dup
-type/arraytype eq  currentdict/Encoding known and{/Encoding exch
-def}{pop}ifelse currentdict end definefont pop}def/RFE{findfont
-dup/CharStrings known{RFET1}{_RFE}ifelse}def/RFET1{dup length 4 add dict
-begin/CBOX{newpath 0 0 M GS ifm SCM false charpath matrix SCM pathbbox
-currentpoint GR}BD/CHEI{CBOX pop pop 4 1 roll pop pop pop}BD/SRCH{-1
-exch/Encoding load   0 1 2 I length 1 sub{2 copy get 3 I eq{4 -1 roll pop 3
-1 roll exit}{pop}ifelse}for pop pop dup -1 ne{1 string dup 0 4 -1 roll put
-true}{pop false false}ifelse}BD/MKACC{SRCH 3 -1 roll SRCH 3 -1 roll and{3
-dict begin/letter exch def/accent exch def/ifm/FontMatrix load matrix
-invertmatrix def GS matrix SCM letter CBOX 6 2 roll accent CBOX pop pop 6 -1
-roll 7 I sub 3 -1 roll 4 I sub sub 2 div 7 -1 roll 5 -1 roll sub add 7 1
-roll 0 gt{(X)CHEI(x)CHEI 2 copy add 2 div 5 -1 roll le{sub}{pop pop 0}ifelse
-5 1 roll pop pop}{pop pop pop 0 3 1 roll}ifelse GR setcharwidth 0 0 M GS ifm
-concat letter show GR M    GS ifm concat accent show  GR end}{pop pop}ifelse
-pop}BD dup/CharStrings get 0 4 I{2 I exch OKA{pop pop 1 add}if}forall 3 -1
-roll{1 I/FID ne 2 I/CharStrings ne and{def}{pop pop}ifelse}forall 1 I length
-add dict exch{2 I 3 1 roll put}forall 2 I{2 copy OKA{[3 1 roll/MKACC cvx]cvx
-2 I 3 1 roll put}{pop}ifelse}forall/CharStrings exch def dup type/arraytype
-eq{/FontMatrix FontMatrix 3 -1 roll 6 array CCM def}{pop}ifelse/Encoding
-exch def currentdict end definefont pop}BD end 
+pop}ifelse}BD
+
+%% Justified text + kerned.
+/JKTx {
+    WM1 GCM GCF/FontMatrix get exch WM2 CCM pop M 8 -1 roll
+    dup 4 1 roll SW AC 5 1 roll exch 4 -1 roll add 3 1 roll add GCF/KernData
+    known {
+        GCF/KernData get true
+    }{null false}ifelse{jkproc}6 -1 roll  kshow
+    7{pop}repeat
+} BD
+
+%% Underlined (`Ul`), justified text + kerned (`UJKTx`).
+/UJKTx { 2 copy M 6 2 roll/ulthick ED/ulpos ED Ul pop pop JKTx } BD
+
+/cdefs 224 8 mul string def cdefs 127 32 sub 8 mul FFs 0 8 getinterval putinterval
+
+/DC {
+    32 sub
+    8 mul
+    cdefs
+    exch
+    8 getinterval
+    currentfile
+    exch
+    readhexstring
+    pop
+    pop
+}BD
+
+%% Generate a simple font for VDU 5 character plotting.
+/ArcFont dup 6 dict dup
+begin
+    /FontMatrix [1. 0. 0. 1. 0. -1.] def
+    /FontType 3 def
+    /FontBBox [0. 0. 1. 1.] def
+
+    %% Encoding for the ArcFont Type 3 font. Temporarily output .notdef for all.
+    /Encoding 256 array def
+    0 1 255 {
+        Encoding exch /.notdef put
+    } for
+
+    %% Build a character in ArcFont. Uses char code to index cdefs.
+    /BuildChar {
+        xgap ygap setcharwidth
+        8 8 true
+        8. 0. 0. 8. 0. 0. WM2 astore
+        5 -1 roll
+        32 sub 8 mul
+        cdefs exch 8 getinterval
+        imagemask
+        pop
+    } BD
+end
+%% effectively `definefont /ArcFont <fontdict>` due to stack pushing above.
+definefont
+def
+
+%% VDU 5 font, `vdu5_emptybuffer_continue`
+%%
+%% Assembly emits: (<chars>) x y charWidth charHeight xAdvance yAdvance V
+/V {
+    GS
+    2 I div /ygap ED
+    2 I div /xgap ED
+    0. 0. 3 -1 roll 0. 0. WM1 astore
+    ArcFont exch makefont setfont
+    M
+    show
+    GR
+} BD
+
+%% Fit image to arbitrary parallelogram, using Sprite::Coords.
+%% Bins x3,y3 to match Sprite Extend's limitations.
+%% x0 y0  x1 y1  x2 y2  x3 y3  width -height PAR
+%%
+%% [ (lrx - llx) / w    (lry - lly) / w
+%%   (ulx - llx) / h    (uly - lly) / h
+%%    llx                lly             ]
+%% Where ll = lower-left, lr = lower-right, ul = upper-left
+%%
+%% hflip/wflip negate width/height for the matrix, then apply a local flip
+%% afterwards. PDriverPS negates to flag flipped.
+%%
+%% NOTE: For PDF this is a simple transform, using same flip logic.
+%%      q a b c d e f cm ...draw... Q
+%%      a = (lrx - llx) / w
+%%      b = (lry - lly) / w
+%%      c = (ulx - llx) / h
+%%      d = (uly - lly) / h
+%%      e = llx
+%%      f = lly
+/PAR {
+    6 -2 roll
+    pop pop
+
+    10 dict begin
+        dup 0 lt /hflip ED
+        abs /h ED
+
+        dup 0 lt /wflip ED
+        abs /w ED
+
+        256. div /uly ED
+        256. div /ulx ED
+        256. div /lry ED
+        256. div /lrx ED
+        256. div /lly ED
+        256. div /llx ED
+
+        [
+            lrx llx sub w div
+            lry lly sub w div
+            ulx llx sub h div
+            uly lly sub h div
+            llx
+            lly
+        ] concat
+
+        hflip {
+            0 h T
+            1 -1 scale
+        } if
+
+        wflip {
+            w 0 T
+            -1 1 scale
+        } if
+    end
+} BD
+
+%% Valid accent names. equivalent to { "acute", "grave", "circumflex", ... }
+/VALACC 14 dict dup begin
+    /acute 1 def
+    /grave 1 def
+    /circumflex 1 def
+    /dieresis 1 def
+    /ring 1 def
+    /tilde 1 def
+    /breve 1 def
+    /caron 1 def
+    /cedilla 1 def
+    /dotaccent 1 def
+    /hungarumlaut 1 def
+    /slash 1 def
+    /macron 1 def
+    /ogonek 1 def
+end def
+
+/CKN {2 copy known { get type/arraytype ne } { pop pop false } ifelse } def
+
+%% OK (to) Accent.
+%% Check whether an accented glyph name can be synthesised by RFET1.
+%%
+%% eg. splits "/Aacute" into "/A" + "/acute" then checks:
+%%      base glyph exists in CharStrings
+%%      accent glyph exists in CharStrings
+%%      accent name is in VALACC
+/OKA {
+    2 copy known {
+        pop pop false
+    } {
+        dup length dup 1 gt {
+            string cvs dup 0 1 getinterval cvn exch 1 1 I length 1 sub
+            getinterval cvn 3 -1 roll dup 2 I CKN exch 3 I CKN and VALACC 2
+            I known and{true}{pop pop false}ifelse
+        }
+        {pop pop pop false} ifelse
+    } ifelse
+} def
+
+%% Redefine font. "newFontName baseFontName encoding RF"
+/RF { findfont false 3 1 roll _RFE } def
+
+%% Redefine font. Copy dictionary, optional matrix, optional encoding.
+/_RFE {
+    dup length dict begin {
+    1 I/FID ne { def } { pop pop } ifelse
+    }
+    forall dup type/arraytype eq {
+        /FontMatrix FontMatrix 3 -1 roll 6 array CCM def
+    }
+    {pop}
+    ifelse dup type/arraytype eq currentdict/Encoding known and {
+        /Encoding exch def
+    }
+    {pop}
+    ifelse currentdict end definefont pop
+} def
+
+%% Synthetic accented glyph construction
+/RFE { findfont dup/CharStrings known { RFET1 } { _RFE } ifelse } def
+
+%% Handles Type 1 fonts specially to synthesise accented glyphs in /CharStrings.
+/RFET1 {
+    dup length 4 add dict begin
+        /CBOX {
+            newpath 0 0 M GS ifm SCM false charpath
+            matrix SCM pathbbox currentpoint GR
+        } BD
+        /CHEI { CBOX pop pop 4 1 roll pop pop pop } BD
+        /SRCH {
+            -1 exch/Encoding load 0 1 2 I length 1 sub {
+                2 copy get 3 I eq {
+                    4 -1 roll pop 3 1 roll exit
+                }
+                { pop } ifelse
+            } for pop pop dup -1 ne {
+                1 string dup 0 4 -1 roll put true
+            }
+            { pop false false } ifelse
+        } BD
+
+        %% VALACC, OKA, MKACC are checking whether a glyph name can be split into base
+        %% letter + accent, and if so building a composite Type 1 char procedure.
+        /MKACC {
+            SRCH 3 -1 roll
+            SRCH 3 -1 roll
+            and {
+                3 dict begin
+                    /letter exch def
+                    /accent exch def
+                    /ifm FontMatrix load matrix invertmatrix def
+
+                    GS
+                        matrix SCM
+                        letter CBOX
+                        6 2 roll
+                        accent CBOX
+                        pop pop
+
+                        6 -1 roll
+                        7 I sub
+                        3 -1 roll
+                        4 I sub
+                        sub
+                        2 div
+                        7 -1 roll
+                        5 -1 roll
+                        sub
+                        add
+                        7 1 roll
+
+                        0 gt {
+                            (X) CHEI
+                            (x) CHEI
+                            2 copy
+                            add
+                            2 div
+                            5 -1 roll
+                            le {
+                                sub
+                            } {
+                                pop
+                                pop
+                                0
+                            } ifelse
+                            5 1 roll
+                            pop
+                            pop
+                        } {
+                            pop
+                            pop
+                            pop
+                            0
+                            3 1 roll
+                        } ifelse
+                    GR
+                    setcharwidth
+                    0 0 M
+                    GS
+                        ifm concat
+                        letter show
+                    GR
+                    M
+                    GS
+                        ifm concat
+                        accent show
+                    GR
+                end
+            } {
+                pop
+                pop
+            } ifelse
+            pop
+        } BD
+
+        dup /CharStrings get
+        0
+        4 I {
+            2 I exch OKA {
+                pop
+                pop
+                1 add
+            } if
+        } forall
+
+        3 -1 roll {
+            1 I /FID ne
+            2 I /CharStrings ne
+            and {
+                def
+            } {
+                pop
+                pop
+            } ifelse
+        } forall
+
+        1 I length
+        add
+        dict
+        exch {
+            2 I
+            3 1 roll
+            put
+        } forall
+
+        2 I {
+            2 copy OKA {
+                [ 3 1 roll /MKACC cvx ] cvx
+                2 I
+                3 1 roll
+                put
+            } {
+                pop
+            } ifelse
+        } forall
+
+        /CharStrings exch def
+
+        dup type /arraytype eq {
+            /FontMatrix FontMatrix 3 -1 roll 6 array CCM def
+        } {
+            pop
+        } ifelse
+
+        /Encoding exch def
+        currentdict
+    end
+    definefont
+    pop
+} BD
+
+end
