@@ -68,6 +68,14 @@ public:
     void invalidate(FontHandle font);
 
 public:
+    typedef MyError (*EmitFontUnitFn)(OutputBuffer& output,
+                                      uint32_t scaleX,
+                                      uint32_t scaleY);
+
+    typedef MyError (*EmitDrawUnitFn)(OutputBuffer& output,
+                                      const Draw::Matrix& matrix,
+                                      Offset<OS::Unit> translation);
+
     // For a Job subclass to create.
     struct Settings {
         const char* m_save;         // Save graphics state.
@@ -75,6 +83,9 @@ public:
 
         const char* m_saveVM;       // Save VM state (PS only).
         const char* m_restoreVM;    // Restore VM state (PS only).
+
+        EmitFontUnitFn m_emitFontUnit;
+        EmitDrawUnitFn m_emitDrawUnit;
     };
     GraphicsContext(OutputBuffer& output, const Settings& settings);
 

@@ -2,9 +2,70 @@
 
 #include "Private.h"
 
+static MyError pdfEmitFontUnit(OutputBuffer& output,
+                               uint32_t scaleX,
+                               uint32_t scaleY)
+{
+    MyError err;
+
+    if ((err = output.writeReal(1, scaleX)) != nullptr)
+        return err;
+    if ((err = output.str(" 0 0 ")) != nullptr)
+        return err;
+    if ((err = output.writeReal(1, scaleY)) != nullptr)
+        return err;
+
+    return output.str(" 0 0 cm\n");
+}
+
+static MyError pdfEmitDrawUnit(OutputBuffer& output,
+                               const Draw::Matrix& matrix,
+                               Offset<OS::Unit> translation)
+{
+    MyError err;
+
+    // Translation is in OS::Unit, so apply it before scaling to Draw units.
+    if (translation.dx != 0 || translation.dy != 0) {
+        if ((err = output.str("1 0 0 1 ")) != nullptr)
+            return err;
+        if ((err = output.numSpace(translation.dx)) != nullptr)
+            return err;
+        if ((err = output.numSpace(translation.dy)) != nullptr)
+            return err;
+        if ((err = output.str("cm\n")) != nullptr)
+            return err;
+    }
+
+    // Scale the CTM so Draw::Unit path coordinates can be output as raw integers.
+    if ((err = output.writeReal(matrix.a.raw(), 65536 * 256)) != nullptr)
+        return err;
+    if ((err = output.str(' ')) != nullptr)
+        return err;
+    if ((err = output.writeReal(matrix.b.raw(), 65536 * 256)) != nullptr)
+        return err;
+    if ((err = output.str(' ')) != nullptr)
+        return err;
+    if ((err = output.writeReal(matrix.c.raw(), 65536 * 256)) != nullptr)
+        return err;
+    if ((err = output.str(' ')) != nullptr)
+        return err;
+    if ((err = output.writeReal(matrix.d.raw(), 65536 * 256)) != nullptr)
+        return err;
+    if ((err = output.str(' ')) != nullptr)
+        return err;
+    if ((err = output.writeReal(matrix.e.raw(), 256)) != nullptr)
+        return err;
+    if ((err = output.str(' ')) != nullptr)
+        return err;
+    if ((err = output.writeReal(matrix.f.raw(), 256)) != nullptr)
+        return err;
+
+    return output.str(" cm\n");
+}
+
 // Norcroft requires the '='.
 static const GraphicsContext::Settings gcSettings = {
-    "q\n", "Q\n", nullptr, nullptr
+    "q\n", "Q\n", nullptr, nullptr, pdfEmitFontUnit, pdfEmitDrawUnit
 };
 
 JobWS::JobWS(FileHandle file, bool illustration, PDriverWS& ws)

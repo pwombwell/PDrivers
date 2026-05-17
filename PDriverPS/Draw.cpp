@@ -191,6 +191,9 @@ static MyError draw_outputtransformandflatness(const Draw::Matrix* matrix,
     if ((err = job.gc().save()) != nullptr)
         return err;
 
+    // See job.gc().ensureDrawUnits() for optimising PS output, but
+    // without equivalance with Acorn's PDrivers. Maybe Level3?
+
     Draw::Matrix defaultMatrix = Draw::Matrix::identity();
     const Draw::Matrix& drawMatrix = matrix ? *matrix : defaultMatrix;
 

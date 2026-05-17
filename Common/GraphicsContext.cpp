@@ -119,6 +119,8 @@ MyError GraphicsContext::ensureFontUnit()
     if ((err = save()) != nullptr)
         return err;
 
+    return m_settings.m_emitFontUnit(m_output, scaleX, scaleY);
+
     // Font units are in millipoints with an adjustable scale factor that
     // is usually 400 (the desktop really doesn't work well if it's not 400).
     // So there are 400 millipoints per OS unit. Apply a scale factor of
@@ -163,41 +165,5 @@ MyError GraphicsContext::ensureDrawUnit(const Draw::Matrix* matrix,
     if ((err = save()) != nullptr)
         return err;
 
-    // Translation is in OS::Unit, so apply it before scaling to Draw units.
-    if (translation.dx != 0 || translation.dy != 0) {
-        if ((err = m_output.str("1 0 0 1 ")) != nullptr)
-            return err;
-        if ((err = m_output.numSpace(translation.dx)) != nullptr)
-            return err;
-        if ((err = m_output.numSpace(translation.dy)) != nullptr)
-            return err;
-        if ((err = m_output.str("cm\n")) != nullptr)
-            return err;
-    }
-
-    // Scale the CTM so Draw::Unit path coordinates can be output as raw integers.
-    if ((err = m_output.writeReal(drawMatrix.a.raw(), 65536 * 256)) != nullptr)
-        return err;
-    if ((err = m_output.str(' ')) != nullptr)
-        return err;
-    if ((err = m_output.writeReal(drawMatrix.b.raw(), 65536 * 256)) != nullptr)
-        return err;
-    if ((err = m_output.str(' ')) != nullptr)
-        return err;
-    if ((err = m_output.writeReal(drawMatrix.c.raw(), 65536 * 256)) != nullptr)
-        return err;
-    if ((err = m_output.str(' ')) != nullptr)
-        return err;
-    if ((err = m_output.writeReal(drawMatrix.d.raw(), 65536 * 256)) != nullptr)
-        return err;
-    if ((err = m_output.str(' ')) != nullptr)
-        return err;
-    if ((err = m_output.writeReal(drawMatrix.e.raw(), 256)) != nullptr)
-        return err;
-    if ((err = m_output.str(' ')) != nullptr)
-        return err;
-    if ((err = m_output.writeReal(drawMatrix.f.raw(), 256)) != nullptr)
-        return err;
-
-    return m_output.str(" cm\n");
+    return m_settings.m_emitDrawUnit(m_output, drawMatrix, translation);
 }
