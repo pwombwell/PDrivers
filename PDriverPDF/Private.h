@@ -31,20 +31,6 @@ MyError output_PSstring(const uint8_t* str, uint32_t len,
 MyError output_PSstringBackwards(const uint8_t* str, uint32_t len,
                                           Output& output);
 
-/* Ensure that we are using the OS co-ordinate system. */
-MyError ensure_OScoords(Output& output, JobWS& job);
-
-/* Ensure that we are using the text co-ordinate system with the correct
- * current font factors.
- */
-MyError ensure_textcoords(Output& output, JobWS& job);
-
-/* Output save/restore and update the colour control information accordingly. */
-MyError output_save(JobWS& job);
-MyError output_gsave(JobWS& job);
-MyError output_restore(JobWS& job);
-MyError output_grestore(JobWS& job);
-
 /* Put an immediate string through OS_GSTrans and send the results. */
 MyError output_immgstring(const char *s, Output& output);
 

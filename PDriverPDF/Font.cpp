@@ -31,7 +31,7 @@ static void invalidate_fontstack(FontHandle font,
 {
 #if PSTextSpeedUps
     (void)psWS;
-    jobWS.m_context.invalidate(font);
+    jobWS.gc().invalidate(font);
 #else
     FontHandle* current = &psWS.globaltempws.fontPlotting.currentPSfont;
     if (*current == font) {
@@ -90,10 +90,10 @@ MyError font_stringstart(uint32_t& max_chars_minus1,
 {
     CoreWS& ws = CoreWS::instance();
     const FontPaintState& fontPaint = ws.fontPaint();
-    JobWS& jobWS = (JobWS&)coreJob;
+    JobWS& job = (JobWS&)coreJob;
 
     PDriverWS& psWS = (PDriverWS&)ws;
-    Output& output(jobWS.output());
+    Output& output(job.output());
     MyError err;
 
     max_chars_minus1 = 0xFF00u;
@@ -102,13 +102,13 @@ MyError font_stringstart(uint32_t& max_chars_minus1,
     passes = hasRubout ? 2 : 1;
 
 #if PSTextSpeedUps
-    jobWS.m_context.current().m_font = 0xffffffffu;
+    job.gc().current().m_font = 0xffffffffu;
 #endif
     (void)psWS;
     if ((err = pagebox_setmaxbox(coreJob)) != nullptr)
         return err;
 
-    return ensure_textcoords(output, jobWS);
+    return job.gc().ensureFontUnit();
 }
 
 /* The string finalisation routine. */

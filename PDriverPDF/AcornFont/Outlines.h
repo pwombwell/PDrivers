@@ -1,8 +1,6 @@
 #ifndef PDRIVERPDF_ACORNFONT_OUTLINESFILE_H
 #define PDRIVERPDF_ACORNFONT_OUTLINESFILE_H
 
-#include "FileBuffer.h"
-
 namespace AcornFont {
 
 
@@ -15,6 +13,7 @@ class Outlines
 {
 public:
     Outlines();
+    ~Outlines();
 
     struct Header;
     struct HeaderV8;
@@ -50,11 +49,9 @@ public:
         int32_t height;
     };
 
-    bool load(FileBuffer& buffer);
+    bool load(const char* path);
     void swap(Outlines& other);
 
-    const uint8_t* data() const { return m_buffer.data(); }
-    uint32_t length() const { return m_buffer.length(); }
     uint8_t version() const { return m_version; }
     int32_t designSize() const { return m_designSize; }
     uint32_t glyphChunkCount() const { return m_chunkCount; }
@@ -66,11 +63,28 @@ private:
     Outlines(const Outlines&);
     Outlines& operator=(const Outlines&);
 
-    FileBuffer m_buffer;
-    uint8_t    m_version;
-    int32_t    m_designSize;
-    uint32_t   m_chunkIndexOffset;
-    uint32_t   m_chunkCount;
+    struct GlyphEntry
+    {
+        GlyphEntry() : offset(0), length(0) {}
+
+        uint32_t offset;
+        uint32_t length;
+    };
+
+    void clear();
+    bool reserveGlyphData(uint32_t capacity);
+    bool appendGlyphData(uint32_t sourceCode,
+                         const uint8_t* data,
+                         uint32_t length);
+
+    GlyphEntry* m_glyphs;
+    uint32_t    m_glyphCount;
+    uint8_t*    m_glyphData;
+    uint32_t    m_glyphDataLength;
+    uint32_t    m_glyphDataCapacity;
+    uint8_t     m_version;
+    int32_t     m_designSize;
+    uint32_t    m_chunkCount;
 
 public: // norcroft namespace bug. bah.
     class GlyphData

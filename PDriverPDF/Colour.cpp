@@ -45,7 +45,7 @@ MyError colour_ensure(JobWS& job)
 
 #if PSCoordSpeedUps
     uint32_t rgb = job.realcolour;
-    GraphicsContext& ctx = job.m_context.current();
+    GraphicsContext::State& ctx = job.gc().current();
 
     if (!job.info.isColour()) {
         uint8_t grey = ColourUtils_rgbtogrey(rgb);

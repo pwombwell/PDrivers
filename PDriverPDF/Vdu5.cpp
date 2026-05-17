@@ -142,7 +142,7 @@ static MyError vdu5_emptybuffer(uint32_t count, CoreJobWS& coreJob)
     }
 
 #if PSCoordSpeedUps
-    if ((err = ensure_OScoords(output, job)) != nullptr)
+    if ((err = job.gc().ensureOSUnit()) != nullptr)
         return err;
     if ((err = colour_ensure(job)) != nullptr)
         return err;
@@ -195,7 +195,7 @@ MyError vdu5_delete(const Point<OS::Unit>& p, CoreJobWS& coreJob)
     Output& output(job.output());
 
 #if PSCoordSpeedUps
-    if ((err = ensure_OScoords(output, job)) != nullptr)
+    if ((err = job.gc().ensureOSUnit()) != nullptr)
         return err;
     if ((err = colour_ensure(job)) != nullptr)
         return err;

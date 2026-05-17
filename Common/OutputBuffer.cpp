@@ -107,54 +107,7 @@ MyError OutputBuffer::num(OS::Millipoint v)
 
 MyError OutputBuffer::num(Draw::Unit value)
 {
-    int32_t v = value.raw();
-    int sign = 0;
-    if (v < 0) {
-        sign = 1;
-        v = -v;
-    }
-
-    int32_t integer = v / 256;
-    int32_t rem = v % 256;
-
-    int32_t frac = 0;
-    if (rem != 0) {
-        frac = (rem * 10000 + (256 / 2)) / 256;
-        if (frac == 10000) {
-            frac = 0;
-            integer += 1;
-        }
-    }
-
-    MyError err = nullptr;
-    if (sign) {
-        if ((err = byte('-')) != nullptr)
-            return err;
-    }
-
-    if ((err = num(int32_t(integer))) != nullptr)
-        return err;
-
-    if (frac != 0) {
-        char buf[6];
-        buf[0] = '.';
-        buf[1] = (char)('0' + (frac / 1000) % 10);
-        buf[2] = (char)('0' + (frac / 100) % 10);
-        buf[3] = (char)('0' + (frac / 10) % 10);
-        buf[4] = (char)('0' + (frac % 10));
-        buf[5] = '\0';
-
-        int end = 4;
-        while (end > 1 && buf[end] == '0') {
-            buf[end] = '\0';
-            --end;
-        }
-
-        if ((err = str(buf)) != nullptr)
-            return err;
-    }
-
-    return nullptr;
+    return num(value.raw());
 }
 
 // `output_hexbyte`
@@ -252,4 +205,63 @@ MyError OutputBuffer::bput(uint8_t b)
         return nullptr;
 
     return flush();
+}
+
+MyError OutputBuffer::writeReal(int32_t numerator, int32_t denominator)
+{
+    if (denominator == 0)
+        return num(numerator);
+
+    const int32_t decimalPlaces = 8;
+    const int64_t decimalScale = 100000000;
+
+    int64_t n = numerator;
+    int64_t d = denominator;
+    bool negative = false;
+
+    if (n < 0) {
+        n = -n;
+        negative = !negative;
+    }
+    if (d < 0) {
+        d = -d;
+        negative = !negative;
+    }
+
+    int64_t integer = n / d;
+    int64_t rem = n % d;
+    int64_t frac = ((rem * decimalScale) + (d / 2)) / d;
+
+    if (frac == decimalScale) {
+        ++integer;
+        frac = 0;
+    }
+
+    MyError err = nullptr;
+    if (negative) {
+        if ((err = str('-')) != nullptr)
+            return err;
+    }
+
+    if ((err = num((int32_t)integer)) != nullptr)
+        return err;
+
+    if (frac == 0)
+        return nullptr;
+
+    char buf[decimalPlaces + 2];
+    buf[0] = '.';
+    for (int i = decimalPlaces; i >= 1; --i) {
+        buf[i] = char('0' + (frac % 10));
+        frac /= 10;
+    }
+    buf[decimalPlaces + 1] = '\0';
+
+    int end = decimalPlaces;
+    while (end > 1 && buf[end] == '0') {
+        buf[end] = '\0';
+        --end;
+    }
+
+    return str(buf);
 }

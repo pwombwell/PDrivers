@@ -100,6 +100,7 @@ REPLAY_COMMON_SRCS ?= \
  HostCompat/Replay.cpp \
  HostCompat/ReplayShims.cpp \
  Common/ColourPixelValues.cpp \
+ Common/GraphicsContext.cpp \
  Common/PlotDraw.cpp \
  Core/Colour.cpp \
  Core/ColourUtils.cpp \

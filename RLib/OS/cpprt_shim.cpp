@@ -37,10 +37,12 @@ void operator delete(void* p)
     free(p);
 }
 
-extern "C" void* __nw_v__FPvUiT2PFPv_v(void* existing,
-                                        unsigned int count,
-                                        unsigned int size,
-                                        void (*ctor)(void*))
+extern "C" {
+
+void* __nw_v__FPvUiT2PFPv_v(void* existing,
+                            unsigned int count,
+                            unsigned int size,
+                            void (*ctor)(void*))
 {
     if (size != 0 && count > ((unsigned int)-1) / size)
         return 0;
@@ -64,9 +66,9 @@ extern "C" void* __nw_v__FPvUiT2PFPv_v(void* existing,
     return p;
 }
 
-extern "C" void __dl_v__FPvUiPFPvi_v(void* p,
-                                      unsigned int size,
-                                      void (*dtor)(void*, int))
+void __dl_v__FPvUiPFPvi_v(void* p,
+                          unsigned int size,
+                          void (*dtor)(void*, int))
 {
     if (p == 0)
         return;
@@ -84,9 +86,10 @@ extern "C" void __dl_v__FPvUiPFPvi_v(void* p,
 // uses, but it does not parse global operator new[]/delete[] definitions correctly.
 
 typedef void (*fn0_t)(void);
-typedef void (*vec1_t)(void*);
-typedef void (*vec1i_t)(void*, int);
-typedef void (*vec2_t)(void*, void*);
+
+typedef void (*vec_ctor_t)(void*);
+typedef void (*vec_dtor_t)(void*, int);
+typedef void (*vec_copy_ctor_t)(void*, void*);
 
 struct DtorNode {
     fn0_t fn;
@@ -122,7 +125,7 @@ static void call_deferred_dtors_lifo()
     }
 }
 
-static void vc_walk_1(void* begin, void* end, int step, vec1_t fn)
+static void vc_walk_1(void* begin, void* end, int step, vec_ctor_t fn)
 {
     if (fn == 0 || step == 0) {
         return;
@@ -144,7 +147,7 @@ static void vc_walk_1(void* begin, void* end, int step, vec1_t fn)
     }
 }
 
-static void vc_walk_1i(void* begin, void* end, int step, vec1i_t fn)
+static void vc_walk_1i(void* begin, void* end, int step, vec_dtor_t fn)
 {
     if (fn == 0 || step == 0) {
         return;
@@ -170,7 +173,7 @@ static void vc_walk_2(void* dst_begin,
                       void* src_begin,
                       void* src_end,
                       size_t elem_size,
-                      vec2_t fn)
+                      vec_copy_ctor_t fn)
 {
     if (fn == 0 || elem_size == 0) {
         return;
@@ -186,8 +189,6 @@ static void vc_walk_2(void* dst_begin,
         src += elem_size;
     }
 }
-
-extern "C" {
 
 // Top-level ctor runner.
 void __cpp_initialise(void)
@@ -236,27 +237,40 @@ void __pvfn__Fv(void)
     abort();
 }
 
-// __vc(void* begin, void* end, int step, void (*fn)(void*))
-void __vc__FPvT1iPFPv_v(void* begin, void* end, int step, vec1_t fn)
+// xmapvec1: __vc(void* base, size_t count, int size, vec_ctor_t fn)
+void __vc__FPvUiiPFPv_v(void* base, size_t count, int size, vec_ctor_t ctor)
 {
-    vc_walk_1(begin, end, step, fn);
+    if (ctor == 0 || size == 0)
+        return;
+
+    char* p = (char*)base;
+    for (size_t i = 0; i < count; ++i) {
+        ctor(p);
+        p += size;
+    }
 }
 
-// __vc(void* begin, void* end, int step, void (*fn)(void*, int))
-void __vc__FPvT1iPFPvi_v(void* begin, void* end, int step, vec1i_t fn)
+// xmapvec1c: __vc(void* begin, void* end, int step, void (*fn)(void*))
+void __vc__FPvT1iPFPv_v(void* begin, void* end, int step, vec_ctor_t ctor)
 {
-    vc_walk_1i(begin, end, step, fn);
+    vc_walk_1(begin, end, step, ctor);
 }
 
-// __vc(void* dst_begin, void* src_begin, void* src_end,
-//      size_t elem_size, void (*fn)(void*, void*))
+// xmapvec1ci: __vc(void* begin, void* end, int step, void (*fn)(void*, int))
+void __vc__FPvT1iPFPvi_v(void* begin, void* end, int step, vec_dtor_t dtor)
+{
+    vc_walk_1i(begin, end, step, dtor);
+}
+
+// xmapvec2: __vc(void* dst_begin, void* src_begin, void* src_end,
+//                size_t elem_size, void (*fn)(void*, void*))
 void __vc__FPvN21UiPFPvT1_v(void* dst_begin,
                             void* src_begin,
                             void* src_end,
                             size_t elem_size,
-                            vec2_t fn)
+                            vec_copy_ctor_t copyCtor)
 {
-    vc_walk_2(dst_begin, src_begin, src_end, elem_size, fn);
+    vc_walk_2(dst_begin, src_begin, src_end, elem_size, copyCtor);
 }
 
 } // extern "C"

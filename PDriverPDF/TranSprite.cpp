@@ -234,14 +234,14 @@ MyError sprite_plottransformed(TransformedSprite& block, CoreJobWS& coreJob)
     Geometry::Size<uint32_t> clip(spriteWidth, spriteHeight); // potentially clipped size
 
 #if PSCoordSpeedUps
-    if ((err = ensure_OScoords(output, job)) != nullptr)
+    if ((err = job.gc().ensureOSUnit()) != nullptr)
         return err;
 #endif
-    if ((err = output_gsave(job)) != nullptr)
+    if ((err = job.gc().save()) != nullptr)
         return err;
 
     if (spriteWidth == 0 || spriteHeight == 0)
-        return output_grestore(job);
+        return job.gc().restore();
 
     if (!block.isMaskPlot()) {
         if ((err = sprite_checkR5bit4(block.sprite, block.plotAction, mapping)) != nullptr)
@@ -251,7 +251,7 @@ MyError sprite_plottransformed(TransformedSprite& block, CoreJobWS& coreJob)
             useMask = false;
 
         if ((block.plotAction & Sprite::PlotAction_GCOLMask) != OS::GCOLAction_Src)
-            return output_grestore(job);
+            return job.gc().restore();
     }
 
 #if Medusa
@@ -295,5 +295,5 @@ MyError sprite_plottransformed(TransformedSprite& block, CoreJobWS& coreJob)
     if (err)
         return err;
 
-    return output_grestore(job);
+    return job.gc().restore();
 }

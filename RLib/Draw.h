@@ -35,8 +35,7 @@ struct Matrix {
     Unit e, f;
 
     Matrix& operator=(const Matrix& rhs) {
-        a = rhs.a; b = rhs.b; c = rhs.c; d = rhs.d; e = rhs.e;
-        f = rhs.f;
+        a = rhs.a; b = rhs.b; c = rhs.c; d = rhs.d; e = rhs.e; f = rhs.f;
         return *this;
     }
 
@@ -44,6 +43,11 @@ struct Matrix {
         a = rhs.a; b = rhs.b; c = rhs.c; d = rhs.d;
         e = Unit::zero(); f = Unit::zero();
         return *this;
+    }
+
+    bool operator==(const Matrix& rhs) const {
+        return a == rhs.a && b == rhs.b && c == rhs.c && d == rhs.d &&
+               e == rhs.e && f == rhs.f;
     }
 
     static Matrix identity() {

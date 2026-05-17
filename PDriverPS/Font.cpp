@@ -30,7 +30,7 @@ static void invalidate_fontstack(FontHandle font,
                                  PDriverWS& psWS)
 {
 #if PSTextSpeedUps
-    jobWS.m_context.invalidate(font);
+    jobWS.gc().invalidate(font);
 #else
     FontHandle* current = &psWS.globaltempws.fontPlotting.currentPSfont;
     if (*current == font) {
@@ -115,9 +115,9 @@ MyError font_stringstart(uint32_t& max_chars_minus1,
                          CoreJobWS& coreJob)
 {
     CoreWS& ws = CoreWS::instance();
-    JobWS& jobWS = (JobWS&)coreJob;
+    JobWS& job = (JobWS&)coreJob;
     const FontPaintState& fontPaint = ws.fontPaint();
-    Output& output(jobWS.output());
+    Output& output(job.output());
     MyError err = nullptr;
 #if PSDebugFont
     if ((err = output.str("% font_stringstart\n")) != nullptr)
@@ -130,12 +130,12 @@ MyError font_stringstart(uint32_t& max_chars_minus1,
     passes = hasRubout ? 2 : 1;
 
 #if PSCoordSpeedUps
-    return ensure_textcoords(output, jobWS);
+    return ensure_textcoords(output, job);
 #else
     uint32_t scale_x, scale_y;
     if ((err = Font::readScaleFactor(scale_x, scale_y)) != nullptr)
         return err;
-    if ((err = output_gsave(output, jobWS)) != nullptr)
+    if ((err = job.gc().push()) != nullptr)
         return err;
     if ((err = output_coordpair(scale_x, scale_y, output)) != nullptr)
         return err;
@@ -146,16 +146,16 @@ MyError font_stringstart(uint32_t& max_chars_minus1,
 /* The string finalisation routine. */
 MyError font_stringend(CoreJobWS& coreJob)
 {
-    JobWS& jobWS = (JobWS&)coreJob;
+    JobWS& job = (JobWS&)coreJob;
 #if PSCoordSpeedUps
 #if PSDebugFont
-    Output& output(jobWS.output());
+    Output& output(job.output());
     MyError err = output.str("% font_stringend\n");
     if (err) {
         return err;
     }
 #endif
-    (void)jobWS;
+    (void)job;
     return nullptr;
 #else
 #if PSDebugFont
@@ -164,7 +164,7 @@ MyError font_stringend(CoreJobWS& coreJob)
         return err;
     }
 #endif
-    return output_grestore(output, jobWS);
+    return job.gc().pop();
 #endif
 }
 

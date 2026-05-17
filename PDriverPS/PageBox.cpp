@@ -100,7 +100,7 @@ static void pagebox_mergepointintopagebbox(OS::Unit x,
                                            const UserRectangle& rect,
                                            Rect<PS::Unit>& out)
 {
-#if 1
+#if 0
     // Norcroft refuses to pass structs with methods in regs.
 
     // OS::Units are 1/180th inch. PS::Units are 1/72th inch.
@@ -157,6 +157,12 @@ static void pagebox_mergepointintopagebbox(OS::Unit x,
 
     const int32_t divisor = 1000 << 12;
 
+    debugLog("bbox div divisor:%d check_blx:%lld q:%lld rem:%lld",
+         divisor,
+         ((int64_t)rect.rectbottomleft.x.raw() << 12),
+         ((int64_t)rect.rectbottomleft.x.raw() << 12) / divisor,
+         ((int64_t)rect.rectbottomleft.x.raw() << 12) % divisor);
+
     int64_t qX = scaledX / divisor;
     int64_t qY = scaledY / divisor;
     int64_t remX = scaledX % divisor;
@@ -172,46 +178,64 @@ static void pagebox_mergepointintopagebbox(OS::Unit x,
         qY -= 1;
     }
 
-    debugLog("bbox merge point:%d,%d bl:%d,%d box:%d,%d matrix:%d,%d,%d,%d scaled:%lld,%lld q:%lld,%lld rem:%lld,%lld before:%d,%d,%d,%d",
-             x.raw(),
-             y.raw(),
-             rect.rectbottomleft.x.raw(),
-             rect.rectbottomleft.y.raw(),
-             rect.rectbox.width.raw(),
-             rect.rectbox.height.raw(),
-             rect.recttransform.a.raw(),
-             rect.recttransform.b.raw(),
-             rect.recttransform.c.raw(),
-             rect.recttransform.d.raw(),
-             scaledX,
-             scaledY,
-             qX,
-             qY,
-             remX,
-             remY,
-             out.x0.raw(),
-             out.y0.raw(),
-             out.x1.raw(),
-             out.y1.raw());
+int64_t qX64 = scaledX / divisor;
+int64_t qY64 = scaledY / divisor;
+int64_t remX64 = scaledX % divisor;
+int64_t remY64 = scaledY % divisor;
 
-    if (out.x0 > qX)
-        out.x0 = PS::Unit((int32_t)qX);
+debugLog("bbox merge point:%d,%d bl:%d,%d scaled32:%d,%d q:%d,%d rem:%d,%d before:%d,%d,%d,%d",
+         x.raw(),
+         y.raw(),
+         rect.rectbottomleft.x.raw(),
+         rect.rectbottomleft.y.raw(),
+         (int32_t)scaledX,
+         (int32_t)scaledY,
+         (int32_t)qX64,
+         (int32_t)qY64,
+         (int32_t)remX64,
+         (int32_t)remY64,
+         out.x0.raw(),
+         out.y0.raw(),
+         out.x1.raw(),
+         out.y1.raw());
 
-    if (out.y0 > qY)
-        out.y0 = PS::Unit((int32_t)qY);
+    if (out.x0 > qX) {
+    debugLog("bbox winner x0 point:%d,%d bl:%d,%d scaled:%lld,%lld q:%lld rem:%lld",
+             x.raw(), y.raw(),
+             rect.rectbottomleft.x.raw(), rect.rectbottomleft.y.raw(),
+             scaledX, scaledY, qX, remX);
+    out.x0 = PS::Unit((int32_t)qX);
+}
 
-    if (remX != 0)
-        qX += 1;
+if (out.y0 > qY) {
+    debugLog("bbox winner y0 point:%d,%d bl:%d,%d scaled:%lld,%lld q:%lld rem:%lld",
+             x.raw(), y.raw(),
+             rect.rectbottomleft.x.raw(), rect.rectbottomleft.y.raw(),
+             scaledX, scaledY, qY, remY);
+    out.y0 = PS::Unit((int32_t)qY);
+}
 
-    if (remY != 0)
-        qY += 1;
+if (remX != 0)
+    qX += 1;
 
-    if (out.x1 < qX)
-        out.x1 = PS::Unit((int32_t)qX);
+if (remY != 0)
+    qY += 1;
 
-    if (out.y1 < qY)
-        out.y1 = PS::Unit((int32_t)qY);
+if (out.x1 < qX) {
+    debugLog("bbox winner x1 point:%d,%d bl:%d,%d scaled:%lld,%lld ceil:%lld rem:%lld",
+             x.raw(), y.raw(),
+             rect.rectbottomleft.x.raw(), rect.rectbottomleft.y.raw(),
+             scaledX, scaledY, qX, remX);
+    out.x1 = PS::Unit((int32_t)qX);
+}
 
+if (out.y1 < qY) {
+    debugLog("bbox winner y1 point:%d,%d bl:%d,%d scaled:%lld,%lld ceil:%lld rem:%lld",
+             x.raw(), y.raw(),
+             rect.rectbottomleft.x.raw(), rect.rectbottomleft.y.raw(),
+             scaledX, scaledY, qY, remY);
+    out.y1 = PS::Unit((int32_t)qY);
+}
     debugLog("bbox merge after:%d,%d,%d,%d",
              out.x0.raw(),
              out.y0.raw(),
@@ -394,7 +418,8 @@ MyError pagebox_setup(int32_t copies,
     if ((err = output.str("PDdict begin\n")) != nullptr)
         return err;
 
-    if ((err = output_save(job)) != nullptr)
+    // Save VM state (for restoration at the end of the page).
+    if ((err = job.gc().saveVM()) != nullptr)
         return err;
 
     if ((err = output.num(job.pageSize.rect.x0)) != nullptr)
@@ -414,6 +439,8 @@ MyError pagebox_setup(int32_t copies,
     if ((err = output.str(" MP \n")) != nullptr)
         return err;
 
+    // Do standard graphics state set-up (done here because the PostScript
+    // prologue is not supposed to change the graphics state).
     return output.str("PS\n");
 }
 
@@ -432,19 +459,19 @@ MyError pagebox_nextbox(uint32_t& copies,
         return err;
 #endif
 
-    const UserRectangle *rect = document.takeCurrentRect();
+    const UserRectangle* rect = document.takeCurrentRect();
 
-    UserRectangle *rectlist = coreJob.rectlist.head();
+    UserRectangle* rectlist = coreJob.rectlist.head();
 
     if (rect != rectlist) {
         if ((err = pagebox_setmaxbox(job)) != nullptr)
             return err;
-        if ((err = output_restore(job)) != nullptr)
+        if ((err = job.gc().restoreVM()) != nullptr)
             return err;
     }
 
     if (rect == nullptr) {
-        if ((err = output_restore(job)) != nullptr)
+        if ((err = job.gc().restoreVM()) != nullptr)
             return err;
         if ((err = output.num(copies)) != nullptr)
             return err;
@@ -458,9 +485,13 @@ MyError pagebox_nextbox(uint32_t& copies,
         return nullptr;
     }
 
+    // Otherwise, the VM state is currently more or less that supplied by the
+    // PostScript prologue. In particular, this means that no VDU 5 characters
+    // are defined.
     vdu5_changed(coreJob, (uint32_t)-1);
 
-    if ((err = output_save(job)) != nullptr)
+    // Otherwise, save the VM state for the next rectangle.
+    if ((err = job.gc().saveVM()) != nullptr)
         return err;
 
     coreJob.usersbg = rect->rectanglebg;
@@ -468,16 +499,6 @@ MyError pagebox_nextbox(uint32_t& copies,
     coreJob.usersbottomleft.x = rect->rectbottomleft.x;
     coreJob.usersbottomleft.y = rect->rectbottomleft.y;
 
-    debugLog("bbox nextbox rect:%p bl:%d,%d box:%d,%d matrix:%d,%d,%d,%d",
-             rect,
-             rect->rectbottomleft.x.raw(),
-             rect->rectbottomleft.y.raw(),
-             rect->rectbox.width.raw(),
-             rect->rectbox.height.raw(),
-             rect->recttransform.a.raw(),
-             rect->recttransform.b.raw(),
-             rect->recttransform.c.raw(),
-             rect->recttransform.d.raw());
     if ((err = output.writeCoord(rect->rectbottomleft.x)) != nullptr)
         return err;
     if ((err = output.str(" MP ")) != nullptr)
@@ -506,7 +527,7 @@ MyError pagebox_nextbox(uint32_t& copies,
     coreJob.usersbox.width = rect->rectbox.width;
     coreJob.usersbox.height = rect->rectbox.height;
 
-    if ((err = output_coordpair(rect->rectbox, output)) != nullptr)
+    if ((err = output.writeCoordPair(rect->rectbox)) != nullptr)
         return err;
     if ((err = output.str("MC\n")) != nullptr)
         return err;
@@ -537,7 +558,7 @@ MyError pagebox_setmaxbox(CoreJobWS& coreJob)
 #endif
 
     if (document.clipped()) {
-        if ((err = output_grestore(job)) != nullptr)
+        if ((err = job.gc().restore()) != nullptr)
             return err;
         document.setClipped(false);
     }
@@ -583,13 +604,13 @@ MyError pagebox_setnewbox(const Geometry::Rect<OS::Unit>& box, CoreJobWS& coreJo
     MyError err;
     if ((err = pagebox_setmaxbox(job)) != nullptr)
         return err;
-    if ((err = output_gsave(job)) != nullptr)
+    if ((err = job.gc().save()) != nullptr)
         return err;
     document.setClipped(true);
 
-    if ((err = output_coordpair(box.bottomLeft(), output)) != nullptr)
+    if ((err = output.writeCoordPair(box.bottomLeft())) != nullptr)
         return err;
-    if ((err = output_coordpair(box.topRight(), output)) != nullptr)
+    if ((err = output.writeCoordPair(box.topRight())) != nullptr)
         return err;
     return output.str("Cp\n");
 }

@@ -260,7 +260,7 @@ static MyError jpeg_do_output(const uint8_t *jpeg, uint32_t length,
             return err;
     }
 
-    if ((err = output_grestore(job)) != nullptr)
+    if ((err = job.gc().restore()) != nullptr)
         return err;
 
     return XJPEG_PDriverIntercept(1);
@@ -312,7 +312,7 @@ MyError jpeg_plotscaled(const uint8_t *jpeg,
         return err;
 #endif
 
-    if ((err = output_gsave(job)) != nullptr)
+    if ((err = job.gc().save()) != nullptr)
         return err;
     if ((err = jpeg_translate_by(x.raw(), y.raw(), output)) != nullptr)
         return err;
@@ -361,7 +361,7 @@ static MyError commonPrologue(const uint8_t* jpeg, uint32_t length,
         return err;
 #endif
 
-    if ((err = output_gsave(job)) != nullptr)
+    if ((err = job.gc().save()) != nullptr)
         return err;
 
     return nullptr;

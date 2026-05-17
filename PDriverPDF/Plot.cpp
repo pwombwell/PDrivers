@@ -16,7 +16,7 @@ static MyError plotPrepareOutput(Output& output,
                                  JobWS& job)
 {
 #if PSCoordSpeedUps
-    MyError err = ensure_OScoords(output, job);
+    MyError err = job.gc().ensureOSUnit();
     if (err != nullptr)
         return err;
 

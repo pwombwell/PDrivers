@@ -188,7 +188,7 @@ static MyError draw_outputtransformandflatness(const Draw::Matrix* matrix,
         return err;
 #endif
 
-    if ((err = output_gsave(job)) != nullptr)
+    if ((err = job.gc().save()) != nullptr)
         return err;
 
     Draw::Matrix defaultMatrix = Draw::Matrix::identity();
@@ -605,7 +605,7 @@ MyError draw_boundaryonly(Draw::Path path,
     if ((err = output.str("0 LW St ")) != nullptr)
         return err;
  
-    return output_grestore(job);
+    return job.gc().restore();
 }
 
 MyError draw_interiornobdry(Draw::Path path,
@@ -639,7 +639,7 @@ MyError draw_interior(Draw::Path path,
     }
     if ((err = output.str("fill ")) != nullptr)
         return err;
-    return output_grestore(job);
+    return job.gc().restore();
 }
 
 MyError draw_interiorwithbdry(Draw::Path path,
@@ -718,7 +718,7 @@ static MyError draw_stroke_easy(Draw::Path path,
     if ((err = output.str(" LW St ")) != nullptr)
         return err;
 
-    return output_grestore(job);
+    return job.gc().restore();
 }
 
 MyError draw_stroke(Draw::Path path,
@@ -793,7 +793,7 @@ MyError draw_stroke(Draw::Path path,
     if ((err = draw_outputbysubpaths(flattenedPath, psWS, output)) != nullptr)
         return err;
 
-    return output_grestore(job);
+    return job.gc().restore();
 }
 
 MyError draw_thinstroke(Draw::Path path,
@@ -817,5 +817,5 @@ MyError draw_thinstroke(Draw::Path path,
     if ((err = output.str("0 LW St ")) != nullptr)
         return err;
 
-    return output_grestore(job);
+    return job.gc().restore();
 }

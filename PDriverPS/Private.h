@@ -21,12 +21,6 @@ MyError ensure_OScoords(Output& output, JobWS& jobWS);
  */
 MyError ensure_textcoords(Output& output, JobWS& jobWS);
 
-/* Output save/restore and update the colour control information accordingly. */
-MyError output_save(JobWS& jobWS);
-MyError output_gsave(JobWS& jobWS);
-MyError output_restore(JobWS& jobWS);
-MyError output_grestore(JobWS& jobWS);
-
 /* Put an immediate string through OS_GSTrans and send the results. */
 MyError output_immgstring(const char* s, Output& output);
 

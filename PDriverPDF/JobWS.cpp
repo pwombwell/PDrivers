@@ -2,6 +2,19 @@
 
 #include "Private.h"
 
+// Norcroft requires the '='.
+static const GraphicsContext::Settings gcSettings = {
+    "q\n", "Q\n", nullptr, nullptr
+};
+
+JobWS::JobWS(FileHandle file, bool illustration, PDriverWS& ws)
+    : CoreJobWS(file, illustration, ws)
+    , m_output(file)
+    , m_gc(m_output, gcSettings)
+    , m_fontHandleNameCache(ws.fontlist)
+    , m_chunkPainter(*this)
+{ }
+
 JobWS::~JobWS()
 {
     // This has drifted from PDriverPS. Make them the same again.
@@ -24,7 +37,6 @@ JobWS::init(const char* title)
 
     jobaccents = false;
 
-    m_context.reset();
     jobclipped = false;
     jobbaseclip = 0;
 

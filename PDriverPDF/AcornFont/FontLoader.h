@@ -1,7 +1,8 @@
 #ifndef PDRIVERPDF_ACORNFONT_RISCOSFONTLOADER_H
 #define PDRIVERPDF_ACORNFONT_RISCOSFONTLOADER_H
 
-#include "FileBuffer.h"
+#include "Metrics.h"
+#include "Outlines.h"
 
 #include "RLib/Font/FindTransform.h"
 
@@ -13,8 +14,8 @@ struct FontLoadResult
 {
     FontLoadResult();
 
-    FileBuffer          outlines;
-    FileBuffer          metrics;
+    Outlines            outlines;
+    Metrics             metrics;
     bool                transformUsed;
     Font::FindTransform transform;
     char                resolvedDirectory[768];
@@ -32,18 +33,13 @@ public:
               uint32_t encoding);
 
 private:
-    bool loadFirstExisting(FileBuffer& buffer,
-                           const char* directory,
-                           const char* leaf1,
-                           const char* leaf2,
-                           const char* leaf3,
-                           const char* leaf4) const;
     bool loadResolved(FontLoadResult& result,
                       const char* directory,
                       uint32_t encoding,
                       uint32_t depth);
     bool loadAliasedOutlines(FontLoadResult& result,
                              const char* directory,
+                             const char* aliasPath,
                              const char* leaf1,
                              const char* leaf2,
                              const char* leaf3,

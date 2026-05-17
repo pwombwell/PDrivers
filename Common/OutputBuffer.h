@@ -5,6 +5,7 @@
 #include "RLib/Draw.h"
 #include "RLibX/OS.h"
 
+// Size of buffer before it flushes.
 #define OUTPUT_BUFFER_SIZE 90
 
 namespace riscos { namespace Utils { class String; }}
@@ -34,7 +35,12 @@ public:
     MyError num(uint8_t v);
     MyError num(int32_t v);       // `output_number`
     MyError num(uint32_t v);
+
+    // PDriverPS and PDriverPDF can usually output integers for
+    // millipoints as it has scaled the coordinate system
+    // appropriately using `ensure_textcoords`.
     MyError num(OS::Millipoint v);
+
     MyError num(Draw::Unit v);
 
     // Outputs as decimal text followed by a space.
@@ -47,6 +53,9 @@ public:
     MyError hex(uint8_t value); // `output_hexbyte`
 
 //    MyError var(const char* v); // `output_variable`
+
+    // PDF needs to scale more than PostScript.
+    MyError writeReal(int32_t numerator, int32_t denominator);
 
     MyError flush();
     uint8_t col() const { return m_col; }

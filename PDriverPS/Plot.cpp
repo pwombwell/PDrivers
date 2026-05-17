@@ -25,15 +25,14 @@ static MyError plotPrepareOutput(Output& output,
 #endif
 }
 
-static MyError ps_fillAndStroke(Output& output,
-                                JobWS& job)
+static MyError ps_fillAndStroke(Output& output, JobWS& job)
 {
-    MyError err = output_gsave(job);
+    MyError err = job.gc().save();
     if (err != nullptr)
         return err;
     if ((err = output.str("fill\n")) != nullptr)
         return err;
-    if ((err = output_grestore(job)) != nullptr)
+    if ((err = job.gc().restore()) != nullptr)
         return err;
 
     return output.str("stroke\n");

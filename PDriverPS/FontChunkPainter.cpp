@@ -25,7 +25,7 @@ bool PSFontChunkPainter::changeFont(FontHandle font)
 #if PSTextSpeedUps
     // Are we out of step with the PostScript font? If so, we want to
     // update PostScript.
-    GraphicsContext& ctx(m_job.m_context.current());
+    GraphicsContext::State& ctx(m_job.gc().current());
     if (ctx.m_font == font)
         return false;
 
@@ -131,7 +131,7 @@ MyError PSFontChunkPainter::justifying(const uint8_t* chunk, size_t length,
         return err;
 #if PSAxisAlignedJustification
     if ((flags & Font::PaintFlag_Matrix) != 0) {
-        if ((err = output.str("IT ")) != nullptr)
+        if ((err = output.str("IT ")) != nullptr) // Inverse transform.
             return err;
     }
 #endif
@@ -143,7 +143,7 @@ MyError PSFontChunkPainter::justifying(const uint8_t* chunk, size_t length,
         return err;
 #if PSAxisAlignedJustification
     if ((flags & Font::PaintFlag_Matrix) != 0) {
-        if ((err = output.str("IT ")) != nullptr)
+        if ((err = output.str("IT ")) != nullptr) // Inverse transform.
             return err;
     }
 #endif
@@ -172,7 +172,7 @@ MyError PSFontChunkPainter::justifying(const uint8_t* chunk, size_t length,
             return err;
 #if PSAxisAlignedJustification
         if ((flags & Font::PaintFlag_Matrix) != 0) {
-            if ((err = output.str("IT ")) != nullptr)
+            if ((err = output.str("IT ")) != nullptr) // Inverse transform.
                 return err;
         }
 #endif

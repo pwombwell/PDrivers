@@ -40,42 +40,6 @@ static MyError readescapestate(int *escaped) {
 }
 #endif
 
-#if DevelopmentChecks
-static _kernel_oserror saveoverflowdisaster = {
-    0,
-    "DISASTER: Too many 'save's or 'gsave's"
-};
-
-static _kernel_oserror restoreunderflowdisaster = {
-    0,
-    "DISASTER: Too many 'restore's or 'grestore's"
-};
-#endif
-
-static MyError context_push(JobWS& jobWS)
-{
-#if DevelopmentChecks
-    if (!jobWS.m_context.push())
-        return &saveoverflowdisaster;
-#else
-    jobWS.m_context.push();
-#endif
-
-    return nullptr;
-}
-
-static MyError context_pop(JobWS& jobWS)
-{
-#if DevelopmentChecks
-    if (!jobWS.m_context.pop())
-        return &restoreunderflowdisaster;
-#else
-    jobWS.m_context.pop();
-#endif
-
-    return nullptr;
-}
-
 static MyError output_expansionbuffer(PDriverWS& ws,
                                       int32_t len,
                                       Output& output)
@@ -88,7 +52,7 @@ MyError ensure_OScoords(Output& output, JobWS& job)
 {
     if (job.coordsystem) {
         job.coordsystem = false;
-        return output_grestore(job);
+        return job.gc().restore();
     }
     return nullptr;
 }
@@ -96,69 +60,32 @@ MyError ensure_OScoords(Output& output, JobWS& job)
 /* Ensure that we are using the text co-ordinate system with the correct
  * current font factors.
  */
-MyError ensure_textcoords(Output& output, JobWS& jobWS)
+MyError ensure_textcoords(Output& output, JobWS& job)
 {
     uint32_t scaleX, scaleY;
     MyError err = Font::readScaleFactor(scaleX, scaleY);
     if (err)
         return err;
 
-    if (jobWS.coordsystem &&
-        jobWS.coordscaleX == scaleX &&
-        jobWS.coordscaleY == scaleY) {
+    if (job.coordsystem &&
+        job.coordscaleX == scaleX &&
+        job.coordscaleY == scaleY) {
         return nullptr;
     }
 
-    if ((err = ensure_OScoords(output, jobWS)) != nullptr)
+    if ((err = ensure_OScoords(output, job)) != nullptr)
         return err;
 
-    jobWS.coordsystem = true;
-    jobWS.coordscaleX = scaleX;
-    jobWS.coordscaleY = scaleY;
+    job.coordsystem = true;
+    job.coordscaleX = scaleX;
+    job.coordscaleY = scaleY;
 
-    if ((err = output_gsave(jobWS)) != nullptr)
+    if ((err = job.gc().save()) != nullptr)
         return err;
 
     if ((err = output_coordpair(scaleX, scaleY, output)) != nullptr)
         return err;
     return output.str("TS\n");
-}
-
-// Output a "save" and update the (font and) colour control information accordingly.
-MyError output_save(JobWS& job)
-{
-    MyError err = job.output().str("S\n");
-    if (err)
-        return err;
-
-    return context_push(job);
-}
-
-MyError output_gsave(JobWS& job)
-{
-    MyError err = job.output().str("GS\n");
-    if (err)
-        return err;
-
-    return context_push(job);
-}
-
-MyError output_restore(JobWS& job)
-{
-    MyError err = job.output().str("R\n");
-    if (err)
-        return err;
-
-    return context_pop(job);
-}
-
-MyError output_grestore(JobWS& job)
-{
-    MyError err = job.output().str("GR\n");
-    if (err)
-        return err;
-
-    return context_pop(job);
 }
 
 MyError output_immgstring(const char* s, Output& output)

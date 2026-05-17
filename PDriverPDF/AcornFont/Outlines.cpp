@@ -2,109 +2,274 @@
 
 #include "Outlines.h"
 
+#include "FileReader.h"
+
 #include <string.h>
 
 namespace AcornFont {
 
+static uint32_t readU32(const uint8_t* ptr)
+{
+    uint32_t value;
+    memcpy(&value, ptr, sizeof(value));
+    return value;
+}
+
 Outlines::Outlines()
-    : m_buffer()
+    : m_glyphs(nullptr)
+    , m_glyphCount(0)
+    , m_glyphData(nullptr)
+    , m_glyphDataLength(0)
+    , m_glyphDataCapacity(0)
     , m_version(0)
     , m_designSize(0)
-    , m_chunkIndexOffset(0)
     , m_chunkCount(0)
 {
 }
 
-bool Outlines::load(FileBuffer& buffer)
+bool Outlines::load(const char* path)
 {
-    if (buffer.length() < sizeof(Outlines::Header))
+    clear();
+
+    FileReader file;
+    if (!file.open(path))
         return false;
 
-    const Header* header = (const Header*)buffer.data();
-    if (memcmp(header->tag, "FONT", 4) != 0)
+    if (file.length() < sizeof(Outlines::Header))
         return false;
 
-    int32_t designSize = header->designSize;
+    Header header;
+    if (!file.readAt(0, &header, sizeof(header)) ||
+        memcmp(header.tag, "FONT", 4) != 0)
+        return false;
+
+    int32_t designSize = header.designSize;
     if (designSize <= 0)
         return false;
 
     uint32_t chunkIndexOffset;
     uint32_t chunkCount;
-    if (header->version < 8) {
+    if (header.version < 8) {
         chunkIndexOffset = sizeof(Outlines::Header);
         chunkCount = 8;
     } else {
-        if (buffer.length() < sizeof(Header) + sizeof(HeaderV8))
+        if (file.length() < sizeof(Header) + sizeof(HeaderV8))
             return false;
 
-        const HeaderV8* headerV8 =
-            (const HeaderV8*)(buffer.data() +
-                                           sizeof(Header));
-        chunkIndexOffset = headerV8->chunkIndexOffset;
-        chunkCount = headerV8->chunkCount;
+        HeaderV8 headerV8;
+        if (!file.readAt(sizeof(Header), &headerV8, sizeof(headerV8)))
+            return false;
+
+        chunkIndexOffset = headerV8.chunkIndexOffset;
+        chunkCount = headerV8.chunkCount;
     }
 
-    if (chunkCount == 0 ||
-        chunkIndexOffset + ((chunkCount + 1) * 4) > buffer.length())
+    if (chunkCount > 0xffffffffu / 32)
         return false;
 
-    m_buffer.swap(buffer);
-    m_version = header->version;
+    uint32_t indexBytes = (chunkCount + 1) * sizeof(uint32_t);
+    if (chunkCount == 0 ||
+        chunkIndexOffset > file.length() ||
+        indexBytes > file.length() - chunkIndexOffset)
+        return false;
+
+    uint32_t* chunkIndex = new uint32_t[chunkCount + 1];
+    if (chunkIndex == nullptr)
+        return false;
+
+    if (!file.readAt(chunkIndexOffset, chunkIndex, indexBytes)) {
+        delete[] chunkIndex;
+        return false;
+    }
+
+    uint32_t glyphCount = chunkCount * 32;
+    GlyphEntry* glyphs = new GlyphEntry[glyphCount];
+    if (glyphs == nullptr) {
+        delete[] chunkIndex;
+        return false;
+    }
+
+    m_glyphs = glyphs;
+    m_glyphCount = glyphCount;
+    m_version = header.version;
     m_designSize = designSize;
-    m_chunkIndexOffset = chunkIndexOffset;
     m_chunkCount = chunkCount;
+
+    for (uint32_t chunkNo = 0; chunkNo < chunkCount; ++chunkNo) {
+        uint32_t chunkStart = chunkIndex[chunkNo];
+        uint32_t chunkEnd = chunkIndex[chunkNo + 1];
+        if (chunkStart >= chunkEnd || chunkEnd > file.length())
+            continue;
+
+        uint32_t chunkLength = chunkEnd - chunkStart;
+        uint8_t* chunk = new uint8_t[chunkLength];
+        if (chunk == nullptr) {
+            delete[] chunkIndex;
+            clear();
+            return false;
+        }
+
+        if (!file.readAt(chunkStart, chunk, chunkLength)) {
+            delete[] chunk;
+            delete[] chunkIndex;
+            clear();
+            return false;
+        }
+
+        uint32_t chunkData = (m_version >= 7) ? sizeof(ChunkHeader) : 0;
+        if (chunkData < chunkLength) {
+            uint32_t bodyLength = chunkLength - chunkData;
+            const uint8_t* body = chunk + chunkData;
+
+            for (uint32_t charNo = 0; charNo < 32; ++charNo) {
+                if (((charNo + 1) * sizeof(uint32_t)) > bodyLength)
+                    break;
+
+                uint32_t charOffset = readU32(body + (charNo * sizeof(uint32_t)));
+                if (charOffset == 0 || charOffset >= bodyLength)
+                    continue;
+
+                uint32_t glyphEnd = bodyLength;
+                for (uint32_t nextChar = 0; nextChar < 32; ++nextChar) {
+                    if (((nextChar + 1) * sizeof(uint32_t)) > bodyLength)
+                        break;
+
+                    uint32_t nextOffset = readU32(body + (nextChar * sizeof(uint32_t)));
+                    if (nextOffset > charOffset && nextOffset < glyphEnd)
+                        glyphEnd = nextOffset;
+                }
+
+                if (!appendGlyphData((chunkNo * 32) + charNo,
+                                     body + charOffset,
+                                     glyphEnd - charOffset)) {
+                    delete[] chunk;
+                    delete[] chunkIndex;
+                    clear();
+                    return false;
+                }
+            }
+        }
+
+        delete[] chunk;
+    }
+
+    delete[] chunkIndex;
 
     return true;
 }
 
+void Outlines::clear()
+{
+    delete[] m_glyphs;
+    delete[] m_glyphData;
+
+    m_glyphs = nullptr;
+    m_glyphCount = 0;
+    m_glyphData = nullptr;
+    m_glyphDataLength = 0;
+    m_glyphDataCapacity = 0;
+    m_version = 0;
+    m_designSize = 0;
+    m_chunkCount = 0;
+}
+
+bool Outlines::reserveGlyphData(uint32_t capacity)
+{
+    if (capacity <= m_glyphDataCapacity)
+        return true;
+
+    uint32_t newCapacity = m_glyphDataCapacity == 0 ? 4096 : m_glyphDataCapacity;
+    while (newCapacity < capacity) {
+        if (newCapacity > 0x7fffffffu)
+            return false;
+        newCapacity *= 2;
+    }
+
+    uint8_t* newData = new uint8_t[newCapacity];
+    if (newData == nullptr)
+        return false;
+
+    if (m_glyphDataLength != 0)
+        memcpy(newData, m_glyphData, m_glyphDataLength);
+
+    delete[] m_glyphData;
+    m_glyphData = newData;
+    m_glyphDataCapacity = newCapacity;
+    return true;
+}
+
+bool Outlines::appendGlyphData(uint32_t sourceCode,
+                               const uint8_t* data,
+                               uint32_t length)
+{
+    if (sourceCode >= m_glyphCount || length == 0)
+        return false;
+
+    if (length > 0xffffffffu - m_glyphDataLength)
+        return false;
+
+    uint32_t offset = m_glyphDataLength;
+    if (!reserveGlyphData(offset + length))
+        return false;
+
+    memcpy(m_glyphData + offset, data, length);
+    m_glyphDataLength += length;
+
+    m_glyphs[sourceCode].offset = offset;
+    m_glyphs[sourceCode].length = length;
+    return true;
+}
+
+Outlines::~Outlines()
+{
+    clear();
+}
+
 void Outlines::swap(Outlines& other)
 {
-    m_buffer.swap(other.m_buffer);
-
+    GlyphEntry* glyphs = m_glyphs;
+    uint32_t glyphCount = m_glyphCount;
+    uint8_t* glyphData = m_glyphData;
+    uint32_t glyphDataLength = m_glyphDataLength;
+    uint32_t glyphDataCapacity = m_glyphDataCapacity;
     uint8_t version = m_version;
     int32_t designSize = m_designSize;
-    uint32_t chunkIndexOffset = m_chunkIndexOffset;
     uint32_t chunkCount = m_chunkCount;
 
+    m_glyphs = other.m_glyphs;
+    m_glyphCount = other.m_glyphCount;
+    m_glyphData = other.m_glyphData;
+    m_glyphDataLength = other.m_glyphDataLength;
+    m_glyphDataCapacity = other.m_glyphDataCapacity;
     m_version = other.m_version;
     m_designSize = other.m_designSize;
-    m_chunkIndexOffset = other.m_chunkIndexOffset;
     m_chunkCount = other.m_chunkCount;
 
+    other.m_glyphs = glyphs;
+    other.m_glyphCount = glyphCount;
+    other.m_glyphData = glyphData;
+    other.m_glyphDataLength = glyphDataLength;
+    other.m_glyphDataCapacity = glyphDataCapacity;
     other.m_version = version;
     other.m_designSize = designSize;
-    other.m_chunkIndexOffset = chunkIndexOffset;
     other.m_chunkCount = chunkCount;
 }
 
 Outlines::GlyphData Outlines::glyphData(uint32_t sourceCode) const
 {
-    uint32_t chunkNo = sourceCode / 32;
-    uint32_t charNo = sourceCode % 32;
-    if (chunkNo >= m_chunkCount)
+    if (sourceCode >= m_glyphCount)
         return GlyphData();
 
-    const uint8_t* outlines = m_buffer.data();
-    const uint32_t* chunkIndex = (const uint32_t*)(outlines + m_chunkIndexOffset);
-    uint32_t chunkStart = chunkIndex[chunkNo];
-    uint32_t chunkEnd = chunkIndex[chunkNo + 1];
-    if (chunkStart >= chunkEnd || chunkEnd > m_buffer.length())
+    const GlyphEntry& glyph = m_glyphs[sourceCode];
+    if (glyph.length == 0)
         return GlyphData();
 
-    uint32_t chunkData = chunkStart;
-    if (m_version >= 7)
-        chunkData += sizeof(ChunkHeader);
-
-    if (chunkData + ((charNo + 1) * 4) > chunkEnd)
+    if (glyph.offset > m_glyphDataLength ||
+        glyph.length > m_glyphDataLength - glyph.offset)
         return GlyphData();
 
-    const uint32_t* charIndex = (const uint32_t*)(outlines + chunkData);
-    uint32_t charOffset = charIndex[charNo];
-    if (charOffset == 0 || chunkData + charOffset >= chunkEnd)
-        return GlyphData();
-
-    const uint8_t* data = outlines + chunkData + charOffset;
-    return GlyphData(data, outlines + chunkEnd);
+    const uint8_t* data = m_glyphData + glyph.offset;
+    return GlyphData(data, data + glyph.length);
 }
 
 const uint8_t* Outlines::charData(uint32_t sourceCode,
@@ -114,7 +279,7 @@ const uint8_t* Outlines::charData(uint32_t sourceCode,
     if (!glyph.valid())
         return nullptr;
 
-    chunkEnd = uint32_t(glyph.end() - m_buffer.data());
+    chunkEnd = uint32_t(glyph.end() - m_glyphData);
     return glyph.data();
 }
 

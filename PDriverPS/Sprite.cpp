@@ -676,7 +676,7 @@ static MyError sprite_fillboundingbox(uint32_t *colourbounds_base,
     if ((err = sprite_setcolour(colourbounds_base, colourbounds_entry,
                                            mapping, job)) != nullptr)
         return err;
-    if ((err = output_gsave(job)) != nullptr)
+    if ((err = job.gc().save()) != nullptr)
         return err;
 
     uint32_t entry = *colourbounds_entry;
@@ -697,7 +697,7 @@ static MyError sprite_fillboundingbox(uint32_t *colourbounds_base,
         return err;
     if ((err = output.str("SF ")) != nullptr)
         return err;
-    return output_grestore(job);
+    return job.gc().restore();
 }
 
 // Output a 1bpp graphics plane in a solid colour.
@@ -719,7 +719,7 @@ static MyError sprite_putplane(const uint8_t *data_base,
     if ((err = sprite_setcolour(colourbounds_base, colourbounds_entry,
                                 mapping, job)) != nullptr)
         return err;
-    if ((err = output_gsave(job)) != nullptr)
+    if ((err = job.gc().save()) != nullptr)
         return err;
 
     uint32_t pixval = (uint32_t)(colourbounds_entry - colourbounds_base);
@@ -833,7 +833,7 @@ static MyError sprite_putplane(const uint8_t *data_base,
         return err;
 #endif
 
-    return output_grestore(job);
+    return job.gc().restore();
 }
 
 // Subroutine to output a specified rectangular chunk of a sprite.
@@ -953,7 +953,7 @@ sprite_putchunk_restore:
     uint32_t bits_per_pixel = 1u << log2bpp;
     uint32_t pixel_mask = bits_per_pixel >= 32u ? 0xFFFFFFFFu : ((1u << bits_per_pixel) - 1u);
 
-    if ((err = output_gsave(job)) != nullptr)
+    if ((err = job.gc().save()) != nullptr)
         return err;
     if ((err = sprite_translateby(left_bits, bottom, output)) != nullptr)
         return err;
@@ -1099,7 +1099,7 @@ sprite_putchunk_restore:
     if (err)
         return err;
 
-    return output_grestore(job);
+    return job.gc().restore();
 #endif
 
 sprite_putchunk_fillandcols: {
@@ -1156,7 +1156,7 @@ sprite_putchunk_fillandcols: {
             if (err)
                 return err;
         }
-        return output_grestore(job);
+        return job.gc().restore();
     }
 
 sprite_putchunk_colourbycolour:
@@ -1173,7 +1173,7 @@ sprite_putchunk_colourbycolour:
             return err;
         }
     }
-    return output_grestore(job);
+    return job.gc().restore();
 }
 
 static MyError sprite_maskchunk(const Sprite::Selector& sprite,
@@ -1207,7 +1207,7 @@ static MyError sprite_maskchunk(const Sprite::Selector& sprite,
 
         spriteWS.spritelog2bpp = log2bpp;
 
-        if ((err = output_gsave(job)) != nullptr)
+        if ((err = job.gc().save()) != nullptr)
             return err;
         if ((err = sprite_translateby(left_bits, bottom, output)) != nullptr)
             return err;
@@ -1219,7 +1219,7 @@ static MyError sprite_maskchunk(const Sprite::Selector& sprite,
         if ((err = output.str("SF ")) != nullptr)
             return err;
 
-        return output_grestore(job);
+        return job.gc().restore();
     }
 
     int32_t plot_x = -left;
@@ -1289,7 +1289,7 @@ sprite_maskchunk_restore:
         return err;
     spriteWS.spritelog2bpp = log2bpp;
 
-    if ((err = output_gsave(job)) != nullptr)
+    if ((err = job.gc().save()) != nullptr)
         return err;
     if ((err = sprite_translateby(left_bits, bottom, output)) != nullptr)
         return err;
@@ -1368,7 +1368,7 @@ sprite_maskchunk_restore:
     }
 
     if (high_x < low_x) {
-        return output_grestore(job);
+        return job.gc().restore();
     }
 
     int32_t box_left = low_x;
@@ -1413,7 +1413,7 @@ sprite_maskchunk_restore:
         y -= 1;
     }
     if (!opaque) {
-        return output_grestore(job);
+        return job.gc().pop();
     }
     int32_t box_left = 0;
     int32_t box_bottom = 0;
@@ -1434,7 +1434,7 @@ sprite_maskchunk_restore:
     if (!transparent) {
         if ((err = output.str("SF ")) != nullptr)
             return err;
-        return output_grestore(job);
+        return job.gc().restore();
     }
 
     if ((err = output.str("S1\n")) != nullptr) // 1bpp mask
@@ -1502,7 +1502,7 @@ sprite_maskchunk_restore:
         return err;
 #endif
 
-    return output_grestore(job);
+    return job.gc().restore();
 }
 
 MyError sprite_commonoutput(const Sprite::Selector& sprite,
@@ -1623,7 +1623,7 @@ static MyError sprite_put(const Sprite::Selector& sprite,
     if ((err = ensure_OScoords(output, job)) != nullptr)
         return err;
 #endif
-    if ((err = output_gsave(job)) != nullptr)
+    if ((err = job.gc().save()) != nullptr)
         return err;
 
     if ((err = sprite_translateby(point.x.raw(), point.y.raw(), output)) != nullptr)
@@ -1642,13 +1642,13 @@ static MyError sprite_put(const Sprite::Selector& sprite,
     const Sprite::PixelRect sourceRect(0, 0, spriteInfo.width(), spriteInfo.height());
 
     if (spriteInfo.width() == 0 || spriteInfo.height() == 0)
-        return output_grestore(job);
+        return job.gc().restore();
 
     if (!spriteInfo.hasMask())
         useMask = false;
 
     if ((gcolAction & Sprite::PlotAction_GCOLMask) != OS::GCOLAction_Src)
-        return output_grestore(job);
+        return job.gc().restore();
 
 #if Medusa
     {
@@ -1674,7 +1674,7 @@ static MyError sprite_put(const Sprite::Selector& sprite,
                 }
 
                 {
-                    MyError grestore_err = output_grestore(job);
+                    MyError grestore_err = job.gc().restore();
                     if (!err) {
                         err = grestore_err;
                     }
@@ -1714,7 +1714,7 @@ static MyError sprite_put(const Sprite::Selector& sprite,
     if (err)
         return err;
 
-    return output_grestore(job);
+    return job.gc().restore();
 
     // `sprite_put_cleanup`
     // colourTrans32K will be auto-freed.
@@ -1746,7 +1746,7 @@ MyError sprite_mask(const Sprite::Selector& sprite,
     if ((err = colour_ensure(job)) != nullptr)
         return err;
 #endif
-    if ((err = output_gsave(job)) != nullptr)
+    if ((err = job.gc().save()) != nullptr)
         return err;
 
     if ((err = sprite_translateby(point.x.raw(), point.y.raw(), output)) != nullptr)
@@ -1756,7 +1756,7 @@ MyError sprite_mask(const Sprite::Selector& sprite,
         return err;
 
     if (spriteInfo.width() == 0 || spriteInfo.height() == 0)
-        return output_grestore(job);
+        return job.gc().restore();
 
     if ((err = sprite_scaling(spriteInfo.mode().toNumber(),
                               scale, job, &log2bpc)) != nullptr)
@@ -1768,7 +1768,7 @@ MyError sprite_mask(const Sprite::Selector& sprite,
                                         log2bpc, job)) != nullptr)
         return err;
 
-    return output_grestore(job);
+    return job.gc().restore();
 
     // `sprite_mask_cleanup`
     // scopedPT will be auto-freed.

@@ -351,12 +351,12 @@ MyError sprite_plottransformed(TransformedSprite& block, CoreJobWS& coreJob)
     if ((err = ensure_OScoords(output, job)) != nullptr)
         return err;
 #endif
-    if ((err = output_gsave(job)) != nullptr)
+    if ((err = job.gc().save()) != nullptr)
         return err;
     // From here onwards, non-error returns must return via output_grestore().
 
     if (srcRect.width() == 0 || srcRect.height() == 0)
-        return output_grestore(job);
+        return job.gc().restore();
 
     if (block.isParallelogram())
         err = handleParallelogram(output, block, spriteInfo,
@@ -367,7 +367,7 @@ MyError sprite_plottransformed(TransformedSprite& block, CoreJobWS& coreJob)
     if (err)
         return err;
 
-    return output_grestore(job);
+    return job.gc().restore();
 
     // colourTrans32K will be auto-freed.
     // passthrough will be auto-reset

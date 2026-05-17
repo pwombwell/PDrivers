@@ -157,11 +157,11 @@ MyError sprite_put(const Sprite::Selector& sprite,
     (void)passthrough;
 
 #if PSCoordSpeedUps
-    if ((err = ensure_OScoords(output, job)) != nullptr)
+    if ((err = job.gc().ensureOSUnit()) != nullptr)
         goto sprite_put_cleanup;
 #endif
 
-    if ((err = output_gsave(job)) != nullptr)
+    if ((err = job.gc().save()) != nullptr)
         goto sprite_put_cleanup;
 
     if ((err = sprite_translateby(point.x.raw(), point.y.raw(), output)) != nullptr)
@@ -179,7 +179,7 @@ MyError sprite_put(const Sprite::Selector& sprite,
         goto sprite_put_cleanup;
 
     if (spriteInfo.width() == 0 || spriteInfo.height() == 0) {
-        err = output_grestore(job);
+        err = job.gc().restore();
         goto sprite_put_cleanup;
     }
 
@@ -187,7 +187,7 @@ MyError sprite_put(const Sprite::Selector& sprite,
         useMask = false;
 
     if ((plotAction & Sprite::PlotAction_GCOLMask) != OS::GCOLAction_Src) {
-        err = output_grestore(job);
+        err = job.gc().restore();
         goto sprite_put_cleanup;
     }
 
@@ -262,7 +262,7 @@ MyError sprite_put(const Sprite::Selector& sprite,
         goto sprite_put_cleanup;
     }
 
-    err = output_grestore(job);
+    err = job.gc().restore();
 
 sprite_put_cleanup:
 #if Medusa
@@ -295,12 +295,12 @@ static MyError sprite_mask(const Sprite::Selector& sprite,
     (void)trans_table;
 
 #if PSCoordSpeedUps
-    if ((err = ensure_OScoords(output, job)) != nullptr)
+    if ((err = job.gc().ensureOSUnit()) != nullptr)
         goto sprite_mask_cleanup;
     if ((err = colour_ensure(job)) != nullptr)
         goto sprite_mask_cleanup;
 #endif
-    if ((err = output_gsave(job)) != nullptr)
+    if ((err = job.gc().save()) != nullptr)
         goto sprite_mask_cleanup;
 
     if ((err = sprite_translateby(point.x.raw(), point.y.raw(), output)) != nullptr)
@@ -310,7 +310,7 @@ static MyError sprite_mask(const Sprite::Selector& sprite,
         goto sprite_mask_cleanup;
 
     if (spriteInfo.width() == 0 || spriteInfo.height() == 0) {
-        err = output_grestore(job);
+        err = job.gc().restore();
         goto sprite_mask_cleanup;
     }
 
@@ -356,7 +356,7 @@ static MyError sprite_mask(const Sprite::Selector& sprite,
     if ((err = sprite_mask_commonoutput(sprite, spriteInfo, spriteInfo.size(), job)) != nullptr)
         goto sprite_mask_cleanup;
 
-    err = output_grestore(job);
+    err = job.gc().restore();
 
 sprite_mask_cleanup:
     return err;

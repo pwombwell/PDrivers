@@ -34,14 +34,12 @@ public:
     MyError writeCoordPair(const Point<Draw::Unit>& value);
     MyError writeCoordPair(const Point<OS::Unit>& value);
 
-    MyError writeReal(int32_t numerator, int32_t denominator);
     MyError writeRGBcomponent(uint8_t v);
     MyError writeGrey(uint8_t grey);
     MyError writeRGB(uint32_t bbggrr00);
 
     MyError writeRect(const Rect<OS::Unit>& rect);
 
-    
 
     MyError moveTo(const Draw::Point& point);
     MyError lineTo(const Draw::Point& point);

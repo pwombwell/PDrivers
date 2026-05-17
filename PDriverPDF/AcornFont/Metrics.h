@@ -1,8 +1,6 @@
 #ifndef PDRIVERPDF_ACORNFONT_METRICS_H
 #define PDRIVERPDF_ACORNFONT_METRICS_H
 
-#include "FileBuffer.h"
-
 namespace AcornFont {
 
 class Metrics
@@ -11,8 +9,9 @@ public:
     struct Header;
 
     Metrics();
+    ~Metrics();
 
-    bool load(FileBuffer& buffer);
+    bool load(const char* path);
     void swap(Metrics& other);
     int32_t widthForCode(uint32_t sourceCode) const;
 
@@ -20,10 +19,11 @@ private:
     Metrics(const Metrics&);
     Metrics& operator=(const Metrics&);
 
-    FileBuffer m_buffer;
-    uint32_t   m_mapOffset;
+    void clear();
+
+    uint8_t*   m_map;
+    int16_t*   m_widths;
     uint32_t   m_mapSize;
-    uint32_t   m_widthsOffset;
     uint32_t   m_charCount;
 
 public: // norcroft namespace bug - can't define this outside

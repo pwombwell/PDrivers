@@ -29,14 +29,8 @@ bool AcornFontFace::load(const char* directory, uint32_t encoding)
     if (!loader.load(loaded, directory, encoding))
         return false;
 
-    Outlines outlines;
-    Metrics  metrics;
-    if (!outlines.load(loaded.outlines) ||
-        !metrics.load(loaded.metrics))
-        return false;
-
-    m_outlines.swap(outlines);
-    m_metrics.swap(metrics);
+    m_outlines.swap(loaded.outlines);
+    m_metrics.swap(loaded.metrics);
     m_transformUsed = loaded.transformUsed;
     m_transform = loaded.transform;
     memcpy(m_resolvedDirectory,

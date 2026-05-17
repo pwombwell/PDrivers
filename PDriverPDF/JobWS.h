@@ -22,12 +22,7 @@ class ColourJob;
 struct JobWS : public CoreJobWS
 {
 public:
-    JobWS(FileHandle file, bool illustration, PDriverWS& ws)
-        : CoreJobWS(file, illustration, ws)
-        , m_output(file)
-        , m_fontHandleNameCache(ws.fontlist)
-        , m_chunkPainter(*this)
-    { }
+    JobWS(FileHandle file, bool illustration, PDriverWS& ws);
     virtual ~JobWS(); // Norcroft warns if not explicitly virtual.
 
     MyError init(const char* title);
@@ -38,13 +33,11 @@ public:
     FontHandleNameCache& fontHandleNameCache() { return m_fontHandleNameCache; }
     const FontHandleNameCache& fontHandleNameCache() const { return m_fontHandleNameCache; }
 
-//    const char* mappedFont(FontHandle handle) const { return m_fontHandleNameCache.lookupText(handle); }
-//    void setMappedFont(FontHandle handle, const char* psFontName) { m_fontHandleNameCache.remember(handle, psFontName); }
-
     void clearMappedFont(FontHandle handle) { m_fontHandleNameCache.forget(handle); }
     void clearMappedFonts() { m_fontHandleNameCache.clear(); }
 
     Output& output() { return m_output; }
+    GraphicsContext& gc() { return m_gc; }
 
 public:
     UserRectangle *currentrect;
@@ -53,26 +46,12 @@ public:
     uint32_t realcolour;
 #endif
 
-    GraphicsContextStack m_context;
-
     /* Start position of current VDU 5 string. */
     Point<OS::Unit> startofvdu5str;
 
     /* VDU 5 chars defined table. */
     uint32_t vducharsdefined[7];
     uint8_t vduchardata[256][8];
-
-#if PSCoordSpeedUps
-    // Which co-ordinate system is currently in use. Options are:
-    //   coordsystem = 0: OS units as scaled to the box currently being
-    //                    processed, with origin at the box's origin.
-    //   coordsystem = 1: Ditto, except that units are text units, scaled from
-    //                    OS units by the scale factors 'coordscaleX' and
-    //                    'coordscaleY'.
-    bool coordsystem;
-    uint32_t coordscaleX;
-    uint32_t coordscaleY;
-#endif
 
     /* Declared fonts list head. */
     Utils::List<DeclaredFont> declaredfonts;
@@ -89,13 +68,13 @@ public:
     PDF::Document m_pdfDocument;
 
 private:
-    // Attempt to block copy, Norcroft style.
-    JobWS(const JobWS&);
-    JobWS& operator=(const JobWS&);
+    JobWS(const JobWS&) = delete;
+    JobWS& operator=(const JobWS&) = delete;
 
 private:
     Output              m_output;
-    FontHandleNameCache  m_fontHandleNameCache;
+    GraphicsContext     m_gc;
+    FontHandleNameCache m_fontHandleNameCache;
     PDFFontChunkPainter m_chunkPainter;
 };
 
@@ -110,11 +89,11 @@ public:
     uint8_t  rgbToPixelValue(uint32_t rgb) { return m_pixelValues.rgbToPixelValue(rgb); }
 
 private:
-    ColourPixelValues m_pixelValues;
+    ColourJob(const ColourJob&) = delete;
+    ColourJob& operator=(const ColourJob&) = delete;
 
 private:
-    ColourJob(const ColourJob&);
-    ColourJob& operator=(const ColourJob&);
+    ColourPixelValues m_pixelValues;
 };
 
 

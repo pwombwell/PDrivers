@@ -192,50 +192,13 @@ static MyError draw_outputtransformandflatness(const Draw::Matrix* matrix,
 {
     MyError err;
 
-#if PSCoordSpeedUps
-    if ((err = ensure_OScoords(output, job)) != nullptr)
+    if ((err = job.gc().ensureDrawUnit(matrix, job.origin - job.usersoffset)) != nullptr)
         return err;
     if ((err = colour_ensure(job)) != nullptr)
         return err;
-    if ((err = output_gsave(job)) != nullptr)
+
+    if ((err = job.gc().save()) != nullptr)
         return err;
-#else
-    if ((err = output_gsave(job)) != nullptr)
-        return err;
-#endif
-
-    Draw::Matrix drawMatrix = matrix ? *matrix : Draw::Matrix::identity();
-    Offset<OS::Unit> translation = job.origin - job.usersoffset;
-    drawMatrix.e += translation.dx;
-    drawMatrix.f += translation.dy;
-
-    if (!drawMatrix.isIdentity()) {
-        if ((err = output.writeReal(drawMatrix.a.raw(), 65536)) != nullptr)
-            return err;
-        if ((err = output.str(' ')) != nullptr)
-            return err;
-        if ((err = output.writeReal(drawMatrix.b.raw(), 65536)) != nullptr)
-            return err;
-        if ((err = output.str(' ')) != nullptr)
-            return err;
-        if ((err = output.writeReal(drawMatrix.c.raw(), 65536)) != nullptr)
-            return err;
-        if ((err = output.str(' ')) != nullptr)
-            return err;
-        if ((err = output.writeReal(drawMatrix.d.raw(), 65536)) != nullptr)
-            return err;
-        if ((err = output.str(' ')) != nullptr)
-            return err;
-        if ((err = output.numSpace(drawMatrix.e)) != nullptr)
-            return err;
-        if ((err = output.numSpace(drawMatrix.f)) != nullptr)
-            return err;
-        if ((err = output.str("cm\n")) != nullptr)
-            return err;
-    }
-
-    (void)flatness;
-    (void)ws;
 
     return nullptr;
 }
@@ -602,7 +565,7 @@ MyError draw_boundaryonly(Draw::Path path,
         return err;
     if ((err = pdf_stroke(output)) != nullptr)
         return err;
-    return output_grestore(job);
+    return job.gc().restore();
 }
 
 MyError draw_interiornobdry(Draw::Path path,
@@ -638,7 +601,7 @@ MyError draw_interior(Draw::Path path,
         if ((err = pdf_fill(output)) != nullptr)
             return err;
     }
-    return output_grestore(job);
+    return job.gc().restore();
 }
 
 MyError draw_interiorwithbdry(Draw::Path path,
@@ -714,7 +677,7 @@ static MyError draw_stroke_easy(Draw::Path path,
     if ((err = pdf_stroke(output)) != nullptr)
         return err;
 
-    return output_grestore(job);
+    return job.gc().restore();
 }
 
 MyError draw_stroke(Draw::Path path,
@@ -781,7 +744,7 @@ MyError draw_stroke(Draw::Path path,
     if ((err = draw_outputbysubpaths(output, flattenedPath, psWS)) != nullptr)
         return err;
 
-    if ((err = output_grestore(job)) != nullptr)
+    if ((err = job.gc().restore()) != nullptr)
         return err;
 
     return nullptr;
@@ -811,5 +774,5 @@ MyError draw_thinstroke(Draw::Path path,
     if ((err = pdf_stroke(output)) != nullptr)
         return err;
 
-    return output_grestore(job);
+    return job.gc().restore();
 }

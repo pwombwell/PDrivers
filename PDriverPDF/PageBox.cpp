@@ -14,25 +14,25 @@
 
 /* Page control and box generation routines for the PDF printer driver. */
 
-static MyError pagebox_clearclips(JobWS& jobWS)
+static MyError pagebox_clearclips(JobWS& job)
 {
     MyError err = nullptr;
-    Output& output(jobWS.output());
+    Output& output(job.output());
 
-    if ((err = ensure_OScoords(output, jobWS)) != nullptr)
+    if ((err = job.gc().ensureOSUnit()) != nullptr)
         return err;
 
-    if (jobWS.jobclipped) {
+    if (job.jobclipped) {
         if ((err = output.str("Q\n")) != nullptr)
             return err;
 
-        jobWS.jobclipped = false;
+        job.jobclipped = false;
     }
-    while (jobWS.jobbaseclip != 0) {
+    while (job.jobbaseclip != 0) {
         if ((err = output.str("Q\n")) != nullptr)
             return err;
 
-        jobWS.jobbaseclip -= 1;
+        job.jobbaseclip -= 1;
     }
     return nullptr;
 }
@@ -92,9 +92,6 @@ MyError pagebox_setup(int32_t copies,
     jobWS.currentrect = coreJob.rectlist.head();
     jobWS.jobbaseclip = 0;
     jobWS.jobclipped = false;
-
-    // Register fact that we are now in the standard "OS co-ordinate system".
-    jobWS.coordsystem = false;
 
     return pdf_begin_page(Rect<PDF::Point>(0, 0,
                                            coreJob.pageSize.size.width,

@@ -88,50 +88,6 @@ static MyError fontOutputGlyphTJ(const uint8_t* glyph,
     return output.str("Tj\n");
 }
 
-/* Temporary font-size probe for PDF text output.
- *
- * Set PDFFontSizeProbe to one of:
- * 0: existing behaviour, raw * 5 / 32
- * 1: raw / 16 (OS units; page CTM applies 0.4)
- * 2: raw (1/16 OS units directly)
- * 3: raw * current text scale Y / 16 (compensate for ensure_textcoords)
- */
-#ifndef PDFFontSizeProbe
-#define PDFFontSizeProbe 4
-#endif
-
-static MyError fontOutputProbeFontSize(Font::PointSize size,
-                                       const JobWS& job,
-                                       Output& output)
-{
-#if PDFFontSizeProbe == 0
-    (void)job;
-    return output.writeReal(size.raw() * 5, 32);
-#elif PDFFontSizeProbe == 1
-    (void)job;
-    return output.writeReal(size.raw(), 16);
-#elif PDFFontSizeProbe == 2
-    (void)job;
-    return output.num(size.raw());
-#elif PDFFontSizeProbe == 3
-    uint32_t scaleY = job.coordscaleY;
-    if (scaleY == 0)
-        scaleY = 400;
-
-    return output.writeReal((int32_t)((int64_t)size.raw() * (int64_t)scaleY), 16);
-#elif PDFFontSizeProbe == 4
-    uint32_t scaleY = job.coordscaleY;
-    if (scaleY == 0)
-        scaleY = 400;
-
-    return output.writeReal(
-        (int32_t)((int64_t)size.raw() * 5 * (int64_t)scaleY),
-        32);
-#else
-#error Unknown PDFFontSizeProbe value
-#endif
-}
-
 static MyError fontOutputFixed16Space(int32_t raw, Output& output)
 {
     MyError err = output.writeReal(raw, 65536);
@@ -330,7 +286,7 @@ static MyError fontDrawUnderline(Output& output,
     if (lineWidth == 0)
         return nullptr;
 
-    MyError err = output_save(job);
+    MyError err = job.gc().save();
     if (err)
         return err;
 
@@ -353,7 +309,7 @@ static MyError fontDrawUnderline(Output& output,
     if ((err = output.str("l\nS\n")) != nullptr)
         return err;
 
-    return output_restore(job);
+    return job.gc().restore();
 }
 
 void PDFFontChunkPainter::resetCurrentFont()
@@ -565,7 +521,20 @@ MyError PDFFontChunkPainter::paintText(const FontChunkPaint& paint, uint32_t bbG
     if ((err = output.str(' ')) != nullptr)
         return err;
 
-    if ((err = fontOutputProbeFontSize(m_fontSize, m_job, output)) != nullptr)
+
+    // The PostScript driver passes Font::PointSize as its raw 1/16 OS-unit
+    // value to Fn (defined in the Prologue). Fn converts that to Font Manager
+    // millipoints by dividing by 0.016, i.e. raw * 1000 / 16. The surrounding
+    // text-coordinate transform then divides by the current Font Manager
+    // scale factor (normally 400).
+
+    // PDF has no Fn helper, and ensure_textcoords() applies the same reciprocal
+    // text-coordinate scale with a cm, so Tf must be pre-scaled to leave the same
+    // apparent size after that cm:
+    //
+    //     raw * 1000 / 16 * coordscaleY / 400
+    //   = raw * coordscaleY * 5 / 32
+    if ((err = output.writeReal(m_fontSize.raw() * 5 * m_job.gc().fontScaleY(), 32)) != nullptr)
         return err;
     if ((err = output.str(" Tf\n")) != nullptr)
         return err;

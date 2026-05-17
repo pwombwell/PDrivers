@@ -59,7 +59,7 @@ MyError colour_ensure(JobWS& job)
 #if PSCoordSpeedUps
     MyError err;
     uint32_t rgb = job.realcolour;
-    GraphicsContext& ctx = job.m_context.current();
+    GraphicsContext::State& ctx = job.gc().current();
     Output& output(job.output());
 
     if (!(job.info.features() & PDriverInfo::Colour_Colour)) {

@@ -2,6 +2,8 @@
 
 #include "FontLoader.h"
 
+#include "FileReader.h"
+
 #include "RLib/Font/Identifier.h"
 #include "RLibX/Utils/Debug.h"
 
@@ -84,6 +86,66 @@ static bool copyString(char* out, uint32_t outSize, const char* text)
     return true;
 }
 
+static bool fileExists(const char* path)
+{
+    FileReader file;
+    return file.open(path);
+}
+
+static bool fileStartsWithFontTag(const char* path)
+{
+    FileReader file;
+    char tag[4];
+
+    return file.open(path) &&
+           file.readAt(0, tag, sizeof(tag)) &&
+           memcmp(tag, "FONT", sizeof(tag)) == 0;
+}
+
+static bool readAliasText(const char* path, char* aliasText, uint32_t aliasTextSize)
+{
+    if (aliasTextSize == 0)
+        return false;
+
+    FileReader file;
+    if (!file.open(path))
+        return false;
+
+    uint32_t aliasLength = 0;
+    while (aliasLength + 1 < aliasTextSize && aliasLength < file.length()) {
+        uint8_t byte;
+        if (!file.read(&byte, 1))
+            return false;
+        if (byte < 32)
+            break;
+
+        aliasText[aliasLength++] = (char)byte;
+    }
+
+    aliasText[aliasLength] = '\0';
+    return true;
+}
+
+static bool findFirstExisting(char* path,
+                              uint32_t pathSize,
+                              const char* directory,
+                              const char* leaf1,
+                              const char* leaf2,
+                              const char* leaf3,
+                              const char* leaf4)
+{
+    if (makePath(path, pathSize, directory, leaf1) && fileExists(path))
+        return true;
+
+    if (makePath(path, pathSize, directory, leaf2) && fileExists(path))
+        return true;
+
+    if (makePath(path, pathSize, directory, leaf3) && fileExists(path))
+        return true;
+
+    return makePath(path, pathSize, directory, leaf4) && fileExists(path);
+}
+
 FontLoadResult::FontLoadResult()
     : outlines()
     , metrics()
@@ -94,8 +156,8 @@ FontLoadResult::FontLoadResult()
 }
 
 bool FontLoader::load(FontLoadResult& result,
-                            const char* directory,
-                            uint32_t encoding)
+                      const char* directory,
+                      uint32_t encoding)
 {
     result.transformUsed = false;
     result.transform = Font::FindTransform::identity();
@@ -104,30 +166,10 @@ bool FontLoader::load(FontLoadResult& result,
     return loadResolved(result, directory, encoding, 0);
 }
 
-bool FontLoader::loadFirstExisting(FileBuffer& buffer,
-                                         const char* directory,
-                                         const char* leaf1,
-                                         const char* leaf2,
-                                         const char* leaf3,
-                                         const char* leaf4) const
-{
-    char path[768];
-    if (makePath(path, sizeof(path), directory, leaf1) && buffer.load(path))
-        return true;
-
-    if (makePath(path, sizeof(path), directory, leaf2) && buffer.load(path))
-        return true;
-
-    if (makePath(path, sizeof(path), directory, leaf3) && buffer.load(path))
-        return true;
-
-    return makePath(path, sizeof(path), directory, leaf4) && buffer.load(path);
-}
-
 bool FontLoader::loadResolved(FontLoadResult& result,
-                                    const char* directory,
-                                    uint32_t encoding,
-                                    uint32_t depth)
+                              const char* directory,
+                              uint32_t encoding,
+                              uint32_t depth)
 {
     char outlineLeaf[32];
     char outlineLeafNoType[32];
@@ -160,60 +202,64 @@ bool FontLoader::loadResolved(FontLoadResult& result,
         return false;
 
     debugLog("[loadResolved] dir:%s leaf:%s", directory, outlineLeaf);
-    if (!loadFirstExisting(result.outlines,
+    char outlinePath[768];
+    if (!findFirstExisting(outlinePath,
+                           sizeof(outlinePath),
                            directory,
                            outlineLeaf,
                            "Outlines,ff6",
                            outlineLeafNoType,
                            "Outlines"))
         return false;
-    if (result.outlines.length() < 4 ||
-        memcmp(result.outlines.data(), "FONT", 4) != 0) {
+
+    if (fileStartsWithFontTag(outlinePath)) {
+        if (!result.outlines.load(outlinePath))
+            return false;
+
+        if (!copyString(result.resolvedDirectory,
+                        sizeof(result.resolvedDirectory),
+                        directory))
+            return false;
+    } else {
         if (!loadAliasedOutlines(result,
                                  directory,
+                                 outlinePath,
                                  outlineLeaf,
                                  "Outlines,ff6",
                                  outlineLeafNoType,
                                  "Outlines",
                                  depth))
             return false;
-    } else {
-        if (!copyString(result.resolvedDirectory,
-                        sizeof(result.resolvedDirectory),
-                        directory))
-            return false;
     }
 
-    return loadFirstExisting(result.metrics,
+    char metricPath[768];
+    return findFirstExisting(metricPath,
+                             sizeof(metricPath),
                              directory,
                              metricLeaf,
                              "IntMetrics,ff6",
                              metricLeafNoType,
-                             "IntMetrics");
+                             "IntMetrics") &&
+           result.metrics.load(metricPath);
 }
 
 bool FontLoader::loadAliasedOutlines(FontLoadResult& result,
-                                           const char* directory,
-                                           const char* leaf1,
-                                           const char* leaf2,
-                                           const char* leaf3,
-                                           const char* leaf4,
-                                           uint32_t depth)
+                                     const char* directory,
+                                     const char* aliasPath,
+                                     const char* leaf1,
+                                     const char* leaf2,
+                                     const char* leaf3,
+                                     const char* leaf4,
+                                     uint32_t depth)
 {
     if (depth >= 4)
         return false;
 
     char aliasText[512];
-    uint32_t aliasLength = 0;
-    const uint8_t* aliasData = result.outlines.data();
-    while (aliasLength + 1 < sizeof(aliasText) &&
-           aliasLength < result.outlines.length() &&
-           aliasData[aliasLength] >= 32) {
-        aliasText[aliasLength] = (char)aliasData[aliasLength];
-        ++aliasLength;
-    }
-    aliasText[aliasLength] = '\0';
+    if (!readAliasText(aliasPath, aliasText, sizeof(aliasText)))
+        return false;
 
+    uint32_t aliasLength = (uint32_t)strlen(aliasText);
     Utils::StringView aliasTextView(aliasText, aliasLength);
     Font::Identifier aliasId(aliasTextView);
     Utils::StringView aliasName = aliasId.locateName();
@@ -224,19 +270,23 @@ bool FontLoader::loadAliasedOutlines(FontLoadResult& result,
     uint32_t prefixLength = (uint32_t)strlen(directory);
 
     for (;;) {
+        char outlinePath[768];
         if (makeAliasDirectory(aliasDirectory,
                                sizeof(aliasDirectory),
                                directory,
                                prefixLength,
                                aliasName) &&
-            loadFirstExisting(result.outlines,
+            findFirstExisting(outlinePath,
+                              sizeof(outlinePath),
                               aliasDirectory,
                               leaf1,
                               leaf2,
                               leaf3,
                               leaf4)) {
-            if (result.outlines.length() >= 4 &&
-                memcmp(result.outlines.data(), "FONT", 4) == 0) {
+            if (fileStartsWithFontTag(outlinePath)) {
+                if (!result.outlines.load(outlinePath))
+                    return false;
+
                 if (!copyString(result.resolvedDirectory,
                                 sizeof(result.resolvedDirectory),
                                 aliasDirectory))
@@ -253,6 +303,7 @@ bool FontLoader::loadAliasedOutlines(FontLoadResult& result,
 
             if (!loadAliasedOutlines(result,
                                      aliasDirectory,
+                                     outlinePath,
                                      leaf1,
                                      leaf2,
                                      leaf3,

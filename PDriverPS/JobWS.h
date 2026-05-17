@@ -25,18 +25,13 @@ class ColourJob;
 struct JobWS : public CoreJobWS
 {
 public:
-    JobWS(FileHandle file, bool illustration, PDriverWS& ws)
-        : CoreJobWS(file, illustration, ws)
-        , m_output(file)
-        , m_document(ws.m_flags, illustration, ws.m_level, jobfontlist)
-        , m_chunkPainter(*this)
-    {
-    }
+    JobWS(FileHandle file, bool illustration, PDriverWS& ws);
 
     PS::Document& document() { return m_document; }
     const PS::Document& document() const { return m_document; }
 
     Output& output() { return m_output; }
+    GraphicsContext& gc() { return m_gc; }
 
     PSFontChunkPainter& chunkPainter() { return m_chunkPainter; }
     const PSFontChunkPainter& chunkPainter() const { return m_chunkPainter; }
@@ -47,8 +42,6 @@ public:
 #if PSCoordSpeedUps
     uint32_t realcolour;
 #endif
-
-    GraphicsContextStack m_context;
 
     /* Start position of current VDU 5 string. */
     Point<OS::Unit> startofvdu5str;
@@ -73,7 +66,12 @@ public:
 #endif
 
 private:
+    JobWS(const JobWS&) = delete;
+    JobWS& operator=(const JobWS&) = delete;
+
+private:
     Output              m_output;
+    GraphicsContext     m_gc;
     PS::Document        m_document;
     PSFontChunkPainter  m_chunkPainter;
 };
@@ -87,6 +85,10 @@ public:
 
     uint32_t lookupPixelValue(uint8_t value) const { return m_pixelValues.get(value); }
     uint8_t  rgbToPixelValue(uint32_t rgb) { return m_pixelValues.rgbToPixelValue(rgb); }
+
+private:
+    ColourJob(const ColourJob&) = delete;
+    ColourJob& operator=(const ColourJob&) = delete;
 
 private:
     ColourPixelValues m_pixelValues;

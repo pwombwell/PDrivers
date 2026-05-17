@@ -140,61 +140,6 @@ MyError Output::closePath()
     return str("h\n");
 }
 
-MyError Output::writeReal(int32_t numerator, int32_t denominator)
-{
-    if (denominator == 0)
-        return num(numerator);
-
-    int32_t sign = 0;
-    int32_t n = numerator;
-    int32_t d = denominator;
-    if (n < 0) {
-        n = -n;
-        sign ^= 1;
-    }
-    if (d < 0) {
-        d = -d;
-        sign ^= 1;
-    }
-
-    int32_t integer = n / d;
-    int32_t rem = n - integer * d;
-
-    MyError err = nullptr;
-    if (sign) {
-        if ((err = str('-')) != nullptr)
-            return err;
-    }
-
-    if ((err = num(integer)) != nullptr)
-        return err;
-
-    if (rem == 0) {
-        return nullptr;
-    }
-
-    int32_t frac = (int32_t)((((int64_t)rem * 10000) + (d / 2)) / d);
-    if (frac == 0) {
-        return nullptr;
-    }
-
-    char buf[6];
-    buf[0] = '.';
-    buf[1] = (char)('0' + (frac / 1000) % 10);
-    buf[2] = (char)('0' + (frac / 100) % 10);
-    buf[3] = (char)('0' + (frac / 10) % 10);
-    buf[4] = (char)('0' + (frac % 10));
-    buf[5] = '\0';
-
-    int end = 4;
-    while (end > 1 && buf[end] == '0') {
-        buf[end] = '\0';
-        --end;
-    }
-
-    return str(buf);
-}
-
 MyError Output::writeRGBcomponent(uint8_t v)
 {
     if (v == 255)
