@@ -124,19 +124,21 @@ MyError colour_rgbto256colpixval(uint32_t bbGGRR00, uint32_t& col, JobWS& job)
     return nullptr;
 }
 
-MyError colour_rgbtopixval(uint32_t bbGGRR00, uint32_t& col, CoreJobWS& coreJob)
+uint8_t colour_rgbtopixval(uint32_t bbGGRR00, CoreJobWS& coreJob)
 {
     JobWS& job = toJobWS(coreJob);
+    uint32_t col = 0;
 
 #if Libra1
     if (job.config().stripType() == 4 || job.config().stripType() == 5) {
         (void)ColourTrans::returnGCOLForMode(bbGGRR00, 21, 0, col);
 
-        return nullptr;
+        return (uint8_t)col;
     }
 #endif
 
-    return colour_rgbto256colpixval(bbGGRR00, col, job);
+    (void)colour_rgbto256colpixval(bbGGRR00, col, job);
+    return (uint8_t)col;
 }
 
 MyError colour_rgbtopixvalwide(uint32_t bbGGRR00,
@@ -164,10 +166,11 @@ MyError colour_rgbtopixvalwide(uint32_t bbGGRR00,
     }
 #endif
 
-    MyError err = colour_rgbto256colpixval(bbGGRR00, value, job) & 0xFFu;
+    MyError err = colour_rgbto256colpixval(bbGGRR00, value, job);
     if (err)
         return err;
 
+    value &= 0xFFu;
     bytes = 1;
 
     return nullptr;

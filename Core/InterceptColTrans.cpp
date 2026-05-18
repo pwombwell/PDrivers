@@ -246,7 +246,9 @@ VectorReturn InterceptColTrans::tableGenerate(OS::Regs& regs)
             uint32_t value;
             uint8_t bytes;
 
-            colour_rgbtopixvalwide(rgb, value, bytes, m_job);
+            err = colour_rgbtopixvalwide(rgb, value, bytes, m_job);
+            if (err)
+                return err;
 
             if (outTable) {
                 size_t offset = totalBytes;
@@ -553,4 +555,3 @@ VectorReturn InterceptColTrans::intercept(OS::Regs& regs, CoreWS& ws)
 
     return ret;
 }
-

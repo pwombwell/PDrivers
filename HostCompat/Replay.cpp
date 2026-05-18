@@ -976,7 +976,7 @@ static bool dispatch(const std::vector<std::string>& tokens,
         if (err == nullptr) {
             uint32_t value;
             uint8_t bytes;
-            colour_rgbtopixvalwide(argUnsigned(tokens, 1, 0), value, bytes, currentJob(replay));
+            err = colour_rgbtopixvalwide(argUnsigned(tokens, 1, 0), value, bytes, currentJob(replay));
         }
     } else if (op == "plot_linebothends" || op == "plot_linestartonly" ||
                op == "plot_lineendonly" || op == "plot_linenoends" ||

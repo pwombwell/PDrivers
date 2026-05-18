@@ -101,12 +101,13 @@ uint8_t colour_rgbtopixval(uint32_t bbGGRR00, CoreJobWS& coreJob)
 }
 
 // Device.h entry point
-void colour_rgbtopixvalwide(uint32_t bbGGRR00,
-                            uint32_t& value,
-                            uint8_t& bytes,
-                            CoreJobWS& coreJob)
+MyError colour_rgbtopixvalwide(uint32_t bbGGRR00,
+                               uint32_t& value,
+                               uint8_t& bytes,
+                               CoreJobWS& coreJob)
 {
     // PS pixel values are always 1 byte
     value = colour_rgbtopixval(bbGGRR00, coreJob);
     bytes = 1;
+    return nullptr;
 }

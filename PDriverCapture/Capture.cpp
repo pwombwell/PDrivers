@@ -671,15 +671,16 @@ uint8_t colour_rgbtopixval(uint32_t bbGGRR00, CoreJobWS& job)
     return (uint8_t)((bbGGRR00 >> 8) & 0xFFu);
 }
 
-void colour_rgbtopixvalwide(uint32_t bbGGRR00,
-                            uint32_t& value,
-                            uint8_t& bytes,
-                            CoreJobWS& job)
+MyError colour_rgbtopixvalwide(uint32_t bbGGRR00,
+                               uint32_t& value,
+                               uint8_t& bytes,
+                               CoreJobWS& job)
 {
     (void)captureLogf(job, "colour_rgbtopixvalwide %u", (unsigned)bbGGRR00);
 
     value = (bbGGRR00 >> 8) & 0xFFFFFFu;
     bytes = 3;
+    return nullptr;
 }
 
 MyError plot_draw_start(PlotDrawMode mode, CoreJobWS& job)
