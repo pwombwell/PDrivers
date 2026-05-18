@@ -26,6 +26,12 @@ struct GlyphCodeMapEntry
     uint32_t glyphCode;
 };
 
+struct CIDMapEntry
+{
+    uint32_t character;
+    uint32_t cid;
+};
+
 class SourceGlyphLookup
 {
 public:
@@ -41,6 +47,17 @@ private:
 
     // Sparse fallback for source character values outside the byte range.
     RLib::Vector<GlyphCodeMapEntry> m_sparseGlyphs;
+};
+
+class SourceCIDLookup
+{
+public:
+    void clear();
+    MyError set(uint32_t character, uint32_t cid);
+    bool find(uint32_t character, uint32_t& cid) const;
+
+private:
+    RLib::Vector<CIDMapEntry> m_sparseCIDs;
 };
 
 class PreparedRun
@@ -105,7 +122,7 @@ private:
     bool glyphCodeForCharacter(uint32_t character, uint32_t& glyphCode) const;
     MyError ensureWinAnsiGlyphs(const uint8_t* bytes,
                                 uint32_t length,
-                                bool utf8Text,
+                                uint32_t codeunitBytes,
                                 bool& complete);
     MyError tryPrepareWinAnsiRun(const uint8_t* renderChunk,
                                  uint32_t length,
@@ -115,18 +132,13 @@ private:
                                  PreparedRun& run);
     MyError ensureCIDGlyphs(const uint8_t* bytes,
                             uint32_t length,
-                            bool utf8Text,
+                            uint32_t codeunitBytes,
                             bool& complete);
-    MyError tryPrepareUTF8CIDRun(const uint8_t* renderChunk,
-                                 uint32_t length,
-                                 bool reverseCID,
-                                 PreparedRun& run);
-    MyError tryPrepareByteCIDRun(const uint8_t* renderChunk,
-                                 uint32_t length,
-                                 bool reverseCID,
-                                 PreparedRun& run);
-    void updateCIDEncodingMap();
-    bool canUseCIDFallbackString(const uint8_t* bytes, uint32_t length) const;
+    MyError tryPrepareCIDRun(const uint8_t* renderChunk,
+                             uint32_t length,
+                             uint32_t codeunitBytes,
+                             bool reverseCID,
+                             PreparedRun& run);
 
     FontMapper(const FontMapper&);
     FontMapper& operator=(const FontMapper&);
@@ -139,11 +151,8 @@ private:
     PDF::CIDType0CFontRecord* m_cidFontRecord;
 
     SourceGlyphLookup      m_sourceGlyphs;
-
-    // Source byte -> Unicode CID for Type0 fallback output. This is separate
-    // from the glyph-code map because the bytes written to a CID PDF string
-    // are Unicode CIDs, not Acorn glyph codes.
-    ByteLookup<uint16_t>    m_unicodeCIDForByte;
+    SourceCIDLookup        m_sourceCIDs;
+    AcornFont::EncodingMap m_encodingMap;
 };
 
 } // namespace PDFText

@@ -12,14 +12,7 @@
 #include "RLibX/Utils/String.h"
 #include "RLibX/Utils/StringView.h"
 
-#include <stdlib.h>
 #include <string.h>
-
-#ifdef __CC_NORCROFT
-#define SEPARATOR '.'
-#else
-#define SEPARATOR '/'
-#endif
 
 namespace PDFText {
 
@@ -98,68 +91,6 @@ static const char* pdfWinAnsiGlyphName(uint8_t code)
     return names[code];
 }
 
-static bool pdfSimpleEncodingIsAcornLatin(AcornFont::SimpleEncoding encoding)
-{
-    return encoding >= AcornFont::SimpleEncoding_AcornLatin1WinAnsi &&
-           encoding <= AcornFont::SimpleEncoding_AcornLatin10WinAnsi;
-}
-
-static bool pdfAppendDirectoryComponent(char* out,
-                                        uint32_t outSize,
-                                        uint32_t& pos,
-                                        const Utils::StringView& component)
-{
-    if (component.empty())
-        return true;
-
-#ifndef __CC_NORCROFT
-    if (pos != 0 && out[pos - 1] != SEPARATOR) {
-        if (pos + 1 >= outSize)
-            return false;
-        out[pos++] = SEPARATOR;
-    }
-#endif
-
-    const char* ptr = component.data();
-    const char* end = component.end();
-    while (ptr < end) {
-        char c = *ptr++;
-        if (c == '.')
-            c = SEPARATOR;
-        if (pos + 1 >= outSize)
-            return false;
-        out[pos++] = c;
-    }
-    out[pos] = '\0';
-    return true;
-}
-
-static bool pdfResolveOutlineDirectory(const Font::Identifier& id,
-                                       char* out,
-                                       uint32_t outSize)
-{
-    const char* root = getenv("PDRIVERPDF_FONT_ROOT");
-    if (root == nullptr)
-        root = getenv("PDF_FONT_ROOT");
-    if (root == nullptr)
-        root = "Font:";
-
-    Utils::StringView name = id.locateName();
-    if (name.isNull())
-        return false;
-
-    uint32_t rootLength = (uint32_t)strlen(root);
-    if (rootLength + 1 > outSize)
-        return false;
-
-    memcpy(out, root, rootLength);
-    out[rootLength] = '\0';
-
-    uint32_t pos = rootLength;
-
-    return pdfAppendDirectoryComponent(out, outSize, pos, name);
-}
-
 static bool pdfMakeEmbeddedName(char* out,
                                 uint32_t outSize,
                                 const char* prefix,
@@ -211,20 +142,11 @@ static bool pdfMakeEmbeddedName(char* out,
     return pos != 0;
 }
 
-static bool pdfCIDRecordHasCID(const PDF::CIDType0CFontRecord* fontRecord,
-                               uint16_t cid)
-{
-    if (fontRecord == nullptr)
-        return false;
-
-    return fontRecord->contains(cid);
-}
-
 static MyError pdfMakeTextCIDUnits(const uint8_t* bytes,
                                    uint32_t length,
-                                   AcornFont::SimpleEncoding encoding,
-                                   bool utf8Text,
-                                   const PDF::CIDType0CFontRecord* fontRecord,
+                                   uint32_t codeunitBytes,
+                                   const AcornFont::EncodingMap& encodingMap,
+                                   const SourceCIDLookup& sourceCIDs,
                                    bool reverse,
                                    uint8_t** cidOut,
                                    uint32_t& cidLength,
@@ -234,21 +156,18 @@ static MyError pdfMakeTextCIDUnits(const uint8_t* bytes,
     cidLength = 0;
     mappable = false;
 
-    ScopedPtr<uint16_t> cids;
+    ScopedPtr<uint32_t> cids;
     if (!cids.allocate(length))
         return MyError::OOM();
 
-    TextReader reader(bytes, length, encoding, utf8Text);
+    TextReader reader(bytes, length, codeunitBytes, encodingMap);
     DecodedCodepoint codepoint;
     uint32_t cidCount = 0;
     while (reader.next(codepoint)) {
-        if (!codepoint.hasUnicode ||
-            codepoint.unicode == 0 ||
-            codepoint.unicode > 0xffff)
+        uint32_t cid = 0;
+        if (!sourceCIDs.find(codepoint.character, cid))
             return nullptr;
-
-        uint16_t cid = (uint16_t)codepoint.unicode;
-        if (!pdfCIDRecordHasCID(fontRecord, cid))
+        if (cid > 0xffff)
             return nullptr;
 
         cids[cidCount++] = cid;
@@ -261,7 +180,7 @@ static MyError pdfMakeTextCIDUnits(const uint8_t* bytes,
     uint8_t* dst = block.get();
     for (uint32_t i = 0; i < cidCount; ++i) {
         uint32_t sourceIndex = reverse ? (cidCount - 1 - i) : i;
-        uint16_t cid = cids[sourceIndex];
+        uint32_t cid = cids[sourceIndex];
         dst[i * 2] = (uint8_t)(cid >> 8);
         dst[(i * 2) + 1] = (uint8_t)cid;
     }
@@ -394,6 +313,43 @@ static bool pdfAddBlankGlyphToCIDSubset(const AcornFont::AcornFontFace& fontFace
     return subset.addGlyph(cid, unicode, metrics) != nullptr;
 }
 
+void SourceCIDLookup::clear()
+{
+    m_sparseCIDs.clear();
+}
+
+MyError SourceCIDLookup::set(uint32_t character, uint32_t cid)
+{
+    for (uint32_t i = 0; i < m_sparseCIDs.size(); ++i) {
+        if (m_sparseCIDs[i].character != character)
+            continue;
+
+        m_sparseCIDs[i].cid = cid;
+        return nullptr;
+    }
+
+    CIDMapEntry entry;
+    entry.character = character;
+    entry.cid = cid;
+    if (!m_sparseCIDs.append(entry))
+        return MyError::OOM();
+
+    return nullptr;
+}
+
+bool SourceCIDLookup::find(uint32_t character, uint32_t& cid) const
+{
+    for (uint32_t i = 0; i < m_sparseCIDs.size(); ++i) {
+        if (m_sparseCIDs[i].character != character)
+            continue;
+
+        cid = m_sparseCIDs[i].cid;
+        return true;
+    }
+
+    return false;
+}
+
 void SourceGlyphLookup::clear()
 {
     m_byteGlyphs.clear();
@@ -493,7 +449,8 @@ void FontMapper::reset()
     m_winAnsiFontRecord = nullptr;
     m_cidFontRecord = nullptr;
     m_sourceGlyphs.clear();
-    m_unicodeCIDForByte.clear();
+    m_sourceCIDs.clear();
+    m_encodingMap.clear();
 }
 
 MyError FontMapper::selectFont(PDF::Document& document,
@@ -507,13 +464,7 @@ MyError FontMapper::selectFont(PDF::Document& document,
     m_document = &document;
     m_simpleEncoding = encoding;
 
-    char outlineDirectory[768];
-    if (!pdfResolveOutlineDirectory(identifier,
-                                    outlineDirectory,
-                                    sizeof(outlineDirectory)))
-        return nullptr;
-
-    m_fontFaceLoaded = m_fontFace.load(outlineDirectory);
+    m_fontFaceLoaded = m_fontFace.load(font, identifier, encoding);
     if (!m_fontFaceLoaded)
         return nullptr;
 
@@ -526,7 +477,7 @@ MyError FontMapper::selectFont(PDF::Document& document,
         fontTransformUsed = !fontTransform.isIdentity();
     }
 
-    updateCIDEncodingMap();
+    m_encodingMap.load(font, identifier, m_fontFace.resolvedDirectory());
     return nullptr;
 }
 
@@ -541,49 +492,19 @@ MyError FontMapper::prepareTextRun(const uint8_t* renderChunk,
 {
     run.reset(renderChunk, length, codeunitBytes, baseFontRecord);
 
-    bool utf8Text = codeunitBytes == 1 &&
-                    m_simpleEncoding == AcornFont::SimpleEncoding_UTF8;
+    (void)winAnsiFontRecord;
 
-    // Prefer a simple WinAnsi string when the source can be represented that
-    // way. That keeps the PDF output readable and avoids a Type0 font unless
-    // the text actually needs one.
-    if (codeunitBytes == 1 &&
-        (winAnsiFontRecord != nullptr || m_fontFaceLoaded)) {
-        MyError err = tryPrepareWinAnsiRun(renderChunk,
-                                           length,
-                                           utf8Text,
-                                           needsPositioning,
-                                           winAnsiFontRecord,
-                                           run);
-        if (err)
-            return err;
-    }
+    bool variableUTF8 = codeunitBytes == 1 && m_encodingMap.isUTF8();
 
-    // UTF-8 text that cannot use WinAnsi is emitted as Unicode CIDs. This
-    // path is only used for unpositioned text, because positioned UTF-8 needs
-    // a codepoint-to-byte-span mapping that is not stored yet.
-    if (utf8Text &&
-        !needsPositioning &&
-        run.fontRecord() == baseFontRecord &&
-        m_fontFaceLoaded) {
-        MyError err = tryPrepareUTF8CIDRun(renderChunk,
-                                           length,
-                                           reverseCID,
-                                           run);
-        if (err)
-            return err;
-    }
-
-    // Byte encodings can still use a CID font if every source byte has a
-    // Unicode mapping. The source byte remains the key for glyph lookup.
-    if (!utf8Text &&
-        codeunitBytes == 1 &&
-        run.fontRecord() == baseFontRecord &&
-        canUseCIDFallbackString(renderChunk, length)) {
-        MyError err = tryPrepareByteCIDRun(renderChunk,
-                                           length,
-                                           reverseCID,
-                                           run);
+    // Generated fonts are always emitted as a Type0/CID font. That gives us a
+    // ToUnicode map for copy and paste, and avoids guessing whether a source
+    // encoding can be represented as WinAnsi.
+    if (m_fontFaceLoaded && (!needsPositioning || !variableUTF8)) {
+        MyError err = tryPrepareCIDRun(renderChunk,
+                                       length,
+                                       codeunitBytes,
+                                       reverseCID,
+                                       run);
         if (err)
             return err;
     }
@@ -607,8 +528,8 @@ MyError FontMapper::tryPrepareWinAnsiRun(const uint8_t* renderChunk,
     bool mappable = false;
     MyError err = makeWinAnsiString(renderChunk,
                                     length,
-                                    m_simpleEncoding,
-                                    utf8Text,
+                                    1,
+                                    m_encodingMap,
                                     mappedBytes,
                                     mappedAlloc,
                                     mappedLength,
@@ -624,7 +545,7 @@ MyError FontMapper::tryPrepareWinAnsiRun(const uint8_t* renderChunk,
         bool complete = false;
         err = ensureWinAnsiGlyphs(renderChunk,
                                   length,
-                                  utf8Text,
+                                  1,
                                   complete);
         if (err)
             return err;
@@ -646,15 +567,16 @@ MyError FontMapper::tryPrepareWinAnsiRun(const uint8_t* renderChunk,
     return nullptr;
 }
 
-MyError FontMapper::tryPrepareUTF8CIDRun(const uint8_t* renderChunk,
-                                         uint32_t length,
-                                         bool reverseCID,
-                                         PreparedRun& run)
+MyError FontMapper::tryPrepareCIDRun(const uint8_t* renderChunk,
+                                     uint32_t length,
+                                     uint32_t codeunitBytes,
+                                     bool reverseCID,
+                                     PreparedRun& run)
 {
     bool mappable = false;
     MyError err = ensureCIDGlyphs(renderChunk,
                                   length,
-                                  true,
+                                  codeunitBytes,
                                   mappable);
     if (err)
         return err;
@@ -665,9 +587,9 @@ MyError FontMapper::tryPrepareUTF8CIDRun(const uint8_t* renderChunk,
     uint32_t cidLength = 0;
     err = pdfMakeTextCIDUnits(renderChunk,
                               length,
-                              m_simpleEncoding,
-                              true,
-                              m_cidFontRecord,
+                              codeunitBytes,
+                              m_encodingMap,
+                              m_sourceCIDs,
                               reverseCID,
                               &cidAlloc,
                               cidLength,
@@ -680,36 +602,6 @@ MyError FontMapper::tryPrepareUTF8CIDRun(const uint8_t* renderChunk,
     if (mappable)
         run.setAllocated(cidAllocPtr.release(), cidLength, 2, m_cidFontRecord);
 
-    return nullptr;
-}
-
-MyError FontMapper::tryPrepareByteCIDRun(const uint8_t* renderChunk,
-                                         uint32_t length,
-                                         bool reverseCID,
-                                         PreparedRun& run)
-{
-    bool complete = false;
-    MyError err = ensureCIDGlyphs(renderChunk,
-                                  length,
-                                  false,
-                                  complete);
-    if (err)
-        return err;
-    if (!complete)
-        return nullptr;
-
-    uint8_t* cidAlloc = nullptr;
-    err = pdfMakeCIDUnits(renderChunk,
-                          length,
-                          m_unicodeCIDForByte,
-                          reverseCID,
-                          &cidAlloc);
-    ScopedPtr<uint8_t> cidAllocPtr;
-    cidAllocPtr.reset(cidAlloc);
-    if (err)
-        return err;
-
-    run.setAllocated(cidAllocPtr.release(), length * 2, 2, m_cidFontRecord);
     return nullptr;
 }
 
@@ -805,7 +697,7 @@ MyError FontMapper::registerCIDFallbackFont()
 
 MyError FontMapper::ensureWinAnsiGlyphs(const uint8_t* bytes,
                                         uint32_t length,
-                                        bool utf8Text,
+                                        uint32_t codeunitBytes,
                                         bool& complete)
 {
     complete = false;
@@ -820,10 +712,10 @@ MyError FontMapper::ensureWinAnsiGlyphs(const uint8_t* bytes,
     if (m_winAnsiFontRecord == nullptr)
         return nullptr;
 
-    if (!utf8Text && !pdfSimpleEncodingIsAcornLatin(m_simpleEncoding))
+    if (!m_encodingMap.loaded())
         return nullptr;
 
-    TextReader reader(bytes, length, m_simpleEncoding, utf8Text);
+    TextReader reader(bytes, length, codeunitBytes, m_encodingMap);
     DecodedCodepoint codepoint;
     while (reader.next(codepoint)) {
         if (!codepoint.hasWinAnsi)
@@ -867,7 +759,7 @@ MyError FontMapper::ensureWinAnsiGlyphs(const uint8_t* bytes,
 
 MyError FontMapper::ensureCIDGlyphs(const uint8_t* bytes,
                                     uint32_t length,
-                                    bool utf8Text,
+                                    uint32_t codeunitBytes,
                                     bool& complete)
 {
     complete = false;
@@ -882,26 +774,35 @@ MyError FontMapper::ensureCIDGlyphs(const uint8_t* bytes,
     if (m_cidFontRecord == nullptr)
         return nullptr;
 
-    if (!utf8Text && !pdfSimpleEncodingIsAcornLatin(m_simpleEncoding))
+    if (!m_encodingMap.loaded())
         return nullptr;
 
-    TextReader reader(bytes, length, m_simpleEncoding, utf8Text);
+    TextReader reader(bytes, length, codeunitBytes, m_encodingMap);
     DecodedCodepoint codepoint;
     while (reader.next(codepoint)) {
         if (!codepoint.hasUnicode ||
             codepoint.unicode == 0 ||
-            codepoint.unicode > 0xffff)
+            codepoint.unicode > 0x10ffff)
             return nullptr;
 
         uint32_t unicode = codepoint.unicode;
-        uint16_t cid = (uint16_t)unicode;
-        if (m_cidFontRecord->contains(cid))
+        uint32_t cid = 0;
+        if (m_sourceCIDs.find(codepoint.character, cid))
             continue;
+
+        uint32_t nextCID = m_cidFontRecord->subset().glyphCount() + 1;
+        if (nextCID > 0xffff)
+            return nullptr;
+        cid = nextCID;
+
+        MyError err = m_sourceCIDs.set(codepoint.character, cid);
+        if (err)
+            return err;
 
         if (unicode == 32 || unicode == 160) {
             if (!pdfAddBlankGlyphToCIDSubset(m_fontFace,
                                              32,
-                                             cid,
+                                             (uint16_t)cid,
                                              unicode,
                                              m_cidFontRecord->subset()))
                 return nullptr;
@@ -912,7 +813,7 @@ MyError FontMapper::ensureCIDGlyphs(const uint8_t* bytes,
 
             if (!pdfAddGlyphToCIDSubset(m_fontFace,
                                         glyphCode,
-                                        cid,
+                                        (uint16_t)cid,
                                         unicode,
                                         m_cidFontRecord->subset()))
                 return nullptr;
@@ -921,40 +822,6 @@ MyError FontMapper::ensureCIDGlyphs(const uint8_t* bytes,
 
     complete = true;
     return nullptr;
-}
-
-void FontMapper::updateCIDEncodingMap()
-{
-    m_unicodeCIDForByte.clear();
-
-    if (!pdfSimpleEncodingIsAcornLatin(m_simpleEncoding))
-        return;
-
-    for (uint32_t sourceCode = 1; sourceCode < 256; ++sourceCode) {
-        uint32_t unicode = 0;
-        if (!AcornFont::mapAcornLatinToUnicode(m_simpleEncoding,
-                                               (uint8_t)sourceCode,
-                                               unicode))
-            continue;
-        if (unicode == 0 || unicode > 0xffff)
-            continue;
-
-        m_unicodeCIDForByte.set((uint8_t)sourceCode, (uint16_t)unicode);
-    }
-}
-
-bool FontMapper::canUseCIDFallbackString(const uint8_t* bytes,
-                                         uint32_t length) const
-{
-    if (!m_fontFaceLoaded)
-        return false;
-
-    for (uint32_t i = 0; i < length; ++i) {
-        if (!m_unicodeCIDForByte.contains(bytes[i]))
-            return false;
-    }
-
-    return true;
 }
 
 } // namespace PDFText

@@ -22,6 +22,26 @@ bool AcornFontFace::load(const char* directory)
     return load(directory, 0);
 }
 
+bool AcornFontFace::load(FontHandle font,
+                         const Font::Identifier& identifier,
+                         uint32_t encoding)
+{
+    FontLoadResult loaded;
+    FontLoader loader;
+    if (!loader.load(loaded, font, identifier, encoding))
+        return false;
+
+    m_outlines.swap(loaded.outlines);
+    m_metrics.swap(loaded.metrics);
+    m_transformUsed = loaded.transformUsed;
+    m_transform = loaded.transform;
+    memcpy(m_resolvedDirectory,
+           loaded.resolvedDirectory,
+           sizeof(m_resolvedDirectory));
+
+    return true;
+}
+
 bool AcornFontFace::load(const char* directory, uint32_t encoding)
 {
     FontLoadResult loaded;

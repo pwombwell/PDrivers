@@ -23,26 +23,26 @@ class TextReader
 public:
     TextReader(const uint8_t* bytes,
                uint32_t length,
-               AcornFont::SimpleEncoding encoding,
-               bool utf8Text);
+               uint32_t codeunitBytes,
+               const AcornFont::EncodingMap& encodingMap);
 
     bool next(DecodedCodepoint& codepoint);
 
 private:
     bool nextUTF8(DecodedCodepoint& codepoint);
-    bool nextByte(DecodedCodepoint& codepoint);
+    bool nextCodeunit(DecodedCodepoint& codepoint);
 
     const uint8_t*             m_bytes;
     uint32_t                   m_length;
     uint32_t                   m_pos;
-    AcornFont::SimpleEncoding  m_encoding;
-    bool                       m_utf8Text;
+    uint32_t                   m_codeunitBytes;
+    const AcornFont::EncodingMap& m_encodingMap;
 };
 
 MyError makeWinAnsiString(const uint8_t* bytes,
                           uint32_t length,
-                          AcornFont::SimpleEncoding encoding,
-                          bool utf8Text,
+                          uint32_t codeunitBytes,
+                          const AcornFont::EncodingMap& encodingMap,
                           const uint8_t*& mappedBytes,
                           uint8_t*& mappedAlloc,
                           uint32_t& mappedLength,

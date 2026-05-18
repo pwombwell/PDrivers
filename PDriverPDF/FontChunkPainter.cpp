@@ -13,6 +13,7 @@
 #include "Core/Device.h"
 #include "Core/Workspace.h"
 
+#include "RLibX/Utils/Debug.h"
 #include "RLibX/Utils/ScopedPtr.h"
 
 #include <string.h>
@@ -26,6 +27,14 @@ PDFFontChunkPainter::PDFFontChunkPainter(JobWS& job)
     , m_fontSize(Font::PointSize::fromRaw(160))
     , m_fontTransformUsed(false)
 {
+}
+
+static uint32_t fontDebugByte(const uint8_t* bytes, uint32_t length, uint32_t index)
+{
+    if (bytes == nullptr || index >= length)
+        return 0xffffffffu;
+
+    return bytes[index];
 }
 
 static MyError fontOutputPDFCharLiteral(uint8_t c, Output& output)
@@ -370,6 +379,11 @@ MyError PDFFontChunkPainter::selectFont(FontHandle font, const Font::ReadDefn& d
     if (err)
         return err;
 
+    debugLog("PDFTEXT select marker=20260518 font=%u mapperLoaded=%u simpleEncoding=%u",
+             font,
+             (uint32_t)m_fontMapper.loaded(),
+             (uint32_t)simpleEncoding);
+
     if (!m_fontMapper.loaded()) {
         err = m_job.m_pdfDocument.registerFont(resolution,
                                                PDF::FontEncoding_BuiltIn,
@@ -511,6 +525,31 @@ MyError PDFFontChunkPainter::paintText(const FontChunkPaint& paint, uint32_t bbG
     if (err)
         return err;
 
+    static uint32_t textRunLogCount = 0;
+    if (textRunLogCount < 128) {
+        uint32_t baseResource = m_fontRecord == nullptr ? 0 : m_fontRecord->resourceId();
+        uint32_t runResource = textRun.fontRecord() == nullptr ? 0 : textRun.fontRecord()->resourceId();
+        debugLog("PDFTEXT run marker=20260518 idx=%u len=%u codeunitBytes=%u needs=%u runLen=%u runCodeunitBytes=%u same=%u baseF=%u runF=%u src=%02x %02x %02x %02x out=%02x %02x %02x %02x",
+                 textRunLogCount,
+                 length,
+                 codeunitBytes,
+                 (uint32_t)needsPositioning,
+                 textRun.length(),
+                 textRun.codeunitBytes(),
+                 (uint32_t)(textRun.text() == renderChunk),
+                 baseResource,
+                 runResource,
+                 fontDebugByte(renderChunk, length, 0),
+                 fontDebugByte(renderChunk, length, 1),
+                 fontDebugByte(renderChunk, length, 2),
+                 fontDebugByte(renderChunk, length, 3),
+                 fontDebugByte(textRun.text(), textRun.length(), 0),
+                 fontDebugByte(textRun.text(), textRun.length(), 1),
+                 fontDebugByte(textRun.text(), textRun.length(), 2),
+                 fontDebugByte(textRun.text(), textRun.length(), 3));
+        ++textRunLogCount;
+    }
+
     if (textRun.fontRecord() == nullptr)
         return nullptr;
 
@@ -624,9 +663,26 @@ MyError PDFFontChunkPainter::paintText(const FontChunkPaint& paint, uint32_t bbG
             if (err)
                 return err;
 
-            const uint8_t* glyph = renderChunk + (i * codeunitBytes);
-            if (codeunitBytes == 1)
-                glyph = textRun.text() + (i * textRun.codeunitBytes());
+            const uint8_t* glyph = textRun.text() + (i * textRun.codeunitBytes());
+            static uint32_t positionedGlyphLogCount = 0;
+            if (positionedGlyphLogCount < 128) {
+                uint32_t sourceOffset = i * codeunitBytes;
+                uint32_t outputOffset = i * textRun.codeunitBytes();
+                debugLog("PDFTEXT positioned marker=20260518 idx=%u glyph=%u srcOffset=%u outOffset=%u source=%02x %02x %02x %02x output=%02x %02x %02x %02x",
+                         positionedGlyphLogCount,
+                         i,
+                         sourceOffset,
+                         outputOffset,
+                         fontDebugByte(renderChunk, length, sourceOffset),
+                         fontDebugByte(renderChunk, length, sourceOffset + 1),
+                         fontDebugByte(renderChunk, length, sourceOffset + 2),
+                         fontDebugByte(renderChunk, length, sourceOffset + 3),
+                         fontDebugByte(textRun.text(), textRun.length(), outputOffset),
+                         fontDebugByte(textRun.text(), textRun.length(), outputOffset + 1),
+                         fontDebugByte(textRun.text(), textRun.length(), outputOffset + 2),
+                         fontDebugByte(textRun.text(), textRun.length(), outputOffset + 3));
+                ++positionedGlyphLogCount;
+            }
             if ((err = fontOutputGlyphTJ(glyph, textRun.codeunitBytes(), output)) != nullptr)
                 return err;
         }

@@ -2,28 +2,30 @@
 
 #include "TextCodec.h"
 
-#include "RLibX/Utils/ScopedPtr.h"
-
 namespace PDFText {
 
 TextReader::TextReader(const uint8_t* bytes,
                        uint32_t length,
-                       AcornFont::SimpleEncoding encoding,
-                       bool utf8Text)
+                       uint32_t codeunitBytes,
+                       const AcornFont::EncodingMap& encodingMap)
     : m_bytes(bytes)
     , m_length(length)
     , m_pos(0)
-    , m_encoding(encoding)
-    , m_utf8Text(utf8Text)
+    , m_codeunitBytes(codeunitBytes)
+    , m_encodingMap(encodingMap)
 {
+    if (m_codeunitBytes != 1 &&
+        m_codeunitBytes != 2 &&
+        m_codeunitBytes != 4)
+        m_codeunitBytes = 1;
 }
 
 bool TextReader::next(DecodedCodepoint& codepoint)
 {
-    if (m_utf8Text)
+    if (m_codeunitBytes == 1 && m_encodingMap.isUTF8())
         return nextUTF8(codepoint);
 
-    return nextByte(codepoint);
+    return nextCodeunit(codepoint);
 }
 
 bool TextReader::nextUTF8(DecodedCodepoint& codepoint)
@@ -91,14 +93,12 @@ bool TextReader::nextUTF8(DecodedCodepoint& codepoint)
     codepoint.character = unicode;
     codepoint.unicode = unicode;
     codepoint.hasUnicode = true;
-    codepoint.hasWinAnsi = AcornFont::mapUnicodeToWinAnsi(unicode,
-                                                           codepoint.winAnsi);
     return true;
 }
 
-bool TextReader::nextByte(DecodedCodepoint& codepoint)
+bool TextReader::nextCodeunit(DecodedCodepoint& codepoint)
 {
-    if (m_pos >= m_length)
+    if (m_pos >= m_length || m_pos + m_codeunitBytes > m_length)
         return false;
 
     codepoint.character = 0;
@@ -107,59 +107,32 @@ bool TextReader::nextByte(DecodedCodepoint& codepoint)
     codepoint.hasUnicode = false;
     codepoint.hasWinAnsi = false;
 
-    uint8_t sourceCode = m_bytes[m_pos++];
-    codepoint.character = sourceCode;
-    codepoint.hasUnicode = AcornFont::mapAcornLatinToUnicode(m_encoding,
-                                                              sourceCode,
-                                                              codepoint.unicode);
-    codepoint.hasWinAnsi = AcornFont::mapAcornLatinToWinAnsi(m_encoding,
-                                                              sourceCode,
-                                                              codepoint.winAnsi);
+    uint32_t character = 0;
+    for (uint32_t i = 0; i < m_codeunitBytes; ++i)
+        character |= uint32_t(m_bytes[m_pos++]) << (i * 8);
+
+    codepoint.character = character;
+    codepoint.hasUnicode = m_encodingMap.unicodeForCharacter(character,
+                                                             codepoint.unicode);
     return true;
 }
 
 MyError makeWinAnsiString(const uint8_t* bytes,
                           uint32_t length,
-                          AcornFont::SimpleEncoding encoding,
-                          bool utf8Text,
+                          uint32_t codeunitBytes,
+                          const AcornFont::EncodingMap& encodingMap,
                           const uint8_t*& mappedBytes,
                           uint8_t*& mappedAlloc,
                           uint32_t& mappedLength,
                           bool& mappable)
 {
+    (void)codeunitBytes;
+    (void)encodingMap;
+
     mappedBytes = bytes;
     mappedAlloc = nullptr;
     mappedLength = length;
     mappable = false;
-
-    if (!utf8Text && encoding == AcornFont::SimpleEncoding_None)
-        return nullptr;
-
-    ScopedPtr<uint8_t> mapped;
-    if (!mapped.allocate(length))
-        return MyError::OOM();
-
-    TextReader reader(bytes, length, encoding, utf8Text);
-    DecodedCodepoint codepoint;
-    uint32_t outPos = 0;
-    bool changed = false;
-    while (reader.next(codepoint)) {
-        if (!codepoint.hasWinAnsi)
-            return nullptr;
-
-        mapped[outPos] = codepoint.winAnsi;
-        if (outPos >= length || codepoint.winAnsi != bytes[outPos])
-            changed = true;
-        ++outPos;
-    }
-
-    mappable = true;
-    mappedLength = outPos;
-    if (!changed && mappedLength == length)
-        return nullptr;
-
-    mappedBytes = mapped.get();
-    mappedAlloc = mapped.release();
     return nullptr;
 }
 

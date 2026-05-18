@@ -5,6 +5,7 @@
 #include "Outlines.h"
 
 #include "RLib/Font/FindTransform.h"
+#include "RLib/Font/Identifier.h"
 
 namespace AcornFont {
 
@@ -29,6 +30,10 @@ class FontLoader
 {
 public:
     bool load(FontLoadResult& result,
+              FontHandle font,
+              const Font::Identifier& identifier,
+              uint32_t encoding);
+    bool load(FontLoadResult& result,
               const char* directory,
               uint32_t encoding);
 
@@ -40,10 +45,7 @@ private:
     bool loadAliasedOutlines(FontLoadResult& result,
                              const char* directory,
                              const char* aliasPath,
-                             const char* leaf1,
-                             const char* leaf2,
-                             const char* leaf3,
-                             const char* leaf4,
+                             const char* outlineLeaf,
                              uint32_t depth);
 };
 

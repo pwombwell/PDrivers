@@ -6,17 +6,21 @@
 #include "Outlines.h"
 
 #include "RLib/Font/FindTransform.h"
+#include "RLib/Font/Identifier.h"
 
 namespace AcornFont {
-
 
 class AcornFontFace
 {
 public:
     AcornFontFace();
 
+    bool load(FontHandle font,
+              const Font::Identifier& identifier,
+              uint32_t encoding);
     bool load(const char* directory);
     bool load(const char* directory, uint32_t encoding);
+
     void clearTransform();
     bool transformUsed() const { return m_transformUsed; }
     const Font::FindTransform& transform() const { return m_transform; }
