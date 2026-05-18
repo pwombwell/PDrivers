@@ -42,23 +42,17 @@ MyError XWimp_ClaimFreeMemory(uint32_t reason,
 MyError XOS_Byte(uint32_t *r0, uint32_t *r1, uint32_t *r2);
 
 
-MyError XOS_ServiceCall(uint32_t code);
-
 MyError XOS_WriteI(uint32_t value);
 MyError XOS_ReadDynamicArea(int32_t area, void **address_out);
 MyError XOS_ChangeDynamicArea(int32_t area, int32_t change);
 MyError XOS_CLI(const char *command);
-MyError XOS_AddCallBack(void *callback, uint32_t service);
 MyError XOS_UpCall(uint32_t r0, uint32_t r1, void *r2);
 MyError XOS_WriteC(uint32_t value);
 MyError XOS_WriteN(const void *buffer, uint32_t len);
 MyError XOS_SetColour(uint32_t flags, uint32_t colour);
 
 MyError XFont_CurrentFont(FontHandle &font, uint32_t &bg, uint32_t &fg, uint32_t &offset);
-MyError XFont_ReadDefn(FontHandle handle, char *buffer, uint32_t flags,
-                               int32_t *x_out, int32_t *y_out);
-MyError XFont_ReadDefnSize(FontHandle handle, uint32_t flags,
-                                   uint32_t *size_out);
+
 MyError XFont_Converttopoints(int32_t *x_in_out, int32_t *y_in_out);
 
 MyError XMakePSFont_MakeFont(FileHandle output_handle,

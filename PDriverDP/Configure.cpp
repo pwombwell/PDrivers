@@ -11,13 +11,19 @@
 #include "Core/Workspace.h"
 
 #include "RLib/Constants/Service.h"
+#include "RLib/OS/Env.h"
 #include "RLib/OS/Error.h"
 
 #include <string.h>
 
-static void config_callback(void) {
-    // FIXME: cmhg callback
-    XOS_ServiceCall(Service_PDumperStarting);
+#include "cmhg.h"
+#include "swis.h"
+
+_kernel_oserror* config_callback_handler(_kernel_swi_regs *r, void *pw)
+{
+    _swix(OS_ServiceCall, _IN(1), Service_PDumperStarting);
+
+    return nullptr;
 }
 
 static const uint8_t setdriver_table[] = {
@@ -37,7 +43,8 @@ MyError configure_init(CoreWS& ws)
     dp_ws->pending_pdumper_command[0] = 0;
     dp_ws->printer_pdumper_number = -1;
 
-    (void)XOS_AddCallBack((void *)config_callback, Service_PDumperStarting);
+    // mis-use private word to store the service call to be sent.
+    (void)OS::addCallback(config_callback, (void*)Service_PDumperStarting);
 
     const uint32_t pixelResX = 120;
     const uint32_t pixelResY = 180;
@@ -70,7 +77,7 @@ MyError configure_init(CoreWS& ws)
 
 void configure_finalise(CoreWS& ws)
 {
-    XOS_ServiceCall(Service_PDumperDying);
+    _swix(OS_ServiceCall, _IN(1), Service_PDumperDying);
 }
 
 MyError configure_vetinfo(SetPDriverInfo& info)

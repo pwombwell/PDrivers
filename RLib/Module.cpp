@@ -11,6 +11,7 @@
 extern "C" void __cpp_initialise(void);
 extern "C" void __cpp_finalise(void);
 
+
 // Entry points from cmhg.
 _kernel_oserror* Module_Initialisation(const char* tail,
                                        int podule_base,

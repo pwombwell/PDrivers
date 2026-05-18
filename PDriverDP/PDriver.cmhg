@@ -23,7 +23,8 @@ vector-handlers: colour_vector(error-capable:),
 vector-traps: monitor_sprite_vector, byte_vector, wrch_vector
 
 ; Excape handler must specify r12 as the private word so it is not corrupted on exit.
-generic-veneers: escape_handler(private-word: r12)
+generic-veneers: escape_handler(private-word: r12),
+    config_callback(private-word: r12)
 
 pdriver-handler: pdriver_entry,
 	PDriver_Info_Handler,

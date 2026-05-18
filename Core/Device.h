@@ -187,7 +187,7 @@ uint8_t colour_rgbtopixval(uint32_t bbGGRR00, CoreJobWS& coreJob);
 // Entry: R0 = &BBGGRR00
 //  Exit: R0 = pixel value (1,2 or 4 byte)
 //        R1 = no. of sig bytes in R0
-void colour_rgbtopixvalwide(uint32_t bbGGRR00,
+MyError colour_rgbtopixvalwide(uint32_t bbGGRR00,
                             uint32_t& value,
                             uint8_t& bytes,
                             CoreJobWS& coreJob);

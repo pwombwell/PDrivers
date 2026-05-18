@@ -208,11 +208,6 @@ MyError xwriteI(uint32_t value)
     return _swix(OS_WriteI + (value & 0xffu), 0);
 }
 
-MyError xaddCallBack(void* callBack, uint32_t handle)
-{
-    return _swix(OS_AddCallBack, _INR(0,1), callBack, handle);
-}
-
 MyError xupCall(uint32_t r0, uint32_t r1, void* r2)
 {
     return _swix(OS_UpCall, _INR(0,2), r0, r1, r2);

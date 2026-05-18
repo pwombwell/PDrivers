@@ -18,8 +18,10 @@
 #include "GlobalWS.h"
 
 #include "RLib/Constants/Sprite.h"
+#include "RLib/Constants/Service.h"
 #include "RLib/Font/ReadDefn.h"
 #include "RLib/OS/Convert.h"
+#include "RLib/OS/Env.h"
 #include "RLib/OS/File.h"
 #include "RLib/Font.h"
 #include "RLibX/MakePSFont.h"
@@ -37,6 +39,14 @@
 #include <vector>
 
 static _kernel_oserror g_replayError;
+
+struct ReplayCallback
+{
+    OS::callbackFn m_callback;
+    void*          m_privateWord;
+};
+
+static std::vector<ReplayCallback> g_replayCallbacks;
 
 struct ReplayFontDefinition
 {
@@ -337,6 +347,29 @@ void debugLog(const char* fmt, ...)
     va_start(ap, fmt);
     debugLogv(fmt, ap);
     va_end(ap);
+}
+
+extern "C" void config_callback(void)
+{
+    // This symbol is normally provided by cmhg on RISC OS.  The host replay
+    // build only needs its address as the OS_AddCallBack entry point.
+}
+
+extern "C" void HostReplay_RunCallbacks(void)
+{
+    while (!g_replayCallbacks.empty()) {
+        ReplayCallback callback = g_replayCallbacks.front();
+        g_replayCallbacks.erase(g_replayCallbacks.begin());
+
+        if ((void*)callback.m_callback == (void*)config_callback) {
+            (void)config_callback();
+            continue;
+        }
+
+        debugLog("Host replay: ignoring unsupported callback entry %p private word %p",
+                 (void*)callback.m_callback,
+                 callback.m_privateWord);
+    }
 }
 
 PDriverInfo::PDriverInfo(const PDriverInfo& rhs)
@@ -691,10 +724,15 @@ MyError XOS_CLI(const char* command)
     return nullptr;
 }
 
-MyError XOS_AddCallBack(void* callback, uint32_t service)
+MyError OS::addCallback(OS::callbackFn callback, void* pw)
 {
-    UNUSED(callback);
-    UNUSED(service);
+    if (callback == nullptr)
+        return nullptr;
+
+    ReplayCallback replayCallback;
+    replayCallback.m_callback = callback;
+    replayCallback.m_privateWord = pw;
+    g_replayCallbacks.push_back(replayCallback);
     return nullptr;
 }
 

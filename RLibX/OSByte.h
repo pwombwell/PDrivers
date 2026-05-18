@@ -27,7 +27,6 @@ enum Var {
 
 static MyError osbyte1(Op op, int r1, int r2, uint8_t& r1Out);
 static MyError osbyte1(Var var, int r1, int r2, uint8_t& r1Out);
-static MyError xbyte(uint32_t& r0, uint32_t& r1, uint32_t& r2);
 
 // Reads an OS_Byte status variable
 //

@@ -198,7 +198,7 @@ VectorReturn InterceptColTrans::tableGenerate(OS::Regs& regs)
         return jpeg_ctrans_handle(*regs.as<ColourTrans::Table32K*>(4), m_job);
     }
 
-// .intcolour_not_jpeg
+// `intcolour_not_jpeg`
     // Allow ColourTrans calls.. preserving the old state of the flags word
     ScopedPassthrough scopedPT(m_ws.m_interceptMgr, Passthrough_ColTrans);
 

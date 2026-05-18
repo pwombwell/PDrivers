@@ -201,11 +201,6 @@ MyError XOS_Byte(uint32_t *r0, uint32_t *r1, uint32_t *r2)
     return nullptr;
 }
 
-MyError XOS_ServiceCall(uint32_t code)
-{
-    return _swix(OS_ServiceCall, _IN(1), code);
-}
-
 MyError XOS_WriteI(uint32_t value) {
     return _swix((int)(OS_WriteI + (value & 0xFFu)), 0);
 }
@@ -225,10 +220,6 @@ MyError XOS_ChangeDynamicArea(int32_t area, int32_t change) {
 
 MyError XOS_CLI(const char *command) {
     return _swix(OS_CLI, _IN(0), command);
-}
-
-MyError XOS_AddCallBack(void *callback, uint32_t service) {
-    return _swix(OS_AddCallBack, _INR(0,1), callback, service);
 }
 
 MyError XOS_UpCall(uint32_t r0, uint32_t r1, void *r2) {
@@ -261,44 +252,6 @@ MyError XFont_CurrentFont(FontHandle &font, uint32_t &bg, uint32_t &fg, uint32_t
     offset = v3;
 
     return nullptr;
-}
-
-MyError XFont_ReadDefn(FontHandle handle, char *buffer, uint32_t flags,
-                               int32_t *x_out, int32_t *y_out) {
-    uint32_t r2 = 0;
-    uint32_t r3 = 0;
-    MyError err = _swix(Font_ReadDefn,
-                                 _IN(0) | _IN(1) | _IN(3) | _OUT(2) | _OUT(3),
-                                 (uint32_t)handle,
-                                 buffer,
-                                 flags,
-                                 &r2,
-                                 &r3);
-    if (!err) {
-        if (x_out != nullptr) {
-            *x_out = (int32_t)r2;
-        }
-        if (y_out != nullptr) {
-            *y_out = (int32_t)r3;
-        }
-    }
-    return err;
-}
-
-MyError XFont_ReadDefnSize(FontHandle handle, uint32_t flags,
-                                   uint32_t *size_out)
-{
-    uint32_t r2 = 0;
-    MyError err = _swix(Font_ReadDefn,
-                                 _IN(0) | _IN(1) | _IN(3) | _OUT(2),
-                                 (uint32_t)handle,
-                                 0u,
-                                 flags,
-                                 &r2);
-    if (!err && size_out != nullptr) {
-        *size_out = r2;
-    }
-    return err;
 }
 
 MyError XFont_Converttopoints(int32_t *x_in_out, int32_t *y_in_out) {

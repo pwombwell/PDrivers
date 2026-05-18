@@ -320,18 +320,7 @@ void SourceCIDLookup::clear()
 
 MyError SourceCIDLookup::set(uint32_t character, uint32_t cid)
 {
-    for (uint32_t i = 0; i < m_sparseCIDs.size(); ++i) {
-        if (m_sparseCIDs[i].character != character)
-            continue;
-
-        m_sparseCIDs[i].cid = cid;
-        return nullptr;
-    }
-
-    CIDMapEntry entry;
-    entry.character = character;
-    entry.cid = cid;
-    if (!m_sparseCIDs.append(entry))
+    if (!m_sparseCIDs.set(character, cid))
         return MyError::OOM();
 
     return nullptr;
@@ -339,15 +328,7 @@ MyError SourceCIDLookup::set(uint32_t character, uint32_t cid)
 
 bool SourceCIDLookup::find(uint32_t character, uint32_t& cid) const
 {
-    for (uint32_t i = 0; i < m_sparseCIDs.size(); ++i) {
-        if (m_sparseCIDs[i].character != character)
-            continue;
-
-        cid = m_sparseCIDs[i].cid;
-        return true;
-    }
-
-    return false;
+    return m_sparseCIDs.find(character, cid);
 }
 
 void SourceGlyphLookup::clear()

@@ -448,13 +448,18 @@ EncodingMap::EncodingMap()
     : m_utf8(false)
     , m_loaded(false)
 {
+    clear();
 }
 
 void EncodingMap::clear()
 {
     m_utf8 = false;
     m_loaded = false;
-    m_entries.clear();
+    for (uint32_t i = 0; i < 256; ++i) {
+        m_byteValid[i] = false;
+        m_byteUnicode[i] = 0;
+    }
+    m_sparseUnicode.clear();
 }
 
 bool EncodingMap::load(FontHandle font,
@@ -507,15 +512,15 @@ bool EncodingMap::unicodeForCharacter(uint32_t character, uint32_t& unicode) con
         return character != 0 && character <= 0x10ffff;
     }
 
-    for (uint32_t i = 0; i < m_entries.size(); ++i) {
-        if (m_entries[i].character != character)
-            continue;
+    if (character < 256) {
+        if (!m_byteValid[character])
+            return false;
 
-        unicode = m_entries[i].unicode;
+        unicode = m_byteUnicode[character];
         return true;
     }
 
-    return false;
+    return m_sparseUnicode.find(character, unicode);
 }
 
 bool EncodingMap::set(uint32_t character, uint32_t unicode)
@@ -523,18 +528,13 @@ bool EncodingMap::set(uint32_t character, uint32_t unicode)
     if (unicode == 0 || unicode > 0x10ffff)
         return true;
 
-    for (uint32_t i = 0; i < m_entries.size(); ++i) {
-        if (m_entries[i].character != character)
-            continue;
-
-        m_entries[i].unicode = unicode;
+    if (character < 256) {
+        m_byteValid[character] = true;
+        m_byteUnicode[character] = unicode;
         return true;
     }
 
-    EncodingMapEntry entry;
-    entry.character = character;
-    entry.unicode = unicode;
-    return m_entries.append(entry);
+    return m_sparseUnicode.set(character, unicode);
 }
 
 bool EncodingMap::loadFile(const char* path)

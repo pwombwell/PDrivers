@@ -3,7 +3,7 @@
 
 #include "RLib/RLib.h"
 #include "RLib/Font/Identifier.h"
-#include "RLibX/Utils/Vector.h"
+#include "RLibX/Utils/SortedVectorMap.h"
 
 namespace AcornFont {
 
@@ -11,12 +11,6 @@ enum SimpleEncoding
 {
     SimpleEncoding_None,
     SimpleEncoding_UTF8
-};
-
-struct EncodingMapEntry
-{
-    uint32_t character;
-    uint32_t unicode;
 };
 
 class EncodingMap
@@ -37,9 +31,11 @@ private:
     bool loadFile(const char* path);
     bool set(uint32_t character, uint32_t unicode);
 
-    bool                       m_utf8;
-    bool                       m_loaded;
-    RLib::Vector<EncodingMapEntry> m_entries;
+    bool     m_utf8;
+    bool     m_loaded;
+    bool     m_byteValid[256];
+    uint32_t m_byteUnicode[256];
+    RLib::SortedVectorMap<uint32_t, uint32_t> m_sparseUnicode;
 };
 
 SimpleEncoding simpleEncodingForIdentifier(const Font::Identifier& id);

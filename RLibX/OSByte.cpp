@@ -28,12 +28,6 @@ MyError OSByte::osbyte1(Var var, int r1, int r2, uint8_t& r1Out)
     return nullptr;
 }
 
-MyError OSByte::xbyte(uint32_t& r0, uint32_t& r1, uint32_t& r2)
-{
-    return _swix(OS_Byte, _INR(0,2) | _OUTR(0,2),
-                 r0, r1, r2, &r0, &r1, &r2);
-}
-
 MyError OSByte::read(Var var, uint8_t& value)
 {
     uint32_t v;

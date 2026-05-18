@@ -11,7 +11,7 @@
 
 static const uint32_t OSChangeEnvironment_EscapeHandler = 9u;
 
-_kernel_oserror *escape_handler_handler(_kernel_swi_regs *r, void *pw)
+_kernel_oserror* escape_handler_handler(_kernel_swi_regs *r, void *pw)
 {
     // Do nothing.
     return nullptr;
@@ -42,7 +42,7 @@ MyError EscapeState::enable()
 	// we are arranging things so we return escapes as a synchronous error)
     err = _swix(OS_ChangeEnvironment, _INR(0,3)|_OUTR(1,3),
                 OSChangeEnvironment_EscapeHandler,
-                (uintptr_t)&escape_handler_handler, 0, 0,
+                &escape_handler, 0, 0,
                 &m_previous.address, &m_previous.r12, &m_previous.buffer);
         return err;
 

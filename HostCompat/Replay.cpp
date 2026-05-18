@@ -19,6 +19,8 @@
 #include <string>
 #include <vector>
 
+extern "C" void HostReplay_RunCallbacks(void);
+
 struct ReplayDrawBlock;
 
 struct ReplayPageboxResult
@@ -835,8 +837,10 @@ static bool dispatch(const std::vector<std::string>& tokens,
         }
     } else if (op == "configure_init") {
         err = configure_init(replay.m_ws);
-        if (err == nullptr)
+        if (err == nullptr) {
+            HostReplay_RunCallbacks();
             replay.m_configured = true;
+        }
     } else if (op == "configure_finalise") {
         if (replay.m_configured) {
             configure_finalise(replay.m_ws);

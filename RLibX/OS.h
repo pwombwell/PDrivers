@@ -280,7 +280,6 @@ MyError xchangeDynamicArea(DynamicAreaNo area, int32_t change);
 MyError xserviceCall(uint32_t code);
 MyError xcli(char const* command);
 MyError xwriteI(uint32_t value);
-MyError xaddCallBack(void* callBack, uint32_t handle);
 MyError xupCall(uint32_t r0, uint32_t r1, void* r2);
 MyError xwriteC(uint32_t value);
 MyError xwriteN(const void* buffer, uint32_t len);

@@ -9,6 +9,7 @@
 #include "RLib/Font/FindTransform.h"
 #include "RLib/Font/Identifier.h"
 #include "RLib/Font.h"
+#include "RLibX/Utils/SortedVectorMap.h"
 #include "RLibX/Utils/Vector.h"
 
 namespace PDF {
@@ -24,12 +25,6 @@ struct GlyphCodeMapEntry
 {
     uint32_t character;
     uint32_t glyphCode;
-};
-
-struct CIDMapEntry
-{
-    uint32_t character;
-    uint32_t cid;
 };
 
 class SourceGlyphLookup
@@ -57,7 +52,7 @@ public:
     bool find(uint32_t character, uint32_t& cid) const;
 
 private:
-    RLib::Vector<CIDMapEntry> m_sparseCIDs;
+    RLib::SortedVectorMap<uint32_t, uint32_t> m_sparseCIDs;
 };
 
 class PreparedRun
