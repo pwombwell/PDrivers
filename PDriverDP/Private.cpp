@@ -566,7 +566,7 @@ static MyError copyPixelRotated90(const Sprite::HeaderView& sourceHeader,
 }
 
 static MyError copyPixelRotated90Fast32(const Sprite::HeaderView& sourceHeader,
-                                                 const Sprite::HeaderView& destinationHeader)
+                                        const Sprite::HeaderView& destinationHeader)
 {
     uint32_t sourceWidth = sourceHeader.width(32);
     uint32_t sourceHeight = sourceHeader.height();
