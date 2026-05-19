@@ -91,7 +91,7 @@ static MyError managejob_abortalt(JobWS& job, uint32_t fatalityFlags)
 
     /* Delete buffer sprites. */
     {
-        uint32_t passes = job.config().noPasses();
+        uint32_t passes = job.config().numPasses();
         if (passes == 0u)
             passes = 1u;
         if (job.config().stripType() == 3)
@@ -237,7 +237,7 @@ MyError managejob_resume(CoreJobWS& coreJob)
     JobWS& job(toJobWS(coreJob));
 
     if (job.output().hasSpriteAreaSelection()) {
-        MyError err = redirect_output(&job, CoreWS::instance());
+        MyError err = redirect_output(job, CoreWS::instance());
         if (err) {
             (void)job.makePersistentError(err);
             return nullptr;

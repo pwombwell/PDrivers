@@ -72,7 +72,7 @@ public:
 
     StripType stripType() const { return StripType(m_stripType); }
     uint8_t outputBpp() const { return m_outputBpp; }
-    uint8_t noPasses() const { return m_noPasses; }
+    uint8_t numPasses() const { return m_numPasses; }   // `job_no_passes`
     uint8_t dumpDepth() const { return m_dumpDepth; }
     uint8_t pass() const { return m_pass; }
 
@@ -93,7 +93,7 @@ private:
     uint8_t  m_passesPerLine;
     uint8_t  m_stripType;  // StripType enum, but 8 bits.
     uint8_t  m_outputBpp;
-    uint8_t  m_noPasses;
+    uint8_t  m_numPasses;    // `job_no_passes`
     uint8_t  m_pass;
 
     uint32_t m_pdumperWord;
@@ -173,7 +173,23 @@ public:
 
     Size<OS::Unit> clipSize() const { return m_clipSize; }
 
-    uint8_t rotationId() const { return m_rotationId; }
+    enum RotationId {
+        RotationId_None           = 0,      // No rotation, +ve scaling.
+        RotationId_SwappedAxes    = 1u<<0,  // Rotate 90 degrees, +ve scaling.
+        RotationId_NegativeXScale = 1u<<1,  // X scale is -ve.
+        RotationId_NegativeYScale = 1u<<2,  // Y scale is -ve.
+
+        RotationId_Rotate90       = RotationId_SwappedAxes,     // = 1
+        RotationId_FlipX          = RotationId_NegativeXScale,  // aka. reflect
+        RotationId_FlipY          = RotationId_NegativeYScale,  // aka. reflect
+        RotationId_Rotate180      = RotationId_NegativeXScale |
+                                    RotationId_NegativeYScale,  // = 6
+        RotationId_Rotate270      = RotationId_SwappedAxes |
+                                    RotationId_NegativeXScale |
+                                    RotationId_NegativeYScale   // = 7
+    };
+
+    RotationId rotationId() const { return m_rotationId; }     // `job_rotation_id`
     uint32_t totalHeight() const { return m_totalHeight; }
     uint32_t currentLine() const { return m_currentLine; }
     uint32_t topMargin() const { return m_topMargin; }
@@ -185,7 +201,7 @@ public:
     Rect<OS::Millipoint>& printArea() { return m_printArea; }
     const Rect<OS::Millipoint>& printArea() const { return m_printArea; }
 
-    void setRotationId(uint8_t value) { m_rotationId = value; }
+    void setRotationId(RotationId value) { m_rotationId = value; }
     void setClipSize(Size<OS::Unit> size) {
         m_clipSize = size;
     }
@@ -207,7 +223,7 @@ public:
     void setBufferMarked(bool value) { m_bufferMarked = value; }
 
 private:
-    uint8_t                 m_rotationId;
+    RotationId              m_rotationId;   // `job_rotation_id`
 
     uint32_t                m_sprHeadSize;
     uint32_t                m_sprBlockSize;
@@ -250,6 +266,7 @@ private:
     uint8_t                 m_savedPIgnore;
     bool                    m_bufferMarked;
 };
+DEFINE_ENUM_BITWISE_OPERATORS(OutputState::RotationId);
 
 class FontWorkspace
 {

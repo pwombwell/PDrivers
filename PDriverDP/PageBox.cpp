@@ -11,6 +11,17 @@
 #include "Core/OS.h"
 #include "Core/Workspace.h"
 
+typedef DP::OutputState::RotationId RotationId;
+
+// Ugly workaround for Norcroft not liking enums in classes (let alone enum classes).
+static const RotationId RotationId_None = DP::OutputState::RotationId_None;
+static const RotationId RotationId_SwappedAxes = DP::OutputState::RotationId_SwappedAxes;
+static const RotationId RotationId_NegativeXScale = DP::OutputState::RotationId_NegativeXScale;
+static const RotationId RotationId_NegativeYScale = DP::OutputState::RotationId_NegativeYScale;
+static const RotationId RotationId_Rotate90 = DP::OutputState::RotationId_Rotate90;
+static const RotationId RotationId_Rotate180 = DP::OutputState::RotationId_Rotate180;
+static const RotationId RotationId_Rotate270 = DP::OutputState::RotationId_Rotate270;
+
 extern const uint32_t SpriteType_New16bpp;
 extern const uint32_t SpriteType_New32bpp;
 
@@ -165,14 +176,6 @@ static uint32_t calculatePixelMemory(uint32_t lineLength, uint32_t stripRows,
     return pixelBytes;
 }
 
-static uint32_t configuredPassCount(const JobWS& job)
-{
-    uint32_t count = job.config().noPasses();
-    if (count == 0)
-        count = 1;
-    return count;
-}
-
 static bool hasExtra32bppBuffer(const JobWS& job)
 {
 #if MultiplePasses
@@ -186,7 +189,7 @@ static bool hasExtra32bppBuffer(const JobWS& job)
 static bool usesPassBufferCycling(const JobWS& job)
 {
 #if MultiplePasses
-    return configuredPassCount(job) > 1;
+    return job.config().numPasses() > 1;
 #else
     (void)job;
     return false;
@@ -196,7 +199,7 @@ static bool usesPassBufferCycling(const JobWS& job)
 // Helper for original multiple-pass sprite count calculations before `buffer_area_set`.
 static uint32_t createdOutputBufferCount(const JobWS& job)
 {
-    uint32_t count = configuredPassCount(job);
+    uint32_t count = job.config().numPasses();
     if (hasExtra32bppBuffer(job))
         count += 1;
 
@@ -205,7 +208,7 @@ static uint32_t createdOutputBufferCount(const JobWS& job)
 
 static uint32_t pixelEquivalentBufferCount(const JobWS& job)
 {
-    uint32_t count = configuredPassCount(job);
+    uint32_t count = job.config().numPasses();
     if (hasExtra32bppBuffer(job))
         count += 4;
 
@@ -367,7 +370,7 @@ static MyError createBufferSprite(JobWS& job,
 // Tail of `buffer_area_set`: redirect output and emit `set_sprite_output_state`.
 static MyError prepareCurrentBuffer(JobWS& job, CoreWS& ws)
 {
-    MyError err = redirect_output(&job, ws);
+    MyError err = redirect_output(job, ws);
     if (err != nullptr)
         return err;
 
@@ -407,7 +410,7 @@ static Rect<OS::Millipoint> rectFromCorners(const Point<OS::Millipoint>& a,
 }
 
 static bool rectTransformState(const UserRectangle& rect,
-                               uint8_t& rotationId,
+                               RotationId& rotationId,
                                int32_t& xScale,
                                int32_t& yScale)
 {
@@ -425,24 +428,26 @@ static bool rectTransformState(const UserRectangle& rect,
         if (yx == 0 || xy == 0)
             return false;
 
-        rotationId = 1u;
+        rotationId = RotationId_Rotate90;
         xScale = yx;
         yScale = -xy;
     } else {
         if (xx == 0 || yy == 0)
             return false;
 
-        rotationId = 0u;
+        rotationId = RotationId_None;
         xScale = xx;
         yScale = yy;
     }
 
     if (xScale < 0) {
-        rotationId |= 2u;
+        // rotationId |= RotationId_NegativeXScale; // (norcroft)
+        rotationId = RotationId(rotationId | RotationId_NegativeXScale);
         xScale = -xScale;
     }
     if (yScale < 0) {
-        rotationId |= 4u;
+        // rotationId |= RotationId_NegativeYScale; // (norcroft)
+        rotationId = RotationId(rotationId | RotationId_NegativeYScale);
         yScale = -yScale;
     }
 
@@ -456,19 +461,20 @@ static MyError computePrintArea(JobWS& job, CoreWS& ws)
                                 OS::Millipoint(0x7FFFFFFF),
                                 OS::Millipoint((int32_t)0x80000000u),
                                 OS::Millipoint((int32_t)0x80000000u));
-    job.output().setRotationId(0);
+    job.output().setRotationId(DP::OutputState::RotationId_None);
 
     // vet the rectangle list for bad rotations, figure out how wide a sprite
     // we need.
     for (UserRectangle* rect = job.rectlist.head(); rect != nullptr; rect = rect->next()) {
-        uint8_t rotationId = 0;
+        RotationId rotationId = RotationId_None;
         int32_t xScale = 0;
         int32_t yScale = 0;
         if (!rectTransformState(*rect, rotationId, xScale, yScale))
             return ws.messages.lookupError(ErrorBlock_PrintBadTransform);
 
-        if ((rotationId & 1u) != 0u)
-            job.output().setRotationId(3);
+        if (!!(rotationId & DP::OutputState::RotationId_SwappedAxes))
+            job.output().setRotationId(RotationId(RotationId_SwappedAxes |
+                                       RotationId_NegativeXScale)); // norcroft
 
         OS::Millipoint transformedX, transformedY;
         transform_point(rect->recttransform,
@@ -497,7 +503,7 @@ static void initialiseCurrentRectangle(JobWS& job)
 }
 
 // `start_page`
-static MyError startPage(int32_t copies, JobWS& job, CoreWS& ws)
+static MyError startPage(int32_t copies, JobWS& job)
 {
     PDumperCall call = {0};
     call.r0 = (uint32_t)copies;
@@ -519,8 +525,7 @@ static MyError startPage(int32_t copies, JobWS& job, CoreWS& ws)
 // `end_page`
 static MyError endPage(uint32_t copiesIn,
                                 uint32_t* copiesOut,
-                                JobWS& job,
-                                CoreWS& ws)
+                                JobWS& job)
 {
     PDumperCall call = {0};
     call.r0 = copiesIn;
@@ -565,7 +570,7 @@ static MyError setupPageMetrics(JobWS& job, CoreWS& ws)
 static uint32_t dumpDepthRows(const JobWS& job)
 {
     uint32_t dumpDepth = job.config().dumpDepth();
-    return dumpDepth != 0u ? dumpDepth : 1u;
+    return dumpDepth != 0 ? dumpDepth : 1;
 }
 
 // Helper for original maximum-worthwhile strip calculation before `buffer_area_set`.
@@ -602,7 +607,7 @@ static uint32_t maximumUsefulAreaBytes(const JobWS& job)
 {
     uint32_t headerBytes = sizeof(Sprite::Area) +
                            (job.output().sprHeadSize() * (max_passes + 2));
-    if (job.output().rotationId() != 0u)
+    if (job.output().rotationId() != 0)
         headerBytes += job.output().sprHeadSize();
 
     return headerBytes + (bytesPerDumpGroup(job) * usefulStripGroups(job));
@@ -782,7 +787,7 @@ static MyError createConfiguredBuffers(uint32_t stripGroups,
             return err;
     }
 
-    for (uint32_t pass = 1; pass <= configuredPassCount(job); ++pass) {
+    for (uint32_t pass = 1; pass <= job.config().numPasses(); ++pass) {
         MyError err = createBufferSprite(job, job.output().lineBuffer(pass),
                                                   nameIndex++, lineLength, stripRows, ws);
         if (err != nullptr)
@@ -791,7 +796,7 @@ static MyError createConfiguredBuffers(uint32_t stripGroups,
 
     if (hasExtra32bppBuffer(job)) {
         MyError err = createBufferSprite(job,
-                                         job.output().lineBuffer(configuredPassCount(job) + 1u),
+                                         job.output().lineBuffer(job.config().numPasses() + 1u),
                                          nameIndex++, lineLength << 2, stripRows, ws);
         if (err != nullptr)
             return err;
@@ -866,7 +871,7 @@ static MyError pageboxMemorySetup(int32_t copies, JobWS& job, CoreWS& ws)
         return err;
     }
 
-    err = startPage(copies, job, ws);
+    err = startPage(copies, job);
     if (err != nullptr)
         (void)releaseBufferState(job, ws);
     return err;
@@ -916,7 +921,7 @@ static MyError prepareDumpSource(JobWS& job,
     }
 
     uint32_t imageIndex = 0;
-    for (uint32_t pass = 1; pass <= configuredPassCount(job); ++pass) {
+    for (uint32_t pass = 1; pass <= job.config().numPasses(); ++pass) {
         uint8_t* image = nullptr;
         uint32_t passRowBytes = 0;
         uint32_t passRows = 0;
@@ -938,7 +943,7 @@ static MyError prepareDumpSource(JobWS& job,
         uint8_t* image = nullptr;
         uint32_t expandedRowBytes = 0;
         MyError err = resolveBufferImage(job,
-                                         job.output().lineBuffer(configuredPassCount(job) + 1u),
+                                         job.output().lineBuffer(job.config().numPasses() + 1u),
                                          image,
                                          expandedRowBytes,
                                          bufferRows,
@@ -967,19 +972,18 @@ static void advanceDumpSource(JobWS& job,
         return;
     }
 
-    for (uint32_t pass = 0; pass < configuredPassCount(job); ++pass)
+    for (uint32_t pass = 0; pass < job.config().numPasses(); ++pass)
         job.output().dumpPassImages()[pass] += step;
 
     if (hasExtra32bppBuffer(job))
-        job.output().dumpPassImages()[configuredPassCount(job)] += step << 2;
+        job.output().dumpPassImages()[job.config().numPasses()] += step << 2;
 }
 
 static MyError dumpOneChunk(JobWS& job,
                             uintptr_t dumpData,
                             int32_t& rowsRemaining,
                             uint32_t rowBytes,
-                            int32_t& rowsDumped,
-                            CoreWS& ws)
+                            int32_t& rowsDumped)
 {
     int32_t chunkRows = (int32_t)dumpDepthRows(job);
     while (chunkRows < 32)
@@ -1044,7 +1048,7 @@ static MyError dumpCurrentBuffer(JobWS& job, CoreWS& ws)
 
     while (rowsRemaining > 0) {
         int32_t rowsDumped = 0;
-        err = dumpOneChunk(job, dumpData, rowsRemaining, rowBytes, rowsDumped, ws);
+        err = dumpOneChunk(job, dumpData, rowsRemaining, rowBytes, rowsDumped);
         if (err != nullptr)
             return err;
 
@@ -1078,14 +1082,14 @@ static MyError finalisePreparedBuffer(JobWS& job,
 {
     if (job.output().currentBuffer() != &job.output().lineBuffer(0)) {
         DP::BufferSprite* rotatedBuffer = job.output().currentBuffer();
-        bool useFastCopy = copysprite_withrotate_uses_fast_path(&job,
+        bool useFastCopy = copysprite_withrotate_uses_fast_path(job,
                                                                 *rotatedBuffer,
                                                                 job.output().lineBuffer(0),
                                                                 ws);
 
         MyError err = nullptr;
         if (!useFastCopy) {
-            err = flip_buffer(&job, ws);
+            err = flip_buffer(job, ws);
             if (err != nullptr)
                 return err;
         }
@@ -1093,19 +1097,19 @@ static MyError finalisePreparedBuffer(JobWS& job,
         job.output().currentBuffer() = &job.output().lineBuffer(0);
         swapClipDimensions(job);
 
-        err = do_copysprite_withrotate(&job,
+        err = do_copysprite_withrotate(job,
                                        *rotatedBuffer,
                                        job.output().lineBuffer(0),
                                        ws);
         if (err != nullptr)
             return err;
     } else {
-        MyError err = flip_buffer(&job, ws);
+        MyError err = flip_buffer(job, ws);
         if (err != nullptr)
             return err;
     }
 
-    job.output().setRotationId(0);
+    job.output().setRotationId(DP::OutputState::RotationId_None);
     return nullptr;
 }
 
@@ -1118,7 +1122,7 @@ static MyError prepareCurrentRectangleBuffer(JobWS& job,
             return err;
 
         if (job.output().bufferMarked()) {
-            err = copysprite_withrotate(&job,
+            err = copysprite_withrotate(job,
                                         job.output().lineBuffer(0),
                                         job.output().rotationBuffer(),
                                         ws);
@@ -1128,15 +1132,15 @@ static MyError prepareCurrentRectangleBuffer(JobWS& job,
 
         job.output().currentBuffer() = &job.output().rotationBuffer();
         if (job.output().bufferMarked())
-            err = redirect_output(&job, ws);
+            err = redirect_output(job, ws);
         else
             err = prepareCurrentBuffer(job, ws);
         if (err != nullptr)
             return err;
 
-        uint8_t savedRotationId = job.output().rotationId();
-        job.output().setRotationId(6);
-        err = flip_buffer(&job, ws);
+        DP::OutputState::RotationId savedRotationId = job.output().rotationId();
+        job.output().setRotationId(DP::OutputState::RotationId_Rotate180);
+        err = flip_buffer(job, ws);
         job.output().setRotationId(savedRotationId);
         if (err != nullptr)
             return err;
@@ -1144,7 +1148,7 @@ static MyError prepareCurrentRectangleBuffer(JobWS& job,
         swapClipDimensions(job);
     }
 
-    return flip_buffer(&job, ws);
+    return flip_buffer(job, ws);
 }
 
 static MyError prepareRectangle(const UserRectangle& rect,
@@ -1155,9 +1159,8 @@ static MyError prepareRectangle(const UserRectangle& rect,
 {
     prepared = false;
 
-    uint8_t rotationId = 0;
-    int32_t xScaleFactor = 0;
-    int32_t yScaleFactor = 0;
+    RotationId rotationId;
+    int32_t xScaleFactor, yScaleFactor;
     if (!rectTransformState(rect, rotationId, xScaleFactor, yScaleFactor))
         return nullptr;
 
@@ -1175,7 +1178,7 @@ static MyError prepareRectangle(const UserRectangle& rect,
     bottom -= rect.rectbottomleft.y.raw();
     top -= rect.rectbottomleft.y.raw();
 
-    if ((rotationId & 1u) != 0u) {
+    if (!!(rotationId & RotationId_SwappedAxes)) {
         int32_t rotatedLeft = bottom;
         int32_t rotatedBottom = -left;
         int32_t rotatedRight = top;
@@ -1196,17 +1199,19 @@ static MyError prepareRectangle(const UserRectangle& rect,
     transformedBottom = divide_and_scale(bottom, yScaleFactor);
     transformedTop = divide_and_scale(top, yScaleFactor);
 
-    if ((rotationId & 2u) != 0u) {
+    if (!!(rotationId & RotationId_NegativeXScale)) {
         transformedLeft = -transformedLeft;
         transformedRight = -transformedRight;
     }
-    if ((rotationId & 4u) != 0u) {
+    if (!!(rotationId & RotationId_NegativeYScale)) {
         transformedBottom = -transformedBottom;
         transformedTop = -transformedTop;
     }
 
-    int32_t originXMp = ((rotationId & 2u) != 0u) ? transformedRight : transformedLeft;
-    bool useBottomForOriginY = (((rotationId >> 2) & 1u) == (rotationId & 1u));
+    int32_t originXMp = (!!(rotationId & RotationId_NegativeXScale)) ? transformedRight : transformedLeft;
+    const bool swappedAxes = !!(rotationId & DP::OutputState::RotationId_SwappedAxes);
+    const bool negativeYScale = !!(rotationId & DP::OutputState::RotationId_NegativeYScale);
+    const bool useBottomForOriginY = swappedAxes == negativeYScale;
     int32_t originYMp = useBottomForOriginY ? transformedBottom : transformedTop;
 
     if (transformedLeft > transformedRight) {
@@ -1232,9 +1237,9 @@ static MyError prepareRectangle(const UserRectangle& rect,
                             OS::Unit(Divide(transformedRight, 400) + 2),
                             OS::Unit(Divide(transformedTop, 400) + 2));
 
-    int32_t xDpi = (rotationId & 1u) ? (int32_t)job.info.pixelResY()
+    int32_t xDpi = (rotationId & RotationId_SwappedAxes) ? (int32_t)job.info.pixelResY()
                                      : (int32_t)job.info.pixelResX();
-    int32_t yDpi = (rotationId & 1u) ? (int32_t)job.info.pixelResX()
+    int32_t yDpi = (rotationId & RotationId_SwappedAxes) ? (int32_t)job.info.pixelResX()
                                      : (int32_t)job.info.pixelResY();
     int32_t currentXScale = xScaleFactor * xDpi;
     int32_t currentYScale = yScaleFactor * yDpi;
@@ -1353,10 +1358,10 @@ MyError pagebox_nextbox(uint32_t& copies,
 
         err = nullptr;
         if (usesPassBufferCycling(job)) {
-            uint8_t nextPass = job.config().pass() + 1u;
+            uint8_t nextPass = job.config().pass() + 1;
             bool wrapped = false;
-            if (nextPass > configuredPassCount(job)) {
-                nextPass = 1u;
+            if (nextPass > job.config().numPasses()) {
+                nextPass = 1;
                 wrapped = true;
             }
 
@@ -1396,7 +1401,7 @@ MyError pagebox_nextbox(uint32_t& copies,
         }
 
         uint32_t nextCopies = 0;
-        err = endPage(copies, &nextCopies, job, ws);
+        err = endPage(copies, &nextCopies, job);
         if (err != nullptr)
             return err;
 
@@ -1440,12 +1445,14 @@ static OS::Unit scaleBoxY(JobWS& job, OS::Unit y)
                      (int32_t)job.output().currentOffset().dy.raw()) >> 8);
 }
 
-static void alignBoxEdges(Rect<OS::Unit>& rect)
+static void snapToPixels(Rect<OS::Unit>& rect)
 {
-    rect.x0 = OS::Unit(rect.x0.raw() & ~((int32_t)bufferpix_mask));
-    rect.y0 = OS::Unit(rect.y0.raw() & ~((int32_t)bufferpix_mask));
-    rect.x1 = OS::Unit(rect.x1.raw() & ~((int32_t)bufferpix_mask));
-    rect.y1 = OS::Unit(rect.y1.raw() & ~((int32_t)bufferpix_mask));
+    // Round to a whole number of pixels. This is incorrect for -ve numbers,
+    // but matches asm. (three OS units in a row match zero, -1 == 0 == +1)
+    rect.x0 = OS::Unit(rect.x0.raw() & ~(bufferpix_mask));
+    rect.y0 = OS::Unit(rect.y0.raw() & ~(bufferpix_mask));
+    rect.x1 = OS::Unit(rect.x1.raw() & ~(bufferpix_mask));
+    rect.y1 = OS::Unit(rect.y1.raw() & ~(bufferpix_mask));
 }
 
 static void orderBox(Rect<OS::Unit>& box)
@@ -1469,9 +1476,11 @@ MyError pagebox_setnewbox(const Rect<OS::Unit>& box, CoreJobWS& coreJob)
 
     Rect<OS::Unit> scaledBox(scaleBox(box, job));
 
-    alignBoxEdges(scaledBox);
+    snapToPixels(scaledBox);
+    // ensure correct order (should really be done much earlier)
     orderBox(scaledBox);
 
+    // now clip this against the window we can set
     Point<OS::Unit> zero(0,0);
     Rect<OS::Unit> bounds(zero, job.output().clipSize());
 

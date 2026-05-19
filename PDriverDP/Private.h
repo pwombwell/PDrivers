@@ -77,8 +77,7 @@ MyError CallPDumperForJob(JobWS& job,
                           PDumperCall& call);
 
 /* Sprite redirection helpers. */
-MyError redirect_output(JobWS *job_ws,
-                                CoreWS& ws);
+MyError redirect_output(JobWS& job, CoreWS& ws);
 MyError restore_output_state(JobWS& job);
 
 // Combine Sprite::Id with Sprite::Header.
@@ -108,17 +107,16 @@ uint32_t SquareRoot(uint32_t value);
 uint32_t BigSquareRoot(uint32_t hi, uint32_t lo);
 
 /* Rotation helpers (still provided in assembler if not converted). */
-MyError flip_buffer(JobWS* jobWS,
-                             CoreWS& ws);
-MyError copysprite_withrotate(JobWS* jobWS,
-                                       const DP::BufferSprite& source,
-                                       const DP::BufferSprite& destination,
-                                       CoreWS& ws);
-MyError do_copysprite_withrotate(JobWS* jobWS,
-                                          const DP::BufferSprite& source,
-                                          const DP::BufferSprite& destination,
-                                          CoreWS& ws);
-bool copysprite_withrotate_uses_fast_path(JobWS* jobWS,
+MyError flip_buffer(JobWS& job, CoreWS& ws);
+MyError copysprite_withrotate(JobWS& job,
+                              const DP::BufferSprite& source,
+                              const DP::BufferSprite& destination,
+                              CoreWS& ws);
+MyError do_copysprite_withrotate(JobWS& job,
+                                 const DP::BufferSprite& source,
+                                 const DP::BufferSprite& destination,
+                                 CoreWS& ws);
+bool copysprite_withrotate_uses_fast_path(JobWS& job,
                                           const DP::BufferSprite& source,
                                           const DP::BufferSprite& destination,
                                           CoreWS& ws);

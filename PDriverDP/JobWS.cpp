@@ -13,7 +13,7 @@ void DP::JobConfig::copyFrom(const PDriverWS& ws)
     m_passesPerLine = ws.printer_passes_per_line;
     m_stripType = ws.printer_strip_type;
     m_outputBpp = ws.printer_output_bpp;
-    m_noPasses = ws.printer_no_passes;
+    m_numPasses = ws.printer_no_passes;
     m_pass = ws.printer_pass;
 
     m_pdumperWord = 0;

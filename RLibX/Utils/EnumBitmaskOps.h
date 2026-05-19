@@ -15,13 +15,13 @@
     { return EnumType(~unsigned(a)); }                                    \
                                                                           \
     inline EnumType& operator|=(EnumType& a, EnumType b)                  \
-    { a = EnumType(a | b); return a; }                                              \
+    { a = EnumType(size_t(a) | size_t(b)); return a; }                                              \
                                                                           \
     inline EnumType& operator&=(EnumType& a, EnumType b)                  \
-    { a = EnumType(a & b); return a; }                                              \
+    { a = EnumType(size_t(a) & size_t(b)); return a; }                                              \
                                                                           \
     inline EnumType& operator^=(EnumType& a, EnumType b)                  \
-    { a = EnumType(a ^ b); return a; }                                              \
+    { a = EnumType(size_t(a) ^ size_t(b)); return a; }                                              \
     static_assert(true, "require semi-colon")
 
 #endif

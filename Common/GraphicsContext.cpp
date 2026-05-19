@@ -120,25 +120,6 @@ MyError GraphicsContext::ensureFontUnit()
         return err;
 
     return m_settings.m_emitFontUnit(m_output, scaleX, scaleY);
-
-    // Font units are in millipoints with an adjustable scale factor that
-    // is usually 400 (the desktop really doesn't work well if it's not 400).
-    // So there are 400 millipoints per OS unit. Apply a scale factor of
-    // 1/scale (1/400) so the font paint code can use millipoints.
-    // (this matches TS in Acorn's PostScript prologue).
-
-    if ((err = m_output.writeReal(1, scaleX)) != nullptr)
-        return err;
-    if ((err = m_output.str(" 0 0 ")) != nullptr)
-        return err;
-    if ((err = m_output.writeReal(1, scaleY)) != nullptr)
-        return err;
-    return m_output.str(" 0 0 cm\n");
-}
-
-static bool sameDrawTranslation(Offset<OS::Unit> a, Offset<OS::Unit> b)
-{
-    return a.dx == b.dx && a.dy == b.dy;
 }
 
 // Lazy switch to raw Draw::Unit coordinates.
@@ -150,7 +131,7 @@ MyError GraphicsContext::ensureDrawUnit(const Draw::Matrix* matrix,
 
     if (m_coordsUnit == CoordsUnit_Draw &&
         m_drawMatrix == drawMatrix &&
-        sameDrawTranslation(m_drawTranslation, translation))
+        m_drawTranslation == translation)
     {
         return nullptr;
     }

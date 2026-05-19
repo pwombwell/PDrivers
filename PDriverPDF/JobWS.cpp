@@ -7,6 +7,11 @@ static MyError pdfEmitFontUnit(OutputBuffer& output,
                                uint32_t scaleY)
 {
     MyError err;
+    // Font units are in millipoints with an adjustable scale factor that
+    // is usually 400 (the desktop really doesn't work well if it's not 400).
+    // So there are 400 millipoints per OS unit. Apply a scale factor of
+    // 1/scale (1/400) so the font paint code can use millipoints.
+    // (this matches TS in Acorn's PostScript prologue).
 
     if ((err = output.writeReal(1, scaleX)) != nullptr)
         return err;

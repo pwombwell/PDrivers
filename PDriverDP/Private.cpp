@@ -239,13 +239,13 @@ Sprite::Selector myspriteop(JobWS& job, DP::BufferSprite& buffer)
 }
 
 // swap output to the sprite at the start of the job_currentbuffer sprite area
-MyError redirect_output(JobWS *job_ws, CoreWS& ws)
+MyError redirect_output(JobWS& job, CoreWS& ws)
 {
     MyError err;
-    Sprite::Area* spriteArea = job_ws->output().spriteArea();
+    Sprite::Area* spriteArea = job.output().spriteArea();
 
     // need to get redirection params in sprite pointer form for recognition by main code
-    DP::BufferSprite* spriteId = job_ws->output().currentBuffer();
+    DP::BufferSprite* spriteId = job.output().currentBuffer();
 
     Sprite::ResolvedSelector resolved;
     Sprite::Selector selector(spriteArea, spriteId->name());
@@ -258,12 +258,12 @@ MyError redirect_output(JobWS *job_ws, CoreWS& ws)
         // swap output to sprite area
         
         // ...but first save the OS_SpriteOp regs (that I'm about to make) for interception code to spot.
-        job_ws->jobspriteparams = Sprite::VDUContext(SpriteReason_SwitchOutputToSprite, resolved,
-                                                     job_ws->output().vduSaveArea());
+        job.jobspriteparams = Sprite::VDUContext(SpriteReason_SwitchOutputToSprite, resolved,
+                                                 job.output().vduSaveArea());
 
         if ((err = Sprite::switchOutputToSprite(resolved,
-                                                job_ws->output().vduSaveArea(),
-                                                job_ws->output().savedVduState())) != nullptr)
+                                                job.output().vduSaveArea(),
+                                                job.output().savedVduState())) != nullptr)
             return err;
         
         // jobspriteparams contains the current VDUContext, for inteception to detect.
@@ -446,14 +446,14 @@ uint32_t BigSquareRoot(uint32_t hi, uint32_t lo) {
 
 /* ---- Rotation helpers ---- */
 
-static MyError resolveBufferHeader(JobWS* jobWS,
-                                            const DP::BufferSprite& buffer,
-                                            Sprite::ResolvedSelector& resolved,
-                                            const Sprite::Header*& header,
-                                            CoreWS& ws)
+static MyError resolveBufferHeader(JobWS& job,
+                                   const DP::BufferSprite& buffer,
+                                   Sprite::ResolvedSelector& resolved,
+                                   const Sprite::Header*& header,
+                                   CoreWS& ws)
 {
     ScopedPassthrough scopedPT(ws.m_interceptMgr, Passthrough_Sprite);
-    MyError err = buffer.selector(jobWS->output().spriteArea()).resolve(resolved);
+    MyError err = buffer.selector(job.output().spriteArea()).resolve(resolved);
     if (err != nullptr)
         return err;
 
@@ -461,14 +461,12 @@ static MyError resolveBufferHeader(JobWS* jobWS,
     return nullptr;
 }
 
-static MyError flipCurrentBuffer(JobWS* jobWS,
-                                          uint32_t reason,
-                                          CoreWS& ws)
+static MyError flipCurrentBuffer(JobWS& job, uint32_t reason, CoreWS& ws)
 {
-    if (jobWS->output().currentBuffer() == nullptr)
+    if (job.output().currentBuffer() == nullptr)
         return nullptr;
 
-    Sprite::Selector selector = myspriteop(*jobWS, *jobWS->output().currentBuffer());
+    Sprite::Selector selector = myspriteop(job, *job.output().currentBuffer());
 
     ScopedPassthrough scopedPT(ws.m_interceptMgr, Passthrough_Sprite);
     return _swix(OS_SpriteOp,
@@ -478,12 +476,12 @@ static MyError flipCurrentBuffer(JobWS* jobWS,
                  selector.id().name());
 }
 
-static uint32_t outputPixelBits(const JobWS& jobWS)
+static uint32_t outputPixelBits(const JobWS& job)
 {
 #if Libra1
-    if (jobWS.config().stripType() == 4)
+    if (job.config().stripType() == 4)
         return 16;
-    if (jobWS.config().stripType() == 5)
+    if (job.config().stripType() == 5)
         return 32;
 #endif
 
@@ -498,15 +496,15 @@ enum FastRotateKind {
     FastRotate_32bpp270
 };
 
-static FastRotateKind classifyFastRotate(const JobWS& jobWS,
+static FastRotateKind classifyFastRotate(const JobWS& job,
                                          const Sprite::HeaderView& sourceHeader,
                                          const Sprite::HeaderView& destinationHeader)
 {
-    uint8_t rotationId = jobWS.output().rotationId() & 7;
+    uint8_t rotationId = job.output().rotationId() & 7;
     if (rotationId != 1 && rotationId != 7)
         return FastRotate_None;
 
-    uint32_t pixelBits = outputPixelBits(jobWS);
+    uint32_t pixelBits = outputPixelBits(job);
     uint32_t sourceWidth = sourceHeader.width((uint8_t)pixelBits);
     uint32_t sourceHeight = sourceHeader.height();
     uint32_t destinationWidth = destinationHeader.width((uint8_t)pixelBits);
@@ -517,7 +515,7 @@ static FastRotateKind classifyFastRotate(const JobWS& jobWS,
     if ((sourceHeight & 3) != 0)
         return FastRotate_None;
 
-    switch (jobWS.config().stripType()) {
+    switch (job.config().stripType()) {
     case 1:
     case 3:
         return rotationId == 1 ? FastRotate_8bpp90 : FastRotate_8bpp270;
@@ -695,51 +693,49 @@ static MyError copyPixelRotated270Fast8(const Sprite::HeaderView& sourceHeader,
     return nullptr;
 }
 
-MyError flip_buffer(JobWS* jobWS,
-                             CoreWS& ws)
+MyError flip_buffer(JobWS& job, CoreWS& ws)
 {
-    if (!jobWS->output().bufferMarked())
+    if (!job.output().bufferMarked())
         return nullptr;
 
-    MyError err = restore_output_state(*jobWS);
+    MyError err = restore_output_state(job);
     if (err != nullptr)
         return err;
 
-    uint8_t rotationId = jobWS->output().rotationId();
-    if ((rotationId & 2) != 0) {
-        err = flipCurrentBuffer(jobWS, SpriteReason_FlipAboutYAxis, ws);
-        if (err != nullptr)
+    // FIXME: Check these flip the right way.
+    uint8_t rotationId = job.output().rotationId();
+    if (!!(rotationId & DP::OutputState::RotationId_NegativeXScale)) {
+        if ((err = flipCurrentBuffer(job, SpriteReason_FlipAboutYAxis, ws)) != nullptr)
             return err;
     }
 
-    if ((rotationId & 4) != 0) {
-        err = flipCurrentBuffer(jobWS, SpriteReason_FlipAboutXAxis, ws);
-        if (err != nullptr)
+    if (!!(rotationId & DP::OutputState::RotationId_NegativeYScale)) {
+        if ((err = flipCurrentBuffer(job, SpriteReason_FlipAboutXAxis, ws)) != nullptr)
             return err;
     }
 
-    return redirect_output(jobWS, ws);
+    return redirect_output(job, ws);
 }
 
-static MyError copySpriteWithRotateGeneric(JobWS* jobWS,
-                                                    const DP::BufferSprite& source,
-                                                    const DP::BufferSprite& destination,
-                                                    CoreWS& ws)
+static MyError copySpriteWithRotateGeneric(JobWS& job,
+                                           const DP::BufferSprite& source,
+                                           const DP::BufferSprite& destination,
+                                           CoreWS& ws)
 {
     Sprite::ResolvedSelector sourceResolved;
     Sprite::ResolvedSelector destinationResolved;
     const Sprite::Header* sourceHeaderPtr = nullptr;
     const Sprite::Header* destinationHeaderPtr = nullptr;
 
-    MyError err = resolveBufferHeader(jobWS, source, sourceResolved, sourceHeaderPtr, ws);
+    MyError err = resolveBufferHeader(job, source, sourceResolved, sourceHeaderPtr, ws);
     if (err != nullptr)
         return err;
 
-    err = resolveBufferHeader(jobWS, destination, destinationResolved, destinationHeaderPtr, ws);
+    err = resolveBufferHeader(job, destination, destinationResolved, destinationHeaderPtr, ws);
     if (err != nullptr)
         return err;
 
-    uint32_t pixelBits = outputPixelBits(*jobWS);
+    uint32_t pixelBits = outputPixelBits(job);
     uint32_t pixelBytes = pixelBits >> 3;
     if (pixelBytes == 0)
         return ErrorBlock_PrintBadTransform;
@@ -753,22 +749,22 @@ static MyError copySpriteWithRotateGeneric(JobWS* jobWS,
     return nullptr;
 }
 
-static MyError copySpriteWithRotateFast(JobWS* jobWS,
-                                                 const DP::BufferSprite& source,
-                                                 const DP::BufferSprite& destination,
-                                                 FastRotateKind fastRotateKind,
-                                                 CoreWS& ws)
+static MyError copySpriteWithRotateFast(JobWS& job,
+                                        const DP::BufferSprite& source,
+                                        const DP::BufferSprite& destination,
+                                        FastRotateKind fastRotateKind,
+                                        CoreWS& ws)
 {
     Sprite::ResolvedSelector sourceResolved;
     Sprite::ResolvedSelector destinationResolved;
     const Sprite::Header* sourceHeaderPtr = nullptr;
     const Sprite::Header* destinationHeaderPtr = nullptr;
 
-    MyError err = resolveBufferHeader(jobWS, source, sourceResolved, sourceHeaderPtr, ws);
+    MyError err = resolveBufferHeader(job, source, sourceResolved, sourceHeaderPtr, ws);
     if (err != nullptr)
         return err;
 
-    err = resolveBufferHeader(jobWS, destination, destinationResolved, destinationHeaderPtr, ws);
+    err = resolveBufferHeader(job, destination, destinationResolved, destinationHeaderPtr, ws);
     if (err != nullptr)
         return err;
 
@@ -793,7 +789,7 @@ static MyError copySpriteWithRotateFast(JobWS* jobWS,
     }
 }
 
-static FastRotateKind fastRotateKind(JobWS* jobWS,
+static FastRotateKind fastRotateKind(JobWS& job,
                                      const DP::BufferSprite& source,
                                      const DP::BufferSprite& destination,
                                      CoreWS& ws)
@@ -803,44 +799,44 @@ static FastRotateKind fastRotateKind(JobWS* jobWS,
     const Sprite::Header* sourceHeaderPtr = nullptr;
     const Sprite::Header* destinationHeaderPtr = nullptr;
 
-    MyError err = resolveBufferHeader(jobWS, source, sourceResolved, sourceHeaderPtr, ws);
+    MyError err = resolveBufferHeader(job, source, sourceResolved, sourceHeaderPtr, ws);
     if (err != nullptr)
         return FastRotate_None;
 
-    err = resolveBufferHeader(jobWS, destination, destinationResolved, destinationHeaderPtr, ws);
+    err = resolveBufferHeader(job, destination, destinationResolved, destinationHeaderPtr, ws);
     if (err != nullptr)
         return FastRotate_None;
 
-    return classifyFastRotate(*jobWS,
+    return classifyFastRotate(job,
                               Sprite::HeaderView(*sourceHeaderPtr),
                               Sprite::HeaderView(*destinationHeaderPtr));
 }
 
-MyError copysprite_withrotate(JobWS* jobWS,
-                                       const DP::BufferSprite& source,
-                                       const DP::BufferSprite& destination,
-                                       CoreWS& ws)
+MyError copysprite_withrotate(JobWS& job,
+                              const DP::BufferSprite& source,
+                              const DP::BufferSprite& destination,
+                              CoreWS& ws)
 {
-    return copySpriteWithRotateGeneric(jobWS, source, destination, ws);
+    return copySpriteWithRotateGeneric(job, source, destination, ws);
 }
 
 // `do_copysprite_withrotate`
-MyError do_copysprite_withrotate(JobWS* jobWS,
-                                          const DP::BufferSprite& source,
-                                          const DP::BufferSprite& destination,
-                                          CoreWS& ws)
+MyError do_copysprite_withrotate(JobWS& job,
+                                 const DP::BufferSprite& source,
+                                 const DP::BufferSprite& destination,
+                                 CoreWS& ws)
 {
-    FastRotateKind kind = fastRotateKind(jobWS, source, destination, ws);
+    FastRotateKind kind = fastRotateKind(job, source, destination, ws);
     if (kind != FastRotate_None)
-        return copySpriteWithRotateFast(jobWS, source, destination, kind, ws);
+        return copySpriteWithRotateFast(job, source, destination, kind, ws);
 
-    return copySpriteWithRotateGeneric(jobWS, source, destination, ws);
+    return copySpriteWithRotateGeneric(job, source, destination, ws);
 }
 
-bool copysprite_withrotate_uses_fast_path(JobWS* jobWS,
+bool copysprite_withrotate_uses_fast_path(JobWS& job,
                                           const DP::BufferSprite& source,
                                           const DP::BufferSprite& destination,
                                           CoreWS& ws)
 {
-    return fastRotateKind(jobWS, source, destination, ws) != FastRotate_None;
+    return fastRotateKind(job, source, destination, ws) != FastRotate_None;
 }

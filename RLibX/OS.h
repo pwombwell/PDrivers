@@ -32,6 +32,8 @@ DEFINE_ENUM_BITWISE_OPERATORS(GCOLAction);
 
 // OS::Units. 1/180th inch.
 struct Unit {
+    int32_t value;
+
     Unit() : value(0) {}
     /*explicit*/ Unit(int32_t valueIn) : value(valueIn) {}
 
@@ -61,8 +63,6 @@ struct Unit {
 
     // 32x32 bit -> 64 bit mul without loss of precision.
     Unit64 mul64(const Unit& rhs) const;
-
-    int32_t value;
 };
 
 // 1/72000th inch. Not sure where Millipoints would be best placed.
