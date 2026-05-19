@@ -23,6 +23,7 @@ private:
 
     uint8_t*   m_map;
     int16_t*   m_widths;
+    int32_t    m_defaultWidth;
     uint32_t   m_mapSize;
     uint32_t   m_charCount;
 

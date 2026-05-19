@@ -990,10 +990,91 @@ MyError bget(FileHandle file, char& c, bool& eof)
     return nullptr;
 }
 
+MyError readBlock(FileHandle file, void* buffer, size_t size, uint32_t& unread)
+{
+    uint8_t* out = static_cast<uint8_t*>(buffer);
+    size_t readTotal = 0;
+
+    while (readTotal < size) {
+        ssize_t got = read(file, out + readTotal, size - readTotal);
+        if (got < 0) {
+            if (errno == EINTR)
+                continue;
+
+            unread = uint32_t(size - readTotal);
+            return makePosixError("read");
+        }
+        if (got == 0)
+            break;
+
+        readTotal += (size_t)got;
+    }
+
+    unread = uint32_t(size - readTotal);
+    return nullptr;
+}
+
 MyError setExtent(FileHandle file, uint32_t ext)
 {
-    // This is only used to blank the output file on error.
+    if (file >= 0 && ftruncate(file, (off_t)ext) < 0)
+        return makePosixError("ftruncate");
+
     return nullptr;
+}
+
+MyError getExtent(FileHandle file, uint32_t& ext)
+{
+    return args(Args_ReadExt, file, 0, ext);
+}
+
+MyError args(ArgsReason reason, FileHandle file, uint32_t value, uint32_t& valueOut)
+{
+    off_t pos = -1;
+
+    switch (reason) {
+    case Args_ReadPtr:
+        pos = lseek(file, 0, SEEK_CUR);
+        break;
+
+    case Args_ReadExt:
+    {
+        off_t current = lseek(file, 0, SEEK_CUR);
+        if (current < 0)
+            return makePosixError("lseek");
+
+        pos = lseek(file, 0, SEEK_END);
+        if (pos >= 0 && lseek(file, current, SEEK_SET) < 0)
+            return makePosixError("lseek");
+        break;
+    }
+
+    default:
+        errno = EINVAL;
+        return makePosixError("OS_Args");
+    }
+
+    if (pos < 0 || (uint64_t)pos > 0xffffffffu)
+        return makePosixError("lseek");
+
+    valueOut = (uint32_t)pos;
+    UNUSED(value);
+    return nullptr;
+}
+
+MyError args(ArgsReason reason, FileHandle file, uint32_t value)
+{
+    if (reason == Args_SetPtr) {
+        if (lseek(file, (off_t)value, SEEK_SET) < 0)
+            return makePosixError("lseek");
+
+        return nullptr;
+    }
+
+    if (reason == Args_SetExt)
+        return setExtent(file, value);
+
+    uint32_t ignored = 0;
+    return args(reason, file, value, ignored);
 }
 
 bool readEscapeState()

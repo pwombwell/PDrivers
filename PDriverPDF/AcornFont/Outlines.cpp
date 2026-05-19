@@ -15,6 +15,37 @@ static uint32_t readU32(const uint8_t* ptr)
     return value;
 }
 
+static const uint32_t ChunkFlag_HSubpixel = 1u << 0;
+static const uint32_t ChunkFlag_VSubpixel = 1u << 1;
+static const uint32_t ChunkFlag_Dependencies = 1u << 7;
+static const uint32_t ChunkFlag_Present = 1u << 31;
+static const uint32_t ScaffoldFlag_KnownMask = 0x0000000fu;
+
+static bool hasRange(uint32_t length, uint32_t offset, uint32_t size)
+{
+    return offset <= length && size <= length - offset;
+}
+
+static bool checkedAdd(uint32_t value, uint32_t add, uint32_t& result)
+{
+    if (add > 0xffffffffu - value)
+        return false;
+
+    result = value + add;
+    return true;
+}
+
+static bool chunkFlagsAreValid(uint32_t flags)
+{
+    const uint32_t known = ChunkFlag_HSubpixel |
+                           ChunkFlag_VSubpixel |
+                           ChunkFlag_Dependencies |
+                           ChunkFlag_Present;
+
+    return (flags & ChunkFlag_Present) != 0 &&
+           (flags & ~known) == 0;
+}
+
 static bool readGlyphPoint(const uint8_t*& ptr,
                            const uint8_t* end,
                            bool twelveBitCoords,
@@ -64,57 +95,86 @@ bool Outlines::load(const char* path)
     if (!file.open(path))
         return false;
 
-    if (file.length() < sizeof(Outlines::Header))
+    uint8_t* data = nullptr;
+    uint32_t length = 0;
+    if (!file.readAll(data, length))
         return false;
+
+    if (length < sizeof(Outlines::Header)) {
+        delete[] data;
+        return false;
+    }
 
     Header header;
-    if (!file.readAt(0, &header, sizeof(header)) ||
-        memcmp(header.tag, "FONT", 4) != 0)
-        return false;
+    memcpy(&header, data, sizeof(header));
 
     int32_t designSize = header.designSize;
-    if (designSize <= 0)
+    if (memcmp(header.tag, "FONT", 4) != 0 ||
+        header.bitsPerPixel != 0 ||
+        header.version < 4 ||
+        header.version > 8 ||
+        designSize <= 0) {
+        delete[] data;
         return false;
+    }
 
-    uint32_t chunkIndexOffset;
-    uint32_t chunkCount;
+    uint32_t chunkIndexOffset = 0;
+    uint32_t chunkCount = 0;
     if (header.version < 8) {
         chunkIndexOffset = sizeof(Outlines::Header);
         chunkCount = 8;
     } else {
-        if (file.length() < sizeof(Header) + sizeof(HeaderV8))
+        if (length < sizeof(Header) + sizeof(HeaderV8)) {
+            delete[] data;
             return false;
+        }
 
         HeaderV8 headerV8;
-        if (!file.readAt(sizeof(Header), &headerV8, sizeof(headerV8)))
-            return false;
+        memcpy(&headerV8, data + sizeof(Header), sizeof(headerV8));
 
         chunkIndexOffset = headerV8.chunkIndexOffset;
         chunkCount = headerV8.chunkCount;
+
+        if ((headerV8.scaffoldFlags & ~ScaffoldFlag_KnownMask) != 0) {
+            delete[] data;
+            return false;
+        }
+
+        for (uint32_t i = 0; i < 5; ++i) {
+            if (headerV8.reserved[i] != 0) {
+                delete[] data;
+                return false;
+            }
+        }
     }
 
-    if (chunkCount > 0xffffffffu / 32)
+    if (chunkCount == 0 || chunkCount > 0xffffffffu / 32) {
+        delete[] data;
         return false;
+    }
 
     uint32_t indexBytes = (chunkCount + 1) * sizeof(uint32_t);
-    if (chunkCount == 0 ||
-        chunkIndexOffset > file.length() ||
-        indexBytes > file.length() - chunkIndexOffset)
+    if (!hasRange(length, chunkIndexOffset, indexBytes)) {
+        delete[] data;
         return false;
+    }
 
-    uint32_t* chunkIndex = new uint32_t[chunkCount + 1];
-    if (chunkIndex == nullptr)
-        return false;
+    const uint8_t* chunkIndex = data + chunkIndexOffset;
+    uint32_t previousOffset = 0;
+    for (uint32_t i = 0; i <= chunkCount; ++i) {
+        uint32_t offset = readU32(chunkIndex + (i * sizeof(uint32_t)));
+        if (offset > length || (i != 0 && offset < previousOffset)) {
+            delete[] data;
+            return false;
+        }
 
-    if (!file.readAt(chunkIndexOffset, chunkIndex, indexBytes)) {
-        delete[] chunkIndex;
-        return false;
+        previousOffset = offset;
     }
 
     uint32_t glyphCount = chunkCount * 32;
     GlyphEntry* glyphs = new GlyphEntry[glyphCount];
     if (glyphs == nullptr) {
-        delete[] chunkIndex;
+        delete[] data;
         return false;
     }
 
@@ -125,64 +185,88 @@ bool Outlines::load(const char* path)
     m_chunkCount = chunkCount;
 
     for (uint32_t chunkNo = 0; chunkNo < chunkCount; ++chunkNo) {
-        uint32_t chunkStart = chunkIndex[chunkNo];
-        uint32_t chunkEnd = chunkIndex[chunkNo + 1];
-        if (chunkStart >= chunkEnd || chunkEnd > file.length())
+        uint32_t chunkStart = readU32(chunkIndex + (chunkNo * sizeof(uint32_t)));
+        uint32_t chunkEnd = readU32(chunkIndex + ((chunkNo + 1) * sizeof(uint32_t)));
+        if (chunkStart == chunkEnd)
             continue;
 
         uint32_t chunkLength = chunkEnd - chunkStart;
-        uint8_t* chunk = new uint8_t[chunkLength];
-        if (chunk == nullptr) {
-            delete[] chunkIndex;
+        if (!hasRange(length, chunkStart, chunkLength)) {
+            delete[] data;
             clear();
             return false;
         }
 
-        if (!file.readAt(chunkStart, chunk, chunkLength)) {
-            delete[] chunk;
-            delete[] chunkIndex;
+        const uint8_t* chunk = data + chunkStart;
+        uint32_t chunkHeaderSize = 0;
+        uint32_t flags = 0;
+        if (m_version >= 7) {
+            if (chunkLength < sizeof(ChunkHeader)) {
+                delete[] data;
+                clear();
+                return false;
+            }
+
+            chunkHeaderSize = sizeof(ChunkHeader);
+            flags = readU32(chunk);
+            if (!chunkFlagsAreValid(flags)) {
+                delete[] data;
+                clear();
+                return false;
+            }
+        } else if (m_version >= 6) {
+            flags = ChunkFlag_Dependencies;
+        }
+
+        uint32_t bodyLength = chunkLength - chunkHeaderSize;
+        const uint8_t* body = chunk + chunkHeaderSize;
+        if (bodyLength < 32 * sizeof(uint32_t)) {
+            delete[] data;
             clear();
             return false;
         }
 
-        uint32_t chunkData = (m_version >= 7) ? sizeof(ChunkHeader) : 0;
-        if (chunkData < chunkLength) {
-            uint32_t bodyLength = chunkLength - chunkData;
-            const uint8_t* body = chunk + chunkData;
-
-            for (uint32_t charNo = 0; charNo < 32; ++charNo) {
-                if (((charNo + 1) * sizeof(uint32_t)) > bodyLength)
-                    break;
-
-                uint32_t charOffset = readU32(body + (charNo * sizeof(uint32_t)));
-                if (charOffset == 0 || charOffset >= bodyLength)
-                    continue;
-
-                uint32_t glyphEnd = bodyLength;
-                for (uint32_t nextChar = 0; nextChar < 32; ++nextChar) {
-                    if (((nextChar + 1) * sizeof(uint32_t)) > bodyLength)
-                        break;
-
-                    uint32_t nextOffset = readU32(body + (nextChar * sizeof(uint32_t)));
-                    if (nextOffset > charOffset && nextOffset < glyphEnd)
-                        glyphEnd = nextOffset;
-                }
-
-                if (!appendGlyphData((chunkNo * 32) + charNo,
-                                     body + charOffset,
-                                     glyphEnd - charOffset)) {
-                    delete[] chunk;
-                    delete[] chunkIndex;
-                    clear();
-                    return false;
-                }
+        uint32_t minCharOffset = 32 * sizeof(uint32_t);
+        if ((flags & ChunkFlag_Dependencies) != 0) {
+            uint32_t dependencyBytes = (chunkCount + 7) / 8;
+            if (!checkedAdd(minCharOffset, dependencyBytes, minCharOffset) ||
+                minCharOffset > bodyLength) {
+                delete[] data;
+                clear();
+                return false;
             }
         }
 
-        delete[] chunk;
+        for (uint32_t charNo = 0; charNo < 32; ++charNo) {
+            uint32_t charOffset = readU32(body + (charNo * sizeof(uint32_t)));
+            if (charOffset == 0)
+                continue;
+
+            if (charOffset < minCharOffset || charOffset >= bodyLength) {
+                delete[] data;
+                clear();
+                return false;
+            }
+
+            uint32_t glyphEnd = bodyLength;
+            for (uint32_t nextChar = 0; nextChar < 32; ++nextChar) {
+                uint32_t nextOffset = readU32(body + (nextChar * sizeof(uint32_t)));
+                if (nextOffset > charOffset && nextOffset < glyphEnd)
+                    glyphEnd = nextOffset;
+            }
+
+            if (glyphEnd <= charOffset ||
+                !appendGlyphData((chunkNo * 32) + charNo,
+                                 body + charOffset,
+                                 glyphEnd - charOffset)) {
+                delete[] data;
+                clear();
+                return false;
+            }
+        }
     }
 
-    delete[] chunkIndex;
+    delete[] data;
 
     return true;
 }

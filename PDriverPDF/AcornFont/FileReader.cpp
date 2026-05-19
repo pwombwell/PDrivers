@@ -2,13 +2,14 @@
 
 #include "FileReader.h"
 
-#include <stdio.h>
+#include "RLib/OS/File.h"
 
 namespace AcornFont {
 
 FileReader::FileReader()
-    : m_file(nullptr)
+    : m_file(0)
     , m_length(0)
+    , m_open(false)
 {
 }
 
@@ -21,36 +22,28 @@ bool FileReader::open(const char* path)
 {
     close();
 
-    FILE* file = fopen(path, "rb");
-    if (file == nullptr)
+    FileHandle file = 0;
+    if (riscos::OS::openFile(path, file) != nullptr)
         return false;
 
-    if (fseek(file, 0, SEEK_END) != 0) {
-        fclose(file);
-        return false;
-    }
-
-    long length = ftell(file);
-    if (length < 0 || (unsigned long)length > 0xffffffffu) {
-        fclose(file);
-        return false;
-    }
-
-    if (fseek(file, 0, SEEK_SET) != 0) {
-        fclose(file);
+    uint32_t length = 0;
+    if (riscos::OS::args(riscos::OS::Args_ReadExt, file, 0, length) != nullptr) {
+        (void)riscos::OS::closeFile(file);
         return false;
     }
 
     m_file = file;
-    m_length = (uint32_t)length;
+    m_length = length;
+    m_open = true;
     return true;
 }
 
 void FileReader::close()
 {
-    if (m_file != nullptr) {
-        fclose(m_file);
-        m_file = nullptr;
+    if (m_open) {
+        (void)riscos::OS::closeFile(m_file);
+        m_file = 0;
+        m_open = false;
     }
 
     m_length = 0;
@@ -61,8 +54,10 @@ bool FileReader::read(void* data, uint32_t length)
     if (length == 0)
         return true;
 
-    return m_file != nullptr &&
-           fread(data, 1, length, m_file) == length;
+    uint32_t unread = length;
+    return m_open &&
+           riscos::OS::readBlock(m_file, data, length, unread) == nullptr &&
+           unread == 0;
 }
 
 bool FileReader::readAt(uint32_t offset, void* data, uint32_t length)
@@ -76,12 +71,37 @@ bool FileReader::readAt(uint32_t offset, void* data, uint32_t length)
     return seek(offset) && read(data, length);
 }
 
-bool FileReader::seek(uint32_t offset)
+bool FileReader::readAll(uint8_t*& data, uint32_t& length)
 {
-    if (m_file == nullptr || offset > m_length)
+    data = nullptr;
+    length = m_length;
+
+    if (!m_open)
         return false;
 
-    return fseek(m_file, (long)offset, SEEK_SET) == 0;
+    if (m_length == 0)
+        return true;
+
+    uint8_t* bytes = new uint8_t[m_length];
+    if (bytes == nullptr)
+        return false;
+
+    if (!readAt(0, bytes, m_length)) {
+        delete[] bytes;
+        length = 0;
+        return false;
+    }
+
+    data = bytes;
+    return true;
+}
+
+bool FileReader::seek(uint32_t offset)
+{
+    if (!m_open || offset > m_length)
+        return false;
+
+    return riscos::OS::args(riscos::OS::Args_SetPtr, m_file, offset) == nullptr;
 }
 
 } // namespace AcornFont
