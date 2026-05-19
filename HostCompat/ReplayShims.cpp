@@ -898,50 +898,6 @@ MyError MakePSFont::xmakeFont(FileHandle outputHandle,
                                 flags);
 }
 
-MyError XPDriver_MiscOp(uint32_t reason,
-                        void* buffer,
-                        uint32_t* sizeInOut,
-                        uint32_t* handleInOut,
-                        uint32_t* flagsInOut)
-{
-    if (reason == 0) {
-        UNUSED(buffer);
-        UNUSED(sizeInOut);
-        UNUSED(handleInOut);
-        UNUSED(flagsInOut);
-        return nullptr;
-    }
-
-    if (reason == 1) {
-        g_replayFontNameMaps.clear();
-        return nullptr;
-    }
-
-    if (reason == 2) {
-        if (buffer == nullptr || sizeInOut == nullptr || handleInOut == nullptr ||
-            *sizeInOut < sizeof(FontNameMapEnumerationRecord)) {
-            return nullptr;
-        }
-
-        uint32_t index = *handleInOut;
-        if (index >= g_replayFontNameMaps.size()) {
-            *handleInOut = 0;
-            return nullptr;
-        }
-
-        FontNameMapEnumerationRecord* record = (FontNameMapEnumerationRecord*)buffer;
-        record->riscosName = g_replayFontNameMaps[index].m_riscosName.c_str();
-        record->alienName = g_replayFontNameMaps[index].m_alienName.c_str();
-        record->word = (FontNameEntry::Word)g_replayFontNameMaps[index].m_word;
-        *sizeInOut = 0;
-        *handleInOut = (index + 1 < g_replayFontNameMaps.size()) ? index + 1 : 0;
-        if (flagsInOut != nullptr)
-            *flagsInOut = g_replayFontNameMaps[index].m_word;
-    }
-
-    return nullptr;
-}
-
 MyError XOS_SpriteInitArea(Sprite::Area* area)
 {
     if (area != nullptr)

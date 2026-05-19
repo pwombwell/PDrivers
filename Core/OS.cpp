@@ -53,47 +53,12 @@ MyError OS_CallPaletteV(uint32_t logical, uint32_t type,
     return nullptr;
 }
 
-MyError XOS_Module(uint32_t reason, void *r2, uint32_t r3, void **r2_out) {
-    uintptr_t r2v = uintptr_t(r2);
-    MyError err = _swix(OS_Module,
-                                 _INR(0,3) | _OUT(2),
-                                 reason,
-                                 0u,
-                                 r2v,
-                                 r3,
-                                 &r2v);
-    if (!err && r2_out != nullptr) {
-        *r2_out = (void *)(uintptr_t)r2v;
-    }
-    return err;
-}
-
 MyError XOS_ModuleRMADesc(uint32_t& largestFree, uint32_t& totalFree)
 {
     enum { ModHandReason_RMADesc = 5 };
 
     return _swix(OS_Module, _IN(0) | _OUTR(2,3),
                  ModHandReason_RMADesc, &largestFree, &totalFree);
-}
-
-
-MyError XOS_BGet(int32_t handle, uint8_t *byte_out, int *eof_out) {
-    uint32_t r0 = 0;
-    int psr = 0;
-    MyError err = _swix(OS_BGet,
-                                 _IN(0) | _OUT(0) | _OUT(_FLAGS),
-                                 (uint32_t)handle,
-                                 &r0,
-                                 &psr);
-    if (!err) {
-        if (byte_out != nullptr) {
-            *byte_out = (uint8_t)r0;
-        }
-        if (eof_out != nullptr) {
-            *eof_out = ((psr & _C) != 0) ? 1 : 0;
-        }
-    }
-    return err;
 }
 
 MyError XOS_ReadEscapeState(int *escaped) {
@@ -106,58 +71,11 @@ MyError XOS_ReadEscapeState(int *escaped) {
 }
 
 
-MyError XOS_CallAVector(uint32_t vector,
-                                uint32_t *r0, uint32_t *r1, uint32_t *r2, uint32_t *r3,
-                                uint32_t *r4, uint32_t *r5, uint32_t *r6, uint32_t *r7)
-{
-    uint32_t v0 = (r0 != nullptr) ? *r0 : 0u;
-    uint32_t v1 = (r1 != nullptr) ? *r1 : 0u;
-    uint32_t v2 = (r2 != nullptr) ? *r2 : 0u;
-    uint32_t v3 = (r3 != nullptr) ? *r3 : 0u;
-    uint32_t v4 = (r4 != nullptr) ? *r4 : 0u;
-    uint32_t v5 = (r5 != nullptr) ? *r5 : 0u;
-    uint32_t v6 = (r6 != nullptr) ? *r6 : 0u;
-    uint32_t v7 = (r7 != nullptr) ? *r7 : 0u;
-
-    MyError err =
-        _swix(OS_CallAVector,
-              _INR(0,7) | _IN(9) | _OUTR(0,7),
-              v0, v1, v2, v3, v4, v5, v6, v7, vector,
-              &v0, &v1, &v2, &v3, &v4, &v5, &v6, &v7);
-    if (err != nullptr)
-        return err;
-
-    if (r0 != nullptr)
-        *r0 = v0;
-    if (r1 != nullptr)
-        *r1 = v1;
-    if (r2 != nullptr)
-        *r2 = v2;
-    if (r3 != nullptr)
-        *r3 = v3;
-    if (r4 != nullptr)
-        *r4 = v4;
-    if (r5 != nullptr)
-        *r5 = v5;
-    if (r6 != nullptr)
-        *r6 = v6;
-    if (r7 != nullptr)
-        *r7 = v7;
-
-    return nullptr;
-}
-
 MyError XOS_ReadPalette(uint32_t logical, uint32_t type, 
                                  uint32_t &firstFlash, uint32_t &secondFlash)
 {
     return _swix(OS_ReadPalette, _INR(0,1)|_OUTR(2,3), logical, type,
                  &firstFlash, &secondFlash);
-}
-
-MyError XOS_ReadModeVariable(uint32_t mode, uint32_t variable, uint32_t& value)
-{
-    return _swix(OS_ReadModeVariable, _INR(0,1)|_OUT(2),
-                 mode, variable, &value);
 }
 
 MyError XOS_ReadMemMapInfo(uint32_t& pageSize)
@@ -254,143 +172,11 @@ MyError XFont_CurrentFont(FontHandle &font, uint32_t &bg, uint32_t &fg, uint32_t
     return nullptr;
 }
 
-MyError XFont_Converttopoints(int32_t *x_in_out, int32_t *y_in_out) {
-    uint32_t r1 = (x_in_out != nullptr) ? (uint32_t)(*x_in_out) : 0u;
-    uint32_t r2 = (y_in_out != nullptr) ? (uint32_t)(*y_in_out) : 0u;
-    MyError err = _swix(Font_Converttopoints,
-                                 _INR(1,2) | _OUTR(1,2),
-                                 r1,
-                                 r2,
-                                 &r1,
-                                 &r2);
-    if (!err) {
-        if (x_in_out != nullptr) {
-            *x_in_out = (int32_t)r1;
-        }
-        if (y_in_out != nullptr) {
-            *y_in_out = (int32_t)r2;
-        }
-    }
-    return err;
-}
-
-MyError XMakePSFont_MakeFont(FileHandle output_handle,
-                                     const char *font_name,
-                                     char *return_name_buffer,
-                                     uint32_t *buffer_size_in_out,
-                                     uint32_t flags) {
-    return MakePSFont::xmakeFont(output_handle,
-                                 font_name,
-                                 return_name_buffer,
-                                 buffer_size_in_out,
-                                 flags);
-}
-
-MyError XPDriver_MiscOp(uint32_t reason, void *buffer, uint32_t *size_in_out,
-                                uint32_t *handle_in_out, uint32_t *flags_in_out) {
-    uint32_t r2 = (size_in_out != nullptr) ? *size_in_out : 0u;
-    uint32_t r3 = (handle_in_out != nullptr) ? *handle_in_out : 0u;
-    uint32_t r4 = (flags_in_out != nullptr) ? *flags_in_out : 0u;
-    MyError err = _swix(PDriver_MiscOp,
-                                 _INR(0,4) | _OUT(2) | _OUT(3) | _OUT(4),
-                                 reason,
-                                 buffer,
-                                 r2,
-                                 r3,
-                                 r4,
-                                 &r2,
-                                 &r3,
-                                 &r4);
-    if (!err) {
-        if (size_in_out != nullptr) {
-            *size_in_out = r2;
-        }
-        if (handle_in_out != nullptr) {
-            *handle_in_out = r3;
-        }
-        if (flags_in_out != nullptr) {
-            *flags_in_out = r4;
-        }
-    }
-    return err;
-}
-
-MyError XColourTrans_GenerateTableGetSize(const _kernel_swi_regs& regs, uint32_t& size)
-{
-    return _swix(ColourTrans_GenerateTable, _INR(0,7)|_OUT(4),
-                 regs.r[0], regs.r[1], regs.r[2], regs.r[3], 0,
-                 regs.r[5], regs.r[6], regs.r[7], &size);
-}
-
-MyError XColourTrans_GenerateTable(const _kernel_swi_regs& regs)
-{
-    return _swix(ColourTrans_GenerateTable, _INR(0,7),
-                 regs.r[0], regs.r[1], regs.r[2], regs.r[3], regs.r[4],
-                 regs.r[5], regs.r[6], regs.r[7]);
-}
-
 MyError XOS_SpriteInitArea(Sprite::Area* area)
 {
     return _swix(OS_SpriteOp, _INR(0,1), 9+256, area);
 }
 
-#if 0
-MyError XMessageTrans_ErrorLookup(uint32_t *r0, uint32_t *r1, uint32_t *r2,
-                                          uint32_t *r3, uint32_t *r4, uint32_t *r5,
-                                          uint32_t *r6, uint32_t *r7) {
-    return swix_inout_u8(MessageTrans_ErrorLookup, r0, r1, r2, r3, r4, r5, r6, r7);
-}
-
-MyError XMessageTrans_GSLookup(uint32_t *r0, uint32_t *r1, uint32_t *r2,
-                                       uint32_t *r3, uint32_t *r4, uint32_t *r5,
-                                       uint32_t *r6, uint32_t *r7) {
-    return swix_inout_u8(MessageTrans_GSLookup, r0, r1, r2, r3, r4, r5, r6, r7);
-}
-
-MyError XMessageTrans_Lookup(uint32_t *r0, uint32_t *r1, uint32_t *r2,
-                                     uint32_t *r3, uint32_t *r4, uint32_t *r5,
-                                     uint32_t *r6, uint32_t *r7) {
-    return swix_inout_u8(MessageTrans_Lookup, r0, r1, r2, r3, r4, r5, r6, r7);
-}
-#endif
-
-MyError XJPEG_Info(uint32_t reason, const void *jpeg, uint32_t length,
-                           uint32_t *width_out, uint32_t *height_out,
-                           uint32_t *flags_out, uint32_t *xdpi_out, uint32_t *ydpi_out) {
-    uint32_t r0 = 0;
-    uint32_t r2 = 0;
-    uint32_t r3 = 0;
-    uint32_t r4 = 0;
-    uint32_t r5 = 0;
-    MyError err = _swix(JPEG_Info,
-                                 _INR(0,2) | _OUT(0) | _OUT(2) | _OUT(3) | _OUT(4) | _OUT(5),
-                                 reason,
-                                 jpeg,
-                                 length,
-                                 &r0,
-                                 &r2,
-                                 &r3,
-                                 &r4,
-                                 &r5);
-    if (!err) {
-        if (width_out != nullptr) {
-            *width_out = r2;
-        }
-        if (height_out != nullptr) {
-            *height_out = r3;
-        }
-        if (flags_out != nullptr) {
-            *flags_out = r0;
-        }
-        if (xdpi_out != nullptr) {
-            *xdpi_out = r4;
-        }
-        if (ydpi_out != nullptr) {
-            *ydpi_out = r5;
-        }
-    }
-    return err;
-}
 
 MyError XJPEG_PlotScaled(const void *jpeg, int32_t x, int32_t y,
                                  const int32_t *scale, uint32_t length,
@@ -411,25 +197,4 @@ MyError XJPEG_PDriverIntercept(uint32_t on) {
 
 MyError XOS_Word(uint32_t reason, void *block) {
     return _swix(OS_Word, _INR(0,1), reason, block);
-}
-
-MyError XDraw_ProcessPath(const void *path, uint32_t flags,
-                          const Draw::Matrix *matrix, Draw::Unit flatness,
-                          uint32_t reason_or_buffer, uint32_t *size_out)
-{
-    uint32_t r5 = (size_out != nullptr) ? *size_out : 0u;
-    MyError err = _swix(Draw_ProcessPath,
-                        _INR(0,5) | _OUT(5),
-                        path,
-                        flags,
-                        matrix,
-                        flatness.raw(),
-                        reason_or_buffer,
-                        r5,
-                        &r5);
-
-    if (!err && size_out != nullptr)
-        *size_out = r5;
-
-    return err;
 }
