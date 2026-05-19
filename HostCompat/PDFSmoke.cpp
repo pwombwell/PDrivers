@@ -160,6 +160,35 @@ static MyError outputSmokeCIDPage(JobWS& job, PDF::FontRecord* font, uint16_t ci
     return output.str("ET\n");
 }
 
+static bool parseSourceCode(const char* text, uint32_t& sourceCode)
+{
+    char* end = nullptr;
+    unsigned long value = strtoul(text, &end, 0);
+    if (end == text || *end != '\0' || value > 0xffff)
+        return false;
+
+    sourceCode = (uint32_t)value;
+    return true;
+}
+
+static const char* smokeGlyphName(uint32_t sourceCode)
+{
+    switch (sourceCode) {
+    case 'A': return "A";
+    case 'i': return "i";
+    case 224: return "agrave";
+    case 225: return "aacute";
+    case 226: return "acircumflex";
+    case 228: return "adieresis";
+    case 233: return "eacute";
+    case 237: return "iacute";
+    case 238: return "icircumflex";
+    case 239: return "idieresis";
+    }
+
+    return nullptr;
+}
+
 int main(int argc, char** argv)
 {
     const char* path = (argc > 1) ? argv[1] : "/private/tmp/pdriverpdf-font-smoke.pdf";
@@ -185,8 +214,19 @@ int main(int argc, char** argv)
     PDF::CIDType0CFontRecord* cidFont = nullptr;
     uint8_t smokeCode = 'A';
     uint16_t smokeCID = 'A';
+    uint32_t sourceCode = 'A';
     if (cidMode && argc > 4)
         smokeCID = (uint16_t)strtoul(argv[4], nullptr, 0);
+    if (cidMode && argc > 5 && !parseSourceCode(argv[5], sourceCode)) {
+        fprintf(stderr, "Bad source code: %s\n", argv[5]);
+        close(fd);
+        return 1;
+    }
+    if (!cidMode && argc > 3 && !parseSourceCode(argv[3], sourceCode)) {
+        fprintf(stderr, "Bad source code: %s\n", argv[3]);
+        close(fd);
+        return 1;
+    }
 
     if (fontDirectory != nullptr) {
         AcornFont::AcornFontFace fontFace;
@@ -210,13 +250,18 @@ int main(int argc, char** argv)
             }
             font = cidFont;
 
-            if (!addSmokeGlyphToCIDSubset(fontFace, 'A', smokeCID, 'A', cidFont->subset())) {
-                fprintf(stderr, "Unable to read glyph A from %s\n", fontDirectory);
+            if (!addSmokeGlyphToCIDSubset(fontFace, sourceCode, smokeCID, sourceCode, cidFont->subset())) {
+                fprintf(stderr, "Unable to read glyph %u from %s\n", sourceCode, fontDirectory);
                 close(fd);
                 return 1;
             }
         } else {
-            smokeCode = 'A';
+            if (sourceCode > 255) {
+                fprintf(stderr, "Source code %u needs cid mode\n", sourceCode);
+                close(fd);
+                return 1;
+            }
+            smokeCode = (uint8_t)sourceCode;
 
             Utils::String fontName;
             if (!fontName.init("RiscosA")) {
@@ -233,8 +278,20 @@ int main(int argc, char** argv)
             }
             font = type1CFont;
 
-            if (!addSmokeGlyphToSubset(fontFace, 'A', smokeCode, "A", 391, type1CFont->subset())) {
-                fprintf(stderr, "Unable to read glyph A from %s\n", fontDirectory);
+            const char* glyphName = smokeGlyphName(sourceCode);
+            if (glyphName == nullptr) {
+                fprintf(stderr, "No WinAnsi glyph name for source code %u\n", sourceCode);
+                close(fd);
+                return 1;
+            }
+
+            if (!addSmokeGlyphToSubset(fontFace,
+                                       sourceCode,
+                                       smokeCode,
+                                       glyphName,
+                                       391,
+                                       type1CFont->subset())) {
+                fprintf(stderr, "Unable to read glyph %u from %s\n", sourceCode, fontDirectory);
                 close(fd);
                 return 1;
             }

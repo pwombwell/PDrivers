@@ -7,7 +7,7 @@
 #define PrinterType "PDF"
 #endif
 #ifndef PrinterNumber
-#define PrinterNumber 0
+#define PrinterNumber 8
 #endif
 #ifndef ModSuffix
 #define ModSuffix "PDF"
