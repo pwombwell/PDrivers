@@ -138,13 +138,13 @@ MyError setBackgroundColour(uint32_t bbGGRR00, JobWS& job)
 
 // Helper for original buffer-size calculations before `buffer_area_set`.
 static uint32_t calculatePixelMemory(uint32_t lineLength, uint32_t stripRows,
-                                     const JobWS& jobWS)
+                                     const JobWS& job)
 {
     uint32_t pixelBytes = lineLength;
 
 #ifdef MonoBufferOK
 #ifdef NbppBufferOK
-    if (jobWS.config().outputBpp() != 8) {
+    if (job.config().outputBpp() != 8) {
         pixelBytes += 7;
         pixelBytes >>= 3;
     }
@@ -156,94 +156,94 @@ static uint32_t calculatePixelMemory(uint32_t lineLength, uint32_t stripRows,
     pixelBytes *= stripRows;
 
 #if Libra1
-    if (jobWS.config().stripType() == 4)
+    if (job.config().stripType() == 4)
         pixelBytes <<= 1;
-    else if (jobWS.config().stripType() == 5)
+    else if (job.config().stripType() == 5)
         pixelBytes <<= 2;
 #endif
 
     return pixelBytes;
 }
 
-static uint32_t configuredPassCount(const JobWS& jobWS)
+static uint32_t configuredPassCount(const JobWS& job)
 {
-    uint32_t count = jobWS.config().noPasses();
+    uint32_t count = job.config().noPasses();
     if (count == 0)
         count = 1;
     return count;
 }
 
-static bool hasExtra32bppBuffer(const JobWS& jobWS)
+static bool hasExtra32bppBuffer(const JobWS& job)
 {
 #if MultiplePasses
-    return jobWS.config().stripType() == 3;
+    return job.config().stripType() == 3;
 #else
-    (void)jobWS;
+    (void)job;
     return false;
 #endif
 }
 
-static bool usesPassBufferCycling(const JobWS& jobWS)
+static bool usesPassBufferCycling(const JobWS& job)
 {
 #if MultiplePasses
-    return configuredPassCount(jobWS) > 1;
+    return configuredPassCount(job) > 1;
 #else
-    (void)jobWS;
+    (void)job;
     return false;
 #endif
 }
 
 // Helper for original multiple-pass sprite count calculations before `buffer_area_set`.
-static uint32_t createdOutputBufferCount(const JobWS& jobWS)
+static uint32_t createdOutputBufferCount(const JobWS& job)
 {
-    uint32_t count = configuredPassCount(jobWS);
-    if (hasExtra32bppBuffer(jobWS))
+    uint32_t count = configuredPassCount(job);
+    if (hasExtra32bppBuffer(job))
         count += 1;
 
     return count;
 }
 
-static uint32_t pixelEquivalentBufferCount(const JobWS& jobWS)
+static uint32_t pixelEquivalentBufferCount(const JobWS& job)
 {
-    uint32_t count = configuredPassCount(jobWS);
-    if (hasExtra32bppBuffer(jobWS))
+    uint32_t count = configuredPassCount(job);
+    if (hasExtra32bppBuffer(job))
         count += 4;
 
     return count;
 }
 
-static uint32_t spriteHeaderCount(const JobWS& jobWS)
+static uint32_t spriteHeaderCount(const JobWS& job)
 {
-    uint32_t count = createdOutputBufferCount(jobWS);
-    if (jobWS.output().rotationId() != 0u)
+    uint32_t count = createdOutputBufferCount(job);
+    if (job.output().rotationId() != 0u)
         count += 1;
 
     return count;
 }
 
 // Helper for original sprite control-block size calculations before `buffer_area_set`.
-static uint32_t spriteControlBytes(const JobWS& jobWS)
+static uint32_t spriteControlBytes(const JobWS& job)
 {
-    return sizeof(Sprite::Area) + (jobWS.output().sprHeadSize() * spriteHeaderCount(jobWS));
+    return sizeof(Sprite::Area) + (job.output().sprHeadSize() * spriteHeaderCount(job));
 }
 
-static uint32_t spritePaletteBytes(const JobWS& jobWS)
+static uint32_t spritePaletteBytes(const JobWS& job)
 {
 #if Libra1
-    if (jobWS.config().stripType() == 4 || jobWS.config().stripType() == 5)
+    if (job.config().stripType() == 4 || job.config().stripType() == 5)
         return 0;
 #endif
 
-    return 8u << jobWS.config().outputBpp();
+    return 8u << job.config().outputBpp();
 }
 
 // Helper for original sprite mode selection used by `create_buffer_sprite`.
-static OS::Mode outputBufferMode(const JobWS& jobWS)
+static OS::Mode outputBufferMode(const JobWS& job)
 {
 #if Libra1
-    if (jobWS.config().stripType() == 4 || jobWS.config().stripType() == 5) {
+    if (job.config().stripType() == 4 || job.config().stripType() == 5) {
         uint32_t modeWord;
-        if (jobWS.config().stripType() == 4)
+        if (job.config().stripType() == 4)
             modeWord = SpriteType_New16bpp << 27;
         else
             modeWord = SpriteType_New32bpp << 27;
@@ -257,18 +257,18 @@ static OS::Mode outputBufferMode(const JobWS& jobWS)
 
 #ifdef MonoBufferOK
 #ifdef NbppBufferOK
-    return OS::Mode(jobWS.config().outputBpp() == 8 ? 21 : 18);
+    return OS::Mode(job.config().outputBpp() == 8 ? 21 : 18);
 #else
-    return OS::Mode(jobWS.config().use1bpp() == 0 ? 21 : 18);
+    return OS::Mode(job.config().use1bpp() == 0 ? 21 : 18);
 #endif
 #else
     return OS::Mode(21);
 #endif
 }
 
-static uint32_t currentStripRows(const JobWS& jobWS)
+static uint32_t currentStripRows(const JobWS& job)
 {
-    return jobWS.output().clipSize().height.raw() >> bufferpix_l2size;
+    return job.output().clipSize().height.raw() >> bufferpix_l2size;
 }
 
 static void setBufferName(DP::BufferSprite& buffer, uint32_t index)
@@ -286,7 +286,7 @@ static void setBufferName(DP::BufferSprite& buffer, uint32_t index)
     } while (index != 0 && pos > 0);
 }
 
-static MyError deleteBufferSprite(JobWS& jobWS,
+static MyError deleteBufferSprite(JobWS& job,
                                            DP::BufferSprite& buffer,
                                            CoreWS& ws)
 {
@@ -294,54 +294,54 @@ static MyError deleteBufferSprite(JobWS& jobWS,
         return nullptr;
 
     ScopedPassthrough scopedPT(ws.m_interceptMgr, Passthrough_Sprite);
-    MyError err = Sprite::deleteSprite(buffer.selector(jobWS.output().spriteArea()));
+    MyError err = Sprite::deleteSprite(buffer.selector(job.output().spriteArea()));
     buffer.reset();
     return err;
 }
 
-static MyError releaseBufferState(JobWS& jobWS, CoreWS& ws)
+static MyError releaseBufferState(JobWS& job, CoreWS& ws)
 {
-    MyError firstErr = restore_output_state(jobWS);
+    MyError firstErr = restore_output_state(job);
 
-    for (uint32_t i = 1; i <= createdOutputBufferCount(jobWS); ++i) {
-        MyError err = deleteBufferSprite(jobWS, jobWS.output().lineBuffer(i), ws);
+    for (uint32_t i = 1; i <= createdOutputBufferCount(job); ++i) {
+        MyError err = deleteBufferSprite(job, job.output().lineBuffer(i), ws);
         if (firstErr == nullptr && err != nullptr)
             firstErr = err;
     }
-    jobWS.output().lineBuffer(0).reset();
+    job.output().lineBuffer(0).reset();
 
     {
-        MyError err = deleteBufferSprite(jobWS, jobWS.output().rotationBuffer(), ws);
+        MyError err = deleteBufferSprite(job, job.output().rotationBuffer(), ws);
         if (firstErr == nullptr && err != nullptr)
             firstErr = err;
     }
 
-    jobWS.output().currentBuffer() = nullptr;
+    job.output().currentBuffer() = nullptr;
 
-    if (jobWS.output().vduSaveArea() != nullptr) {
-        MyError err = rma_free(jobWS.output().vduSaveArea());
+    if (job.output().vduSaveArea() != nullptr) {
+        MyError err = rma_free(job.output().vduSaveArea());
         if (firstErr == nullptr && err != nullptr)
             firstErr = err;
-        jobWS.output().vduSaveArea() = nullptr;
+        job.output().vduSaveArea() = nullptr;
     }
 
-    if (jobWS.output().ownsSpriteAreaAllocation()) {
-        MyError err = rma_free(jobWS.output().spriteArea());
+    if (job.output().ownsSpriteAreaAllocation()) {
+        MyError err = rma_free(job.output().spriteArea());
         if (firstErr == nullptr && err != nullptr)
             firstErr = err;
     }
 
-    if (jobWS.output().sAreaChange() != 0u) {
-        (void)XOS_ChangeDynamicArea(3, -(int32_t)jobWS.output().sAreaChange());
-        jobWS.output().sAreaChange() = 0;
+    if (job.output().sAreaChange() != 0u) {
+        (void)XOS_ChangeDynamicArea(3, -(int32_t)job.output().sAreaChange());
+        job.output().sAreaChange() = 0;
     }
 
-    jobWS.output().markSpriteAreaUnavailable();
-    jobWS.output().savedVduState().unset();
-    jobWS.output().setBufferMarked(false);
-    jobWS.output().setDumpPassImageCount(0);
+    job.output().markSpriteAreaUnavailable();
+    job.output().savedVduState().unset();
+    job.output().setBufferMarked(false);
+    job.output().setDumpPassImageCount(0);
     for (uint32_t i = 0; i < max_passes + 1; ++i)
-        jobWS.output().dumpPassImages()[i] = nullptr;
+        job.output().dumpPassImages()[i] = nullptr;
 
     return firstErr;
 }
@@ -491,27 +491,27 @@ static MyError computePrintArea(JobWS& job, CoreWS& ws)
     return nullptr;
 }
 
-static void initialiseCurrentRectangle(CoreJobWS& coreJobWS, JobWS& jobWS)
+static void initialiseCurrentRectangle(JobWS& job)
 {
-    jobWS.output().currentRectRef() = coreJobWS.rectlist.head();
+    job.output().currentRectRef() = job.rectlist.head();
 }
 
 // `start_page`
-static MyError startPage(int32_t copies, JobWS& jobWS, CoreWS& ws)
+static MyError startPage(int32_t copies, JobWS& job, CoreWS& ws)
 {
     PDumperCall call = {0};
     call.r0 = (uint32_t)copies;
-    call.r1 = jobWS.jobhandle;
-    call.r2 = jobWS.config().stripType();
-    call.r3 = jobWS.output().topMargin();
-    call.r4 = (uint32_t)(uintptr_t)&jobWS.config().pdumperWord();
-    call.r5 = (uint32_t)(uintptr_t)jobWS.config().configBytes();
-    call.r6 = jobWS.config().leftMargin();
-    call.r7 = jobWS.info.pixelResX() | (jobWS.info.pixelResY() << 16);
+    call.r1 = job.jobhandle;
+    call.r2 = job.config().stripType();
+    call.r3 = job.output().topMargin();
+    call.r4 = (uint32_t)(uintptr_t)&job.config().pdumperWord();
+    call.r5 = (uint32_t)(uintptr_t)job.config().configBytes();
+    call.r6 = job.config().leftMargin();
+    call.r7 = job.info.pixelResX() | (job.info.pixelResY() << 16);
 
-    MyError err = CallPDumperForJob(jobWS, PDumperReason_StartPage, call);
+    MyError err = CallPDumperForJob(job, PDumperReason_StartPage, call);
     if (err == nullptr)
-        jobWS.output().setCurrentLine(-(int32_t)jobWS.output().topMargin());
+        job.output().setCurrentLine(-(int32_t)job.output().topMargin());
 
     return err;
 }
@@ -519,17 +519,17 @@ static MyError startPage(int32_t copies, JobWS& jobWS, CoreWS& ws)
 // `end_page`
 static MyError endPage(uint32_t copiesIn,
                                 uint32_t* copiesOut,
-                                JobWS& jobWS,
+                                JobWS& job,
                                 CoreWS& ws)
 {
     PDumperCall call = {0};
     call.r0 = copiesIn;
-    call.r1 = jobWS.jobhandle;
-    call.r2 = jobWS.config().stripType();
-    call.r3 = (uint32_t)(uintptr_t)&jobWS.config().pdumperWord();
-    call.r4 = (uint32_t)(uintptr_t)jobWS.config().configBytes();
+    call.r1 = job.jobhandle;
+    call.r2 = job.config().stripType();
+    call.r3 = (uint32_t)(uintptr_t)&job.config().pdumperWord();
+    call.r4 = (uint32_t)(uintptr_t)job.config().configBytes();
 
-    MyError err = CallPDumperForJob(jobWS, PDumperReason_EndPage, call);
+    MyError err = CallPDumperForJob(job, PDumperReason_EndPage, call);
     if (err != nullptr)
         return err;
 
@@ -562,17 +562,17 @@ static MyError setupPageMetrics(JobWS& job, CoreWS& ws)
 }
 
 // Helper for original dump-depth calculations before `buffer_area_set`.
-static uint32_t dumpDepthRows(const JobWS& jobWS)
+static uint32_t dumpDepthRows(const JobWS& job)
 {
-    uint32_t dumpDepth = jobWS.config().dumpDepth();
+    uint32_t dumpDepth = job.config().dumpDepth();
     return dumpDepth != 0u ? dumpDepth : 1u;
 }
 
 // Helper for original maximum-worthwhile strip calculation before `buffer_area_set`.
-static uint32_t usefulStripGroups(const JobWS& jobWS)
+static uint32_t usefulStripGroups(const JobWS& job)
 {
-    int32_t strips = Divide((int32_t)jobWS.output().totalHeight(),
-                            (int32_t)dumpDepthRows(jobWS));
+    int32_t strips = Divide((int32_t)job.output().totalHeight(),
+                            (int32_t)dumpDepthRows(job));
     if (strips < 0)
         strips = 0;
 
@@ -580,37 +580,37 @@ static uint32_t usefulStripGroups(const JobWS& jobWS)
 }
 
 // Helper for original bytes-per-strip calculation before `buffer_area_set`.
-static uint32_t bytesPerDumpGroup(const JobWS& jobWS)
+static uint32_t bytesPerDumpGroup(const JobWS& job)
 {
-    uint32_t bytes = calculatePixelMemory(jobWS.output().lineLength(),
-                                          dumpDepthRows(jobWS),
-                                          jobWS);
+    uint32_t bytes = calculatePixelMemory(job.output().lineLength(),
+                                          dumpDepthRows(job),
+                                          job);
 
 #if MultiplePasses
-    bytes *= pixelEquivalentBufferCount(jobWS);
+    bytes *= pixelEquivalentBufferCount(job);
 #endif
 
-    if (jobWS.output().rotationId() != 0u)
-        bytes += calculatePixelMemory(jobWS.output().lineLength(),
-                                      dumpDepthRows(jobWS),
-                                      jobWS);
+    if (job.output().rotationId() != 0u)
+        bytes += calculatePixelMemory(job.output().lineLength(),
+                                      dumpDepthRows(job),
+                                      job);
 
     return bytes;
 }
 
-static uint32_t maximumUsefulAreaBytes(const JobWS& jobWS)
+static uint32_t maximumUsefulAreaBytes(const JobWS& job)
 {
     uint32_t headerBytes = sizeof(Sprite::Area) +
-                           (jobWS.output().sprHeadSize() * (max_passes + 2));
-    if (jobWS.output().rotationId() != 0u)
-        headerBytes += jobWS.output().sprHeadSize();
+                           (job.output().sprHeadSize() * (max_passes + 2));
+    if (job.output().rotationId() != 0u)
+        headerBytes += job.output().sprHeadSize();
 
-    return headerBytes + (bytesPerDumpGroup(jobWS) * usefulStripGroups(jobWS));
+    return headerBytes + (bytesPerDumpGroup(job) * usefulStripGroups(job));
 }
 
-static uint32_t minimumAreaBytes(const JobWS& jobWS, const CoreWS& ws)
+static uint32_t minimumAreaBytes(const JobWS& job, const CoreWS& ws)
 {
-    return spriteControlBytes(jobWS) + bytesPerDumpGroup(jobWS) + ws.jpeg_maxmemory;
+    return spriteControlBytes(job) + bytesPerDumpGroup(job) + ws.jpeg_maxmemory;
 }
 
 static void applyConfiguredMaxMemoryLimit(uint32_t minimumBytes, uint32_t& maximumBytes)
@@ -639,7 +639,7 @@ static void applyConfiguredMaxMemoryLimit(uint32_t minimumBytes, uint32_t& maxim
 
 static bool tryExpandSystemSpriteArea(uint32_t minimumBytes,
                                       uint32_t maximumBytes,
-                                      JobWS& jobWS,
+                                      JobWS& job,
                                       CoreWS& ws,
                                       uint32_t& stripGroupsOut)
 {
@@ -687,33 +687,33 @@ static bool tryExpandSystemSpriteArea(uint32_t minimumBytes,
         return false;
 
     uint32_t actualChange = grownSize > currentSize ? (uint32_t)(grownSize - currentSize) : 0u;
-    if (actualChange <= spriteControlBytes(jobWS)) {
+    if (actualChange <= spriteControlBytes(job)) {
         if (actualChange != 0u)
             (void)XOS_ChangeDynamicArea(3, -(int32_t)actualChange);
         return false;
     }
 
-    uint32_t pixelBytes = actualChange - spriteControlBytes(jobWS);
-    stripGroupsOut = pixelBytes / bytesPerDumpGroup(jobWS);
+    uint32_t pixelBytes = actualChange - spriteControlBytes(job);
+    stripGroupsOut = pixelBytes / bytesPerDumpGroup(job);
     if (stripGroupsOut == 0u) {
         (void)XOS_ChangeDynamicArea(3, -(int32_t)actualChange);
         return false;
     }
 
-    uint32_t usedPixelBytes = stripGroupsOut * bytesPerDumpGroup(jobWS);
+    uint32_t usedPixelBytes = stripGroupsOut * bytesPerDumpGroup(job);
     uint32_t spareBytes = pixelBytes - usedPixelBytes;
     if (spareBytes != 0u) {
         (void)XOS_ChangeDynamicArea(3, -(int32_t)spareBytes);
         actualChange -= spareBytes;
     }
 
-    jobWS.output().spriteAreaRef() = nullptr;
-    jobWS.output().sAreaChange() = actualChange;
+    job.output().spriteAreaRef() = nullptr;
+    job.output().sAreaChange() = actualChange;
     return true;
 }
 
 static MyError claimPrivateSpriteArea(uint32_t maximumBytes,
-                                               JobWS& jobWS,
+                                               JobWS& job,
                                                CoreWS& ws,
                                                uint32_t& stripGroupsOut)
 {
@@ -733,22 +733,22 @@ static MyError claimPrivateSpriteArea(uint32_t maximumBytes,
 
     if (largestFree > maximumBytes)
         largestFree = maximumBytes;
-    if (largestFree <= spriteControlBytes(jobWS) + ws.jpeg_maxmemory)
+    if (largestFree <= spriteControlBytes(job) + ws.jpeg_maxmemory)
         return ws.messages.lookupError(ErrorBlock_PrintNoFreeMemory);
 
-    uint32_t pixelBytes = largestFree - spriteControlBytes(jobWS) - ws.jpeg_maxmemory;
-    stripGroupsOut = pixelBytes / bytesPerDumpGroup(jobWS);
+    uint32_t pixelBytes = largestFree - spriteControlBytes(job) - ws.jpeg_maxmemory;
+    stripGroupsOut = pixelBytes / bytesPerDumpGroup(job);
 
     while (stripGroupsOut > 0u) {
-        uint32_t areaBytes = spriteControlBytes(jobWS) +
-                             (stripGroupsOut * bytesPerDumpGroup(jobWS));
+        uint32_t areaBytes = spriteControlBytes(job) +
+                             (stripGroupsOut * bytesPerDumpGroup(job));
         void* block = nullptr;
         err = rma_claim(areaBytes, block);
         if (err == nullptr) {
             Sprite::Area* area = (Sprite::Area*)block;
             area->view().initialiseCheekily(areaBytes);
-            jobWS.output().spriteAreaRef() = area;
-            jobWS.output().sAreaChange() = 0;
+            job.output().spriteAreaRef() = area;
+            job.output().sAreaChange() = 0;
             return nullptr;
         }
 
@@ -761,121 +761,118 @@ static MyError claimPrivateSpriteArea(uint32_t maximumBytes,
 // `buffer_area_set`
 // got number of dump depth height strips in buffer in R6: create sprites
 static MyError createConfiguredBuffers(uint32_t stripGroups,
-                                                JobWS& jobWS,
+                                                JobWS& job,
                                                 CoreWS& ws)
 {
-    uint32_t stripRows = stripGroups * dumpDepthRows(jobWS);
-    uint32_t lineLength = jobWS.output().lineLength(); // pixels
+    uint32_t stripRows = stripGroups * dumpDepthRows(job);
+    uint32_t lineLength = job.output().lineLength(); // pixels
     uint32_t nameIndex = 1;
 
-    jobWS.output().lineBuffer(0).reset();
+    job.output().lineBuffer(0).reset();
     for (uint32_t i = 1; i < max_passes + 2; ++i)
-        jobWS.output().lineBuffer(i).reset();
+        job.output().lineBuffer(i).reset();
 
-    jobWS.output().rotationBuffer().reset();
-    jobWS.output().setDumpPassImageCount(0);
+    job.output().rotationBuffer().reset();
+    job.output().setDumpPassImageCount(0);
 
-    if (jobWS.output().rotationId() != 0u) {
-        MyError err = createBufferSprite(jobWS, jobWS.output().rotationBuffer(),
+    if (job.output().rotationId() != 0u) {
+        MyError err = createBufferSprite(job, job.output().rotationBuffer(),
                                                   nameIndex++, stripRows, lineLength, ws);
         if (err != nullptr)
             return err;
     }
 
-    for (uint32_t pass = 1; pass <= configuredPassCount(jobWS); ++pass) {
-        MyError err = createBufferSprite(jobWS, jobWS.output().lineBuffer(pass),
+    for (uint32_t pass = 1; pass <= configuredPassCount(job); ++pass) {
+        MyError err = createBufferSprite(job, job.output().lineBuffer(pass),
                                                   nameIndex++, lineLength, stripRows, ws);
         if (err != nullptr)
             return err;
     }
 
-    if (hasExtra32bppBuffer(jobWS)) {
-        MyError err = createBufferSprite(jobWS,
-                                         jobWS.output().lineBuffer(configuredPassCount(jobWS) + 1u),
+    if (hasExtra32bppBuffer(job)) {
+        MyError err = createBufferSprite(job,
+                                         job.output().lineBuffer(configuredPassCount(job) + 1u),
                                          nameIndex++, lineLength << 2, stripRows, ws);
         if (err != nullptr)
             return err;
     }
 
-    jobWS.config().setPass(1);
-    jobWS.output().lineBuffer(0).copyFrom(jobWS.output().lineBuffer(1));
-    jobWS.output().currentBuffer() = &jobWS.output().lineBuffer(0);
-    jobWS.output().setClipSize(Size<OS::Unit>(OS::Unit(lineLength << bufferpix_l2size),
+    job.config().setPass(1);
+    job.output().lineBuffer(0).copyFrom(job.output().lineBuffer(1));
+    job.output().currentBuffer() = &job.output().lineBuffer(0);
+    job.output().setClipSize(Size<OS::Unit>(OS::Unit(lineLength << bufferpix_l2size),
                                               OS::Unit(stripRows << bufferpix_l2size)));
     return nullptr;
 }
 
-static MyError pageboxMemorySetup(int32_t copies,
-                                           CoreJobWS& coreJobWS,
-                                           JobWS& jobWS,
-                                           CoreWS& ws)
+static MyError pageboxMemorySetup(int32_t copies, JobWS& job, CoreWS& ws)
 {
-    MyError err = releaseBufferState(jobWS, ws);
+    MyError err = releaseBufferState(job, ws);
     if (err != nullptr)
         return err;
 
-    jobWS.output().setSprHeadSize(sizeof(Sprite::Header) + spritePaletteBytes(jobWS));
-    jobWS.output().setSprBlockSize(sizeof(Sprite::Area) + jobWS.output().sprHeadSize());
-    jobWS.output().sAreaChange() = 0;
+    job.output().setSprHeadSize(sizeof(Sprite::Header) + spritePaletteBytes(job));
+    job.output().setSprBlockSize(sizeof(Sprite::Area) + job.output().sprHeadSize());
+    job.output().sAreaChange() = 0;
 
-    uint32_t maximumBytes = maximumUsefulAreaBytes(jobWS) + ws.jpeg_maxmemory;
-    uint32_t minimumBytes = minimumAreaBytes(jobWS, ws);
+    uint32_t maximumBytes = maximumUsefulAreaBytes(job) + ws.jpeg_maxmemory;
+    uint32_t minimumBytes = minimumAreaBytes(job, ws);
     applyConfiguredMaxMemoryLimit(minimumBytes, maximumBytes);
 
     uint32_t stripGroups = 0;
-    if (!tryExpandSystemSpriteArea(minimumBytes, maximumBytes, jobWS, ws, stripGroups)) {
-        err = claimPrivateSpriteArea(maximumBytes, jobWS, ws, stripGroups);
+    if (!tryExpandSystemSpriteArea(minimumBytes, maximumBytes, job, ws, stripGroups)) {
+        err = claimPrivateSpriteArea(maximumBytes, job, ws, stripGroups);
         if (err != nullptr)
             return err;
     }
 
-    err = createConfiguredBuffers(stripGroups, jobWS, ws);
+    err = createConfiguredBuffers(stripGroups, job, ws);
     if (err != nullptr) {
-        (void)releaseBufferState(jobWS, ws);
+        (void)releaseBufferState(job, ws);
         return err;
     }
 
     int saveAreaBytes = 0;
     {
         ScopedPassthrough scopedPT(ws.m_interceptMgr, Passthrough_Sprite);
-        err = Sprite::readSaveAreaSize(jobWS.output().lineBuffer(0).selector(jobWS.output().spriteArea()),
+        err = Sprite::readSaveAreaSize(job.output().lineBuffer(0).selector(job.output().spriteArea()),
                                        saveAreaBytes);
     }
     if (err != nullptr) {
-        (void)releaseBufferState(jobWS, ws);
+        (void)releaseBufferState(job, ws);
         return err;
     }
 
     if (saveAreaBytes <= 0) {
-        (void)releaseBufferState(jobWS, ws);
+        (void)releaseBufferState(job, ws);
         return ws.messages.lookupError(ErrorBlock_PrintNoFreeMemory);
     }
 
     void* saveBlock = nullptr;
     err = rma_claim((size_t)saveAreaBytes, saveBlock);
     if (err != nullptr) {
-        (void)releaseBufferState(jobWS, ws);
+        (void)releaseBufferState(job, ws);
         return err;
     }
 
-    jobWS.output().vduSaveArea() = (Sprite::VDUSaveArea*)saveBlock;
-    jobWS.output().vduSaveArea()->initialise();
+    job.output().vduSaveArea() = (Sprite::VDUSaveArea*)saveBlock;
+    job.output().vduSaveArea()->initialise();
 
-    initialiseCurrentRectangle(coreJobWS, jobWS);
+    initialiseCurrentRectangle(job);
 
-    err = prepareCurrentBuffer(jobWS, ws);
+    err = prepareCurrentBuffer(job, ws);
     if (err != nullptr) {
-        (void)releaseBufferState(jobWS, ws);
+        (void)releaseBufferState(job, ws);
         return err;
     }
 
-    err = startPage(copies, jobWS, ws);
+    err = startPage(copies, job, ws);
     if (err != nullptr)
-        (void)releaseBufferState(jobWS, ws);
+        (void)releaseBufferState(job, ws);
     return err;
 }
 
-static MyError resolveBufferImage(const JobWS& jobWS,
+static MyError resolveBufferImage(const JobWS& job,
                                            const DP::BufferSprite& buffer,
                                            uint8_t*& imageOut,
                                            uint32_t& rowBytesOut,
@@ -884,7 +881,7 @@ static MyError resolveBufferImage(const JobWS& jobWS,
 {
     Sprite::ResolvedSelector resolved;
     ScopedPassthrough scopedPT(ws.m_interceptMgr, Passthrough_Sprite);
-    MyError err = buffer.selector(jobWS.output().spriteArea()).resolve(resolved);
+    MyError err = buffer.selector(job.output().spriteArea()).resolve(resolved);
     if (err != nullptr)
         return err;
 
@@ -895,18 +892,18 @@ static MyError resolveBufferImage(const JobWS& jobWS,
     return nullptr;
 }
 
-static MyError prepareDumpSource(JobWS& jobWS,
+static MyError prepareDumpSource(JobWS& job,
                                           uintptr_t& dumpData,
                                           uint32_t& rowBytes,
                                           uint32_t& bufferRows,
                                           CoreWS& ws)
 {
-    jobWS.output().setDumpPassImageCount(0);
+    job.output().setDumpPassImageCount(0);
 
-    if (!usesPassBufferCycling(jobWS)) {
+    if (!usesPassBufferCycling(job)) {
         uint8_t* image = nullptr;
-        MyError err = resolveBufferImage(jobWS,
-                                                  jobWS.output().lineBuffer(0),
+        MyError err = resolveBufferImage(job,
+                                                  job.output().lineBuffer(0),
                                                   image,
                                                   rowBytes,
                                                   bufferRows,
@@ -919,12 +916,12 @@ static MyError prepareDumpSource(JobWS& jobWS,
     }
 
     uint32_t imageIndex = 0;
-    for (uint32_t pass = 1; pass <= configuredPassCount(jobWS); ++pass) {
+    for (uint32_t pass = 1; pass <= configuredPassCount(job); ++pass) {
         uint8_t* image = nullptr;
         uint32_t passRowBytes = 0;
         uint32_t passRows = 0;
-        MyError err = resolveBufferImage(jobWS,
-                                                  jobWS.output().lineBuffer(pass),
+        MyError err = resolveBufferImage(job,
+                                                  job.output().lineBuffer(pass),
                                                   image,
                                                   passRowBytes,
                                                   passRows,
@@ -932,16 +929,16 @@ static MyError prepareDumpSource(JobWS& jobWS,
         if (err != nullptr)
             return err;
 
-        jobWS.output().dumpPassImages()[imageIndex++] = image;
+        job.output().dumpPassImages()[imageIndex++] = image;
         rowBytes = passRowBytes;
         bufferRows = passRows;
     }
 
-    if (hasExtra32bppBuffer(jobWS)) {
+    if (hasExtra32bppBuffer(job)) {
         uint8_t* image = nullptr;
         uint32_t expandedRowBytes = 0;
-        MyError err = resolveBufferImage(jobWS,
-                                         jobWS.output().lineBuffer(configuredPassCount(jobWS) + 1u),
+        MyError err = resolveBufferImage(job,
+                                         job.output().lineBuffer(configuredPassCount(job) + 1u),
                                          image,
                                          expandedRowBytes,
                                          bufferRows,
@@ -949,42 +946,42 @@ static MyError prepareDumpSource(JobWS& jobWS,
         if (err != nullptr)
             return err;
 
-        jobWS.output().dumpPassImages()[imageIndex++] = image;
+        job.output().dumpPassImages()[imageIndex++] = image;
         rowBytes = expandedRowBytes >> 2;
     }
 
-    jobWS.output().setDumpPassImageCount(imageIndex);
-    dumpData = (uintptr_t)jobWS.output().dumpPassImages();
+    job.output().setDumpPassImageCount(imageIndex);
+    dumpData = (uintptr_t)job.output().dumpPassImages();
     return nullptr;
 }
 
-static void advanceDumpSource(JobWS& jobWS,
+static void advanceDumpSource(JobWS& job,
                               uintptr_t& dumpData,
                               uint32_t rowBytes,
                               uint32_t rowsDumped)
 {
     uint32_t step = rowBytes * rowsDumped;
 
-    if (jobWS.output().dumpPassImageCount() == 0u) {
+    if (job.output().dumpPassImageCount() == 0u) {
         dumpData += step;
         return;
     }
 
-    for (uint32_t pass = 0; pass < configuredPassCount(jobWS); ++pass)
-        jobWS.output().dumpPassImages()[pass] += step;
+    for (uint32_t pass = 0; pass < configuredPassCount(job); ++pass)
+        job.output().dumpPassImages()[pass] += step;
 
-    if (hasExtra32bppBuffer(jobWS))
-        jobWS.output().dumpPassImages()[configuredPassCount(jobWS)] += step << 2;
+    if (hasExtra32bppBuffer(job))
+        job.output().dumpPassImages()[configuredPassCount(job)] += step << 2;
 }
 
-static MyError dumpOneChunk(JobWS& jobWS,
+static MyError dumpOneChunk(JobWS& job,
                             uintptr_t dumpData,
                             int32_t& rowsRemaining,
                             uint32_t rowBytes,
                             int32_t& rowsDumped,
                             CoreWS& ws)
 {
-    int32_t chunkRows = (int32_t)dumpDepthRows(jobWS);
+    int32_t chunkRows = (int32_t)dumpDepthRows(job);
     while (chunkRows < 32)
         chunkRows <<= 1;
 
@@ -994,16 +991,16 @@ static MyError dumpOneChunk(JobWS& jobWS,
 
     PDumperCall call = {0};
     call.r0 = (uint32_t)dumpData;
-    call.r1 = jobWS.jobhandle;
-    call.r2 = jobWS.config().stripType();
-    call.r3 = jobWS.output().lineLength();
+    call.r1 = job.jobhandle;
+    call.r2 = job.config().stripType();
+    call.r3 = job.output().lineLength();
     call.r4 = (uint32_t)rowsToDump;
     call.r5 = rowBytes;
-    call.r6 = jobWS.output().halftoneWord();
-    call.r7 = (uint32_t)(uintptr_t)jobWS.config().configBytes();
-    call.r8 = (uint32_t)(uintptr_t)&jobWS.config().pdumperWord();
+    call.r6 = job.output().halftoneWord();
+    call.r7 = (uint32_t)(uintptr_t)job.config().configBytes();
+    call.r8 = (uint32_t)(uintptr_t)&job.config().pdumperWord();
 
-    MyError err = CallPDumperForJob(jobWS, PDumperReason_OutputDump, call);
+    MyError err = CallPDumperForJob(job, PDumperReason_OutputDump, call);
     if (err != nullptr)
         return err;
 
@@ -1012,16 +1009,16 @@ static MyError dumpOneChunk(JobWS& jobWS,
     return nullptr;
 }
 
-static MyError dumpCurrentBuffer(JobWS& jobWS, CoreWS& ws)
+static MyError dumpCurrentBuffer(JobWS& job, CoreWS& ws)
 {
-    MyError err = restore_output_state(jobWS);
+    MyError err = restore_output_state(job);
     if (err != nullptr)
         return err;
 
     Sprite::ResolvedSelector resolved;
     {
         ScopedPassthrough scopedPT(ws.m_interceptMgr, Passthrough_Sprite);
-        err = jobWS.output().lineBuffer(0).selector(jobWS.output().spriteArea()).resolve(resolved);
+        err = job.output().lineBuffer(0).selector(job.output().spriteArea()).resolve(resolved);
         if (err != nullptr)
             return err;
 
@@ -1031,14 +1028,14 @@ static MyError dumpCurrentBuffer(JobWS& jobWS, CoreWS& ws)
     }
 
     uint32_t bufferRows = 0;
-    int32_t rowsRemaining = (int32_t)jobWS.output().totalHeight() -
-                            (int32_t)jobWS.output().currentLine();
+    int32_t rowsRemaining = (int32_t)job.output().totalHeight() -
+                            (int32_t)job.output().currentLine();
     if (rowsRemaining < 0)
         rowsRemaining = 0;
 
     uintptr_t dumpData = 0;
     uint32_t rowBytes = 0;
-    err = prepareDumpSource(jobWS, dumpData, rowBytes, bufferRows, ws);
+    err = prepareDumpSource(job, dumpData, rowBytes, bufferRows, ws);
     if (err != nullptr)
         return err;
 
@@ -1047,12 +1044,12 @@ static MyError dumpCurrentBuffer(JobWS& jobWS, CoreWS& ws)
 
     while (rowsRemaining > 0) {
         int32_t rowsDumped = 0;
-        err = dumpOneChunk(jobWS, dumpData, rowsRemaining, rowBytes, rowsDumped, ws);
+        err = dumpOneChunk(job, dumpData, rowsRemaining, rowBytes, rowsDumped, ws);
         if (err != nullptr)
             return err;
 
         if (rowsRemaining > 0)
-            advanceDumpSource(jobWS, dumpData, rowBytes, (uint32_t)rowsDumped);
+            advanceDumpSource(job, dumpData, rowBytes, (uint32_t)rowsDumped);
     }
 
     return nullptr;
@@ -1070,92 +1067,91 @@ static int32_t scaledOriginOffset(int32_t coordMp, int32_t scaledFactor)
     return quotient;
 }
 
-static void swapClipDimensions(JobWS& jobWS)
+static void swapClipDimensions(JobWS& job)
 {
-    const Size<OS::Unit>& clipSize(jobWS.output().clipSize());
-    jobWS.output().setClipSize(Size<OS::Unit>(clipSize.height, clipSize.width));
+    const Size<OS::Unit>& clipSize(job.output().clipSize());
+    job.output().setClipSize(Size<OS::Unit>(clipSize.height, clipSize.width));
 }
 
-static MyError finalisePreparedBuffer(JobWS& jobWS,
+static MyError finalisePreparedBuffer(JobWS& job,
                                                CoreWS& ws)
 {
-    if (jobWS.output().currentBuffer() != &jobWS.output().lineBuffer(0)) {
-        DP::BufferSprite* rotatedBuffer = jobWS.output().currentBuffer();
-        bool useFastCopy = copysprite_withrotate_uses_fast_path(&jobWS,
+    if (job.output().currentBuffer() != &job.output().lineBuffer(0)) {
+        DP::BufferSprite* rotatedBuffer = job.output().currentBuffer();
+        bool useFastCopy = copysprite_withrotate_uses_fast_path(&job,
                                                                 *rotatedBuffer,
-                                                                jobWS.output().lineBuffer(0),
+                                                                job.output().lineBuffer(0),
                                                                 ws);
 
         MyError err = nullptr;
         if (!useFastCopy) {
-            err = flip_buffer(&jobWS, ws);
+            err = flip_buffer(&job, ws);
             if (err != nullptr)
                 return err;
         }
 
-        jobWS.output().currentBuffer() = &jobWS.output().lineBuffer(0);
-        swapClipDimensions(jobWS);
+        job.output().currentBuffer() = &job.output().lineBuffer(0);
+        swapClipDimensions(job);
 
-        err = do_copysprite_withrotate(&jobWS,
+        err = do_copysprite_withrotate(&job,
                                        *rotatedBuffer,
-                                       jobWS.output().lineBuffer(0),
+                                       job.output().lineBuffer(0),
                                        ws);
         if (err != nullptr)
             return err;
     } else {
-        MyError err = flip_buffer(&jobWS, ws);
+        MyError err = flip_buffer(&job, ws);
         if (err != nullptr)
             return err;
     }
 
-    jobWS.output().setRotationId(0);
+    job.output().setRotationId(0);
     return nullptr;
 }
 
-static MyError prepareCurrentRectangleBuffer(JobWS& jobWS,
+static MyError prepareCurrentRectangleBuffer(JobWS& job,
                                                       CoreWS& ws)
 {
-    if ((jobWS.output().rotationId() & 1) != 0) {
-        MyError err = restore_output_state(jobWS);
+    if ((job.output().rotationId() & 1) != 0) {
+        MyError err = restore_output_state(job);
         if (err != nullptr)
             return err;
 
-        if (jobWS.output().bufferMarked()) {
-            err = copysprite_withrotate(&jobWS,
-                                        jobWS.output().lineBuffer(0),
-                                        jobWS.output().rotationBuffer(),
+        if (job.output().bufferMarked()) {
+            err = copysprite_withrotate(&job,
+                                        job.output().lineBuffer(0),
+                                        job.output().rotationBuffer(),
                                         ws);
             if (err != nullptr)
                 return err;
         }
 
-        jobWS.output().currentBuffer() = &jobWS.output().rotationBuffer();
-        if (jobWS.output().bufferMarked())
-            err = redirect_output(&jobWS, ws);
+        job.output().currentBuffer() = &job.output().rotationBuffer();
+        if (job.output().bufferMarked())
+            err = redirect_output(&job, ws);
         else
-            err = prepareCurrentBuffer(jobWS, ws);
+            err = prepareCurrentBuffer(job, ws);
         if (err != nullptr)
             return err;
 
-        uint8_t savedRotationId = jobWS.output().rotationId();
-        jobWS.output().setRotationId(6);
-        err = flip_buffer(&jobWS, ws);
-        jobWS.output().setRotationId(savedRotationId);
+        uint8_t savedRotationId = job.output().rotationId();
+        job.output().setRotationId(6);
+        err = flip_buffer(&job, ws);
+        job.output().setRotationId(savedRotationId);
         if (err != nullptr)
             return err;
 
-        swapClipDimensions(jobWS);
+        swapClipDimensions(job);
     }
 
-    return flip_buffer(&jobWS, ws);
+    return flip_buffer(&job, ws);
 }
 
 static MyError prepareRectangle(const UserRectangle& rect,
-                                         JobWS& jobWS,
-                                         CoreJobWS& coreJobWS,
-                                         bool& prepared,
-                                         Rect<OS::Unit>& boxOut,
-                                         CoreWS& ws)
+                                JobWS& job,
+                                bool& prepared,
+                                Rect<OS::Unit>& boxOut,
+                                CoreWS& ws)
 {
     prepared = false;
 
@@ -1165,15 +1161,15 @@ static MyError prepareRectangle(const UserRectangle& rect,
     if (!rectTransformState(rect, rotationId, xScaleFactor, yScaleFactor))
         return nullptr;
 
-    const Rect<OS::Millipoint>& printArea = jobWS.output().printArea();
-    int32_t stripTopPixels = (int32_t)jobWS.output().totalHeight() -
-                             (int32_t)jobWS.output().currentLine();
-    int32_t stripBottomPixels = stripTopPixels - (int32_t)currentStripRows(jobWS);
+    const Rect<OS::Millipoint>& printArea = job.output().printArea();
+    int32_t stripTopPixels = (int32_t)job.output().totalHeight() -
+                             (int32_t)job.output().currentLine();
+    int32_t stripBottomPixels = stripTopPixels - (int32_t)currentStripRows(job);
 
     int32_t top = Divide(stripTopPixels * 72000,
-                         (int32_t)coreJobWS.info.pixelResY()) + printArea.y0.raw();
+                         (int32_t)job.info.pixelResY()) + printArea.y0.raw();
     int32_t bottom = Divide(stripBottomPixels * 72000,
-                            (int32_t)coreJobWS.info.pixelResY()) + printArea.y0.raw();
+                            (int32_t)job.info.pixelResY()) + printArea.y0.raw();
     int32_t left = printArea.x0.raw() - rect.rectbottomleft.x.raw();
     int32_t right = printArea.x1.raw() - rect.rectbottomleft.x.raw();
     bottom -= rect.rectbottomleft.y.raw();
@@ -1236,27 +1232,27 @@ static MyError prepareRectangle(const UserRectangle& rect,
                             OS::Unit(Divide(transformedRight, 400) + 2),
                             OS::Unit(Divide(transformedTop, 400) + 2));
 
-    int32_t xDpi = (rotationId & 1u) ? (int32_t)coreJobWS.info.pixelResY()
-                                     : (int32_t)coreJobWS.info.pixelResX();
-    int32_t yDpi = (rotationId & 1u) ? (int32_t)coreJobWS.info.pixelResX()
-                                     : (int32_t)coreJobWS.info.pixelResY();
+    int32_t xDpi = (rotationId & 1u) ? (int32_t)job.info.pixelResY()
+                                     : (int32_t)job.info.pixelResX();
+    int32_t yDpi = (rotationId & 1u) ? (int32_t)job.info.pixelResX()
+                                     : (int32_t)job.info.pixelResY();
     int32_t currentXScale = xScaleFactor * xDpi;
     int32_t currentYScale = yScaleFactor * yDpi;
 
-    jobWS.output().setRotationId(rotationId);
-    jobWS.output().setCurrentScale(currentXScale, currentYScale);
-    jobWS.output().setCurrentOffset(scaledOriginOffset(originXMp, currentXScale),
+    job.output().setRotationId(rotationId);
+    job.output().setCurrentScale(currentXScale, currentYScale);
+    job.output().setCurrentOffset(scaledOriginOffset(originXMp, currentXScale),
                                     scaledOriginOffset(originYMp, currentYScale));
 
-    MyError err = prepareCurrentRectangleBuffer(jobWS, ws);
+    MyError err = prepareCurrentRectangleBuffer(job, ws);
     if (err != nullptr)
         return err;
 
-    coreJobWS.usersbg = rect.rectanglebg;
-    coreJobWS.usersoffset = rect.rectoffset;
-    coreJobWS.usersbox = rect.rectbox;
-    coreJobWS.userstransform = rect.recttransform;
-    coreJobWS.usersbottomleft = rect.rectbottomleft;
+    job.usersbg = rect.rectanglebg;
+    job.usersoffset = rect.rectoffset;
+    job.usersbox = rect.rectbox;
+    job.userstransform = rect.recttransform;
+    job.usersbottomleft = rect.rectbottomleft;
 
     prepared = true;
     return nullptr;
@@ -1293,11 +1289,11 @@ MyError pagebox_setup(int32_t copies,
 MyError pagebox_nextbox(uint32_t& copies,
                         uint32_t& rectId,
                         Rect<OS::Unit>& box,
-                        CoreJobWS& coreJobWS)
+                        CoreJobWS& coreJob)
 {
     MyError err;
     CoreWS& ws = CoreWS::instance();
-    JobWS& job(toJobWS(coreJobWS));
+    JobWS& job(toJobWS(coreJob));
 
     if (ws.isCountingPass()) {
         UserRectangle* rect = ws.counting_nextrect;
@@ -1356,7 +1352,7 @@ MyError pagebox_nextbox(uint32_t& copies,
         }
 
         err = nullptr;
-        if (usesPassBufferCycling(jobWS)) {
+        if (usesPassBufferCycling(job)) {
             uint8_t nextPass = job.config().pass() + 1u;
             bool wrapped = false;
             if (nextPass > configuredPassCount(job)) {
@@ -1417,13 +1413,13 @@ MyError pagebox_nextbox(uint32_t& copies,
     }
 }
 
-MyError pagebox_setmaxbox(CoreJobWS& coreJobWS)
+MyError pagebox_setmaxbox(CoreJobWS& coreJob)
 {
-    CoreJobWS& jobWS(coreJobWS);
+    CoreJobWS& job(coreJob);
     Point<OS::Unit> zero(0, 0);
-    Rect<OS::Unit> clipBox(zero, jobWS.usersbox);
+    Rect<OS::Unit> clipBox(zero, job.usersbox);
 
-    return pagebox_setnewbox(clipBox, coreJobWS);
+    return pagebox_setnewbox(clipBox, coreJob);
 }
 
 static Rect<OS::Unit> scaleBox(const Rect<OS::Unit>& box, JobWS& job)
@@ -1466,25 +1462,26 @@ static void orderBox(Rect<OS::Unit>& box)
     }
 }
 
-MyError pagebox_setnewbox(const Rect<OS::Unit>& box, CoreJobWS& coreJobWS)
+// Device.h entry point
+MyError pagebox_setnewbox(const Rect<OS::Unit>& box, CoreJobWS& coreJob)
 {
-    JobWS& jobWS(toJobWS(coreJobWS));
+    JobWS& job(toJobWS(coreJob));
 
-    Rect<OS::Unit> scaledBox(scaleBox(box, jobWS));
+    Rect<OS::Unit> scaledBox(scaleBox(box, job));
 
     alignBoxEdges(scaledBox);
     orderBox(scaledBox);
 
     Point<OS::Unit> zero(0,0);
-    Rect<OS::Unit> bounds(zero, jobWS.output().clipSize());
+    Rect<OS::Unit> bounds(zero, job.output().clipSize());
 
     if (scaledBox.x1 < bounds.x0 || scaledBox.y1 < bounds.y0 ||
         scaledBox.x0 > bounds.x1 || scaledBox.y0 > bounds.y1) {
-        coreJobWS.disabled |= Disabled_NullClip;
+        job.disabled |= Disabled_NullClip;
         return nullptr;
     }
 
-    coreJobWS.disabled &= ~Disabled_NullClip;
+    job.disabled &= ~Disabled_NullClip;
     scaledBox.clipWith(bounds);
 
     scaledBox.x1 -= OS::Unit(1);
