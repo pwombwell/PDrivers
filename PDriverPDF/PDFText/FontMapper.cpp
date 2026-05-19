@@ -771,14 +771,16 @@ MyError FontMapper::ensureCIDGlyphs(const uint8_t* bytes,
         if (m_sourceCIDs.find(codepoint.character, cid))
             continue;
 
+        uint32_t glyphCode = 0;
+        if (unicode != 32 &&
+            unicode != 160 &&
+            !glyphCodeForCharacter(codepoint.character, glyphCode))
+            return nullptr;
+
         uint32_t nextCID = m_cidFontRecord->subset().glyphCount() + 1;
         if (nextCID > 0xffff)
             return nullptr;
         cid = nextCID;
-
-        MyError err = m_sourceCIDs.set(codepoint.character, cid);
-        if (err)
-            return err;
 
         if (unicode == 32 || unicode == 160) {
             if (!pdfAddBlankGlyphToCIDSubset(m_fontFace,
@@ -788,10 +790,6 @@ MyError FontMapper::ensureCIDGlyphs(const uint8_t* bytes,
                                              m_cidFontRecord->subset()))
                 return nullptr;
         } else {
-            uint32_t glyphCode = 0;
-            if (!glyphCodeForCharacter(codepoint.character, glyphCode))
-                return nullptr;
-
             if (!pdfAddGlyphToCIDSubset(m_fontFace,
                                         glyphCode,
                                         (uint16_t)cid,
@@ -799,6 +797,10 @@ MyError FontMapper::ensureCIDGlyphs(const uint8_t* bytes,
                                         m_cidFontRecord->subset()))
                 return nullptr;
         }
+
+        MyError err = m_sourceCIDs.set(codepoint.character, cid);
+        if (err)
+            return err;
     }
 
     complete = true;

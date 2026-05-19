@@ -39,6 +39,27 @@ private:
     AcornFontFace& operator=(const AcornFontFace&);
 
     int32_t scaled(int32_t value) const;
+    bool readGlyphPath(uint32_t sourceCode,
+                       int32_t xOffset,
+                       int32_t yOffset,
+                       Geometry::Rect<int32_t>& bbox,
+                       GlyphPath& path,
+                       uint32_t depth) const;
+    bool readGlyphOutline(const Outlines::GlyphData& glyphData,
+                          int32_t xOffset,
+                          int32_t yOffset,
+                          Geometry::Rect<int32_t>& bbox,
+                          GlyphPath& path,
+                          uint32_t depth) const;
+    bool skipPath(Outlines::GlyphData::PathCursor& cursor,
+                  uint8_t& terminator) const;
+    bool readTerminatorComposites(const Outlines::GlyphData& glyphData,
+                                  const uint8_t* ptr,
+                                  int32_t xOffset,
+                                  int32_t yOffset,
+                                  Geometry::Rect<int32_t>& bbox,
+                                  GlyphPath& path,
+                                  uint32_t depth) const;
 
     Outlines    m_outlines;
     Metrics     m_metrics;

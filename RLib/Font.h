@@ -93,6 +93,7 @@ MyError scanString(FontHandle handle, const uint8_t* str, size_t len,
 
 MyError setFont(FontHandle font);
 MyError listFonts(char* buffer, int32_t* context, int32_t path);
+MyError readEncodingFilename(FontHandle font, char* path, uint32_t pathSize);
 
 MyError currentFont(FontHandle& font);
 

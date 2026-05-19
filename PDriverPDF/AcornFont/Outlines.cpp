@@ -15,6 +15,35 @@ static uint32_t readU32(const uint8_t* ptr)
     return value;
 }
 
+static bool readGlyphPoint(const uint8_t*& ptr,
+                           const uint8_t* end,
+                           bool twelveBitCoords,
+                           Outlines::GlyphPoint& point)
+{
+    if (ptr == nullptr || end == nullptr || ptr > end)
+        return false;
+
+    if (twelveBitCoords) {
+        if (end - ptr < 3)
+            return false;
+
+        uint32_t b0 = ptr[0];
+        uint32_t b1 = ptr[1];
+        uint32_t b2 = ptr[2];
+        point.x = int32_t((b0 << 20) | (b1 << 28)) >> 20;
+        point.y = int32_t((b1 << 16) | (b2 << 24)) >> 20;
+        ptr += 3;
+        return true;
+    }
+
+    if (end - ptr < 2)
+        return false;
+
+    point.x = int8_t(*ptr++);
+    point.y = int8_t(*ptr++);
+    return true;
+}
+
 Outlines::Outlines()
     : m_glyphs(nullptr)
     , m_glyphCount(0)
@@ -288,7 +317,10 @@ bool Outlines::GlyphData::readBounds(GlyphBounds& bounds) const
     if (!valid())
         return false;
 
-    const uint8_t* ptr = body();
+    const uint8_t* ptr = outlineData();
+    if (ptr == nullptr)
+        return false;
+
     const uint8_t* end = m_end;
     GlyphPoint origin;
     GlyphPoint size;
@@ -326,12 +358,116 @@ bool Outlines::GlyphData::readBounds(GlyphBounds& bounds) const
     return true;
 }
 
+bool Outlines::GlyphData::readCode(const uint8_t*& ptr, uint32_t& code) const
+{
+    if (ptr == nullptr || ptr > m_end || m_end - ptr < (int32_t)codeBytes())
+        return false;
+
+    if (has16BitCodes()) {
+        code = ptr[0] | (uint32_t(ptr[1]) << 8);
+        ptr += 2;
+    } else {
+        code = *ptr++;
+    }
+
+    return true;
+}
+
+bool Outlines::GlyphData::readPoint(const uint8_t*& ptr, GlyphPoint& point) const
+{
+    return ptr != nullptr && readGlyphPoint(ptr, m_end, uses12BitCoords(), point);
+}
+
+bool Outlines::GlyphData::readInitialCompositeReferences(CompositeReference& base,
+                                                         bool& hasBase,
+                                                         CompositeReference& accent,
+                                                         bool& hasAccentRef) const
+{
+    hasBase = false;
+    hasAccentRef = false;
+
+    if (!valid())
+        return false;
+
+    const uint8_t* ptr = body();
+    if (hasComposite()) {
+        if (!readCode(ptr, base.sourceCode))
+            return false;
+        base.offset.x = 0;
+        base.offset.y = 0;
+        hasBase = true;
+    }
+
+    if (hasAccent()) {
+        if (!readCode(ptr, accent.sourceCode))
+            return false;
+        if (!readPoint(ptr, accent.offset))
+            return false;
+        hasAccentRef = true;
+    }
+
+    return true;
+}
+
+bool Outlines::GlyphData::readCompositeInclusion(const uint8_t*& ptr,
+                                                 CompositeReference& ref,
+                                                 bool& finished) const
+{
+    finished = false;
+
+    if (!readCode(ptr, ref.sourceCode))
+        return false;
+
+    if (ref.sourceCode == 0) {
+        finished = true;
+        ref.offset.x = 0;
+        ref.offset.y = 0;
+        return true;
+    }
+
+    return readPoint(ptr, ref.offset);
+}
+
+const uint8_t* Outlines::GlyphData::outlineData() const
+{
+    if (!valid())
+        return nullptr;
+
+    const uint8_t* ptr = body();
+
+    if (hasComposite()) {
+        uint32_t baseCode;
+        if (!readCode(ptr, baseCode))
+            return nullptr;
+    }
+
+    if (hasAccent()) {
+        uint32_t accentCode;
+        GlyphPoint accentOffset;
+        if (!readCode(ptr, accentCode) ||
+            !readPoint(ptr, accentOffset))
+            return nullptr;
+    }
+
+    if (hasComposite())
+        return nullptr;
+
+    if (m_end - ptr < (int32_t)(coordBytes() * 2))
+        return nullptr;
+
+    return ptr;
+}
+
 Outlines::GlyphData::PathCursor Outlines::GlyphData::pathCursor() const
 {
     if (!valid())
         return PathCursor();
 
-    const uint8_t* path = body() + (coordBytes() * 2);
+    const uint8_t* outline = outlineData();
+    if (outline == nullptr)
+        return PathCursor();
+
+    const uint8_t* path = outline + (coordBytes() * 2);
     if (path > m_end)
         return PathCursor();
 
@@ -340,25 +476,7 @@ Outlines::GlyphData::PathCursor Outlines::GlyphData::pathCursor() const
 
 bool Outlines::GlyphData::PathCursor::getPoint(GlyphPoint& point)
 {
-    if (m_twelveBitCoords) {
-        if (m_end - m_ptr < 3)
-            return false;
-
-        uint32_t b0 = m_ptr[0];
-        uint32_t b1 = m_ptr[1];
-        uint32_t b2 = m_ptr[2];
-        point.x = int32_t((b0 << 20) | (b1 << 28)) >> 20;
-        point.y = int32_t((b1 << 16) | (b2 << 24)) >> 20;
-        m_ptr += 3;
-        return true;
-    }
-
-    if (m_end - m_ptr < 2)
-        return false;
-
-    point.x = int8_t(*m_ptr++);
-    point.y = int8_t(*m_ptr++);
-    return true;
+    return readGlyphPoint(m_ptr, m_end, m_twelveBitCoords, point);
 }
 
 bool Outlines::GlyphData::PathCursor::getByte(uint8_t& byte)
@@ -373,9 +491,9 @@ bool Outlines::GlyphData::PathCursor::getByte(uint8_t& byte)
 bool Outlines::GlyphData::PathCursor::next(GlyphDrawOp& op,
                                            GlyphPoint& p1,
                                            GlyphPoint& p2,
-                                           GlyphPoint& p3)
+                                           GlyphPoint& p3,
+                                           uint8_t& opByte)
 {
-    uint8_t opByte;
     if (!getByte(opByte))
         return false;
 

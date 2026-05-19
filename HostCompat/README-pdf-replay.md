@@ -39,6 +39,10 @@ Use that directory as `PDRIVERPDF_FONT_ROOT` when replaying font-generation
 bugs on the host. Without it, the replay may fall back to Courier and will not
 exercise Acorn font embedding.
 
+Set `PDRIVERPDF_ENCODING_FILE` to force a specific font encoding file. This
+overrides the replay shim's normal `PDRIVERPDF_FONT_ROOT/Encodings/<encoding>`
+lookup.
+
 ## Build
 
 ```sh

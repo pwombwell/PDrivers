@@ -24,7 +24,8 @@ public:
         GlyphFlag_12BitCoords = 1u << 0,
         GlyphFlag_Outline = 1u << 3,
         GlyphFlag_Composite = 1u << 4,
-        GlyphFlag_Accent = 1u << 5
+        GlyphFlag_Accent = 1u << 5,
+        GlyphFlag_16BitCodes = 1u << 6
     };
 
     enum GlyphDrawOp
@@ -47,6 +48,12 @@ public:
         int32_t y0;
         int32_t width;
         int32_t height;
+    };
+
+    struct CompositeReference
+    {
+        uint32_t sourceCode;
+        GlyphPoint offset;
     };
 
     bool load(const char* path);
@@ -110,7 +117,11 @@ public: // norcroft namespace bug. bah.
             bool next(GlyphDrawOp& op,
                       GlyphPoint& p1,
                       GlyphPoint& p2,
-                      GlyphPoint& p3);
+                      GlyphPoint& p3,
+                      uint8_t& opByte);
+
+            const uint8_t* ptr() const { return m_ptr; }
+            const uint8_t* end() const { return m_end; }
 
         private:
             bool getPoint(GlyphPoint& point);
@@ -142,12 +153,25 @@ public: // norcroft namespace bug. bah.
         bool hasOutline() const { return (flags() & GlyphFlag_Outline) != 0; }
         bool hasComposite() const { return (flags() & GlyphFlag_Composite) != 0; }
         bool hasAccent() const { return (flags() & GlyphFlag_Accent) != 0; }
+        bool has16BitCodes() const { return (flags() & GlyphFlag_16BitCodes) != 0; }
 
         bool readBounds(GlyphBounds& bounds) const;
+        bool readInitialCompositeReferences(CompositeReference& base,
+                                            bool& hasBase,
+                                            CompositeReference& accent,
+                                            bool& hasAccent) const;
+        bool readCompositeInclusion(const uint8_t*& ptr,
+                                    CompositeReference& ref,
+                                    bool& finished) const;
         PathCursor pathCursor() const;
 
     private:
         uint32_t coordBytes() const { return uses12BitCoords() ? 3 : 2; }
+        uint32_t codeBytes() const { return has16BitCodes() ? 2 : 1; }
+
+        bool readCode(const uint8_t*& ptr, uint32_t& code) const;
+        bool readPoint(const uint8_t*& ptr, GlyphPoint& point) const;
+        const uint8_t* outlineData() const;
 
         const uint8_t* m_data;
         const uint8_t* m_end;

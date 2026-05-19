@@ -102,6 +102,33 @@ MyError listFonts(char* buffer, int32_t* context, int32_t path)
     return nullptr;
 }
 
+MyError readEncodingFilename(FontHandle font, char* path, uint32_t pathSize)
+{
+    if (pathSize == 0)
+        return nullptr;
+
+    path[0] = '\0';
+    if (font == 0)
+        return nullptr;
+
+    char* end = path;
+    uint32_t remaining = pathSize;
+    /* _INR(0, 2) | _OUTR(1, 2), written out to avoid a Norcroft warning. */
+    const uint32_t regs = 0x60000007u;
+    MyError err = _swix(Font_ReadEncodingFilename,
+                        regs,
+                        font,
+                        path,
+                        pathSize,
+                        &end,
+                        &remaining);
+    if (err != nullptr)
+        return err;
+
+    path[pathSize - 1] = '\0';
+    return nullptr;
+}
+
 MyError currentFont(FontHandle& font)
 {
     return _swix(Font_CurrentFont, _OUT(0), &font);

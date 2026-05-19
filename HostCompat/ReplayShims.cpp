@@ -1032,6 +1032,98 @@ MyError listFonts(char* buffer, int32_t* context, int32_t path)
     return nullptr;
 }
 
+static bool replayCopyString(char* out, uint32_t outSize, const char* text)
+{
+    if (outSize == 0 || text == nullptr || text[0] == '\0')
+        return false;
+
+    size_t length = strlen(text);
+    if (length + 1 > outSize)
+        return false;
+
+    memcpy(out, text, length + 1);
+    return true;
+}
+
+static bool replayAppendPathComponent(char* out,
+                                      uint32_t outSize,
+                                      uint32_t& pos,
+                                      const char* component,
+                                      uint32_t componentLength)
+{
+    if (componentLength == 0)
+        return true;
+
+    if (pos != 0 && out[pos - 1] != '/') {
+        if (pos + 1 >= outSize)
+            return false;
+        out[pos++] = '/';
+    }
+
+    for (uint32_t i = 0; i < componentLength; ++i) {
+        char c = component[i];
+        if (c == '.')
+            c = '/';
+        if (pos + 1 >= outSize)
+            return false;
+        out[pos++] = c;
+    }
+
+    out[pos] = '\0';
+    return true;
+}
+
+static bool replayMakeEncodingFilename(const Font::Identifier& identifier,
+                                       char* path,
+                                       uint32_t pathSize)
+{
+    const Utils::StringView encoding = identifier.findField(Font::Identifier::Field_Encoding);
+    if (encoding.isNull() || encoding.empty())
+        return false;
+
+    const char* root = getenv("PDRIVERPDF_FONT_ROOT");
+    if (root == nullptr)
+        root = getenv("PDF_FONT_ROOT");
+    if (root == nullptr)
+        return false;
+
+    uint32_t rootLength = (uint32_t)strlen(root);
+    if (rootLength + 1 > pathSize)
+        return false;
+
+    memcpy(path, root, rootLength);
+    path[rootLength] = '\0';
+
+    uint32_t pos = rootLength;
+    return replayAppendPathComponent(path, pathSize, pos, "Encodings", 9) &&
+           replayAppendPathComponent(path,
+                                     pathSize,
+                                     pos,
+                                     encoding.data(),
+                                     (uint32_t)encoding.length());
+}
+
+MyError readEncodingFilename(FontHandle font, char* path, uint32_t pathSize)
+{
+    if (pathSize == 0)
+        return nullptr;
+
+    path[0] = '\0';
+
+    const char* overridePath = getenv("PDRIVERPDF_ENCODING_FILE");
+    if (replayCopyString(path, pathSize, overridePath))
+        return nullptr;
+
+    const ReplayFontDefinition* definition = findReplayFontDefinition(font);
+    if (definition == nullptr)
+        return nullptr;
+
+    const Font::Identifier identifier(Utils::StringView(definition->m_name.c_str(),
+                                                        definition->m_name.size()));
+    (void)replayMakeEncodingFilename(identifier, path, pathSize);
+    return nullptr;
+}
+
 static bool replayScanOffsetIsUsable(int32_t dx, int32_t dy)
 {
     return dx > -10000000 && dx < 10000000 &&

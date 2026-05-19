@@ -4,12 +4,11 @@
 
 #include "FileReader.h"
 
+#include "RLib/Font.h"
 #include "RLibX/Utils/ScopedPtr.h"
 #include "RLibX/Utils/StringView.h"
 
-#ifdef __CC_NORCROFT
-#include "swis.h"
-#else
+#ifndef __CC_NORCROFT
 #include <stdlib.h>
 #endif
 
@@ -263,36 +262,17 @@ static bool findHostEncodingFile(const Font::Identifier& identifier,
 }
 #endif
 
-#ifdef __CC_NORCROFT
 static bool readEncodingFilename(FontHandle font, char* path, uint32_t pathSize)
 {
     if (font == 0 || pathSize == 0)
         return false;
 
-    path[0] = '\0';
-    char* end = path;
-    uint32_t remaining = pathSize;
-    MyError err = _swix(Font_ReadEncodingFilename, _INR(0, 2) | _OUTR(1, 2),
-                        font,
-                        path,
-                        pathSize,
-                        &end,
-                        &remaining);
+    MyError err = Font::readEncodingFilename(font, path, pathSize);
     if (err != nullptr)
         return false;
 
-    path[pathSize - 1] = '\0';
     return path[0] != '\0';
 }
-#else
-static bool readEncodingFilename(FontHandle font, char* path, uint32_t pathSize)
-{
-    (void)font;
-    (void)path;
-    (void)pathSize;
-    return false;
-}
-#endif
 
 static bool isDelimiter(char c)
 {
