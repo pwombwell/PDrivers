@@ -25,6 +25,7 @@ enum {
 };
 
 // 33/36 = vdu_counted_string_size Libra1 vs not Libra1
+// `set_sprite_output_state`
 static const uint8_t kSetSpriteOutputState[] = {
     26,                         // full sprite
 #if Libra1
@@ -107,7 +108,7 @@ MyError setBackgroundColour(uint32_t bbGGRR00, JobWS& job)
 #endif
 
 #ifdef Libra1
-    return XOS_SetColour(16, pixval);
+    return XOS_SetColour(16, pixval); // set bit 4 - alter background
 #else
     uint32_t gcol = (pixval & 0x87u) |
                     ((pixval & 0x70u) >> 1) |
@@ -135,6 +136,7 @@ MyError setBackgroundColour(uint32_t bbGGRR00, JobWS& job)
 #endif
 }
 
+// Helper for original buffer-size calculations before `buffer_area_set`.
 static uint32_t calculatePixelMemory(uint32_t lineLength, uint32_t stripRows,
                                      const JobWS& jobWS)
 {
@@ -191,6 +193,7 @@ static bool usesPassBufferCycling(const JobWS& jobWS)
 #endif
 }
 
+// Helper for original multiple-pass sprite count calculations before `buffer_area_set`.
 static uint32_t createdOutputBufferCount(const JobWS& jobWS)
 {
     uint32_t count = configuredPassCount(jobWS);
@@ -218,6 +221,7 @@ static uint32_t spriteHeaderCount(const JobWS& jobWS)
     return count;
 }
 
+// Helper for original sprite control-block size calculations before `buffer_area_set`.
 static uint32_t spriteControlBytes(const JobWS& jobWS)
 {
     return sizeof(Sprite::Area) + (jobWS.output().sprHeadSize() * spriteHeaderCount(jobWS));
@@ -233,6 +237,7 @@ static uint32_t spritePaletteBytes(const JobWS& jobWS)
     return 8u << jobWS.config().outputBpp();
 }
 
+// Helper for original sprite mode selection used by `create_buffer_sprite`.
 static OS::Mode outputBufferMode(const JobWS& jobWS)
 {
 #if Libra1
@@ -341,7 +346,8 @@ static MyError releaseBufferState(JobWS& jobWS, CoreWS& ws)
     return firstErr;
 }
 
-static MyError createBufferSprite(JobWS& jobWS,
+// `create_buffer_sprite`
+static MyError createBufferSprite(JobWS& job,
                                            DP::BufferSprite& buffer,
                                            uint32_t index,
                                            uint32_t widthPixels,
@@ -351,13 +357,14 @@ static MyError createBufferSprite(JobWS& jobWS,
     setBufferName(buffer, index);
 
     ScopedPassthrough scopedPT(ws.m_interceptMgr, Passthrough_Sprite);
-    return Sprite::create(buffer.selector(jobWS.output().spriteArea()),
-                          spritePaletteBytes(jobWS) != 0,
+    return Sprite::create(buffer.selector(job.output().spriteArea()),
+                          spritePaletteBytes(job) != 0,
                           (int)widthPixels,
                           (int)heightPixels,
-                          outputBufferMode(jobWS));
+                          outputBufferMode(job));
 }
 
+// Tail of `buffer_area_set`: redirect output and emit `set_sprite_output_state`.
 static MyError prepareCurrentBuffer(JobWS& job, CoreWS& ws)
 {
     MyError err = redirect_output(&job, ws);
@@ -365,16 +372,14 @@ static MyError prepareCurrentBuffer(JobWS& job, CoreWS& ws)
         return err;
 
 #if Libra1
-    err = setBackgroundColour(0xffffff00u, job);
-    if (err != nullptr)
+    if ((err = setBackgroundColour(0xffffff00u, job)) != nullptr)
         return err;
 #endif
 
-    err = vdu_counted_string(kSetSpriteOutputState);
-    if (err != nullptr)
+    if ((err = vdu_counted_string(kSetSpriteOutputState)) != nullptr)
         return err;
 
-    ws.currentJob()->disabled = Disabled(ws.currentJob()->disabled | Disabled_NullClip);
+    job.disabled |= Disabled_NullClip;
     job.output().setBufferMarked(false);
     return nullptr;
 }
@@ -444,18 +449,18 @@ static bool rectTransformState(const UserRectangle& rect,
     return true;
 }
 
-static MyError computePrintArea(const CoreJobWS& coreJobWS,
-                                         JobWS& jobWS,
-                                         CoreWS& ws)
+static MyError computePrintArea(JobWS& job, CoreWS& ws)
 {
-    Rect<OS::Millipoint>& area = jobWS.output().printArea();
+    Rect<OS::Millipoint>& area = job.output().printArea();
     area = Rect<OS::Millipoint>(OS::Millipoint(0x7FFFFFFF),
                                 OS::Millipoint(0x7FFFFFFF),
                                 OS::Millipoint((int32_t)0x80000000u),
                                 OS::Millipoint((int32_t)0x80000000u));
-    jobWS.output().setRotationId(0);
+    job.output().setRotationId(0);
 
-    for (UserRectangle* rect = coreJobWS.rectlist.head(); rect != nullptr; rect = rect->next()) {
+    // vet the rectangle list for bad rotations, figure out how wide a sprite
+    // we need.
+    for (UserRectangle* rect = job.rectlist.head(); rect != nullptr; rect = rect->next()) {
         uint8_t rotationId = 0;
         int32_t xScale = 0;
         int32_t yScale = 0;
@@ -463,7 +468,7 @@ static MyError computePrintArea(const CoreJobWS& coreJobWS,
             return ws.messages.lookupError(ErrorBlock_PrintBadTransform);
 
         if ((rotationId & 1u) != 0u)
-            jobWS.output().setRotationId(3);
+            job.output().setRotationId(3);
 
         OS::Millipoint transformedX, transformedY;
         transform_point(rect->recttransform,
@@ -477,11 +482,11 @@ static MyError computePrintArea(const CoreJobWS& coreJobWS,
     }
 
     if (area.isEmpty()) {
-        area = Rect<OS::Millipoint>(coreJobWS.pageSize.rect);
+        area = Rect<OS::Millipoint>(job.pageSize.rect);
         return nullptr;
     }
 
-    area.clipWith(coreJobWS.pageSize.rect);
+    area.clipWith(job.pageSize.rect);
 
     return nullptr;
 }
@@ -491,6 +496,7 @@ static void initialiseCurrentRectangle(CoreJobWS& coreJobWS, JobWS& jobWS)
     jobWS.output().currentRectRef() = coreJobWS.rectlist.head();
 }
 
+// `start_page`
 static MyError startPage(int32_t copies, JobWS& jobWS, CoreWS& ws)
 {
     PDumperCall call = {0};
@@ -510,6 +516,7 @@ static MyError startPage(int32_t copies, JobWS& jobWS, CoreWS& ws)
     return err;
 }
 
+// `end_page`
 static MyError endPage(uint32_t copiesIn,
                                 uint32_t* copiesOut,
                                 JobWS& jobWS,
@@ -530,36 +537,38 @@ static MyError endPage(uint32_t copiesIn,
     return nullptr;
 }
 
-static MyError configurePrintAreaMetrics(CoreJobWS& coreJobWS,
-                                                  JobWS& jobWS,
-                                                  CoreWS& ws)
+// `pagebox_real_setup`
+static MyError setupPageMetrics(JobWS& job, CoreWS& ws)
 {
-    MyError err = computePrintArea(coreJobWS, jobWS, ws);
+    MyError err = computePrintArea(job, ws);
     if (err != nullptr)
         return err;
 
-    const Rect<OS::Millipoint>& printArea = jobWS.output().printArea();
+    const Rect<OS::Millipoint>& printArea = job.output().printArea();
     OS::Millipoint heightMp = printArea.height();
-    OS::Millipoint topBlankMp = coreJobWS.pageSize.rect.y1 - printArea.y1;
-    OS::Millipoint leftBlankMp = printArea.x0 - coreJobWS.pageSize.rect.x0;
+    OS::Millipoint topBlankMp = job.pageSize.rect.y1 - printArea.y1;
+    OS::Millipoint leftBlankMp = printArea.x0 - job.pageSize.rect.x0;
     OS::Millipoint widthMp = printArea.width();
 
     if (heightMp <= OS::Millipoint(0) || widthMp <= OS::Millipoint(0))
         return ws.messages.lookupError(ErrorBlock_PrintRectanglesMiss);
 
-    jobWS.output().setTotalHeight(scaledMpToPixels(heightMp, coreJobWS.info.pixelResY()));
-    jobWS.output().setTopMargin(scaledMpToPixels(topBlankMp, coreJobWS.info.pixelResY()));
-    jobWS.config().setLeftMargin(scaledMpToPixels(leftBlankMp, coreJobWS.info.pixelResX()));
-    jobWS.output().setLineLength(scaledMpToPixels(widthMp, coreJobWS.info.pixelResX()));
+    job.output().setTotalHeight(scaledMpToPixels(heightMp, job.info.pixelResY()));
+    job.output().setTopMargin(scaledMpToPixels(topBlankMp, job.info.pixelResY()));
+    job.config().setLeftMargin(scaledMpToPixels(leftBlankMp, job.info.pixelResX()));
+    job.output().setLineLength(scaledMpToPixels(widthMp, job.info.pixelResX()));
+
     return nullptr;
 }
 
+// Helper for original dump-depth calculations before `buffer_area_set`.
 static uint32_t dumpDepthRows(const JobWS& jobWS)
 {
     uint32_t dumpDepth = jobWS.config().dumpDepth();
     return dumpDepth != 0u ? dumpDepth : 1u;
 }
 
+// Helper for original maximum-worthwhile strip calculation before `buffer_area_set`.
 static uint32_t usefulStripGroups(const JobWS& jobWS)
 {
     int32_t strips = Divide((int32_t)jobWS.output().totalHeight(),
@@ -570,6 +579,7 @@ static uint32_t usefulStripGroups(const JobWS& jobWS)
     return (uint32_t)strips + 1u;
 }
 
+// Helper for original bytes-per-strip calculation before `buffer_area_set`.
 static uint32_t bytesPerDumpGroup(const JobWS& jobWS)
 {
     uint32_t bytes = calculatePixelMemory(jobWS.output().lineLength(),
@@ -748,6 +758,8 @@ static MyError claimPrivateSpriteArea(uint32_t maximumBytes,
     return ws.messages.lookupError(ErrorBlock_PrintNoFreeMemory);
 }
 
+// `buffer_area_set`
+// got number of dump depth height strips in buffer in R6: create sprites
 static MyError createConfiguredBuffers(uint32_t stripGroups,
                                                 JobWS& jobWS,
                                                 CoreWS& ws)
@@ -929,11 +941,11 @@ static MyError prepareDumpSource(JobWS& jobWS,
         uint8_t* image = nullptr;
         uint32_t expandedRowBytes = 0;
         MyError err = resolveBufferImage(jobWS,
-                                                  jobWS.output().lineBuffer(configuredPassCount(jobWS) + 1u),
-                                                  image,
-                                                  expandedRowBytes,
-                                                  bufferRows,
-                                                  ws);
+                                         jobWS.output().lineBuffer(configuredPassCount(jobWS) + 1u),
+                                         image,
+                                         expandedRowBytes,
+                                         bufferRows,
+                                         ws);
         if (err != nullptr)
             return err;
 
@@ -966,11 +978,11 @@ static void advanceDumpSource(JobWS& jobWS,
 }
 
 static MyError dumpOneChunk(JobWS& jobWS,
-                                     uintptr_t dumpData,
-                                     int32_t& rowsRemaining,
-                                     uint32_t rowBytes,
-                                     int32_t& rowsDumped,
-                                     CoreWS& ws)
+                            uintptr_t dumpData,
+                            int32_t& rowsRemaining,
+                            uint32_t rowBytes,
+                            int32_t& rowsDumped,
+                            CoreWS& ws)
 {
     int32_t chunkRows = (int32_t)dumpDepthRows(jobWS);
     while (chunkRows < 32)
@@ -1253,26 +1265,28 @@ static MyError prepareRectangle(const UserRectangle& rect,
 MyError pagebox_setup(int32_t copies,
                       uint32_t page_sequence,
                       const char* page_number,
-                      CoreJobWS& coreJobWS)
+                      CoreJobWS& coreJob)
 {
     (void)page_sequence;
     (void)page_number;
 
     CoreWS& ws = CoreWS::instance();
-    JobWS& jobWS(toJobWS(coreJobWS));
+    JobWS& job(toJobWS(coreJob));
 
-    ws.jpeg_maxmemory = 0u;
+    if (ws.isCountingPass())
+        ws.counting_nextrect = coreJob.rectlist.head();
 
-    MyError err = configurePrintAreaMetrics(coreJobWS, jobWS, ws);
+    ws.jpeg_maxmemory = 0; // ready to find max.
+
+    MyError err = setupPageMetrics(job, ws);
     if (err != nullptr)
         return err;
 
-    if (ws.m_countingPass) {
-        ws.counting_nextrect = coreJobWS.rectlist.head();
+    if (ws.isCountingPass())
         return nullptr;
-    }
 
-    return pageboxMemorySetup(copies, coreJobWS, jobWS, ws);
+    // allocate memory now, if no pre-scan
+    return pageboxMemorySetup(copies, job, ws);
 }
 
 // Device.h entry point
@@ -1283,11 +1297,12 @@ MyError pagebox_nextbox(uint32_t& copies,
 {
     MyError err;
     CoreWS& ws = CoreWS::instance();
-    JobWS& jobWS(toJobWS(coreJobWS));
+    JobWS& job(toJobWS(coreJobWS));
 
-    if (ws.m_countingPass) {
+    if (ws.isCountingPass()) {
         UserRectangle* rect = ws.counting_nextrect;
         if (rect != nullptr) {
+            // `pagebox_nextbox_morecounting`
             ws.counting_nextrect = rect->next();
 
             rectId = rect->rectangleid;
@@ -1296,24 +1311,28 @@ MyError pagebox_nextbox(uint32_t& copies,
             return nullptr;
         }
 
-        ws.m_countingPass = false;
-        if ((err = pageboxMemorySetup(copies, coreJobWS, jobWS, ws)) != nullptr)
+        ws.m_countingPass = false; // counting done if nextrect=0
+
+        // allocate memory now
+        if ((err = pageboxMemorySetup(copies, job, ws)) != nullptr)
             return err;
+
+        // Continue with `pagebox_real_nextbox`.
     }
 
-    if ((err = finalisePreparedBuffer(jobWS, ws)) != nullptr)
+    // `pagebox_real_nextbox`
+    if ((err = finalisePreparedBuffer(job, ws)) != nullptr)
         return err;
 
-    UserRectangle* rect = jobWS.output().currentRect();
+    UserRectangle* rect = job.output().currentRect();
     Rect<OS::Unit> preparedBox;
     for (;;) {
         while (rect != nullptr) {
-            jobWS.output().currentRectRef() = rect->next();
+            job.output().currentRectRef() = rect->next();
 
             bool prepared = false;
             err = prepareRectangle(*rect,
-                                   jobWS,
-                                   coreJobWS,
+                                   job,
                                    prepared,
                                    preparedBox,
                                    ws);
@@ -1321,67 +1340,67 @@ MyError pagebox_nextbox(uint32_t& copies,
                 return err;
 
             if (prepared) {
-                err = pagebox_setmaxbox(coreJobWS);
+                err = pagebox_setmaxbox(job);
                 if (err != nullptr)
                     return err;
 
                 rectId = rect->rectangleid;
                 box = preparedBox;
 
-                jobWS.output().setBufferMarked(true);
+                job.output().setBufferMarked(true);
 
                 return nullptr;
             }
 
-            rect = jobWS.output().currentRect();
+            rect = job.output().currentRect();
         }
 
         err = nullptr;
         if (usesPassBufferCycling(jobWS)) {
-            uint8_t nextPass = jobWS.config().pass() + 1u;
+            uint8_t nextPass = job.config().pass() + 1u;
             bool wrapped = false;
-            if (nextPass > configuredPassCount(jobWS)) {
+            if (nextPass > configuredPassCount(job)) {
                 nextPass = 1u;
                 wrapped = true;
             }
 
-            jobWS.config().setPass(nextPass);
-            jobWS.output().lineBuffer(0).copyFrom(jobWS.output().lineBuffer(nextPass));
+            job.config().setPass(nextPass);
+            job.output().lineBuffer(0).copyFrom(job.output().lineBuffer(nextPass));
 
             if (!wrapped) {
-                err = restore_output_state(jobWS);
+                err = restore_output_state(job);
                 if (err != nullptr)
                     return err;
 
-                err = prepareCurrentBuffer(jobWS, ws);
+                err = prepareCurrentBuffer(job, ws);
                 if (err != nullptr)
                     return err;
 
-                initialiseCurrentRectangle(coreJobWS, jobWS);
-                rect = jobWS.output().currentRect();
+                initialiseCurrentRectangle(job);
+                rect = job.output().currentRect();
                 continue;
             }
         }
 
-        err = dumpCurrentBuffer(jobWS, ws);
+        err = dumpCurrentBuffer(job, ws);
         if (err != nullptr)
             return err;
 
-        err = prepareCurrentBuffer(jobWS, ws);
+        err = prepareCurrentBuffer(job, ws);
         if (err != nullptr)
             return err;
 
-        jobWS.output().setCurrentLine((int32_t)jobWS.output().currentLine() +
-                                      (int32_t)currentStripRows(jobWS));
+        job.output().setCurrentLine((int32_t)job.output().currentLine() +
+                                    (int32_t)currentStripRows(job));
 
-        if (jobWS.output().currentLine() < jobWS.output().totalHeight()) {
-            initialiseCurrentRectangle(coreJobWS, jobWS);
-            rect = jobWS.output().currentRect();
+        if (job.output().currentLine() < job.output().totalHeight()) {
+            initialiseCurrentRectangle(job);
+            rect = job.output().currentRect();
             continue;
         }
 
         uint32_t nextCopies = 0;
-        err = endPage(copies, &nextCopies, jobWS, ws);
+        err = endPage(copies, &nextCopies, job, ws);
         if (err != nullptr)
             return err;
 
@@ -1390,11 +1409,11 @@ MyError pagebox_nextbox(uint32_t& copies,
             return nullptr;
         }
 
-        if ((err = pageboxMemorySetup(nextCopies, coreJobWS, jobWS, ws)) != nullptr)
+        if ((err = pageboxMemorySetup(nextCopies, job, ws)) != nullptr)
             return err;
 
-        initialiseCurrentRectangle(coreJobWS, jobWS);
-        rect = jobWS.output().currentRect();
+        initialiseCurrentRectangle(job);
+        rect = job.output().currentRect();
     }
 }
 

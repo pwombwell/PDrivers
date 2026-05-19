@@ -824,6 +824,7 @@ MyError copysprite_withrotate(JobWS* jobWS,
     return copySpriteWithRotateGeneric(jobWS, source, destination, ws);
 }
 
+// `do_copysprite_withrotate`
 MyError do_copysprite_withrotate(JobWS* jobWS,
                                           const DP::BufferSprite& source,
                                           const DP::BufferSprite& destination,
