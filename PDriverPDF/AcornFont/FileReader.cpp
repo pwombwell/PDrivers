@@ -3,6 +3,7 @@
 #include "FileReader.h"
 
 #include "RLib/OS/File.h"
+#include "RLibX/Utils/Debug.h"
 
 namespace AcornFont {
 
@@ -23,11 +24,25 @@ bool FileReader::open(const char* path)
     close();
 
     FileHandle file = 0;
-    if (riscos::OS::openFile(path, file) != nullptr)
+    if (riscos::OS::openFile(path, file) != nullptr) {
+        debugLog("PDFDBG filereader open failed path=%s", path);
         return false;
+    }
+
+    if (file == 0) {
+        debugLog("PDFDBG filereader open not found path=%s", path);
+        return false;
+    }
+
+    debugLog("PDFDBG filereader open path=%s handle=%d",
+             path,
+             file);
 
     uint32_t length = 0;
     if (riscos::OS::args(riscos::OS::Args_ReadExt, file, 0, length) != nullptr) {
+        debugLog("PDFDBG filereader args failed path=%s handle=%d",
+                 path,
+                 file);
         (void)riscos::OS::closeFile(file);
         return false;
     }
@@ -41,6 +56,9 @@ bool FileReader::open(const char* path)
 void FileReader::close()
 {
     if (m_open) {
+        debugLog("PDFDBG filereader close handle=%d length=%u",
+                 m_file,
+                 m_length);
         (void)riscos::OS::closeFile(m_file);
         m_file = 0;
         m_open = false;

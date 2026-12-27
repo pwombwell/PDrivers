@@ -13,6 +13,7 @@
 #include "Core/Device.h"
 #include "Core/Workspace.h"
 
+#include "RLib/OS/File.h"
 #include "RLibX/Utils/Debug.h"
 #include "RLibX/Utils/ScopedPtr.h"
 
@@ -35,6 +36,21 @@ static uint32_t fontDebugByte(const uint8_t* bytes, uint32_t length, uint32_t in
         return 0xffffffffu;
 
     return bytes[index];
+}
+
+static void fontDebugJobFile(const char* tag, const JobWS& job)
+{
+    uint32_t ptr = 0;
+    MyError err = riscos::OS::args(riscos::OS::Args_ReadPtr,
+                                   job.jobhandle,
+                                   0,
+                                   ptr);
+
+    debugLog("PDFDBG filecheck %s handle=%d err=%08x ptr=%u",
+             tag,
+             job.jobhandle,
+             err.errnum(),
+             ptr);
 }
 
 static MyError fontOutputPDFCharLiteral(uint8_t c, Output& output)
@@ -76,6 +92,19 @@ static uint32_t fontCodeunitBytes(uint32_t flags)
     (void)flags;
 #endif
     return 1;
+}
+
+static bool fontCodeunitIsSpace(const uint8_t* text, uint32_t unitBytes)
+{
+    if (unitBytes == 0 || text[0] != ' ')
+        return false;
+
+    for (uint32_t i = 1; i < unitBytes; ++i) {
+        if (text[i] != 0)
+            return false;
+    }
+
+    return true;
 }
 
 static MyError fontOutputGlyphTJ(const uint8_t* glyph,
@@ -236,7 +265,8 @@ static MyError fontScanStringPrefix(FontHandle font,
                                     Font::Offset charAdd,
                                     Font::Offset& offset)
 {
-    Font::ScanStringFlag scanFlags = Font::ScanStringFlag_None;
+    Font::ScanStringFlag scanFlags = Font::ScanStringFlag_Length |
+                                     Font::ScanStringFlag_UseHandle;
     if ((paintFlags & Font::PaintFlag_Kern) != 0)
         scanFlags = scanFlags | Font::ScanStringFlag_Kern;
     if ((paintFlags & Font::PaintFlag_Matrix) != 0)
@@ -249,11 +279,30 @@ static MyError fontScanStringPrefix(FontHandle font,
 #endif
 
     Font::ScanStringBlock coordBlock;
-    coordBlock.space = spaceAdd;
-    coordBlock.letter = charAdd;
+    coordBlock.space = Font::Offset(0, 0);
+    coordBlock.letter = Font::Offset(0, 0);
     coordBlock.split = -1;
 
-    return Font::scanString(font, text, length, scanFlags, coordBlock, offset);
+    MyError err = Font::scanString(font, text, length, scanFlags, coordBlock, offset);
+    if (err)
+        return err;
+
+    if (spaceAdd.dx == 0 && spaceAdd.dy == 0 &&
+        charAdd.dx == 0 && charAdd.dy == 0)
+        return nullptr;
+
+    uint32_t unitBytes = fontCodeunitBytes(paintFlags);
+    if (unitBytes == 0 || (length % unitBytes) != 0)
+        unitBytes = 1;
+
+    uint32_t unitCount = length / unitBytes;
+    for (uint32_t i = 0; i < unitCount; ++i) {
+        offset += charAdd;
+        if (fontCodeunitIsSpace(text + (i * unitBytes), unitBytes))
+            offset += spaceAdd;
+    }
+
+    return nullptr;
 }
 
 static MyError fontDrawUnderline(Output& output,
@@ -324,7 +373,7 @@ static MyError fontDrawUnderline(Output& output,
 void PDFFontChunkPainter::resetCurrentFont()
 {
 #if PDFTextSpeedUps
-    m_job.m_context.current().m_font = 0xffffffffu;
+    m_job.gc().current().m_font = 0xffffffffu;
 #else
     m_currentPDFFont = 0xffffffffu;
 #endif
@@ -338,27 +387,46 @@ void PDFFontChunkPainter::resetCurrentFont()
 bool PDFFontChunkPainter::changeFont(FontHandle font)
 {
 #if PDFTextSpeedUps
-    GraphicsContext& ctx(m_job.m_context.current());
+    GraphicsContext::State& ctx(m_job.gc().current());
+    debugLog("PDFDBG changeFont current=%u requested=%u",
+             ctx.m_font,
+             font);
     if (ctx.m_font == font)
         return false;
 
     ctx.m_font = font;
+    debugLog("PDFDBG changeFont changed requested=%u", font);
     return true;
 #else
+    debugLog("PDFDBG changeFont current=%u requested=%u",
+             m_currentPDFFont,
+             font);
     if (m_currentPDFFont == font)
         return false;
 
     m_currentPDFFont = font;
+    debugLog("PDFDBG changeFont changed requested=%u", font);
     return true;
 #endif
 }
 
 MyError PDFFontChunkPainter::selectFont(FontHandle font, const Font::ReadDefn& defn)
 {
+    static uint32_t selectDepth = 0;
+    ++selectDepth;
+    debugLog("PDFDBG selectFont enter depth=%u font=%u",
+             selectDepth,
+             font);
+    fontDebugJobFile("select-enter", m_job);
+
     Utils::String resolution = m_job.fontHandleNameCache().resolveForHandlePDF(font,
                                                                               defn.getIdentifier(),
                                                                             FontNameEntry::Word(PDriverMiscOp_PS_Font),
                                                                             FontNameEntry::Word(PDriverMiscOp_PS_DF));
+    debugLog("PDFDBG selectFont resolved depth=%u font=%u name=%s",
+             selectDepth,
+             font,
+             resolution.c_str());
 
     MyError err = nullptr;
     m_fontRecord = nullptr;
@@ -370,14 +438,27 @@ MyError PDFFontChunkPainter::selectFont(FontHandle font, const Font::ReadDefn& d
     Font::FindTransform identifierMatrix;
     bool identifierTransformUsed = defn.getIdentifier().parseMatrix(identifierMatrix);
 
+    debugLog("PDFDBG selectFont mapper begin depth=%u font=%u simpleEncoding=%u",
+             selectDepth,
+             font,
+             (uint32_t)simpleEncoding);
+    fontDebugJobFile("mapper-before", m_job);
     err = m_fontMapper.selectFont(m_job.m_pdfDocument,
                                    font,
                                    defn.getIdentifier(),
                                    simpleEncoding,
                                    m_fontTransform,
                                    m_fontTransformUsed);
-    if (err)
+    fontDebugJobFile("mapper-after", m_job);
+    debugLog("PDFDBG selectFont mapper end depth=%u font=%u err=%p loaded=%u",
+             selectDepth,
+             font,
+             err.raw(),
+             (uint32_t)m_fontMapper.loaded());
+    if (err) {
+        --selectDepth;
         return err;
+    }
 
     debugLog("PDFTEXT select marker=20260518 font=%u mapperLoaded=%u simpleEncoding=%u",
              font,
@@ -388,8 +469,10 @@ MyError PDFFontChunkPainter::selectFont(FontHandle font, const Font::ReadDefn& d
         err = m_job.m_pdfDocument.registerFont(resolution,
                                                PDF::FontEncoding_BuiltIn,
                                                m_fontRecord);
-        if (err)
+        if (err) {
+            --selectDepth;
             return err;
+        }
     }
 
     if (!m_fontMapper.loaded() &&
@@ -398,8 +481,10 @@ MyError PDFFontChunkPainter::selectFont(FontHandle font, const Font::ReadDefn& d
         err = m_job.m_pdfDocument.registerFont(resolution,
                                                PDF::FontEncoding_WinAnsi,
                                                m_winAnsiFontRecord);
-        if (err)
+        if (err) {
+            --selectDepth;
             return err;
+        }
     }
 
     if (identifierTransformUsed) {
@@ -414,6 +499,15 @@ MyError PDFFontChunkPainter::selectFont(FontHandle font, const Font::ReadDefn& d
         // two point sizes don't match.
     }
 
+    debugLog("PDFDBG selectFont leave depth=%u font=%u fontRecord=%p winAnsi=%p transform=%u size=%d",
+             selectDepth,
+             font,
+             m_fontRecord,
+             m_winAnsiFontRecord,
+             (uint32_t)m_fontTransformUsed,
+             m_fontSize.raw());
+    fontDebugJobFile("select-leave", m_job);
+    --selectDepth;
     return nullptr;
 }
 
@@ -448,6 +542,17 @@ MyError PDFFontChunkPainter::fillRect(const Font::Rect& rect, uint32_t bbGGRR00)
 
 MyError PDFFontChunkPainter::paintText(const FontChunkPaint& paint, uint32_t bbGGRR00)
 {
+    static uint32_t paintLogCount = 0;
+    if (paintLogCount < 256) {
+        debugLog("PDFDBG paintText enter idx=%u fontRecord=%p mapperLoaded=%u len=%u passColour=%08x",
+                 paintLogCount,
+                 m_fontRecord,
+                 (uint32_t)m_fontMapper.loaded(),
+                 (uint32_t)paint.length(),
+                 bbGGRR00);
+        ++paintLogCount;
+    }
+
     if (m_fontRecord == nullptr && !m_fontMapper.loaded())
         return nullptr;
 
@@ -462,11 +567,26 @@ MyError PDFFontChunkPainter::paintText(const FontChunkPaint& paint, uint32_t bbG
 
     uint32_t flags = fontPaint.m_flags;
 
+    debugLog("PDFDBG paintText colour_setrealrgb begin handle=%d colour=%08x current=%08x",
+             m_job.jobhandle,
+             bbGGRR00,
+             m_job.gc().current().m_colour);
     if ((err = colour_setrealrgb(bbGGRR00, m_job)) != nullptr)
         return err;
+    debugLog("PDFDBG paintText colour_setrealrgb ok handle=%d realcolour=%08x current=%08x",
+             m_job.jobhandle,
+             m_job.realcolour,
+             m_job.gc().current().m_colour);
 #if PSCoordSpeedUps
+    debugLog("PDFDBG paintText colour_ensure begin handle=%d realcolour=%08x current=%08x",
+             m_job.jobhandle,
+             m_job.realcolour,
+             m_job.gc().current().m_colour);
     if ((err = colour_ensure(m_job)) != nullptr)
         return err;
+    debugLog("PDFDBG paintText colour_ensure ok handle=%d current=%08x",
+             m_job.jobhandle,
+             m_job.gc().current().m_colour);
 #endif
 
     Font::Point start = paint.position();
@@ -484,10 +604,8 @@ MyError PDFFontChunkPainter::paintText(const FontChunkPaint& paint, uint32_t bbG
 
     bool needsPositioning = false;
 
-    if (spaceAdd.dx != 0 || spaceAdd.dy != 0 || charAdd.dx != 0 || charAdd.dy != 0)
-        needsPositioning = true;
-    if ((flags & Font::PaintFlag_Kern) != 0)
-        needsPositioning = true;
+    (void)spaceAdd;
+    (void)charAdd;
 
     uint32_t codeunitBytes = fontCodeunitBytes(flags);
     if (codeunitBytes == 0 || (length % codeunitBytes) != 0)
@@ -513,15 +631,26 @@ MyError PDFFontChunkPainter::paintText(const FontChunkPaint& paint, uint32_t bbG
         renderChunk = renderAlloc.get();
     }
 
+    debugLog("PDFDBG paintText prepare begin font=%u flags=%08x len=%u codeunitBytes=%u needs=%u",
+             fontPaint.m_font,
+             flags,
+             length,
+             codeunitBytes,
+             (uint32_t)needsPositioning);
     err = m_fontMapper.prepareTextRun(renderChunk,
-                                       length,
-                                       codeunitBytes,
-                                       needsPositioning != 0,
-                                       (flags & Font::PaintFlag_Reversed) != 0 &&
-                                           renderAlloc.get() == nullptr,
-                                       m_fontRecord,
-                                       m_winAnsiFontRecord,
-                                       textRun);
+                                      length,
+                                      codeunitBytes,
+                                      needsPositioning != 0,
+                                      (flags & Font::PaintFlag_Reversed) != 0 &&
+                                          renderAlloc.get() == nullptr,
+                                      m_fontRecord,
+                                      m_winAnsiFontRecord,
+                                      textRun);
+    debugLog("PDFDBG paintText prepare end font=%u err=%p runFont=%p runLen=%u",
+             fontPaint.m_font,
+             err.raw(),
+             textRun.fontRecord(),
+             textRun.length());
     if (err)
         return err;
 

@@ -91,7 +91,7 @@ private:
     uint8_t  m_interlace;
     uint8_t  m_xInterlace;
     uint8_t  m_passesPerLine;
-    uint8_t  m_stripType;  // StripType enum, but 8 bits.
+    uint8_t  m_stripType;  // StripType enum, but 8 bits (norcroft limit)
     uint8_t  m_outputBpp;
     uint8_t  m_numPasses;    // `job_no_passes`
     uint8_t  m_pass;

@@ -1,6 +1,8 @@
 #ifndef PDRIVERPDF_ACORNFONT_OUTLINESFILE_H
 #define PDRIVERPDF_ACORNFONT_OUTLINESFILE_H
 
+#include "RLib/Geometry/Point.h"
+
 namespace AcornFont {
 
 
@@ -36,11 +38,7 @@ public:
         GlyphDrawOp_CurveTo
     };
 
-    struct GlyphPoint
-    {
-        int32_t x;
-        int32_t y;
-    };
+    typedef Geometry::Point<int32_t> GlyphPoint;
 
     struct GlyphBounds
     {

@@ -109,18 +109,21 @@ void Scale(Draw::Point& p, JobWS& job) {
 
 static MyError call_pdumper_entry(PDumper* pdumper,
                                   uint32_t reason,
-                                  PDumperCall& call)
+                                  PDumperCall& args)
 {
     if (!pdumper || !pdumper->branch_table) {
         return nullptr;
     }
     PDumperEntry entry = (PDumperEntry)pdumper->branch_table;
-    return entry(pdumper->workspace, reason, call);
+
+    // FIXME: This should call an asm wrapper that is almost identical to
+    // _kernel_swi(), but simplified.
+    return entry(pdumper->workspace, reason, args);
 }
 
 MyError CallPDumper(CoreWS& ws,
                     uint32_t reason,
-                    PDumperCall& call)
+                    PDumperCall& args)
 {
     MyError err;
     PDriverWS *dp_ws = (PDriverWS *)&ws;
@@ -134,10 +137,10 @@ MyError CallPDumper(CoreWS& ws,
 #if Libra1
     uint32_t strip_type = 0;
     if (reason == PDumperReason_SetDriver) {
-        const uint8_t *cfg = (const uint8_t *)(uintptr_t)call.r4;
+        const uint8_t *cfg = (const uint8_t *)(uintptr_t)args.r4;
         strip_type = cfg ? (uint32_t)cfg[4] : 0u;
     } else {
-        strip_type = call.r2 & 0xFFu;
+        strip_type = args.r2 & 0xFFu;
     }
     uint32_t mask = 1u << strip_type;
     if ((pdumper->striptypemask & mask) == 0)
@@ -152,7 +155,7 @@ MyError CallPDumper(CoreWS& ws,
     }
 #endif
 
-    err = call_pdumper_entry(pdumper, reason, call);
+    err = call_pdumper_entry(pdumper, reason, args);
 
 #if MakeUpCallsAtExit
     {
@@ -175,7 +178,7 @@ MyError CallPDumper(CoreWS& ws,
 
 MyError CallPDumperForJob(JobWS& job,
                           uint32_t reason,
-                          PDumperCall& call)
+                          PDumperCall& args)
 {
     MyError err;
 
@@ -189,10 +192,10 @@ MyError CallPDumperForJob(JobWS& job,
     if (pdumper) {
         uint32_t strip_type = 0;
         if (reason == PDumperReason_SetDriver) {
-            const uint8_t *cfg = (const uint8_t *)(uintptr_t)call.r4;
+            const uint8_t *cfg = (const uint8_t *)(uintptr_t)args.r4;
             strip_type = cfg ? (uint32_t)cfg[4] : 0u;
         } else {
-            strip_type = call.r2 & 0xFFu;
+            strip_type = args.r2 & 0xFFu;
         }
         uint32_t mask = 1u << strip_type;
         if ((pdumper->striptypemask & mask) == 0u) {
@@ -209,7 +212,7 @@ MyError CallPDumperForJob(JobWS& job,
     }
 #endif
 
-    err = call_pdumper_entry(pdumper, reason, call);
+    err = call_pdumper_entry(pdumper, reason, args);
 
 #if MakeUpCallsAtExit
     {

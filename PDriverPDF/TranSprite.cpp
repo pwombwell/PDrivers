@@ -124,7 +124,7 @@ static MyError handleParallelogram(Output& output, TransformedSprite& block, boo
 }
 
 static MyError handleMatrix(Output& output, const Sprite::Info& spriteInfo,
-                            Sprite::Pixels spriteWidth, Sprite::Pixels spriteHeight,
+                            Sprite::Pixel spriteWidth, Sprite::Pixel spriteHeight,
                             TransformedSprite& block, bool flippedX, bool flippedY,
                             JobWS& job)
 {
@@ -188,8 +188,8 @@ MyError sprite_plottransformed(TransformedSprite& block, CoreJobWS& coreJob)
 
     ScopedPassthrough passthrough(CoreWS::instance().interceptMgr(), Passthrough_Sprite);
 
-    Sprite::Pixels spriteWidth = spriteInfo.width();
-    Sprite::Pixels spriteHeight = spriteInfo.height();
+    Sprite::Pixel spriteWidth = spriteInfo.width();
+    Sprite::Pixel spriteHeight = spriteInfo.height();
 
     if (block.sourceRect) {
         // Subrect case - pointed to by sourceRect.

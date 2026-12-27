@@ -177,6 +177,7 @@ bool Outlines::load(const char* path)
         delete[] data;
         return false;
     }
+    memset(glyphs, 0, sizeof(GlyphEntry) * glyphCount);
 
     m_glyphs = glyphs;
     m_glyphCount = glyphCount;

@@ -8,14 +8,19 @@
  * for standalone use.
  */
 
+ // Include PDriver-specific config header.
+#define STRINGIFY_1(x) #x
+#define STRINGIFY(x) STRINGIFY_1(x)
+
+#define PDRIVER_HEADER_1(name) STRINGIFY(name.h)
+#define PDRIVER_HEADER(name) PDRIVER_HEADER_1(name)
+
+#include PDRIVER_HEADER(PDRIVER)
+
 #define UNUSED(X) (void)(X);
 
 #ifndef PrinterType
 #define PrinterType ""
-#endif
-
-#ifndef PrinterNumber
-#define PrinterNumber 0
 #endif
 
 #ifndef VersionNumber

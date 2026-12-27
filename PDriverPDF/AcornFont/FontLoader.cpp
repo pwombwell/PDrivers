@@ -358,16 +358,46 @@ bool FontLoader::load(FontLoadResult& result,
                       const Font::Identifier& identifier,
                       uint32_t encoding)
 {
+    static uint32_t loadByHandleDepth = 0;
+    ++loadByHandleDepth;
+    debugLog("PDFDBG fontloader load handle enter depth=%u font=%u encoding=%u",
+             loadByHandleDepth,
+             font,
+             encoding);
+
     char directory[768];
-    if (readFontPrefix(font, directory, sizeof(directory)) &&
-        load(result, directory, encoding))
+    bool havePrefix = readFontPrefix(font, directory, sizeof(directory));
+    debugLog("PDFDBG fontloader readPrefix depth=%u font=%u ok=%u dir=%s",
+             loadByHandleDepth,
+             font,
+             (uint32_t)havePrefix,
+             havePrefix ? directory : "<none>");
+    if (havePrefix &&
+        load(result, directory, encoding)) {
+        debugLog("PDFDBG fontloader load handle leave depth=%u font=%u ok=1 resolved=%s",
+                 loadByHandleDepth,
+                 font,
+                 result.resolvedDirectory);
+        --loadByHandleDepth;
         return true;
+    }
 
 #ifndef __CC_NORCROFT
-    return resolveOutlineDirectory(identifier, directory, sizeof(directory)) &&
-           load(result, directory, encoding);
+    bool ok = resolveOutlineDirectory(identifier, directory, sizeof(directory)) &&
+              load(result, directory, encoding);
+    debugLog("PDFDBG fontloader load handle leave depth=%u font=%u ok=%u resolved=%s",
+             loadByHandleDepth,
+             font,
+             (uint32_t)ok,
+             ok ? result.resolvedDirectory : "<none>");
+    --loadByHandleDepth;
+    return ok;
 #else
     (void)identifier;
+    debugLog("PDFDBG fontloader load handle leave depth=%u font=%u ok=0",
+             loadByHandleDepth,
+             font);
+    --loadByHandleDepth;
     return false;
 #endif
 }
@@ -376,11 +406,20 @@ bool FontLoader::load(FontLoadResult& result,
                       const char* directory,
                       uint32_t encoding)
 {
+    debugLog("PDFDBG fontloader load dir enter dir=%s encoding=%u",
+             directory,
+             encoding);
+
     result.transformUsed = false;
     result.transform = Font::FindTransform::identity();
     result.resolvedDirectory[0] = '\0';
 
-    return loadResolved(result, directory, encoding, 0);
+    bool ok = loadResolved(result, directory, encoding, 0);
+    debugLog("PDFDBG fontloader load dir leave dir=%s ok=%u resolved=%s",
+             directory,
+             (uint32_t)ok,
+             ok ? result.resolvedDirectory : "<none>");
+    return ok;
 }
 
 bool FontLoader::loadResolved(FontLoadResult& result,
@@ -399,28 +438,66 @@ bool FontLoader::loadResolved(FontLoadResult& result,
                        sizeof(metricPath),
                        outlineLeaf,
                        sizeof(outlineLeaf),
-                       directory))
+                       directory)) {
+        debugLog("PDFDBG fontloader resolved nofiles depth=%u dir=%s",
+                 depth,
+                 directory);
         return false;
+    }
 
     debugLog("[loadResolved] dir:%s leaf:%s", directory, outlineLeaf);
+    debugLog("PDFDBG fontloader resolved files depth=%u dir=%s outline=%s metrics=%s leaf=%s",
+             depth,
+             directory,
+             outlinePath,
+             metricPath,
+             outlineLeaf);
     if (fileStartsWithFontTag(outlinePath)) {
-        if (!result.outlines.load(outlinePath))
+        debugLog("PDFDBG fontloader outlines load begin depth=%u path=%s",
+                 depth,
+                 outlinePath);
+        if (!result.outlines.load(outlinePath)) {
+            debugLog("PDFDBG fontloader outlines load failed depth=%u path=%s",
+                     depth,
+                     outlinePath);
             return false;
+        }
+        debugLog("PDFDBG fontloader outlines load ok depth=%u path=%s",
+                 depth,
+                 outlinePath);
 
         if (!copyString(result.resolvedDirectory,
                         sizeof(result.resolvedDirectory),
                         directory))
             return false;
     } else {
+        debugLog("PDFDBG fontloader alias load begin depth=%u path=%s",
+                 depth,
+                 outlinePath);
         if (!loadAliasedOutlines(result,
                                  directory,
                                  outlinePath,
                                  outlineLeaf,
-                                 depth))
+                                 depth)) {
+            debugLog("PDFDBG fontloader alias load failed depth=%u path=%s",
+                     depth,
+                     outlinePath);
             return false;
+        }
+        debugLog("PDFDBG fontloader alias load ok depth=%u resolved=%s",
+                 depth,
+                 result.resolvedDirectory);
     }
 
-    return result.metrics.load(metricPath);
+    debugLog("PDFDBG fontloader metrics load begin depth=%u path=%s",
+             depth,
+             metricPath);
+    bool metricsOk = result.metrics.load(metricPath);
+    debugLog("PDFDBG fontloader metrics load end depth=%u ok=%u path=%s",
+             depth,
+             (uint32_t)metricsOk,
+             metricPath);
+    return metricsOk;
 }
 
 bool FontLoader::loadAliasedOutlines(FontLoadResult& result,

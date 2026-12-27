@@ -8,6 +8,4 @@
 #include "Geometry/Rect.h"
 #include "Geometry/Size.h"
 
-#include "Geometry/GeometryOperators.h"
-
 #endif

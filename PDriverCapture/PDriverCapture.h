@@ -7,9 +7,6 @@
 #ifndef PrinterNumber
 #define PrinterNumber 42
 #endif
-#ifndef ModSuffix
-#define ModSuffix "Capture"
-#endif
 #ifndef DirSuffix
 #define DirSuffix "Capture"
 #endif

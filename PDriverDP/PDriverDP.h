@@ -9,9 +9,6 @@
 #ifndef PrinterNumber
 #define PrinterNumber 7
 #endif
-#ifndef ModSuffix
-#define ModSuffix "DP"
-#endif
 #ifndef DirSuffix
 #define DirSuffix "DP"
 #endif

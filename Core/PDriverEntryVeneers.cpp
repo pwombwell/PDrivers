@@ -33,7 +33,6 @@
 
 #include <stdio.h>
 
-
 _kernel_oserror* PDriver_Info_Handler(int number, _kernel_swi_regs* r, void* pw)
 {
     OS::KernelRegsWrapper regs(r);
@@ -508,7 +507,8 @@ _kernel_oserror* PDriver_JPEGSWI_Handler(int, _kernel_swi_regs* r, void* pw)
 
     InterceptJPEG intercept(ws, job);
     _kernel_oserror* e = intercept.intercept(regs).toKernelOSError();
-    debugLog("jpegswi returning %p %s", e, e ? e->errmess : "<null>");
+    if (e == nullptr)
+        debugLog("jpegswi returning ok");
     return e;
 }
 
@@ -522,7 +522,8 @@ _kernel_oserror* PDriver_FontSWI_Handler(int, _kernel_swi_regs* r, void* pw)
 
     _kernel_oserror* e = InterceptFont::intercept(regs, ws).toKernelOSError();
 
-    debugLog("fontswi %u returning... err=%s %p", regs[8], e ? e->errmess : "<null>", e);
+    if (e == nullptr)
+        debugLog("fontswi %u returning... err=<null> 00000000", regs[8]);
     return e;
 }
 
@@ -544,11 +545,6 @@ int colour_vector_handler(_kernel_swi_regs* r, void* pw)
     OS::KernelRegsWrapper regs(r);
 
     VectorReturn ret = InterceptColTrans::intercept(regs, CoreWS::instance());
-    if (ret.isError()) {
-        _kernel_oserror* e = ret.toError().toKernelOSError();
-        debugLog("colour_vector_handler returning error %p %s",
-                 e, e ? e->errmess : "<null>");
-    }
 
     return ret.toCMHG();
 }
@@ -561,11 +557,6 @@ int draw_vector_handler(_kernel_swi_regs* r, void* pw)
     debugLog("draw_vector_handler");
 
     VectorReturn ret = InterceptDraw::intercept(regs, CoreWS::instance());
-    if (ret.isError()) {
-        _kernel_oserror* e = ret.toError().toKernelOSError();
-        debugLog("draw_vector_handler returning error %p %s",
-                 e, e ? e->errmess : "<null>");
-    }
 
     return ret.toCMHG();
 }
@@ -576,11 +567,6 @@ int sprite_vector_handler(_kernel_swi_regs* r, void* pw)
     OS::KernelRegsWrapper regs(r);
 
     VectorReturn ret = InterceptSprite::intercept(regs, CoreWS::instance());
-    if (ret.isError()) {
-        _kernel_oserror* e = ret.toError().toKernelOSError();
-        debugLog("sprite_vector_handler returning error %p %s",
-                 e, e ? e->errmess : "<null>");
-    }
 
     return ret.toCMHG();
 }

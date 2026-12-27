@@ -1,5 +1,4 @@
 #include "Core/PDriver.h"
-#include "Configure.h"
 
 #include "GlobalWS.h"
 #include "PDriverDP.h"

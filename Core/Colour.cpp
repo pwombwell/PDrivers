@@ -28,6 +28,7 @@ Colour gcol_lookup(uint32_t gcol_tint, const CoreJobWS& jobWS)
         uint32_t gcol = gcol_tint >> 8;
         uint32_t tint = (gcol_tint >> 6) & 3;
 
+        // Old-style 2-bit red, green, blue plus tint.
         uint32_t r = tint | ((gcol & 0x003) << 2);
         uint32_t g = tint |  (gcol & 0x030);
         uint32_t b = tint | ((gcol & 0x300) >> 2);

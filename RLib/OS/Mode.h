@@ -13,15 +13,15 @@ struct ModeSelector;
 // A Mode was replaced by a ModeSpecifier in RO3.5+.
 //
 // They can be a number (<256), a pointer to a ModeSelector or (in certain
-// cases) a SpriteModeWord (of which, there are two versions).
+// cases) a Sprite::ModeWord (of which, there are two versions).
 //
-// Not all APIs support all three types. In particular, a SpriteModeWord
+// Not all APIs support all three types. In particular, a Sprite::ModeWord
 // has no size info.
 //
 // https://www.riscosopen.org/wiki/documentation/show/Mode%20Specifier
 class Mode {
 public:
-    Mode() { (void)this; }
+    Mode() = default;
     Mode(uint32_t number) { u.number = number; }
     Mode(ModeSelector* selector) { u.selector = selector; }
   

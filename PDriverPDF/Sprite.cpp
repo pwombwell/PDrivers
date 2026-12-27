@@ -54,7 +54,7 @@ static MyError sprite_do_image(PDF::ImageRecord& imageRecord, Output& output)
     return output.str(" Do\n");
 }
 
-static int32_t sprite_scaled_extent(Sprite::Pixels pixels,
+static int32_t sprite_scaled_extent(Sprite::Pixel pixels,
                                     int32_t multiplier,
                                     int32_t divisor,
                                     uint32_t eigFactor)
@@ -230,11 +230,11 @@ MyError sprite_put(const Sprite::Selector& sprite,
             scale_y_div = (int32_t)scale_factors->divisorY;
         }
 
-        int32_t draw_w = sprite_scaled_extent((Sprite::Pixels)spriteInfo.width(),
+        int32_t draw_w = sprite_scaled_extent((Sprite::Pixel)spriteInfo.width(),
                                               scale_x,
                                               scale_x_div,
                                               job.screenVars.currxeig);
-        int32_t draw_h = sprite_scaled_extent((Sprite::Pixels)spriteInfo.height(),
+        int32_t draw_h = sprite_scaled_extent((Sprite::Pixel)spriteInfo.height(),
                                               scale_y,
                                               scale_y_div,
                                               job.screenVars.curryeig);
@@ -328,11 +328,11 @@ static MyError sprite_mask(const Sprite::Selector& sprite,
             scale_y_div = (int32_t)scale->divisorY;
         }
 
-        int32_t draw_w = sprite_scaled_extent((Sprite::Pixels)spriteInfo.width(),
+        int32_t draw_w = sprite_scaled_extent((Sprite::Pixel)spriteInfo.width(),
                                               scale_x,
                                               scale_x_div,
                                               job.screenVars.currxeig);
-        int32_t draw_h = sprite_scaled_extent((Sprite::Pixels)spriteInfo.height(),
+        int32_t draw_h = sprite_scaled_extent((Sprite::Pixel)spriteInfo.height(),
                                               scale_y,
                                               scale_y_div,
                                               job.screenVars.curryeig);

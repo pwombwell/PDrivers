@@ -5,6 +5,7 @@
 #include <stdio.h>
 void debugLogv(const char* fmt, va_list ap)
 {
+#if 0
     FILE* f = fopen("$.DEBUG", "a");
     if (f == 0)
         return;
@@ -13,6 +14,7 @@ void debugLogv(const char* fmt, va_list ap)
     fputc('\n', f);
     fflush(f);
     fclose(f);
+#endif
 }
 
 void debugLog(const char* fmt, ...)

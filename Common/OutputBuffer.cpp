@@ -4,6 +4,7 @@
 
 #include "RLib/OS/Convert.h"
 #include "RLib/OS/File.h"
+#include "RLibX/Utils/Debug.h"
 #include "RLibX/Utils/String.h"
 
 #include <string.h>
@@ -15,6 +16,16 @@ MyError OutputBuffer::flush()
 
     uint8_t count = m_col;
     m_col = 0;
+
+    static uint32_t flushLogCount = 0;
+    if (flushLogCount < 128) {
+        debugLog("PDFDBG output flush idx=%u handle=%d count=%u written=%u",
+                 flushLogCount,
+                 m_file,
+                 count,
+                 (uint32_t)m_written);
+        ++flushLogCount;
+    }
 
     uint32_t unwritten;
     return OS::writeBlock(m_file, m_bytes, count, unwritten);
@@ -51,6 +62,16 @@ MyError OutputBuffer::str(const char* s, size_t len)
     // If we're writing a reasonably large chunk, it'd be pointless to
     // copy then immediately flush - just write the block directly.
     if (len > OUTPUT_BUFFER_SIZE/2) {
+        static uint32_t directLogCount = 0;
+        if (directLogCount < 128) {
+            debugLog("PDFDBG output direct idx=%u handle=%d len=%u written=%u",
+                     directLogCount,
+                     m_file,
+                     (uint32_t)len,
+                     (uint32_t)m_written);
+            ++directLogCount;
+        }
+
         uint32_t unwritten;
         err = OS::writeBlock(m_file, s, len, unwritten);
         m_written += len - unwritten;

@@ -20,16 +20,6 @@ struct DpFontPaintBlock {
     Font::Rect   rubout;
 };
 
-static JobWS& currentJobWS(CoreWS& ws)
-{
-    return toJobWS(*ws.currentJob());
-}
-
-static const JobWS& currentJobWS(const CoreWS& ws)
-{
-    return toJobWS(*ws.currentJob());
-}
-
 static uint32_t stripType(const JobWS& job)
 {
     return job.config().stripType();
@@ -64,24 +54,24 @@ static uint32_t pixval256toRgb(uint32_t pixval, const JobWS& job)
 
 static MyError fontSetColours(CoreWS& ws)
 {
-    JobWS& jobWS(currentJobWS(ws));
+    JobWS& job((JobWS&)ws);
 
 #if MonoBufferOK
 #if NbppBufferOK
-    if (jobWS.config().outputBpp() != 8u)
+    if (job.config().outputBpp() != 8u)
 #else
-    if (jobWS.config().use1bpp() != 0u)
+    if (job.config().use1bpp() != 0u)
 #endif
     {
         ScopedPassthrough scopedPT(ws.m_interceptMgr, Passthrough_ColTrans);
         return _swix(Font_SetFontColours, _INR(0,3),
-                     0u, jobWS.m_fontBG, jobWS.m_fontFG, 0u);
+                     0u, job.m_fontBG, job.m_fontFG, 0u);
     }
 #endif
 
     ScopedPassthrough scopedPT(ws.m_interceptMgr, Passthrough_ColTrans);
     return _swix(Font_SetPalette, _INR(1,6),
-                 0u, 0u, 0u, jobWS.m_fontBG, jobWS.m_fontFG, 0u);
+                 0u, 0u, 0u, job.m_fontBG, job.m_fontFG, 0u);
 }
 
 static MyError fontSetScaleFactor(JobWS& job)
@@ -415,10 +405,4 @@ MyError font_losefont(FontHandle handle, CoreJobWS& coreJob)
     }
 
     return nullptr;
-}
-
-void font_fontslost(CoreJobWS& coreJob)
-{
-    JobWS& jobWS = toJobWS(coreJob);
-    memset(jobWS.slavedFonts(), 0, 256u);
 }

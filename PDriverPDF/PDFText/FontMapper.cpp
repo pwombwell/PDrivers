@@ -8,6 +8,7 @@
 #include "PDF/FontRecord.h"
 #include "PDFFont/CIDSubset.h"
 
+#include "RLibX/Utils/Debug.h"
 #include "RLibX/Utils/ScopedPtr.h"
 #include "RLibX/Utils/String.h"
 #include "RLibX/Utils/StringView.h"
@@ -441,24 +442,62 @@ MyError FontMapper::selectFont(PDF::Document& document,
                                Font::FindTransform& fontTransform,
                                bool& fontTransformUsed)
 {
+    static uint32_t selectDepth = 0;
+    ++selectDepth;
+    debugLog("PDFDBG mapper select enter depth=%u font=%u encoding=%u",
+             selectDepth,
+             font,
+             (uint32_t)encoding);
+
     reset();
     m_document = &document;
     m_simpleEncoding = encoding;
 
+    debugLog("PDFDBG mapper face load begin depth=%u font=%u",
+             selectDepth,
+             font);
     m_fontFaceLoaded = m_fontFace.load(font, identifier, encoding);
-    if (!m_fontFaceLoaded)
+    debugLog("PDFDBG mapper face load end depth=%u font=%u loaded=%u dir=%s",
+             selectDepth,
+             font,
+             (uint32_t)m_fontFaceLoaded,
+             m_fontFace.resolvedDirectory());
+    if (!m_fontFaceLoaded) {
+        --selectDepth;
         return nullptr;
+    }
 
+    debugLog("PDFDBG mapper glyphmap begin depth=%u font=%u",
+             selectDepth,
+             font);
     MyError err = loadGlyphCodeMap(font);
-    if (err)
+    debugLog("PDFDBG mapper glyphmap end depth=%u font=%u err=%p",
+             selectDepth,
+             font,
+             err.raw());
+    if (err) {
+        --selectDepth;
         return err;
+    }
 
     if (m_fontFace.transformUsed()) {
         fontTransform = m_fontFace.transform();
         fontTransformUsed = !fontTransform.isIdentity();
     }
 
+    debugLog("PDFDBG mapper encoding load begin depth=%u font=%u",
+             selectDepth,
+             font);
     m_encodingMap.load(font, identifier, m_fontFace.resolvedDirectory());
+    debugLog("PDFDBG mapper encoding load end depth=%u font=%u loaded=%u utf8=%u",
+             selectDepth,
+             font,
+             (uint32_t)m_encodingMap.loaded(),
+             (uint32_t)m_encodingMap.isUTF8());
+    debugLog("PDFDBG mapper select leave depth=%u font=%u",
+             selectDepth,
+             font);
+    --selectDepth;
     return nullptr;
 }
 
@@ -471,6 +510,21 @@ MyError FontMapper::prepareTextRun(const uint8_t* renderChunk,
                                    PDF::FontRecord* winAnsiFontRecord,
                                    PreparedRun& run)
 {
+    static uint32_t prepareLogCount = 0;
+    if (prepareLogCount < 256) {
+        debugLog("PDFDBG mapper prepare enter idx=%u len=%u codeunitBytes=%u needs=%u reverse=%u faceLoaded=%u base=%p winAnsi=%p cid=%p",
+                 prepareLogCount,
+                 length,
+                 codeunitBytes,
+                 (uint32_t)needsPositioning,
+                 (uint32_t)reverseCID,
+                 (uint32_t)m_fontFaceLoaded,
+                 baseFontRecord,
+                 winAnsiFontRecord,
+                 m_cidFontRecord);
+        ++prepareLogCount;
+    }
+
     run.reset(renderChunk, length, codeunitBytes, baseFontRecord);
 
     (void)winAnsiFontRecord;
@@ -481,15 +535,25 @@ MyError FontMapper::prepareTextRun(const uint8_t* renderChunk,
     // ToUnicode map for copy and paste, and avoids guessing whether a source
     // encoding can be represented as WinAnsi.
     if (m_fontFaceLoaded && (!needsPositioning || !variableUTF8)) {
+        debugLog("PDFDBG mapper prepare cid begin len=%u codeunitBytes=%u",
+                 length,
+                 codeunitBytes);
         MyError err = tryPrepareCIDRun(renderChunk,
                                        length,
                                        codeunitBytes,
                                        reverseCID,
                                        run);
+        debugLog("PDFDBG mapper prepare cid end err=%p runFont=%p runLen=%u",
+                 err.raw(),
+                 run.fontRecord(),
+                 run.length());
         if (err)
             return err;
     }
 
+    debugLog("PDFDBG mapper prepare leave runFont=%p runLen=%u",
+             run.fontRecord(),
+             run.length());
     return nullptr;
 }
 
@@ -590,6 +654,7 @@ MyError FontMapper::loadGlyphCodeMap(FontHandle font)
 {
     m_sourceGlyphs.clear();
 
+    uint32_t entries = 0;
     uint32_t character = 0;
     for (;;) {
         int32_t nextCharacter = -1;
@@ -599,10 +664,15 @@ MyError FontMapper::loadGlyphCodeMap(FontHandle font)
                                                 nextCharacter,
                                                 internalCode);
         if (err != nullptr) {
+            debugLog("PDFDBG mapper glyphmap enumerate error font=%u after=%u err=%p fallback=byte",
+                     font,
+                     entries,
+                     err.raw());
             for (uint32_t i = 1; i < 256; ++i) {
                 if ((err = m_sourceGlyphs.set(i, i)) != nullptr)
                     return err;
             }
+            debugLog("PDFDBG mapper glyphmap fallback complete font=%u", font);
             return nullptr;
         }
 
@@ -610,12 +680,23 @@ MyError FontMapper::loadGlyphCodeMap(FontHandle font)
             err = m_sourceGlyphs.set(character, (uint32_t)internalCode);
             if (err != nullptr)
                 return err;
+            ++entries;
         }
 
-        if (nextCharacter < 0)
+        if (nextCharacter < 0) {
+            debugLog("PDFDBG mapper glyphmap complete font=%u entries=%u",
+                     font,
+                     entries);
             return nullptr;
-        if ((uint32_t)nextCharacter <= character)
+        }
+        if ((uint32_t)nextCharacter <= character) {
+            debugLog("PDFDBG mapper glyphmap stopped font=%u entries=%u character=%u next=%d",
+                     font,
+                     entries,
+                     character,
+                     nextCharacter);
             return nullptr;
+        }
 
         character = (uint32_t)nextCharacter;
     }
@@ -743,6 +824,18 @@ MyError FontMapper::ensureCIDGlyphs(const uint8_t* bytes,
                                     uint32_t codeunitBytes,
                                     bool& complete)
 {
+    static uint32_t ensureLogCount = 0;
+    if (ensureLogCount < 256) {
+        debugLog("PDFDBG mapper ensureCID enter idx=%u len=%u codeunitBytes=%u faceLoaded=%u cidFont=%p encodingLoaded=%u",
+                 ensureLogCount,
+                 length,
+                 codeunitBytes,
+                 (uint32_t)m_fontFaceLoaded,
+                 m_cidFontRecord,
+                 (uint32_t)m_encodingMap.loaded());
+        ++ensureLogCount;
+    }
+
     complete = false;
     if (!m_fontFaceLoaded)
         return nullptr;
@@ -760,6 +853,7 @@ MyError FontMapper::ensureCIDGlyphs(const uint8_t* bytes,
 
     TextReader reader(bytes, length, codeunitBytes, m_encodingMap);
     DecodedCodepoint codepoint;
+    uint32_t glyphsAdded = 0;
     while (reader.next(codepoint)) {
         if (!codepoint.hasUnicode ||
             codepoint.unicode == 0 ||
@@ -783,6 +877,10 @@ MyError FontMapper::ensureCIDGlyphs(const uint8_t* bytes,
         cid = nextCID;
 
         if (unicode == 32 || unicode == 160) {
+            debugLog("PDFDBG mapper ensureCID add blank character=%u unicode=%u cid=%u",
+                     codepoint.character,
+                     unicode,
+                     cid);
             if (!pdfAddBlankGlyphToCIDSubset(m_fontFace,
                                              32,
                                              (uint16_t)cid,
@@ -790,6 +888,11 @@ MyError FontMapper::ensureCIDGlyphs(const uint8_t* bytes,
                                              m_cidFontRecord->subset()))
                 return nullptr;
         } else {
+            debugLog("PDFDBG mapper ensureCID add glyph character=%u unicode=%u glyph=%u cid=%u",
+                     codepoint.character,
+                     unicode,
+                     glyphCode,
+                     cid);
             if (!pdfAddGlyphToCIDSubset(m_fontFace,
                                         glyphCode,
                                         (uint16_t)cid,
@@ -797,6 +900,7 @@ MyError FontMapper::ensureCIDGlyphs(const uint8_t* bytes,
                                         m_cidFontRecord->subset()))
                 return nullptr;
         }
+        ++glyphsAdded;
 
         MyError err = m_sourceCIDs.set(codepoint.character, cid);
         if (err)
@@ -804,6 +908,10 @@ MyError FontMapper::ensureCIDGlyphs(const uint8_t* bytes,
     }
 
     complete = true;
+    debugLog("PDFDBG mapper ensureCID leave len=%u added=%u complete=%u",
+             length,
+             glyphsAdded,
+             (uint32_t)complete);
     return nullptr;
 }
 

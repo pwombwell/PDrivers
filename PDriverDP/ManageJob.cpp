@@ -1,5 +1,4 @@
 #include "Core/PDriver.h"
-#include "ManageJob.h"
 
 #include "GlobalWS.h"
 #include "JobWS.h"
@@ -158,6 +157,13 @@ void managejob_destroy(CoreJobWS* coreJobWS)
         return;
 
     delete &toJobWS(*coreJobWS);
+}
+
+// `font_fontslost`
+void font_fontslost(CoreJobWS& coreJob)
+{
+    JobWS& jobWS = toJobWS(coreJob);
+    memset(jobWS.slavedFonts(), 0, 256u);
 }
 
 MyError managejob_init(const char *title, CoreJobWS& coreJobWS)

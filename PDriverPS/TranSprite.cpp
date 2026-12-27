@@ -103,8 +103,8 @@ static MyError transsprite_outputscaling(Sprite::ModeWord spriteMode,
 static MyError handleParallelogram(Output& output, TransformedSprite& block,
                                    Sprite::Info& spriteInfo,
                                    const Sprite::PixelRect& srcRect,
-                                   Sprite::Pixels parWidth,
-                                   Sprite::Pixels parHeight,
+                                   Sprite::Pixel parWidth,
+                                   Sprite::Pixel parHeight,
                                    JobWS& job)
 {
     MyError err;
@@ -303,12 +303,12 @@ MyError sprite_plottransformed(TransformedSprite& block, CoreJobWS& coreJob)
     if ((err = spriteInfo.get(block.sprite)) != nullptr)
         return err;
 
-    const Sprite::Pixels spriteWidth = spriteInfo.width();
-    const Sprite::Pixels spriteHeight = spriteInfo.height();
+    const Sprite::Pixel spriteWidth = spriteInfo.width();
+    const Sprite::Pixel spriteHeight = spriteInfo.height();
 
     Sprite::PixelRect srcRect(0, 0, spriteWidth, spriteHeight);
-    Sprite::Pixels parWidth = spriteWidth;
-    Sprite::Pixels parHeight = -spriteHeight;   // no source rect: ARM default flip
+    Sprite::Pixel parWidth = spriteWidth;
+    Sprite::Pixel parHeight = -spriteHeight;   // no source rect: ARM default flip
 
     if (block.sourceRect) {
         Sprite::PixelRect clipped(*block.sourceRect);

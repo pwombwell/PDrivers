@@ -458,16 +458,16 @@ bool EncodingMap::load(FontHandle font,
         return true;
     }
 
+#ifndef __CC_NORCROFT
     char path[768];
     if (readEncodingFilename(font, path, sizeof(path)) && loadFile(path))
         return true;
 
-#ifndef __CC_NORCROFT
     if (findHostEncodingFile(identifier, fontDirectory, path, sizeof(path)) &&
         loadFile(path))
         return true;
 #else
-    (void)identifier;
+    (void)font;
     (void)fontDirectory;
 #endif
 

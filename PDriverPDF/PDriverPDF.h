@@ -1,16 +1,11 @@
 #ifndef PDRIVERPDF_PDRIVERPDF_H
 #define PDRIVERPDF_PDRIVERPDF_H
 
-/* PDriverPDF settings mirrored from PDriverPDF.s */
-
 #ifndef PrinterType
 #define PrinterType "PDF"
 #endif
 #ifndef PrinterNumber
 #define PrinterNumber 8
-#endif
-#ifndef ModSuffix
-#define ModSuffix "PDF"
 #endif
 #ifndef DirSuffix
 #define DirSuffix "PDF"

@@ -42,7 +42,7 @@ SHARED_SRCS := $(sort $(wildcard Core/*.cpp Common/*.cpp RLib/*.cpp RLib/*/*.cpp
 
 define DEFINE_MODULE
 $(1)_DIR := $$($(1)_NAME)
-$(2) ?= -I$$($(1)_CMHG_DIR) -I$$($(1)_DIR)
+$(2) ?= -I$$($(1)_CMHG_DIR) -I$$($(1)_DIR) -DPDRIVER=$$($(1)_NAME)
 $(3) ?=
 $(1)_EXCLUDE_SRCS ?=
 $(1)_CMHG_SPEC := $$($(1)_DIR)/PDriver.cmhg
