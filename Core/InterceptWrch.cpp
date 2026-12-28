@@ -32,12 +32,12 @@ typedef MyError (*PlotFn)(const Point<OS::Unit>& p0, // new point
 
 typedef struct PlotDispatch {
     PlotFn fn;
-    const OS::ErrorNumber* err;
+    const MessageTrans::Error* err;
 } PlotDispatch;
 
-MyError lookup(const OS::ErrorView& err)
+static MyError lookup(const MessageTrans::Error& token)
 {
-    return CoreWS::instance().messages.lookupError(err);
+    return CoreWS::instance().messages.lookupError(token);
 }
 
 static uint8_t* wrch_queue_end(CoreJobWS& job)
@@ -318,7 +318,7 @@ VectorReturn InterceptWrch::vdu23_17()
     case 7:
         return changeCharSize();
     default:
-        return lookup(OS::ErrorView(ErrorBlock_PrintCantThisVDU23));
+        return lookup(ErrorBlock_PrintCantThisVDU23);
     }
 }
 
@@ -367,7 +367,7 @@ VectorReturn InterceptWrch::vdu23()
     case 29:
     case 30:
     case 31:
-        return lookup(OS::ErrorView(ErrorBlock_PrintCantThisVDU23));
+        return lookup(ErrorBlock_PrintCantThisVDU23);
     case 16:
         return setCursorControl();
     case 17:
@@ -377,15 +377,15 @@ VectorReturn InterceptWrch::vdu23()
     case 26:
     case 27:
         /* TODO: font/sprite VDU 23 handlers. */
-        return lookup(OS::ErrorView(ErrorBlock_PrintCantThisVDU23));
+        return lookup(ErrorBlock_PrintCantThisVDU23);
 #else
     case 25:
     case 26:
     case 27:
-        return lookup(OS::ErrorView(ErrorBlock_PrintCantFontSpriteVDU));
+        return lookup(ErrorBlock_PrintCantFontSpriteVDU);
 #endif
     default:
-        return lookup(OS::ErrorView(ErrorBlock_PrintCantThisVDU23));
+        return lookup(ErrorBlock_PrintCantThisVDU23);
     }
 }
 
@@ -484,8 +484,6 @@ static MyError wrch_plot_spritecall_dispatch(const Point<OS::Unit>& p0,
 }
 #endif
 
-#define ERRVIEW_PTR(e) ((const OS::ErrorNumber*)(const void*)&(e))
-
 static const PlotDispatch wrch_plot_dispatch[] = {
     { plot_linebothends, nullptr },        /* 0 */
     { plot_linestartonly, nullptr },       /* 1 */
@@ -506,37 +504,37 @@ static const PlotDispatch wrch_plot_dispatch[] = {
     { plot_linenoends, nullptr },          /* 7 */
 #endif
     { plot_point, nullptr },               /* 8 */
-    { nullptr, ERRVIEW_PTR(ErrorBlock_PrintCantHorizFill) }, /* 9 */
+    { nullptr, &ErrorBlock_PrintCantHorizFill.header }, /* 9 */
     { plot_triangle, nullptr },            /* 10 */
-    { nullptr, ERRVIEW_PTR(ErrorBlock_PrintCantHorizFill) }, /* 11 */
+    { nullptr, &ErrorBlock_PrintCantHorizFill.header }, /* 11 */
     { plot_rectangle, nullptr },           /* 12 */
-    { nullptr, ERRVIEW_PTR(ErrorBlock_PrintCantHorizFill) }, /* 13 */
+    { nullptr, &ErrorBlock_PrintCantHorizFill.header }, /* 13 */
     { plot_parallelogram, nullptr },       /* 14 */
-    { nullptr, ERRVIEW_PTR(ErrorBlock_PrintCantHorizFill) }, /* 15 */
-    { nullptr, ERRVIEW_PTR(ErrorBlock_PrintCantFloodFill) }, /* 16 */
-    { nullptr, ERRVIEW_PTR(ErrorBlock_PrintCantFloodFill) }, /* 17 */
+    { nullptr, &ErrorBlock_PrintCantHorizFill.header }, /* 15 */
+    { nullptr, &ErrorBlock_PrintCantFloodFill.header }, /* 16 */
+    { nullptr, &ErrorBlock_PrintCantFloodFill.header }, /* 17 */
     { plot_strokecircle, nullptr },        /* 18 */
     { plot_fillcircle, nullptr },          /* 19 */
     { plot_strokearc, nullptr },           /* 20 */
     { plot_fillchord, nullptr },           /* 21 */
     { plot_fillsector, nullptr },          /* 22 */
-    { nullptr, ERRVIEW_PTR(ErrorBlock_PrintCantCopyMove) },  /* 23 */
+    { nullptr, &ErrorBlock_PrintCantCopyMove.header },  /* 23 */
     { plot_strokeellipse, nullptr },       /* 24 */
     { plot_fillellipse, nullptr },         /* 25 */
 #if DoFontSpriteVdu
     { wrch_plot_fontcall_dispatch, nullptr }, /* 26 */
 #else
-    { nullptr, ERRVIEW_PTR(ErrorBlock_PrintCantFontSpriteVDU) }, /* 26 */
+    { nullptr, &ErrorBlock_PrintCantFontSpriteVDU.header }, /* 26 */
 #endif
-    { nullptr, ERRVIEW_PTR(ErrorBlock_PrintCantUndefPlot) }, /* 27 */
-    { nullptr, ERRVIEW_PTR(ErrorBlock_PrintCantUndefPlot) }, /* 28 */
+    { nullptr, &ErrorBlock_PrintCantUndefPlot.header }, /* 27 */
+    { nullptr, &ErrorBlock_PrintCantUndefPlot.header }, /* 28 */
 #if DoFontSpriteVdu
     { wrch_plot_spritecall_dispatch, nullptr }, /* 29 */
 #else
-    { nullptr, ERRVIEW_PTR(ErrorBlock_PrintCantFontSpriteVDU) }, /* 29 */
+    { nullptr, &ErrorBlock_PrintCantFontSpriteVDU.header }, /* 29 */
 #endif
-    { nullptr, ERRVIEW_PTR(ErrorBlock_PrintCantUndefPlot) }, /* 30 */
-    { nullptr, ERRVIEW_PTR(ErrorBlock_PrintCantUndefPlot) }  /* 31 */
+    { nullptr, &ErrorBlock_PrintCantUndefPlot.header }, /* 30 */
+    { nullptr, &ErrorBlock_PrintCantUndefPlot.header }  /* 31 */
 };
 
 MyError InterceptWrch::plot()
@@ -552,7 +550,7 @@ MyError InterceptWrch::plot()
 
     uint32_t group = (uint32_t)plot_type >> 3;
     if (group >= ARRAY_SIZE(wrch_plot_dispatch))
-        return lookup(OS::ErrorView(ErrorBlock_PrintCantUndefPlot));
+        return lookup(ErrorBlock_PrintCantUndefPlot);
 
     PlotDispatch dispatch = wrch_plot_dispatch[group];
     if (dispatch.err != nullptr)
@@ -626,11 +624,11 @@ VectorReturn InterceptWrch::controlSequence(uint8_t initial)
         return VectorReturn::claim();
     case 1:
     case 2:
-        return lookup(OS::ErrorView(ErrorBlock_PrintCantPrinterVDU));
+        return lookup(ErrorBlock_PrintCantPrinterVDU);
     case 3:
         return VectorReturn::claim();
     case 4:
-        return lookup(OS::ErrorView(ErrorBlock_PrintCantVDU4));
+        return lookup(ErrorBlock_PrintCantVDU4);
     case 5:
         return VectorReturn::claim();
     case 6:
@@ -674,7 +672,7 @@ VectorReturn InterceptWrch::controlSequence(uint8_t initial)
         wrch_disable(m_job);
         return VectorReturn::claim();
     case 22:
-        return lookup(OS::ErrorView(ErrorBlock_PrintCantModeChange));
+        return lookup(ErrorBlock_PrintCantModeChange);
     case 23:
         return vdu23();
     case 24:

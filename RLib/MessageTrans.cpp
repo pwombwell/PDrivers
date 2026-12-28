@@ -51,13 +51,13 @@ MyError closeFile(const Block& block)
     return _swix(MessageTrans_CloseFile, _IN(0), &block);
 }
 
-MyError errorLookup(OS::ErrorView error, const Block& block,
-                    OS::MaxErrorBlock& buffer, const char* param0,
+MyError errorLookup(const MessageTrans::Error& error, const Block& block,
+                    OS::ErrorBlock& buffer, const char* param0,
                     const char* param1, const char* param2,
                     const char* param3)
 {
     return _swix(MessageTrans_ErrorLookup, _INR(0,7),
-                 error.data(), &block, &buffer, sizeof(buffer),
+                 &error, &block, &buffer, sizeof(buffer),
                  param0, param1, param2, param3);
 }
 

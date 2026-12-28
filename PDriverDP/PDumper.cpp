@@ -4,7 +4,7 @@
 
 #include "swis.h"
 
-MyError PDumper::lookupError(const OS::ErrorView& errBlock,
+MyError PDumper::lookupError(const MessageTrans::Error& header,
                              const char* param0,
                              const char* param1,
                              const char* param2,
@@ -12,7 +12,7 @@ MyError PDumper::lookupError(const OS::ErrorView& errBlock,
 {
     MyError translatedError = nullptr;
     MyError err = _swix(PDumper_LookupError, _INR(0,4) | _OUT(0),
-                        errBlock.data(), param0, param1, param2, param3,
+                        &header, param0, param1, param2, param3,
                         &translatedError);
     if (err != nullptr)
         return err;

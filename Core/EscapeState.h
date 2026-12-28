@@ -33,7 +33,10 @@ public:
     //   These effects only happen if there has been one more call to
     // 'enableescapes' than to 'disableandcheckescapes' before this call. But
     // note that the nesting counter is only a byte, so don't nest things badly!
-    MyError disableAndCheck();
+    MyError disableAndCheck(MyError err = nullptr);
+
+    /// Check for escape and return an error if set.
+    static MyError checkEscape();
 
 private:
     InterceptManager&   m_interceptMgr;
@@ -66,17 +69,20 @@ public:
 
     MyError enable() {
         MyError err = m_escapeState.enable();
-        if (err == nullptr)
-            m_active = true;
-        return err;
+        if (err != nullptr)
+            return err;
+
+        m_active = true;
+
+        return nullptr;
     }
 
-    MyError disableAndCheck() {
+    MyError disableAndCheck(MyError err = nullptr) {
         if (!m_active)
             return nullptr;
 
         m_active = false;
-        return m_escapeState.disableAndCheck();
+        return m_escapeState.disableAndCheck(err);
     }
 
     // Silently disable (should only be called if the scope is returning

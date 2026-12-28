@@ -29,19 +29,6 @@ Module* Module::create(void* pw)
     return new PDriverWS(pw);
 }
 
-#if PSDebugEscapes
-static MyError readescapestate(int *escaped) {
-    bool escapedBool = false;
-    MyError err = OS::xreadEscapeState(escapedBool);
-    *escaped = escapedBool;
-    if (!err) {
-        volatile uint32_t *debug_ptr = (volatile uint32_t *)(uintptr_t)0x100000;
-        *debug_ptr = (*escaped) ? 1u : 0u;
-    }
-    return err;
-}
-#endif
-
 #if DevelopmentChecks
 static _kernel_oserror saveoverflowdisaster = {
     0,

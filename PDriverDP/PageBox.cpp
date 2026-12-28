@@ -1077,35 +1077,44 @@ static void swapClipDimensions(JobWS& job)
     job.output().setClipSize(Size<OS::Unit>(clipSize.height, clipSize.width));
 }
 
-static MyError finalisePreparedBuffer(JobWS& job,
-                                               CoreWS& ws)
+static MyError restoreBufferOrientation(JobWS& job, CoreWS& ws)
 {
+    // `pagebox_real_nextbox` prologue (up to `01`)
+
+    // see &.Text.RectMaths for an explanation of this code.
+    // first flip the buffer so that it is correctly aligned for output
+
+    // skip flips if simple rotation in 8bpp grey or 24bpp multipass or
+    // 32bpp mode (flips will be accounted for in fast rotate code)
+    MyError err;
+
+    // test for rotated output
     if (job.output().currentBuffer() != &job.output().lineBuffer(0)) {
         DP::BufferSprite* rotatedBuffer = job.output().currentBuffer();
+
         bool useFastCopy = copysprite_withrotate_uses_fast_path(job,
                                                                 *rotatedBuffer,
                                                                 job.output().lineBuffer(0),
                                                                 ws);
 
-        MyError err = nullptr;
         if (!useFastCopy) {
-            err = flip_buffer(job, ws);
-            if (err != nullptr)
+            if ((err = flip_buffer(job, ws)) != nullptr)
                 return err;
         }
 
+        // previous rectangle was rotated: we must copy the current buffer
+        // into the line buffer with rotation.
         job.output().currentBuffer() = &job.output().lineBuffer(0);
+
         swapClipDimensions(job);
 
-        err = do_copysprite_withrotate(job,
-                                       *rotatedBuffer,
-                                       job.output().lineBuffer(0),
-                                       ws);
-        if (err != nullptr)
+        if ((err = do_copysprite_withrotate(job,
+                                            *rotatedBuffer,
+                                            job.output().lineBuffer(0),
+                                            ws)) != nullptr)
             return err;
     } else {
-        MyError err = flip_buffer(job, ws);
-        if (err != nullptr)
+        if ((err = flip_buffer(job, ws)) != nullptr)
             return err;
     }
 
@@ -1113,8 +1122,7 @@ static MyError finalisePreparedBuffer(JobWS& job,
     return nullptr;
 }
 
-static MyError prepareCurrentRectangleBuffer(JobWS& job,
-                                                      CoreWS& ws)
+static MyError prepareCurrentRectangleBuffer(JobWS& job, CoreWS& ws)
 {
     if ((job.output().rotationId() & 1) != 0) {
         MyError err = restore_output_state(job);
@@ -1126,7 +1134,7 @@ static MyError prepareCurrentRectangleBuffer(JobWS& job,
                                         job.output().lineBuffer(0),
                                         job.output().rotationBuffer(),
                                         ws);
-            if (err != nullptr)
+            if (err)
                 return err;
         }
 
@@ -1250,7 +1258,7 @@ static MyError prepareRectangle(const UserRectangle& rect,
                                     scaledOriginOffset(originYMp, currentYScale));
 
     MyError err = prepareCurrentRectangleBuffer(job, ws);
-    if (err != nullptr)
+    if (err)
         return err;
 
     job.usersbg = rect.rectanglebg;
@@ -1322,7 +1330,7 @@ MyError pagebox_nextbox(uint32_t& copies,
     }
 
     // `pagebox_real_nextbox`
-    if ((err = finalisePreparedBuffer(job, ws)) != nullptr)
+    if ((err = restoreBufferOrientation(job, ws)) != nullptr)
         return err;
 
     UserRectangle* rect = job.output().currentRect();
@@ -1332,17 +1340,11 @@ MyError pagebox_nextbox(uint32_t& copies,
             job.output().currentRectRef() = rect->next();
 
             bool prepared = false;
-            err = prepareRectangle(*rect,
-                                   job,
-                                   prepared,
-                                   preparedBox,
-                                   ws);
-            if (err != nullptr)
+            if ((err = prepareRectangle(*rect, job, prepared, preparedBox, ws)) != nullptr)
                 return err;
 
             if (prepared) {
-                err = pagebox_setmaxbox(job);
-                if (err != nullptr)
+                if ((err = pagebox_setmaxbox(job)) != nullptr)
                     return err;
 
                 rectId = rect->rectangleid;

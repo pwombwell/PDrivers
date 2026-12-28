@@ -17,15 +17,6 @@
 
 #define ARRAY_SIZE(a) (sizeof(a) / sizeof((a)[0]))
 
-VectorReturn InterceptColTrans::pass()
-{
-    MyError err = m_ws.m_escapeState.disableAndCheck();
-    if (err)
-        return m_job.makePersistentError(err);
-
-    return VectorReturn::pass();
-}
-
 #if Medusa
 static MyError getSpriteMode(Sprite::Area* spriteArea,
                              uintptr_t nameOrPtr,
@@ -132,7 +123,7 @@ VectorReturn InterceptColTrans::selectTable(OS::Regs& regs)
 {
     // Pass through to ColourTrans if destination mode <> -1.
     if (int32_t(regs[2]) != -1)
-        return pass();
+        return VectorReturn::pass();
 
     // Zero the flags (in r5) unless r0 is a sprite area pointer.
     uint32_t effectiveR5 = isSpriteAreaPtr(regs[0]) ? regs[5] : 0;
@@ -148,7 +139,7 @@ VectorReturn InterceptColTrans::selectTable(OS::Regs& regs)
 
     if (is_16_or_32) {
         if (!m_ws.jpeg_ctransflag) {
-            return pass();
+            return VectorReturn::pass();
         }
     }
 #endif
@@ -160,7 +151,7 @@ VectorReturn InterceptColTrans::generateTable(OS::Regs& regs)
 {
     uint32_t top_byte = regs[5] >> 24;
     if (top_byte != 0u && int32_t(regs[2]) != -1)
-        return pass();
+        return VectorReturn::pass();
 
     m_ws.ctrans_selgentab_R5 = regs[5];
 
@@ -173,7 +164,7 @@ VectorReturn InterceptColTrans::generateTable(OS::Regs& regs)
 
     if (is16or32) {
         if (!m_ws.jpeg_ctransflag)
-            return pass();
+            return VectorReturn::pass();
     }
 #endif
 
@@ -322,7 +313,7 @@ VectorReturn InterceptColTrans::setGCOL(OS::Regs& regs)
     // Convert into ColourTrans_ReturnGCOL to get the returned GCOL.
     regs[8] = ColourTrans_ReturnGCOL - ColourTrans_SelectTable;
 
-    return pass();
+    return VectorReturn::pass();
 }
 
 // Subroutine to produce a contrasting RGB value.
@@ -358,7 +349,7 @@ VectorReturn InterceptColTrans::retModeCN(OS::Regs& regs)
 {
     // Convert to ReturnColourNumber if "current mode" requested; pass through, otherwise.
     if (int32_t(regs[1]) != -1)
-        return pass();
+        return VectorReturn::pass();
 
     return retCN(regs);
 }
@@ -377,7 +368,7 @@ VectorReturn InterceptColTrans::setOppGCOL(OS::Regs& regs)
 
     regs[8] = ColourTrans_ReturnOppGCOL - ColourTrans_SelectTable;
 
-    return pass();
+    return VectorReturn::pass();
 }
 
 VectorReturn InterceptColTrans::retOppCN(OS::Regs& regs)
@@ -391,7 +382,7 @@ VectorReturn InterceptColTrans::retOppCN(OS::Regs& regs)
 VectorReturn InterceptColTrans::retModeOppCN(OS::Regs& regs)
 {
     if (int32_t(regs[1]) != -1)
-        return pass();
+        return VectorReturn::pass();
 
     return retOppCN(regs);
 }
@@ -524,7 +515,7 @@ VectorReturn InterceptColTrans::intercept(OS::Regs& regs, CoreWS& ws)
     // Error if the reason code is out of range. Otherwise process the call.
     if (regs[8] >= ARRAY_SIZE(s_table)) {
 #if VectorErrors
-        err = ws.messages.lookupError(&ErrorBlock_PrintCantUnkColV);
+        err = ws.messages.lookupError(ErrorBlock_PrintCantUnkColV);
         err = job->makePersistentError(err);
         return VectorReturn(err);
 #else
@@ -539,19 +530,11 @@ VectorReturn InterceptColTrans::intercept(OS::Regs& regs, CoreWS& ws)
     // Norcroft doesn't support (colTrans.*handler)(regs);
     VectorReturn ret = ((&colTrans)->*handler)(regs);
 
-    if (ret.isPass())
-        return ret;
+    MyError error = ret.isError() ? ret.toError() : MyError(nullptr);
+    error = ws.m_escapeState.disableAndCheck(error);
 
-    MyError retErr = nullptr;
-    if (ret.isError())
-        retErr = ret.toError();
-
-    err = ws.m_escapeState.disableAndCheck();
-    if (err)
-        retErr = err;
-
-    if (retErr)
-        return VectorReturn(job->makePersistentError(retErr));
+    if (error)
+        return VectorReturn(job->makePersistentError(error));
 
     return ret;
 }

@@ -33,8 +33,7 @@ private:
     VectorReturn generateTable(OS::Regs& regs);
 
     VectorReturn tableGenerate(OS::Regs& regs);
-    VectorReturn pass(OS::Regs& regs) { return pass(); }
-    VectorReturn pass();
+    VectorReturn pass(OS::Regs& regs) { return VectorReturn::pass(); }
 
 private:
     CoreWS&     m_ws;

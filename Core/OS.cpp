@@ -61,16 +61,6 @@ MyError XOS_ModuleRMADesc(uint32_t& largestFree, uint32_t& totalFree)
                  ModHandReason_RMADesc, &largestFree, &totalFree);
 }
 
-MyError XOS_ReadEscapeState(int *escaped) {
-    int psr = 0;
-    MyError err = _swix(OS_ReadEscapeState, _OUT(_FLAGS), &psr);
-    if (!err && escaped != nullptr) {
-        *escaped = ((psr & _C) != 0) ? 1 : 0;
-    }
-    return err;
-}
-
-
 MyError XOS_ReadPalette(uint32_t logical, uint32_t type, 
                                  uint32_t &firstFlash, uint32_t &secondFlash)
 {

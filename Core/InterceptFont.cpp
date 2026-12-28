@@ -333,7 +333,7 @@ MyError InterceptFont::paintNextPosition(const uint8_t *chunk, uint32_t length)
                                    coordBlock, offset);
 
     debugLog("paint nextposition scanstring result font:%u err:%p x:%d y:%d",
-             handle, err.raw(), offset.dx, offset.dy);
+             handle, err.header(), offset.dx, offset.dy);
 
     if (err)
         return err;

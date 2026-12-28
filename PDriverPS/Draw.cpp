@@ -35,53 +35,28 @@ static bool draw_should_output_subpath(Draw::DrawOp open)
     return open == Draw::DrawOp_Move;
 }
 
-#if PSDebugEscapes
-static MyError readescapestate(int *escaped) {
-    MyError err = XOS_ReadEscapeState(escaped);
-    if (!err) {
-        volatile uint32_t *debug_ptr = (volatile uint32_t *)(uintptr_t)0x100000;
-        *debug_ptr = (*escaped) ? 1u : 0u;
-    }
-    return err;
-}
-#endif
-
-static MyError draw_check_escape(void) {
-    int escaped = 0;
-#if PSDebugEscapes
-    MyError err = readescapestate(&escaped);
-#else
-    MyError err = XOS_ReadEscapeState(&escaped);
-#endif
-    if (err)
-        return err;
-
-    if (escaped)
-        return ErrorBlock_Escape;
-
-    return nullptr;
-}
-
 static MyError draw_moveto(Draw::Point p, Output& output)
 {
     MyError err = output.writeCoordPair(p);
-    if (err) {
+    if (err)
         return err;
-    }
+
     if ((err = output.str("M\n")) != nullptr)
         return err;
-    return draw_check_escape();
+
+    return EscapeState::checkEscape();
 }
 
 static MyError draw_lineto(Draw::Point p, Output& output)
 {
     MyError err = output.writeCoordPair(p);
-    if (err) {
+    if (err)
         return err;
-    }
+
     if ((err = output.str("L\n")) != nullptr)
         return err;
-    return draw_check_escape();
+
+    return EscapeState::checkEscape();
 }
 
 static MyError draw_curveto(Draw::Point p, Output& output)
@@ -93,7 +68,7 @@ static MyError draw_curveto(Draw::Point p, Output& output)
     if ((err = output.str("B\n")) != nullptr)
         return err;
 
-    return draw_check_escape();
+    return EscapeState::checkEscape();
 }
 
 static MyError draw_bezierto(Draw::Path& path, Output& output)
@@ -112,33 +87,31 @@ static MyError draw_bezierto(Draw::Path& path, Output& output)
 static MyError draw_closepath(Output& output)
 {
     MyError err = output.str("Cl\n");
-    if (err) {
+    if (err)
         return err;
-    }
-    return draw_check_escape();
+
+    return EscapeState::checkEscape();
 }
 
 static MyError draw_closeandfillpath(Output& output)
 {
     MyError err = output.str("Cl fill\n");
-    if (err) {
+    if (err)
         return err;
-    }
-    return draw_check_escape();
+
+    return EscapeState::checkEscape();
 }
 
 /* Output the dash pattern pointed to by dash. */
 static MyError draw_outputdashpattern(const Draw::DashPattern* dash,
                                       Output& output)
 {
-    if (dash == nullptr) {
+    if (dash == nullptr)
         return nullptr;
-    }
 
     MyError err = output.str("[ ");
-    if (err) {
+    if (err)
         return err;
-    }
 
     uint32_t count = dash->elementCount();
     for (uint32_t i = 0; i < count; ++i) {

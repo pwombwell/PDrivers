@@ -34,13 +34,6 @@ extern const uint32_t SpriteType_New32bpp;
 static const uint32_t sprite_fake_mask_colour = 0x00FFFFFFu;
 #endif
 
-static MyError sprite_check_escape(void) {
-    if (OS::readEscapeState())
-        return ErrorBlock_Escape;
-
-    return nullptr;
-}
-
 static uint32_t sprite_ror(uint32_t value, uint32_t shift) {
     shift &= 31u;
     if (shift == 0u)
@@ -122,7 +115,7 @@ MyError sprite_output32bpp(const Sprite::Selector& spriteSel,
         return err;
 
     for (uint32_t row = 0; row < clippedHeight; ++row) {
-        if ((err = sprite_check_escape()) != nullptr)
+        if ((err = EscapeState::checkEscape()) != nullptr)
             return err;
 
         uint32_t pixel_index = (uint32_t)sourceRect.x0;
@@ -278,7 +271,7 @@ MyError sprite_output16bpp(const Sprite::Selector& spriteSel,
         return err;
 
     for (uint32_t row = 0; row < clippedHeight; ++row) {
-        if ((err = sprite_check_escape()) != nullptr)
+        if ((err = EscapeState::checkEscape()) != nullptr)
             return err;
 
         uint32_t pixel_index = (uint32_t)sourceRect.x0;
@@ -634,7 +627,7 @@ static MyError sprite_putchunk_allatonce(const uint8_t *data_base,
             if (--line_count == 0) {
                 if ((err = output.str('\n')) != nullptr)
                     return err;
-                if ((err = sprite_check_escape()) != nullptr)
+                if ((err = EscapeState::checkEscape()) != nullptr)
                     return err;
                 line_count = 32;
             }
@@ -649,7 +642,7 @@ static MyError sprite_putchunk_allatonce(const uint8_t *data_base,
 #if !PSSprRLEncode
         if ((err = output.str('\n')) != nullptr)
             return err;
-        if ((err = sprite_check_escape()) != nullptr)
+        if ((err = EscapeState::checkEscape()) != nullptr)
             return err;
 #endif
 
@@ -820,7 +813,7 @@ static MyError sprite_putplane(const uint8_t *data_base,
 #if !PSSprRLEncode
         if ((err = output.str('\n')) != nullptr)
             return err;
-        if ((err = sprite_check_escape()) != nullptr)
+        if ((err = EscapeState::checkEscape()) != nullptr)
             return err;
 #endif
 
@@ -1490,7 +1483,7 @@ sprite_maskchunk_restore:
 #if !PSSprRLEncode
         if ((err = output.str('\n')) != nullptr)
             return err;
-        if ((err = sprite_check_escape()) != nullptr)
+        if ((err = EscapeState::checkEscape()) != nullptr)
             return err;
 #endif
 

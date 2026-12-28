@@ -104,10 +104,7 @@ VectorReturn InterceptDraw::fill(OS::Regs& regs)
         break;
     }
 
-    if (err)
-        return err;
-
-    return esc.disableAndCheck(); // ie. return 'claim()' if no error
+    return esc.disableAndCheck(err); // ie. return 'claim()' if no error
 }
 
 VectorReturn InterceptDraw::stroke(OS::Regs& regs)
@@ -119,7 +116,7 @@ VectorReturn InterceptDraw::stroke(OS::Regs& regs)
         return err;
 
     if ((err = vdu5_flush(m_job)) != nullptr)
-        return err;
+        return esc.disableAndCheck(err);
 
     uint32_t fillStyle = regs[1];
 
@@ -134,7 +131,7 @@ VectorReturn InterceptDraw::stroke(OS::Regs& regs)
             return esc.disableAndCheck(); // ie. return 'claim()' if no error
 
         if ((err = colour_setrealrgb(rgb, m_job)) != nullptr)
-            return err;
+            return esc.disableAndCheck(err);
     }
 
     Draw::Path path(regs.as<Draw::PathComponent*>(0));
@@ -208,7 +205,7 @@ VectorReturn InterceptDraw::stroke(OS::Regs& regs)
         }
     }
 
-    return esc.disableAndCheck(); // ie. return 'claim()' if no error
+    return esc.disableAndCheck(err); // ie. return 'claim()' if no error
 }
 
 VectorReturn InterceptDraw::intercept(OS::Regs& regs, CoreWS& ws)

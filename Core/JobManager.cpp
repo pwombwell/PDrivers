@@ -190,10 +190,10 @@ MyError JobManager::endJob(FileHandle fileHandle)
         return job.getPersistentError();
 
     if (job.illustrationjob && job.numberofpages != 1)
-        return job.makePersistentError(OS::ErrorView(ErrorBlock_PrintNotOnePage));
+        return job.makePersistentError(ErrorBlock_PrintNotOnePage);
 
     if (job.copiestodo != 0)
-        return job.makePersistentError(OS::ErrorView(ErrorBlock_PrintPrintingPage));
+        return job.makePersistentError(ErrorBlock_PrintPrintingPage);
 
     ScopedEscapeEnable esc(m_ws.m_escapeState);
     if ((err = esc.enable()) != nullptr)

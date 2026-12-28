@@ -6,7 +6,6 @@
 namespace riscos {
 namespace Draw {
 
-using riscos::MyError;
 using namespace riscos::Draw;
 
 MyError fill(Draw::Path path,

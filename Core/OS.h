@@ -24,7 +24,6 @@ MyError OS_CallPaletteV(uint32_t logical, uint32_t type,
                                  bool &complete);
 
 MyError XOS_ModuleRMADesc(uint32_t& largestFree, uint32_t& totalFree);
-MyError XOS_ReadEscapeState(int *escaped);
 MyError XOS_ReadPalette(uint32_t logical, uint32_t type, 
                                  uint32_t &firstFlash, uint32_t &secondFlash);
 

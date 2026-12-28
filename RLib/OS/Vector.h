@@ -13,7 +13,7 @@ namespace riscos {
 class VectorReturn {
 public:
     VectorReturn() : m_ret(0) { }
-    VectorReturn(const MyError& error) { m_ret = uint32_t(uintptr_t(error.raw())); }
+    VectorReturn(const MyError& error) { m_ret = uint32_t(uintptr_t(error.header())); }
     /*explicit*/ VectorReturn(const _kernel_oserror* error) {
         m_ret = uint32_t(uintptr_t(error));
     }
@@ -23,10 +23,10 @@ public:
 
     bool isError() const { return m_ret > 1; }
     bool isPass()  const { return m_ret == 1; }
-    bool isClaim() const { return m_ret == 0; } // Claim = no error.
+    bool isClaim() const { return m_ret == 0; } ///< Claim = no error.
 
     int toCMHG() const { return (int)m_ret; }
-    MyError toError() const { return MyError(*(const OS::ErrorBlock<1>*)m_ret); }
+    MyError toError() const { return MyError(*(const OS::ErrorHeader*)m_ret); }
     _kernel_oserror* toCMHGTrap() const { return (_kernel_oserror*)m_ret; }
 
 private:

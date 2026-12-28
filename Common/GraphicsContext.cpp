@@ -2,7 +2,7 @@
 
 #include "OutputBuffer.h"
 
-#include "RLib/OS/Error.h"
+#include "RLib/MessageTrans.h"
 #include "RLib/Font.h"
 
 // Original has error checks only under a conditional DevelopmentChecks,
@@ -34,7 +34,7 @@ GraphicsContext::GraphicsContext(OutputBuffer& output, const Settings& settings)
 MyError GraphicsContext::save(const char* s)
 {
     if (m_current >= &m_contexts[ContextCount - 1])
-        return ErrorBlock_saveoverflowdisaster;
+        return ErrorBlock_saveoverflowdisaster.header;
 
     MyError err = m_output.str(s);
     if (err)
@@ -51,7 +51,7 @@ MyError GraphicsContext::save(const char* s)
 MyError GraphicsContext::restore(const char* s)
 {
     if (m_current <= &m_contexts[0])
-        return ErrorBlock_restoreunderflowdisaster;
+        return ErrorBlock_restoreunderflowdisaster.header;
 
     MyError err = m_output.str(s);
     if (err)

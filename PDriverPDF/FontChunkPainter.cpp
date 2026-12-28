@@ -453,7 +453,7 @@ MyError PDFFontChunkPainter::selectFont(FontHandle font, const Font::ReadDefn& d
     debugLog("PDFDBG selectFont mapper end depth=%u font=%u err=%p loaded=%u",
              selectDepth,
              font,
-             err.raw(),
+             err.header(),
              (uint32_t)m_fontMapper.loaded());
     if (err) {
         --selectDepth;
@@ -648,7 +648,7 @@ MyError PDFFontChunkPainter::paintText(const FontChunkPaint& paint, uint32_t bbG
                                       textRun);
     debugLog("PDFDBG paintText prepare end font=%u err=%p runFont=%p runLen=%u",
              fontPaint.m_font,
-             err.raw(),
+             err.header(),
              textRun.fontRecord(),
              textRun.length());
     if (err)

@@ -16,18 +16,8 @@ public:
     MyError open();
     void close();
 
-    template<size_t N>
-    MyError lookupError(const OS::ErrorBlock<N>& error,
-                        const char* param0 = nullptr,
-                        const char* param1 = nullptr,
-                        const char* param2 = nullptr,
-                        const char* param3 = nullptr)
-    {
-        return lookupError(OS::ErrorView(error),
-                           param0, param1, param2, param3);
-    }
-
-    MyError lookupError(OS::ErrorView error,
+    // `LookupError` and `LookupSingle` (no substitution).
+    MyError lookupError(const MessageTrans::Error& error,
                         const char* param0 = nullptr,
                         const char* param1 = nullptr,
                         const char* param2 = nullptr,
@@ -103,7 +93,7 @@ private:
     SharedMessages* m_shared;
 
     // Error buffer for our simple MessageTrans lookups.
-    OS::MaxErrorBlock buffer;
+    OS::ErrorBlock buffer;
 };
 
 #endif

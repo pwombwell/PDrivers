@@ -106,7 +106,15 @@ Draw::Unit scaleAndSqrt(const OS::Unit64& v);
 uint32_t SquareRoot(uint32_t value);
 uint32_t BigSquareRoot(uint32_t hi, uint32_t lo);
 
-/* Rotation helpers (still provided in assembler if not converted). */
+/* Rotation helpers. */
+enum FastRotateKind {
+    FastRotate_None,
+    FastRotate_8bpp90,
+    FastRotate_8bpp270,
+    FastRotate_32bpp90,
+    FastRotate_32bpp270
+};
+
 MyError flip_buffer(JobWS& job, CoreWS& ws);
 MyError copysprite_withrotate(JobWS& job,
                               const DP::BufferSprite& source,

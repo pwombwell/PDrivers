@@ -7,6 +7,7 @@
 #include "Workspace.h"
 
 #include "RLib/OS/Error.h"
+#include "RLib/MessageTrans.h"
 #include "RLibX/OSByte.h"
 
 #include <string.h>
@@ -26,7 +27,7 @@ static const char s_cancelSuffixToken[] = "CanSuff";
 //
 // need to allocate a buffer for error messages
 // that still exists once the job has been deleted
-static OS::MaxErrorBlock s_errorBuffer; // globalerrorbuffer
+static OS::ErrorBlock s_errorBuffer; // globalerrorbuffer
 #endif
 
 // Subroutine to make a persistent error, normally adding a suffix.
@@ -79,10 +80,8 @@ MyError CoreJobWS::makePersistentError(MyError srcError)
 
     const bool truncated = src[copied] != '\0';
     if (truncated) {
-        // The ARM version appends four dots, because that's what you do.
-        if (maxPrefixChars >= 4) {
+        if (maxPrefixChars >= 3) {
             copied = maxPrefixChars;
-            temp[copied - 4] = '.';
             temp[copied - 3] = '.';
             temp[copied - 2] = '.';
             temp[copied - 1] = '.';
@@ -91,13 +90,13 @@ MyError CoreJobWS::makePersistentError(MyError srcError)
 
     temp[copied] = '\0';
 
-    OS::MaxErrorBlock& dst = s_errorBuffer;
+    OS::ErrorBlock& dst = s_errorBuffer;
 
     MsgCode::ScopedOpen msgs(CoreWS::instance().messages);
     if ((err = msgs.open()) != nullptr)
         return err;
 
-    dst.errnum = srcError.number();
+    dst.header.errnum = srcError.errnum();
     if ((err = (*msgs).lookup(s_cancelSuffixToken,
                               dst.errmess, sizeof(dst.errmess),
                               temp)) != nullptr)
@@ -108,46 +107,20 @@ MyError CoreJobWS::makePersistentError(MyError srcError)
     return dst;
 }
 
-MyError CoreJobWS::makePersistentError(OS::ErrorView token)
+MyError CoreJobWS::makePersistentError(const MessageTrans::Error& token)
 {
-    MsgCode& msg(CoreWS::instance().messages);
-
-    return makePersistentError(msg.lookupError(token));
+    return makePersistentError(CoreWS::instance().messages.lookupError(token));
 }
-
 
 MyError CoreJobWS::makePersistentNoSuffix(MyError err)
 {
-    if (!err)
-        return nullptr;
-
-    if (m_persistentError)
+    if (!err || m_persistentError)
         return err;
 
-    OS::MaxErrorBlock& errorBuffer = s_errorBuffer;
-
-    errorBuffer.errnum = err.number();
-
-    char* dst = errorBuffer.errmess;
-    const char* src = err.message();
-    uint32_t max_copy = sizeof(errorBuffer.errmess) - 1;
-    uint32_t copied = 0;
-
-    while (copied < max_copy && src[copied] != '\0') {
-        dst[copied] = src[copied];
-        copied++;
-    }
-
-    if (copied >= max_copy)
-        dst[max_copy] = '\0';
-    else
-        dst[copied] = '\0';
-
-    errorBuffer.errmess[sizeof(errorBuffer.errmess) - 1] = '\0';
-
+    s_errorBuffer.copyFrom(*err.header());
     m_persistentError = true;
 
-    return errorBuffer;
+    return s_errorBuffer;
 }
 
 MyError CoreJobWS::checkPersistentError() const

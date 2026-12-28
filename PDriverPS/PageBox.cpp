@@ -27,19 +27,6 @@ static MyError pagebox_generateprologue(JobWS& job);
 
 /* Page control and box generation routines for the PostScript printer driver. */
 
-#if PSDebugEscapes
-static MyError readescapestate(int *escaped) {
-    bool escapedBool = false;
-    MyError err = OS::xreadEscapeState(escapedBool);
-    *escaped = escapedBool;
-    if (!err) {
-        volatile uint32_t *debug_ptr = (volatile uint32_t *)(uintptr_t)0x100000;
-        *debug_ptr = (*escaped) ? 1u : 0u;
-    }
-    return err;
-}
-#endif
-
 static void floorCeilDiv(const Base::Fixed64<12>& numerator,
                          const Base::Fixed<12>& divisor,
                          PS::Unit& floorValue,
@@ -787,8 +774,8 @@ MyError pagebox_insertfile(const char* filename, JobWS& job)
 
     for (;;) {
         // `pagebox_insertfile_linestart`
-        if (OS::readEscapeState())
-            return MyError(ErrorBlock_Escape);
+        if ((err = EscapeState::checkEscape()) != nullptr)
+            return err;
 
         char c;
         bool eof;

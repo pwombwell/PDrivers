@@ -221,7 +221,7 @@ VectorReturn InterceptSprite::intercept(OS::Regs& regs, CoreWS& ws)
         if (job.hasPersistentError())
             return job.getPersistentError();
 
-        return job.makePersistentError(ws.messages.lookupError(ErrorBlock_PrintCantThisSpriteOp));
+        return job.makePersistentError(ErrorBlock_PrintCantThisSpriteOp);
     }
 // top of print-job SpriteV interceptor, before supportedReason()
 debugLog("SpriteV job r0=%08x reason=%u r1=%08x r2=%08x r3=%08x r4=%08x r5=%08x r6=%08x r7=%08x counting=%u\n",

@@ -4,15 +4,7 @@
 
 #include "Common/Ascii85.h"
 #include "Core/ErrorBlocks.h"
-
-#include "RLib/OS/CharInput.h"
-
-inline MyError checkEscape() {
-    if (OS::readEscapeState())
-        return ErrorBlock_Escape;
-
-    return nullptr;
-}
+#include "Core/EscapeState.h"
 
 // `sprite_outputbyte` and `sprite_outputbyte_L2`
 MyError RLEncode::outputByte(uint8_t value)
@@ -125,8 +117,8 @@ MyError RLEncode::outputStringL1()
         if (--line_count == 0) {
             if ((err = m_output.str('\n')) != nullptr)
                 return err;
-            if (OS::readEscapeState())
-                return ErrorBlock_Escape;
+            if ((err = EscapeState::checkEscape()) != nullptr)
+                return err;
 
             line_count = 32;
         }
@@ -138,8 +130,8 @@ MyError RLEncode::outputStringL1()
     if ((err = m_output.str('\n')) != nullptr)
         return err;
 
-    if (OS::readEscapeState())
-        return ErrorBlock_Escape;
+    if ((err = EscapeState::checkEscape()) != nullptr)
+        return err;
 
     m_len = 0;
 
@@ -160,7 +152,7 @@ MyError RLEncode::outputRunL1()
     if ((err = m_output.str('\n')) != nullptr)
         return err;
 
-    return checkEscape();
+    return EscapeState::checkEscape();
 }
 
 // Level 2 ---------------------------------------------------------------------
@@ -203,5 +195,5 @@ MyError RLEncode::outputRunL2()
         m_count -= run;
     }
 
-    return checkEscape();
+    return EscapeState::checkEscape();
 }

@@ -4,6 +4,7 @@
 #include "Constants.h"
 
 #include "RLib/OS/Error.h"
+#include "RLib/MessageTrans.h"
 
 DECLARE_INTERNAT_ERROR_BLOCK(Escape, "Escape");
 DECLARE_INTERNAT_ERROR_BLOCK(HeapFail_Alloc, "HeapFailAlloc");

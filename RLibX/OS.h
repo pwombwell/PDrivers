@@ -8,11 +8,10 @@
 #include "RLibX/Utils/EnumBitmaskOps.h"
 
 namespace riscos {
-class MyError;
-
 namespace Base { template<uint8_t Shift> class Fixed; }
 
 namespace OS {
+class MyError;
 struct Unit64;
 class Mode;
 

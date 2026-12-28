@@ -38,7 +38,7 @@ static MyError miscop_addpdumper(CoreWS& ws, OS::Regs& args)
     }
 
     MyError err = miscop_removepdumper(ws, args);
-    if (err && err.errnum() != ErrorBlock_PDumperUndeclared.errnum.errnum) {
+    if (err && err.errnum() != ErrorBlock_PDumperUndeclared.header.errnum) {
         return err;
     }
 

@@ -70,7 +70,7 @@ void MsgCode::close()
     m_shared = nullptr;
 }
 
-MyError MsgCode::lookupError(OS::ErrorView token,
+MyError MsgCode::lookupError(const MessageTrans::Error& token,
                              const char* param0, const char* param1,
                              const char* param2, const char* param3)
 {
@@ -83,6 +83,10 @@ MyError MsgCode::lookupError(OS::ErrorView token,
     // a MessageTrans buffer if there're no shared messages.
     err = MessageTrans::errorLookup(token, *m_shared, buffer,
                                     param0, param1, param2, param3);
+
+    // Match `LookupError` in `MsgCode.s` when the token is absent.
+    if (err.errnum() == ErrorNumber_MessageTrans_TokenNotFound)
+        err = token;
 
     close();
 

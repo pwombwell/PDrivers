@@ -280,10 +280,10 @@ MyError PDriver::drawPage(uint32_t& copiesLeft,
         return job.getPersistentError();
 
     if (job.copiestodo != 0)
-        return job.makePersistentError(OS::ErrorView(ErrorBlock_PrintPrintingPage));
+        return job.makePersistentError(ErrorBlock_PrintPrintingPage);
 
     if ((copiesLeft & 0xfe000000u) != 0)
-        return job.makePersistentError(OS::ErrorView(ErrorBlock_PrintInvalidCopies));
+        return job.makePersistentError(ErrorBlock_PrintInvalidCopies);
 
     uint32_t flags = copiesLeft & 0xFF000000u;
 #if CaptureTrace
@@ -300,7 +300,7 @@ MyError PDriver::drawPage(uint32_t& copiesLeft,
     uint32_t pages = job.numberofpages + 1;
     job.numberofpages = pages;
     if (pages != 1 && job.illustrationjob)
-        return job.makePersistentError(OS::ErrorView(ErrorBlock_PrintNotOnePage));
+        return job.makePersistentError(ErrorBlock_PrintNotOnePage);
 
     ScopedEscapeEnable esc(ws.m_escapeState);
     if ((err = esc.enable()) != nullptr)
@@ -339,7 +339,7 @@ MyError PDriver::getRectangle(Rect<OS::Unit>& rect,
         return job.getPersistentError();
 
     if (job.copiestodo == 0)
-        return job.makePersistentError(OS::ErrorView(ErrorBlock_PrintNoCurrentPage));
+        return job.makePersistentError(ErrorBlock_PrintNoCurrentPage);
 
 debugLog("getRectangle 1");
     if ((err = vdu5_flush(job)) != nullptr)

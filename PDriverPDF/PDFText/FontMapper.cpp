@@ -474,7 +474,7 @@ MyError FontMapper::selectFont(PDF::Document& document,
     debugLog("PDFDBG mapper glyphmap end depth=%u font=%u err=%p",
              selectDepth,
              font,
-             err.raw());
+             err.header());
     if (err) {
         --selectDepth;
         return err;
@@ -544,7 +544,7 @@ MyError FontMapper::prepareTextRun(const uint8_t* renderChunk,
                                        reverseCID,
                                        run);
         debugLog("PDFDBG mapper prepare cid end err=%p runFont=%p runLen=%u",
-                 err.raw(),
+                 err.header(),
                  run.fontRecord(),
                  run.length());
         if (err)
@@ -667,7 +667,7 @@ MyError FontMapper::loadGlyphCodeMap(FontHandle font)
             debugLog("PDFDBG mapper glyphmap enumerate error font=%u after=%u err=%p fallback=byte",
                      font,
                      entries,
-                     err.raw());
+                     err.header());
             for (uint32_t i = 1; i < 256; ++i) {
                 if ((err = m_sourceGlyphs.set(i, i)) != nullptr)
                     return err;

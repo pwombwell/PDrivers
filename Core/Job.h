@@ -32,7 +32,8 @@ public:
     // Subroutine to make a persistent error, normally adding a suffix.
     MyError makePersistentError(MyError srcError);
 
-    MyError makePersistentError(OS::ErrorView token);
+    // Convenience lookup and make persistent error.
+    MyError makePersistentError(const MessageTrans::Error& token);
 
     // Subroutine to make a persistent error, not adding a suffix.
     MyError makePersistentNoSuffix(MyError srcError);

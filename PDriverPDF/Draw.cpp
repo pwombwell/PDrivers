@@ -46,33 +46,6 @@ static MyError pdf_fill_eo(Output& output)
     return output.str("f*\n");
 }
 
-#if PSDebugEscapes
-static MyError readescapestate(int *escaped) {
-    MyError err = XOS_ReadEscapeState(escaped);
-    if (!err) {
-        volatile uint32_t *debug_ptr = (volatile uint32_t *)(uintptr_t)0x100000;
-        *debug_ptr = (*escaped) ? 1u : 0u;
-    }
-    return err;
-}
-#endif
-
-static MyError draw_check_escape(void) {
-    int escaped = 0;
-#if PSDebugEscapes
-    MyError err = readescapestate(&escaped);
-#else
-    MyError err = XOS_ReadEscapeState(&escaped);
-#endif
-    if (err)
-        return err;
-
-    if (escaped)
-        return ErrorBlock_Escape;
-
-    return nullptr;
-}
-
 static MyError draw_outputcoords(Output& output, Point<Draw::Unit> p)
 {
     MyError err = output.numSpace(p.x);
@@ -91,7 +64,7 @@ static MyError draw_moveto(Output& output, Point<Draw::Unit> p)
     if ((err = output.str("m\n")) != nullptr)
         return err;
 
-    return draw_check_escape();
+    return EscapeState::checkEscape();
 }
 
 static MyError draw_lineto(Output& output, Point<Draw::Unit> p)
@@ -103,7 +76,7 @@ static MyError draw_lineto(Output& output, Point<Draw::Unit> p)
     if ((err = output.str("l\n")) != nullptr)
         return err;
 
-    return draw_check_escape();
+    return EscapeState::checkEscape();
 }
 
 static MyError draw_curveto(Output& output, Point<Draw::Unit> p)
@@ -116,7 +89,7 @@ static MyError draw_curveto(Output& output, Point<Draw::Unit> p)
     if ((err = output.str("c\n")) != nullptr)
         return err;
 
-    return draw_check_escape();
+    return EscapeState::checkEscape();
 }
 
 static MyError draw_closepath(Output& output)
@@ -125,7 +98,7 @@ static MyError draw_closepath(Output& output)
     if (err)
         return err;
 
-    return draw_check_escape();
+    return EscapeState::checkEscape();
 }
 
 static MyError draw_closeandfillpath(Output& output)
@@ -134,7 +107,7 @@ static MyError draw_closeandfillpath(Output& output)
     if (err)
         return err;
 
-    return draw_check_escape();
+    return EscapeState::checkEscape();
 }
 
 /* Output the dash pattern pointed to by dash. */

@@ -1,11 +1,12 @@
 #ifndef RLIB_MESSAGETRANS_H
 #define RLIB_MESSAGETRANS_H
 
-#include "RLib/RLib.h"
+#include "RLib.h"
 
 namespace riscos {
 namespace MessageTrans {
 
+/// Workspace block containing file handle.
 struct Block {
     uint32_t block[4];
 };
@@ -15,6 +16,34 @@ struct BlockState : Block {
     BlockState() : open(false) {}
 
     bool  open;
+};
+
+/// Header of an error block intended for MessageTrans localisation.
+///
+/// Has the same binary representation as ErrorHeader, but identifies
+/// an error whose message is a token rather than a localised message.
+struct Error : public OS::ErrorHeader {};
+
+/// Storage for an untranslated, variable-sized error block.
+///
+/// Contains an error number immediately followed by a null-terminated
+/// MessageTrans token. Normally defined statically using
+/// `MAKE_INTERNAT_ERROR_BLOCK()`.
+///
+/// Its binary representation is compatible with a conventional RISC OS
+/// error block, allowing the original token to be reported if localisation
+/// is unavailable.
+///
+/// @tparam N Size of the token storage in bytes, including its terminator.
+template<size_t N>
+struct ErrorBlock {
+    Error header;     ///< Error number.
+    char  errmess[N]; ///< Null-terminated MessageTrans token.
+
+    /// Returns a reference to the token header without copying the block.
+    operator const Error&() const { return header; }
+
+    static_assert(N <= 252, "Error block string too long.");
 };
 
 // Opens a message file
@@ -60,10 +89,8 @@ MyError lookup(const Block& block, char const* token, char* buffer, int size,
 //          r1 - token
 //          r2-r7 - 0
 //
-// Out:     r2 - result (X version only)
+// Out:     r2 - result
 //          r3 - used
-//
-// Returns: r2 - result (non-X version only)
 //
 // Calls SWI MessageTrans_Lookup (0x41502)
 MyError lookup(const Block& block, char const* token,
@@ -90,9 +117,35 @@ MyError closeFile(const Block& block);
 //
 // Calls SWI MessageTrans_ErrorLookup (0x41506)
 
-MyError errorLookup(OS::ErrorView error, const Block& block, OS::MaxErrorBlock& buffer,
+MyError errorLookup(const Error& error,
+                    const Block& block,
+                    OS::ErrorBlock& buffer,
                     const char* param0 = nullptr, const char* param1 = nullptr,
                     const char* param2 = nullptr, const char* param3 = nullptr);
+
+/// Defines a constant MessageTrans error block.
+///
+/// Corresponds to the ObjAsm MakeInternatErrorBlock macro.
+/// Creates `ErrorBlock_Name` as the storage object, using `ErrorNumber_Name`
+/// as its error number.
+///
+/// @param Name Symbolic error name.
+/// @param Tag MessageTrans token, specified as a string literal.
+#define MAKE_INTERNAT_ERROR_BLOCK(Name,Tag) \
+    const riscos::MessageTrans::ErrorBlock<sizeof(Tag)> \
+        ErrorBlock_##Name = { { ErrorNumber_##Name }, Tag }
+
+/// Declares a MessageTrans error block defined in another translation unit.
+///
+/// @param Name Symbolic error name.
+/// @param Tag The same token literal used in the corresponding definition.
+/// @see `MAKE_INTERNAT_ERROR_BLOCK()`
+#define DECLARE_INTERNAT_ERROR_BLOCK(Name,Tag) \
+    extern const riscos::MessageTrans::ErrorBlock<sizeof(Tag)> ErrorBlock_##Name
+
+// Verify compatibility with the RISC OS error block ABI.
+static_assert(offsetof(ErrorBlock<8>, header) == 0, "header not first");
+static_assert(offsetof(ErrorBlock<8>, errmess) == 4, "errmess not at +4");
 
 } } // namespace riscos::MessageTrans
 

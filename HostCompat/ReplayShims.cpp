@@ -325,8 +325,9 @@ Unit64 Unit64::sqrt() const
 
 MyError MyError::OOM()
 {
-    static const OS::ErrorBlock<sizeof("OutOfMem")> error = {0, "OutOfMem"};
-    return error;
+    static const MessageTrans::ErrorBlock<sizeof("OutOfMem")> error = {0, "OutOfMem"};
+
+    return error.header;
 }
 
 } // namespace riscos
@@ -557,8 +558,12 @@ MyError EscapeState::enable()
     return nullptr;
 }
 
-MyError EscapeState::disableAndCheck()
+MyError EscapeState::disableAndCheck(MyError err)
 {
+    return err;
+}
+
+MyError EscapeState::checkEscape() {
     return nullptr;
 }
 
@@ -568,7 +573,7 @@ MyError CoreJobWS::makePersistentError(MyError srcError)
     return srcError;
 }
 
-MyError CoreJobWS::makePersistentError(OS::ErrorView token)
+MyError CoreJobWS::makePersistentError(const MessageTrans::Error& token)
 {
     return makePersistentError(CoreWS::instance().messages.lookupError(token));
 }
@@ -599,7 +604,7 @@ void MsgCode::close()
 {
 }
 
-MyError MsgCode::lookupError(OS::ErrorView error,
+MyError MsgCode::lookupError(const MessageTrans::Error& error,
                              const char* param0,
                              const char* param1,
                              const char* param2,
@@ -610,11 +615,11 @@ MyError MsgCode::lookupError(OS::ErrorView error,
     UNUSED(param2);
     UNUSED(param3);
 
-    g_replayError.errnum = (int)error.errnum();
+    g_replayError.errnum = error.errnum;
     snprintf(g_replayError.errmess,
              sizeof(g_replayError.errmess),
              "%s",
-             error.message());
+             error.str());
     return &g_replayError;
 }
 
@@ -678,13 +683,6 @@ MyError rma_claim(size_t size, void*& block)
 MyError rma_free(const void* block)
 {
     free((void*)block);
-    return nullptr;
-}
-
-MyError XOS_ReadEscapeState(int* escaped)
-{
-    if (escaped != nullptr)
-        *escaped = 0;
     return nullptr;
 }
 
@@ -1380,14 +1378,6 @@ uint32_t readVarValSize(char const* var, VarType varType)
     UNUSED(var);
     UNUSED(varType);
     return 0;
-}
-
-MyError xreadEscapeState(bool& escaped)
-{
-    int escapedInt = 0;
-    MyError err = XOS_ReadEscapeState(&escapedInt);
-    escaped = escapedInt != 0;
-    return err;
 }
 
 MyError xreadVarVal(char const* var,

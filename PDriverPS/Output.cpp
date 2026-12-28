@@ -242,16 +242,9 @@ MyError Output::psString_dir(const uint8_t* s, size_t len, int step)
                 return err;
 
             linecount = 0;
-#if PSDebugEscapes
-            int escaped = 0;
-            if ((err = readescapestate(&escaped)) != nullptr)
-                return err;
-#else
-            bool escaped = OS::readEscapeState();
-#endif
 
-            if (escaped)
-                return ErrorBlock_Escape;
+            if ((err = EscapeState::checkEscape()) != nullptr)
+                return err;
         }
 
         uint8_t c = *p;
