@@ -602,12 +602,11 @@ MyError InterceptWrch::plot()
 
 #if RealDottedLines
     const bool dotted = (plot_type & 0xd0u) == 0x10u; // PLOT groups 2, 3, 6 and 7.
-    int64_t dotCount = 0;
     if (dotted) {
         if ((plot_type & 0x20u) == 0)
             m_job.m_dottedPhase = 0;
 
-        dotCount = dottedPixelCount(p1, p0, m_job.screenVars, plot_type);
+        m_job.m_dottedPlotPixels = dottedPixelCount(p1, p0, m_job.screenVars, plot_type);
     }
 #endif
 
@@ -618,7 +617,7 @@ MyError InterceptWrch::plot()
     uint32_t colour_type = plot_type & 0x03u;
     bool want_background = (colour_type == 3); // can't move forward due to goto.
 #if RealDottedLines
-    if (dotted && dotCount == 0)
+    if (dotted && m_job.m_dottedPlotPixels == 0)
         goto normal_return;
 #endif
     if (colour_type == 0|| colour_type == 2)
@@ -635,10 +634,9 @@ MyError InterceptWrch::plot()
 
 normal_return:
 #if RealDottedLines
-    if (dotted) {
-        // Dotted PLOTs consume pixels even when the colour action has no effect.
-        m_job.m_dottedPhase = (m_job.m_dottedPhase + dotCount) % m_job.dottedlength;
-    }
+    // Dotted PLOTs consume pixels even when the colour action has no effect.
+    if (dotted)
+        m_job.advanceDotDash();
 #endif
 #if DoFontSpriteVdu
     if (m_job.doingfontplot == 0u)

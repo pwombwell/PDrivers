@@ -7,6 +7,9 @@
 #endif
 
 #include <stdint.h>
+#if RealDottedLines
+#include <string.h>
+#endif
 
 // `plot_timesK` - Scale a quarter-circle Bézier control point.
 static Draw::Unit plotTimesK(Draw::Unit value)
@@ -526,8 +529,14 @@ MyError plot_line(const Point<OS::Unit>& p0,
 }
 
 #if defined(RealDottedLines) && RealDottedLines
+// The job saves the bytes in VDU 23,6 order, high bit first in each byte.
+static int dotDashBit(const uint8_t* pattern, uint32_t bit)
+{
+    return (pattern[bit / 8] >> (7 - bit % 8)) & 1;
+}
+
 // `plot_generate_dot_dash`
-uint32_t plotGenerateDotDash(const CoreJobWS& job, Draw::Unit* elements)
+uint32_t plotGenerateDotDash(const CoreJobWS& job, uint32_t bitIndex, Draw::Unit* elements)
 {
     // Convert consecutive dots and gaps into alternating run lengths.
     //
@@ -539,11 +548,8 @@ uint32_t plotGenerateDotDash(const CoreJobWS& job, Draw::Unit* elements)
     Draw::Unit accum = Draw::Unit::zero();
     int state = 1; // Draw starts on, so a leading gap flushes a zero-length dot.
 
-    // The job saves the bytes in VDU 23,6 order, high bit first in each byte.
-    // Start the run list at the bit selected by the current PLOT.
-    uint32_t bitIndex = job.m_dottedPhase;
     for (uint32_t i = 0; i < job.dottedlength; ++i) {
-        const int bit = (job.dottedpattern[bitIndex / 8] >> (7 - bitIndex % 8)) & 1;
+        const int bit = dotDashBit(job.dottedpattern, bitIndex);
         if (++bitIndex == job.dottedlength)
             bitIndex = 0;
         if (bit == state) {
@@ -562,6 +568,72 @@ uint32_t plotGenerateDotDash(const CoreJobWS& job, Draw::Unit* elements)
         elements[count++] = Draw::Unit::zero(); // End on a gap without adding length.
 
     return count;
+}
+
+static bool dotDashCycleChanged(const CoreJobWS& job)
+{
+    const uint32_t bytes = job.dottedlength / 8;
+    const uint32_t bits = job.dottedlength % 8;
+    return memcmp(job.m_dottedCycle, job.dottedpattern, bytes) != 0 ||
+           (bits != 0 && ((job.m_dottedCycle[bytes] ^ job.dottedpattern[bytes]) >> (8 - bits)) != 0);
+}
+
+// Place the cycle boundary on the vector line using the VDU's pixel count.
+static Draw::Point dotDashPoint(const Draw::Point& start, const Draw::Point& end,
+                                 uint32_t pixel, int64_t pixels)
+{
+    const int64_t dx = int64_t(end.x.raw()) - start.x.raw();
+    const int64_t dy = int64_t(end.y.raw()) - start.y.raw();
+    return Draw::Point(Draw::Unit::fromRaw(start.x.raw() + dx * pixel / pixels),
+                       Draw::Unit::fromRaw(start.y.raw() + dy * pixel / pixels));
+}
+
+static MyError plotDotDashRemainder(const Draw::Point& start, const Draw::Point& end,
+                                    uint32_t pixels, CoreJobWS& job)
+{
+    uint32_t runStart = 0;
+    bool drawing = false;
+    // Stroke the old bits once. A repeating dash list would reload the old cycle.
+    for (uint32_t pixel = 0; pixel <= pixels; ++pixel) {
+        const bool on = pixel < pixels && dotDashBit(job.m_dottedCycle, job.m_dottedPhase + pixel);
+        if (on && !drawing)
+            runStart = pixel;
+        if (!on && drawing) {
+            MyError err = plot_draw_start(PlotDrawMode_Stroke, job);
+            if (err != nullptr)
+                return err;
+            if ((err = plot_draw_move(dotDashPoint(start, end, runStart, job.m_dottedPlotPixels), job)) != nullptr)
+                return err;
+            if ((err = plot_draw_line(dotDashPoint(start, end, pixel, job.m_dottedPlotPixels), job)) != nullptr)
+                return err;
+            if ((err = plot_draw_finish(PlotDrawMode_Stroke, job)) != nullptr)
+                return err;
+        }
+        drawing = on;
+    }
+    return nullptr;
+}
+
+MyError plot_dottedbothends(const Point<OS::Unit>& p0,
+                            const Point<OS::Unit>& p1,
+                            const Point<OS::Unit>& p2,
+                            CoreJobWS& job)
+{
+    (void)p2;
+    const Draw::Point start = Draw::fromOSUnit(p1);
+    const Draw::Point end = Draw::fromOSUnit(p0);
+
+    if (job.m_dottedPhase == 0 || !dotDashCycleChanged(job))
+        return plot_draw_dashed(start, end, job.m_dottedPhase, job);
+
+    const uint32_t remaining = job.dottedlength - job.m_dottedPhase;
+    const uint32_t oldPixels = job.m_dottedPlotPixels < remaining ? job.m_dottedPlotPixels : remaining;
+    MyError err = plotDotDashRemainder(start, end, oldPixels, job);
+    if (err != nullptr || job.m_dottedPlotPixels <= remaining)
+        return err;
+
+    const Draw::Point boundary = dotDashPoint(start, end, remaining, job.m_dottedPlotPixels);
+    return plot_draw_dashed(boundary, end, 0, job);
 }
 
 MyError plot_dottedstartonly(const Point<OS::Unit>& p0,

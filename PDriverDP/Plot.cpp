@@ -158,19 +158,24 @@ MyError plot_draw_finish(PlotDrawMode mode,
 }
 
 #if RealDottedLines
-// `plot_dottedbothends`
-MyError plot_dottedbothends(const Point<OS::Unit>& p0,
-                            const Point<OS::Unit>& p1,
-                            const Point<OS::Unit>& p2,
-                            CoreJobWS& coreJob)
+MyError plot_draw_dashed(const Draw::Point& start, const Draw::Point& end,
+                         uint32_t phase, CoreJobWS& coreJob)
 {
+    MyError err = plot_draw_start(PlotDrawMode_Stroke, coreJob);
+    if (err != nullptr)
+        return err;
+    if ((err = plot_draw_move(start, coreJob)) != nullptr)
+        return err;
+    if ((err = plot_draw_line(end, coreJob)) != nullptr)
+        return err;
+
     DP::PlotWorkspace& plot = toJobWS(coreJob).plotWS();
     Draw::DashPattern& dash = plot.dashPattern();
     dash.m_startOffset = Draw::Unit::zero();
-    dash.m_elementCount = plotGenerateDotDash(coreJob, plot.dashPatternElements());
+    dash.m_elementCount = plotGenerateDotDash(coreJob, phase, plot.dashPatternElements());
 
     plot.setDashStyle(&dash);
-    MyError err = plot_linebothends(p0, p1, p2, coreJob);
+    err = plot_draw_finish(PlotDrawMode_Stroke, coreJob);
     plot.clearDashStyle();
     return err;
 }

@@ -137,12 +137,9 @@ static MyError plotOutputDashPattern(const Draw::Unit* dashValues,
     return output.str("] 0 d\n");
 }
 
-MyError plot_dottedbothends(const Point<OS::Unit>& p0,
-                            const Point<OS::Unit>& p1,
-                            const Point<OS::Unit>& p2,
-                            CoreJobWS& coreJob)
+MyError plot_draw_dashed(const Draw::Point& start, const Draw::Point& end,
+                         uint32_t phase, CoreJobWS& coreJob)
 {
-    (void)p2;
     JobWS& job = toJobWS(coreJob);
     Output& output(job.output());
 
@@ -151,15 +148,15 @@ MyError plot_dottedbothends(const Point<OS::Unit>& p0,
         return err;
 
     Draw::Unit dashValues[66];
-    uint32_t dashCount = plotGenerateDotDash(coreJob, dashValues);
+    uint32_t dashCount = plotGenerateDotDash(coreJob, phase, dashValues);
 
     if ((err = output.str("q\n")) != nullptr)
         return err;
     if ((err = plotOutputDashPattern(dashValues, dashCount, output)) != nullptr)
         return err;
-    if ((err = plot_draw_move(Draw::fromOSUnit(p1), coreJob)) != nullptr)
+    if ((err = plot_draw_move(start, coreJob)) != nullptr)
         return err;
-    if ((err = plot_draw_line(Draw::fromOSUnit(p0), coreJob)) != nullptr)
+    if ((err = plot_draw_line(end, coreJob)) != nullptr)
         return err;
     if ((err = plot_draw_finish(PlotDrawMode_Stroke, coreJob)) != nullptr)
         return err;

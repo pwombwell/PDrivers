@@ -68,6 +68,7 @@ void CoreJobWS::setDefaultDotPattern()
     dottedlength = sizeof(dottedpattern);
 #if RealDottedLines
     m_dottedPhase = 0;
+    m_dottedPlotPixels = 0;
 #endif
 }
 
@@ -75,3 +76,15 @@ void CoreJobWS::setDotPattern(const uint8_t* pattern)
 {
     memcpy(dottedpattern, pattern, sizeof(dottedpattern));
 }
+
+#if RealDottedLines
+// `DotDash20` reloads the configured pattern only when a cycle is exhausted.
+void CoreJobWS::advanceDotDash()
+{
+    const int64_t bits = m_dottedPhase + m_dottedPlotPixels;
+    if (m_dottedPlotPixels != 0 && (m_dottedPhase == 0 || bits >= dottedlength))
+        memcpy(m_dottedCycle, dottedpattern, sizeof(m_dottedCycle));
+
+    m_dottedPhase = bits % dottedlength;
+}
+#endif

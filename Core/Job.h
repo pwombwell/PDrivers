@@ -53,6 +53,9 @@ public:
 
     void setDotPattern(const uint8_t* pattern);
     void setDefaultDotPattern();
+#if RealDottedLines
+    void advanceDotDash();
+#endif
 
 public:
     // Original ARM had union of textbuffer and errorbuffer, but
@@ -127,7 +130,9 @@ public:
     uint8_t m_cursorControl;
     uint8_t dottedlength;
 #if RealDottedLines
+    uint8_t m_dottedCycle[8]; // Pattern loaded at the start of the current cycle.
     uint8_t m_dottedPhase; // Index of the next bit in the dot-dash cycle.
+    int64_t m_dottedPlotPixels;
 #endif
 
     Sprite::Selector currentsprite;
