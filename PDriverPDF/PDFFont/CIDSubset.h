@@ -3,6 +3,7 @@
 
 #include "AcornFont/Subset.h"
 
+#include "RLibX/Utils/SortedVectorMap.h"
 #include "RLibX/Utils/Vector.h"
 
 namespace PDFFont {
@@ -14,11 +15,38 @@ struct CIDGlyphEntry
     AcornFont::Glyph* glyph;
 };
 
+struct CIDGlyphKey
+{
+    uint32_t glyphCode;
+    uint32_t unicode;
+    int32_t  width;
+
+    bool operator<(const CIDGlyphKey& rhs) const
+    {
+        if (glyphCode != rhs.glyphCode)
+            return glyphCode < rhs.glyphCode;
+        if (unicode != rhs.unicode)
+            return unicode < rhs.unicode;
+        return width < rhs.width;
+    }
+
+    bool operator==(const CIDGlyphKey& rhs) const
+    {
+        return glyphCode == rhs.glyphCode && unicode == rhs.unicode && width == rhs.width;
+    }
+};
+
+typedef RLib::SortedVectorMap<CIDGlyphKey, uint16_t> CIDGlyphMap;
+
+struct CIDGlyphSource;
+
 class CIDSubset
 {
 public:
     CIDSubset();
     ~CIDSubset();
+
+    CIDGlyphMap* glyphMap(const Utils::String& outlinePath);
 
     // I hadn't considered the case of composite glyphs... 
     AcornFont::Glyph* addGlyph(uint16_t cid,
@@ -41,6 +69,7 @@ private:
     CIDSubset& operator=(const CIDSubset&);
 
     RLib::Vector<CIDGlyphEntry> m_glyphs;
+    CIDGlyphSource*             m_sources;
 };
 
 } // namespace PDFFont

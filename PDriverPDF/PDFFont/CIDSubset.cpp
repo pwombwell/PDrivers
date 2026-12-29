@@ -2,11 +2,25 @@
 
 #include "CIDSubset.h"
 
+#include "RLibX/Utils/String.h"
+
 #include <string.h>
 
 namespace PDFFont {
 
+struct CIDGlyphSource
+{
+    CIDGlyphSource(const Utils::String& path, CIDGlyphSource* next)
+        : m_path(path), m_next(next)
+    {}
+
+    CIDGlyphMap     m_glyphs;
+    Utils::String   m_path;
+    CIDGlyphSource* m_next;
+};
+
 CIDSubset::CIDSubset()
+    : m_sources(nullptr)
 {
 }
 
@@ -14,6 +28,27 @@ CIDSubset::~CIDSubset()
 {
     for (uint32_t i = 0; i < m_glyphs.size(); ++i)
         delete m_glyphs[i].glyph;
+
+    while (m_sources != nullptr) {
+        CIDGlyphSource* source = m_sources;
+        m_sources = source->m_next;
+        delete source;
+    }
+}
+
+CIDGlyphMap* CIDSubset::glyphMap(const Utils::String& outlinePath)
+{
+    for (CIDGlyphSource* source = m_sources; source != nullptr; source = source->m_next) {
+        if (source->m_path == outlinePath)
+            return &source->m_glyphs;
+    }
+
+    CIDGlyphSource* source = new CIDGlyphSource(outlinePath, m_sources);
+    if (source == nullptr)
+        return nullptr;
+
+    m_sources = source;
+    return &source->m_glyphs;
 }
 
 AcornFont::Glyph* CIDSubset::addGlyph(uint16_t cid,

@@ -274,6 +274,10 @@ bool Outlines::load(const char* path)
 
     delete[] data;
 
+    if (!m_sourcePath.init(path)) {
+        clear();
+        return false;
+    }
     return true;
 }
 
@@ -291,6 +295,7 @@ void Outlines::clear()
     m_designSize = 0;
     m_chunkCount = 0;
     m_nonZeroWinding = false;
+    m_sourcePath.clear();
 }
 
 bool Outlines::reserveGlyphData(uint32_t capacity)
@@ -356,6 +361,7 @@ void Outlines::swap(Outlines& other)
     int32_t designSize = m_designSize;
     uint32_t chunkCount = m_chunkCount;
     bool nonZeroWinding = m_nonZeroWinding;
+    Utils::String sourcePath = m_sourcePath;
 
     m_glyphs = other.m_glyphs;
     m_glyphCount = other.m_glyphCount;
@@ -366,6 +372,7 @@ void Outlines::swap(Outlines& other)
     m_designSize = other.m_designSize;
     m_chunkCount = other.m_chunkCount;
     m_nonZeroWinding = other.m_nonZeroWinding;
+    m_sourcePath = other.m_sourcePath;
 
     other.m_glyphs = glyphs;
     other.m_glyphCount = glyphCount;
@@ -376,6 +383,7 @@ void Outlines::swap(Outlines& other)
     other.m_designSize = designSize;
     other.m_chunkCount = chunkCount;
     other.m_nonZeroWinding = nonZeroWinding;
+    other.m_sourcePath = sourcePath;
 }
 
 Outlines::GlyphData Outlines::glyphData(uint32_t sourceCode) const
