@@ -19,11 +19,10 @@ namespace JPEG {
 
 MyError Info::parse(const void* jpeg, uint32_t len)
 {
-    return _swix(JPEG_Info,
-                 _INR(0, 2) | _OUT(0), _OUTR(2,6),
+    return _swix(JPEG_Info, _INR(0,2) | _OUT(0) | _OUTR(2,6),
                  1u<<0, jpeg, len,
                  &m_flags, &m_width, &m_height,
-                 &m_dpiX, m_dpiY, &m_workspace);
+                 &m_dpiX, &m_dpiY, &m_workspace);
 }
 
 MyError infoDimensions(const void* image,
