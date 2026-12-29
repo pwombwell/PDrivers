@@ -93,7 +93,7 @@ MyError InterceptManager::change(Intercept wanted, bool recursed)
         if (!!(wanted & Intercept_Wrch)) {
             err = ws.claimVector(OS::Vector_WrchV, wrch_vector);
             if (err == nullptr)
-                broadcast_vdu5_changed(0);
+                broadcast_vdu5_changed((uint32_t)-1);
         } else {
             err = ws.releaseVector(OS::Vector_WrchV, wrch_vector);
         }
