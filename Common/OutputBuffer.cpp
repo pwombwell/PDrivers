@@ -54,15 +54,14 @@ MyError OutputBuffer::str(const char* s, size_t len)
 {
     MyError err;
 
-    // If the buffer would fill, flush it now.
-    if (m_col + len > OUTPUT_BUFFER_SIZE) {
+    // Large blocks bypass the buffer, so flush pending bytes before writing them.
+    const bool writeDirect = len > OUTPUT_BUFFER_SIZE / 2;
+    if (writeDirect || m_col + len > OUTPUT_BUFFER_SIZE) {
         if ((err = flush()) != nullptr)
             return err;
     }
 
-    // If we're writing a reasonably large chunk, it'd be pointless to
-    // copy then immediately flush - just write the block directly.
-    if (len > OUTPUT_BUFFER_SIZE/2) {
+    if (writeDirect) {
         static uint32_t directLogCount = 0;
         if (directLogCount < 128) {
             debugLog("PDFDBG output direct idx=%u handle=%d len=%u written=%u",

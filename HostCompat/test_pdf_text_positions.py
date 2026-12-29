@@ -9,8 +9,11 @@ from pathlib import Path
 from xml.etree import ElementTree
 
 
+FONT_FAMILY = "TestFontWithALongNameForPDFBufferingCheck"
+
+
 def make_font(work):
-    font_dir = work / 'Test' / 'Regular'
+    font_dir = work / FONT_FAMILY / 'Regular'
     font_dir.mkdir(parents=True, exist_ok=True)
     # Small RISC OS version 4 outline font with constant 600-unit advances.
     glyph = bytes((8, 0, 0, 50, 70, 1, 0, 0, 2, 50, 0, 2, 50, 70, 2, 0, 70, 0))
@@ -67,7 +70,7 @@ managejob_finalise
 def check_positions(replay, work):
     make_font(work)
     capture = work / "test.cap"
-    capture.write_text(CAPTURE)
+    capture.write_text(CAPTURE.replace("Test.Regular", FONT_FAMILY + ".Regular"))
     pdf = work / "test.pdf"
 
     with pdf.open("wb") as output:
@@ -78,6 +81,10 @@ def check_positions(replay, work):
     # The horizontal and rotated runs use the same cached measurements.
     # The reversed run measures new pairs and the reused handle scans again.
     assert result.stderr.count(b"Replay glyph scan") == 10, result.stderr.decode()
+
+    # A 54-byte name takes the direct-write path with a 36-byte prefix buffered.
+    descriptor = f"<< /Type /FontDescriptor /FontName /PDRU-{FONT_FAMILY}-Regular "
+    assert descriptor.encode() in pdf.read_bytes(), "Malformed CID font descriptor"
 
     stream = subprocess.check_output(["mutool", "show", "-b", str(pdf), "pages/1/Contents"])
     assert stream.count(b"] TJ") == 6, stream
