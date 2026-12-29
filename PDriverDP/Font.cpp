@@ -397,9 +397,9 @@ MyError font_losefont(FontHandle handle, CoreJobWS& coreJob)
 
     if (handle != 0) {
         FontHandle slave = slavedFonts[handle];
+        slavedFonts[handle] = 0;
 
         if (slave != 0)
-            slavedFonts[handle] = 0;
             return _swix(Font_LoseFont, _IN(0), slave);
 
         return nullptr;
