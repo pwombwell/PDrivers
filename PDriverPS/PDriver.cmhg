@@ -2,7 +2,7 @@
 
 title-string: PDriverPS
 
-help-string:  Printer driver 0.01 
+help-string:  Printer driver 4.66
 
 initialisation-code: Module_Initialisation
 

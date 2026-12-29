@@ -1,0 +1,32 @@
+# Generic PostScript Level 3 printer definition
+cl: ps
+pr_nme: PostScript Level 3
+sh_nme: PoScript3
+sp_nme: ps
+pxres: 600
+pyres: 600
+pxres_halftone: 75
+pyres_halftone: 75
+prologue2: PSprolog2
+manual_feed:
+ 1 dict dup /ManualFeed false put setpagedevice
+ 1 dict dup /ManualFeed true put setpagedevice
+colour: 1
+font_alias: font_list:
+ fonts: 14
+  Corpus.Medium, Courier, Adobe.Standard
+  Corpus.Bold, Courier-Bold, Adobe.Standard
+  Corpus.Medium.Oblique, Courier-Oblique, Adobe.Standard
+  Corpus.Bold.Oblique, Courier-BoldOblique, Adobe.Standard
+  Homerton.Medium, Helvetica, Adobe.Standard
+  Homerton.Bold, Helvetica-Bold, Adobe.Standard
+  Homerton.Medium.Oblique, Helvetica-Oblique, Adobe.Standard
+  Homerton.Bold.Oblique, Helvetica-BoldOblique, Adobe.Standard
+  Trinity.Medium, Times-Roman, Adobe.Standard
+  Trinity.Bold, Times-Bold, Adobe.Standard
+  Trinity.Medium.Italic, Times-Italic, Adobe.Standard
+  Trinity.Bold.Italic, Times-BoldItalic, Adobe.Standard
+  Sidney, Symbol, Adobe.Special
+  Selwyn, ZapfDingbats, Adobe.Special
+supports_fast_parallel: 0
+pslevel: 3

@@ -191,7 +191,7 @@ div 3 1 roll 255. div 3 1 roll 255. div 3 1 roll setrgbcolor}BD
 }if }if}if}if}if}if}if}if}if}if}if}if pop pop} BD
 
 %% RLE Ascii85
-/RLEFilt { currentfile/ASCII85Decode filter/RunLengthDecodefilter } BD
+/RLEFilt { currentfile /ASCII85Decode filter /RunLengthDecode filter } BD
 
 %% Image mask, RLE/Ascii85 source data.
 /S1 { true SMat RLEFilt imagemask } BD

@@ -15,6 +15,7 @@ GXX ?= g++
 
 BUILD_DIR ?= build/macos
 MODULE_BUILD_DIR ?= $(BUILD_DIR)/modules
+PRINTING_INSTALL_DIR ?= $(BUILD_DIR)/install/HardDisc4/Printing
 CMHG_BUILD_DIR ?= $(BUILD_DIR)/generated
 HOST_BUILD_DIR ?= $(BUILD_DIR)/host
 REPLAY_OBJ_DIR ?= $(HOST_BUILD_DIR)/obj
@@ -200,7 +201,7 @@ MODULE_DEPS := $(foreach module,$(MODULES),$($(module)_DEPS) $($(module)_CMHG_GE
 
 .DEFAULT_GOAL := pdf
 
-.PHONY: help all all-objs modules replay replay-capture replay-pdf replay-ps replay-dp pdf-font-smoke clean         check-cc check-as check-cmunge check-drlink check-module-tools check-gxx         $(MODULES) $(addsuffix -objs,$(MODULES))
+.PHONY: help all all-objs modules install-ps replay replay-capture replay-pdf replay-ps replay-dp pdf-font-smoke clean         check-cc check-as check-cmunge check-drlink check-module-tools check-gxx         $(MODULES) $(addsuffix -objs,$(MODULES))
 
 help:
 	@echo "Targets:"
@@ -208,6 +209,7 @@ help:
 	@echo "  pdf           Run cmunge, assemble, and link the PDriverPDF module"
 	@echo "  ps-objs       Compile Core/Common/RLib + PDriverPS objects"
 	@echo "  ps            Run cmunge, assemble, and link the PDriverPS module"
+	@echo "  install-ps    Install PDriverPS and the Level 3 printer definition"
 	@echo "  dp-objs       Compile Core/Common/RLib + PDriverDP objects"
 	@echo "  dp            Run cmunge, assemble, and link the PDriverDP module"
 	@echo "  capture-objs  Compile Core/Common/RLib + PDriverCapture objects"
@@ -233,10 +235,23 @@ help:
 	@echo "  MODULE_LDLIBS=$(MODULE_LDLIBS)"
 	@echo "  GXX=$(GXX)"
 	@echo "  BUILD_DIR=$(BUILD_DIR)"
+	@echo "  PRINTING_INSTALL_DIR=$(PRINTING_INSTALL_DIR)"
 
 all-objs: $(addsuffix -objs,$(MODULES))
 
 modules: $(MODULES)
+
+# Overlay an existing Printing directory or stage the files for transfer.
+# The hexadecimal suffixes preserve filetypes on RISC OS HostFS.
+install-ps: ps
+	install -d "$(PRINTING_INSTALL_DIR)/!Printers/Modules" \
+		"$(PRINTING_INSTALL_DIR)/!Printers/ps/PSFiles/Level2" \
+		"$(PRINTING_INSTALL_DIR)/!Printers/ps/PSFiles/Level3" \
+		"$(PRINTING_INSTALL_DIR)/PDFs/Generic"
+	install -m 644 "$(ps_MODULE)" "$(PRINTING_INSTALL_DIR)/!Printers/Modules/PDriverPS,ffa"
+	install -m 644 PDriverPS/PSFiles/Level2/PSprolog2 "$(PRINTING_INSTALL_DIR)/!Printers/ps/PSFiles/Level2/PSprolog2,fff"
+	install -m 644 PDriverPS/PSFiles/Level3/PSprolog2 "$(PRINTING_INSTALL_DIR)/!Printers/ps/PSFiles/Level3/PSprolog2,fff"
+	install -m 644 Printers/PDFs/Generic/PoScript3,fc6 "$(PRINTING_INSTALL_DIR)/PDFs/Generic/PoScript3,fc6"
 
 # Temporarily removed 'replay' from all since it was only able to replay a
 # capture from PDriverCapture to PDriverCapture. Changing the APIs meant
