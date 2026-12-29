@@ -177,13 +177,12 @@ bool Identifier::parseMatrix(Font::FindTransform& matrix)
 
     int32_t* raw = matrix.rawWords();
     for (uint32_t i = 0; i < 6; ++i) {
-        if (!readNumber(ptr, end, raw[i]))
-            return false;
-
-        // The docs say even the last entry must have a trailing space, but
-        // I'll be generous.
+        // Font_ReadDefn and outline aliases put a space after \\M.
         while (ptr < end && *ptr == ' ')
             ++ptr;
+
+        if (!readNumber(ptr, end, raw[i]))
+            return false;
     }
 
     return true;
