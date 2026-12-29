@@ -537,6 +537,7 @@ static MyError plot_dotted_path(const Point<OS::Unit>& p0,
 static MyError generateDotDash(JobWS& job)
 {
     // read dot-dash length
+    // Read graphics status. R1 returns the dot-dash length modulo 64.
     uint32_t r0 = 163;
     uint32_t r1 = 242;
     uint32_t r2 = 65;
@@ -544,7 +545,7 @@ static MyError generateDotDash(JobWS& job)
     if (err != nullptr)
         return err;
 
-    uint32_t length = r2 & 0x3f;  // 6 bit length only
+    uint32_t length = r1 & 0x3f;  // 6 bit length only
     if (length == 0)
         length = 64u;
 
@@ -567,6 +568,10 @@ static MyError generateDotDash(JobWS& job)
     uint64_t bits = ((uint64_t)buffer.w[2] << 32) | buffer.w[1];
 
     // Convert consecutive dots and gaps into alternating run lengths.
+    //
+    // Intentionally reads the last bit, unlike the original PDriver ARM
+    // algorithm - the kernel's VDU consumes the last bit before restarting
+    // the pattern (`vdugraff.s`, `DotDash20`).
     uint32_t count = 0;
     Draw::Unit accum = Draw::Unit(0);
     int state = 1; // dot
