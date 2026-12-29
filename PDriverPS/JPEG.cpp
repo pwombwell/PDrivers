@@ -283,7 +283,7 @@ static MyError jpeg_trans_matrix_scaling(const JPEG::Info& info, Output& output)
         return err;
     if ((err = output.str("SS\n")) != nullptr)
         return err;
-    if ((err = output.num(info.height())) != nullptr)
+    if ((err = output.numSpace(info.height())) != nullptr)
         return err;
 
     return output.str("JM\n");
@@ -391,17 +391,17 @@ MyError jpeg_plottransformed(const uint8_t *jpeg, uint32_t length,
         return err;
 
     // `jpeg_trans_matrix` emits the six matrix operands before SDM.
-    if ((err = output.num(matrix.a.raw())) != nullptr)
+    if ((err = output.numSpace(matrix.a.raw())) != nullptr)
         return err;
-    if ((err = output.num(matrix.b.raw())) != nullptr)
+    if ((err = output.numSpace(matrix.b.raw())) != nullptr)
         return err;
-    if ((err = output.num(matrix.c.raw())) != nullptr)
+    if ((err = output.numSpace(matrix.c.raw())) != nullptr)
         return err;
-    if ((err = output.num(matrix.d.raw())) != nullptr)
+    if ((err = output.numSpace(matrix.d.raw())) != nullptr)
         return err;
-    if ((err = output.num(matrix.e.raw())) != nullptr)
+    if ((err = output.numSpace(matrix.e.raw())) != nullptr)
         return err;
-    if ((err = output.num(matrix.f.raw())) != nullptr)
+    if ((err = output.numSpace(matrix.f.raw())) != nullptr)
         return err;
 
     if ((err = output.str("SDM\n")) != nullptr)
@@ -434,9 +434,9 @@ MyError jpeg_plottransformed(const uint8_t *jpeg, uint32_t length,
         return err;
 
     for (int i = 0; i < 4; ++i) {
-        if ((err = output.num(coords[i].x.raw())) != nullptr)
+        if ((err = output.numSpace(coords[i].x.raw())) != nullptr)
             return err;
-        if ((err = output.num(coords[i].y.raw())) != nullptr)
+        if ((err = output.numSpace(coords[i].y.raw())) != nullptr)
             return err;
     }
 
@@ -450,7 +450,7 @@ MyError jpeg_plottransformed(const uint8_t *jpeg, uint32_t length,
 
     if ((err = output.str("1 1 1 1 SS\n")) != nullptr)
         return err;
-    if ((err = output.num(info.height())) != nullptr)
+    if ((err = output.numSpace(info.height())) != nullptr)
         return err;
     if ((err = output.str("JM\n")) != nullptr)
         return err;
