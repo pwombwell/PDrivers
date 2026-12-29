@@ -33,9 +33,8 @@ struct Header32kPlus {
 
 GreyTable32K::~GreyTable32K()
 {
-    // Contained by parent class, but it's not yet clear who owns that block.
-    // By contrast, the table in this subclass was allocated by this.
-    delete [] m_table;
+    // `sprite_free32Ktable` free from the start of the allocation.
+    delete [] m_storage;
 }
 
 bool GreyTable32K::init32KPlus(uint32_t numColours,
