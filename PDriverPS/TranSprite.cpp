@@ -174,6 +174,7 @@ static MyError handleParallelogram(Output& output, TransformedSprite& block,
             Sprite::ModeWord greyMode = medusa_same_dpi_g256_mode(modeWord);
 
             spriteInfo.setMode(greyMode);
+            spriteMode = OS::Mode(greyMode);
         }
     }
 #endif
@@ -264,6 +265,7 @@ static MyError handleMatrix(Output& output, Sprite::Info& spriteInfo,
             Sprite::ModeWord greyMode = medusa_same_dpi_g256_mode(modeWord);
 
             spriteInfo.setMode(greyMode);
+            spriteMode = OS::Mode(greyMode);
         }
     }
 #endif
