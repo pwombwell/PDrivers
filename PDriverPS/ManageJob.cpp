@@ -25,6 +25,8 @@ inline bool varExists(const char* name) {
 }
 
 enum FontSupplied { FontSupplied_yes, FontSupplied_no };
+// Output DocumentFonts or DocumentSuppliedFonts by scanning the job's
+// MiscOp font entries for the corresponding flags.
 static MyError managejob_outputfontcomment(FontSupplied supplied,
                                            Output& output,
                                            JobWS& job)
@@ -45,8 +47,7 @@ static MyError managejob_outputfontcomment(FontSupplied supplied,
         return err;
 
     bool firstLine = true;
-    // Original asm called PDriver_MiscOp. I have no idea why since that goes
-    // straight to the given Job's font list.
+    // The original enumerates this list through PDriver_MiscOp.
     for (FontNameEntry* font = job.jobfontlist.head(); font != nullptr; font = font->next())
     {
         FontNameEntry::Word word = font->word();
@@ -177,6 +178,7 @@ MyError managejob_init(const char *title, CoreJobWS& coreJobWS)
             return err;
     }
 
+    // The page count, bounds and font lists are supplied in the trailer.
     if ((err = output.str("%%Pages: (atend)")) != nullptr)
         return err;
     if ((err = output.str('\n')) != nullptr)

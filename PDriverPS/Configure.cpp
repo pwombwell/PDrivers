@@ -27,6 +27,7 @@ static const char extra_val[] = "";
 
 static const char title_string[] = "PDriverPS";
 
+// Set the default prologue, epilogue and setup variables if needed.
 static MyError ensureSystemVariable(const char* name, const char*value)
 {
     // Test if a var is set, if not, set it.

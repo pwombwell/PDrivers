@@ -75,6 +75,7 @@ static MyError jpeg_scaling(const Sprite::ScaleFactor *scale,
     return output.str("JM\n");
 }
 
+// Redirect output to a two-row 32bpp sprite for scanline-at-a-time decoding.
 static MyError jpeg_output_to_buffersprite(const JPEG::Info& info, PDriverWS& psWS)
 {
     MyError err;
@@ -102,6 +103,7 @@ static MyError jpeg_output_to_buffersprite(const JPEG::Info& info, PDriverWS& ps
     return nullptr;
 }
 
+// Error cleanup restores the VDU state and ignores any further errors.
 static void jpeg_release_buffersprite(PDriverWS& psWS)
 {
     Sprite::Area* sprite_area = *jpeg_buffer_sprite_slot(psWS);
@@ -137,6 +139,8 @@ static MyError jpeg_psimage_output_from_sprite(const uint8_t *jpeg, uint32_t len
     int32_t y = 0; // JPEG y plot coord starts at 0
     uint32_t rows_left = info.height();
 
+    // `jpeg_psimage_nextrow` plots successive JPEG rows into the bottom row
+    // of the temporary sprite.
     while (rows_left > 0) {
         if ((err = XJPEG_PlotScaled(jpeg, 0, y, nullptr, length, 0)) != nullptr)
             return err;
@@ -218,6 +222,8 @@ static MyError jpeg_do_outputL2(const uint8_t *jpeg, uint32_t length,
     if ((err = output_coordpair(info.width(), info.height(), output)) != nullptr)
         return err;
 
+    // Level 2 can take the JPEG directly via ASCII85 unless a colour image
+    // needs converting for a greyscale printer. Then reuse the Level 1 decoder.
     if (!!(psFlags & PS_JPEG_Flags_Image_Grey) ||
         psFlags == PS_JPEG_Flags_None)
     {
@@ -266,6 +272,7 @@ static MyError jpeg_do_output(const uint8_t *jpeg, uint32_t length,
     return XJPEG_PDriverIntercept(1);
 }
 
+// Scale from the JPEG's resolution to the PostScript user resolution of 180 dpi.
 static MyError jpeg_trans_matrix_scaling(const JPEG::Info& info, Output& output)
 {
     MyError err;
@@ -383,6 +390,7 @@ MyError jpeg_plottransformed(const uint8_t *jpeg, uint32_t length,
     if ((err = commonPrologue(jpeg, length, info, psFlags, job)) != nullptr)
         return err;
 
+    // `jpeg_trans_matrix` emits the six matrix operands before SDM.
     if ((err = output.num(matrix.a.raw())) != nullptr)
         return err;
     if ((err = output.num(matrix.b.raw())) != nullptr)
@@ -436,7 +444,7 @@ MyError jpeg_plottransformed(const uint8_t *jpeg, uint32_t length,
     if ((err = output_coordpair(info.width(), -info.height(), output)) != nullptr)
         return err;
 
-    // fit into parallogram command (PAR in prologue).
+    // Fit the image into the destination parallelogram with PAR.
     if ((err = output.str("PAR\n")) != nullptr)
         return err;
 

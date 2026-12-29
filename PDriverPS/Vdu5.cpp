@@ -14,6 +14,7 @@
 
 #include <string.h>
 
+// Define a VDU 5 character to the PostScript interpreter on first use.
 static MyError vdu5_define(uint8_t ch,
                            JobWS& jobWS)
 {
@@ -60,6 +61,7 @@ static MyError vdu5_emptybuffer(uint32_t count, JobWS& job)
 
     const Size<OS::Unit>& size(job.vdu5().charSize());
 
+    // If the character size is zero, discard the buffered text.
     if (size.width == 0 || size.height == 0) {
         job.wrch().setTextBufferPos(0);
         return nullptr;
@@ -74,6 +76,7 @@ static MyError vdu5_emptybuffer(uint32_t count, JobWS& job)
 
     uint8_t *buf = (uint8_t *)job.textbuffer;
 
+    // Make sure all character definitions are in place before writing the string.
     for (uint32_t i = 0; i < count; ++i) {
         uint8_t ch = buf[i];
         if (ch < 32 || ch == 127)
@@ -113,6 +116,7 @@ MyError vdu5_char(uint8_t c, const Point<OS::Unit>& p, CoreJobWS& coreJob)
     debugLog("VDU5 captured '%c' %u\n", c >= 32 ? c : '.', c);
 
     uint32_t pos = job.wrch().textBufferPos();
+    // A buffered run needs only its first position and the auto-advance.
     if (pos == 0)
         job.startofvdu5str = p;
 
@@ -160,6 +164,7 @@ MyError vdu5_flush(CoreJobWS& coreJob)
     return vdu5_emptybuffer(count, job);
 }
 
+// Mark a character definition, or the entire set, as unknown to PostScript.
 void vdu5_changed(CoreJobWS& coreJob, uint32_t code)
 {
     JobWS& job((JobWS&)coreJob);

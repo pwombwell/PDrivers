@@ -24,6 +24,8 @@ MyError RLEncode::outputByte(uint8_t value)
     return nullptr;
 }
 
+// Append short repeats to the literal string if they fit. Otherwise send
+// the string first and either start another literal or emit a repeat run.
 MyError RLEncode::flush()
 {
     MyError err;
@@ -139,8 +141,7 @@ MyError RLEncode::outputStringL1()
 }
 
 // `sprite_outputrun`
-// Subroutine to output the repeat count held in R3, negated, then a space,
-// then the byte value held in R2, then a new line. Preserves all registers.
+// Output the negated repeat count and the byte to repeat.
 MyError RLEncode::outputRunL1()
 {
     MyError err;

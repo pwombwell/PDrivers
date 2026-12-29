@@ -154,6 +154,8 @@ MyError PSFontChunkPainter::justifying(const uint8_t* chunk, size_t length,
     if ((err = output.writeCoordPair(scanOffset)) != nullptr)
         return err;
 
+    // Get the underline vector in millipoints, taking kerning and
+    // justification into account.
     int32_t ulpos = fontState.m_underlinePosition.raw();
     int32_t ulthick = fontState.m_underlineThickness.raw();
     if (ulthick != 0) {
@@ -203,6 +205,8 @@ MyError PSFontChunkPainter::justifying(const uint8_t* chunk, size_t length,
 }
 
 // `font_paintchunk_notjustifying`
+// Measure without kerning, as the PostScript support does. Kerning and
+// underlining together also need the kerned movement.
 MyError PSFontChunkPainter::notJustifying(const uint8_t* chunk, size_t length,
                                           const Font::Point& position)
 {
@@ -322,6 +326,7 @@ MyError PSFontChunkPainter::paintText(const FontChunkPaint& paint, uint32_t bbGG
     return nullptr;
 }
 
+// Output the font transform about the start point, or the end point for reversed text.
 MyError PSFontChunkPainter::outputMatrix()
 {
     MyError err;

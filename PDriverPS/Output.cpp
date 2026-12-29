@@ -221,6 +221,7 @@ MyError Output::closePath()
  *       because '~' is used for Ascii85).
  *   (c) to output "(", ")" and "\\" as escape sequences.
  */
+// `output_PSstringGo` is shared by the forward and backward string writers.
 MyError Output::psString_dir(const uint8_t* s, size_t len, int step)
 {
     MyError err;
@@ -234,6 +235,7 @@ MyError Output::psString_dir(const uint8_t* s, size_t len, int step)
         return err;
 
     while (len-- > 0) {
+        // Use a backslash-newline escape to limit the length of an output line.
         if (linecount >= 68) {
             if ((err = str('\\')) != nullptr)
                 return err;
@@ -250,6 +252,7 @@ MyError Output::psString_dir(const uint8_t* s, size_t len, int step)
         uint8_t c = *p;
         p += step;
 
+        // Use an octal escape for bytes outside the accepted ASCII range.
         if (c < ' ' || c >= 126) {
             linecount += 3;
 

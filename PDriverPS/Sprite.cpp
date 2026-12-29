@@ -414,6 +414,7 @@ static MyError sprite_setcolour(uint32_t *colourbounds_base,
 #endif
 }
 
+// Adjust the coordinate system for the screen eig factors and the sprite depth.
 static MyError sprite_scaling(OS::Mode spriteMode,
                               const Sprite::ScaleFactor *scale_factors,
                               JobWS &job,
@@ -465,6 +466,7 @@ static MyError sprite_scaling(OS::Mode spriteMode,
     return output.str(" SM\n");
 }
 
+// Create the 256-bit by 64-line sprite used to transfer each chunk.
 static MyError sprite_createtempsprite(OS::Mode spriteMode,
                                        uint32_t log2bpc,
                                        PDriverWS& psWS)
@@ -831,7 +833,7 @@ static MyError sprite_putplane(const uint8_t *data_base,
 
 // Subroutine to output a specified rectangular chunk of a sprite.
 // `chunk` is an inc/exc rect in source-sprite pixels.
-// The sprite pointed to by 'spritehandle' is used as the temporary destination.
+// Copy the source chunk to the temporary sprite before analysing its colours.
 static MyError sprite_putchunk(const Sprite::Selector& sprite,
                                const Sprite::Info& info,
                                const Sprite::PixelRect& chunk,
@@ -1169,13 +1171,13 @@ sprite_putchunk_colourbycolour:
     return job.gc().restore();
 }
 
+// Output a rectangular chunk of a sprite mask.
 static MyError sprite_maskchunk(const Sprite::Selector& sprite,
                                 const Sprite::PixelRect& chunk,
                                 OS::Mode spriteMode,
                                 bool mask_exists,
                                 JobWS& job)
 {
-    // FIXME: Check with comments in Sprite.s (and copy them here!)
     PDriverWS& psWS(PDriverWS::instance());
     SpriteWorkspace& spriteWS(psWS.globaltempws.spritePlotting);
     Output& output(job.output());
@@ -1186,6 +1188,7 @@ static MyError sprite_maskchunk(const Sprite::Selector& sprite,
     Sprite::Pixel width_pixels = chunk.width();
     Sprite::Pixel height_pixels = chunk.height();
 
+    // `sprite_maskchunk_nomask` fills the whole chunk with the current colour.
     if (!mask_exists) {
         uint32_t log2bpc;
         if ((err = OS::xreadModeVariable(spriteMode, OS::ModeVar_Log2BPC, log2bpc)) != nullptr)
@@ -1308,20 +1311,8 @@ sprite_maskchunk_restore:
     uint32_t pixel_mask = (1u << bpp) - 1;
 
 #if PSSprUseBBoxes
-    // Now do the analysis: we want the bounding box and information about
-    // whether transparent pixels exist.
-    //   Important register contents are:
-    // R0:      address of sprite mask.
-    // R1:      (will be used for high X).
-    // R2:      (will be used for high Y).
-    // R3:      (will be used for low X).
-    // R4:      (will be used for low Y).
-    // R5:      width of the chunk in bits.
-    // R6:      bits/pixel.
-    // R7:      (will be used to indicate existence of a transparent pixel).
-    // R8:      pixel mask.
-    // R9:      height of the chunk in pixels.
-    // R10-R12: file handle and workspace pointers.
+    // Find the bounding box of the opaque pixels and check whether any
+    // transparent pixels require us to send a mask.
 
     int32_t high_x = 0;
     int32_t high_y = 0;
@@ -1369,18 +1360,8 @@ sprite_maskchunk_restore:
     int32_t box_bottom = low_y;
     int32_t box_top = high_y;
 #else
-    // Now do the analysis: we want information about whether tranparent and
-    // non-transparent pixels exist. This code also sets up a fake bounding box in
-    // R1-R4 to fit in with the optimised case above.
-    //   Important register contents are:
-    // R0:      address of sprite mask.
-    // R1:      (will be used to indicate existence of a non-transparent pixel).
-    // R5:      width of the chunk in bits.
-    // R6:      bits/pixel.
-    // R7:      (will be used to indicate existence of a transparent pixel).
-    // R8:      pixel mask.
-    // R9:      height of the chunk in pixels.
-    // R10-R12: file handle and workspace pointers.
+    // Use the entire chunk as the bounding box and stop scanning once we
+    // have seen both transparent and opaque pixels.
 
     uint32_t transparent = false;
     bool opaque = false;
@@ -1424,6 +1405,7 @@ sprite_maskchunk_restore:
     if ((err = output_coordpair(width_pix, height, output)) != nullptr)
         return err;
 
+    // An opaque chunk only needs a solid fill.
     if (!transparent) {
         if ((err = output.str("SF ")) != nullptr)
             return err;

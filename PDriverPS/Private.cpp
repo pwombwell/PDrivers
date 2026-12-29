@@ -80,6 +80,7 @@ MyError output_immgstring(const char* s, Output& output)
     return output_gstring(s, output);
 }
 
+// Expand through OS_GSTrans, then pass ASCII 1–126 to the printer.
 MyError output_gstring(const char* s, Output& output)
 {
     PDriverWS& ws(PDriverWS::instance());
@@ -122,6 +123,7 @@ MyError output_rgbvalue(uint32_t bbGGRR00, Output& output)
 /* Read the value of a system variable and print it to the output stream.
  * The value must fit in expansionbuffer and will be truncated if it doesn't.
  */
+// Read a system variable into the expansion buffer and send it to the printer.
 MyError output_variable(const char* name, Output& output)
 {
     PDriverWS& ws(PDriverWS::instance());
@@ -138,6 +140,7 @@ MyError output_variable(const char* name, Output& output)
 /* Subroutine to multiply two single precision signed numbers together and
  * get a double precision result.
  */
+// Multiply two signed words to get a double-precision result.
 void arith_dpmult(int32_t a, int32_t b, int32_t *lo, int32_t *hi) {
     int64_t result = (int64_t)a * (int64_t)b;
     if (lo) {

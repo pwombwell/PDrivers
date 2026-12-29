@@ -22,8 +22,7 @@
 
 #include <stddef.h>
 
-// Now setup the special scaling required to ensure correct aspect ratio and size.
-// Output:1 <bits/pixel> 1 1 SS <bits/pixel> SM
+// Set the aspect ratio and size for a parallelogram already set up by PAR.
 static MyError outputParallelogramScaling(Sprite::ModeWord spriteMode,
                                           Output& output)
 {
@@ -49,6 +48,7 @@ static MyError outputParallelogramScaling(Sprite::ModeWord spriteMode,
     return nullptr;
 }
 
+// For an explicit matrix, use the sprite eig factors to set the aspect ratio.
 static MyError transsprite_outputscaling(Sprite::ModeWord spriteMode,
                                          const Sprite::PixelRect& sourceRect,
                                          JobWS& job)
@@ -84,6 +84,7 @@ static MyError transsprite_outputscaling(Sprite::ModeWord spriteMode,
     if ((err = output.str(" SM\n")) != nullptr)
         return err;
 
+    // After scaling, X coordinates count bits and Y coordinates count pixels.
     if (sourceRect.x0 != 0 || sourceRect.y0 != 0) {
         if ((err = output.numSpace(sourceRect.x0)) != nullptr)
             return err;
@@ -169,6 +170,7 @@ static MyError handleParallelogram(Output& output, TransformedSprite& block,
             if ((err = mapping.generated.makeTable(modeWord)) != nullptr)
                 return err;
 
+            // Use an 8bpp greyscale mode at the same DPI for the temporary sprite.
             Sprite::ModeWord greyMode = medusa_same_dpi_g256_mode(modeWord);
 
             spriteInfo.setMode(greyMode);
@@ -197,6 +199,7 @@ static MyError handleParallelogram(Output& output, TransformedSprite& block,
     return err;
 }
 
+// `sprite_explicit_matrix`
 static MyError handleMatrix(Output& output, Sprite::Info& spriteInfo,
                             const Sprite::PixelRect& srcRect,
                             TransformedSprite& block, JobWS& job)
@@ -310,6 +313,8 @@ MyError sprite_plottransformed(TransformedSprite& block, CoreJobWS& coreJob)
     Sprite::Pixel parWidth = spriteWidth;
     Sprite::Pixel parHeight = -spriteHeight;   // no source rect: ARM default flip
 
+    // The source coordinates are inclusive at the bottom left and exclusive
+    // at the top right. Clamp them to the sprite before computing the extents.
     if (block.sourceRect) {
         Sprite::PixelRect clipped(*block.sourceRect);
 
@@ -353,7 +358,7 @@ MyError sprite_plottransformed(TransformedSprite& block, CoreJobWS& coreJob)
 #endif
     if ((err = job.gc().save()) != nullptr)
         return err;
-    // From here onwards, non-error returns must return via output_grestore().
+    // All successful exits after the save go through `output_grestore`.
 
     if (srcRect.width() == 0 || srcRect.height() == 0)
         return job.gc().restore();

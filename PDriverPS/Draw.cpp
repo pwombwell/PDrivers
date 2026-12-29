@@ -143,9 +143,8 @@ static MyError draw_outputcapandjoin(const Draw::CapJoin* capJoin,
     return output.str(" CJ\n");
 }
 
-/* Output the Draw transformation (matrix then origin-usersoffset) and flatness.
- * A "gsave" is emitted first.
- */
+// Save the graphics state, then output the Draw matrix, origin offset and
+// flatness. Use the identity matrix when the caller supplies no transform.
 static MyError draw_outputtransformandflatness(const Draw::Matrix* matrix,
                                                Draw::Unit flatness,
                                                Output& output,
@@ -296,7 +295,8 @@ static MyError draw_outputpathforfill(Draw::Path path,
     }
 }
 
-/* As draw_outputpathforfill, but fill each subpath as it completes. */
+// Ignore special subpaths and treat gaps as lines. Unlike
+// `draw_outputpathforfill`, fill each subpath as it completes.
 static MyError draw_outputbysubpaths(Draw::Path path,
                                      PDriverWS& psWS,
                                      Output& output)
@@ -387,11 +387,10 @@ static MyError draw_outputbysubpaths(Draw::Path path,
     }
 }
 
-/* Output a path for stroking.
- * Closed strokes close open components; open strokes do not.
- * Gaps are treated as moves, which can require splitting a component
- * into multiple PostScript path components.
- */
+// PostScript cannot move within a path component without starting a new one.
+// A gap can therefore split a Draw component into several PostScript components,
+// one of which may wrap from the end of the Draw component to its beginning.
+// Only `draw_outputpathforclosedstroke` closes otherwise open components.
 static MyError draw_outputpathforstroke(Draw::Path path,
                                         bool closeOpen,
                                         PDriverWS& psWS,
@@ -584,6 +583,7 @@ MyError draw_boundaryonly(Draw::Path path,
     return job.gc().restore();
 }
 
+// PostScript fills the interior without a separate boundary exclusion rule.
 MyError draw_interiornobdry(Draw::Path path,
                                     uint32_t flags,
                                     const Draw::Matrix* matrix,
@@ -631,16 +631,13 @@ MyError draw_interiorwithbdry(Draw::Path path,
     return draw_boundaryonly(path, matrix, flatness, coreJob);
 }
 
+// PostScript can stroke the path directly if the caps match and neither is triangular.
 static bool draw_stroke_is_easy(const Draw::CapJoin* capJoin)
 {
     return capJoin->startCapStyle() <= 2 &&
            capJoin->startCapStyle() == capJoin->endCapStyle();
 }
 
-/* If both caps are the same and neither is triangular, we can output a
- * PostScript stroke directly. Otherwise, use Draw_ProcessPath to create
- * the outline and fill it.
- */
 MyError draw_strokenobdry(Draw::Path path,
                                   const Draw::Matrix* matrix,
                                   Draw::Unit flatness,
@@ -714,6 +711,7 @@ MyError draw_stroke(Draw::Path path,
         return draw_stroke_easy(path, matrix, flatness, thickness,
                                 capJoin, dashPattern, psWS, output, job, ws);
 
+    // Use Draw_ProcessPath to produce an outline for PostScript to fill.
 #if PSFreeFlatness
     if (flatness == Draw::Unit::zero()) {
         flatness = Draw::Unit::fromRaw(0x200);

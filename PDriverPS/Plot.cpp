@@ -94,6 +94,7 @@ MyError plot_draw_finish(PlotDrawMode mode,
     return nullptr;
 }
 
+// Fill the current clip path in the current drawing colour.
 MyError plot_fillclipbox(CoreJobWS& coreJob)
 {
     JobWS& job = toJobWS(coreJob);

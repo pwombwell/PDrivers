@@ -57,15 +57,11 @@ inline Base::Fixed64<12> osunit16ToMillipoint12(const Base::Fixed64<16>& os) {
     return Base::Fixed64<12>::fromRaw(raw * 25);
 }
 
-// Subroutine to merge a point specified in the rectangle co-ordinate system
+// `pagebox_mergepointintopagebbox`
+// Merge a point specified in the rectangle co-ordinate system
 // (OS units before transformation, relative to the rectangle's bottom left
 // corner) into the page bounding box so far (in points, relative to the
 // bottom left corner of the paper).
-//   Entry: R0,R1 = point
-//          R4-R7 = page bounding box so far
-//          R9 points to rectangle
-//   Exit:  R4-R7 updated
-//          All other registers preserved
 //
 // This requires some rather messy arithmetic. We start with the specified
 // point, which is given in OS units before transformation - i.e. units of 2/5
@@ -231,6 +227,7 @@ if (out.y1 < qY) {
 #endif
 }
 
+// Send the standard definitions, then pass the declared font names to MakePSFont.
 static MyError pagebox_generateprologue_newstyle(JobWS& job)
 {
     MyError err;
@@ -308,7 +305,7 @@ MyError pagebox_setup(int32_t copies,
     (void)copies;
     (void)page_sequence;
 
-    ws.m_countingPass = false;
+    ws.m_countingPass = false; // PostScript never pre-scans the rectangles.
 
 #if PSDebugPageBox
     MyError err = output.str("% pagebox_setup\n");
@@ -337,6 +334,7 @@ MyError pagebox_setup(int32_t copies,
              bounds.x1.raw(),
              bounds.y1.raw());
 
+    // `pagebox_setup_boundingboxloop` merges the four corners of each rectangle.
     while (rect != nullptr) {
         debugLog("bbox rect:%p next:%p bl:%d,%d offset:%d,%d box:%d,%d matrix:%d,%d,%d,%d",
                  rect,
@@ -365,6 +363,7 @@ MyError pagebox_setup(int32_t copies,
              bounds.y1.raw(),
              bounds.isEmpty() ? 1u : 0u);
 
+    // Merge the page bounding box into the job bounding box.
     document.includeBoundingBox(bounds);
     if ((err = output.str("%%Page: ")) != nullptr)
         return err;
@@ -409,6 +408,7 @@ MyError pagebox_setup(int32_t copies,
     if ((err = job.gc().saveVM()) != nullptr)
         return err;
 
+    // Clip to the paper margins set by the application or printer configuration.
     if ((err = output.num(job.pageSize.rect.x0)) != nullptr)
         return err;
     if ((err = output.str(" MP ")) != nullptr)
@@ -450,6 +450,8 @@ MyError pagebox_nextbox(uint32_t& copies,
 
     UserRectangle* rectlist = coreJob.rectlist.head();
 
+    // After the first rectangle, balance the clip save before restoring VM
+    // to the state at the start of the page.
     if (rect != rectlist) {
         if ((err = pagebox_setmaxbox(job)) != nullptr)
             return err;
@@ -457,6 +459,7 @@ MyError pagebox_nextbox(uint32_t& copies,
             return err;
     }
 
+    // `pagebox_nextbox_printingdone` restores page VM and prints the copies.
     if (rect == nullptr) {
         if ((err = job.gc().restoreVM()) != nullptr)
             return err;
@@ -477,7 +480,7 @@ MyError pagebox_nextbox(uint32_t& copies,
     // are defined.
     vdu5_changed(coreJob, (uint32_t)-1);
 
-    // Otherwise, save the VM state for the next rectangle.
+    // Save the VM state for the next rectangle.
     if ((err = job.gc().saveVM()) != nullptr)
         return err;
 
@@ -486,6 +489,7 @@ MyError pagebox_nextbox(uint32_t& copies,
     coreJob.usersbottomleft.x = rect->rectbottomleft.x;
     coreJob.usersbottomleft.y = rect->rectbottomleft.y;
 
+    // Set the origin and transformation in PostScript.
     if ((err = output.writeCoord(rect->rectbottomleft.x)) != nullptr)
         return err;
     if ((err = output.str(" MP ")) != nullptr)
@@ -519,6 +523,7 @@ MyError pagebox_nextbox(uint32_t& copies,
     if ((err = output.str("MC\n")) != nullptr)
         return err;
 
+    // The rectangle boundary is now the maximum clip.
     document.setClipped(false);
 
     rectId = rect->rectangleid;
@@ -528,6 +533,7 @@ MyError pagebox_nextbox(uint32_t& copies,
     return nullptr;
 }
 
+// Return to the rectangle's maximum clip by restoring the last graphics save.
 MyError pagebox_setmaxbox(CoreJobWS& coreJob)
 {
     MyError err;
@@ -612,6 +618,8 @@ MyError pagebox_generateprologue(JobWS& job)
     if (err)
         return err;
 
+    // Send feed code first, as it may redefine operators such as showpage
+    // that the prologue will use.
     if (!job.illustrationjob) {
         if ((err = pagebox_insertfile(psfeed_filename, job)) != nullptr)
             return err;
@@ -622,7 +630,7 @@ MyError pagebox_generateprologue(JobWS& job)
         if ((err = pagebox_generateprologue_newstyle(job)) != nullptr)
             return err;
     } else {
-        /* Old style application. */
+        // `pagebox_generateprologue_oldstyle`
         if (document.verbose()) {
             if ((err = pagebox_insertfile(prologue_filename, job)) != nullptr)
                 return err;
@@ -634,6 +642,7 @@ MyError pagebox_generateprologue(JobWS& job)
                 return err;
 #endif
 
+            // Intersect the list of available fonts with the list of known mappings.
             char buffer[48];
             int32_t list_context = 0;
             fonts.resetDeclaredFonts();
@@ -689,6 +698,7 @@ MyError pagebox_generateprologue(JobWS& job)
     if (job.illustrationjob)
         return nullptr;
 
+    // Insert the paper code and the setup code from PDriver$PSextra.
     if ((err = output.str("%%BeginSetup\n")) != nullptr)
         return err;
 
@@ -739,9 +749,7 @@ const char pspaper_filename[] = "<PDriver$PSPaper>";
 //   (c) If a "%" appears in a line that doesn't start "%%" or "%!", it and
 //       all characters up to but not including the next new line are removed.
 // This is done using a finite state machine driven by the characters read.
-// Entry: R0 -> name of variable holding file name (relative to <PDriver$Dir>
-//              or PDriver:).
-// Exit:  All registers preserved
+// The file name is relative to <PDriver$Dir> or PDriver:.
 // `pagebox_insertfile`
 MyError pagebox_insertfile(const char* filename, JobWS& job)
 {
