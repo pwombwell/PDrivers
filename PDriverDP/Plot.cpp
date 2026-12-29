@@ -157,6 +157,25 @@ MyError plot_draw_finish(PlotDrawMode mode,
     return nullptr;
 }
 
+#if RealDottedLines
+// `plot_dottedbothends`
+MyError plot_dottedbothends(const Point<OS::Unit>& p0,
+                            const Point<OS::Unit>& p1,
+                            const Point<OS::Unit>& p2,
+                            CoreJobWS& coreJob)
+{
+    DP::PlotWorkspace& plot = toJobWS(coreJob).plotWS();
+    Draw::DashPattern& dash = plot.dashPattern();
+    dash.m_startOffset = Draw::Unit::zero();
+    dash.m_elementCount = plotGenerateDotDash(coreJob, plot.dashPatternElements());
+
+    plot.setDashStyle(&dash);
+    MyError err = plot_linebothends(p0, p1, p2, coreJob);
+    plot.clearDashStyle();
+    return err;
+}
+#endif
+
 // Draw a rectangle for CLG without changing the background colour.
 MyError plot_fillclipbox(CoreJobWS& coreJob)
 {

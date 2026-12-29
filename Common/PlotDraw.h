@@ -27,6 +27,11 @@ MyError plot_draw_bezier(const Draw::Point& control1,
 MyError plot_draw_close(CoreJobWS& coreJob);
 MyError plot_draw_finish(PlotDrawMode mode, CoreJobWS& coreJob);
 
+#if RealDottedLines
+// Returns the number of dash runs. The caller provides room for 66 elements.
+uint32_t plotGenerateDotDash(const CoreJobWS& job, Draw::Unit* elements);
+#endif
+
 // Implements (in Device.h order):
 //  plot_linebothends
 //  plot_linestartonly
@@ -34,7 +39,7 @@ MyError plot_draw_finish(PlotDrawMode mode, CoreJobWS& coreJob);
 //  plot_linenoends
 //  plot_line
 //  #if defined(RealDottedLines) && RealDottedLines
-//      plot_dottedbothends
+//      plot_dottedbothends (backend)
 //      plot_dottedstartonly
 //      plot_dottedendonly
 //      plot_dottednoends

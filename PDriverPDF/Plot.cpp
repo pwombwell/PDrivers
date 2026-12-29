@@ -137,7 +137,6 @@ static MyError plotOutputDashPattern(const Draw::Unit* dashValues,
     return output.str("] 0 d\n");
 }
 
-// Uses helpers now in Common/PlotDraw.cpp.
 MyError plot_dottedbothends(const Point<OS::Unit>& p0,
                             const Point<OS::Unit>& p1,
                             const Point<OS::Unit>& p2,
@@ -152,15 +151,15 @@ MyError plot_dottedbothends(const Point<OS::Unit>& p0,
         return err;
 
     Draw::Unit dashValues[66];
-    uint32_t dashCount = 0;
-    if ((err = plotGenerateDotDash(dashValues, dashCount)) != nullptr)
-        return err;
+    uint32_t dashCount = plotGenerateDotDash(coreJob, dashValues);
 
     if ((err = output.str("q\n")) != nullptr)
         return err;
     if ((err = plotOutputDashPattern(dashValues, dashCount, output)) != nullptr)
         return err;
-    if ((err = plot_dotted_path(p0, p1, coreJob)) != nullptr)
+    if ((err = plot_draw_move(Draw::fromOSUnit(p1), coreJob)) != nullptr)
+        return err;
+    if ((err = plot_draw_line(Draw::fromOSUnit(p0), coreJob)) != nullptr)
         return err;
     if ((err = plot_draw_finish(PlotDrawMode_Stroke, coreJob)) != nullptr)
         return err;

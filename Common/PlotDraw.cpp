@@ -2,6 +2,10 @@
 
 #include "PlotDraw.h"
 
+#if RealDottedLines
+#include "Core/Job.h"
+#endif
+
 #include <stdint.h>
 
 // `plot_timesK` - Scale a quarter-circle Bézier control point.
@@ -522,51 +526,9 @@ MyError plot_line(const Point<OS::Unit>& p0,
 }
 
 #if defined(RealDottedLines) && RealDottedLines
-static MyError plot_dotted_path(const Point<OS::Unit>& p0,
-                                const Point<OS::Unit>& p1,
-                                CoreJobWS& coreJob)
-{
-    MyError err = plot_draw_move(Draw::fromOSUnit(p1), coreJob);
-    if (err != nullptr)
-        return err;
-
-    return plot_draw_line(Draw::fromOSUnit(p0), coreJob);
-}
-
 // `plot_generate_dot_dash`
-static MyError generateDotDash(JobWS& job)
+uint32_t plotGenerateDotDash(const CoreJobWS& job, Draw::Unit* elements)
 {
-    // read dot-dash length
-    // Read graphics status. R1 returns the dot-dash length modulo 64.
-    uint32_t r0 = 163;
-    uint32_t r1 = 242;
-    uint32_t r2 = 65;
-    MyError err = XOS_Byte(&r0, &r1, &r2);
-    if (err != nullptr)
-        return err;
-
-    uint32_t length = r1 & 0x3f;  // 6 bit length only
-    if (length == 0)
-        length = 64u;
-
-    Draw::DashPattern* pattern = job.plot().dashPattern();
-    Draw::Unit* elements = job.plot().dashPatternElements();
-    job.plot().setDashStyle(pattern);
-
-    // read character defn 6 (dot dash patttern)
-    // Rather than use a 9-byte buffer, use a 3-word buffer and ignore the
-    // first three bytes. This aligns the reads, and avoids over-reading,
-    // which the original ARM code does (harmlessly, as it reuses a buffer).
-    union {
-        uint32_t w[3];
-        uint8_t  b[3 * 4];
-    } buffer;
-    buffer.b[3] = 6;
-    if ((err = XOS_Word(10, &buffer.b[3])) != nullptr)
-        return err;
-
-    uint64_t bits = ((uint64_t)buffer.w[2] << 32) | buffer.w[1];
-
     // Convert consecutive dots and gaps into alternating run lengths.
     //
     // Intentionally reads the last bit, unlike the original PDriver ARM
@@ -577,9 +539,9 @@ static MyError generateDotDash(JobWS& job)
     Draw::Unit accum = Draw::Unit::zero();
     int state = 1; // Draw starts on, so a leading gap flushes a zero-length dot.
 
-    for (uint32_t i = 0; i < length; ++i) {
-        const int bit = (bits >> 63) & 1;
-        bits <<= 1;
+    // The job saves the bytes in VDU 23,6 order, high bit first in each byte.
+    for (uint32_t i = 0; i < job.dottedlength; ++i) {
+        const int bit = (job.dottedpattern[i / 8] >> (7 - i % 8)) & 1;
         if (bit == state) {
             accum += dotLength;
         } else {
@@ -591,39 +553,11 @@ static MyError generateDotDash(JobWS& job)
 
     elements[count++] = accum;
 
-    pattern->m_startOffset = Draw::Unit::zero();
     // Draw flips the phase at each repeat of an odd-length run list.
     if ((count & 1) != 0)
         elements[count++] = Draw::Unit::zero(); // End on a gap without adding length.
 
-    pattern->m_elementCount = count;
-
-    return nullptr;
-}
-
-// PDriverPS has an alternative implementation of this that creates
-// a Postscript array. Possibly don't include this function, or just
-// use a common Draw-path implementation.
-MyError plot_dottedbothends(const Point<OS::Unit>& p0,
-                            const Point<OS::Unit>& p1,
-                            const Point<OS::Unit>& p2,
-                            CoreJobWS& coreJob)
-{
-    (void)p2;
-    JobWS& job = toJobWS(coreJob);
-
-    MyError err;
-
-    if ((err = generateDotDash(job)) != nullptr)
-        return err;
-    if ((err = plot_draw_start(PlotDrawMode_Stroke, coreJob)) != nullptr)
-        return err;
-    if ((err = plot_dotted_path(p0, p1, coreJob)) != nullptr)
-        return err;
-
-    err = plot_draw_finish(PlotDrawMode_Stroke, coreJob);
-    job.plot().clearDashStyle();
-    return err;
+    return count;
 }
 
 MyError plot_dottedstartonly(const Point<OS::Unit>& p0,

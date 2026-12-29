@@ -20,12 +20,12 @@ CoreJobWS::CoreJobWS(FileHandle file, bool illustration, CoreWS& ws)
 #endif
     , fontplotseqlen(0)
     , m_cursorControl(0)
-    , dottedlength(0)
     , currentsprite()
     , fontcoloffset(0)
     , m_persistentError(false)
 {
     jobspriteparams.setToScreen();
+    setDefaultDotPattern();
 
     memset(textbuffer, 0, sizeof(textbuffer));
     memset(fontpalette, 0xff, sizeof(fontpalette));

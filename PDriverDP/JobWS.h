@@ -291,7 +291,7 @@ public:
 
     Draw::Path path() { return Draw::Path(m_path); }
 
-    const Draw::DashPattern& dashPattern() { return m_dashPattern; }
+    Draw::DashPattern& dashPattern() { return m_dashPattern; }
     Draw::Unit* dashPatternElements() { return &m_dashPattern.m_element[0]; }
     const Draw::DashPattern* dashStyle() const { return m_dashStyle; }
     Draw::PathComponent*& pathCursor() { return m_pathPtr; }
