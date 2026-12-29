@@ -68,7 +68,9 @@ void CoreJobWS::setDefaultDotPattern()
     dottedlength = sizeof(dottedpattern);
 #if RealDottedLines
     m_dottedPhase = 0;
-    m_dottedPlotPixels = 0;
+    m_dottedSpan.leading = 0;
+    m_dottedSpan.visible = 0;
+    m_dottedSpan.trailing = 0;
 #endif
 }
 
@@ -79,12 +81,18 @@ void CoreJobWS::setDotPattern(const uint8_t* pattern)
 
 #if RealDottedLines
 // `DotDash20` reloads the configured pattern only when a cycle is exhausted.
-void CoreJobWS::advanceDotDash()
+void CoreJobWS::advanceDotDash(int64_t pixels)
 {
-    const int64_t bits = m_dottedPhase + m_dottedPlotPixels;
-    if (m_dottedPlotPixels != 0 && (m_dottedPhase == 0 || bits >= dottedlength))
+    const int64_t bits = m_dottedPhase + pixels;
+    if (pixels != 0 && (m_dottedPhase == 0 || bits >= dottedlength))
         memcpy(m_dottedCycle, dottedpattern, sizeof(m_dottedCycle));
 
     m_dottedPhase = bits % dottedlength;
+}
+
+// `AdvanceDotPattern` drops whole cycles before checking for a reload.
+void CoreJobWS::skipDotDash(int64_t pixels)
+{
+    advanceDotDash(pixels % dottedlength);
 }
 #endif

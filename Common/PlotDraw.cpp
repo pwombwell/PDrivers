@@ -578,14 +578,21 @@ static bool dotDashCycleChanged(const CoreJobWS& job)
            (bits != 0 && ((job.m_dottedCycle[bytes] ^ job.dottedpattern[bytes]) >> (8 - bits)) != 0);
 }
 
-// Place the cycle boundary on the vector line using the VDU's pixel count.
-static Draw::Point dotDashPoint(const Draw::Point& start, const Draw::Point& end,
-                                 uint32_t pixel, int64_t pixels)
+static Draw::Unit dotDashCoordinate(Draw::Unit start, Draw::Unit end,
+                                    uint64_t pixel, uint64_t pixels)
 {
-    const int64_t dx = int64_t(end.x.raw()) - start.x.raw();
-    const int64_t dy = int64_t(end.y.raw()) - start.y.raw();
-    return Draw::Point(Draw::Unit::fromRaw(start.x.raw() + dx * pixel / pixels),
-                       Draw::Unit::fromRaw(start.y.raw() + dy * pixel / pixels));
+    const int64_t delta = int64_t(end.raw()) - start.raw();
+    const uint64_t distance = delta < 0 ? -delta : delta;
+    const int64_t offset = distance * pixel / pixels;
+    return Draw::Unit::fromRaw(start.raw() + (delta < 0 ? -offset : offset));
+}
+
+// Map raster step boundaries onto the vector line.
+static Draw::Point dotDashPoint(const Draw::Point& start, const Draw::Point& end,
+                                 int64_t pixel, int64_t pixels)
+{
+    return Draw::Point(dotDashCoordinate(start.x, end.x, pixel, pixels),
+                       dotDashCoordinate(start.y, end.y, pixel, pixels));
 }
 
 static MyError plotDotDashRemainder(const Draw::Point& start, const Draw::Point& end,
@@ -602,9 +609,9 @@ static MyError plotDotDashRemainder(const Draw::Point& start, const Draw::Point&
             MyError err = plot_draw_start(PlotDrawMode_Stroke, job);
             if (err != nullptr)
                 return err;
-            if ((err = plot_draw_move(dotDashPoint(start, end, runStart, job.m_dottedPlotPixels), job)) != nullptr)
+            if ((err = plot_draw_move(dotDashPoint(start, end, runStart, job.m_dottedSpan.visible), job)) != nullptr)
                 return err;
-            if ((err = plot_draw_line(dotDashPoint(start, end, pixel, job.m_dottedPlotPixels), job)) != nullptr)
+            if ((err = plot_draw_line(dotDashPoint(start, end, pixel, job.m_dottedSpan.visible), job)) != nullptr)
                 return err;
             if ((err = plot_draw_finish(PlotDrawMode_Stroke, job)) != nullptr)
                 return err;
@@ -620,19 +627,25 @@ MyError plot_dottedbothends(const Point<OS::Unit>& p0,
                             CoreJobWS& job)
 {
     (void)p2;
-    const Draw::Point start = Draw::fromOSUnit(p1);
-    const Draw::Point end = Draw::fromOSUnit(p0);
+    const DotDashSpan& span = job.m_dottedSpan;
+    const int64_t steps = span.leading + span.visible + span.trailing - 1;
+    const Draw::Point fullStart = Draw::fromOSUnit(p1);
+    const Draw::Point fullEnd = Draw::fromOSUnit(p0);
+    const Draw::Point start = span.leading == 0 ? fullStart :
+        dotDashPoint(fullStart, fullEnd, span.leading, steps);
+    const Draw::Point end = span.trailing == 0 ? fullEnd :
+        dotDashPoint(fullStart, fullEnd, span.leading + span.visible, steps);
 
     if (job.m_dottedPhase == 0 || !dotDashCycleChanged(job))
         return plot_draw_dashed(start, end, job.m_dottedPhase, job);
 
     const uint32_t remaining = job.dottedlength - job.m_dottedPhase;
-    const uint32_t oldPixels = job.m_dottedPlotPixels < remaining ? job.m_dottedPlotPixels : remaining;
+    const uint32_t oldPixels = span.visible < remaining ? span.visible : remaining;
     MyError err = plotDotDashRemainder(start, end, oldPixels, job);
-    if (err != nullptr || job.m_dottedPlotPixels <= remaining)
+    if (err != nullptr || span.visible <= remaining)
         return err;
 
-    const Draw::Point boundary = dotDashPoint(start, end, remaining, job.m_dottedPlotPixels);
+    const Draw::Point boundary = dotDashPoint(start, end, remaining, span.visible);
     return plot_draw_dashed(boundary, end, 0, job);
 }
 

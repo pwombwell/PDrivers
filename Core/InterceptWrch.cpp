@@ -543,22 +543,75 @@ static const PlotDispatch wrch_plot_dispatch[] = {
 };
 
 #if RealDottedLines
-// `LineDrawDotted` counts pixels on the major axis before clipping.
-static int64_t dottedPixelCount(const Point<OS::Unit>& start,
-                                 const Point<OS::Unit>& end,
-                                 const ScreenVars& vars, uint8_t plotType)
+// Find the first Bresenham step whose distance along this axis reaches the limit.
+static int64_t firstDotAt(int64_t first, int64_t last, uint64_t delta,
+                          uint64_t bias, uint64_t steps, int64_t limit)
 {
-    int64_t dx = int64_t(end.x.raw() >> vars.currxeig) - (start.x.raw() >> vars.currxeig);
-    int64_t dy = int64_t(end.y.raw() >> vars.curryeig) - (start.y.raw() >> vars.curryeig);
-    if (dx < 0)
-        dx = -dx;
-    if (dy < 0)
-        dy = -dy;
+    if (limit <= 0)
+        return first;
+    while (first < last) {
+        const int64_t mid = first + (last - first) / 2;
+        if ((uint64_t(mid) * delta + bias) / steps < uint64_t(limit))
+            first = mid + 1;
+        else
+            last = mid;
+    }
+    return first;
+}
 
-    int64_t count = (dx > dy ? dx : dy) + 1;
-    count -= (plotType & 0x20u) != 0; // Extension omits the first pixel.
-    count -= (plotType & 0x08u) != 0; // Omit the final pixel.
-    return count > 0 ? count : 0;
+static void clipDotDashAxis(int64_t start, int64_t delta, int64_t low, int64_t high,
+                            uint64_t bias, uint64_t steps, int64_t& first, int64_t& last)
+{
+    const int64_t enter = delta < 0 ? start - high : low - start;
+    const int64_t leave = delta < 0 ? start - low : high - start;
+    const uint64_t distance = delta < 0 ? -delta : delta;
+    first = firstDotAt(first, last, distance, bias, steps, enter);
+    last = firstDotAt(first, last, distance, bias, steps, leave + 1);
+}
+
+// `LineDrawDotted` counts steps before clipping. Use the `GenLineParm` bias
+// to find the visible interval on the same raster line in either direction.
+static DotDashSpan clipDottedPlot(const Point<OS::Unit>& start, const Point<OS::Unit>& end,
+                                 const CoreJobWS& job, uint8_t plotType)
+{
+    const uint32_t xEig = job.screenVars.currxeig;
+    const uint32_t yEig = job.screenVars.curryeig;
+    const int64_t x = start.x.raw() >> xEig;
+    const int64_t y = start.y.raw() >> yEig;
+    const int64_t dx = (end.x.raw() >> xEig) - x;
+    const int64_t dy = (end.y.raw() >> yEig) - y;
+    const uint64_t width = dx < 0 ? -dx : dx;
+    const uint64_t height = dy < 0 ? -dy : dy;
+    const uint64_t major = width > height ? width : height;
+
+    const int64_t firstPixel = (plotType & 0x20u) != 0; // Extension omits the first pixel.
+    const int64_t pastLastPixel = int64_t(major) + 1 - ((plotType & 0x08u) != 0);
+    DotDashSpan span = {0, 0, 0};
+    if (firstPixel >= pastLastPixel)
+        return span;
+
+    int64_t first = firstPixel;
+    int64_t last = pastLastPixel;
+    const Rect<OS::Unit>& box = job.graphicswindow;
+    if (box.isEmpty()) {
+        span.leading = last - first;
+        return span;
+    }
+
+    const uint64_t steps = major != 0 ? major : 1;
+    const uint64_t midpoint = (steps - (dy >= dx)) / 2;
+    const uint64_t xBias = width < height ? midpoint : 0;
+    const uint64_t yBias = height < width ? steps - 1 - midpoint : 0;
+    clipDotDashAxis(x, dx, box.x0.raw() >> xEig, (int64_t(box.x1.raw()) - 1) >> xEig,
+                   xBias, steps, first, last);
+    clipDotDashAxis(y, dy, box.y0.raw() >> yEig, (int64_t(box.y1.raw()) - 1) >> yEig,
+                   yBias, steps, first, last);
+
+    // `LineOutsideWindow` skips the entire PLOT in one operation.
+    span.leading = first == last ? pastLastPixel - firstPixel : first - firstPixel;
+    span.visible = last - first;
+    span.trailing = first == last ? 0 : pastLastPixel - last;
+    return span;
 }
 #endif
 
@@ -606,7 +659,8 @@ MyError InterceptWrch::plot()
         if ((plot_type & 0x20u) == 0)
             m_job.m_dottedPhase = 0;
 
-        m_job.m_dottedPlotPixels = dottedPixelCount(p1, p0, m_job.screenVars, plot_type);
+        m_job.m_dottedSpan = clipDottedPlot(p1, p0, m_job, plot_type);
+        m_job.skipDotDash(m_job.m_dottedSpan.leading);
     }
 #endif
 
@@ -617,7 +671,7 @@ MyError InterceptWrch::plot()
     uint32_t colour_type = plot_type & 0x03u;
     bool want_background = (colour_type == 3); // can't move forward due to goto.
 #if RealDottedLines
-    if (dotted && m_job.m_dottedPlotPixels == 0)
+    if (dotted && m_job.m_dottedSpan.visible == 0)
         goto normal_return;
 #endif
     if (colour_type == 0|| colour_type == 2)
@@ -634,9 +688,11 @@ MyError InterceptWrch::plot()
 
 normal_return:
 #if RealDottedLines
-    // Dotted PLOTs consume pixels even when the colour action has no effect.
-    if (dotted)
-        m_job.advanceDotDash();
+    // `DotDash60` skips the clipped tail after consuming the visible pixels.
+    if (dotted) {
+        m_job.advanceDotDash(m_job.m_dottedSpan.visible);
+        m_job.skipDotDash(m_job.m_dottedSpan.trailing);
+    }
 #endif
 #if DoFontSpriteVdu
     if (m_job.doingfontplot == 0u)

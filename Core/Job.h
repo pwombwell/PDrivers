@@ -18,6 +18,14 @@
 class JobWS;
 class CoreWS;
 
+#if RealDottedLines
+struct DotDashSpan {
+    int64_t leading;
+    int64_t visible;
+    int64_t trailing;
+};
+#endif
+
 // Print job. Probably rename JobCore?
 class CoreJobWS {
 public:
@@ -54,7 +62,8 @@ public:
     void setDotPattern(const uint8_t* pattern);
     void setDefaultDotPattern();
 #if RealDottedLines
-    void advanceDotDash();
+    void advanceDotDash(int64_t pixels);
+    void skipDotDash(int64_t pixels);
 #endif
 
 public:
@@ -132,7 +141,7 @@ public:
 #if RealDottedLines
     uint8_t m_dottedCycle[8]; // Pattern loaded at the start of the current cycle.
     uint8_t m_dottedPhase; // Index of the next bit in the dot-dash cycle.
-    int64_t m_dottedPlotPixels;
+    DotDashSpan m_dottedSpan;
 #endif
 
     Sprite::Selector currentsprite;
