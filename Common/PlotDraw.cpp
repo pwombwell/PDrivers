@@ -572,27 +572,29 @@ static MyError generateDotDash(JobWS& job)
     // Intentionally reads the last bit, unlike the original PDriver ARM
     // algorithm - the kernel's VDU consumes the last bit before restarting
     // the pattern (`vdugraff.s`, `DotDash20`).
+    const Draw::Unit dotLength = Draw::fromOSUnit(OS::Unit(2)); // &200 per bit in the ARM
     uint32_t count = 0;
-    Draw::Unit accum = Draw::Unit(0);
-    int state = 1; // dot
+    Draw::Unit accum = Draw::Unit::zero();
+    int state = 1; // Draw starts on, so a leading gap flushes a zero-length dot.
 
     for (uint32_t i = 0; i < length; ++i) {
         const int bit = (bits >> 63) & 1;
         bits <<= 1;
         if (bit == state) {
-            accum += Draw::Unit(2);
+            accum += dotLength;
         } else {
             elements[count++] = accum;
-            accum = Draw::Unit(2);
+            accum = dotLength;
             state ^= 1;
         }
     }
 
     elements[count++] = accum;
 
-    pattern->m_startOffset = Draw::Unit(0); // always start at the beginning(!)
-    if ((count & 1) != 0)       // even pattern length?
-        elements[count++] = Draw::Unit(0);  // force realignment
+    pattern->m_startOffset = Draw::Unit::zero();
+    // Draw flips the phase at each repeat of an odd-length run list.
+    if ((count & 1) != 0)
+        elements[count++] = Draw::Unit::zero(); // End on a gap without adding length.
 
     pattern->m_elementCount = count;
 
