@@ -1,5 +1,6 @@
 #include "Core/PDriver.h"
 
+#include "Colour.h"
 #include "GlobalWS.h"
 #include "JobWS.h"
 #include "Output.h"
@@ -132,7 +133,7 @@ static MyError handleParallelogram(Output& output, TransformedSprite& block,
         if ((err = sprite_checkR5bit4(block.sprite, block.plotAction, mapping)) != nullptr)
             return err;
 
-        if (!spriteInfo.hasMask())
+        if (!spriteInfo.hasMask() && !job.document().level3())
             useMask = false;
 
         if ((block.plotAction & Sprite::PlotAction_GCOLMask) != OS::GCOLAction_Src)
@@ -142,7 +143,7 @@ static MyError handleParallelogram(Output& output, TransformedSprite& block,
     OS::Mode spriteMode(spriteInfo.mode());
 
 #if Medusa
-    if (!block.isMaskPlot()) {
+    if (!block.isMaskPlot() && !job.document().level3()) {
         uint32_t log2bpp;
         if ((err = OS::xreadModeVariable(spriteMode, OS::ModeVar_Log2BPP, log2bpp)) != nullptr)
             return err;
@@ -230,7 +231,7 @@ static MyError handleMatrix(Output& output, Sprite::Info& spriteInfo,
         if ((err = sprite_checkR5bit4(block.sprite, block.plotAction, mapping)) != nullptr)
             return err;
 
-        if (!spriteInfo.hasMask())
+        if (!spriteInfo.hasMask() && !job.document().level3())
             useMask = false;
     }
 
@@ -240,7 +241,7 @@ static MyError handleMatrix(Output& output, Sprite::Info& spriteInfo,
     OS::Mode spriteMode(spriteInfo.mode());
 #if Medusa
 
-    if (!block.isMaskPlot()) {
+    if (!block.isMaskPlot() && !job.document().level3()) {
         uint32_t log2bpp;
         if ((err = OS::xreadModeVariable(spriteMode, OS::ModeVar_Log2BPP, log2bpp)) != nullptr)
             return err;
@@ -354,6 +355,10 @@ MyError sprite_plottransformed(TransformedSprite& block, CoreJobWS& coreJob)
 #if PSCoordSpeedUps
     if ((err = ensure_OScoords(output, job)) != nullptr)
         return err;
+    if (job.document().level3() && block.isMaskPlot()) {
+        if ((err = colour_ensure(job)) != nullptr)
+            return err;
+    }
 #endif
     if ((err = job.gc().save()) != nullptr)
         return err;

@@ -227,6 +227,18 @@ if (out.y1 < qY) {
 #endif
 }
 
+static MyError pagebox_insertprologue2(JobWS& job)
+{
+    // A Level 3 printer definition selects an extension to the Level 2 prologue.
+    if (job.document().level3()) {
+        MyError err = pagebox_insertfile("Printers:ps.PSfiles.Level2.PSprolog2", job);
+        if (err)
+            return err;
+    }
+
+    return pagebox_insertfile(prologue2_filename, job);
+}
+
 // Send the standard definitions, then pass the declared font names to MakePSFont.
 static MyError pagebox_generateprologue_newstyle(JobWS& job)
 {
@@ -244,7 +256,7 @@ static MyError pagebox_generateprologue_newstyle(JobWS& job)
 
     document.setVerbose(false);
 
-    if ((err = pagebox_insertfile(prologue2_filename, job)) != nullptr)
+    if ((err = pagebox_insertprologue2(job)) != nullptr)
         return err;
 
     DeclaredFont* node = fonts.firstDeclaredFont();
@@ -634,7 +646,7 @@ MyError pagebox_generateprologue(JobWS& job)
         if (document.verbose()) {
             if ((err = pagebox_insertfile(prologue_filename, job)) != nullptr)
                 return err;
-            if ((err = pagebox_insertfile(prologue2_filename, job)) != nullptr)
+            if ((err = pagebox_insertprologue2(job)) != nullptr)
                 return err;
         } else {
 #if PSDebugPageBox

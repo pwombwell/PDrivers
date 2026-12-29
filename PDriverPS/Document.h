@@ -98,6 +98,7 @@ public:
     bool accents() const { return !!(m_flags & Flag_Accents); }
 
     bool level1() const { return m_level == Level_L1; }
+    bool level3() const { return m_level == Level_L3; }
     Level level() const { return m_level; }
 
     bool shouldSendPrologue() const { return !!(m_flags & Flag_SendPrologue); }

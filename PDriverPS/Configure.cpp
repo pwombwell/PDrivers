@@ -105,7 +105,7 @@ MyError configure_setprinter(CoreWS& ws)
 //        R0: bit 1 set if a verbose prologue is required.
 //        R0: bit 2 set if auto-accent generation is required
 //        R0: bit 3-7 define target 'level'
-//            currently, driver just checks bit 3; set if target is Level 2 (else Level 1)
+//            encoded as the PostScript language level minus one
 MyError configure_setdriver(const OS::Regs& regs, CoreWS& ws)
 {
     PDriverWS& psWS = *(PDriverWS *)&ws;

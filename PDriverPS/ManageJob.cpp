@@ -178,6 +178,11 @@ MyError managejob_init(const char *title, CoreJobWS& coreJobWS)
             return err;
     }
 
+    if (job.document().level3()) {
+        if ((err = output.str("%%LanguageLevel: 3\n")) != nullptr)
+            return err;
+    }
+
     // The page count, bounds and font lists are supplied in the trailer.
     if ((err = output.str("%%Pages: (atend)")) != nullptr)
         return err;

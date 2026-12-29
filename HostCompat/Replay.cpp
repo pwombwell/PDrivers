@@ -872,12 +872,8 @@ static bool dispatch(const std::vector<std::string>& tokens,
         err = ensureConfigured(replay);
         if (err == nullptr) {
             OS::Regs regs;
-            regs[0] = argUnsigned(tokens, 0, 0);
-            regs[1] = argUnsigned(tokens, 1, 0);
-            regs[2] = argUnsigned(tokens, 2, 0);
-            regs[3] = argUnsigned(tokens, 3, 0);
-            regs[4] = argUnsigned(tokens, 4, 0);
-            regs[5] = argUnsigned(tokens, 5, 0);
+            for (size_t i = 0; i < 6; ++i)
+                regs[i] = argUnsigned(tokens, i + 1, 0);
             err = configure_setdriver(regs, replay.m_ws);
         }
     } else if (op == "managejob_allocate") {

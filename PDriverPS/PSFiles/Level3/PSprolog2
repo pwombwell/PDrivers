@@ -1,0 +1,51 @@
+%% Level 3 extension for the PostScript printer driver.
+%% PDriverPS emits the Level 2 prologue before this file.
+
+PDdict begin
+
+%% Open the transport and image filters separately so that the caller can
+%% consume the ASCII85 end marker even if the image ends before the filter.
+/S3Data {
+    currentfile /ASCII85Decode filter
+    dup /RunLengthDecode filter
+} BD
+
+%% width height bits colourspace decode masked S3
+%% ImageType 3, InterleaveType 2 uses a packed mask row before each image row.
+/S3 {
+    9 dict begin
+    /masked exch def
+    /decode exch def
+    /space exch def
+    /bits exch def
+    /height exch def
+    /width exch def
+    GS
+    space setcolorspace
+    S3Data /data exch def
+    <<
+        /ImageType 1 /Width width /Height height /ImageMatrix SMat
+        /BitsPerComponent bits /Decode decode /DataSource data
+    >> /imageData exch def
+    masked {
+        <<
+            /ImageType 3 /InterleaveType 2
+            /DataDict imageData
+            /MaskDict <<
+                /ImageType 1 /Width width /Height height /ImageMatrix SMat
+                /BitsPerComponent 1 /Decode [1 0]
+            >>
+        >>
+    } { imageData } ifelse
+    image
+    flushfile
+    GR
+    end
+} BD
+
+%% width height S3M paints a standalone stencil in the current colour.
+/S3M {
+    true SMat S3Data exch 6 1 roll imagemask flushfile
+} BD
+
+end

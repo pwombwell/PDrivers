@@ -58,6 +58,23 @@ static MyError sprite_translateby(int32_t dx,
 }
 
 #if Medusa
+typedef uint32_t (*SpriteMap16)(uint32_t, int);
+
+static MyError sprite_map16_for_mode(OS::Mode mode, uint32_t modeFlags, SpriteMap16& map)
+{
+    uint32_t ncolour;
+    MyError err = OS::xreadModeVariable(mode, OS::ModeVar_NColour, ncolour);
+    if (err)
+        return err;
+
+    uint32_t colours = ncolour + 1;
+    if (colours == 65536 && (modeFlags & ModeFlag_FullPalette))
+        colours >>= 1;
+    map = colours < 32768 ? sprite_map444
+                         : colours == 32768 ? sprite_map555 : sprite_map565;
+    return nullptr;
+}
+
 MyError sprite_output32bpp(const Sprite::Selector& spriteSel,
                            const Sprite::Info& spriteInfo,
                            const Sprite::PixelRect& sourceRect,
@@ -236,23 +253,9 @@ MyError sprite_output16bpp(const Sprite::Selector& spriteSel,
                                      modeFlags)) != nullptr)
         return err;
 
-    uint32_t ncolour;
-    if ((err = OS::xreadModeVariable(hdr.mode(),
-                                     OS::ModeVar_NColour,
-                                     ncolour)) != nullptr)
+    SpriteMap16 map_fn;
+    if ((err = sprite_map16_for_mode(hdr.mode(), modeFlags, map_fn)) != nullptr)
         return err;
-
-    ncolour++;
-    if (ncolour == 65536u && (modeFlags & ModeFlag_FullPalette) != 0u) {
-        ncolour >>= 1;
-    }
-
-    uint32_t (*map_fn)(uint32_t, int) = sprite_map565;
-    if (ncolour < 32768u) {
-        map_fn = sprite_map444;
-    } else if (ncolour == 32768u) {
-        map_fn = sprite_map555;
-    }
     int rgb = (modeFlags & ModeFlag_DataFormatSub_RGB) != 0u;
 
     uint32_t mask_row_bytes = 0;
@@ -360,6 +363,240 @@ inline uint32_t greyToRGB(uint8_t grey)
 {
     // Well, bbggrr00.
     return (grey << 24) | (grey << 16) | (grey << 8);
+}
+
+static uint32_t spritePaletteRGB(uint32_t index, const ColourMapping& mapping,
+                                 bool wideTable, const JobWS& job)
+{
+    if (mapping.kind == ColourMapping::Palette)
+        return mapping.palette[index].on;
+    if (mapping.kind == ColourMapping::ColourTrans) {
+        if (wideTable)
+            return reinterpret_cast<const uint32_t*>(mapping.table)[index];
+        uint8_t value = mapping.byteTable()[index];
+        return job.info.isColour() ? toColourJob(job).lookupPixelValue(value)
+                                   : greyToRGB(value);
+    }
+    return pixval_lookup(index);
+}
+
+static MyError outputLevel3Palette(const Sprite::HeaderView& header,
+                                    const ColourMapping& mapping,
+                                    uint32_t bpp, bool wideTable, JobWS& job)
+{
+    Output& output(job.output());
+    MyError err;
+    const bool colour = job.info.isColour();
+    uint32_t entries = 1u << bpp;
+    Sprite::Palette palette = header.palette();
+    const bool useEmbeddedPalette = mapping.kind == ColourMapping::None
+                                  && palette.size() == entries;
+    if ((err = output.str(colour ? "[/Indexed /DeviceRGB " : "[/Indexed /DeviceGray ")) != nullptr)
+        return err;
+    if ((err = output.numSpace(entries - 1)) != nullptr)
+        return err;
+    if ((err = output.str('<')) != nullptr)
+        return err;
+    for (uint32_t i = 0; i < entries; ++i) {
+        uint32_t rgb = useEmbeddedPalette ? palette[i].on
+                     : spritePaletteRGB(i, mapping, wideTable, job);
+        if (colour) {
+            if ((err = output.hex(uint8_t(rgb >> 8))) != nullptr)
+                return err;
+            if ((err = output.hex(uint8_t(rgb >> 16))) != nullptr)
+                return err;
+            if ((err = output.hex(uint8_t(rgb >> 24))) != nullptr)
+                return err;
+        } else if ((err = output.hex(ColourUtils_rgbtogrey(rgb))) != nullptr) {
+            return err;
+        }
+        if ((i & 15) == 15 && (err = output.str('\n')) != nullptr)
+            return err;
+    }
+    if ((err = output.str(">] [0 ")) != nullptr)
+        return err;
+    if ((err = output.num(entries - 1)) != nullptr)
+        return err;
+    return output.str(']');
+}
+
+static MyError spriteLevel3Image(const Sprite::Selector& selector,
+                                 const Sprite::Info& info,
+                                 const Sprite::PixelRect& rect,
+                                 const ColourMapping& mapping,
+                                 Sprite::PlotAction action, bool stencil,
+                                 uint32_t log2bpc, JobWS& job)
+{
+    Sprite::ResolvedSelector sprite;
+    MyError err = selector.resolve(sprite);
+    if (err)
+        return err;
+
+    const Sprite::HeaderView header = sprite.header();
+    const Sprite::ModeWord mode(header.mode());
+    const bool oldMask = mode.isModeNumber();
+    const bool wideMask = mode.hasWideMask();
+    const bool colour = job.info.isColour();
+    const bool useMask = stencil || !!(action & Sprite::PlotAction_UseMask);
+    const bool wideTable = !!(action & Sprite::PlotAction_WideColTrans);
+    const uint32_t width = rect.width();
+    const uint32_t height = rect.height();
+    const uint32_t stride = header.rowBytes();
+
+    uint32_t log2bpp;
+    if ((err = OS::xreadModeVariable(header.mode(), OS::ModeVar_Log2BPP, log2bpp)) != nullptr)
+        return err;
+    const Sprite::Type type = oldMask ? Sprite::Type_Old : mode.type();
+    const bool cmyk = type == Sprite::Type_CMYK;
+    if (type == Sprite::Type_JPEG || (log2bpp > 5 && type != Sprite::Type_Packed24))
+        return job.makePersistentError(ErrorBlock_PrintCantThisSpriteOp);
+    const uint32_t bpp = cmyk ? 32 : type == Sprite::Type_Packed24 ? 24 : 1u << log2bpp;
+    const bool indexed = bpp <= 8;
+
+    uint32_t modeFlags = 0;
+    if (!indexed && (err = OS::xreadModeVariable(header.mode(), OS::ModeVar_ModeFlags, modeFlags)) != nullptr)
+        return err;
+    if (!stencil && !cmyk && (modeFlags & ModeFlag_DataFormatFamily_Mask) != ModeFlag_DataFormatFamily_RGB)
+        return job.makePersistentError(ErrorBlock_PrintCantThisSpriteOp);
+    const bool rgbOrder = !!(modeFlags & ModeFlag_DataFormatSub_RGB);
+    const bool alpha = useMask && bpp == 32 && !cmyk
+                    && (modeFlags & ModeFlag_DataFormatFamily_Mask) == ModeFlag_DataFormatFamily_RGB
+                    && !!(modeFlags & ModeFlag_DataFormatSub_Alpha);
+    const uint8_t* mask = useMask ? header.maskPtr() : nullptr;
+    const bool masked = mask != nullptr || alpha;
+    const uint32_t maskBpp = oldMask ? bpp : wideMask ? 8 : 1;
+    const uint32_t maskStride = oldMask ? stride : ((info.width() * maskBpp + 31) >> 5) * 4;
+    const uint32_t leftBit = header.ptr()->leftBit;
+    const uint32_t xShift = 1u << log2bpc;
+
+#if Medusa
+    SpriteMap16 map16 = nullptr;
+    if (!stencil && bpp == 16 && (err = sprite_map16_for_mode(header.mode(), modeFlags, map16)) != nullptr)
+        return err;
+#else
+    if (!stencil && bpp == 16)
+        return job.makePersistentError(ErrorBlock_PrintCantThisSpriteOp);
+#endif
+
+    Output& output(job.output());
+    if (stencil && !masked) {
+        if ((err = output.str("0 0 ")) != nullptr)
+            return err;
+        if ((err = output_coordpair(width * xShift, height, output)) != nullptr)
+            return err;
+        return output.str("rectfill\n");
+    }
+
+    if ((err = output_coordpair(width, height, output)) != nullptr)
+        return err;
+    if (stencil) {
+        if ((err = output.str("S3M\n")) != nullptr)
+            return err;
+    } else {
+        if ((err = output.numSpace(indexed ? bpp : 8)) != nullptr)
+            return err;
+        if (indexed) {
+            if ((err = outputLevel3Palette(header, mapping, bpp, wideTable, job)) != nullptr)
+                return err;
+        } else {
+            const char* space = !colour ? "/DeviceGray [0 1]" :
+                                cmyk ? "/DeviceCMYK [0 1 0 1 0 1 0 1]" :
+                                       "/DeviceRGB [0 1 0 1 0 1]";
+            if ((err = output.str(space)) != nullptr)
+                return err;
+        }
+        if ((err = output.str(masked ? " true S3\n" : " false S3\n")) != nullptr)
+            return err;
+    }
+
+    RLEncode rle(output, false);
+    if ((err = rle.begin()) != nullptr)
+        return err;
+
+    for (uint32_t row = 0; row < height; ++row) {
+        if ((err = EscapeState::checkEscape()) != nullptr)
+            return err;
+
+        // Like the Level 1/2 image matrix, SMat reads from the bottom row first.
+        uint32_t sourceRow = header.height() - 1 - rect.y0 - row;
+        const uint8_t* imageRow = header.imagePtr() + sourceRow * stride;
+        if (masked) {
+            const uint8_t* maskRow = mask ? mask + sourceRow * maskStride : nullptr;
+            uint8_t packed = 0;
+            for (uint32_t col = 0; col < width; ++col) {
+                uint32_t x = rect.x0 + col;
+                bool opaque = true;
+                if (maskRow) {
+                    uint32_t bit = x * maskBpp + (oldMask ? leftBit : 0);
+                    uint8_t sample = maskRow[bit >> 3] >> (bit & 7);
+                    // PostScript has a one-bit stencil. Threshold wide masks and alpha.
+                    opaque = wideMask ? sample >= 128 : (sample & ((1u << maskBpp) - 1)) != 0;
+                }
+                if (alpha)
+                    opaque = opaque && imageRow[x * 4 + 3] >= 128;
+                if (opaque)
+                    packed |= uint8_t(0x80 >> (col & 7));
+                if ((col & 7) == 7 || col + 1 == width) {
+                    if ((err = rle.outputByte(packed)) != nullptr)
+                        return err;
+                    packed = 0;
+                }
+            }
+        }
+        if (stencil)
+            continue;
+
+        uint8_t packed = 0;
+        for (uint32_t col = 0; col < width; ++col) {
+            uint32_t bit = (rect.x0 + col) * bpp + leftBit;
+            const uint8_t* pixel = imageRow + (bit >> 3);
+            if (indexed) {
+                uint8_t index = (*pixel >> (bit & 7)) & ((1u << bpp) - 1);
+                uint32_t shift = 8 - bpp - ((col * bpp) & 7);
+                packed |= uint8_t(index << shift);
+                if (shift == 0 || col + 1 == width) {
+                    if ((err = rle.outputByte(packed)) != nullptr)
+                        return err;
+                    packed = 0;
+                }
+            } else {
+                if (cmyk && colour) {
+                    // RISC OS stores these pixels as &KKYYMMCC.
+                    for (uint32_t i = 0; i < 4; ++i) {
+                        if ((err = rle.outputByte(pixel[i])) != nullptr)
+                            return err;
+                    }
+                    continue;
+                }
+
+                uint32_t rgb;
+                if (cmyk) {
+                    uint32_t k = 255 - pixel[3];
+                    rgb = ((255 - pixel[0]) * k / 255)
+                        | (((255 - pixel[1]) * k / 255) << 8)
+                        | (((255 - pixel[2]) * k / 255) << 16);
+                } else
+#if Medusa
+                if (map16)
+                    rgb = map16(uint32_t(pixel[0]) | (uint32_t(pixel[1]) << 8), rgbOrder);
+                else
+#endif
+                    rgb = uint32_t(pixel[rgbOrder ? 2 : 0]) | (uint32_t(pixel[1]) << 8)
+                        | (uint32_t(pixel[rgbOrder ? 0 : 2]) << 16);
+                if (colour) {
+                    if ((err = rle.outputByte(uint8_t(rgb))) != nullptr)
+                        return err;
+                    if ((err = rle.outputByte(uint8_t(rgb >> 8))) != nullptr)
+                        return err;
+                    if ((err = rle.outputByte(uint8_t(rgb >> 16))) != nullptr)
+                        return err;
+                } else if ((err = rle.outputByte(ColourUtils_rgbtogrey(rgb << 8))) != nullptr) {
+                    return err;
+                }
+            }
+        }
+    }
+    return rle.end();
 }
 
 static MyError sprite_setcolour(uint32_t *colourbounds_base,
@@ -1488,6 +1725,10 @@ MyError sprite_commonoutput(const Sprite::Selector& sprite,
                             uint32_t log2bpc,
                             JobWS& job)
 {
+    if (job.document().level3())
+        return spriteLevel3Image(sprite, spriteInfo, sourceRect, mapping,
+                                 action, false, log2bpc, job);
+
     MyError err;
 
     if ((err = sprite_createtempsprite(spriteInfo.mode(), log2bpc, PDriverWS::instance())) != nullptr)
@@ -1534,6 +1775,12 @@ MyError sprite_mask_commonoutput(const Sprite::Selector& sprite,
                                  uint32_t log2bpc,
                                  JobWS& job)
 {
+    if (job.document().level3()) {
+        ColourMapping mapping(nullptr);
+        return spriteLevel3Image(sprite, spriteInfo, sourceRect, mapping,
+                                 Sprite::PlotAction_UseMask, true, log2bpc, job);
+    }
+
     MyError err;
     PDriverWS& psWS = PDriverWS::instance();
 
@@ -1619,14 +1866,14 @@ static MyError sprite_put(const Sprite::Selector& sprite,
     if (spriteInfo.width() == 0 || spriteInfo.height() == 0)
         return job.gc().restore();
 
-    if (!spriteInfo.hasMask())
+    if (!spriteInfo.hasMask() && !job.document().level3())
         useMask = false;
 
     if ((gcolAction & Sprite::PlotAction_GCOLMask) != OS::GCOLAction_Src)
         return job.gc().restore();
 
 #if Medusa
-    {
+    if (!job.document().level3()) {
         uint32_t log2bpp;
         if ((err = OS::xreadModeVariable(spriteInfo.mode().toNumber(),
                                          OS::ModeVar_Log2BPP, log2bpp)) != nullptr)
@@ -1681,6 +1928,8 @@ static MyError sprite_put(const Sprite::Selector& sprite,
     if (useMask) {
         action = Sprite::PlotAction(action | Sprite::PlotAction_UseMask);
     }
+    if (job.document().level3() && !!(gcolAction & Sprite::PlotAction_WideColTrans))
+        action = Sprite::PlotAction(action | Sprite::PlotAction_WideColTrans);
 
     err = sprite_commonoutput(sprite, spriteInfo,
                               sourceRect,

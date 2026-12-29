@@ -34,10 +34,10 @@ MyError colour_setrealrgb(uint32_t bbGGRR00, CoreJobWS& coreJob)
         }
         ctx.m_colour = (uint32_t)grey;
 
-        if ((err = output.num(grey)) != nullptr)
+        if ((err = output.numSpace(grey)) != nullptr)
             return err;
 
-        return output.str(" G ");
+        return output.str("G ");
     }
 
     bbGGRR00 &= ~0xFFu;
@@ -70,7 +70,7 @@ MyError colour_ensure(JobWS& job)
 
         ctx.m_colour = (uint32_t)grey;
 
-        if ((err = output.num(grey)) != nullptr)
+        if ((err = output.numSpace(grey)) != nullptr)
             return err;
 
         return output.str("G ");
@@ -108,7 +108,14 @@ MyError colour_rgbtopixvalwide(uint32_t bbGGRR00,
                                uint8_t& bytes,
                                CoreJobWS& coreJob)
 {
-    // PS pixel values are always 1 byte
+    // Wide tables for Level 3 carry exact colours without using the job's
+    // limited table of 8-bit pixel values.
+    if (toJobWS(coreJob).document().level3()) {
+        value = bbGGRR00 & ~0xffu;
+        bytes = 4;
+        return nullptr;
+    }
+
     value = colour_rgbtopixval(bbGGRR00, coreJob);
     bytes = 1;
     return nullptr;

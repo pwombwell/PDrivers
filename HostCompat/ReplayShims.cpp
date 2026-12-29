@@ -268,6 +268,7 @@ static bool replayModeVars(OS::Mode mode,
             modeFlags |= ModeFlag_64k;
             return true;
 
+        case Sprite::Type_CMYK:
         case Sprite::Type_Bpp32:
             nColour = 0xffffffffu;
             log2bpp = 5;
@@ -654,8 +655,12 @@ static const char* replayPSFilePath(const char* filename)
     if (filename == nullptr)
         return nullptr;
 
-    if (strcmp(filename, "<PDriver$PSprologue2>") == 0)
+    if (strcmp(filename, "Printers:ps.PSfiles.Level2.PSprolog2") == 0)
         return "PDriverPS/PSFiles/Level2/PSprolog2";
+    if (strcmp(filename, "<PDriver$PSprologue2>") == 0) {
+        const char* prologue = getenv("PDriver$PSprologue2");
+        return prologue ? prologue : "PDriverPS/PSFiles/Level2/PSprolog2";
+    }
     if (strcmp(filename, "<PDriver$PSprologue>") == 0)
         return "PDriverPS/PSFiles/PSprolog";
     if (strcmp(filename, "<PDriver$PSepilogue>") == 0)
