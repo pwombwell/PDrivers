@@ -26,6 +26,7 @@ public:
     const Font::FindTransform& transform() const { return m_transform; }
     const char* resolvedDirectory() const { return m_resolvedDirectory; }
     const Utils::String& outlinePath() const { return m_outlines.sourcePath(); }
+    const Metrics& metrics() const { return m_metrics; }
 
     bool readGlyphPath(uint32_t sourceCode,
                        GlyphMetrics& metrics,

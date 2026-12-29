@@ -64,6 +64,7 @@ public:
     void reset();
     bool loaded() const { return m_fontFaceLoaded; }
     const AcornFont::EncodingMap& encodingMap() const { return m_encodingMap; }
+    const AcornFont::Metrics& metrics() const { return m_fontFace.metrics(); }
 
     MyError selectFont(PDF::Document& document,
                        FontHandle font,

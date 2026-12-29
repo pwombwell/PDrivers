@@ -12,6 +12,7 @@ struct CIDGlyphEntry
 {
     uint16_t          cid;
     uint32_t          unicode;
+    uint32_t          sourceGlyph;
     AcornFont::Glyph* glyph;
 };
 
@@ -51,11 +52,13 @@ public:
     // I hadn't considered the case of composite glyphs... 
     AcornFont::Glyph* addGlyph(uint16_t cid,
                                uint32_t unicode,
-                               const AcornFont::GlyphMetrics& metrics);
+                               const AcornFont::GlyphMetrics& metrics,
+                               uint32_t sourceGlyph = 0);
 
     uint32_t glyphCount() const { return m_glyphs.size(); }
     uint16_t cidAt(uint32_t index) const { return m_glyphs[index].cid; }
     uint32_t unicodeAt(uint32_t index) const { return m_glyphs[index].unicode; }
+    uint32_t sourceGlyphAt(uint32_t index) const { return m_glyphs[index].sourceGlyph; }
     const AcornFont::Glyph* glyphAt(uint32_t index) const { return m_glyphs[index].glyph; }
 
     bool empty() const { return m_glyphs.empty(); }

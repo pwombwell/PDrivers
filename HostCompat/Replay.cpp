@@ -102,9 +102,6 @@ static const FontNameMappings s_fontMappings[] = {
 
 static const FileHandle kReplayFile = 1;
 
-extern "C" void HostReplay_AddGlyphAdvance(FontHandle font, uint32_t flags,
-                                           const char* text, size_t length,
-                                           int32_t dx, int32_t dy);
 extern "C" void HostReplay_SetFontDefn(FontHandle handle,
                                         const char* name,
                                         int32_t sizeX,
@@ -1204,11 +1201,6 @@ static bool dispatch(const std::vector<std::string>& tokens,
                              alienName.c_str(),
                              argUnsigned(tokens, 1, 0));
         }
-    } else if (op == "font_scan_advance") {
-        std::string text = decodeCaptureString(joinTokensFrom(tokens, 5));
-        HostReplay_AddGlyphAdvance(argUnsigned(tokens, 1, 0), argUnsigned(tokens, 2, 0),
-                                    text.data(), text.size(),
-                                    argSigned(tokens, 3, 0), argSigned(tokens, 4, 0));
     } else if (op == "font_state") {
         err = ensureJob(replay);
         if (err == nullptr && tokens.size() >= 14) {

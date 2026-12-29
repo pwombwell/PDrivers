@@ -4,6 +4,9 @@
 
 #include "FileReader.h"
 
+#include "RLibX/Utils/ScopedPtr.h"
+
+#include <stdlib.h>
 #include <string.h>
 
 namespace AcornFont {
@@ -13,6 +16,7 @@ static const uint8_t MetricsFlag_NoXOffsets = 1u << 1;
 static const uint8_t MetricsFlag_NoYOffsets = 1u << 2;
 static const uint8_t MetricsFlag_MoreData = 1u << 3;
 static const uint8_t MetricsFlag_MapSized = 1u << 5;
+static const uint8_t MetricsFlag_LongKerns = 1u << 6;
 static const uint8_t MetricsFlag_Prescaled = 1u << 7;
 static const uint8_t MetricsFlag_Reserved = 1u << 4;
 
@@ -49,12 +53,100 @@ static bool checkedTableSize(uint32_t charCount, uint32_t itemSize, uint32_t& si
     return true;
 }
 
+static int compareKerns(const void* lhs, const void* rhs)
+{
+    uint32_t left = ((const Metrics::KernPair*)lhs)->m_key;
+    uint32_t right = ((const Metrics::KernPair*)rhs)->m_key;
+    if (left < right)
+        return -1;
+    return left > right ? 1 : 0;
+}
+
+static bool readKernCode(const uint8_t*& ptr, const uint8_t* end,
+                         uint32_t codeBytes, uint32_t& code)
+{
+    if (end - ptr < (int32_t)codeBytes)
+        return false;
+    code = codeBytes == 2 ? readU16(ptr) : *ptr;
+    ptr += codeBytes;
+    return true;
+}
+
+bool Metrics::loadKerns(const uint8_t* table, uint32_t length, uint8_t flags)
+{
+    if (length < 8)
+        return true;
+
+    // Extension offsets are relative to this table and bound the kern data.
+    uint32_t start = readU16(table + 2);
+    uint32_t end = readU16(table + 4);
+    if (start < 8 || start >= end || end > length)
+        return true;
+
+    uint32_t codeBytes = (flags & MetricsFlag_LongKerns) != 0 ? 2 : 1;
+    bool hasX = (flags & MetricsFlag_NoXOffsets) == 0;
+    bool hasY = (flags & MetricsFlag_NoYOffsets) == 0;
+    uint32_t offsetBytes = (hasX ? 2 : 0) + (hasY ? 2 : 0);
+    if (offsetBytes == 0)
+        return true;
+
+    uint32_t capacity = (end - start) / (codeBytes + offsetBytes);
+    if (capacity == 0)
+        return true;
+
+    ScopedPtr<KernPair> pairs;
+    if (!pairs.allocate(capacity))
+        return false;
+
+    const uint8_t* ptr = table + start;
+    const uint8_t* limit = table + end;
+    uint32_t count = 0;
+    bool vertical = false;
+    for (;;) {
+        uint32_t left;
+        if (!readKernCode(ptr, limit, codeBytes, left))
+            return true;
+        if (left == 0)
+            break;
+
+        for (;;) {
+            uint32_t right;
+            if (!readKernCode(ptr, limit, codeBytes, right))
+                return true;
+            if (right == 0)
+                break;
+            if (limit - ptr < (int32_t)offsetBytes)
+                return true;
+
+            // Kerning uses outline glyph codes before the widths table's map.
+            KernPair& pair = pairs[count++];
+            pair.m_key = (left << 16) | right;
+            pair.m_x = hasX ? readI16(ptr) : 0;
+            pair.m_y = hasY ? readI16(ptr + (hasX ? 2 : 0)) : 0;
+            ptr += offsetBytes;
+            vertical = vertical || pair.m_y != 0;
+        }
+    }
+
+    if (count == 0)
+        return true;
+    qsort(pairs.get(), count, sizeof(KernPair), compareKerns);
+    m_kerns = pairs.release();
+    m_kernCount = count;
+    m_verticalKerns = vertical;
+    return true;
+}
+
 Metrics::Metrics()
     : m_map(nullptr)
     , m_widths(nullptr)
+    , m_heights(nullptr)
     , m_defaultWidth(0)
     , m_mapSize(0)
     , m_charCount(0)
+    , m_kerns(nullptr)
+    , m_kernCount(0)
+    , m_verticalKerns(false)
 {
 }
 
@@ -173,12 +265,18 @@ bool Metrics::load(const char* path)
         pos += metricBytes;
     }
 
-    if ((header.flags & MetricsFlag_NoYOffsets) == 0 &&
-        !checkedAdd(pos, metricBytes, pos)) {
-        delete[] data;
-        delete[] map;
-        delete[] widths;
-        return false;
+    ScopedPtr<int16_t> heights;
+    if ((header.flags & MetricsFlag_NoYOffsets) == 0) {
+        if (!hasRange(length, pos, metricBytes) ||
+            (charCount != 0 && !heights.allocate(charCount))) {
+            delete[] data;
+            delete[] map;
+            delete[] widths;
+            return false;
+        }
+        if (charCount != 0)
+            memcpy(heights.get(), data + pos, metricBytes);
+        pos += metricBytes;
     }
 
     int32_t defaultWidth = 0;
@@ -208,12 +306,20 @@ bool Metrics::load(const char* path)
 
         if ((header.flags & MetricsFlag_NoXOffsets) != 0)
             defaultWidth = readI16(data + miscOffset + 8);
+
+        if (!loadKerns(data + pos, length - pos, header.flags)) {
+            delete[] data;
+            delete[] map;
+            delete[] widths;
+            return false;
+        }
     }
 
     delete[] data;
 
     m_map = map;
     m_widths = widths;
+    m_heights = heights.release();
     m_defaultWidth = defaultWidth;
     m_mapSize = mapSize;
     m_charCount = charCount;
@@ -225,40 +331,69 @@ void Metrics::clear()
 {
     delete[] m_map;
     delete[] m_widths;
+    delete[] m_heights;
+    delete[] m_kerns;
 
     m_map = nullptr;
     m_widths = nullptr;
+    m_heights = nullptr;
     m_defaultWidth = 0;
     m_mapSize = 0;
     m_charCount = 0;
+    m_kerns = nullptr;
+    m_kernCount = 0;
+    m_verticalKerns = false;
 }
 
 void Metrics::swap(Metrics& other)
 {
     uint8_t* map = m_map;
     int16_t* widths = m_widths;
+    int16_t* heights = m_heights;
     int32_t defaultWidth = m_defaultWidth;
     uint32_t mapSize = m_mapSize;
     uint32_t charCount = m_charCount;
+    KernPair* kerns = m_kerns;
+    uint32_t kernCount = m_kernCount;
+    bool verticalKerns = m_verticalKerns;
 
     m_map = other.m_map;
     m_widths = other.m_widths;
+    m_heights = other.m_heights;
     m_defaultWidth = other.m_defaultWidth;
     m_mapSize = other.m_mapSize;
     m_charCount = other.m_charCount;
+    m_kerns = other.m_kerns;
+    m_kernCount = other.m_kernCount;
+    m_verticalKerns = other.m_verticalKerns;
 
     other.m_map = map;
     other.m_widths = widths;
+    other.m_heights = heights;
     other.m_defaultWidth = defaultWidth;
     other.m_mapSize = mapSize;
     other.m_charCount = charCount;
+    other.m_kerns = kerns;
+    other.m_kernCount = kernCount;
+    other.m_verticalKerns = verticalKerns;
 }
 
 int32_t Metrics::widthForCode(uint32_t sourceCode) const
 {
+    return offsetForCode(sourceCode, m_widths, m_defaultWidth);
+}
+
+int32_t Metrics::heightForCode(uint32_t sourceCode) const
+{
+    return offsetForCode(sourceCode, m_heights, 0);
+}
+
+int32_t Metrics::offsetForCode(uint32_t sourceCode, const int16_t* offsets,
+                               int32_t defaultOffset) const
+{
     // Fixed-width fonts can omit both the map and the per-character table.
-    if (m_widths == nullptr)
-        return m_defaultWidth;
+    if (offsets == nullptr)
+        return defaultOffset;
 
     uint32_t index = sourceCode;
     if (m_mapSize != 0) {
@@ -270,7 +405,27 @@ int32_t Metrics::widthForCode(uint32_t sourceCode) const
     if (index >= m_charCount)
         return 0;
 
-    return m_widths[index];
+    return offsets[index];
+}
+
+Geometry::Offset<int32_t> Metrics::kernForPair(uint32_t left, uint32_t right) const
+{
+    if (left <= 0xffff && right <= 0xffff) {
+        uint32_t key = (left << 16) | right;
+        uint32_t start = 0;
+        uint32_t end = m_kernCount;
+        while (start < end) {
+            uint32_t middle = start + (end - start) / 2;
+            const KernPair& pair = m_kerns[middle];
+            if (pair.m_key == key)
+                return Geometry::Offset<int32_t>(pair.m_x, pair.m_y);
+            if (pair.m_key < key)
+                start = middle + 1;
+            else
+                end = middle;
+        }
+    }
+    return Geometry::Offset<int32_t>(0, 0);
 }
 
 } // namespace AcornFont

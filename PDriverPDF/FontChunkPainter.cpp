@@ -11,7 +11,6 @@
 #include "PDFText/TextCodec.h"
 
 #include "Common/PrinterFontName.h"
-#include "Core/Constants.h"
 #include "Core/Device.h"
 #include "Core/Workspace.h"
 
@@ -29,9 +28,9 @@ PDFFontChunkPainter::PDFFontChunkPainter(JobWS& job)
     , m_winAnsiFontRecord(nullptr)
     , m_fontMapper()
     , m_fontSize(Font::PointSize::fromRaw(160))
+    , m_fontSizeX(Font::PointSize::fromRaw(160))
     , m_fontTransformUsed(false)
 {
-    memset(m_fontGenerations, 0, sizeof(m_fontGenerations));
 }
 
 static void fontDebugJobFile(const char* tag, const JobWS& job)
@@ -124,146 +123,67 @@ static MyError fontMakeReversedUnits(const uint8_t* chunk,
     return nullptr;
 }
 
-void PDFFontChunkPainter::forgetGlyphAdvances(FontHandle font)
+static uint32_t cidGlyphIndex(const PDFText::PreparedRun& run, uint32_t index)
 {
-    if (font != 0 && font < 256 && ++m_fontGenerations[font] != 0)
-        return;
-
-    m_glyphAdvances.reset();
-    memset(m_fontGenerations, 0, sizeof(m_fontGenerations));
+    const uint8_t* code = run.text() + index * 2;
+    return ((uint32_t(code[0]) << 8) | code[1]) - 1;
 }
 
-MyError PDFFontChunkPainter::glyphAdvance(FontHandle font, uint32_t codeunitBytes,
-                                           uint32_t first, uint32_t second, const uint8_t* bytes,
-                                           uint32_t length, Font::Offset& advance)
+static MyError positionCIDRun(const FontChunkPaint& paint,
+                              const PDFText::PreparedRun& run,
+                              const PDFText::FontMapper& mapper,
+                              uint32_t codeunitBytes,
+                              const Geometry::LinearTransform& matrix,
+                              int32_t sizeX, int32_t sizeY,
+                              bool kern, ScopedPtr<Font::Offset>& positions)
 {
-    const uint32_t capacity = 2048;
-    if (m_glyphAdvances.get() == nullptr) {
-        if (!m_glyphAdvances.allocate(capacity))
-            return MyError::OOM();
-        for (uint32_t i = 0; i < capacity; ++i)
-            m_glyphAdvances[i].m_key = 0;
-    }
-
-    // Printable source codes here fit in 21 bits. A zero second code keys
-    // a single-glyph scan; a non-zero one keys a kerned pair scan.
-    uint64_t key = (uint64_t(font) << 45) | (uint64_t(codeunitBytes) << 42) |
-                   (uint64_t(first) << 21) | second;
-    uint32_t hash = uint32_t(key) ^ uint32_t(key >> 32);
-    hash = (hash ^ (hash >> 16)) * 0x9e3779b1u;
-    GlyphAdvance& entry = m_glyphAdvances[(hash ^ (hash >> 16)) & (capacity - 1)];
-    if (entry.m_key == key && entry.m_generation == m_fontGenerations[font]) {
-        advance = entry.m_advance;
-        return nullptr;
-    }
-
-    Font::ScanStringFlag flags = Font::ScanStringFlag_None;
-    if (codeunitBytes == 2)
-        flags |= Font::ScanStringFlag_16bit;
-    if (codeunitBytes == 4)
-        flags |= Font::ScanStringFlag_32bit;
-    if (second != 0)
-        flags |= Font::ScanStringFlag_Kern;
-
-    advance = Font::Offset(BigNum, BigNum);
-    MyError err = Font::scanGlyphString(font, bytes, length, flags, advance);
-    if (err)
-        return err;
-
-    entry.m_key = key;
-    entry.m_generation = m_fontGenerations[font];
-    entry.m_advance = advance;
-    return nullptr;
-}
-
-struct SourceGlyph
-{
-    uint32_t character;
-    uint32_t start;
-    uint32_t length;
-};
-
-MyError PDFFontChunkPainter::positionCIDRun(const FontChunkPaint& paint,
-                                            const PDFText::PreparedRun& run,
-                                            uint32_t codeunitBytes,
-                                            const Font::PaintTransform& matrix,
-                                            ScopedPtr<Font::Offset>& positions)
-{
-    const FontPaintState& state = paint.state();
     uint32_t count = run.length() / 2;
-    if (count < 2 || state.m_font == 0 || state.m_font >= 256)
-        return nullptr;
-
-    ScopedPtr<SourceGlyph> source;
-    if (!source.allocate(count) || !positions.allocate(count))
+    if (!positions.allocate(count))
         return MyError::OOM();
 
-    PDFText::TextReader reader(paint.chunk(), paint.length(), codeunitBytes,
-                               m_fontMapper.encodingMap());
-    bool reverse = (state.m_flags & Font::PaintFlag_Reversed) != 0;
-    for (uint32_t i = 0; i < count; ++i) {
-        SourceGlyph& glyph = source[reverse ? count - 1 - i : i];
-        glyph.start = reader.position();
-        PDFText::DecodedCodepoint codepoint;
-        if (!reader.next(codepoint) || codepoint.character < 32 ||
-            codepoint.character > 0x10ffff || reader.position() - glyph.start > 4) {
-            positions.reset();
-            return nullptr;
+    const FontPaintState& state = paint.state();
+    const PDFFont::CIDSubset& subset = ((PDF::CIDType0CFontRecord*)run.fontRecord())->subset();
+    const AcornFont::Metrics& metrics = mapper.metrics();
+    ScopedPtr<bool> spaces;
+    if (state.m_adjustments.m_spaceAdd.dx != 0 || state.m_adjustments.m_spaceAdd.dy != 0) {
+        if (!spaces.allocate(count))
+            return MyError::OOM();
+
+        PDFText::TextReader reader(paint.chunk(), paint.length(), codeunitBytes,
+                                   mapper.encodingMap());
+        bool reverse = (state.m_flags & Font::PaintFlag_Reversed) != 0;
+        for (uint32_t i = 0; i < count; ++i) {
+            PDFText::DecodedCodepoint codepoint;
+            spaces[reverse ? count - 1 - i : i] = reader.next(codepoint) &&
+                                                  codepoint.character == ' ';
         }
-        glyph.character = codepoint.character;
-        glyph.length = reader.position() - glyph.start;
     }
 
     positions[0] = Font::Offset(0, 0);
-    Font::Offset measured(0, 0);
+    int64_t designX = 0;
+    int64_t designY = 0;
     Font::Offset spacing(0, 0);
-    bool kern = (state.m_flags & Font::PaintFlag_Kern) != 0;
+    uint32_t index = cidGlyphIndex(run, 0);
     for (uint32_t i = 0; i + 1 < count; ++i) {
-        const SourceGlyph& first = source[i];
-        const SourceGlyph& second = source[i + 1];
-
-        // Font_ScanString adds the pair's kern before the second glyph.
-        // Subtract its isolated width to locate its origin from the first.
-        // Align and terminate the scratch string for 8-, 16- and 32-bit scans.
-        uint32_t buffer[3] = { 0, 0, 0 };
-        uint8_t* bytes = (uint8_t*)buffer;
-        memcpy(bytes, paint.chunk() + first.start, first.length);
-        if (kern)
-            memcpy(bytes + first.length, paint.chunk() + second.start, second.length);
-
-        Font::Offset advance;
-        MyError err = glyphAdvance(state.m_font, codeunitBytes, first.character,
-                                    kern ? second.character : 0, bytes,
-                                    first.length + (kern ? second.length : 0), advance);
-        if (err)
-            return err;
-        if (advance.dx == BigNum && advance.dy == BigNum) {
-            positions.reset();
-            return nullptr;
-        }
-
+        uint32_t left = subset.sourceGlyphAt(index);
+        designX += subset.widthAt(index);
+        designY += metrics.heightForCode(left);
+        index = cidGlyphIndex(run, i + 1);
         if (kern) {
-            uint32_t single[2] = { 0, 0 };
-            memcpy(single, paint.chunk() + second.start, second.length);
-            Font::Offset trailing;
-            err = glyphAdvance(state.m_font, codeunitBytes, second.character, 0,
-                               (const uint8_t*)single, second.length, trailing);
-            if (err)
-                return err;
-            if (trailing.dx == BigNum && trailing.dy == BigNum) {
-                positions.reset();
-                return nullptr;
-            }
-            advance -= trailing;
+            Geometry::Offset<int32_t> pair = metrics.kernForPair(left, subset.sourceGlyphAt(index));
+            designX += pair.dx;
+            designY += pair.dy;
         }
 
-        measured += advance;
-        // Font Manager applies the requested letter and space offsets in the
-        // output coordinate system, after transforming the font metrics.
+        // Font Manager adds spacing in output coordinates, after transforming
+        // the scaled metrics. Keep cumulative design units until conversion.
         spacing += state.m_adjustments.m_charAdd;
-        if (first.character == ' ')
+        if (spaces.get() != nullptr && spaces[i])
             spacing += state.m_adjustments.m_spaceAdd;
-        positions[i + 1] = measured.transformBy(matrix) + spacing;
+        int32_t x = int32_t(designX * sizeX / 32000);
+        int32_t y = int32_t(designY * sizeY / 32000);
+        Font::Offset offset(x, y);
+        positions[i + 1] = offset.transformBy(matrix) + spacing;
     }
     return nullptr;
 }
@@ -299,6 +219,7 @@ static bool fontTextOffset(const Font::Offset& offset,
 }
 
 static MyError outputCIDText(const PDFText::PreparedRun& run, const Font::Offset* positions,
+                             const AcornFont::Metrics& metrics,
                              const Geometry::LinearTransform& matrix, Font::Point origin,
                              int32_t fontSizeNumerator, Output& output)
 {
@@ -315,18 +236,30 @@ static MyError outputCIDText(const PDFText::PreparedRun& run, const Font::Offset
         return err;
 
     for (uint32_t i = 0; i + 1 < count; ++i) {
-        uint32_t cid = (uint32_t(run.text()[2 * i]) << 8) | run.text()[2 * i + 1];
-        int32_t next;
-        bool inlineOffset = fontTextOffset(positions[i + 1] - positions[matrixStart],
-                                           matrix, fontSizeNumerator, next);
-        int64_t adjustment = inlineOffset ? previous + int64_t(subset.widthAt(cid - 1)) * 1000 - next : 0;
-        inlineOffset = inlineOffset && adjustment >= INT_MIN && adjustment <= INT_MAX;
-        if (inlineOffset) {
-            if (adjustment >= -tolerance && adjustment <= tolerance) {
-                previous = next + adjustment;
+        uint32_t index = cidGlyphIndex(run, i);
+        bool inlineOffset = true;
+        int64_t adjustment;
+        if (positions == nullptr) {
+            // A horizontal pair is already in TJ units. The PDF text matrix
+            // applies the same scale and transform to both the glyph and kern.
+            uint32_t left = subset.sourceGlyphAt(index);
+            uint32_t right = subset.sourceGlyphAt(cidGlyphIndex(run, i + 1));
+            adjustment = -metrics.kernForPair(left, right).dx * 1000;
+            if (adjustment == 0)
                 continue;
+        } else {
+            int32_t next;
+            inlineOffset = fontTextOffset(positions[i + 1] - positions[matrixStart],
+                                          matrix, fontSizeNumerator, next);
+            adjustment = inlineOffset ? previous + int64_t(subset.widthAt(index)) * 1000 - next : 0;
+            inlineOffset = inlineOffset && adjustment >= INT_MIN && adjustment <= INT_MAX;
+            if (inlineOffset) {
+                if (adjustment >= -tolerance && adjustment <= tolerance) {
+                    previous = next + adjustment;
+                    continue;
+                }
+                previous = next;
             }
-            previous = next;
         }
 
         if ((err = output_PSstring(run.text() + 2 * first, 2 * (i + 1 - first), output)) != nullptr)
@@ -543,11 +476,7 @@ MyError PDFFontChunkPainter::selectFont(FontHandle font, const Font::ReadDefn& d
     }
 
     m_fontSize = defn.pointsY();
-
-    if (defn.pointsY() != defn.pointsX()) {
-        // FIXME: Do we need to set/modify the font transform here, if the
-        // two point sizes don't match.
-    }
+    m_fontSizeX = defn.pointsX();
 
     debugLog("PDFDBG selectFont leave depth=%u font=%u fontRecord=%p winAnsi=%p transform=%u size=%d",
              selectDepth,
@@ -671,9 +600,17 @@ MyError PDFFontChunkPainter::paintText(const FontChunkPaint& paint, uint32_t bbG
     }
 
     bool cidRun = textRun.fontRecord()->programme() == PDF::FontProgramme_CIDType0C;
+    const AcornFont::Metrics& metrics = m_fontMapper.metrics();
+    bool kern = cidRun && (flags & Font::PaintFlag_Kern) != 0 && metrics.hasKerns();
+    int32_t fontSizeNumerator = m_fontSize.raw() * 5 * m_job.gc().fontScaleY();
     ScopedPtr<Font::Offset> positions;
-    if (cidRun) {
-        if ((err = positionCIDRun(paint, textRun, codeunitBytes, paintMatrix, positions)) != nullptr)
+    if (cidRun && textRun.length() > 2 &&
+        (fontPaint.m_adjustments.hasAdjustments() || metrics.hasVerticalAdvances(kern) ||
+         m_fontSizeX != m_fontSize)) {
+        int32_t sizeX = m_fontSizeX.raw() * 5 * m_job.gc().fontScaleY();
+        err = positionCIDRun(paint, textRun, m_fontMapper, codeunitBytes,
+                             textMatrix, sizeX, fontSizeNumerator, kern, positions);
+        if (err)
             return err;
     }
 
@@ -697,7 +634,6 @@ MyError PDFFontChunkPainter::paintText(const FontChunkPaint& paint, uint32_t bbG
     //
     //     raw * 1000 / 16 * coordscaleY / 400
     //   = raw * coordscaleY * 5 / 32
-    int32_t fontSizeNumerator = m_fontSize.raw() * 5 * m_job.gc().fontScaleY();
     if ((err = output.writeReal(fontSizeNumerator, 32)) != nullptr)
         return err;
     if ((err = output.str(" Tf\n")) != nullptr)
@@ -705,8 +641,9 @@ MyError PDFFontChunkPainter::paintText(const FontChunkPaint& paint, uint32_t bbG
     if ((err = fontOutputTextMatrix(textMatrix, origin, output)) != nullptr)
         return err;
 
-    if (positions.get() != nullptr) {
-        err = outputCIDText(textRun, positions.get(), textMatrix, origin, fontSizeNumerator, output);
+    if (positions.get() != nullptr || (kern && textRun.length() > 2)) {
+        err = outputCIDText(textRun, positions.get(), metrics, textMatrix, origin,
+                            fontSizeNumerator, output);
     } else {
         if (reverse && !cidRun) {
             if (codeunitBytes > 1) {

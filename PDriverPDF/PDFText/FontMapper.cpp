@@ -295,7 +295,7 @@ static bool pdfAddGlyphToCIDSubset(const AcornFont::AcornFontFace& fontFace,
     if (!fontFace.readGlyphPath(sourceCode, metrics, path))
         return false;
 
-    AcornFont::Glyph* glyph = subset.addGlyph(cid, unicode, metrics);
+    AcornFont::Glyph* glyph = subset.addGlyph(cid, unicode, metrics, sourceCode);
     if (glyph == nullptr)
         return false;
 
@@ -312,7 +312,7 @@ static bool pdfAddBlankGlyphToCIDSubset(const AcornFont::AcornFontFace& fontFace
     metrics.advanceWidth = fontFace.widthForCode(sourceCode);
     metrics.bbox.set(0, 0, 0, 0);
 
-    return subset.addGlyph(cid, unicode, metrics) != nullptr;
+    return subset.addGlyph(cid, unicode, metrics, sourceCode) != nullptr;
 }
 
 void SourceCIDLookup::clear()
@@ -773,9 +773,12 @@ MyError FontMapper::ensureCIDGlyphs(const uint8_t* bytes,
             continue;
 
         bool blank = unicode == 32 || unicode == 160;
-        uint32_t glyphCode = 32;
-        if (!blank && !glyphCodeForCharacter(codepoint.character, glyphCode))
-            return nullptr;
+        uint32_t glyphCode;
+        if (!glyphCodeForCharacter(codepoint.character, glyphCode)) {
+            if (!blank)
+                return nullptr;
+            glyphCode = 32;
+        }
 
         // A source code can change with the encoding. Aliases can use the
         // same outline file with different metrics.

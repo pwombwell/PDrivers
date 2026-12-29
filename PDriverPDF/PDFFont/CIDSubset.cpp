@@ -53,7 +53,8 @@ CIDGlyphMap* CIDSubset::glyphMap(const Utils::String& outlinePath)
 
 AcornFont::Glyph* CIDSubset::addGlyph(uint16_t cid,
                                       uint32_t unicode,
-                                      const AcornFont::GlyphMetrics& metrics)
+                                      const AcornFont::GlyphMetrics& metrics,
+                                      uint32_t sourceGlyph)
 {
     for (uint32_t i = 0; i < m_glyphs.size(); ++i) {
         if (m_glyphs[i].cid == cid)
@@ -76,6 +77,7 @@ AcornFont::Glyph* CIDSubset::addGlyph(uint16_t cid,
     CIDGlyphEntry entry;
     entry.cid = cid;
     entry.unicode = unicode;
+    entry.sourceGlyph = sourceGlyph;
     entry.glyph = glyph;
     if (!m_glyphs.append(entry)) {
         delete glyph;

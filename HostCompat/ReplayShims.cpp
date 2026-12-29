@@ -49,24 +49,6 @@ struct ReplayCallback
 
 static std::vector<ReplayCallback> g_replayCallbacks;
 
-struct ReplayGlyphAdvance
-{
-    FontHandle   m_font;
-    uint32_t     m_flags;
-    std::string  m_text;
-    Font::Offset m_advance;
-};
-
-static std::vector<ReplayGlyphAdvance> g_replayGlyphAdvances;
-
-extern "C" void HostReplay_AddGlyphAdvance(FontHandle font, uint32_t flags,
-                                           const char* text, size_t length,
-                                           int32_t dx, int32_t dy)
-{
-    ReplayGlyphAdvance advance = { font, flags, std::string(text, length), Font::Offset(dx, dy) };
-    g_replayGlyphAdvances.push_back(advance);
-}
-
 struct ReplayFontDefinition
 {
     FontHandle  m_handle;
@@ -1391,22 +1373,6 @@ MyError scanStringWithKerning(FontHandle handle, const uint8_t* str, size_t len,
                          ScanStringFlag_UseHandle |
                          ScanStringFlag_Kern);
     return replayScanString(handle, flags, offset, uint32_t(len), nullptr);
-}
-
-MyError scanGlyphString(FontHandle handle, const uint8_t* str, size_t len,
-                        ScanStringFlag flags, Font::Offset& offset)
-{
-    debugLog("Replay glyph scan font=%u flags=%u bytes=%u", handle, uint32_t(flags), uint32_t(len));
-    for (auto it = g_replayGlyphAdvances.rbegin(); it != g_replayGlyphAdvances.rend(); ++it) {
-        const ReplayGlyphAdvance& advance = *it;
-        if (advance.m_font == handle && advance.m_flags == uint32_t(flags) &&
-            advance.m_text.size() == len && memcmp(advance.m_text.data(), str, len) == 0) {
-            offset = advance.m_advance;
-            break;
-        }
-    }
-    // Old captures have no individual measurements.
-    return nullptr;
 }
 
 MyError scanString(FontHandle handle, const uint8_t* str, size_t len,
