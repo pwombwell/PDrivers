@@ -237,12 +237,14 @@ MyError jpeg_plottransformed(const uint8_t* jpeg, uint32_t length,
     if ((err = commonPrologue(jpeg, length, imageRecord, job)) != nullptr)
         return err;
 
-    Draw::Unit a = coords[1].x - coords[0].x; // x1 - x0;
-    Draw::Unit b = coords[1].y - coords[0].y; // y1 - y0;
-    Draw::Unit c = coords[3].x - coords[0].x; // x3 - x0;
-    Draw::Unit d = coords[3].y - coords[0].y; // y3 - y0;
-    Draw::Unit e = coords[0].x;               // x0;
-    Draw::Unit f = coords[0].y;               // y0;
+    // The ARM passes a negative height to `PAR`. Map the top of the PDF
+    // image to coords[0]–coords[1] by using coords[3] as the lower-left origin.
+    Draw::Unit a = coords[1].x - coords[0].x;
+    Draw::Unit b = coords[1].y - coords[0].y;
+    Draw::Unit c = coords[0].x - coords[3].x;
+    Draw::Unit d = coords[0].y - coords[3].y;
+    Draw::Unit e = coords[3].x;
+    Draw::Unit f = coords[3].y;
 
     if ((err = jpeg_output_fixed_space(a, output)) != nullptr)
         return err;
