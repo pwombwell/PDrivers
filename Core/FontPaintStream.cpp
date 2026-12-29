@@ -193,21 +193,6 @@ uint32_t FontPaintStream::nextCharUTF8(uint32_t* lengthOut)
     }
 }
 
-uint32_t FontPaintStream::printableLength(bool isUtf8) const
-{
-    FontPaintStream scan(*this);
-    const uint8_t* start = scan.current();
-
-    while (!scan.atEnd()) {
-        const uint8_t* before = scan.current();
-        uint32_t ch = scan.nextChar(isUtf8);
-        if (ch < 32u)
-            return (uint32_t)(before - start);
-    }
-
-    return (uint32_t)(scan.current() - start);
-}
-
 int32_t FontPaintStream::readSigned()
 {
     int32_t value = 0;

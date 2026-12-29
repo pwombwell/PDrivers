@@ -39,7 +39,6 @@ public:
 
     uint32_t peekUnsigned(uint32_t* lengthOut = nullptr) const;
     uint32_t nextChar(bool isUtf8, uint32_t* lengthOut = nullptr);
-    uint32_t printableLength(bool isUtf8) const;
     uint32_t readUnsigned();
     uint32_t readUnsignedWithLength(uint32_t* lengthOut);
     int32_t readSigned();

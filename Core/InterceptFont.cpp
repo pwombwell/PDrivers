@@ -344,17 +344,22 @@ MyError InterceptFont::paintNextPosition(const uint8_t *chunk, uint32_t length)
     return nullptr;
 }
 
-MyError InterceptFont::paintPrintable(FontPaintStream& stream,
-                                      bool isUtf8,
+MyError InterceptFont::paintPrintable(FontPaintReader& reader,
+                                      uint32_t chunkByteLimit,
                                       uint32_t pass)
 {
     FontPaintState& fontPaint = m_ws.fontPaint();
-    const uint8_t* start = stream.current();
+    const uint8_t* start = reader.stream().current();
+
+    FontPaintReader chunkEnd(reader);
+    uint32_t length;
+    MyError err = chunkEnd.readPrintableChunk(fontPaint.m_font, chunkByteLimit, length);
+    if (err)
+        return err;
+    if (length == 0)
+        return m_ws.messages.lookupError(ErrorBlock_PrintCantThisFontPaint);
 
     fontPaint.setCurrentFlagsFromMatrix();
-
-    uint32_t length = stream.printableLength(isUtf8);
-    MyError err = nullptr;
 
     if ((err = paintNextPosition(start, length)) != nullptr)
         return err;
@@ -368,7 +373,7 @@ MyError InterceptFont::paintPrintable(FontPaintStream& stream,
 
     fontPaint.finishPrintableChunk(initflags);
 
-    stream.advance(length);
+    reader = chunkEnd;
     return nullptr;
 }
 
@@ -611,7 +616,8 @@ MyError InterceptFont::paint(FontHandle font,
     if ((err = font_savecolours(m_job)) != nullptr)
         return err;
 
-    uint32_t max_chars_minus1 = 0;
+    // The backend supplies its available payload bytes, after any framing.
+    uint32_t chunkByteLimit = 0;
     uint32_t passes = 0;
 
     debugLog("paint entry r0/font:%u flags:%08x usehandle:%u",
@@ -619,8 +625,7 @@ MyError InterceptFont::paint(FontHandle font,
 
     debugLog("resolved font_handle:%u current before paint", font);
 
-    err = font_stringstart(max_chars_minus1, passes, m_job);
-    (void)max_chars_minus1;
+    err = font_stringstart(chunkByteLimit, passes, m_job);
     if (!err) {
         for (uint32_t pass = passes; pass > 0; --pass) {
             // `fontswi_paint_nextpass` reinstates the starting font and matrix.
@@ -639,7 +644,7 @@ MyError InterceptFont::paint(FontHandle font,
                     break;
 
                 if (c >= 32) {
-                    err = paintPrintable(reader.stream(), next.isUtf8(), pass);
+                    err = paintPrintable(reader, chunkByteLimit, pass);
                     if (err != nullptr)
                         break;
                     continue;

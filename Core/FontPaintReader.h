@@ -17,9 +17,8 @@ public:
     bool atEnd() const { return m_stream.atEnd(); }
     FontPaintStream& stream() { return m_stream; }
     const FontPaintStream& stream() const { return m_stream; }
-    bool isUtf8() const { return m_encodingCache.isUtf8(); }
-
     MyError readNextChar(FontHandle font, uint32_t& ch);
+    MyError readPrintableChunk(FontHandle font, uint32_t byteLimit, uint32_t& length);
 
 private:
     FontPaintStream     m_stream;
@@ -41,6 +40,32 @@ inline MyError FontPaintReader::readNextChar(FontHandle font, uint32_t& ch)
     }
 
     ch = m_stream.nextChar(m_encodingCache.isUtf8());
+
+    return nullptr;
+}
+
+// `fontswi_paint_scanprintables` stops at a control character or a full chunk.
+inline MyError FontPaintReader::readPrintableChunk(FontHandle font,
+                                                   uint32_t byteLimit,
+                                                   uint32_t& length)
+{
+    const uint8_t* start = m_stream.current();
+    length = 0;
+
+    while (!atEnd() && length < byteLimit) {
+        FontPaintReader next(*this);
+        uint32_t ch;
+        MyError err = next.readNextChar(font, ch);
+        if (err)
+            return err;
+
+        uint32_t nextLength = (uint32_t)(next.m_stream.current() - start);
+        if (ch < 32u || nextLength > byteLimit)
+            break;
+
+        *this = next;
+        length = nextLength;
+    }
 
     return nullptr;
 }

@@ -6,7 +6,7 @@
 
 class CoreJobWS;
 class CoreWS;
-class FontPaintStream;
+class FontPaintReader;
 
 class InterceptFont : public InterceptorBase {
 public:
@@ -46,8 +46,8 @@ private:
                        uint32_t fgRgb);
     MyError paintNextPosition(const uint8_t* chunk,
                               uint32_t length);
-    MyError paintPrintable(FontPaintStream& stream,
-                           bool isUtf8,
+    MyError paintPrintable(FontPaintReader& reader,
+                           uint32_t chunkByteLimit,
                            uint32_t pass);
     MyError paintNoCoordsBlock(Font::PaintFlag flags,
                                OS::Millipoint x);
