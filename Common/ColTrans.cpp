@@ -38,6 +38,7 @@ GreyTable32K::~GreyTable32K()
 }
 
 bool GreyTable32K::init32KPlus(uint32_t numColours,
+                               uint32_t nColour,
                                uint32_t modeFlags,
                                uint32_t log2bpp)
 {
@@ -48,7 +49,7 @@ bool GreyTable32K::init32KPlus(uint32_t numColours,
         return false;
 
     // Placement new to construct the header.
-    Header32kPlus* header = new (m_storage) Header32kPlus(numColours-1, modeFlags, log2bpp);
+    Header32kPlus* header = new (m_storage) Header32kPlus(nColour, modeFlags, log2bpp);
     setGuardWords(ThirtyTwoPlus);
 
     m_entries = header->tableData();
@@ -94,21 +95,21 @@ MyError GreyTable32K::makeTable(OS::Mode mode)
     if ((err = OS::xreadModeVariable(mode, OS::ModeVar_Log2BPP, log2bpp)) != nullptr)
         return err;
 
-    nColour++; // NColour is one less than the colour count. 32bpp returns -1.
-    if (nColour == 0) {
+    uint32_t numColours = nColour + 1; // NColour is one less. 32bpp returns -1.
+    if (numColours == 0) {
         // 32bpp, so 16M colours.
-        nColour = 32*1024;  // 16M can use a more reasonable 32k
+        numColours = 32*1024;  // 16M can use a more reasonable 32k
         use32kPlus = false; //     and headerless '32K.'
         modeFlags &= ~ModeFlag_DataFormatSub_RGB; //and always BGR
     }
 
-    if (nColour == 64*1024 && (modeFlags & ModeFlag_64k) != 0u)
-        nColour = 32*1024;  // Discriminate 5:6:5 and 5:5:5
+    if (numColours == 64*1024 && (modeFlags & ModeFlag_64k) == 0)
+        numColours = 32*1024;  // Discriminate 5:6:5 and 5:5:5
 
     uint32_t (*map_fn)(uint32_t, int);
-    if (nColour < 32*1024)
+    if (numColours < 32*1024)
         map_fn = sprite_map444;
-    else if (nColour == 32u * 1024u)
+    else if (numColours == 32*1024)
         map_fn = sprite_map555;
     else
         map_fn = sprite_map565;
@@ -116,13 +117,14 @@ MyError GreyTable32K::makeTable(OS::Mode mode)
     bool rgbFlag = (modeFlags & ModeFlag_DataFormatSub_RGB) != 0;
 
     if (use32kPlus) {
-        if (!init32KPlus(nColour, modeFlags, log2bpp))
+        // The header describes the source mode, even if the table is smaller.
+        if (!init32KPlus(numColours, nColour, modeFlags, log2bpp))
             return MyError::OOM();
-    } else if (!init32K(nColour))
+    } else if (!init32K(numColours))
         return MyError::OOM();
 
     uint8_t* tableEntry = entries();
-    for (int32_t col = nColour - 1; col >= 0; --col) {
+    for (int32_t col = numColours - 1; col >= 0; --col) {
         uint32_t bgr = map_fn((uint32_t)col, rgbFlag);
         uint8_t grey = ColourUtils_rgbtogrey(bgr << 8);
         tableEntry[col] = grey;

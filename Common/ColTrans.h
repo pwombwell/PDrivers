@@ -10,8 +10,7 @@
 
 class PDriverVWorkspace;
 
-// Fake a 3-word ColourTrans 32K block which is responsible for its own
-// allocation via malloc.
+// A 3-word ColourTrans 32K descriptor that owns its lookup table storage.
 struct GreyTable32K : ColourTrans::Table32K {
     GreyTable32K() : m_storage(nullptr), m_entries(nullptr) {}
     ~GreyTable32K();
@@ -25,7 +24,8 @@ struct GreyTable32K : ColourTrans::Table32K {
 
 private:
     // 32K+ case.
-    bool init32KPlus(uint32_t numColours, uint32_t modeFlags, uint32_t log2bpp);
+    bool init32KPlus(uint32_t numColours, uint32_t nColour,
+                     uint32_t modeFlags, uint32_t log2bpp);
 
 private:
     uint8_t* m_storage;
