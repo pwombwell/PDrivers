@@ -172,18 +172,21 @@ static bool appendCIDTopDict(RLib::Vector<uint8_t>& bytes,
                              uint32_t fdArrayOffset,
                              uint32_t fdSelectOffset)
 {
-    if (!appendDictShortInt(bytes, (int16_t)bbox.x0) ||
-        !appendDictShortInt(bytes, (int16_t)bbox.y0) ||
-        !appendDictShortInt(bytes, (int16_t)bbox.x1) ||
-        !appendDictShortInt(bytes, (int16_t)bbox.y1) ||
-        !appendByte(bytes, 5))
-        return false;
+    // https://adobe-type-tools.github.io/font-tech-notes/pdfs/5176.CFF.pdf#page=27
 
+    // ROS must be first in a CID-keyed Top DICT.
     if (!appendDictShortInt(bytes, 391) ||
         !appendDictShortInt(bytes, 392) ||
         !appendDictShortInt(bytes, 0) ||
         !appendByte(bytes, 12) ||
         !appendByte(bytes, 30))
+        return false;
+
+    if (!appendDictShortInt(bytes, (int16_t)bbox.x0) ||
+        !appendDictShortInt(bytes, (int16_t)bbox.y0) ||
+        !appendDictShortInt(bytes, (int16_t)bbox.x1) ||
+        !appendDictShortInt(bytes, (int16_t)bbox.y1) ||
+        !appendByte(bytes, 5))
         return false;
 
     if (!appendDictLongInt(bytes, (int32_t)cidCount) ||
