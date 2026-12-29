@@ -177,10 +177,9 @@ MyError OutputBuffer::numSpace(Draw::Unit value)
 MyError OutputBuffer::str(const char* s, uint8_t min, uint8_t max)
 {
     MyError err;
-    const uint8_t range = max - min;
     while (*s) {
-        char c = *s++;
-        if (uint8_t(c) - min > range)
+        uint8_t c = uint8_t(*s++);
+        if (c < min || c > max)
             return nullptr;
 
         if ((err = bput(c)) != nullptr)
@@ -194,12 +193,10 @@ MyError OutputBuffer::str(const char* s, uint8_t min, uint8_t max)
 MyError OutputBuffer::strN(const char* s, uint32_t len, uint8_t min, uint8_t max)
 {
     MyError err;
-    const uint8_t range = max - min;
+    for (uint32_t i = 0; i < len; ++i) {
+        uint8_t c = uint8_t(s[i]);
 
-    for (int32_t i = 0; i < len; ++i) {
-        char c = s[i];
-
-        if (uint8_t(c) - min > range)
+        if (c < min || c > max)
             continue;
 
         if ((err = byte(c)) != nullptr)
