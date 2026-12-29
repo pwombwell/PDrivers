@@ -65,6 +65,19 @@ the resident module before trusting a newly generated `Printout2.pdf`. A PDF
 that still contains old text bytes after a source fix is often just from the
 old module still being resident.
 
+## Sprite Mask Regression Tests
+
+```sh
+make -f Makefile.macos pdf-sprite-tests
+```
+
+The tests generate sprite captures and check the replayed PDF image objects,
+including the exact soft-mask bytes when embedded alpha is combined with a
+separate one-bit or eight-bit mask. They also render PDFs and check the blended
+pixels with `pdftoppm` (Poppler) and `mutool` (MuPDF) when installed. The PDF
+object checks run with Python 3 alone. Add
+`PDF_SPRITE_TEST_FLAGS=--require-renderer` to require at least one renderer.
+
 ## Run Replay
 
 `replay-pdf` writes the generated PDF to stdout and progress/errors to stderr,

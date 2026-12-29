@@ -525,16 +525,19 @@ static MyError spriteLevel3Image(const Sprite::Selector& selector,
             uint8_t packed = 0;
             for (uint32_t col = 0; col < width; ++col) {
                 uint32_t x = rect.x0 + col;
-                bool opaque = true;
+                uint32_t opacity = 255;
                 if (maskRow) {
                     uint32_t bit = x * maskBpp + (oldMask ? leftBit : 0);
                     uint8_t sample = maskRow[bit >> 3] >> (bit & 7);
-                    // PostScript has a one-bit stencil. Threshold wide masks and alpha.
-                    opaque = wideMask ? sample >= 128 : (sample & ((1u << maskBpp) - 1)) != 0;
+                    if (wideMask)
+                        opacity = sample;
+                    else if ((sample & ((1u << maskBpp) - 1)) == 0)
+                        opacity = 0;
                 }
+                // Combine both opacity sources before reducing to a one-bit stencil.
                 if (alpha)
-                    opaque = opaque && imageRow[x * 4 + 3] >= 128;
-                if (opaque)
+                    opacity = (opacity * imageRow[x * 4 + 3] + 127) / 255;
+                if (opacity >= 128)
                     packed |= uint8_t(0x80 >> (col & 7));
                 if ((col & 7) == 7 || col + 1 == width) {
                     if ((err = rle.outputByte(packed)) != nullptr)
