@@ -86,6 +86,9 @@ VectorReturn InterceptOSByte::handle163(OS::Regs& regs)
 
     // Deal with 1-64 (and redundantly 0 as well) by storing length.
     job.dottedlength = length;
+#if RealDottedLines
+    job.m_dottedPhase = 0;
+#endif
 
     // Deal with 0 by setting default dot pattern.
     if (length == 0)

@@ -66,6 +66,9 @@ void CoreJobWS::setDefaultDotPattern()
 {
     memset(dottedpattern, 0xAA, sizeof(dottedpattern));
     dottedlength = sizeof(dottedpattern);
+#if RealDottedLines
+    m_dottedPhase = 0;
+#endif
 }
 
 void CoreJobWS::setDotPattern(const uint8_t* pattern)

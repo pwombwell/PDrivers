@@ -540,8 +540,12 @@ uint32_t plotGenerateDotDash(const CoreJobWS& job, Draw::Unit* elements)
     int state = 1; // Draw starts on, so a leading gap flushes a zero-length dot.
 
     // The job saves the bytes in VDU 23,6 order, high bit first in each byte.
+    // Start the run list at the bit selected by the current PLOT.
+    uint32_t bitIndex = job.m_dottedPhase;
     for (uint32_t i = 0; i < job.dottedlength; ++i) {
-        const int bit = (job.dottedpattern[i / 8] >> (7 - i % 8)) & 1;
+        const int bit = (job.dottedpattern[bitIndex / 8] >> (7 - bitIndex % 8)) & 1;
+        if (++bitIndex == job.dottedlength)
+            bitIndex = 0;
         if (bit == state) {
             accum += dotLength;
         } else {

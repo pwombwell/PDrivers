@@ -126,6 +126,9 @@ public:
     uint8_t fontplotseqlen;
     uint8_t m_cursorControl;
     uint8_t dottedlength;
+#if RealDottedLines
+    uint8_t m_dottedPhase; // Index of the next bit in the dot-dash cycle.
+#endif
 
     Sprite::Selector currentsprite;
 

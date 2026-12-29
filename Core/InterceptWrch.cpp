@@ -542,6 +542,26 @@ static const PlotDispatch wrch_plot_dispatch[] = {
     { nullptr, &ErrorBlock_PrintCantUndefPlot.header }  /* 31 */
 };
 
+#if RealDottedLines
+// `LineDrawDotted` counts pixels on the major axis before clipping.
+static int64_t dottedPixelCount(const Point<OS::Unit>& start,
+                                 const Point<OS::Unit>& end,
+                                 const ScreenVars& vars, uint8_t plotType)
+{
+    int64_t dx = int64_t(end.x.raw() >> vars.currxeig) - (start.x.raw() >> vars.currxeig);
+    int64_t dy = int64_t(end.y.raw() >> vars.curryeig) - (start.y.raw() >> vars.curryeig);
+    if (dx < 0)
+        dx = -dx;
+    if (dy < 0)
+        dy = -dy;
+
+    int64_t count = (dx > dy ? dx : dy) + 1;
+    count -= (plotType & 0x20u) != 0; // Extension omits the first pixel.
+    count -= (plotType & 0x08u) != 0; // Omit the final pixel.
+    return count > 0 ? count : 0;
+}
+#endif
+
 // `wrch_plot` interprets the queued plot and tracks the graphics positions.
 MyError InterceptWrch::plot()
 {
@@ -580,12 +600,27 @@ MyError InterceptWrch::plot()
     Point<OS::Unit> p1 = m_job.oldpoint;
     Point<OS::Unit> p2 = m_job.olderpoint;
 
+#if RealDottedLines
+    const bool dotted = (plot_type & 0xd0u) == 0x10u; // PLOT groups 2, 3, 6 and 7.
+    int64_t dotCount = 0;
+    if (dotted) {
+        if ((plot_type & 0x20u) == 0)
+            m_job.m_dottedPhase = 0;
+
+        dotCount = dottedPixelCount(p1, p0, m_job.screenVars, plot_type);
+    }
+#endif
+
     p0 -= m_job.usersoffset;
     p1 -= m_job.usersoffset;
     p2 -= m_job.usersoffset;
 
     uint32_t colour_type = plot_type & 0x03u;
     bool want_background = (colour_type == 3); // can't move forward due to goto.
+#if RealDottedLines
+    if (dotted && dotCount == 0)
+        goto normal_return;
+#endif
     if (colour_type == 0|| colour_type == 2)
         goto normal_return;
 
@@ -599,6 +634,12 @@ MyError InterceptWrch::plot()
         return err;
 
 normal_return:
+#if RealDottedLines
+    if (dotted) {
+        // Dotted PLOTs consume pixels even when the colour action has no effect.
+        m_job.m_dottedPhase = (m_job.m_dottedPhase + dotCount) % m_job.dottedlength;
+    }
+#endif
 #if DoFontSpriteVdu
     if (m_job.doingfontplot == 0u)
 #endif
