@@ -87,6 +87,8 @@ bool AcornFontFace::readGlyphPath(uint32_t sourceCode,
 
     if (!readGlyphPath(sourceCode, 0, 0, bbox, path, 0))
         return false;
+    if (!m_outlines.usesNonZeroWinding() && !path.convertEvenOddWinding())
+        return false;
 
     metrics.advanceWidth = widthForCode(sourceCode);
     if (bbox.isEmpty())

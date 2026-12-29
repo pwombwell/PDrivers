@@ -60,6 +60,7 @@ public:
     uint8_t version() const { return m_version; }
     int32_t designSize() const { return m_designSize; }
     uint32_t glyphChunkCount() const { return m_chunkCount; }
+    bool usesNonZeroWinding() const { return m_nonZeroWinding; }
 
     GlyphData glyphData(uint32_t sourceCode) const;
     const uint8_t* charData(uint32_t sourceCode, uint32_t& chunkEnd) const;
@@ -90,6 +91,7 @@ private:
     uint8_t     m_version;
     int32_t     m_designSize;
     uint32_t    m_chunkCount;
+    bool        m_nonZeroWinding;
 
 public: // norcroft namespace bug. bah.
     class GlyphData

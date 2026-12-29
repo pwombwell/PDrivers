@@ -63,7 +63,7 @@ MyError processPathSpecial(Draw::Path path,
                            uint32_t special,
                            uint32_t& sizeOut)
 {
-    return _swix(Draw_ProcessPath, _INR(0,7) | _OUT(5),
+    return _swix(Draw_ProcessPath, _INR(0,7) | _OUT(0),
                  path.components(), flags, matrix, flatness.raw(), thickness.raw(),
                  capJoin, dashPattern, special,
                  &sizeOut);

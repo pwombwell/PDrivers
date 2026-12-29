@@ -31,11 +31,14 @@ public:
                  int32_t x2, int32_t y2,
                  int32_t x3, int32_t y3);
     bool closePath();
+    bool convertEvenOddWinding();
 
     uint32_t count() const { return m_ops.size(); }
     const GlyphPathOp& op(uint32_t index) const { return m_ops[index]; }
 
 private:
+    void reverseContour(uint32_t move, uint32_t end);
+
     bool append(GlyphPathOpType type,
                 int32_t x1, int32_t y1,
                 int32_t x2, int32_t y2,

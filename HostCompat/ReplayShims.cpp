@@ -17,6 +17,7 @@
 #include "Core/Workspace.h"
 #include "GlobalWS.h"
 
+#include "RLib/Constants/Draw.h"
 #include "RLib/Constants/Sprite.h"
 #include "RLib/Constants/Service.h"
 #include "RLib/Font/ReadDefn.h"
@@ -447,11 +448,117 @@ extern "C" void pdriver_entry(void)
 {
 }
 
+static void replayDrawPoint(std::vector<Draw::PathComponent>& path,
+                            Draw::DrawOp op, const Draw::Point& point)
+{
+    path.push_back(op);
+    path.push_back(point.x);
+    path.push_back(point.y);
+}
+
+static Draw::Point replayDrawMidpoint(const Draw::Point& a, const Draw::Point& b)
+{
+    return Draw::Point(Draw::Unit::fromRaw((int64_t(a.x.raw()) + b.x.raw()) / 2),
+                       Draw::Unit::fromRaw((int64_t(a.y.raw()) + b.y.raw()) / 2));
+}
+
+static bool replayDrawFlatAxis(int64_t a, int64_t b, int64_t c, int64_t d, int64_t flatness)
+{
+    return llabs(3 * b - 2 * a - d) <= 3 * flatness &&
+           llabs(3 * c - a - 2 * d) <= 3 * flatness;
+}
+
+static void replayDrawFlattenCurve(std::vector<Draw::PathComponent>& path, int32_t flatness,
+                                   const Draw::Point& a, const Draw::Point& b,
+                                   const Draw::Point& c, const Draw::Point& d)
+{
+    if (replayDrawFlatAxis(a.x.raw(), b.x.raw(), c.x.raw(), d.x.raw(), flatness) &&
+        replayDrawFlatAxis(a.y.raw(), b.y.raw(), c.y.raw(), d.y.raw(), flatness)) {
+        replayDrawPoint(path, Draw::DrawOp_Line, d);
+        return;
+    }
+
+    Draw::Point ab = replayDrawMidpoint(a, b);
+    Draw::Point bc = replayDrawMidpoint(b, c);
+    Draw::Point cd = replayDrawMidpoint(c, d);
+    Draw::Point abc = replayDrawMidpoint(ab, bc);
+    Draw::Point bcd = replayDrawMidpoint(bc, cd);
+    Draw::Point mid = replayDrawMidpoint(abc, bcd);
+    replayDrawFlattenCurve(path, flatness, a, ab, abc, mid);
+    replayDrawFlattenCurve(path, flatness, mid, bcd, cd, d);
+}
+
+// The replay shim handles the raw paths used by glyph winding conversion.
+static bool replayDrawFlatten(Draw::Path input, int32_t flatness,
+                              std::vector<Draw::PathComponent>& output)
+{
+    Draw::Point current;
+    for (;;) {
+        Draw::DrawOp op = input.readOp();
+        switch (op) {
+        case Draw::DrawOp_Move:
+        case Draw::DrawOp_Line:
+            current = input.readPoint();
+            replayDrawPoint(output, op, current);
+            break;
+        case Draw::DrawOp_Bezier: {
+            Draw::Point control1 = input.readPoint();
+            Draw::Point control2 = input.readPoint();
+            Draw::Point end = input.readPoint();
+            replayDrawFlattenCurve(output, flatness, current, control1, control2, end);
+            current = end;
+            break;
+        }
+        case Draw::DrawOp_CloseWithLine:
+            output.push_back(op);
+            break;
+        case Draw::DrawOp_End:
+            output.push_back(op);
+            return true;
+        default:
+            return false;
+        }
+    }
+}
+
 extern "C" _kernel_oserror* _swix(int swiNo, unsigned int flags, ...)
 {
-    UNUSED(flags);
     va_list args;
     va_start(args, flags);
+
+    if (swiNo == Draw_ProcessPath && (flags & _INR(0,7)) == _INR(0,7)) {
+        Draw::Path path(va_arg(args, Draw::PathComponent*));
+        uint32_t style = va_arg(args, uint32_t);
+        if (style == ProcessPath_Flatten) {
+            (void)va_arg(args, const Draw::Matrix*);
+            int32_t flatness = va_arg(args, int32_t);
+            (void)va_arg(args, int32_t);
+            (void)va_arg(args, const Draw::CapJoin*);
+            (void)va_arg(args, const Draw::DashPattern*);
+
+            std::vector<Draw::PathComponent> flat;
+            bool ok = replayDrawFlatten(path, flatness, flat);
+            if (flags & _OUT(0)) {
+                uint32_t reason = va_arg(args, uint32_t);
+                uint32_t* size = va_arg(args, uint32_t*);
+                ok = ok && reason == DrawSpec_Count;
+                if (ok)
+                    *size = flat.size() * sizeof(Draw::PathComponent) + Draw::Path::OutputHeaderBytes;
+            } else {
+                Draw::PathComponent* output = va_arg(args, Draw::PathComponent*);
+                size_t bytes = flat.size() * sizeof(Draw::PathComponent);
+                ok = ok && bytes <= uint32_t(output[1].unit().raw());
+                if (ok)
+                    memcpy(output, flat.data(), bytes);
+            }
+            va_end(args);
+            if (ok)
+                return nullptr;
+            g_replayError.errnum = 1;
+            strcpy(g_replayError.errmess, "Unable to flatten Draw path");
+            return &g_replayError;
+        }
+    }
 
     if (swiNo == OS_SpriteOp) {
         uint32_t reason = va_arg(args, uint32_t);

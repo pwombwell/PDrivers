@@ -20,6 +20,7 @@ static const uint32_t ChunkFlag_VSubpixel = 1u << 1;
 static const uint32_t ChunkFlag_Dependencies = 1u << 7;
 static const uint32_t ChunkFlag_Present = 1u << 31;
 static const uint32_t ScaffoldFlag_KnownMask = 0x0000000fu;
+static const uint32_t ScaffoldFlag_NonZeroWinding = 1u << 2;
 
 static bool hasRange(uint32_t length, uint32_t offset, uint32_t size)
 {
@@ -84,6 +85,7 @@ Outlines::Outlines()
     , m_version(0)
     , m_designSize(0)
     , m_chunkCount(0)
+    , m_nonZeroWinding(false)
 {
 }
 
@@ -120,6 +122,7 @@ bool Outlines::load(const char* path)
 
     uint32_t chunkIndexOffset = 0;
     uint32_t chunkCount = 0;
+    bool nonZeroWinding = false;
     if (header.version < 8) {
         chunkIndexOffset = sizeof(Outlines::Header);
         chunkCount = 8;
@@ -134,6 +137,7 @@ bool Outlines::load(const char* path)
 
         chunkIndexOffset = headerV8.chunkIndexOffset;
         chunkCount = headerV8.chunkCount;
+        nonZeroWinding = (headerV8.scaffoldFlags & ScaffoldFlag_NonZeroWinding) != 0;
 
         if ((headerV8.scaffoldFlags & ~ScaffoldFlag_KnownMask) != 0) {
             delete[] data;
@@ -184,6 +188,7 @@ bool Outlines::load(const char* path)
     m_version = header.version;
     m_designSize = designSize;
     m_chunkCount = chunkCount;
+    m_nonZeroWinding = nonZeroWinding;
 
     for (uint32_t chunkNo = 0; chunkNo < chunkCount; ++chunkNo) {
         uint32_t chunkStart = readU32(chunkIndex + (chunkNo * sizeof(uint32_t)));
@@ -285,6 +290,7 @@ void Outlines::clear()
     m_version = 0;
     m_designSize = 0;
     m_chunkCount = 0;
+    m_nonZeroWinding = false;
 }
 
 bool Outlines::reserveGlyphData(uint32_t capacity)
@@ -349,6 +355,7 @@ void Outlines::swap(Outlines& other)
     uint8_t version = m_version;
     int32_t designSize = m_designSize;
     uint32_t chunkCount = m_chunkCount;
+    bool nonZeroWinding = m_nonZeroWinding;
 
     m_glyphs = other.m_glyphs;
     m_glyphCount = other.m_glyphCount;
@@ -358,6 +365,7 @@ void Outlines::swap(Outlines& other)
     m_version = other.m_version;
     m_designSize = other.m_designSize;
     m_chunkCount = other.m_chunkCount;
+    m_nonZeroWinding = other.m_nonZeroWinding;
 
     other.m_glyphs = glyphs;
     other.m_glyphCount = glyphCount;
@@ -367,6 +375,7 @@ void Outlines::swap(Outlines& other)
     other.m_version = version;
     other.m_designSize = designSize;
     other.m_chunkCount = chunkCount;
+    other.m_nonZeroWinding = nonZeroWinding;
 }
 
 Outlines::GlyphData Outlines::glyphData(uint32_t sourceCode) const
