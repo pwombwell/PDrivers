@@ -1,5 +1,6 @@
 #include "Core/PDriver.h"
 
+#include "Colour.h"
 #include "GlobalWS.h"
 #include "JobWS.h"
 #include "Output.h"
@@ -239,6 +240,10 @@ MyError sprite_plottransformed(TransformedSprite& block, CoreJobWS& coreJob)
 #if PSCoordSpeedUps
     if ((err = job.gc().ensureOSUnit()) != nullptr)
         return err;
+    if (block.isMaskPlot()) {
+        if ((err = colour_ensure(job)) != nullptr)
+            return err;
+    }
 #endif
     if ((err = job.gc().save()) != nullptr)
         return err;
@@ -249,9 +254,6 @@ MyError sprite_plottransformed(TransformedSprite& block, CoreJobWS& coreJob)
     if (!block.isMaskPlot()) {
         if ((err = sprite_checkR5bit4(block.sprite, block.plotAction, mapping)) != nullptr)
             return err;
-
-        if (!spriteInfo.hasMask())
-            useMask = false;
 
         if ((block.plotAction & Sprite::PlotAction_GCOLMask) != OS::GCOLAction_Src)
             return job.gc().restore();

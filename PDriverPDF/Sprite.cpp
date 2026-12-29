@@ -97,7 +97,7 @@ MyError sprite_mask_commonoutput(const Sprite::Selector& spriteIn,
         return err;
 
     PDF::ImageRecord* imageRecord;
-    if ((err = builder.registerMaskImage(imageRecord)) != nullptr)
+    if ((err = builder.registerStencilImage(imageRecord)) != nullptr)
         return err;
 
     return sprite_do_image(*imageRecord, output);
@@ -184,9 +184,6 @@ MyError sprite_put(const Sprite::Selector& sprite,
         err = job.gc().restore();
         goto sprite_put_cleanup;
     }
-
-    if (!spriteInfo.hasMask())
-        useMask = false;
 
     if ((plotAction & Sprite::PlotAction_GCOLMask) != OS::GCOLAction_Src) {
         err = job.gc().restore();

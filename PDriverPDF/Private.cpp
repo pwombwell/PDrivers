@@ -336,7 +336,7 @@ static MyError pdf_output_images(JobWS& job)
         if ((err = output.num(rec->height())) != nullptr)
             return err;
         if (rec->isImageMask()) {
-            if ((err = output.str(" /ImageMask true")) != nullptr)
+            if ((err = output.str(" /ImageMask true /Decode [1 0]")) != nullptr)
                 return err;
         } else {
             if ((err = output.str(" /ColorSpace ")) != nullptr)

@@ -146,7 +146,7 @@ ImageBuilder::Map16Fn ImageBuilder::map16Fn() const
 uint32_t ImageBuilder::readPalettedPixel(const uint8_t* row,
                                                   Sprite::Pixel x) const
 {
-    uint32_t bitIndex = uint32_t(x) * m_bitsPerPixel;
+    uint32_t bitIndex = m_hdr.ptr()->leftBit + uint32_t(x) * m_bitsPerPixel;
     const uint32_t* wordPtr =
         (const uint32_t*)(row + ((bitIndex >> 5) << 2));
     uint32_t word = *wordPtr;
@@ -179,15 +179,10 @@ uint32_t ImageBuilder::read24Pixel(const uint8_t* row,
     return (uint32_t(ptr[0]) << 16) | (uint32_t(ptr[1]) << 8) | ptr[2];
 }
 
-uint32_t ImageBuilder::read32Pixel(const uint8_t* row,
-                                            Sprite::Pixel x,
-                                            uint8_t* alpha) const
+uint32_t ImageBuilder::read32Pixel(const uint8_t* row, Sprite::Pixel x) const
 {
     const uint8_t* ptr = row + (uint32_t(x) << 2);
     uint32_t pixel = *(const uint32_t*)ptr;
-
-    if (alpha != nullptr)
-        *alpha = (uint8_t)((pixel >> 24) & 0xffu);
 
     if ((m_modeFlags & ModeFlag_DataFormatSub_RGB) != 0u) {
         uint32_t lr = pixel << 8;
@@ -198,13 +193,22 @@ uint32_t ImageBuilder::read32Pixel(const uint8_t* row,
     return pixel;
 }
 
-bool ImageBuilder::readMaskPixel(const uint8_t* row,
-                                          Sprite::Pixel x)
+uint8_t ImageBuilder::readMaskOpacity(const uint8_t* row, Sprite::Pixel x) const
 {
-    const uint32_t* wordPtr = (const uint32_t*)(row + ((uint32_t(x) >> 5) << 2));
-    uint32_t word = *wordPtr;
-    word >>= (uint32_t(x) & 31u);
-    return (word & 1u) != 0u;
+    if (hasWideMask())
+        return row[x];
+
+    // Numbered modes store one image-depth mask sample per pixel, with the
+    // same left padding as the image. New-style binary masks are packed.
+    uint32_t bitIndex = uint32_t(x);
+    uint32_t bitsPerPixel = 1;
+    if (m_type == Sprite::Type_Old) {
+        bitsPerPixel = m_bitsPerPixel;
+        bitIndex = m_hdr.ptr()->leftBit + uint32_t(x) * bitsPerPixel;
+    }
+    uint32_t word = reinterpret_cast<const uint32_t*>(row)[bitIndex >> 5];
+    uint32_t sample = (word >> (bitIndex & 31u)) & ((1u << bitsPerPixel) - 1u);
+    return sample ? 255 : 0;
 }
 
 MyError ImageBuilder::buildIndexed(uint8_t*& data, uint32_t& length,
@@ -269,7 +273,7 @@ MyError ImageBuilder::buildRGB(uint8_t*& data, uint32_t& length)
             else if (m_bitsPerPixel == 24)
                 rgb = read24Pixel(image, sourceX);
             else
-                rgb = read32Pixel(image, sourceX, nullptr);
+                rgb = read32Pixel(image, sourceX);
 
             out[0] = (uint8_t)(rgb & 0xffu);
             out[1] = (uint8_t)((rgb >> 8) & 0xffu);
@@ -296,7 +300,7 @@ MyError ImageBuilder::buildMask(uint8_t*& data, uint32_t& length)
         uint32_t outBits = 0;
 
         for (Sprite::Pixel x = 0; x < width(); ++x) {
-            if (readMaskPixel(mask, m_sourceRect.x0 + x))
+            if (readMaskOpacity(mask, m_sourceRect.x0 + x))
                 outByte |= (uint8_t)(0x80u >> outBits);
 
             outBits++;
@@ -314,27 +318,39 @@ MyError ImageBuilder::buildMask(uint8_t*& data, uint32_t& length)
     return nullptr;
 }
 
-MyError ImageBuilder::buildSoftMask(uint8_t*& data, uint32_t& length)
+MyError ImageBuilder::registerSoftMask(bool useEmbeddedAlpha, PDF::ImageRecord*& imageRecord)
 {
-    length = uint32_t(width()) * uint32_t(height());
-    data = new uint8_t[length];
+    uint32_t length = uint32_t(width()) * uint32_t(height());
+    uint8_t* data = new uint8_t[length];
     if (data == nullptr)
         return MyError::OOM();
 
     uint8_t* out = data;
+    const bool hasMask = m_hdr.hasMask();
     for (Sprite::Pixel y = 0; y < height(); ++y) {
-        const uint8_t* image = imageRow(m_sourceRect.y0 + y);
+        Sprite::Pixel sourceY = m_sourceRect.y0 + y;
+        const uint8_t* image = useEmbeddedAlpha ? imageRow(sourceY) : nullptr;
+        const uint8_t* mask = hasMask ? maskRow(sourceY) : nullptr;
         for (Sprite::Pixel x = 0; x < width(); ++x) {
-            uint8_t alpha = 255;
-            read32Pixel(image, m_sourceRect.x0 + x, &alpha);
-            *out++ = alpha;
+            Sprite::Pixel sourceX = m_sourceRect.x0 + x;
+            uint32_t alpha = image ? image[uint32_t(sourceX) * 4 + 3] : 255;
+            uint32_t opacity = mask ? readMaskOpacity(mask, sourceX) : 255;
+            // PDF gives /SMask precedence over /Mask. Combine coverage here.
+            *out++ = uint8_t((alpha * opacity + 127) / 255);
         }
     }
 
+    imageRecord = m_job.m_pdfDocument.registerImage(uint32_t(width()),
+                                                    uint32_t(height()),
+                                                    PDF::ImageColourSpace_Gray,
+                                                    8, data, length);
+    delete[] data;
+    if (imageRecord == nullptr)
+        return MyError::OOM();
     return nullptr;
 }
 
-MyError ImageBuilder::registerMaskImage(PDF::ImageRecord*& imageRecord)
+MyError ImageBuilder::registerBinaryMask(PDF::ImageRecord*& imageRecord)
 {
     imageRecord = nullptr;
 
@@ -364,36 +380,54 @@ MyError ImageBuilder::registerMaskImage(PDF::ImageRecord*& imageRecord)
     return nullptr;
 }
 
+MyError ImageBuilder::registerStencilImage(PDF::ImageRecord*& imageRecord)
+{
+    if (!hasWideMask())
+        return registerBinaryMask(imageRecord);
+
+    PDF::ImageRecord* softMask;
+    MyError err = registerSoftMask(false, softMask);
+    if (err)
+        return err;
+
+    // A single colour sample covers the same unit square as the soft mask.
+    uint32_t colour = m_job.gc().currentColour();
+    bool isColour = m_job.info.isColour();
+    uint8_t sample[3];
+    if (isColour)
+        storeRGB(colour, sample);
+    else
+        sample[0] = uint8_t(colour);
+
+    ImageColourSpace colourSpace = isColour ? ImageColourSpace_Rgb : ImageColourSpace_Gray;
+    imageRecord = m_job.m_pdfDocument.registerImage(1, 1, colourSpace, 8,
+                                                    sample, isColour ? 3 : 1, nullptr, 0,
+                                                    false, ObjectId(), softMask->objectId());
+    if (imageRecord == nullptr)
+        return MyError::OOM();
+    return nullptr;
+}
+
 MyError ImageBuilder::registerColourImage(PDF::ImageRecord*& imageRecord)
 {
     imageRecord = nullptr;
 
-    PDF::ImageRecord* maskRecord = nullptr;
-    if (m_useMask && m_hdr.maskPtr() != nullptr) {
-        MyError err = registerMaskImage(maskRecord);
-        if (err != nullptr)
+    PDF::ObjectId maskObject;
+    PDF::ObjectId softMaskObject;
+    const bool useEmbeddedAlpha = m_useMask && hasEmbeddedAlpha();
+    const bool useSeparateMask = m_useMask && m_hdr.hasMask();
+    if (useEmbeddedAlpha || (useSeparateMask && hasWideMask())) {
+        PDF::ImageRecord* softMask;
+        MyError err = registerSoftMask(useEmbeddedAlpha, softMask);
+        if (err)
             return err;
-    }
-
-    PDF::ImageRecord* softMaskRecord = nullptr;
-    if (hasAlpha()) {
-        uint8_t* softMask = nullptr;
-        uint32_t softMaskLength = 0;
-        MyError err = buildSoftMask(softMask, softMaskLength);
-        if (err != nullptr) {
-            delete[] softMask;
+        softMaskObject = softMask->objectId();
+    } else if (useSeparateMask) {
+        PDF::ImageRecord* mask;
+        MyError err = registerBinaryMask(mask);
+        if (err)
             return err;
-        }
-
-        softMaskRecord = m_job.m_pdfDocument.registerImage(uint32_t(width()),
-                                                           uint32_t(height()),
-                                                           PDF::ImageColourSpace_Gray,
-                                                           8,
-                                                           softMask,
-                                                           softMaskLength);
-        delete[] softMask;
-        if (softMaskRecord == nullptr)
-            return MyError::OOM();
+        maskObject = mask->objectId();
     }
 
     uint8_t* data = nullptr;
@@ -416,14 +450,6 @@ MyError ImageBuilder::registerColourImage(PDF::ImageRecord*& imageRecord)
         delete[] palette;
         return err;
     }
-
-    PDF::ObjectId maskObject;
-    if (maskRecord != nullptr)
-        maskObject = maskRecord->objectId();
-
-    PDF::ObjectId softMaskObject;
-    if (softMaskRecord != nullptr)
-        softMaskObject = softMaskRecord->objectId();
 
     imageRecord = m_job.m_pdfDocument.registerImage(uint32_t(width()),
                                                     uint32_t(height()),
