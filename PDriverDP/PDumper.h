@@ -9,21 +9,32 @@
 namespace riscos { namespace MessageTrans { class Error; } }
 
 enum StripType /* : uint8_t */ {
-    StripType_Monochrome    = 0, // monochrome
-    StripType_Greyscale     = 1, // grey scale
-    StripType_256           = 2, // 256 colour
-    StripType_24bppMultiple = 3, // Multiple pass 24 bit colour (RISC OS 3 only)
-    StripType_16bppSingle   = 4, // Single pass 16 bit colour (RISC OS 3.5 or later)
-    StripType_24bppSingle   = 5  // Single pass 24 bit colour (RISC OS 3.5 or later)
+    StripType_Monochrome    = 0, ///< monochrome
+    StripType_Greyscale     = 1, ///< grey scale
+    StripType_256           = 2, ///< 256 colour
+    StripType_24bppMultiple = 3, ///< Multiple pass 24 bit colour (RISC OS 3 only)
+    StripType_16bppSingle   = 4, ///< Single pass 16 bit colour (RISC OS 3.5 or later)
+    StripType_24bppSingle   = 5  ///< Single pass 24 bit colour (RISC OS 3.5 or later)
 };
 
 enum StripTypeMask {
-    StripTypeMask_Monochrome    = (1u << StripType_Monochrome),    // Monochrome         
-    StripTypeMask_Greyscale     = (1u << StripType_Greyscale),     // grey scale
-    StripTypeMask_256           = (1u << StripType_256),           // 256 colour
-    StripTypeMask_24bppMultiple = (1u << StripType_24bppMultiple), // Multiple pass 24 bit colour (RISC OS 3 only)
-    StripTypeMask_16bppSingle   = (1u << StripType_16bppSingle),   // Single pass 16 bit colour (RISC OS 3.5 or later)
-    StripTypeMask_24bppSingle   = (1u << StripType_24bppSingle)    // Single pass 24 bit colour (RISC OS 3.5 or later)
+    /// Monochrome
+    StripTypeMask_Monochrome    = (1u << StripType_Monochrome),
+
+    /// grey scale
+    StripTypeMask_Greyscale     = (1u << StripType_Greyscale),
+
+    /// 256 colour
+    StripTypeMask_256           = (1u << StripType_256),
+
+    /// Multiple pass 24 bit colour (RISC OS 3 only)
+    StripTypeMask_24bppMultiple = (1u << StripType_24bppMultiple),
+
+    /// Single pass 16 bit colour (RISC OS 3.5 or later)
+    StripTypeMask_16bppSingle   = (1u << StripType_16bppSingle),
+
+    /// Single pass 24 bit colour (RISC OS 3.5 or later)
+    StripTypeMask_24bppSingle   = (1u << StripType_24bppSingle)
 };
 
 /* PDumper record layout (mirrors PDriverDP/Constants.s). */
