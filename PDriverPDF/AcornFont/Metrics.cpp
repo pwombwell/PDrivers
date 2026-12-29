@@ -256,6 +256,10 @@ void Metrics::swap(Metrics& other)
 
 int32_t Metrics::widthForCode(uint32_t sourceCode) const
 {
+    // Fixed-width fonts can omit both the map and the per-character table.
+    if (m_widths == nullptr)
+        return m_defaultWidth;
+
     uint32_t index = sourceCode;
     if (m_mapSize != 0) {
         if (sourceCode >= m_mapSize)
@@ -265,9 +269,6 @@ int32_t Metrics::widthForCode(uint32_t sourceCode) const
 
     if (index >= m_charCount)
         return 0;
-
-    if (m_widths == nullptr)
-        return m_defaultWidth;
 
     return m_widths[index];
 }
