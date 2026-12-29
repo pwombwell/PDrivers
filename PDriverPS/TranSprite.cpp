@@ -249,15 +249,12 @@ static MyError handleMatrix(Output& output, Sprite::Info& spriteInfo,
                 if ((err = transsprite_outputscaling(spriteMode, srcRect, job)) != nullptr)
                     return err;
 
-                if (log2bpp == 5) {
-                    err = sprite_output32bpp(block.sprite, spriteInfo,
-                                             srcRect, useMask, job);
-                } else {
-                    err = sprite_output16bpp(block.sprite, spriteInfo,
-                                             srcRect, useMask, job);
-                }
+                if (log2bpp == 5)
+                    return sprite_output32bpp(block.sprite, spriteInfo,
+                                               srcRect, useMask, job);
 
-                return nullptr;
+                return sprite_output16bpp(block.sprite, spriteInfo,
+                                           srcRect, useMask, job);
             }
 
             Sprite::ModeWord modeWord(spriteInfo.mode());
