@@ -73,14 +73,13 @@ MyError JobManager::selectJob(FileHandle newHandle,
 {
     MyError err;
 
-    if (m_current && m_current->jobhandle == newHandle)
+    CoreJobWS* prevJob = m_current;
+    previous = prevJob ? prevJob->jobhandle : 0;
+    if (previous == newHandle)
         return nullptr;
 
     ScopedEscapeEnable esc(CoreWS::instance().m_escapeState);
-    CoreJobWS* prevJob = m_current;
     CoreJobWS* newJob;
-
-    previous = prevJob ? prevJob->jobhandle : 0;
 
     if (prevJob != nullptr) {
         err = managejob_suspend(*prevJob);
