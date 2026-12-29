@@ -11,6 +11,7 @@
 
 #include <stdio.h>
 
+// `OpenMessages` reuses a shared Messages block if one is already open.
 MyError MsgCode::open()
 {
     MyError err;
@@ -93,6 +94,7 @@ MyError MsgCode::lookupError(const MessageTrans::Error& token,
     return err;
 }
 
+// `LookupToken` returns the resolved string and its length.
 MyError MsgCode::lookupToken(const char* token,
                              const char*& result, uint32_t& resultLen)
 {
@@ -125,6 +127,7 @@ MyError MsgCode::lookup(const char* token, char* buffer, uint32_t bufferLen,
     return err;
 }
 
+// `ServiceMessages` shares the open control block with another driver.
 void MsgCode::serviceMessages(OS::Regs& regs)
 {
     if (m_shared == nullptr)

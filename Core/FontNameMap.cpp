@@ -179,7 +179,9 @@ void FontNameMap::removeFonts()
     }
 }
 
-// `miscop_enumfonts` (but caller is responsible for determining which list.
+// `miscop_enumfonts`
+// A null buffer measures the space required. Otherwise the handle tells the
+// caller where to resume, with zero returned at the end of the list.
 void FontNameMap::enumerate(FontNameMapEnumerationRecord*& buffer,
                             uint32_t& size, uint32_t& handle) const
 {
@@ -212,6 +214,7 @@ void FontNameMap::enumerate(FontNameMapEnumerationRecord*& buffer,
         return;
     }
 
+    // The returned name pointers refer to entries in this list.
     while (block != nullptr) {
         if (size < sizeof(FontNameMapEnumerationRecord))
             return;

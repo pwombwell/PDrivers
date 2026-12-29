@@ -19,6 +19,7 @@ JobManager::JobManager(CoreWS& ws)
 {
 }
 
+// `findjob` searches the job chain by file handle.
 CoreJobWS* JobManager::findJob(FileHandle handle)
 {
     CoreJobWS* job = m_jobs.first();
@@ -33,6 +34,7 @@ CoreJobWS* JobManager::findJob(FileHandle handle)
     return nullptr;
 }
 
+// `deletejob` releases the fonts and rectangles before unlinking the job.
 MyError JobManager::deleteJob(CoreJobWS* job)
 {
     if (job == nullptr)
@@ -63,6 +65,7 @@ MyError JobManager::deleteJob(CoreJobWS* job)
     return nullptr;
 }
 
+// `selectjob_common` switches from the old job to a suspended job or a new one.
 MyError JobManager::selectJob(FileHandle newHandle,
                               const char* title,
                               bool illustration,
@@ -89,11 +92,13 @@ MyError JobManager::selectJob(FileHandle newHandle,
 #endif
     }
 
+    // `selectjob_nonewjob` deselects the current job.
     if (newHandle == 0) {
         m_current = nullptr;
         return m_ws.interceptMgr().adjust();
     }
 
+    // Resume an existing job with the same handle.
     CoreJobWS* existingJob = findJob(newHandle);
     if (existingJob != nullptr) {
         m_current = existingJob;
@@ -142,6 +147,7 @@ MyError JobManager::selectJob(FileHandle newHandle,
 
     if (err == nullptr)
         err = managejob_init(title, *newJob);
+    // `selectjob_copyfontlist` gives the new job its own font mappings.
     if (err == nullptr && !newJob->jobfontlist.duplicate(m_ws.fontlist))
         err = MyError::OOM();
     if (err == nullptr)
@@ -157,6 +163,7 @@ selectJobDeallocateAndPreviousJob:
         (void)deleteJob(newJob);
 
 selectJobPreviousJob:
+    // `selectjob_previousjob` restores the old job after a failed selection.
     m_current = prevJob;
     if (prevJob != nullptr)
         (void)managejob_resume(*prevJob);
@@ -189,6 +196,7 @@ MyError JobManager::endJob(FileHandle fileHandle)
     if (job.hasPersistentError())
         return job.getPersistentError();
 
+    // An illustration must have exactly one page, and the page must be complete.
     if (job.illustrationjob && job.numberofpages != 1)
         return job.makePersistentError(ErrorBlock_PrintNotOnePage);
 

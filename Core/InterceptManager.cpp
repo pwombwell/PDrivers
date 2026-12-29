@@ -20,6 +20,7 @@
 
 #include <string.h>
 
+// Only intercept plotting to the screen or to the current job's sprite.
 static bool canInterceptOutput(const CoreWS& ws)
 {
     CoreJobWS* job = ws.currentJob();
@@ -32,6 +33,7 @@ static bool canInterceptOutput(const CoreWS& ws)
 }
 
 
+// Notify every job that a VDU 5 character definition has changed.
 void broadcast_vdu5_changed(uint32_t code)
 {
     JobManager& jobMgr(CoreWS::instance().jobMgr());
@@ -57,6 +59,7 @@ void InterceptManager::init()
     m_ws.spriteMonitor().setToScreen();
 }
 
+// `adjustintercept` rechecks the saved request against the output destination.
 MyError InterceptManager::adjust()
 {
     return change(m_shouldIntercept, false);
@@ -69,12 +72,14 @@ MyError InterceptManager::change(Intercept wanted)
     return change(wanted, false);
 }
 
+// `changeintercept_common` compares the wanted intercepts with those already active.
 MyError InterceptManager::change(Intercept wanted, bool recursed)
 {
     MyError err;
     Intercept active = m_intercepting;
 
     Intercept requested = wanted;
+    // Suspend interception while the Wimp error box is open.
     if (wanted && (m_wimpReportFlag || !canInterceptOutput(m_ws)))
         wanted = Intercept_None;
 

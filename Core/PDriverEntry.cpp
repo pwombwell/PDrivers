@@ -128,6 +128,7 @@ void PDriver::setPageSize(const PDriverPageSize& pageSize)
 }
 
 
+// `giverectangle` adds a user rectangle to the list for the next page.
 MyError PDriver::giveRectangle(uint32_t id,
                                const Rect<OS::Unit>& box,
                                const Geometry::LinearTransform& transform,
@@ -173,6 +174,7 @@ MyError PDriver::giveRectangle(uint32_t id,
     return nullptr;
 }
 
+// `getrectangle_sharedcode` is used by both DrawPage and GetRectangle.
 static MyError getrectangle_shared(Rect<OS::Unit>& rect,
                                    uint32_t& copiesRemaining,
                                    uint32_t& rectId,
@@ -206,6 +208,7 @@ static MyError getrectangle_shared(Rect<OS::Unit>& rect,
     if ((err = esc.disableAndCheck()) != nullptr)
         return job.makePersistentError(err);
 
+    // With no box left, clear the rectangle list and disable plotting.
     if (copiesRemaining == 0) {
         job.clearRectangles();
 
@@ -216,6 +219,7 @@ static MyError getrectangle_shared(Rect<OS::Unit>& rect,
         return nullptr;
     }
 
+    // Mark a counting-pass rectangle for the caller and skip graphics setup.
     if (CoreWS::instance().isCountingPass()) {
         job.disabled = Disabled_None;
         job.copiestodo = copiesRemaining;
@@ -224,6 +228,7 @@ static MyError getrectangle_shared(Rect<OS::Unit>& rect,
         return nullptr;
     }
 
+    // `getrectangle_not_counting` translates the rectangle to its user position.
     Offset<OS::Unit> offset = job.usersoffset;
     rect.offsetBy(offset);
 
@@ -238,11 +243,14 @@ static MyError getrectangle_shared(Rect<OS::Unit>& rect,
                            (long)rect.y1.raw());
 #endif
 
+    // Initialise the clip box, origin and cursors as for VDU 26.
     if ((err = wrch_defaultbox(job)) != nullptr)
         return job.makePersistentError(err);
 
+    // Reset the dot pattern and forget the selected sprite.
     job.setDefaultDotPattern();
     job.currentsprite = Sprite::Selector(Sprite::AreaValue(-1), nullptr, Sprite::Id());
+    // Clear the box and select its background as an absolute colour.
     if ((err = pagebox_cleartobg(job)) != nullptr)
         return job.makePersistentError(err);
 
@@ -295,6 +303,7 @@ MyError PDriver::drawPage(uint32_t& copiesLeft,
                            pageName != nullptr ? pageName : "<null>");
 #endif
     copiesLeft &= 0x00FFFFFFu;
+    // A caller can allow the driver to pre-scan the rectangles before drawing.
     ws.m_countingPass = (flags & 0x01000000u) ? true : false;
 
     uint32_t pages = job.numberofpages + 1;

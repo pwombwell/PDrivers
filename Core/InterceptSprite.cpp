@@ -112,6 +112,7 @@ VectorReturn InterceptSprite::handlePut(SpritePlotBlock& block,
     return VectorReturn::claim();
 }
 
+// `intsprite_scaledmask` plots a mask in the current background colour.
 VectorReturn InterceptSprite::handleMask(SpritePlotBlock& block,
                                          const Point<OS::Unit> point,
                                          const Sprite::ScaleFactor* scale)
@@ -248,7 +249,7 @@ debugLog("SpriteV job r0=%08x reason=%u r1=%08x r2=%08x r3=%08x r4=%08x r5=%08x 
         return handler.handleSelect(regs[0], sprite);
 
     case SpriteReason_PutSprite:
-        // Deal with PutSprite by converting it to PutSpriteScaled.
+        // `intsprite_simpleput` uses the current graphics position and unit scale.
     {
         SpritePlotBlock block(regs[0], sprite, Sprite::TransformFlag_None,
                               regs.as<Sprite::PlotAction>(5), nullptr);
@@ -256,7 +257,7 @@ debugLog("SpriteV job r0=%08x reason=%u r1=%08x r2=%08x r3=%08x r4=%08x r5=%08x 
     }
 
     case SpriteReason_PutSpriteUserCoords:
-        // Deal with PutSpriteUserCoords by converting it to PutSpriteScaled
+        // `intsprite_coordput` uses the supplied position and unit scale.
     {
         SpritePlotBlock block(regs[0], sprite, Sprite::TransformFlag_None,
                               regs.as<Sprite::PlotAction>(5), nullptr);

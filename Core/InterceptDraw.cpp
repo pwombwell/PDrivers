@@ -35,7 +35,8 @@ VectorReturn InterceptDraw::processPath(OS::Regs& regs)
     return m_job.makePersistentError(err);
 }
 
-// Any error returned will be wrapped by the caller.
+// `intdraw_fill` dispatches the supported fill styles after setting the colour.
+// The caller records any error as persistent.
 VectorReturn InterceptDraw::fill(OS::Regs& regs)
 {
     MyError err;
@@ -44,6 +45,7 @@ VectorReturn InterceptDraw::fill(OS::Regs& regs)
     if ((err = esc.enable()) != nullptr)
         return err;
 
+    // Flush buffered VDU 5 text before plotting over it.
     if ((err = vdu5_flush(m_job)) != nullptr)
         return err;
 
@@ -75,6 +77,7 @@ VectorReturn InterceptDraw::fill(OS::Regs& regs)
 
     switch (selector) {
     case 0x00u: /* 2_0000X0 */
+        // `intdraw_maybenothing` uses the default fill only for style zero.
         if (fillStyle == 0u)
             err = draw_interior(path, 0x30u, matrix, flatness, m_job);
         break;
@@ -107,6 +110,7 @@ VectorReturn InterceptDraw::fill(OS::Regs& regs)
     return esc.disableAndCheck(err); // ie. return 'claim()' if no error
 }
 
+// `intdraw_stroke` vets the fill style separately for zero and non-zero thickness.
 VectorReturn InterceptDraw::stroke(OS::Regs& regs)
 {
     MyError err;

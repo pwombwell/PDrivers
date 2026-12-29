@@ -5,6 +5,7 @@
 
 #include "FontNameMap.h"
 
+// Font MiscOps act on the job's copy while a job is selected.
 static FontNameMap& fontList(CoreWS& ws)
 {
     if (ws.currentJob() != nullptr)

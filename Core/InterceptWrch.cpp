@@ -70,6 +70,7 @@ static void wrch_updatecursor(CoreJobWS& job, Offset<OS::Unit> advance)
     job.oldpoint += advance;
 }
 
+// Character home depends on the window edges and the cursor direction.
 static OS::Unit wrch_horizontalcharorg(const CoreJobWS& job)
 {
     if ((job.m_cursorControl & 0x02u) == 0)
@@ -162,6 +163,7 @@ static void wrch_lineback(CoreJobWS& coreJob)
     wrch_updatecursor(coreJob, -advance);
 }
 
+// `wrch_clearbox` fills the current clip with the background colour.
 MyError InterceptWrch::clearBox()
 {
     uint32_t rgb;
@@ -215,6 +217,7 @@ MyError InterceptWrch::deleteChar()
     return vdu5_delete(p, m_job);
 }
 
+// `wrch_passcontrolseq` passes the control byte and its queued arguments on.
 VectorReturn InterceptWrch::passControlSeq(uint8_t initial)
 {
     VectorReturn ret = passDownChar(initial);
@@ -389,6 +392,8 @@ VectorReturn InterceptWrch::vdu23()
     }
 }
 
+// `wrch_setclipbox` records the absolute graphics window, then passes the
+// window relative to the user box to the backend.
 MyError InterceptWrch::setClipBox()
 {
     Rect<OS::Unit> box;
@@ -537,6 +542,7 @@ static const PlotDispatch wrch_plot_dispatch[] = {
     { nullptr, &ErrorBlock_PrintCantUndefPlot.header }  /* 31 */
 };
 
+// `wrch_plot` interprets the queued plot and tracks the graphics positions.
 MyError InterceptWrch::plot()
 {
     uint8_t *queue_end = wrch_queue_end(m_job);
@@ -706,6 +712,7 @@ VectorReturn InterceptWrch::controlSequence(uint8_t initial)
     }
 }
 
+// Restore the maximum clip and default graphics cursor positions, as for VDU 26.
 MyError wrch_defaultbox(CoreJobWS& job)
 {
     // Set origin and cursors to (0,0)

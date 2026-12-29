@@ -304,6 +304,8 @@ MyError InterceptFont::loseFont(FontHandle font, CoreWS& ws)
     return err;
 }
 
+// `fontswi_paint_nextposition` scans with the same settings used to paint
+// the chunk, so the end position can be used to clip the rubout box.
 MyError InterceptFont::paintNextPosition(const uint8_t *chunk, uint32_t length)
 {
     FontPaintState& fontPaint = m_ws.fontPaint();
@@ -481,11 +483,7 @@ MyError InterceptFont::paint()
     if (m_job.hasPersistentError())
         return m_job.getPersistentError();
 
-    // Setup has been started we must now attempt to setup the pre-paint
-    // coordinates and ready ourselves for the painting extravanganzer.
-    //
-    // This is slightly earlier than in the ARM, as it's much easier to
-    // restore the intercept state if it hasn't been changed.
+    // Convert the start position to millipoints before changing interception.
     Font::Point position;
     if (!!(flags & Font::PaintFlag_Mpoint)) {
         Point<OS::Unit> posOS(pos.x, pos.y);
@@ -506,6 +504,7 @@ MyError InterceptFont::paint()
         return err;
     if ((err = vdu5_flush(m_job)) != nullptr)
         return err;
+    // Stop intercepting PDriver_FontSWIs while processing the paint call.
     if ((err = m_ws.m_interceptMgr.change(Intercept_All & ~Intercept_Font)) != nullptr)
         return m_job.makePersistentError(err);
 
@@ -608,6 +607,7 @@ MyError InterceptFont::paint(FontHandle font,
     fontPaint.setInitialState(font, string, initflags, position);
     fontPaint.m_ruboutBox.offsetBy(-userOffset);
 
+    // Take a checkpoint of the colour state before asking for the number of passes.
     if ((err = font_savecolours(m_job)) != nullptr)
         return err;
 
@@ -623,6 +623,7 @@ MyError InterceptFont::paint(FontHandle font,
     (void)max_chars_minus1;
     if (!err) {
         for (uint32_t pass = passes; pass > 0; --pass) {
+            // `fontswi_paint_nextpass` reinstates the starting font and matrix.
             fontPaint.beginPass();
 
             err = font_passstart(pass, m_job);
@@ -722,6 +723,7 @@ MyError InterceptFont::paint(FontHandle font,
                     break;
                 }
 
+                // `fontswi_paint_comment` skips the comment up to a control character.
                 case FontPaintControl_Comment:
                     for (;;) {
                         uint32_t val = stream.readUnsigned();

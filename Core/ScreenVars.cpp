@@ -17,8 +17,7 @@ static const OS::VDUVar wanted[] = {
     OS::VduExt_EndList
 };
 
-// Routine to read interesting variables about the current screen mode and
-// do some preprocessing on them.
+// `readcurvduvariables` reads the current screen colours and mode information.
 MyError ScreenVars::readForCurrentMode()
 {
     MyError err;

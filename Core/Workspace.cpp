@@ -90,11 +90,13 @@ void CoreWS::handleServiceCall(uint32_t service, OS::Regs& regs)
         (void)declareDriver(privateWord());
         break;
 
+    // A mode change returns output to the screen.
     case Service_ModeChange:
         m_spriteMonitor.setToScreen();
         (void)m_interceptMgr.adjust();
         break;
 
+    // Keep plotting in the Wimp error box out of the print job.
     case Service_WimpReportError:
         m_interceptMgr.setWimpReportError(bool(regs[0]));
 

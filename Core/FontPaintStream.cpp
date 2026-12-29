@@ -70,7 +70,7 @@ uint32_t FontPaintStream::readUnsignedWithLength(uint32_t* lengthOut)
     return value;
 }
 
-// `readnextchar`
+// `readnextchar` reads a raw character or decodes the current UCS encoding.
 uint32_t FontPaintStream::nextChar(bool isUtf8, uint32_t* lengthOut)
 {
     if (!isUtf8)
@@ -280,6 +280,7 @@ uint32_t FontPaintStream::readColour()
     return (blue << 24) | (green << 16) | (red << 8);
 }
 
+// `fontswi_paint_matrix` reads the word-aligned matrix with its translation.
 const Font::PaintTransform& FontPaintStream::readMatrix()
 {
     uintptr_t aligned = (uintptr_t(m_current) + 3) & ~3;

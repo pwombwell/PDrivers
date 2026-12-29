@@ -76,6 +76,7 @@ InterceptJPEG::plotTransformed(const uint8_t* jpeg, uint32_t len,
     return nullptr;
 }
 
+// `jpegswi_nosupport` records a persistent error for the file-based plot calls.
 MyError
 InterceptJPEG::unsupported()
 {
@@ -86,6 +87,7 @@ InterceptJPEG::unsupported()
 
 MyError InterceptJPEG::errorReturn(MyError err)
 {
+    // `jpegswi_errorreturn` clears the temporary ColourTrans flag.
     m_ws.jpeg_ctransflag = false;
     return err;
 }

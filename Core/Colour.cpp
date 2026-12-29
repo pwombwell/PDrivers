@@ -64,6 +64,8 @@ uint32_t pixval_lookup(uint32_t pixval)
     return InterceptColTrans::readPalette(pixval, 16);
 }
 
+// Update the colour-disable flag from the GCOL action. The caller supplies
+// the disable flags to ignore when deciding whether plotting is allowed.
 static bool gcol_lookupcommon(int32_t mode,
                              int32_t gcol_tint,
                              int32_t rgb,

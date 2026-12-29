@@ -55,6 +55,8 @@ VectorReturn SpriteMonitor::monitor(OS::Regs& regs,
     Sprite::VDUContext original(regs[0], regs[1], regs[2], regs[3]);
 
     CoreJobWS* job = ws.currentJob();
+    // While printing, a request to switch back to the screen actually
+    // switches to the job's output sprite.
     if (job && isSwitchingToScreen) {
         const Sprite::VDUContext& jobSpriteParams = job->jobspriteparams;
         regs[0] = jobSpriteParams.rawWord(0);
@@ -70,7 +72,7 @@ VectorReturn SpriteMonitor::monitor(OS::Regs& regs,
 
     // `monitoroutput_cont` - return from vector.
 
-    // Store original values in global 'spriteparams'.
+    // Remember the requested destination for `adjustintercept`.
     m_context = original;
 
     return ws.m_interceptMgr.adjust();

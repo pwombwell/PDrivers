@@ -36,6 +36,7 @@ CoreJobWS::~CoreJobWS()
     clearRectangles();
 }
 
+// `clearrectangles` releases the user rectangle list for this page.
 void CoreJobWS::clearRectangles()
 {
     UserRectangle* rect;

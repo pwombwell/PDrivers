@@ -30,7 +30,7 @@ static const char s_cancelSuffixToken[] = "CanSuff";
 static OS::ErrorBlock s_errorBuffer; // globalerrorbuffer
 #endif
 
-// Subroutine to make a persistent error, normally adding a suffix.
+// `makepersistenterror` records an error with the print cancellation suffix.
 MyError CoreJobWS::makePersistentError(MyError srcError)
 {
     MyError err;
@@ -112,6 +112,7 @@ MyError CoreJobWS::makePersistentError(const MessageTrans::Error& token)
     return makePersistentError(CoreWS::instance().messages.lookupError(token));
 }
 
+// `makepersistentnosuffix` preserves the supplied message as it stands.
 MyError CoreJobWS::makePersistentNoSuffix(MyError err)
 {
     if (!err || m_persistentError)
@@ -123,6 +124,7 @@ MyError CoreJobWS::makePersistentNoSuffix(MyError err)
     return s_errorBuffer;
 }
 
+// `checkpersistenterror` re-generates the error if this job has one.
 MyError CoreJobWS::checkPersistentError() const
 {
     if (!m_persistentError)
