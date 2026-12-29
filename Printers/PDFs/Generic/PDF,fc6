@@ -1,0 +1,10 @@
+# Native PDF printer definition
+cl: pdf
+pr_nme: PDF
+sh_nme: PDF
+sp_nme: pdf
+pxres: 300
+pyres: 300
+pxres_halftone: 40
+pyres_halftone: 40
+colour: 1

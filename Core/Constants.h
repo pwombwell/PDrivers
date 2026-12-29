@@ -241,6 +241,7 @@
 #define PDriverType_CCHPPCL             18
 #define PDriverType_CCEpsonEscP2        19
 #define PDriverType_AF                  20
+#define PDriverType_PDF                 21
 #define PDriverType_JX                  99
 #define PDriverType_PJ                  99
 

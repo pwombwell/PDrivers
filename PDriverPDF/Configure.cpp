@@ -4,36 +4,15 @@
 
 #include "Core/Job.h"
 #include "Core/MsgCode.h"
-#include "Core/OS.h"
 #include "Core/Workspace.h"
 
 #include "RLib/OS/Error.h"
 
-#include <string.h>
-
-extern const uint32_t VarType_String;
-
-static const char extra_name[] = "PDriver$PSextra";
-static const char extra_val[] = "";
-
 static const char title_string[] = "PDriverPDF";
-
-static MyError ensureSystemVariable(const char *name, const char *value)
-{
-    // Test if a var is set, if not, set it.
-    uint32_t len = OS::readVarValSize(name, OS::VarType_String);
-
-    // If not set, set it to the default.
-    if (len == 0)
-        return OS::setVarVal(name, value, strlen(value), OS::VarType_String);
-
-        return nullptr;
-}
 
 MyError configure_init(CoreWS& ws)
 {
-    PDriverWS* psWS = (PDriverWS *)&ws;
-    MyError err;
+    PDriverWS& pdfWS = static_cast<PDriverWS&>(ws);
 
     /* Initialise data for PDriver_Info and PDriver_PageSize calls. */
     const uint32_t pixelResX = 300;
@@ -54,18 +33,14 @@ MyError configure_init(CoreWS& ws)
     ws.globalInfo = SetPDriverInfo(pixelResX, pixelResY, features, printerName,
                                    htoneResX, htoneResY, printer);
 
-    debugLog("ps configure_init features:0x%x", ws.globalInfo.features());
+    debugLog("pdf configure_init features:0x%x", ws.globalInfo.features());
 
     // Picked up from LaserWriter.
     ws.pageSize.size = Font::Size(594960, 841920);
     ws.pageSize.rect = Font::Rect(17280, 22080, 577680, 819840);
 
-    /* Set up default values (if necessary) for the environment variables. */
-    if ((err = ensureSystemVariable(extra_name, extra_val)) != nullptr)
-        return err;
-
     /* Initialise the temporary sprite area. */
-    psWS->sprarea.area.view().initialiseCheekily(sizeof(psWS->sprarea));
+    pdfWS.sprarea.area.view().initialiseCheekily(sizeof(pdfWS.sprarea));
 
     return nullptr;
 }

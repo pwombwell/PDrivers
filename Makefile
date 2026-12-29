@@ -16,6 +16,9 @@ GXX ?= g++
 BUILD_DIR ?= build/macos
 MODULE_BUILD_DIR ?= $(BUILD_DIR)/modules
 PRINTING_INSTALL_DIR ?= $(BUILD_DIR)/install/HardDisc4/Printing
+PRINTER_MANAGER_DIR ?= ../PrinterManager
+PRINTER_MANAGER_VALUES ?= $(firstword $(wildcard $(PRINTER_MANAGER_DIR)/sources/Values.h) $(PRINTER_MANAGER_DIR)/h/Values)
+BASIC_TOKENISE ?= riscos-basictokenise
 CMHG_BUILD_DIR ?= $(BUILD_DIR)/generated
 HOST_BUILD_DIR ?= $(BUILD_DIR)/host
 REPLAY_OBJ_DIR ?= $(HOST_BUILD_DIR)/obj
@@ -216,12 +219,13 @@ MODULE_DEPS := $(foreach module,$(MODULES),$($(module)_DEPS) $($(module)_CMHG_GE
 
 .DEFAULT_GOAL := pdf
 
-.PHONY: help all all-objs modules install-ps replay replay-capture replay-pdf replay-ps replay-dp pdf-font-smoke pdf-sprite-tests pdf-text-tests ps-sprite-tests clean         check-cc check-as check-cmunge check-drlink check-module-tools check-gxx         $(MODULES) $(addsuffix -objs,$(MODULES))
+.PHONY: help all all-objs modules install-ps install-pdf replay replay-capture replay-pdf replay-ps replay-dp pdf-font-smoke pdf-sprite-tests pdf-text-tests ps-sprite-tests clean         check-cc check-as check-cmunge check-drlink check-module-tools check-gxx         $(MODULES) $(addsuffix -objs,$(MODULES))
 
 help:
 	@echo "Targets:"
 	@echo "  pdf-objs      Compile Core/Common/RLib + PDriverPDF objects"
 	@echo "  pdf           Run cmunge, assemble, and link the PDriverPDF module"
+	@echo "  install-pdf   Stage PDriverPDF and the !Printers PDF backend"
 	@echo "  ps-objs       Compile Core/Common/RLib + PDriverPS objects"
 	@echo "  ps            Run cmunge, assemble, and link the PDriverPS module"
 	@echo "  install-ps    Install PDriverPS and the Level 3 printer definition"
@@ -254,6 +258,8 @@ help:
 	@echo "  GXX=$(GXX)"
 	@echo "  BUILD_DIR=$(BUILD_DIR)"
 	@echo "  PRINTING_INSTALL_DIR=$(PRINTING_INSTALL_DIR)"
+	@echo "  PRINTER_MANAGER_DIR=$(PRINTER_MANAGER_DIR)"
+	@echo "  BASIC_TOKENISE=$(BASIC_TOKENISE)"
 
 all-objs: $(addsuffix -objs,$(MODULES))
 
@@ -270,6 +276,30 @@ install-ps: ps
 	install -m 644 PDriverPS/PSFiles/Level2/PSprolog2 "$(PRINTING_INSTALL_DIR)/!Printers/ps/PSFiles/Level2/PSprolog2,fff"
 	install -m 644 PDriverPS/PSFiles/Level3/PSprolog2 "$(PRINTING_INSTALL_DIR)/!Printers/ps/PSFiles/Level3/PSprolog2,fff"
 	install -m 644 Printers/PDFs/Generic/PoScript3,fc6 "$(PRINTING_INSTALL_DIR)/PDFs/Generic/PoScript3,fc6"
+
+pdf_SUPPORT_DIR := $(BUILD_DIR)/printers
+pdf_MANAGER_DATA := $(PRINTER_MANAGER_DIR)/DataFiles/pdf
+pdf_MANAGER_RESOURCES := $(PRINTER_MANAGER_DIR)/UK/pdf/Resources
+pdf_INSTALL_DIR := $(PRINTING_INSTALL_DIR)/!Printers/pdf
+
+$(pdf_SUPPORT_DIR)/SupportPDF.bas: Printers/SupportPDF.txt $(PRINTER_MANAGER_VALUES)
+	@mkdir -p "$(@D)"
+	$(CC) -E -P -x c '-DPRINTER_MANAGER_VALUES="$(abspath $(PRINTER_MANAGER_VALUES))"' "$<" -o "$@"
+
+$(pdf_SUPPORT_DIR)/SupportPDF,ffb: $(pdf_SUPPORT_DIR)/SupportPDF.bas
+	"$(BASIC_TOKENISE)" "$<" "$@"
+
+install-pdf: pdf $(pdf_SUPPORT_DIR)/SupportPDF,ffb
+	install -d "$(PRINTING_INSTALL_DIR)/!Printers/Modules" "$(pdf_INSTALL_DIR)/Resources" \
+		"$(PRINTING_INSTALL_DIR)/PDFs/Generic"
+	install -m 644 "$(pdf_MODULE)" "$(PRINTING_INSTALL_DIR)/!Printers/Modules/PDriverPDF,ffa"
+	install -m 644 "$(pdf_SUPPORT_DIR)/SupportPDF,ffb" "$(pdf_INSTALL_DIR)/Resources/Support,ffb"
+	install -m 644 "$(pdf_MANAGER_DATA)/PrData,fc6" "$(pdf_MANAGER_DATA)/Template,fc6" "$(pdf_INSTALL_DIR)"
+	install -m 644 "$(pdf_MANAGER_DATA)/Resources/PaperRO,fc6" \
+		"$(pdf_MANAGER_DATA)/Resources/!Sprites,ff9" "$(pdf_MANAGER_DATA)/Resources/!Sprites22,ff9" \
+		"$(pdf_MANAGER_RESOURCES)/Messages" "$(pdf_MANAGER_RESOURCES)/Templates,fec" \
+		"$(pdf_MANAGER_RESOURCES)/Template3D,fec" "$(pdf_INSTALL_DIR)/Resources"
+	install -m 644 Printers/PDFs/Generic/PDF,fc6 "$(PRINTING_INSTALL_DIR)/PDFs/Generic/PDF,fc6"
 
 # Temporarily removed 'replay' from all since it was only able to replay a
 # capture from PDriverCapture to PDriverCapture. Changing the APIs meant

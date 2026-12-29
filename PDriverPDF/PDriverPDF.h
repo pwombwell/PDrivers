@@ -1,11 +1,13 @@
 #ifndef PDRIVERPDF_PDRIVERPDF_H
 #define PDRIVERPDF_PDRIVERPDF_H
 
+#include "Core/Constants.h"
+
 #ifndef PrinterType
 #define PrinterType "PDF"
 #endif
 #ifndef PrinterNumber
-#define PrinterNumber 8
+#define PrinterNumber PDriverType_PDF
 #endif
 #ifndef DirSuffix
 #define DirSuffix "PDF"
