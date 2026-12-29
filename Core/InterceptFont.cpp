@@ -590,8 +590,8 @@ MyError InterceptFont::paint(FontHandle font,
     if ((err = Font::convertToPoints(m_job.usersoffset, userOffset)) != nullptr)
         return err;
 
-    // If passed in flags don't say use font handle, query current.
-    if (!(paintFlags & Font::PaintFlag_UseHandle)) {
+    // Handle zero selects the current font, even when UseHandle is set.
+    if (!(paintFlags & Font::PaintFlag_UseHandle) || font == 0) {
         if ((err = Font::currentFont(font)) != nullptr)
             return err;
     }
