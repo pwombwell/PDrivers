@@ -589,6 +589,7 @@ MyError PDFFontChunkPainter::paintText(const FontChunkPaint& paint, uint32_t bbG
              m_job.gc().current().m_colour);
 #endif
 
+    // `font_paintchunk_reversed` starts at the end of the string for reversed text.
     Font::Point start = paint.position();
     Font::Point end = fontPaint.m_paintEndPosition;
     if ((flags & Font::PaintFlag_Reversed) != 0) {

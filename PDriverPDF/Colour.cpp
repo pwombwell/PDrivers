@@ -39,6 +39,7 @@ MyError colour_setrealrgb(uint32_t bbGGRR00, CoreJobWS& coreJob)
 #endif
 }
 
+// Emit the requested colour only if it differs from the saved graphics state.
 MyError colour_ensure(JobWS& job)
 {
     Output& output(job.output());
@@ -67,6 +68,8 @@ MyError colour_ensure(JobWS& job)
 #endif
 }
 
+// Return a grey level for monochrome jobs. Colour jobs use the pixel value
+// table, looking for an exact match or the closest entry when it is full.
 uint8_t colour_rgbtopixval(uint32_t bbGGRR00, CoreJobWS& coreJob)
 {
     if (!coreJob.info.isColour())

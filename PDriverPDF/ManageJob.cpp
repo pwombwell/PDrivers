@@ -76,6 +76,7 @@ MyError managejob_resume(CoreJobWS& job)
 
 MyError managejob_abort(CoreJobWS& job)
 {
-    // Set the file extent to 0 if the job is aborted.
+    // Clear the output stream so a background print job does not send
+    // queued pages after an abort.
     return OS::setExtent(job.jobhandle, 0);
 }

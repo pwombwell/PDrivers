@@ -14,6 +14,8 @@
 
 /* Page control and box generation routines for the PDF printer driver. */
 
+// Restore OS coordinates and unwind the graphics saves for the rectangle
+// and its requested clip before changing boxes.
 static MyError pagebox_clearclips(JobWS& job)
 {
     MyError err = nullptr;
@@ -41,7 +43,7 @@ static MyError pagebox_clearclips(JobWS& job)
 static MyError output_user_transform(CoreJobWS& coreJob,
                                      Output& output)
 {
-    /* Match the user rectangle transform established by pagebox_nextbox. */
+    // Set the origin and transformation copied by `pagebox_nextbox`.
     MyError err;
     if ((err = output.writeReal(coreJob.userstransform.a.raw(), 65536)) != nullptr)
         return err;
@@ -79,7 +81,7 @@ MyError pagebox_setup(int32_t copies,
     (void)page_sequence;
     (void)page_number;
 
-    ws.m_countingPass = false;
+    ws.m_countingPass = false; // no pre-scan, as in the PostScript driver
 
 #if PSDebugPageBox
     Output& output(jobWS.output());
@@ -89,6 +91,7 @@ MyError pagebox_setup(int32_t copies,
     }
 #endif
 
+    // The next rectangle to be plotted is the first on the list.
     jobWS.currentrect = coreJob.rectlist.head();
     jobWS.jobbaseclip = 0;
     jobWS.jobclipped = false;
@@ -116,6 +119,8 @@ MyError pagebox_nextbox(uint32_t& copies,
     if (rect != nullptr)
         job.currentrect = rect->next();
 
+    // `pagebox_nextbox_printingdone`
+    // There are no rectangles left. Restore the page state and finish the page.
     if (rect == nullptr) {
         if ((err = pagebox_clearclips(job)) != nullptr)
             return err;
@@ -138,6 +143,7 @@ MyError pagebox_nextbox(uint32_t& copies,
     job.usersbox = rect->rectbox;
 
     rectId = rect->rectangleid;
+    // Return the user box relative to its bottom left corner.
     box = Geometry::Rect<OS::Unit>(Offset<OS::Unit>(0,0), rect->rectbox);
 
     return nullptr;
@@ -179,6 +185,7 @@ MyError pagebox_cleartobg(CoreJobWS& coreJob)
         return err;
 #endif
 
+    // Fill the current clip with the user rectangle's background colour.
     if ((err = colour_setrealrgb(coreJob.usersbg, coreJob)) != nullptr)
         return err;
 
@@ -207,6 +214,7 @@ MyError pagebox_setnewbox(const Rect<OS::Unit>& box, CoreJobWS& coreJob)
     if ((err = output.str("q\n")) != nullptr)
         return err;
 
+    // Save this clip separately so `pagebox_setmaxbox` can undo it.
     if ((err = output.writeRect(box)) != nullptr)
         return err;
     if ((err = output.str("W\nn\n")) != nullptr)

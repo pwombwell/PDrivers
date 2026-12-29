@@ -89,6 +89,7 @@ MyError plot_draw_finish(PlotDrawMode mode,
     return nullptr;
 }
 
+// Move the end point towards the start point by one pixel.
 static void plot_noend(Point<OS::Unit>& p0,
                        const Point<OS::Unit>& p1)
 {
@@ -103,6 +104,7 @@ static void plot_noend(Point<OS::Unit>& p0,
         p0.y -= OS::Unit(2);
 }
 
+// Move the start point towards the end point by one pixel.
 static void plot_nostart(Point<OS::Unit>& p1,
                          const Point<OS::Unit>& p0)
 {
@@ -167,6 +169,7 @@ MyError plot_dottedbothends(const Point<OS::Unit>& p0,
 }
 #endif
 
+// Fill the current graphics window in the current drawing colour.
 MyError plot_fillclipbox(CoreJobWS& coreJob)
 {
     const Rect<OS::Unit>& graphicsWindow = coreJob.graphicswindow;

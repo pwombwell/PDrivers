@@ -54,6 +54,7 @@ static MyError sprite_do_image(PDF::ImageRecord& imageRecord, Output& output)
     return output.str(" Do\n");
 }
 
+// `sprite_scaling` adjusts the requested scale for the screen eig factors.
 static int32_t sprite_scaled_extent(Sprite::Pixel pixels,
                                     int32_t multiplier,
                                     int32_t divisor,
@@ -72,6 +73,7 @@ MyError sprite_mask_commonoutput(const Sprite::Selector& spriteIn,
 {
     Output& output(job.output());
 
+    // In the absence of a mask, fill the entire sprite rectangle.
     if (!spriteInfo.hasMask())
         return output.str("0 0 1 1 re\nf\n");
 

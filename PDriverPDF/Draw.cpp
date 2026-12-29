@@ -154,9 +154,8 @@ static MyError draw_outputcapandjoin(Output& output, const Draw::CapJoin* capJoi
     return output.str("M\n");
 }
 
-/* Output the Draw transformation (matrix then origin-usersoffset) and flatness.
- * A "gsave" is emitted first.
- */
+// Set the Draw transform and translate relative to the user box.
+// Save that state before emitting the path.
 static MyError draw_outputtransformandflatness(const Draw::Matrix* matrix,
                                                Draw::Unit flatness,
                                                Output& output,
@@ -257,7 +256,8 @@ static MyError draw_outputpathforfill(Output& output, Draw::Path path,
     }
 }
 
-/* As draw_outputpathforfill, but fill each subpath as it completes. */
+// Ignore special subpaths and treat gaps as lines. Unlike
+// `draw_outputpathforfill`, fill each subpath as it completes.
 static MyError draw_outputbysubpaths(Output& output, Draw::Path path,
                                               PDriverWS& psWS)
 {
@@ -590,16 +590,13 @@ MyError draw_interiorwithbdry(Draw::Path path,
     return draw_boundaryonly(path, matrix, flatness, coreJob);
 }
 
+// Matching, non-triangular caps can be stroked directly.
 static bool draw_stroke_is_easy(const Draw::CapJoin* capJoin)
 {
     return capJoin->startCapStyle() <= 2 &&
            capJoin->startCapStyle() == capJoin->endCapStyle();
 }
 
-/* If both caps are the same and neither is triangular, we can output a
- * PostScript stroke directly. Otherwise, use Draw_ProcessPath to create
- * the outline and fill it.
- */
 MyError draw_strokenobdry(Draw::Path path,
                                   const Draw::Matrix* matrix,
                                   Draw::Unit flatness,
@@ -624,6 +621,7 @@ MyError draw_strokewithbdry(Draw::Path path,
                        coreJob);
 }
 
+// `draw_stroke_easy` emits the path and lets the interpreter stroke it.
 static MyError draw_stroke_easy(Draw::Path path,
                                 const Draw::Matrix* matrix,
                                 Draw::Unit flatness,
@@ -677,6 +675,8 @@ MyError draw_stroke(Draw::Path path,
     }
 #endif
 
+    // Use Draw_ProcessPath to count the space for the outline, then generate
+    // the outline for filling. This avoids flattening the thickened path again.
     uint32_t size = 0;
     MyError err = Draw::processPathSpecial(path,
                                            ProcessPath_Flatten + ProcessPath_Thicken,

@@ -70,6 +70,7 @@ MyError jpeg_plotscaled(const uint8_t *jpeg,
         ydiv = (int32_t)scale->divisorY;
     }
 
+    // `jpeg_scaling` adjusts the scale for the current screen eig factors.
     int64_t scale_x = (int64_t)info.width() * xmag * (1 << job.screenVars.currxeig);
     int64_t scale_y = (int64_t)info.height() * ymag * (1 << job.screenVars.curryeig);
     scale_x = xdiv ? (scale_x / xdiv) : scale_x;
@@ -147,7 +148,7 @@ static MyError commonEpilogue(PDF::ImageRecord& record, Output& output)
     return nullptr;
 }
 
-// Device.h entry point
+// `jpeg_trans_matrix`
 MyError jpeg_plottransformed(const uint8_t* jpeg, uint32_t length,
                              const Draw::Matrix& matrix, CoreJobWS& coreJob)
 {
@@ -179,6 +180,8 @@ MyError jpeg_plottransformed(const uint8_t* jpeg, uint32_t length,
     if ((err = output.str("cm\n")) != nullptr)
         return err;
 
+    // `jpeg_trans_matrix_scaling` converts from the JPEG resolution to the
+    // 180 dpi user coordinate system.
     uint32_t dpiX = imageRecord->dpiX();
     uint32_t dpiY = imageRecord->dpiY();
     if (dpiX == 0u)
@@ -217,7 +220,7 @@ MyError jpeg_plottransformed(const uint8_t* jpeg, uint32_t length,
     return commonEpilogue(*imageRecord, output);
 }
 
-// Device.h entry point
+// Destination coordinate block variant of `jpeg_plottransformed`.
 MyError jpeg_plottransformed(const uint8_t* jpeg, uint32_t length,
                              const Sprite::Coords& coords, CoreJobWS& coreJob)
 {

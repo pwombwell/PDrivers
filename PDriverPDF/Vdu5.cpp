@@ -64,6 +64,7 @@ static MyError vdu5_plotchar(uint8_t c, const Point<OS::Unit>& p, CoreJobWS& cor
 
     const uint8_t* glyph = job.vduchardata[c];
     MyError err = nullptr;
+    // `vdu5_define` reads the character definition on first use.
     if (!vdu5_glyph_cached(c, job)) {
         uint8_t *block = (uint8_t *)PDriverWS::instance().globaltempws.vdu5Plotting.chardefnblock;
         block[0] = c;
@@ -137,6 +138,7 @@ static MyError vdu5_emptybuffer(uint32_t count, CoreJobWS& coreJob)
 
     const Size<OS::Unit>& size(coreJob.vdu5().charSize());
     if (size.width == 0 || size.height == 0) {
+        // If either size is zero, discard the buffered text.
         coreJob.wrch().setTextBufferPos(0);
         return nullptr;
     }
@@ -170,6 +172,7 @@ MyError vdu5_char(uint8_t c, const Point<OS::Unit>& p, CoreJobWS& coreJob)
     JobWS& job(toJobWS(coreJob));
 
     uint32_t pos = coreJob.wrch().textBufferPos();
+    // The first position and the auto-advance locate the whole buffered run.
     if (pos == 0)
         job.startofvdu5str = p;
 
@@ -213,6 +216,7 @@ MyError vdu5_flush(CoreJobWS& coreJob)
     return vdu5_emptybuffer(count, coreJob);
 }
 
+// Mark a character definition, or the entire set, as unknown.
 void vdu5_changed(CoreJobWS& coreJob, uint32_t code)
 {
     JobWS& job = (JobWS&)coreJob;

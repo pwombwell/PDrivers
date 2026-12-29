@@ -123,6 +123,7 @@ static MyError handleParallelogram(Output& output, TransformedSprite& block, boo
     return nullptr;
 }
 
+// `sprite_explicit_matrix`
 static MyError handleMatrix(Output& output, const Sprite::Info& spriteInfo,
                             Sprite::Pixel spriteWidth, Sprite::Pixel spriteHeight,
                             TransformedSprite& block, bool flippedX, bool flippedY,
@@ -145,6 +146,7 @@ static MyError handleMatrix(Output& output, const Sprite::Info& spriteInfo,
     if ((err = output.str("cm\n")) != nullptr)
         return err;
 
+    // `transsprite_outputscaling` accounts for the sprite's pixel aspect ratio.
     uint32_t eigX, eigY;
     if ((err = OS::xreadModeVariable(spriteInfo.mode(), OS::ModeVar_XEigFactor, eigX)) != nullptr)
         return err;
@@ -192,7 +194,8 @@ MyError sprite_plottransformed(TransformedSprite& block, CoreJobWS& coreJob)
     Sprite::Pixel spriteHeight = spriteInfo.height();
 
     if (block.sourceRect) {
-        // Subrect case - pointed to by sourceRect.
+        // The source coordinates are inclusive at the bottom left and
+        // exclusive at the top right.
         Sprite::PixelRect srcRect = *block.sourceRect;
 
         // Clip to sprite size.
@@ -220,7 +223,7 @@ MyError sprite_plottransformed(TransformedSprite& block, CoreJobWS& coreJob)
         job.sourceclip_x = srcRect.x0;
         job.sourceclip_y = srcRect.y0;
     } else {
-        // Transform case (flip vertically)
+        // With no source clip, the ARM uses the full sprite with a negative height.
         spriteHeight = -spriteHeight;
         job.sourceclip_x = 0;
         job.sourceclip_y = 0;
@@ -269,6 +272,7 @@ MyError sprite_plottransformed(TransformedSprite& block, CoreJobWS& coreJob)
             if ((err = mapping.makeTable(modeWord)) != nullptr)
                 return err;
 
+            // Select an 8bpp greyscale mode at the same DPI.
             Sprite::ModeWord greyMode = medusa_same_dpi_g256_mode(modeWord);
 
             spriteInfo.setMode(greyMode);

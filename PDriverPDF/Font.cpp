@@ -56,7 +56,8 @@ MyError font_declare(const char* name, DeclareFont_Flag flags, CoreJobWS& coreJo
     return nullptr;
 }
 
-/* Invalidate any references to the font handle in the font stack. */
+// Invalidate the handle in the font stack and remove its mapping.
+// A zero handle clears all mappings.
 MyError font_losefont(FontHandle font, CoreJobWS& coreJob)
 {
     PDriverWS& psWS = (PDriverWS&)CoreWS::instance();
@@ -96,6 +97,7 @@ MyError font_stringstart(uint32_t& max_chars_minus1,
     Output& output(job.output());
     MyError err;
 
+    // Retain the PostScript chunk limit. A rubout box needs a separate pass.
     max_chars_minus1 = 0xFF00u;
 
     bool hasRubout = !!(fontPaint.m_initialFlags & Font::PaintFlag_Rubout);
@@ -111,14 +113,14 @@ MyError font_stringstart(uint32_t& max_chars_minus1,
     return job.gc().ensureFontUnit();
 }
 
-/* The string finalisation routine. */
+// Leave text coordinates active for the next string.
 MyError font_stringend(CoreJobWS& coreJob)
 {
     (void)coreJob;
     return nullptr;
 }
 
-/* The pass initialisation routine. */
+// Set up the colours for this pass through the string.
 MyError font_passstart(uint32_t pass,
                                CoreJobWS& coreJob)
 {

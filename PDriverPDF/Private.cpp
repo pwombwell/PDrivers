@@ -48,6 +48,7 @@ static MyError output_expansionbuffer(PDriverWS& ws,
     return output.strN((const char*)ws.expansionbuffer, len, 1, 126);
 }
 
+// `output_PSstringGo` is shared by the forward and backward writers.
 /* Output bytes as a PDF literal string, taking care:
  *   (a) to output '(', ')' and '\' as escape sequences.
  *   (b) to output characters < 32 as octal escape sequences.
@@ -122,6 +123,7 @@ MyError output_immgstring(const char* s, Output& output)
     return output_gstring(s, output);
 }
 
+// Expand through OS_GSTrans, then pass ASCII 1–126 to the output stream.
 MyError output_gstring(const char* s, Output& output)
 {
     PDriverWS& ws(PDriverWS::instance());
@@ -567,6 +569,7 @@ MyError pdf_end_document(JobWS& job)
 /* Subroutine to multiply two single precision signed numbers together and
  * get a double precision result.
  */
+// Multiply two signed words to get a double-precision result.
 void arith_dpmult(int32_t a, int32_t b, int32_t *lo, int32_t *hi) {
     int64_t result = (int64_t)a * (int64_t)b;
     if (lo) {
