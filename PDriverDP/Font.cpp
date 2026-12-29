@@ -55,10 +55,8 @@ static uint32_t pixval256toRgb(uint32_t pixval, const JobWS& job)
 
 // `font_set_colours`
 // Allow the Font Manager's ColourTrans calls through.
-static MyError fontSetColours(CoreWS& ws)
+static MyError fontSetColours(JobWS& job, CoreWS& ws)
 {
-    JobWS& job((JobWS&)ws);
-
 #if MonoBufferOK
 #if NbppBufferOK
     if (job.config().outputBpp() != 8u)
@@ -261,7 +259,7 @@ MyError font_paintchunk(const uint8_t* chunk,
     if (err != nullptr)
         return err;
 
-    err = fontSetColours(ws);
+    err = fontSetColours(job, ws);
     if (err != nullptr) {
         (void)fontRestoreScale(job);
         return err;
