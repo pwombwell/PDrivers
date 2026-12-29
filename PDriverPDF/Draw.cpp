@@ -144,14 +144,20 @@ static MyError draw_outputcapandjoin(Output& output, const Draw::CapJoin* capJoi
         return err;
     if ((err = output.str("J\n")) != nullptr)
         return err;
-    if ((err = output.numSpace((int32_t)capJoin->joinStyle())) != nullptr)
+    const uint8_t joinStyle = capJoin->joinStyle();
+    if ((err = output.numSpace((int32_t)joinStyle)) != nullptr)
         return err;
     if ((err = output.str("j\n")) != nullptr)
         return err;
-    if ((err = output.numSpace(capJoin->miterLimit())) != nullptr)
+
+    // The PostScript prologue's `CJ` converts the 16.16 limit for miter joins.
+    if (joinStyle != 0)
+        return nullptr;
+
+    if ((err = output.writeReal(capJoin->miterLimit().raw(), 65536)) != nullptr)
         return err;
 
-    return output.str("M\n");
+    return output.str(" M\n");
 }
 
 // Set the Draw transform and translate relative to the user box.
