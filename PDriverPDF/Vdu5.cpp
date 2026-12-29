@@ -84,8 +84,9 @@ static MyError vdu5_plotchar(uint8_t c, const Point<OS::Unit>& p, CoreJobWS& cor
         }
 
         Rect<OS::Unit> rect;
-        rect.y0 = p.y + (size.height * row) / 8;
-        rect.y1 = p.y + (size.height * (row + 1)) / 8;
+        // The anchor is at the top left. The cached glyph starts at its bottom row.
+        rect.y0 = p.y - (size.height * (8 - row)) / 8;
+        rect.y1 = p.y - (size.height * (7 - row)) / 8;
 
         if (rect.y1 < rect.y0) {
             OS::Unit t = rect.y0;
