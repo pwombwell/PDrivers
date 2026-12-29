@@ -69,6 +69,7 @@ MyError font_losefont(FontHandle font, CoreJobWS& coreJob)
     }
 
     invalidate_fontstack(font, job, psWS);
+    job.chunkPainter().forgetGlyphAdvances(font);
     job.clearMappedFont(font);
     return nullptr;
 }
@@ -82,6 +83,7 @@ void font_fontslost(CoreJobWS& coreJob)
         invalidate_fontstack((FontHandle)idx, jobWS, psWS);
     }
     jobWS.clearMappedFonts();
+    jobWS.chunkPainter().forgetGlyphAdvances(0);
 }
 
 /* The string initialisation routine. */

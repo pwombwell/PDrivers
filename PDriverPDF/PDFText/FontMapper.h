@@ -37,16 +37,13 @@ public:
 
     void reset(const uint8_t* text,
                uint32_t length,
-               uint32_t codeunitBytes,
                PDF::FontRecord* fontRecord);
     void setAllocated(uint8_t* text,
                       uint32_t length,
-                      uint32_t codeunitBytes,
                       PDF::FontRecord* fontRecord);
 
     const uint8_t* text() const { return m_text; }
     uint32_t length() const { return m_length; }
-    uint32_t codeunitBytes() const { return m_codeunitBytes; }
     PDF::FontRecord* fontRecord() const { return m_fontRecord; }
 
 private:
@@ -56,7 +53,6 @@ private:
     const uint8_t*     m_text;
     uint8_t*           m_alloc;
     uint32_t           m_length;
-    uint32_t           m_codeunitBytes;
     PDF::FontRecord*   m_fontRecord;
 };
 
@@ -67,6 +63,7 @@ public:
 
     void reset();
     bool loaded() const { return m_fontFaceLoaded; }
+    const AcornFont::EncodingMap& encodingMap() const { return m_encodingMap; }
 
     MyError selectFont(PDF::Document& document,
                        FontHandle font,
@@ -78,7 +75,6 @@ public:
     MyError prepareTextRun(const uint8_t* renderChunk,
                            uint32_t length,
                            uint32_t codeunitBytes,
-                           bool needsPositioning,
                            bool reverseCID,
                            PDF::FontRecord* baseFontRecord,
                            PDF::FontRecord* winAnsiFontRecord,

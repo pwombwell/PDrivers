@@ -27,6 +27,7 @@ public:
                const AcornFont::EncodingMap& encodingMap);
 
     bool next(DecodedCodepoint& codepoint);
+    uint32_t position() const { return m_pos; }
 
 private:
     bool nextUTF8(DecodedCodepoint& codepoint);

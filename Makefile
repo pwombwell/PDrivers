@@ -196,6 +196,9 @@ pdf-font-smoke: check-gxx $(PDF_FONT_SMOKE_BIN)
 pdf-sprite-tests: replay-pdf
 	python3 -B HostCompat/test_pdf_sprite_masks.py "$(pdf_REPLAY_BIN)" $(PDF_SPRITE_TEST_FLAGS)
 
+pdf-text-tests: replay-pdf
+	python3 -B HostCompat/test_pdf_text_positions.py "$(pdf_REPLAY_BIN)"
+
 ps-sprite-tests: replay-ps
 	python3 -B HostCompat/test_ps_sprite_masks.py "$(ps_REPLAY_BIN)" $(PS_SPRITE_TEST_FLAGS)
 
@@ -207,7 +210,7 @@ MODULE_DEPS := $(foreach module,$(MODULES),$($(module)_DEPS) $($(module)_CMHG_GE
 
 .DEFAULT_GOAL := pdf
 
-.PHONY: help all all-objs modules install-ps replay replay-capture replay-pdf replay-ps replay-dp pdf-font-smoke pdf-sprite-tests ps-sprite-tests clean         check-cc check-as check-cmunge check-drlink check-module-tools check-gxx         $(MODULES) $(addsuffix -objs,$(MODULES))
+.PHONY: help all all-objs modules install-ps replay replay-capture replay-pdf replay-ps replay-dp pdf-font-smoke pdf-sprite-tests pdf-text-tests ps-sprite-tests clean         check-cc check-as check-cmunge check-drlink check-module-tools check-gxx         $(MODULES) $(addsuffix -objs,$(MODULES))
 
 help:
 	@echo "Targets:"
@@ -227,6 +230,7 @@ help:
 	@echo "  replay-dp     Build the host replay binary for PDriverDP"
 	@echo "  pdf-font-smoke Build a host smoke binary for generated PDF fonts"
 	@echo "  pdf-sprite-tests Run the PDriverPDF sprite mask replay regressions"
+	@echo "  pdf-text-tests   Check PDriverPDF glyph positions with MuPDF"
 	@echo "  ps-sprite-tests  Run the PDriverPS Level 3 sprite mask replay regressions"
 	@echo "  all-objs      Compile all four RISC OS variants"
 	@echo "  modules       Link all four RISC OS modules"

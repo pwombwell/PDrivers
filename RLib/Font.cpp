@@ -53,6 +53,16 @@ MyError scanStringWithKerning(FontHandle handle, const uint8_t* str, size_t len,
                  &offset.dx, &offset.dy);
 }
 
+MyError scanGlyphString(FontHandle handle, const uint8_t* str, size_t len,
+                        ScanStringFlag flags, Font::Offset& offset)
+{
+    flags |= ScanStringFlag_Length | ScanStringFlag_UseHandle;
+    return _swix(Font_ScanString,
+                 _INR(0,4) | _IN(7) | _OUTR(3,4),
+                 handle, str, flags, offset.dx, offset.dy, len,
+                 &offset.dx, &offset.dy);
+}
+
 MyError scanString(FontHandle handle, const uint8_t* str, size_t len,
                    ScanStringFlag flags, const ScanStringBlock& coordBlock,
                    Font::Offset& offset)

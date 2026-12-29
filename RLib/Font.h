@@ -79,6 +79,10 @@ MyError scanString(FontHandle handle, const uint8_t* str, size_t len,
 MyError scanStringWithKerning(FontHandle handle, const uint8_t* str, size_t len,
                               Font::Offset& offset);
 
+// Measure a printable glyph or glyph pair in the font's own coordinates.
+MyError scanGlyphString(FontHandle handle, const uint8_t* str, size_t len,
+                        ScanStringFlag flags, Font::Offset& offset);
+
 MyError scanString(FontHandle handle, const uint8_t* str, size_t len,
                    ScanStringFlag flags, const ScanStringBlock& coordBlock,
                    Font::Offset& offset);

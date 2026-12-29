@@ -337,7 +337,6 @@ PreparedRun::PreparedRun()
     : m_text(nullptr)
     , m_alloc(nullptr)
     , m_length(0)
-    , m_codeunitBytes(1)
     , m_fontRecord(nullptr)
 {
 }
@@ -349,27 +348,23 @@ PreparedRun::~PreparedRun()
 
 void PreparedRun::reset(const uint8_t* text,
                         uint32_t length,
-                        uint32_t codeunitBytes,
                         PDF::FontRecord* fontRecord)
 {
     delete[] m_alloc;
     m_alloc = nullptr;
     m_text = text;
     m_length = length;
-    m_codeunitBytes = codeunitBytes;
     m_fontRecord = fontRecord;
 }
 
 void PreparedRun::setAllocated(uint8_t* text,
                                uint32_t length,
-                               uint32_t codeunitBytes,
                                PDF::FontRecord* fontRecord)
 {
     delete[] m_alloc;
     m_alloc = text;
     m_text = text;
     m_length = length;
-    m_codeunitBytes = codeunitBytes;
     m_fontRecord = fontRecord;
 }
 
@@ -451,7 +446,6 @@ MyError FontMapper::selectFont(PDF::Document& document,
 MyError FontMapper::prepareTextRun(const uint8_t* renderChunk,
                                    uint32_t length,
                                    uint32_t codeunitBytes,
-                                   bool needsPositioning,
                                    bool reverseCID,
                                    PDF::FontRecord* baseFontRecord,
                                    PDF::FontRecord* winAnsiFontRecord,
@@ -459,11 +453,10 @@ MyError FontMapper::prepareTextRun(const uint8_t* renderChunk,
 {
     static uint32_t prepareLogCount = 0;
     if (prepareLogCount < 256) {
-        debugLog("PDFDBG mapper prepare enter idx=%u len=%u codeunitBytes=%u needs=%u reverse=%u faceLoaded=%u base=%p winAnsi=%p cid=%p",
+        debugLog("PDFDBG mapper prepare enter idx=%u len=%u codeunitBytes=%u reverse=%u faceLoaded=%u base=%p winAnsi=%p cid=%p",
                  prepareLogCount,
                  length,
                  codeunitBytes,
-                 (uint32_t)needsPositioning,
                  (uint32_t)reverseCID,
                  (uint32_t)m_fontFaceLoaded,
                  baseFontRecord,
@@ -472,16 +465,14 @@ MyError FontMapper::prepareTextRun(const uint8_t* renderChunk,
         ++prepareLogCount;
     }
 
-    run.reset(renderChunk, length, codeunitBytes, baseFontRecord);
+    run.reset(renderChunk, length, baseFontRecord);
 
     (void)winAnsiFontRecord;
-
-    bool variableUTF8 = codeunitBytes == 1 && m_encodingMap.isUTF8();
 
     // Generated fonts are always emitted as a Type0/CID font. That gives us a
     // ToUnicode map for copy and paste, and avoids guessing whether a source
     // encoding can be represented as WinAnsi.
-    if (m_fontFaceLoaded && (!needsPositioning || !variableUTF8)) {
+    if (m_fontFaceLoaded) {
         debugLog("PDFDBG mapper prepare cid begin len=%u codeunitBytes=%u",
                  length,
                  codeunitBytes);
@@ -552,9 +543,9 @@ MyError FontMapper::tryPrepareWinAnsiRun(const uint8_t* renderChunk,
         return nullptr;
 
     if (mappedAllocPtr.get() != nullptr)
-        run.setAllocated(mappedAllocPtr.release(), mappedLength, 1, fontRecord);
+        run.setAllocated(mappedAllocPtr.release(), mappedLength, fontRecord);
     else
-        run.reset(mappedBytes, mappedLength, 1, fontRecord);
+        run.reset(mappedBytes, mappedLength, fontRecord);
 
     return nullptr;
 }
@@ -592,7 +583,7 @@ MyError FontMapper::tryPrepareCIDRun(const uint8_t* renderChunk,
         return err;
 
     if (mappable)
-        run.setAllocated(cidAllocPtr.release(), cidLength, 2, m_cidFontRecord);
+        run.setAllocated(cidAllocPtr.release(), cidLength, m_cidFontRecord);
 
     return nullptr;
 }
