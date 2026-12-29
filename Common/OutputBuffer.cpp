@@ -9,6 +9,7 @@
 
 #include <string.h>
 
+// `bput_flush` - Write the buffered bytes as a sequential block.
 MyError OutputBuffer::flush()
 {
     if (m_col == 0)
@@ -172,7 +173,7 @@ MyError OutputBuffer::numSpace(Draw::Unit value)
     return bput(' ');
 }
 
-// `output_string`
+// `output_string` - Stop at the first byte outside the inclusive range.
 MyError OutputBuffer::str(const char* s, uint8_t min, uint8_t max)
 {
     MyError err;
@@ -189,7 +190,7 @@ MyError OutputBuffer::str(const char* s, uint8_t min, uint8_t max)
     return nullptr;
 }
 
-// `output_stringN`
+// `output_stringN` - Scan a fixed number of bytes, outputting those in range.
 MyError OutputBuffer::strN(const char* s, uint32_t len, uint8_t min, uint8_t max)
 {
     MyError err;

@@ -42,7 +42,7 @@ MyError GraphicsContext::save(const char* s)
 
     State* current = m_current;
     m_current++;
-    *m_current = *current; // copy previous entry
+    *m_current = *current; // Start the new context with the current colour and font.
 
     return nullptr;
 }
@@ -93,7 +93,7 @@ void GraphicsContext::invalidate(FontHandle font)
     }
 }
 
-// `ensure_textcoords`
+// `ensure_textcoords` - Keep the current text coordinates if the scale agrees.
 MyError GraphicsContext::ensureFontUnit()
 {
     MyError err;
@@ -109,6 +109,7 @@ MyError GraphicsContext::ensureFontUnit()
         return nullptr;
     }
 
+    // Restore OS coordinates before switching to a new text scale.
     if ((err = ensureOSUnit()) != nullptr)
         return err;
 

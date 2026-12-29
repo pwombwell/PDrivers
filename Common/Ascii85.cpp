@@ -15,12 +15,14 @@ Ascii85::Ascii85(OutputBuffer& output)
 {
 }
 
+// `ascii85_begin` - Flush ordinary output before writing encoded data.
 MyError Ascii85::begin()
 {
     return m_output.flush();
 }
 
-// `ascii85_encode`
+// `ascii85_encode` - Write one more character than the number of input bytes,
+// with `z` as shorthand for a full word of zeroes.
 MyError Ascii85::encode(uint32_t value, uint32_t count)
 {
     if (value == 0 && count == 4) {
@@ -57,6 +59,7 @@ MyError Ascii85::encode(uint32_t value, uint32_t count)
     return m_output.flush();
 }
 
+// `ascii85_block` - Encode complete words, carrying any remaining bytes over.
 MyError Ascii85::output(const uint8_t* data, uint32_t length)
 {
     MyError err;
@@ -77,6 +80,7 @@ MyError Ascii85::output(const uint8_t* data, uint32_t length)
     return nullptr;
 }
 
+// `ascii85_byte`
 MyError Ascii85::output(uint8_t value)
 {
     MyError err;
@@ -95,10 +99,12 @@ MyError Ascii85::output(uint8_t value)
     return nullptr;
 }
 
+// `ascii85_end`
 MyError Ascii85::end()
 {
     MyError err;
 
+    // Pad the last word with zeroes, but only output its significant digits.
     if (m_numPendingBytes != 0) {
         if (m_numPendingBytes < 4)
             m_pendingBytes <<= (4 - m_numPendingBytes) * 8;

@@ -72,6 +72,7 @@ bool GreyTable32K::init32K(uint32_t numColours) {
     return true;
 }
 
+// `sprite_make32Ktable` - Build a table mapping true-colour pixels to 256 greys.
 MyError GreyTable32K::makeTable(OS::Mode mode)
 {
     Sprite::ModeWord modeWord(mode);
@@ -94,7 +95,7 @@ MyError GreyTable32K::makeTable(OS::Mode mode)
     if ((err = OS::xreadModeVariable(mode, OS::ModeVar_Log2BPP, log2bpp)) != nullptr)
         return err;
 
-    nColour++; // NColour is 1 less. Note 32bpp modes return -1 (Why?!)
+    nColour++; // NColour is one less than the colour count. 32bpp returns -1.
     if (nColour == 0) {
         // 32bpp, so 16M colours.
         nColour = 32*1024;  // 16M can use a more reasonable 32k

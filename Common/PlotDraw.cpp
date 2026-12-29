@@ -4,6 +4,7 @@
 
 #include <stdint.h>
 
+// `plot_timesK` - Scale a quarter-circle Bézier control point.
 static Draw::Unit plotTimesK(Draw::Unit value)
 {
     // 4*(sqrt(2)-1)/3 = &8D6289/2^24
@@ -83,6 +84,9 @@ static Draw::Offset boundaryForQuadrant(Quadrant quadrant,
     return Draw::Offset();
 }
 
+// `04` - When A and B are in the same quadrant, check whether the
+// anticlockwise arc reaches the next axis (`07`) or goes straight to B (`06`).
+//
 // Given two points A and B on the same circle, determine whether the
 // anticlockwise arc from A to B crosses the next quadrant boundary
 // before reaching B.
@@ -120,7 +124,7 @@ static bool needsBoundaryBefore(const Draw::Offset& a,
     return a.dx > b.dx;            // need Ax < Bx
 }
 
-// `03`. Only entered if a.x == 0 || a.y == 0.
+// `03` - Control points for a quarter circle starting on an axis.
 static void quarterControls(const Draw::Offset& a,
                             const Draw::Unit& radius,
                             const Draw::Unit& k,
@@ -216,12 +220,14 @@ static MyError plotPathParallelogram(const Point<OS::Unit>& p0,
     return plot_draw_close(coreJob);
 }
 
+// `plot_GenerateCirclePath`
 static MyError plotPathCircle(const Point<OS::Unit>& edge,
                               const Point<OS::Unit>& centre,
                               CoreJobWS& coreJob)
 {
     const Offset<OS::Unit> diff(centre - edge);
 
+    // Square the radius before scaling up to Draw units to avoid overflow.
     const OS::Unit64 radiusSq(diff.dx.mul64(diff.dx) + diff.dy.mul64(diff.dy));
     const Draw::Unit radius = scaleAndSqrt(radiusSq);
     const Draw::Unit k = plotTimesK(radius);
@@ -235,6 +241,7 @@ static MyError plotPathCircle(const Point<OS::Unit>& edge,
     const Draw::Unit yTop = centrePoint.y + radius;
     const Draw::Unit yBottom = centrePoint.y - radius;
 
+    // Start at the bottom and draw four quarter circles anticlockwise.
     MyError err;
     if ((err = plot_draw_move(Draw::Point(centrePoint.x, yBottom), coreJob)) != nullptr)
         return err;
@@ -289,6 +296,7 @@ static MyError plotPathArc(const Point<OS::Unit>& end,
     Draw::Offset pointA(Draw::fromOSUnit(startRel));
     Draw::Offset pointB(Draw::fromOSUnit(endRel));
 
+    // Scale B so it lies on the edge of the circle.
     if (angleLen == zero) {
         pointB = pointA;
     } else {
@@ -304,6 +312,7 @@ static MyError plotPathArc(const Point<OS::Unit>& end,
     if ((err = plot_draw_move(centrePoint + pointA, coreJob)) != nullptr)
         return err;
 
+    // Generate the arc a quadrant at a time, stepping A to the end of each segment.
     for (;;) {
         Draw::Offset segment(pointB);
 
@@ -364,6 +373,8 @@ static MyError plotPathArc(const Point<OS::Unit>& end,
     return nullptr;
 }
 
+// `plot_GenerateEllipsePath` - Transform a unit circle about the centre, using
+// a horizontal radius and the vector from the centre to the top of the ellipse.
 static MyError plotPathEllipse(const Point<OS::Unit>& p0,
                                const Point<OS::Unit>& p1,
                                const Point<OS::Unit>& c,
@@ -411,6 +422,7 @@ static MyError plotPathEllipse(const Point<OS::Unit>& p0,
                             coreJob);
 }
 
+// Move the end point one pixel towards the start on each axis.
 static void plot_noend(Point<OS::Unit>& p0, const Point<OS::Unit>& p1)
 {
     if (p0.x < p1.x)
@@ -424,6 +436,7 @@ static void plot_noend(Point<OS::Unit>& p0, const Point<OS::Unit>& p1)
         p0.y -= OS::Unit(2);
 }
 
+// Move the start point one pixel towards the end on each axis.
 static void plot_nostart(Point<OS::Unit>& p1, const Point<OS::Unit>& p0)
 {
     if (p1.x < p0.x)
@@ -518,6 +531,7 @@ static MyError plot_dotted_path(const Point<OS::Unit>& p0,
     return plot_draw_line(Draw::fromOSUnit(p0), coreJob);
 }
 
+// `plot_generate_dot_dash`
 static MyError generateDotDash(JobWS& job)
 {
     // read dot-dash length
@@ -550,6 +564,7 @@ static MyError generateDotDash(JobWS& job)
 
     uint64_t bits = ((uint64_t)buffer.w[2] << 32) | buffer.w[1];
 
+    // Convert consecutive dots and gaps into alternating run lengths.
     uint32_t count = 0;
     Draw::Unit accum = Draw::Unit(0);
     int state = 1; // dot
@@ -643,6 +658,7 @@ MyError plot_dotted(const Point<OS::Unit>& p0,
 }
 #endif
 
+// Fill a rectangle covering one pixel.
 MyError plot_point(const Point<OS::Unit>& p0,
                    const Point<OS::Unit>& p1,
                    const Point<OS::Unit>& p2,

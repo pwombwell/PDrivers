@@ -27,7 +27,7 @@ public:
 
     // Output `s`, terminated by a character not between min/max (inclusive).
     MyError str(const char *s, uint8_t min, uint8_t max); // `output_string`
-    // Output `s`, to a maximum of `s`+`len`, skipping any character between min/max (inc).
+    // Scan `len` bytes of `s`, skipping characters outside the inclusive range.
     MyError strN(const char* s, uint32_t len, uint8_t min, uint8_t max);
 
     // Outputs as decimal text.

@@ -21,6 +21,7 @@ MyError FontChunkPainter::startPass(uint32_t pass)
     if (pass == 1)
         return nullptr;
 
+    // Start the rubout at the left edge of the box.
     m_pendingRuboutRGB = getBackgroundRGB();
     m_pendingRuboutLeft = fontState.m_ruboutBox.x0;
 
@@ -35,6 +36,7 @@ MyError FontChunkPainter::endPass(uint32_t pass)
 
     const FontPaintState& fontState(CoreWS::instance().fontPaint());
 
+    // Finish the rubout to the right edge of the box.
     return outputRubout(m_pendingRuboutRGB,
                         m_pendingRuboutLeft,
                         fontState.m_ruboutBox.x1);
@@ -72,6 +74,7 @@ MyError FontChunkPainter::outputRubout(uint32_t bbGGRR00,
     const FontPaintState& fontState(CoreWS::instance().fontPaint());
     Font::Rect box(fontState.m_ruboutBox);
 
+    // Clip both edges to the requested rubout box.
     if (left < box.x0)  left = box.x0;
     if (left > box.x1)  left = box.x1;
     if (right < box.x0) right = box.x0;
@@ -93,6 +96,7 @@ MyError FontChunkPainter::paint(const uint8_t* chunk, size_t length,
 {
     MyError err;
 
+    // During the rubout pass, accumulate a span until the background changes.
     if (pass == 2) {
         uint32_t newRGB = getBackgroundRGB();
 

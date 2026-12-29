@@ -10,7 +10,7 @@
 #include <string.h>
 
 static const char s_defaultFont[] = "Courier";
-static const char s_nullFont[]    = "XXXX";      // s'what the arm used.
+static const char s_nullFont[]    = "XXXX";
 
 FontHandleNameCache::FontHandleNameCache(FontNameMap& fontNameMap)
     : m_fontNameMap(fontNameMap)
@@ -39,25 +39,20 @@ const char* FontHandleNameCache::lookupText(FontHandle handle) const
     return name.isNull() ? nullptr : name.text();
 }
 
-// `font_paintchunk_text` after BEQ `font_paintchunk_fontunchanged`
+// `font_paintchunk_text` - Resolve the output name when the font changes.
 Utils::String FontHandleNameCache::resolveForHandle(FontHandle handle,
                                                            Font::Identifier identifier,
                                                            bool verbose,
                                                            FontNameEntry::Word resourceWord,
                                                            FontNameEntry::Word declaredWord)
 {
-    // Do a quick lookup of handle to name, if we've resolved this previously.
+    // See whether this font handle already has an output name.
     const Utils::String& name = lookup(handle);
-    if (!name.isNull()) // yes, so just output it.
+    if (!name.isNull())
         return name;
 
-    // Font handle not known; we'll have to do a little more work.
-
-    // If we're not using verbose prologue then go ahead and scan the list.
     if (verbose) {
-        // Verbose prologue.  Use the name component in the expansionbuffer (still pointed to by r1).
-        // [ie. substring within Font::Identifier]
-        // The font mapping scheme is NOT USED under verbose prologue!
+        // Verbose prologue uses the name component of the identifier directly.
         Utils::StringView locatedName = identifier.locateName();
         if (!locatedName.empty()) {
             Utils::String verboseName;
@@ -72,35 +67,17 @@ Utils::String FontHandleNameCache::resolveForHandle(FontHandle handle,
         return m_defaultFont; // use Courier
     }
 
-    // Scan the fontlist for an exact match of the
-    // font name found in expansionbuffer (identifier - actually on stack).
-    // Output any corresponding foreign font name.
-
-    // `font_paintchunk_scanlist`
-
-    // equiv to SWI XPDriver_MiscOp.
-
-    // Look up using 'resourceWord' to find in declared font mappings.
+    // `font_paintchunk_scanlist` - Look up the corresponding foreign font name.
     const Utils::String* mapped = m_fontNameMap.locateName(identifier, resourceWord);
 
     if (mapped == nullptr)
-        mapped = &m_defaultFont; // failure! Store "Courier" in the slot.
+        mapped = &m_defaultFont; // Use Courier if there is no match.
 
-    // Record the result for quick lookup if wanted in future.
+    // Cache the result by font handle for future lookups.
     remember(handle, *mapped);
 
-    // Store in the same list, but with 'declaredWord', so the document
-    // knows which have been used. This reflects the ARM code, but two lists
-    // are probably a more sensible idea.
-    // This is used in the PostScript prologue.
-
-    // Now add the font to the document fonts list.  This can safely be called
-    // multiple times.  The "local" (sic) name is in r1.  The SWI preserves registers.
-    //
-    // Record the resolved output font as used by the document.  The original
-    // driver did this after mapping too: the cache maps handle -> output name,
-    // while the document font list tracks names that must be available in the
-    // generated prologue/resources.  Duplicate AddFont calls are harmless.
+    // Add the resolved name to the document fonts list for the PostScript prologue.
+    // This can safely be called more than once for the same name.
     (void)m_fontNameMap.addFont(*mapped,
                            m_nullFont, // no particular "foreign" name
                            declaredWord,
