@@ -118,7 +118,7 @@ MyError InterceptJPEG::intercept(const OS::Regs& regs)
     uint32_t reason = regs[8];
 
     switch (reason) {
-    case JPEG_PlotScaled: {
+    case JPEG_PlotScaled - JPEG_Info: {
         const Sprite::ScaleFactor* scale = regs.as<const Sprite::ScaleFactor*>(3);
         int32_t x = regs[1];
         int32_t y = regs[2];
@@ -127,15 +127,15 @@ MyError InterceptJPEG::intercept(const OS::Regs& regs)
         return plotScaled(jpeg, len, flags, x, y, scale);
     }
 
-    case JPEG_PlotTransformed: {
+    case JPEG_PlotTransformed - JPEG_Info: {
         const int32_t* matrixOrCoords = regs.as<const int32_t*>(2);
         uint32_t flags = regs[1];
         uint32_t len = regs[3];
         return plotTransformed(jpeg, len, flags, matrixOrCoords);
     }
 
-    case JPEG_PlotFileScaled:
-    case JPEG_PlotFileTransformed:
+    case JPEG_PlotFileScaled - JPEG_Info:
+    case JPEG_PlotFileTransformed - JPEG_Info:
         return unsupported().toKernelOSError();
 
     default:
