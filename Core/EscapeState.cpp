@@ -1,22 +1,20 @@
-#include "swis.h"
-#include "cmhg.h"
+#include "PDriver.h"
 
 #include "EscapeState.h"
 #include "InterceptManager.h"
 #include "MsgCode.h"
-#include "OS.h"
 #include "Workspace.h"
 
 #include "RLib/OS/CharInput.h"
 #include "RLibX/OSByte.h"
 
-static const uint32_t OSChangeEnvironment_EscapeHandler = 9u;
+#include "swis.h"
+#include "cmhg.h"
 
-_kernel_oserror* escape_handler_handler(_kernel_swi_regs *r, void *pw)
-{
-    // Do nothing.
-    return nullptr;
-}
+extern "C" {
+/// No-op escape handler, defined in EscapeState.s.
+extern void escape_handler(void);
+};
 
 // `enableescapes`
 // Subroutine to set up to pass OS_WriteC's through and then enable ESCAPEs.
@@ -29,37 +27,38 @@ MyError EscapeState::enable()
         return nullptr;
 
     MyError err;
-    InterceptManager& mgr(CoreWS::instance().interceptMgr());
-
-    mgr.setPassthrough(Passthrough_Wrch);
-
-    if ((err = OSByte::osbyte1(OSByte::Var_EscapeState, 0, 0, m_oldState)) != nullptr)
-        goto failPassthrough;
-
-    if ((err = OSByte::osbyte1(OSByte::Var_EscapeEffects, 0, 0, m_oldEffect)) != nullptr)
-        goto failState;
 
     // Replace the current escape handler with one that does nothing since
     // we arrange to return escapes as a synchronous error.
-    if ((err = _swix(OS_ChangeEnvironment, _INR(0,3)|_OUTR(1,3),
-                     OSChangeEnvironment_EscapeHandler,
-                     &escape_handler, 0, 0,
+    if ((err = _swix(OS_ChangeEnvironment, _INR(0,3) | _OUTR(1,3),
+                     OS::HandlerType_Escape,
+                     &escape_handler, CoreWS::instance().privateWord(), 0,
                      &m_previous.address,
                      &m_previous.r12,
                      &m_previous.buffer)) != nullptr)
-        goto failEffects;
+        goto fail;
+
+    ScopedPassthrough(m_interceptMgr, Passthrough_Wrch);
+
+    if ((err = OSByte::osbyte1(OSByte::Var_EscapeState, 0, 0, m_oldState)) != nullptr) {
+        goto restoreHandler;
+    }
+
+    if ((err = OSByte::osbyte1(OSByte::Var_EscapeEffects, 0, 0, m_oldEffect)) != nullptr) {
+        OSByte::write(OSByte::Var_EscapeState, m_oldState);
+        goto restoreHandler;
+    }
 
     return nullptr;
 
-failEffects:
-    OSByte::write(OSByte::Var_EscapeEffects, m_oldEffect);
+restoreHandler:
+    _swix(OS_ChangeEnvironment, _INR(0,3),
+          OS::HandlerType_Escape,
+          m_previous.address,
+          m_previous.r12,
+          m_previous.buffer);
 
-failState:
-    OSByte::write(OSByte::Var_EscapeState, m_oldState);
-
-failPassthrough:
-    mgr.setPassthrough(Passthrough_None);
-
+fail:
     m_depth = 0;
 
     return err;
@@ -94,8 +93,7 @@ MyError EscapeState::disableAndCheck(MyError err)
 
     preserveError(savedErr, err);
 
-    InterceptManager& mgr(CoreWS::instance().interceptMgr());
-    mgr.setPassthrough(Passthrough_None);
+    m_interceptMgr.setPassthrough(Passthrough_None);
 
     uint8_t escPending;
 
@@ -106,9 +104,9 @@ MyError EscapeState::disableAndCheck(MyError err)
 
     preserveError(savedErr, OSByte::osbyte1(OSByte::Op_AcknowledgeEscape, 0, 0, escPending));
 
-    // Restore old escape handler
+    // Restore the previous handler after acknowledging Escape.
     preserveError(savedErr, _swix(OS_ChangeEnvironment, _INR(0,3),
-                                  OSChangeEnvironment_EscapeHandler,
+                                  OS::HandlerType_Escape,
                                   m_previous.address,
                                   m_previous.r12,
                                   m_previous.buffer));

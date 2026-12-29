@@ -51,7 +51,6 @@ private:
                            uint32_t pass);
     MyError paintNoCoordsBlock(Font::PaintFlag flags,
                                OS::Millipoint x);
-    MyError finish(MyError err);
 
 private:
     OS::Regs&   m_regs;

@@ -132,24 +132,24 @@ inline Unit64 Unit::mul64(const Unit& rhs) const {
 inline Unit64 operator-(Unit a, Unit64 b) { return Unit64(int64_t(a.raw())) - b; }
 
 enum HandlerType {
-  HandlerType_MemoryLimit           =    0,
-  HandlerType_UndefinedInstruction  =    1,
-  HandlerType_PrefetchAbort         =    2,
-  HandlerType_DataAbort             =    3,
-  HandlerType_AddressException      =    4,
-  HandlerType_OtherExceptions       =    5,
-  HandlerType_Error                 =    6,
-  HandlerType_CallBack              =    7,
-  HandlerType_BreakPt               =    8,
-  HandlerType_Escape                =    9,
-  HandlerType_Event                 =  0xa,
-  HandlerType_Exit                  =  0xb,
-  HandlerType_UnusedSWI             =  0xc,
-  HandlerType_ExceptionRegisters    =  0xd,
-  HandlerType_ApplicationSpace      =  0xe,
-  HandlerType_CAO                   =  0xf,
-  HandlerType_UpCall                = 0x10,
-  HandlerType_BackwardCompatibility = 0x11  // Never to be used
+    HandlerType_MemoryLimit           =    0,
+    HandlerType_UndefinedInstruction  =    1,
+    HandlerType_PrefetchAbort         =    2,
+    HandlerType_DataAbort             =    3,
+    HandlerType_AddressException      =    4,
+    HandlerType_OtherExceptions       =    5,
+    HandlerType_Error                 =    6,
+    HandlerType_CallBack              =    7,
+    HandlerType_BreakPt               =    8,
+    HandlerType_Escape                =    9,
+    HandlerType_Event                 =  0xa,
+    HandlerType_Exit                  =  0xb,
+    HandlerType_UnusedSWI             =  0xc,
+    HandlerType_ExceptionRegisters    =  0xd,
+    HandlerType_ApplicationSpace      =  0xe,
+    HandlerType_CAO                   =  0xf,
+    HandlerType_UpCall                = 0x10,
+    HandlerType_BackwardCompatibility = 0x11  // Never to be used
 };
 
 typedef int DynamicAreaNo;

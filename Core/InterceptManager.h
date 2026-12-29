@@ -111,8 +111,9 @@ private:
 
 class ScopedPassthrough {
 public:
-    ScopedPassthrough(InterceptManager& manager, Passthrough type) : m_manager(manager)
-{
+    ScopedPassthrough(InterceptManager& manager, Passthrough type)
+        : m_manager(manager)
+    {
         m_start = manager.getPassthrough();
         manager.addPassthrough(type);
     }

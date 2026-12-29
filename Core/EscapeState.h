@@ -79,7 +79,7 @@ public:
 
     MyError disableAndCheck(MyError err = nullptr) {
         if (!m_active)
-            return nullptr;
+            return err;
 
         m_active = false;
         return m_escapeState.disableAndCheck(err);

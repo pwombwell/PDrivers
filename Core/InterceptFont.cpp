@@ -231,40 +231,25 @@ MyError InterceptFont::setPalette(uint32_t bg_index,
     return nullptr;
 }
 
-MyError InterceptFont::finish(MyError err)
-{
-    MyError escape_err = m_ws.m_escapeState.disableAndCheck();
-    if (!err)
-        err = escape_err;
-
-    if (err)
-        err = m_job.makePersistentError(err);
-
-    return err;
-}
-
-MyError InterceptFont::setFontColours(int32_t bg,
-                                         int32_t fg,
-                                         int32_t offset)
+MyError InterceptFont::setFontColours(int32_t bg, int32_t fg, int32_t offset)
 {
     MyError err;
     if ((err = m_job.checkPersistentError()) != nullptr)
         return err;
 
-    if ((err = m_ws.m_escapeState.enable()) == nullptr)
+    ScopedEscapeEnable esc(m_ws.m_escapeState);
+    if ((err = esc.enable()) == nullptr)
         err = vdu5_flush(m_job);
 
-#if FontColourFixes
     if (!err) {
+#if FontColourFixes
         bg &= 0xF;
         fg &= 0xF;
-    }
 #endif
-    if (!err) {
         err = setColours(bg, fg, offset);
     }
 
-    return finish(err);
+    return esc.disableAndCheck(err);
 }
 
 MyError InterceptFont::setPaletteSWI(int32_t bg_index,
@@ -277,13 +262,16 @@ MyError InterceptFont::setPaletteSWI(int32_t bg_index,
     if ((err = m_job.checkPersistentError()) != nullptr)
         return err;
 
-    if ((err = m_ws.m_escapeState.enable()) == nullptr)
+    ScopedEscapeEnable esc(m_ws.m_escapeState);
+    err = esc.enable();
+
+    if (!err)
         err = vdu5_flush(m_job);
 
     if (!err)
         err = setPalette(bg_index, fg_index, offset, bg_rgb, fg_rgb);
 
-    return finish(err);
+    return esc.disableAndCheck(err);
 }
 
 MyError InterceptFont::loseFont(FontHandle font, CoreWS& ws)
@@ -822,6 +810,9 @@ MyError InterceptFont::intercept(OS::Regs& regs, CoreWS& ws)
                                          (int32_t)regs[3],
                                          regs[4],
                                          regs[5]);
+
+                if (err)
+                    err = job->makePersistentError(err);
             }
             break;
 
@@ -831,6 +822,9 @@ MyError InterceptFont::intercept(OS::Regs& regs, CoreWS& ws)
                 err = self.setFontColours((int32_t)regs[1],
                                           (int32_t)regs[2],
                                           (int32_t)regs[3]);
+
+                if (err)
+                    err = job->makePersistentError(err);
             }
             break;
 

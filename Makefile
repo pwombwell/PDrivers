@@ -40,6 +40,7 @@ dp_NAME := PDriverDP
 capture_NAME := PDriverCapture
 
 SHARED_SRCS := $(sort $(wildcard Core/*.cpp Common/*.cpp RLib/*.cpp RLib/*/*.cpp RLibX/*.cpp RLibX/*/*.cpp ROSLib/*.cpp ROSLib/*/*.cpp))
+SHARED_ASM_SRCS := Core/EscapeState.s
 
 define DEFINE_MODULE
 $(1)_DIR := $$($(1)_NAME)
@@ -53,7 +54,8 @@ $(1)_CMHG_ASM := $$($(1)_CMHG_DIR)/cmhg.s
 $(1)_CMHG_GEN_DEP := $$($(1)_CMHG_DIR)/cmunge.d
 $(1)_LOCAL_SRCS := $$(wildcard $$($(1)_DIR)/*.cpp $$($(1)_DIR)/*/*.cpp)
 $(1)_SRCS := $$(sort $$(filter-out $$($(1)_EXCLUDE_SRCS),$$(SHARED_SRCS) $$($(1)_LOCAL_SRCS)))
-$(1)_OBJS := $$(patsubst %.cpp,$(BUILD_DIR)/$(1)/%.o,$$($(1)_SRCS))
+$(1)_ASM_OBJS := $$(patsubst %.s,$(BUILD_DIR)/$(1)/%.asm.o,$$(SHARED_ASM_SRCS))
+$(1)_OBJS := $$(patsubst %.cpp,$(BUILD_DIR)/$(1)/%.o,$$($(1)_SRCS)) $$($(1)_ASM_OBJS)
 $(1)_DEPS := $$($(1)_OBJS:.o=.d)
 $(1)_CMHG_OBJ := $(BUILD_DIR)/$(1)/$$($(1)_DIR)/cmhg.o
 $(1)_CMHG_OBJ_DEP := $$($(1)_CMHG_OBJ:.o=.d)
@@ -63,6 +65,10 @@ $(BUILD_DIR)/$(1)/%.o: %.cpp $$($(1)_CMHG_HDR)
 	@mkdir -p "$$(@D)"
 	$(CPP) $(CPPFLAGS_COMMON) $$($(2)) $(CFLAGS_COMMON) $$($(3)) $(DEPFLAG) "$$<" | sed "s|^[^:]*:|$$@:|" > "$$(@:.o=.d)"
 	$(CPP) $(CPPFLAGS_COMMON) $$($(2)) $(CFLAGS_COMMON) $$($(3)) $(COMPILE_ONLY_FLAG) "$$<" -o "$$@"
+
+$(BUILD_DIR)/$(1)/%.asm.o: %.s
+	@mkdir -p "$$(@D)"
+	$(AS) $(ASFLAGS_COMMON) -Depend="$$(@:.o=.d)" -i. -i$(BUILD_DIR)/include -i$$($(1)_CMHG_DIR) -i$$($(1)_DIR) -o "$$@" "$$<"
 
 ifeq ($$(wildcard $$($(1)_CMHG_SPEC)),)
 $$($(1)_CMHG_HDR) $$($(1)_CMHG_ASM):
