@@ -278,6 +278,9 @@ MyError pdf_begin_page(const Rect<PDF::Point>& mediaBox,
 
     page.beginStream(output.written());
 
+    // A page starts with the PDF default colour, regardless of the last page.
+    job.gc().current().m_colour = 0xffffffffu;
+
     /* Scale OS units to points: 1/180 inch -> 0.4 pt. */
     if ((err = output.str("q\n0.4 0 0 0.4 0 0 cm\n")) != nullptr)
         return err;

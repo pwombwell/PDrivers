@@ -19,19 +19,18 @@
 static MyError pagebox_clearclips(JobWS& job)
 {
     MyError err = nullptr;
-    Output& output(job.output());
 
     if ((err = job.gc().ensureOSUnit()) != nullptr)
         return err;
 
     if (job.jobclipped) {
-        if ((err = output.str("Q\n")) != nullptr)
+        if ((err = job.gc().restore()) != nullptr)
             return err;
 
         job.jobclipped = false;
     }
     while (job.jobbaseclip != 0) {
-        if ((err = output.str("Q\n")) != nullptr)
+        if ((err = job.gc().restore()) != nullptr)
             return err;
 
         job.jobbaseclip -= 1;
@@ -162,8 +161,9 @@ MyError pagebox_setmaxbox(CoreJobWS& coreJob)
     if ((err = pagebox_clearclips(jobWS)) != nullptr)
         return err;
 
-    if ((err = output.str("q\n")) != nullptr)
+    if ((err = jobWS.gc().save()) != nullptr)
         return err;
+    jobWS.jobbaseclip = 1;
 
     /* The PS backend treats setmaxbox as a clip reset.  Keep explicit
        pagebox_setnewbox clips separate so ordinary output is not cropped
@@ -171,7 +171,6 @@ MyError pagebox_setmaxbox(CoreJobWS& coreJob)
     if ((err = output_user_transform(coreJob, output)) != nullptr)
         return err;
 
-    jobWS.jobbaseclip = 1;
     return nullptr;
 }
 
@@ -211,8 +210,9 @@ MyError pagebox_setnewbox(const Rect<OS::Unit>& box, CoreJobWS& coreJob)
         return err;
 
     Output& output(jobWS.output());
-    if ((err = output.str("q\n")) != nullptr)
+    if ((err = jobWS.gc().save()) != nullptr)
         return err;
+    jobWS.jobclipped = true;
 
     // Save this clip separately so `pagebox_setmaxbox` can undo it.
     if ((err = output.writeRect(box)) != nullptr)
@@ -220,7 +220,6 @@ MyError pagebox_setnewbox(const Rect<OS::Unit>& box, CoreJobWS& coreJob)
     if ((err = output.str("W\nn\n")) != nullptr)
         return err;
 
-    jobWS.jobclipped = true;
     return nullptr;
 }
 
