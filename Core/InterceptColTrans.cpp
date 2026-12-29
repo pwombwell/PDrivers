@@ -126,10 +126,7 @@ VectorReturn InterceptColTrans::selectTable(OS::Regs& regs)
         return VectorReturn::pass();
 
     // Zero the flags (in r5) unless r0 is a sprite area pointer.
-    uint32_t effectiveR5 = isSpriteAreaPtr(regs[0]) ? regs[5] : 0;
-
-    // store the R5 flags value (zapped to 0 as appropriate)    
-    m_ws.ctrans_selgentab_R5 = effectiveR5;
+    const uint32_t effectiveR5 = isSpriteAreaPtr(regs[0]) ? regs[5] : 0;
 
 #if Medusa
     bool is_16_or_32 = false;
@@ -144,7 +141,7 @@ VectorReturn InterceptColTrans::selectTable(OS::Regs& regs)
     }
 #endif
 
-    return tableGenerate(regs);
+    return tableGenerate(regs, effectiveR5);
 }
 
 VectorReturn InterceptColTrans::generateTable(OS::Regs& regs)
@@ -152,8 +149,6 @@ VectorReturn InterceptColTrans::generateTable(OS::Regs& regs)
     uint32_t top_byte = regs[5] >> 24;
     if (top_byte != 0u && int32_t(regs[2]) != -1)
         return VectorReturn::pass();
-
-    m_ws.ctrans_selgentab_R5 = regs[5];
 
 #if Medusa
     // Is source mode 16 or 32bpp?
@@ -168,13 +163,12 @@ VectorReturn InterceptColTrans::generateTable(OS::Regs& regs)
     }
 #endif
 
-    return tableGenerate(regs);
+    return tableGenerate(regs, regs[5]);
 }
 
 // `intcolour_table_generate`
-VectorReturn InterceptColTrans::tableGenerate(OS::Regs& regs)
+VectorReturn InterceptColTrans::tableGenerate(OS::Regs& regs, uint32_t effectiveR5)
 {
-    uint32_t callerR5 = regs[5]; // can probably bin m_ws.ctrans_selgentab_R5
     MyError err;
 
     // check for jpeg request
@@ -198,7 +192,7 @@ VectorReturn InterceptColTrans::tableGenerate(OS::Regs& regs)
 
     // Return the size of the table of palette entries generated
     const ColourTrans::TableFlags flags =
-        (ColourTrans::TableFlags)(regs[5] |
+        (ColourTrans::TableFlags)(effectiveR5 |
                                   (uint32_t)ColourTrans::TableFlags_ReturnPaletteTable);
     uint32_t size = 0;
     err = ColourTrans::generateTableGetSize(regs.as<OS::Mode>(0),
@@ -206,6 +200,8 @@ VectorReturn InterceptColTrans::tableGenerate(OS::Regs& regs)
                                             regs.as<OS::Mode>(2),
                                             regs.as<const OS::PaletteBase*>(3),
                                             flags,
+                                            regs.as<void*>(6),
+                                            regs.as<void*>(7),
                                             size);
 
     // Attempt to claim a buffer big enough to put all the physical palette entries into
@@ -219,13 +215,14 @@ VectorReturn InterceptColTrans::tableGenerate(OS::Regs& regs)
                                          regs.as<OS::Mode>(2),
                                          regs.as<const OS::PaletteBase*>(3),
                                          (ColourTrans::Table*)tempTable.get(),
-                                         flags);
+                                         flags,
+                                         regs.as<void*>(6),
+                                         regs.as<void*>(7));
     }
 
     if (err)
         return err;
 
-    uint32_t effective_r5 = m_ws.ctrans_selgentab_R5;
     const uint32_t wide_bit = 0x10u;
     uint32_t totalBytes = 0;
     size_t entries = size / sizeof(uint32_t);
@@ -233,7 +230,7 @@ VectorReturn InterceptColTrans::tableGenerate(OS::Regs& regs)
     for (uint32_t index = 0; index < entries; ++index) {
         uint32_t rgb = tempTable[index] & ~0xFFu;
 
-        if (effective_r5 & wide_bit) {
+        if (effectiveR5 & wide_bit) {
             uint32_t value;
             uint8_t bytes;
 

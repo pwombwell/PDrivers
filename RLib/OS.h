@@ -10,7 +10,7 @@
 
 namespace riscos { namespace OS {
 
-// Register container, like _kernel_swi_regs, but can be passed by reference.
+/// Register container, like `_kernel_swi_regs`, but can be passed by reference.
 class Regs {
 public:
     Regs() = default;

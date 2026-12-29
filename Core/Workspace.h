@@ -76,9 +76,6 @@ public:
     /* Font_Paint intercept workspace. Coordinates are millipoints. */
     FontPaintState m_fontPaint;
 
-    /* ColourTrans workspace */
-    uint32_t ctrans_selgentab_R5;  // Flags. R5 for _SelectTable or _GenerateTable
-
     /* JPEG intercept workspace */
     bool jpeg_ctransflag;    // limits scope of ColourTrans intercept for JPEGs.
     uint32_t jpeg_maxmemory; // max memory SpriteExtend requires for any JPEGs.
@@ -103,7 +100,6 @@ protected:
         , m_interceptMgr(*this)
         , m_escapeState(m_interceptMgr, messages)
         , m_jobManager(*this)
-        , ctrans_selgentab_R5(0)
         , jpeg_ctransflag(false)
         , jpeg_maxmemory(0)
         , m_countingPass(false)

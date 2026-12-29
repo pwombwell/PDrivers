@@ -12,11 +12,13 @@ MyError generateTable(OS::Mode sourceMode,
                       OS::Mode destMode,
                       const OS::PaletteBase* destPalette,
                       ColourTrans::Table* transTab,
-                      TableFlags flags)
+                      TableFlags flags,
+                      void* transferWorkspace,
+                      void* transferFunction)
 {
-    return _swix(ColourTrans_GenerateTable, _INR(0, 5),
+    return _swix(ColourTrans_GenerateTable, _INR(0,7),
                  sourceMode.toNumber(), sourcePalette, destMode.toNumber(), destPalette, transTab,
-                 flags);
+                 flags, transferWorkspace, transferFunction);
 }
 
 MyError generateTableGetSize(OS::Mode sourceMode,
@@ -24,11 +26,13 @@ MyError generateTableGetSize(OS::Mode sourceMode,
                              OS::Mode destMode,
                              const OS::PaletteBase* destPalette,
                              TableFlags flags,
+                             void* transferWorkspace,
+                             void* transferFunction,
                              uint32_t& size)
 {
-    return _swix(ColourTrans_GenerateTable, _INR(0, 5) | _OUT(4),
+    return _swix(ColourTrans_GenerateTable, _INR(0,7) | _OUT(4),
                  sourceMode.toNumber(), sourcePalette, destMode.toNumber(), destPalette, 0, flags,
-                 &size);
+                 transferWorkspace, transferFunction, &size);
 }
 
 MyError returnGCOLForMode(uint32_t paletteEntry,

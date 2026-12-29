@@ -32,7 +32,7 @@ private:
     VectorReturn setFontCols(OS::Regs& regs);
     VectorReturn generateTable(OS::Regs& regs);
 
-    VectorReturn tableGenerate(OS::Regs& regs);
+    VectorReturn tableGenerate(OS::Regs& regs, uint32_t effectiveR5);
     VectorReturn pass(OS::Regs& regs) { return VectorReturn::pass(); }
 
 private:
