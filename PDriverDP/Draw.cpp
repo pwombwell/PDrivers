@@ -10,6 +10,7 @@
 
 #include "RLibX/Draw.h"
 
+// `SetDrawMatrixEtc` scales the default flatness by the larger axis scale.
 static Draw::Unit compute_flatness(JobWS& jobWS,
                                    Draw::Unit flatness)
 {
@@ -45,6 +46,8 @@ static Draw::Matrix prepare_draw_matrix(const JobWS& job,
 {
     Draw::Matrix matrix = matrixPtr ? *matrixPtr : Draw::Matrix::identity();
 
+    // Translate to the user rectangle, scale into the output coordinate space,
+    // and apply the offset from the bottom of the strip.
     matrix.translate(-Draw::fromOSUnit(job.usersoffset));
     matrix.scaleX(draw_axis_scale(job, true));
     matrix.scaleY(draw_axis_scale(job, false));
@@ -94,6 +97,7 @@ static MyError draw_stroke_internal(Draw::Path path,
                         thickness, capJoin, dash);
 }
 
+// Thin stroke the path, closing all open subpaths.
 MyError draw_boundaryonly(Draw::Path path,
                           const Draw::Matrix* matrix,
                           Draw::Unit flatness,
@@ -102,6 +106,7 @@ MyError draw_boundaryonly(Draw::Path path,
     return draw_fill(path, 0x18u, matrix, flatness, coreJob);
 }
 
+// Fill the interior, excluding boundary pixels if possible.
 MyError draw_interiornobdry(Draw::Path path,
                             uint32_t flags,
                             const Draw::Matrix* matrix,
@@ -122,6 +127,7 @@ MyError draw_interior(Draw::Path path,
     return draw_fill(path, fill_flags, matrix, flatness, coreJob);
 }
 
+// Fill the interior and the boundary of the path.
 MyError draw_interiorwithbdry(Draw::Path path,
                               uint32_t flags,
                               const Draw::Matrix* matrix,
@@ -168,6 +174,7 @@ MyError draw_strokewithbdry(Draw::Path path,
                                 thickness, capJoin, dash, coreJob);
 }
 
+// `xstroke` thin strokes the path.
 MyError draw_thinstroke(Draw::Path path,
                         const Draw::Matrix* matrix,
                         Draw::Unit flatness,

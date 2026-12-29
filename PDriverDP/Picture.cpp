@@ -7,6 +7,7 @@
 
 #include "RLib/OS/Error.h"
 
+// PDriverDP does not support included illustration files.
 MyError picture_insert(FileHandle insertFrom,
                        const Draw::Path* clipPath,
                        const Point<OS::Unit>& bottomLeft,

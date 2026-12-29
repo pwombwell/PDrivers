@@ -24,7 +24,7 @@ Module* Module::create(void* pw)
     return new PDriverWS(pw);
 }
 
-// Subroutine to pass the character in R0 through to the real VDU drivers
+// Pass a character through to the real VDU drivers.
 MyError vdu_char(uint8_t ch)
 {
     ScopedPassthrough scopedPT(CoreWS::instance().m_interceptMgr, Passthrough_Wrch);
@@ -47,6 +47,7 @@ MyError vdu_pair(uint32_t value) {
     return vdu_char((uint8_t)((value >> 8) & 0xFFu));
 }
 
+// Pass a counted string through to the real VDU drivers.
 MyError vdu_counted_string(const uint8_t* data)
 {
     if (!data) {
@@ -69,6 +70,8 @@ int32_t Divide(int32_t value, int32_t divisor) {
     return (int32_t)(sign * q);
 }
 
+// `times_currXs` and `times_currYs` split the operands to avoid overflow.
+// A 64-bit product gives the same fixed-point scaling here.
 static int32_t scale_value(int32_t value, int32_t scale) {
     int64_t product = (int64_t)value * (int64_t)scale;
     int64_t scaled = (product >> 16);
@@ -128,6 +131,7 @@ MyError CallPDumper(CoreWS& ws,
     MyError err;
     PDriverWS *dp_ws = (PDriverWS *)&ws;
 
+    // Enable escapes during the PDumper call.
     ScopedEscapeEnable esc(ws.m_escapeState);
     if ((err = esc.enable()) != nullptr)
         return err;
@@ -136,6 +140,7 @@ MyError CallPDumper(CoreWS& ws,
 
 #if Libra1
     uint32_t strip_type = 0;
+    // SetDriver takes its strip type from the new configuration block.
     if (reason == PDumperReason_SetDriver) {
         const uint8_t *cfg = (const uint8_t *)(uintptr_t)args.r4;
         strip_type = cfg ? (uint32_t)cfg[4] : 0u;
@@ -235,13 +240,13 @@ MyError CallPDumperForJob(JobWS& job,
 
 /* ---- Sprite helpers ---- */
 
-// The original falls into pass_spriteop, which sets Passthrough_Sprite.
+// The original falls into `pass_spriteop`, which sets Passthrough_Sprite.
 Sprite::Selector myspriteop(JobWS& job, DP::BufferSprite& buffer)
 {
     return buffer.selector(job.output().spriteArea());
 }
 
-// swap output to the sprite at the start of the job_currentbuffer sprite area
+// Switch output to the current buffer sprite.
 MyError redirect_output(JobWS& job, CoreWS& ws)
 {
     MyError err;
@@ -277,7 +282,7 @@ MyError redirect_output(JobWS& job, CoreWS& ws)
         return err;
 
     // we must invalidate ColourTrans's cache, as output bitmap is changing
-    // (also done in PDriverDP.ManageJob: restore_output_state)
+    // (also done by `restore_output_state`).
 
     return ColourTrans::invalidateCache();
 }
@@ -298,11 +303,12 @@ MyError restore_output_state(JobWS& job)
     job.output().savedVduState().unset();
 
     // we must invalidate ColourTrans's cache, as output bitmap is changing
-    // (also done in PDriverDP.Private2: redirect_output)
+    // (also done by `redirect_output`).
     return ColourTrans::invalidateCache();
 }
 
 /* ---- Geometry helpers ---- */
+// Transform a point in the current rectangle space.
 void transform_point(const Geometry::LinearTransform& matrix,
                      OS::Unit x, OS::Unit y,
                      OS::Millipoint& outX, OS::Millipoint& outY)
@@ -315,6 +321,7 @@ void transform_point(const Geometry::LinearTransform& matrix,
     outY = OS::Millipoint(int32_t((tY * 400) >> 16));
 }
 
+// Update the visible print area to include the transformed point.
 void update_limits(int32_t *limits, int32_t x, int32_t y) {
     if (!limits) {
         return;
@@ -355,6 +362,7 @@ void full_multiply(uint32_t a, uint32_t b, uint32_t *lo, uint32_t *hi) {
     }
 }
 
+// Divide a 64-bit value by a 32-bit divisor.
 void extended_divide(int32_t dividend_hi, int32_t dividend_lo,
                      uint32_t divisor, int32_t *quotient,
                      uint32_t *remainder) {
@@ -530,11 +538,7 @@ static void copyPixelRotated90(const Sprite::HeaderView& sourceHeader,
 {
     // `copysprite_withrotate`
 
-    // copy from one sprite (area) to another with 90 degree (anticlockwise)
-    // rotation.
-    // In:  r0 -> source sprite area
-    //      r1 -> dest sprite area
-    // and we know both sprites have the same shape, both are 256 colours
+    // Copy from one sprite to another with a 90-degree anticlockwise rotation.
 
     uint32_t sourceWidth = sourceHeader.width((uint8_t)pixelBits);
     uint32_t sourceHeight = sourceHeader.height();
@@ -671,7 +675,7 @@ static void copyPixelRotated270Fast8(const Sprite::HeaderView& sourceHeader,
 
 MyError flip_buffer(JobWS& job, CoreWS& ws)
 {
-    // `flip_buffer`
+    // Apply the flips indicated by `job_rotation_id`.
 
     if (!job.output().bufferMarked())
         return nullptr;
@@ -732,8 +736,6 @@ static MyError copySpriteWithRotateFast(JobWS& job,
                                         FastRotateKind fastRotateKind,
                                         CoreWS& ws)
 {
-    // `do_copysprite_withrotate`
-
     Sprite::ResolvedSelector sourceResolved;
     Sprite::ResolvedSelector destinationResolved;
     const Sprite::Header* sourceHeaderPtr = nullptr;
@@ -807,7 +809,7 @@ MyError copysprite_withrotate(JobWS& job,
     return copySpriteWithRotateGeneric(job, source, destination, ws);
 }
 
-// `do_copysprite_withrotate`
+// `do_copysprite_withrotate` uses the fast rotation code where possible.
 MyError do_copysprite_withrotate(JobWS& job,
                                  const DP::BufferSprite& source,
                                  const DP::BufferSprite& destination,

@@ -147,7 +147,8 @@ MyError setBackgroundColour(uint32_t bbGGRR00, JobWS& job)
 #endif
 }
 
-// Helper for original buffer-size calculations before `buffer_area_set`.
+// `calculate_pixel_memory`
+// Calculate the number of bytes needed for the given width and height in dots.
 static uint32_t calculatePixelMemory(uint32_t lineLength, uint32_t stripRows,
                                      const JobWS& job)
 {
@@ -162,6 +163,7 @@ static uint32_t calculatePixelMemory(uint32_t lineLength, uint32_t stripRows,
 #endif
 #endif
 
+    // Round up to a whole word.
     pixelBytes += 3;
     pixelBytes &= ~3u;
     pixelBytes *= stripRows;
@@ -196,7 +198,6 @@ static bool usesPassBufferCycling(const JobWS& job)
 #endif
 }
 
-// Helper for original multiple-pass sprite count calculations before `buffer_area_set`.
 static uint32_t createdOutputBufferCount(const JobWS& job)
 {
     uint32_t count = job.config().numPasses();
@@ -209,6 +210,7 @@ static uint32_t createdOutputBufferCount(const JobWS& job)
 static uint32_t pixelEquivalentBufferCount(const JobWS& job)
 {
     uint32_t count = job.config().numPasses();
+    // Strip type 3 needs one 32bpp buffer, the size of four 8bpp buffers.
     if (hasExtra32bppBuffer(job))
         count += 4;
 
@@ -224,7 +226,6 @@ static uint32_t spriteHeaderCount(const JobWS& job)
     return count;
 }
 
-// Helper for original sprite control-block size calculations before `buffer_area_set`.
 static uint32_t spriteControlBytes(const JobWS& job)
 {
     return sizeof(Sprite::Area) + (job.output().sprHeadSize() * spriteHeaderCount(job));
@@ -237,7 +238,7 @@ static uint32_t spritePaletteBytes(const JobWS& job)
         return 0;
 #endif
 
-    return 8u << job.config().outputBpp();
+    return 8u << job.config().outputBpp(); // two words for each palette entry
 }
 
 // Helper for original sprite mode selection used by `create_buffer_sprite`.
@@ -375,6 +376,7 @@ static MyError prepareCurrentBuffer(JobWS& job, CoreWS& ws)
         return err;
 
 #if Libra1
+    // `set_sprite_background` deals with the black border present on some prints.
     if ((err = setBackgroundColour(0xffffff00u, job)) != nullptr)
         return err;
 #endif
@@ -419,6 +421,8 @@ static bool rectTransformState(const UserRectangle& rect,
     int32_t xy = rect.recttransform.c.raw();
     int32_t yy = rect.recttransform.d.raw();
 
+    // Check for a rotation through a multiple of 90 degrees. One diagonal must
+    // be zero and the other must have two non-zero terms.
     bool diagonalZero = (xx == 0 && yy == 0);
     bool offDiagonalZero = (yx == 0 && xy == 0);
     if (diagonalZero == offDiagonalZero)
@@ -454,6 +458,7 @@ static bool rectTransformState(const UserRectangle& rect,
     return true;
 }
 
+// `pagebox_real_setup`
 static MyError computePrintArea(JobWS& job, CoreWS& ws)
 {
     Rect<OS::Millipoint>& area = job.output().printArea();
@@ -476,6 +481,7 @@ static MyError computePrintArea(JobWS& job, CoreWS& ws)
             job.output().setRotationId(RotationId(RotationId_SwappedAxes |
                                        RotationId_NegativeXScale)); // norcroft
 
+        // Transform the box to get its coordinates on the paper.
         OS::Millipoint transformedX, transformedY;
         transform_point(rect->recttransform,
                         rect->rectbox.width,
@@ -492,6 +498,7 @@ static MyError computePrintArea(JobWS& job, CoreWS& ws)
         return nullptr;
     }
 
+    // Clip the calculated region against the page area.
     area.clipWith(job.pageSize.rect);
 
     return nullptr;
@@ -503,6 +510,7 @@ static void initialiseCurrentRectangle(JobWS& job)
 }
 
 // `start_page`
+// Print the top margin.
 static MyError startPage(int32_t copies, JobWS& job)
 {
     PDumperCall call = {0};
@@ -522,7 +530,8 @@ static MyError startPage(int32_t copies, JobWS& job)
     return err;
 }
 
-// `end_page`
+// `FinishPage`
+// Form feed the page and return the number of copies remaining.
 static MyError endPage(uint32_t copiesIn,
                                 uint32_t* copiesOut,
                                 JobWS& job)
@@ -542,7 +551,7 @@ static MyError endPage(uint32_t copiesIn,
     return nullptr;
 }
 
-// `pagebox_real_setup`
+// The row and margin calculations at the start of `pagebox_memory_setup`.
 static MyError setupPageMetrics(JobWS& job, CoreWS& ws)
 {
     MyError err = computePrintArea(job, ws);
@@ -558,6 +567,8 @@ static MyError setupPageMetrics(JobWS& job, CoreWS& ws)
     if (heightMp <= OS::Millipoint(0) || widthMp <= OS::Millipoint(0))
         return ws.messages.lookupError(ErrorBlock_PrintRectanglesMiss);
 
+    // Calculate the number of rows to print and the distance down to the top
+    // of the printing area.
     job.output().setTotalHeight(scaledMpToPixels(heightMp, job.info.pixelResY()));
     job.output().setTopMargin(scaledMpToPixels(topBlankMp, job.info.pixelResY()));
     job.config().setLeftMargin(scaledMpToPixels(leftBlankMp, job.info.pixelResX()));
@@ -573,7 +584,7 @@ static uint32_t dumpDepthRows(const JobWS& job)
     return dumpDepth != 0 ? dumpDepth : 1;
 }
 
-// Helper for original maximum-worthwhile strip calculation before `buffer_area_set`.
+// Maximum useful number of strips at the minimum output dump depth.
 static uint32_t usefulStripGroups(const JobWS& job)
 {
     int32_t strips = Divide((int32_t)job.output().totalHeight(),
@@ -584,7 +595,7 @@ static uint32_t usefulStripGroups(const JobWS& job)
     return (uint32_t)strips + 1u;
 }
 
-// Helper for original bytes-per-strip calculation before `buffer_area_set`.
+// Bytes for a set of buffer pixels one dump depth high.
 static uint32_t bytesPerDumpGroup(const JobWS& job)
 {
     uint32_t bytes = calculatePixelMemory(job.output().lineLength(),
@@ -592,9 +603,12 @@ static uint32_t bytesPerDumpGroup(const JobWS& job)
                                           job);
 
 #if MultiplePasses
+    // Account for multiple passes. These are the output dumps.
     bytes *= pixelEquivalentBufferCount(job);
 #endif
 
+    // In landscape allow for a single transposed bitmap before copying to
+    // the output dumps.
     if (job.output().rotationId() != 0u)
         bytes += calculatePixelMemory(job.output().lineLength(),
                                       dumpDepthRows(job),
@@ -618,6 +632,7 @@ static uint32_t minimumAreaBytes(const JobWS& job, const CoreWS& ws)
     return spriteControlBytes(job) + bytesPerDumpGroup(job) + ws.jpeg_maxmemory;
 }
 
+// `PDriverDP$MaxMem` is the maximum grabbable memory in KiB.
 static void applyConfiguredMaxMemoryLimit(uint32_t minimumBytes, uint32_t& maximumBytes)
 {
     char buffer[32];
@@ -648,6 +663,7 @@ static bool tryExpandSystemSpriteArea(uint32_t minimumBytes,
                                       CoreWS& ws,
                                       uint32_t& stripGroupsOut)
 {
+    // See whether the Wimp free pool is available by trying to claim it.
     uint32_t pageSize = 0;
     if (XOS_ReadMemMapInfo(pageSize) != nullptr)
         return false;
@@ -659,6 +675,7 @@ static bool tryExpandSystemSpriteArea(uint32_t minimumBytes,
     (void)pageSize;
     (void)XWimp_ClaimFreeMemory(0, availableBytes, slot);
 
+    // Try to leave about 1/16 of the space free, with at least 32 KiB.
     uint32_t leaveFreeBytes = availableBytes >> 4;
     if (leaveFreeBytes < kMinWimpLeaveBytes)
         leaveFreeBytes = kMinWimpLeaveBytes;
@@ -671,12 +688,13 @@ static bool tryExpandSystemSpriteArea(uint32_t minimumBytes,
     if (claimBytes <= ws.jpeg_maxmemory)
         return false;
 
-    claimBytes -= ws.jpeg_maxmemory;
+    claimBytes -= ws.jpeg_maxmemory; // leave the JPEG workspace free
 
     size_t currentSize;
     if (Sprite::getSystemSize(currentSize) != nullptr)
         return false;
 
+    // Limit the system sprite pool to 4 MiB.
     if ((uint32_t)currentSize >= kMaxSystemSpriteAreaBytes)
         return false;
     if ((uint32_t)currentSize + claimBytes > kMaxSystemSpriteAreaBytes)
@@ -728,6 +746,7 @@ static MyError claimPrivateSpriteArea(uint32_t maximumBytes,
     if (err != nullptr)
         return err;
 
+    // Ask for at most 3/4 of the free pool and always leave at least 4 KiB.
     uint32_t leaveFreeBytes = totalFree >> 2;
     if (leaveFreeBytes < kMinRmaLeaveBytes)
         leaveFreeBytes = kMinRmaLeaveBytes;
@@ -744,6 +763,7 @@ static MyError claimPrivateSpriteArea(uint32_t maximumBytes,
     uint32_t pixelBytes = largestFree - spriteControlBytes(job) - ws.jpeg_maxmemory;
     stripGroupsOut = pixelBytes / bytesPerDumpGroup(job);
 
+    // `retry_buffer_claim` tries a shorter buffer if the claim fails.
     while (stripGroupsOut > 0u) {
         uint32_t areaBytes = spriteControlBytes(job) +
                              (stripGroupsOut * bytesPerDumpGroup(job));
@@ -764,7 +784,7 @@ static MyError claimPrivateSpriteArea(uint32_t maximumBytes,
 }
 
 // `buffer_area_set`
-// got number of dump depth height strips in buffer in R6: create sprites
+// Create sprites once we know how many dump-depth strips fit in the buffer.
 static MyError createConfiguredBuffers(uint32_t stripGroups,
                                                 JobWS& job,
                                                 CoreWS& ws)
@@ -794,6 +814,7 @@ static MyError createConfiguredBuffers(uint32_t stripGroups,
             return err;
     }
 
+    // The extra sprite is four times as wide for PDumperSpt's 16m colour code.
     if (hasExtra32bppBuffer(job)) {
         MyError err = createBufferSprite(job,
                                          job.output().lineBuffer(job.config().numPasses() + 1u),
@@ -810,6 +831,7 @@ static MyError createConfiguredBuffers(uint32_t stripGroups,
     return nullptr;
 }
 
+// `pagebox_memory_setup`
 static MyError pageboxMemorySetup(int32_t copies, JobWS& job, CoreWS& ws)
 {
     MyError err = releaseBufferState(job, ws);
@@ -837,6 +859,7 @@ static MyError pageboxMemorySetup(int32_t copies, JobWS& job, CoreWS& ws)
         return err;
     }
 
+    // Claim the save area for switching VDU output to the sprite.
     int saveAreaBytes = 0;
     {
         ScopedPassthrough scopedPT(ws.m_interceptMgr, Passthrough_Sprite);
@@ -1013,6 +1036,7 @@ static MyError dumpOneChunk(JobWS& job,
     return nullptr;
 }
 
+// `dump_current_buffer` (Private.s)
 static MyError dumpCurrentBuffer(JobWS& job, CoreWS& ws)
 {
     MyError err = restore_output_state(job);
@@ -1118,10 +1142,12 @@ static MyError restoreBufferOrientation(JobWS& job, CoreWS& ws)
             return err;
     }
 
+    // Buffer now ready for dumping.
     job.output().setRotationId(DP::OutputState::RotationId_None);
     return nullptr;
 }
 
+// Apply the inverse transform to the current buffer (`pagebox_real_nextbox`).
 static MyError prepareCurrentRectangleBuffer(JobWS& job, CoreWS& ws)
 {
     if ((job.output().rotationId() & 1) != 0) {
@@ -1146,6 +1172,8 @@ static MyError prepareCurrentRectangleBuffer(JobWS& job, CoreWS& ws)
         if (err != nullptr)
             return err;
 
+        // Invert a 90-degree rotation with a further 180-degree flip. Copying
+        // back to the line buffer will rotate it another 90 degrees.
         DP::OutputState::RotationId savedRotationId = job.output().rotationId();
         job.output().setRotationId(DP::OutputState::RotationId_Rotate180);
         err = flip_buffer(job, ws);
@@ -1159,6 +1187,7 @@ static MyError prepareCurrentRectangleBuffer(JobWS& job, CoreWS& ws)
     return flip_buffer(job, ws);
 }
 
+// `pagebox_real_nextbox` from label `02`.
 static MyError prepareRectangle(const UserRectangle& rect,
                                 JobWS& job,
                                 bool& prepared,
@@ -1173,6 +1202,8 @@ static MyError prepareRectangle(const UserRectangle& rect,
         return nullptr;
 
     const Rect<OS::Millipoint>& printArea = job.output().printArea();
+    // Find the strip in the rectangle's coordinate space, in 1/72000-inch
+    // units, to test for intersection and calculate the buffer origin.
     int32_t stripTopPixels = (int32_t)job.output().totalHeight() -
                              (int32_t)job.output().currentLine();
     int32_t stripBottomPixels = stripTopPixels - (int32_t)currentStripRows(job);
@@ -1186,6 +1217,7 @@ static MyError prepareRectangle(const UserRectangle& rect,
     bottom -= rect.rectbottomleft.y.raw();
     top -= rect.rectbottomleft.y.raw();
 
+    // Rotate the coordinates through 270 degrees if the rectangle is rotated.
     if (!!(rotationId & RotationId_SwappedAxes)) {
         int32_t rotatedLeft = bottom;
         int32_t rotatedBottom = -left;
@@ -1197,6 +1229,7 @@ static MyError prepareRectangle(const UserRectangle& rect,
         top = rotatedTop;
     }
 
+    // Apply the current scale factors in reverse, taking flips into account.
     int32_t transformedLeft = 0;
     int32_t transformedRight = 0;
     int32_t transformedBottom = 0;
@@ -1216,12 +1249,14 @@ static MyError prepareRectangle(const UserRectangle& rect,
         transformedTop = -transformedTop;
     }
 
+    // Pick the corner for the plotting origin according to the buffer flips.
     int32_t originXMp = (!!(rotationId & RotationId_NegativeXScale)) ? transformedRight : transformedLeft;
     const bool swappedAxes = !!(rotationId & DP::OutputState::RotationId_SwappedAxes);
     const bool negativeYScale = !!(rotationId & DP::OutputState::RotationId_NegativeYScale);
     const bool useBottomForOriginY = swappedAxes == negativeYScale;
     int32_t originYMp = useBottomForOriginY ? transformedBottom : transformedTop;
 
+    // Reorder the strip coordinates before checking for intersection.
     if (transformedLeft > transformedRight) {
         int32_t temp = transformedLeft;
         transformedLeft = transformedRight;
@@ -1240,6 +1275,7 @@ static MyError prepareRectangle(const UserRectangle& rect,
     if (transformedLeft > rectWidthMp || transformedBottom > rectHeightMp)
         return nullptr;
 
+    // Convert to OS units and widen the returned box a bit.
     boxOut = Rect<OS::Unit>(OS::Unit(Divide(transformedLeft, 400) - 2),
                             OS::Unit(Divide(transformedBottom, 400) - 2),
                             OS::Unit(Divide(transformedRight, 400) + 2),
@@ -1249,6 +1285,7 @@ static MyError prepareRectangle(const UserRectangle& rect,
                                      : (int32_t)job.info.pixelResX();
     int32_t yDpi = (rotationId & RotationId_SwappedAxes) ? (int32_t)job.info.pixelResX()
                                      : (int32_t)job.info.pixelResY();
+    // Avoid overflow by multiplying the scale factor by the resolution.
     int32_t currentXScale = xScaleFactor * xDpi;
     int32_t currentYScale = yScaleFactor * yDpi;
 
@@ -1271,6 +1308,8 @@ static MyError prepareRectangle(const UserRectangle& rect,
     return nullptr;
 }
 
+// Set up the list of boxes to print. A counting pass over the user rectangles
+// finds the workspace needed for JPEGs before sprite memory is allocated.
 MyError pagebox_setup(int32_t copies,
                       uint32_t page_sequence,
                       const char* page_number,
@@ -1298,7 +1337,7 @@ MyError pagebox_setup(int32_t copies,
     return pageboxMemorySetup(copies, job, ws);
 }
 
-// Device.h entry point
+// Produce the next box to print and finish the page when no boxes remain.
 MyError pagebox_nextbox(uint32_t& copies,
                         uint32_t& rectId,
                         Rect<OS::Unit>& box,
@@ -1358,6 +1397,8 @@ MyError pagebox_nextbox(uint32_t& copies,
             rect = job.output().currentRect();
         }
 
+        // Finished one buffer full. Dump it and move down once all passes
+        // for this strip are complete.
         err = nullptr;
         if (usesPassBufferCycling(job)) {
             uint8_t nextPass = job.config().pass() + 1;
@@ -1412,6 +1453,7 @@ MyError pagebox_nextbox(uint32_t& copies,
             return nullptr;
         }
 
+        // `pagebox_morepages`
         if ((err = pageboxMemorySetup(nextCopies, job, ws)) != nullptr)
             return err;
 
@@ -1420,6 +1462,7 @@ MyError pagebox_nextbox(uint32_t& copies,
     }
 }
 
+// Restore the maximum clip box for the area currently being printed.
 MyError pagebox_setmaxbox(CoreJobWS& coreJob)
 {
     CoreJobWS& job(coreJob);
@@ -1471,11 +1514,12 @@ static void orderBox(Rect<OS::Unit>& box)
     }
 }
 
-// Device.h entry point
+// Intersect the requested clip box with the maximum clip box for this strip.
 MyError pagebox_setnewbox(const Rect<OS::Unit>& box, CoreJobWS& coreJob)
 {
     JobWS& job(toJobWS(coreJob));
 
+    // Scale and translate the coordinates relative to the current buffer.
     Rect<OS::Unit> scaledBox(scaleBox(box, job));
 
     snapToPixels(scaledBox);
@@ -1488,6 +1532,7 @@ MyError pagebox_setnewbox(const Rect<OS::Unit>& box, CoreJobWS& coreJob)
 
     if (scaledBox.x1 < bounds.x0 || scaledBox.y1 < bounds.y0 ||
         scaledBox.x0 > bounds.x1 || scaledBox.y0 > bounds.y1) {
+        // The window misses the strip. Disable the VDU.
         job.disabled |= Disabled_NullClip;
         return nullptr;
     }
@@ -1495,6 +1540,7 @@ MyError pagebox_setnewbox(const Rect<OS::Unit>& box, CoreJobWS& coreJob)
     job.disabled &= ~Disabled_NullClip;
     scaledBox.clipWith(bounds);
 
+    // Make the top and right coordinates inclusive again.
     scaledBox.x1 -= OS::Unit(1);
     scaledBox.y1 -= OS::Unit(1);
 
@@ -1510,6 +1556,7 @@ MyError pagebox_setnewbox(const Rect<OS::Unit>& box, CoreJobWS& coreJob)
     return vdu_pair((uint32_t)scaledBox.y1.raw());
 }
 
+// Fill the clip box for the area currently being printed with its background colour.
 MyError pagebox_cleartobg(CoreJobWS& coreJob)
 {
     JobWS& job(toJobWS(coreJob));

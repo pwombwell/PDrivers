@@ -27,7 +27,8 @@ static inline Draw::PathComponent*& plot_path_cursor(JobWS& job)
     return job.plotWS().pathCursor();
 }
 
-// `buildDrawMatrix`
+// `plot_builddrawmatrix`
+// Use unit scaling and translate back to the user's coordinate system.
 static Draw::Matrix buildDrawMatrix(JobWS& job)
 {
     Draw::Matrix matrix = Draw::Matrix::identity();
@@ -63,6 +64,7 @@ static MyError plot_fillonly(Draw::Path path,
     return Draw::fill(path, flags, &matrix, Draw::Unit::zero());
 }
 
+// Fill the shape and also stroke it.
 static MyError plot_fillit(Draw::Path path,
                            JobWS& job)
 {
@@ -73,6 +75,8 @@ static MyError plot_fillit(Draw::Path path,
     return plot_strokeit(path, job);
 }
 
+// Convert plot calls into paths for the Draw module. Coordinates are relative
+// to the bottom left of the user's box.
 MyError plot_draw_start(PlotDrawMode mode,
                         CoreJobWS& coreJob)
 {
@@ -153,6 +157,7 @@ MyError plot_draw_finish(PlotDrawMode mode,
     return nullptr;
 }
 
+// Draw a rectangle for CLG without changing the background colour.
 MyError plot_fillclipbox(CoreJobWS& coreJob)
 {
     if ((coreJob.disabled & Disabled_NullClip) != 0u)

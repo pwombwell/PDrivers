@@ -32,15 +32,17 @@ public:
     static PDriverWS& instance() { return *(PDriverWS*)Module::instance(); }
 
     uint8_t printer_dump_depth;
+    // Alternate buffer rows are sent first, then the head advances to send
+    // the intermediate rows.
     uint8_t printer_interlace;
-    uint8_t printer_x_interlace;
+    uint8_t printer_x_interlace; // alternate columns on successive passes
     uint8_t printer_passes_per_line;
     uint8_t printer_strip_type;
     uint8_t printer_output_bpp;
     uint8_t printer_no_passes;
     uint8_t printer_pass;
 
-    uint32_t printer_pdumper_word;
+    uint32_t printer_pdumper_word; // private word for the PDumper
 
     /* PDumper string information. */
     uint8_t printer_strings[244];
@@ -58,8 +60,8 @@ public:
     uint32_t printer_stringblocksize;
     void* printer_stringblockptr;
 
-    char pending_pdumper_command[256];
-    uint32_t pending_info_flag;
+    char pending_pdumper_command[256]; // RMEnsure command for the selected PDumper
+    uint32_t pending_info_flag; // send pending data when the PDumper registers
 
     uint8_t pending_info_data[256]; // FIXME: Similarly, this is set by configure_setdriver().
 

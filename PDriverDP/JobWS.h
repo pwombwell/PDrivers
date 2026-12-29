@@ -223,7 +223,8 @@ public:
     void setBufferMarked(bool value) { m_bufferMarked = value; }
 
 private:
-    RotationId              m_rotationId;   // `job_rotation_id`
+    // `job_rotation_id` describes the transforms needed when dumping the buffer.
+    RotationId              m_rotationId;
 
     uint32_t                m_sprHeadSize;
     uint32_t                m_sprBlockSize;
@@ -241,11 +242,11 @@ private:
 
     DP::BufferSprite        m_lineBuffer[max_passes + 2];
     DP::BufferSprite*       m_currentBuffer;
-    DP::BufferSprite        m_rotationBuffer;
-    uint8_t*                m_dumpPassImages[max_passes + 1];
+    DP::BufferSprite        m_rotationBuffer; // for 90- and 270-degree rotations
+    uint8_t*                m_dumpPassImages[max_passes + 1]; // sprite data for each dump pass
     uint32_t                m_dumpPassImageCount;
 
-    Size<OS::Unit>          m_clipSize;
+    Size<OS::Unit>          m_clipSize; // maximum graphics window for this strip
 
     Sprite::VDUContext      m_savedVduState;
     Sprite::VDUSaveArea*    m_vduSaveArea;

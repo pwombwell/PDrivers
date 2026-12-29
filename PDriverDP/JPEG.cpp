@@ -70,6 +70,8 @@ static Sprite::ScaleFactor jpegResolveScaleBlock(const Sprite::ScaleFactor* scal
     return *scale;
 }
 
+// `image_scaling` builds the destination rectangle from the image size, the
+// requested scaling and the screen eig factors.
 static void jpegBuildScaledDestination(JobWS& job,
                                        uint32_t widthPixels,
                                        uint32_t heightPixels,
@@ -78,6 +80,8 @@ static void jpegBuildScaledDestination(JobWS& job,
                                        const Sprite::ScaleFactor& scale,
                                        int32_t* destCoordsOut)
 {
+    // Shift the divisor down if it preserves precision, otherwise shift the
+    // multiplier up.
     uint32_t eigMask = (1u << job.screenVars.currxeig) - 1u;
     int32_t right = x + jpegDivideOrIdentity((int32_t)widthPixels *
                                              (int32_t)scale.multiplierX *
@@ -98,6 +102,8 @@ static void jpegBuildScaledDestination(JobWS& job,
                                                ((int32_t)scale.divisorY >> job.screenVars.curryeig) :
                                                (int32_t)scale.divisorY);
 
+    // Scale for the printer rectangle, snap to device pixels and convert to
+    // 1/256 OS units for the destination block.
     jpegScaleCoords(job, right, top);
     right >>= bufferpix_l2size;
     right <<= (8 + bufferpix_l2size);
@@ -170,6 +176,7 @@ MyError jpeg_ctrans_handle_for_strip_type(GreyTable32K& outTableDescriptor,
     return nullptr;
 }
 
+// Supply the ColourTrans table descriptor requested by the JPEG renderer.
 MyError jpeg_ctrans_handle(ColourTrans::Table32K& outTableDescriptor,
                            CoreJobWS& coreJob)
 {
@@ -184,6 +191,8 @@ MyError jpeg_ctrans_handle(ColourTrans::Table32K& outTableDescriptor,
     return nullptr;
 }
 
+// Work out the destination rectangle in the buffer sprite, then plot it
+// with JPEG_PlotTransformed.
 MyError jpeg_plotscaled(const uint8_t* jpeg,
                         uint32_t length,
                         uint32_t flags,
@@ -209,6 +218,8 @@ MyError jpeg_plotscaled(const uint8_t* jpeg,
     if ((job.disabled & Disabled_NullClip) != 0u)
         return nullptr;
 
+    // Turn off JPEG plot interception and request the ColourTrans table for
+    // shallow strips.
     ws.jpeg_ctransflag = jpegNeedsColourTrans(job);
     if ((err = XJPEG_PDriverIntercept(ws.jpeg_ctransflag ? 2u : 0u)) != nullptr)
         return err;
@@ -235,6 +246,7 @@ MyError jpeg_plotscaled(const uint8_t* jpeg,
     return err;
 }
 
+// The counting pass only records the largest JPEG workspace requirement.
 static bool skip(const JPEG::Info& info, CoreJobWS& coreJob)
 {
     PDriverWS& ws(PDriverWS::instance());
@@ -263,7 +275,7 @@ static MyError commonPrologue(JobWS& job)
     return nullptr;
 }
 
-// Device.h entry point.
+// `jpeg_plottrans_matrix` adjusts the transform for the buffer sprite.
 MyError jpeg_plottransformed(const uint8_t* jpeg, uint32_t length,
                              const Draw::Matrix& matrix, CoreJobWS& coreJob)
 {
@@ -304,7 +316,7 @@ MyError jpeg_plottransformed(const uint8_t* jpeg, uint32_t length,
     return err;
 }
 
-// Device.h entry point.
+// `jpeg_plottrans_coordsloop` adjusts the destination coordinates.
 MyError jpeg_plottransformed(const uint8_t* jpeg, uint32_t length,
                              const Sprite::Coords& coords,
                              CoreJobWS& coreJob)

@@ -18,6 +18,7 @@ MyError vdu5_char(uint8_t c, const Point<OS::Unit>& p, CoreJobWS& coreJob)
     if (job.disabled & Disabled_NullClip)
         return nullptr;
 
+    // Allow SpriteExtend to do PlotCharScaled.
     ScopedPassthrough scopedPT(CoreWS::instance().m_interceptMgr, Passthrough_Sprite);
 
     MyError err;
@@ -25,9 +26,8 @@ MyError vdu5_char(uint8_t c, const Point<OS::Unit>& p, CoreJobWS& coreJob)
     if ((err = vdu_counted_string(set_text_width_string)) != nullptr)
         return err;
 
-    // -> our OS units
+    // Convert the text size to output OS units, then to sprite pixels.
     int32_t size_x = XScale(job.vdu5().charSize().width.raw(), job);
-    // -> our pixels
     size_x >>= bufferpix_l2size;
     if ((err = vdu_pair((uint32_t)size_x)) != nullptr)
         return err;
@@ -47,6 +47,8 @@ MyError vdu5_char(uint8_t c, const Point<OS::Unit>& p, CoreJobWS& coreJob)
     int32_t y_scaled = YScale(Draw::fromOSUnit(p.y).raw(), job);
     y_scaled -= (int32_t)job.output().currentOffset().dy.raw();
     int32_t y_pos = y_scaled >> 8;
+    // The supplied position is the top left of the character. The VDU cursor
+    // is at the bottom left of the top pixel, one sprite pixel line down.
     y_pos -= (1 << bufferpix_l2size);
 
     if ((err = vdu_pair(25 + (4 << 8))) != nullptr)
@@ -71,6 +73,7 @@ MyError vdu5_delete(const Point<OS::Unit>& p, CoreJobWS& coreJob)
     return vdu_char(127);
 }
 
+// Characters are drawn as they arrive, so there is no text buffer to flush.
 MyError vdu5_flush(CoreJobWS&)
 {
     return nullptr;

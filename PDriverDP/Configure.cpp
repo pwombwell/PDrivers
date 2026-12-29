@@ -18,6 +18,7 @@
 #include "cmhg.h"
 #include "swis.h"
 
+// `config_callback` invites loaded PDumpers to declare themselves via a service call.
 _kernel_oserror* config_callback_handler(_kernel_swi_regs *r, void *pw)
 {
     _swix(OS_ServiceCall, _IN(1), Service_PDumperStarting);
@@ -25,6 +26,8 @@ _kernel_oserror* config_callback_handler(_kernel_swi_regs *r, void *pw)
     return nullptr;
 }
 
+// The dump strings are scattered through the configuration block. This table
+// gives the offsets of their entries.
 static const uint8_t setdriver_table[] = {
     15, 16, 17, 18, 19, 20, 21, 22, 23, 24,
     25, 26, 27, 28, 29, 30, 31, 32, 33, 48, 255
@@ -45,6 +48,7 @@ MyError configure_init(CoreWS& ws)
     // mis-use private word to store the service call to be sent.
     (void)OS::addCallback(config_callback, (void*)Service_PDumperStarting);
 
+    // Default printer page size, resolution and features (`config_data`).
     const uint32_t pixelResX = 120;
     const uint32_t pixelResY = 180;
     const PDriverInfo::Features features = PDriverInfo::Plotting_TransformedSprites |
@@ -66,6 +70,7 @@ MyError configure_init(CoreWS& ws)
     ws.pageSize.rect.x1 = 577680;
     ws.pageSize.rect.y1 = 841920 - 36000;
 
+    // Dump depth and interlace are at the start of the configured dumper data.
     dp_ws->printer_dump_depth = 24;
     dp_ws->printer_interlace = 0;
     dp_ws->printer_x_interlace = 0;
@@ -94,6 +99,7 @@ MyError configure_vetinfo(SetPDriverInfo& info)
     return nullptr;
 }
 
+// Produce an error for the requested features in PDriver_CheckFeatures.
 MyError configure_makeerror(PDriverInfo::Features mask,
                             PDriverInfo::Features value,
                             PDriverInfo::Features features,
@@ -128,6 +134,7 @@ MyError configure_makeerror(PDriverInfo::Features mask,
     return ws.messages.lookupError(ErrorBlock_PrintBadFeatures, title_string);
 }
 
+// Version 3 PDumpers use `configure_setdriver`.
 MyError configure_setprinter(CoreWS& ws)
 {
     return ws.messages.lookupError(ErrorBlock_PrintBadSetPrinter);
@@ -147,7 +154,8 @@ MyError configure_setdriver(const OS::Regs& regs, CoreWS& ws)
     if (config_block)
         memcpy(&dp_ws->printer_dump_depth, config_block, 256);
 
-    // Accumulate extended dump string lengths.
+    // A present string with a zero length byte is an extended dump string.
+    // Its length is in the upper three bytes of the same word.
     uint8_t* base = &dp_ws->printer_dump_depth;
     uint32_t total_len = 0;
     for (size_t i = 0; i < sizeof(setdriver_table); ++i) {
@@ -181,6 +189,8 @@ MyError configure_setdriver(const OS::Regs& regs, CoreWS& ws)
             dp_ws->printer_stringblocksize = total_len;
         }
 
+        // Copy the extended strings into the claimed RMA block and update
+        // the pointers in the configuration.
         uint8_t* dest = (uint8_t*)dp_ws->printer_stringblockptr;
         for (size_t i = 0; i < sizeof(setdriver_table); ++i) {
             uint8_t offset = setdriver_table[i];
@@ -234,6 +244,7 @@ MyError configure_setdriver(const OS::Regs& regs, CoreWS& ws)
 
     dp_ws->printer_pdumper_number = pdumper_number;
     dp_ws->printer_pdumper_pointer = nullptr;
+    // Keep the information pending until the requested PDumper registers.
     dp_ws->pending_info_flag = (uint32_t)-1;
 
     if (command) {

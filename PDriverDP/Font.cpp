@@ -31,6 +31,7 @@ static bool useTrueColourFontPalette(const JobWS& job)
     return type == 4u || type == 5u;
 }
 
+// `pixval256toRGB` maps a printer pixel value back to pseudo-RGB for Font Manager.
 static uint32_t pixval256toRgb(uint32_t pixval, const JobWS& job)
 {
 #if MonoBufferOK
@@ -52,6 +53,8 @@ static uint32_t pixval256toRgb(uint32_t pixval, const JobWS& job)
     return ((blue << 16) | (green << 20) | (red << 12));
 }
 
+// `font_set_colours`
+// Allow the Font Manager's ColourTrans calls through.
 static MyError fontSetColours(CoreWS& ws)
 {
     JobWS& job((JobWS&)ws);
@@ -74,6 +77,7 @@ static MyError fontSetColours(CoreWS& ws)
                  0u, 0u, 0u, job.m_fontBG, job.m_fontFG, 0u);
 }
 
+// `font_setscalefactor` adjusts the Font Manager scales for the current resolution.
 static MyError fontSetScaleFactor(JobWS& job)
 {
     uint32_t scaleX(job.m_prevFontScaleX);
@@ -131,6 +135,7 @@ static void copyWidthValue(uint8_t*& out,
         *out++ = (uint8_t)value;
 }
 
+// Bit-image printers ignore PDriver_DeclareFont.
 MyError font_declare(const char* name, DeclareFont_Flag flags, CoreJobWS& job)
 {
     (void)name;
@@ -145,6 +150,7 @@ MyError font_fg(uint32_t gcol, CoreJobWS& coreJob)
     return font_coloffset((int32_t)job.m_fontColourOffset, coreJob);
 }
 
+// For absolute RGB the offset is only a hint. For GCOL add it modulo 16.
 MyError font_coloffset(int32_t offset, CoreJobWS& coreJob)
 {
     JobWS& job = toJobWS(coreJob);
@@ -193,6 +199,7 @@ MyError font_absbg(uint32_t bbGGRR00, CoreJobWS& coreJob)
     return nullptr;
 }
 
+// Colours only need saving when making more than one pass.
 MyError font_savecolours(CoreJobWS& coreJob)
 {
     (void)coreJob;
@@ -212,6 +219,7 @@ MyError font_stringstart(uint32_t& maxCharsMinus1,
 
     uint32_t widthFlags = ws.fontPaint().m_initialFlags &
                           (Font::PaintFlag_16bit | Font::PaintFlag_32bit);
+    // Limit each chunk to the space available at the selected character width.
     uint32_t available = jobWS.fontWS().chunkBufferBytes();
     if (widthFlags == Font::PaintFlag_16bit)
         available -= 8u;
@@ -233,6 +241,8 @@ MyError font_passstart(uint32_t pass, CoreJobWS& coreJob)
     return nullptr;
 }
 
+// The printer-independent code has already split the string at control
+// characters. Paint this printable chunk with the supplied font and colours.
 MyError font_paintchunk(const uint8_t* chunk,
                         const Point<OS::Millipoint>& position,
                         uint32_t length,
@@ -261,6 +271,7 @@ MyError font_paintchunk(const uint8_t* chunk,
     uint32_t masterFont = fontPaint.m_font & 0xFFu;
     FontHandle slaveFont = slavedFonts[masterFont];
     if (slaveFont == 0u) {
+        // Read the master font definition and recache it for the printer.
         uint8_t* buffer = job.fontWS().chunkBuffer();
         int32_t xSize = 0;
         int32_t ySize = 0;
@@ -300,6 +311,7 @@ MyError font_paintchunk(const uint8_t* chunk,
                           (Font::PaintFlag_16bit | Font::PaintFlag_32bit);
     uint8_t* buffer = job.fontWS().chunkBuffer();
 
+    // Prepend the underline command and terminate the chunk at its encoding width.
     copyWidthValue(buffer, widthFlags, 25, false);
     copyWidthValue(buffer, widthFlags, fontPaint.m_underlinePosition.raw(), true);
     copyWidthValue(buffer, widthFlags, fontPaint.m_underlineThickness.raw(), false);
@@ -337,6 +349,7 @@ MyError font_paintchunk(const uint8_t* chunk,
     paintBlock.spaceAdd = fontPaint.m_adjustments.m_spaceAdd;
     paintBlock.charAdd = fontPaint.m_adjustments.m_charAdd;
 
+    // Adjust the rubout region by the current origin within the rectangle.
     paintBlock.rubout.x0 = fontPaint.m_ruboutStart - originMS.dx;
     paintBlock.rubout.y0 = fontPaint.m_ruboutBox.y0 - originMS.dy;
     paintBlock.rubout.x1 = fontPaint.m_ruboutEnd - originMS.dx;
@@ -375,6 +388,8 @@ MyError font_stringend(CoreJobWS& coreJob)
     return nullptr;
 }
 
+// Lose the printer font slaved to the disappearing master font. A zero handle
+// is used when a job is being deleted and all its slave fonts must be lost.
 MyError font_losefont(FontHandle handle, CoreJobWS& coreJob)
 {
     MyError err;

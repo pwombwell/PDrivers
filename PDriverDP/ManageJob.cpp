@@ -16,6 +16,7 @@
 #include "RLib/OS/File.h"
 #include "RLibX/Sprite.h"
 
+// Save and restore the printer ignore character around a job.
 static MyError set_printer_ignore(JobWS& jobWS)
 {
     uint32_t r0 = 182;
@@ -36,6 +37,7 @@ static MyError restore_printer_ignore(const JobWS& jobWS)
     return XOS_Byte(&r0, &r1, &r2);
 }
 
+// `losebuffersprite` frees a named buffer sprite (Private2.s).
 static MyError losebuffersprite(JobWS& job, DP::BufferSprite& buffer)
 {
     ScopedPassthrough scopedPT(PDriverWS::instance().m_interceptMgr, Passthrough_Sprite);
@@ -83,6 +85,7 @@ static MyError managejob_abortalt(JobWS& job, uint32_t fatalityFlags)
 #if Libra1
     {
         uint32_t fatality = fatalityFlags & ~(1u << 24);
+        // Clear aborted output so that queued pages are discarded.
         if (fatality == 2)
             OS::setExtent(job.jobhandle, 0);
     }
@@ -114,6 +117,7 @@ static MyError managejob_abortalt(JobWS& job, uint32_t fatalityFlags)
         job.output().spriteAreaRef() = nullptr;
     }
 
+    // Return any space borrowed from the system sprite area.
     if (job.output().sAreaChange() != 0) {
         int32_t change = -(int32_t)job.output().sAreaChange();
         (void)XOS_ChangeDynamicArea(3, change);
@@ -146,6 +150,7 @@ CoreJobWS* managejob_allocate(FileHandle file, bool illustration, CoreWS& ws)
     if (newJob == nullptr)
         return nullptr;
 
+    // Copy the global configuration to the job workspace.
     newJob->config().copyFrom(dpWS);
 
     return newJob;
@@ -160,6 +165,8 @@ void managejob_destroy(CoreJobWS* coreJobWS)
 }
 
 // `font_fontslost`
+// After a soft reset, clear the slaving table. The Font Manager has already
+// lost the fonts.
 void font_fontslost(CoreJobWS& coreJob)
 {
     JobWS& jobWS = toJobWS(coreJob);
@@ -190,6 +197,7 @@ MyError managejob_init(const char *title, CoreJobWS& coreJobWS)
 
     job.output().markSpriteAreaUnavailable();
 
+    // Set the halftone dimensions in printer pixels.
     int32_t halftone = Divide((int32_t)coreJobWS.info.pixelResX(),
                               (int32_t)coreJobWS.info.htoneResX());
     if (halftone >= 256) {
@@ -212,6 +220,7 @@ MyError managejob_init(const char *title, CoreJobWS& coreJobWS)
     return CallPDumperForJob(job, PDumperReason_StartJob, call);
 }
 
+// Normal finalisation goes through `managejob_abortalt` to keep the output stream.
 MyError managejob_finalise(CoreJobWS& coreJobWS)
 {
     return managejob_abortalt(toJobWS(coreJobWS), 1);
@@ -238,6 +247,7 @@ MyError managejob_suspend(CoreJobWS& coreJob)
     return nullptr;
 }
 
+// Re-select the job's sprite if it has one and save errors for later reporting.
 MyError managejob_resume(CoreJobWS& coreJob)
 {
     JobWS& job(toJobWS(coreJob));

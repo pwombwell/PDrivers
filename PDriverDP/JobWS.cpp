@@ -5,6 +5,7 @@
 
 #include <string.h>
 
+// `managejob_allocate` copies the dumper settings at job initialisation.
 void DP::JobConfig::copyFrom(const PDriverWS& ws)
 {
     m_dumpDepth = ws.printer_dump_depth;

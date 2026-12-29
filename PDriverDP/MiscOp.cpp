@@ -33,6 +33,7 @@ static MyError miscop_addpdumper(CoreWS& ws, OS::Regs& args)
     uint32_t branch_mask = args[5];
     StripTypeMask strip_mask = StripTypeMask(args[6]);
 
+    // Check that this version of PDriverDP can handle the PDumper.
     if (required_version > Module_Version) {
         return ws.messages.lookupError(ErrorBlock_PDumperTooOld);
     }
@@ -66,6 +67,7 @@ static MyError miscop_addpdumper(CoreWS& ws, OS::Regs& args)
     if (dp_ws->printer_pdumper_number == pdumper_number) {
         dp_ws->printer_pdumper_pointer = pdumper;
 
+        // Now the selected PDumper is available, pass on any pending configuration.
         if (dp_ws->pending_info_flag != 0) {
             OS::Regs sd;
             sd[1] = dp_ws->printer_pdumper_number;
@@ -87,7 +89,7 @@ static MyError miscop_removepdumper(CoreWS& ws, OS::Regs& args)
     PDriverWS *dp_ws = (PDriverWS *)&ws;
     uint32_t pdumper_number = args[1];
 
-    /* Check if the dumper is in use by any job. */
+    // A PDumper can only be removed when no job is using it.
     CoreJobWS* job = ws.jobMgr().firstJob();
     while (job) {
         JobWS& dpJob = toJobWS(*job);
@@ -140,6 +142,8 @@ MyError miscop_decode(uint32_t reason, OS::Regs& args, CoreWS& ws)
 {
     uint32_t r0 = reason & ~TopBit;
 
+    // Dumper-specific calls use the current job's PDumper if there is a job.
+    // The remaining driver-specific reasons handle PDumper registration.
     uint32_t pdumper_base = PDumperMiscOp_DumperSpecific - PDriverMiscOp_DriverSpecific;
     if (r0 >= pdumper_base) {
         PDumperCall call = {0};

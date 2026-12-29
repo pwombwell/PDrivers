@@ -105,6 +105,7 @@ const uint8_t eightbyeightECFbytes[] = {
     0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF  // 40
 };
 
+// Ask the PDumper for the closest pixel value in its palette.
 MyError colour_rgbto256colpixval(uint32_t bbGGRR00, uint32_t& col, JobWS& job)
 {
     PDumperCall call = {0};
@@ -141,6 +142,8 @@ uint8_t colour_rgbtopixval(uint32_t bbGGRR00, CoreJobWS& coreJob)
     return (uint8_t)col;
 }
 
+// For 16/32bpp buffers use the real GCOL for sprite copying. The dumper
+// translates it to the printer's colour value later.
 MyError colour_rgbtopixvalwide(uint32_t bbGGRR00,
                             uint32_t& value,
                             uint8_t& bytes,
@@ -176,6 +179,7 @@ MyError colour_rgbtopixvalwide(uint32_t bbGGRR00,
     return nullptr;
 }
 
+// Set the foreground colour for drawing in the output sprite.
 MyError colour_setrealrgb(uint32_t bbGGRR00, CoreJobWS& coreJob)
 {
     MyError err;
@@ -201,6 +205,7 @@ MyError colour_setrealrgb(uint32_t bbGGRR00, CoreJobWS& coreJob)
         if ((err = XOS_SetColour(0, pixval)) != nullptr)
             return err;
 #else
+        // Rotate bits 3–6 right to get the GCOL and TINT values.
         uint32_t r1 = pixval;
         uint32_t gcol = (r1 & 0x87u) | ((r1 & 0x70u) >> 1) | ((r1 & 0x08u) << 3);
         if ((err = vdu_pair(ws, 18)) != nullptr)

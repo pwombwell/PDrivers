@@ -7,6 +7,7 @@
 
 #include "RLib/OS/Error.h"
 
+// PDriverDP does not support screen dumps.
 MyError screendump_dump(int32_t handle) {
     (void)handle;
 

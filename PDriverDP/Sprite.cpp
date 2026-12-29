@@ -18,6 +18,7 @@
 
 #include <swis.h>
 
+// `nullscale` gives 1:1 scaling when no scaling block is supplied.
 static const Sprite::ScaleFactor kUnitScale = {1, 1, 1, 1};
 
 static Sprite::ScaleFactor spriteResolveScaleBlock(const Sprite::ScaleFactor* scale)
@@ -28,6 +29,7 @@ static Sprite::ScaleFactor spriteResolveScaleBlock(const Sprite::ScaleFactor* sc
     return *scale;
 }
 
+// `scale_r3r4` scales the coordinates to the device and applies the strip offset.
 static void spriteScaleCoords(JobWS& job,
                               int32_t& x,
                               int32_t& y)
@@ -92,6 +94,8 @@ static void spriteBuildScaledDestination(JobWS& job,
     y >>= bufferpix_l2size;
     Draw::Unit unitY = Draw::Unit::fromRaw(y << bufferpix_l2size);
 
+    // PutSpriteTransformed starts at the top of the destination box, with the
+    // first source scanline at the top.
     destCoords[0] = Point<Draw::Unit>(unitX,     unitTop);
     destCoords[1] = Point<Draw::Unit>(unitRight, unitTop);
     destCoords[2] = Point<Draw::Unit>(unitRight, unitY);
@@ -114,6 +118,7 @@ static MyError spriteNormaliseSelector(const Sprite::Selector& sprite,
     if (sprite.areaValue() != Sprite::AreaValue_System)
         return nullptr;
 
+    // Plot a system sprite by name with an explicit area pointer.
     void* systemArea = nullptr;
     MyError err = XOS_ReadDynamicArea(3, &systemArea);
     if (err != nullptr)
@@ -161,6 +166,8 @@ static MyError spritePrepareTranslationTable(const Sprite::Info& spriteInfo,
         return nullptr;
     }
 
+    // Select a table from current mode to current mode. The interception code
+    // maps the current palette to the printer palette.
     err = _swix(ColourTrans_SelectTable,
                 _INR(0, 5),
                 -1,
@@ -202,7 +209,7 @@ static MyError spritePassTransformed(const TransformedSprite& block, JobWS& job)
                  block.sourceRect, block.plotAction, transform, block.colTable);
 }
 
-// ew.
+// `sprite_transformtomatrix` (TranSprite.s)
 static void adjustMatrix(JobWS& job, Draw::Matrix& matrix)
 {
     matrix.a.fromRaw(XScale(matrix.a.raw(), job));
@@ -217,6 +224,7 @@ static void adjustMatrix(JobWS& job, Draw::Matrix& matrix)
     matrix.f -= job.output().currentOffset().dy;
 }
 
+// `sprite_transformtocoordsloop` (TranSprite.s)
 static void adjustCoords(JobWS& job, Sprite::Coords& coords)
 {
     for (int i = 0; i < 4; ++i) {
@@ -310,6 +318,7 @@ MyError sprite_put(SpritePlotBlock& block,
                            point, scale, toJobWS(coreJob));
 }
 
+// Plot the mask transformed through the same path as a sprite.
 MyError sprite_mask(SpritePlotBlock& block,
                     const Point<OS::Unit>& point,
                     const Sprite::ScaleFactor* scale,
