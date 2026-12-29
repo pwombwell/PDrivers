@@ -345,7 +345,7 @@ MyError jpeg_plottransformed(const uint8_t* jpeg, uint32_t length,
     err = _swix(JPEG_PlotTransformed,
                 _INR(0, 3),
                 jpeg,
-                1u<<1, // coords
+                1u, // coords
                 &scaledCoords,
                 length);
     if (err != nullptr)
