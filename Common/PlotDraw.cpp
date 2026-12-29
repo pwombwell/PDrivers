@@ -319,10 +319,12 @@ static MyError plotPathArc(const Point<OS::Unit>& end,
         const Quadrant quadA = quadrant(pointA);
         const Quadrant quadB = quadrant(pointB);
 
-        if (quadA != quadB || needsBoundaryBefore(pointA, segment))
+        const bool endsAtBoundary = quadA != quadB || needsBoundaryBefore(pointA, pointB);
+        if (endsAtBoundary)
             segment = boundaryForQuadrant(quadA, radius);
 
-        if (pointA.dx == zero || pointA.dy == zero) {
+        // `22` - With the next axis as the endpoint, check for a quarter circle.
+        if (endsAtBoundary && (pointA.dx == zero || pointA.dy == zero)) {
             Draw::Offset control1;
             Draw::Offset control2;
             quarterControls(pointA, radius, kQuarter, control1, control2);
