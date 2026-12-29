@@ -183,7 +183,8 @@ static MyError spritePrepareTranslationTable(const Sprite::Info& spriteInfo,
     return nullptr;
 }
 
-static MyError spritePassTransformed(const TransformedSprite& block, JobWS& job)
+static MyError spritePassTransformed(const TransformedSprite& block,
+                                     const ColourTrans::Table* table)
 {
     uint32_t normalisedReason = 0;
     Sprite::Area* area = nullptr;
@@ -206,7 +207,7 @@ static MyError spritePassTransformed(const TransformedSprite& block, JobWS& job)
 
     return _swix(OS_SpriteOp, _INR(0, 7),
                  normalisedReason, area, nameOrPtr, block.flags,
-                 block.sourceRect, block.plotAction, transform, block.colTable);
+                 block.sourceRect, block.plotAction, transform, table);
 }
 
 // `sprite_transformtomatrix` (TranSprite.s)
@@ -273,7 +274,7 @@ static MyError spritePutCommon(const SpritePlotBlock& block,
                                   block.plotAction, effectiveTable);
     transformed.coords = parallelogram;
 
-    return spritePassTransformed(transformed, job);
+    return spritePassTransformed(transformed, transformed.colTable);
 }
 
 MyError sprite_plottransformed(TransformedSprite& block, CoreJobWS& coreJob)
@@ -304,7 +305,7 @@ MyError sprite_plottransformed(TransformedSprite& block, CoreJobWS& coreJob)
     else
         adjustMatrix(job, block.matrix);
 
-    return spritePassTransformed(block, job);
+    return spritePassTransformed(block, effectiveTable);
 }
 
 MyError sprite_put(SpritePlotBlock& block,
