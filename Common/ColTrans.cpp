@@ -149,7 +149,7 @@ MyError sprite_checkR5bit4(const Sprite::Selector& sprite,
     OS::Mode mode;
     Sprite::Palette palette;
 
-    if ((err = Sprite::readPalette(sprite, mapping.palette, mode)) != nullptr)
+    if ((err = Sprite::readPalette(sprite, palette, mode)) != nullptr)
         return err;
 
     uint32_t log2bpp;
