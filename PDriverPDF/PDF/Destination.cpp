@@ -27,33 +27,38 @@ static int32_t transformCoord(int64_t x, int64_t y, int32_t a, int32_t c,
 Rect<Point> transformBox(const Rect<OS::Unit>& source, const UserRectangle& rectangle)
 {
     const Geometry::LinearTransform& matrix = rectangle.recttransform;
-    const int64_t xs[] = {
-        int64_t(source.x0.raw()) - rectangle.rectoffset.dx.raw(),
-        int64_t(source.x1.raw()) - rectangle.rectoffset.dx.raw()
-    };
-    const int64_t ys[] = {
-        int64_t(source.y0.raw()) - rectangle.rectoffset.dy.raw(),
-        int64_t(source.y1.raw()) - rectangle.rectoffset.dy.raw()
-    };
-    const Point maximum = Base::numericMax(static_cast<Point*>(nullptr));
-    const Point minimum = Base::numericLowest(static_cast<Point*>(nullptr));
-    Rect<Point> box(maximum, maximum, minimum, minimum);
-    for (unsigned i = 0; i < 2; ++i) {
-        for (unsigned j = 0; j < 2; ++j) {
-            const Point x = transformCoord(xs[i], ys[j], matrix.a.raw(), matrix.c.raw(),
-                                           rectangle.rectbottomleft.x);
-            const Point y = transformCoord(xs[i], ys[j], matrix.b.raw(), matrix.d.raw(),
-                                           rectangle.rectbottomleft.y);
-            if (x < box.x0)
-                box.x0 = x;
-            if (x > box.x1)
-                box.x1 = x;
-            if (y < box.y0)
-                box.y0 = y;
-            if (y > box.y1)
-                box.y1 = y;
-        }
+    const int64_t sourceLeft = int64_t(source.x0.raw()) - rectangle.rectoffset.dx.raw();
+    const int64_t sourceRight = int64_t(source.x1.raw()) - rectangle.rectoffset.dx.raw();
+    const int64_t sourceBottom = int64_t(source.y0.raw()) - rectangle.rectoffset.dy.raw();
+    const int64_t sourceTop = int64_t(source.y1.raw()) - rectangle.rectoffset.dy.raw();
+
+    int32_t left = transformCoord(sourceLeft, sourceBottom, matrix.a.raw(), matrix.c.raw(),
+                                   rectangle.rectbottomleft.x);
+    int32_t bottom = transformCoord(sourceLeft, sourceBottom, matrix.b.raw(), matrix.d.raw(),
+                                     rectangle.rectbottomleft.y);
+    int32_t right = left;
+    int32_t top = bottom;
+    for (unsigned corner = 1; corner < 4; ++corner) {
+        const int64_t xSource = (corner & 2) ? sourceRight : sourceLeft;
+        const int64_t ySource = (corner & 1) ? sourceTop : sourceBottom;
+        const int32_t x = transformCoord(xSource, ySource, matrix.a.raw(), matrix.c.raw(),
+                                         rectangle.rectbottomleft.x);
+        const int32_t y = transformCoord(xSource, ySource, matrix.b.raw(), matrix.d.raw(),
+                                         rectangle.rectbottomleft.y);
+        if (x < left)
+            left = x;
+        if (x > right)
+            right = x;
+        if (y < bottom)
+            bottom = y;
+        if (y > top)
+            top = y;
     }
+    Rect<Point> box;
+    box.x0 = Point(left);
+    box.y0 = Point(bottom);
+    box.x1 = Point(right);
+    box.y1 = Point(top);
     return box;
 }
 
