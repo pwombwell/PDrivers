@@ -449,6 +449,9 @@ _kernel_oserror* PDriver_SetDriver_Handler(int number,
 //                        0 => add font
 //                        1 => remove fonts
 //                        2 => enumerate fonts
+//                        3 => add a bookmark to the selected job
+//                        4 => add a clickable link to the selected job
+//                        5 => add a link target to the selected job
 //
 //    Exit:  V set, r0 -> error block.
 //           V clear, depends on reason code.
@@ -457,8 +460,7 @@ _kernel_oserror* PDriver_SetDriver_Handler(int number,
 //  drivers.  All reason codes with bit 31 clear are processed by the printer independant
 //  code, others are passed to the printer dependant code to be processed.
 //
-//  When a job is selected then these functions take effect on that job, otherwise
-//  they effect the current global settings.
+//  Font mappings affect the selected job or, if none, the global settings.
 //
 // ----------------------------------------------------------------------------
 _kernel_oserror* PDriver_MiscOp_Handler(int, _kernel_swi_regs* r, void* pw)
@@ -485,6 +487,12 @@ _kernel_oserror* PDriver_MiscOp_Handler(int, _kernel_swi_regs* r, void* pw)
 
     case MiscOp::PDriverMiscOp_ListFonts:
         err = MiscOp::enumFonts(regs, ws);
+        break;
+
+    case MiscOp::PDriverMiscOp_AddBookmark:
+    case MiscOp::PDriverMiscOp_AddLink:
+    case MiscOp::PDriverMiscOp_AddLinkTarget:
+        err = MiscOp::printMetadata(regs, ws);
         break;
 
     default:

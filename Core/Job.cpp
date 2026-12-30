@@ -36,6 +36,22 @@ CoreJobWS::~CoreJobWS()
     clearRectangles();
 }
 
+MyError CoreJobWS::addBookmark(uint32_t, uint32_t, uint32_t, const Rect<OS::Unit>*,
+                              const char*, uint32_t, uint32_t)
+{
+    return CoreWS::instance().messages.lookupError(ErrorBlock_PrintBadMiscOp);
+}
+
+MyError CoreJobWS::addLink(uint32_t, uint32_t, uint32_t, const Rect<OS::Unit>*, const char*)
+{
+    return CoreWS::instance().messages.lookupError(ErrorBlock_PrintBadMiscOp);
+}
+
+MyError CoreJobWS::addLinkTarget(uint32_t, uint32_t, uint32_t, const Rect<OS::Unit>*)
+{
+    return CoreWS::instance().messages.lookupError(ErrorBlock_PrintBadMiscOp);
+}
+
 // `clearrectangles` releases the user rectangle list for this page.
 void CoreJobWS::clearRectangles()
 {

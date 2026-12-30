@@ -26,6 +26,7 @@ DECLARE_INTERNAT_ERROR_BLOCK(PrintNoColour, "NoCol");
 DECLARE_INTERNAT_ERROR_BLOCK(PrintColourNotConfig, "NotConf");
 DECLARE_INTERNAT_ERROR_BLOCK(PrintNoScreenDump, "NoSDump");
 DECLARE_INTERNAT_ERROR_BLOCK(PrintBadTransform, "BadTran");
+DECLARE_INTERNAT_ERROR_BLOCK(PrintBadRectangle, "BadRect");
 DECLARE_INTERNAT_ERROR_BLOCK(PrintRectanglesMiss, "RecMiss");
 DECLARE_INTERNAT_ERROR_BLOCK(PrintNoFreeMemory, "NoMem");
 DECLARE_INTERNAT_ERROR_BLOCK(PrintNoIncludedFiles, "NoIncl");

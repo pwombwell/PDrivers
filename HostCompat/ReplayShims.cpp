@@ -675,10 +675,11 @@ MyError EscapeState::checkEscape() {
     return nullptr;
 }
 
+static _kernel_oserror s_persistentError;
+
 MyError CoreJobWS::makePersistentError(MyError srcError)
 {
-    m_persistentError = true;
-    return srcError;
+    return makePersistentNoSuffix(srcError);
 }
 
 MyError CoreJobWS::makePersistentError(const MessageTrans::Error& token)
@@ -688,8 +689,18 @@ MyError CoreJobWS::makePersistentError(const MessageTrans::Error& token)
 
 MyError CoreJobWS::makePersistentNoSuffix(MyError err)
 {
-    m_persistentError = err != nullptr;
-    return err;
+    if (!err || m_persistentError)
+        return err;
+
+    s_persistentError.errnum = err.errnum();
+    snprintf(s_persistentError.errmess, sizeof(s_persistentError.errmess), "%s", err.message());
+    m_persistentError = true;
+    return &s_persistentError;
+}
+
+MyError CoreJobWS::checkPersistentError() const
+{
+    return m_persistentError ? &s_persistentError : nullptr;
 }
 
 uint32_t InterceptColTrans::readPalette(uint32_t pixval, uint32_t type)

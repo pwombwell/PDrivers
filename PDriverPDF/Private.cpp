@@ -187,7 +187,7 @@ MyError output_variable(const char* name, Output& output)
     return output.strN((const char*)ws.expansionbuffer, used, 32, 126);
 }
 
-static MyError pdf_begin_obj(JobWS& job, PDF::ObjectId objectId)
+MyError pdf_begin_obj(JobWS& job, PDF::ObjectId objectId)
 {
     MyError err;
     PDF::ObjectTable& objectTable(job.m_pdfDocument.objectTable());
@@ -203,7 +203,7 @@ static MyError pdf_begin_obj(JobWS& job, PDF::ObjectId objectId)
     return output.str(" 0 obj\n");
 }
 
-static MyError pdf_end_obj(Output& output)
+MyError pdf_end_obj(Output& output)
 {
     return output.str("endobj\n");
 }
@@ -227,7 +227,7 @@ MyError pdf_begin_document(JobWS& job, const char *title)
 }
 
 MyError pdf_begin_page(const Rect<PDF::Point>& mediaBox,
-                       JobWS& job)
+                       JobWS& job, bool bindMetadata)
 {
     PDF::Document& pdf(job.m_pdfDocument);
     PDF::Page& page(pdf.currentPage());
@@ -237,6 +237,10 @@ MyError pdf_begin_page(const Rect<PDF::Point>& mediaBox,
     MyError err;
     if ((err = pdf.createNewPage()) != nullptr)
         return err;
+
+    const PDF::PageObjectId pageId = bindMetadata ? page.pageObject() : PDF::PageObjectId();
+    const PDF::ObjectId annotations = job.m_links.bindPage(pageId, mediaBox, pdf.objectTable());
+    job.m_outline.bindPage(pageId);
 
     if ((err = pdf_begin_obj(job, page.pageObject().objectId())) != nullptr)
         return err;
@@ -262,6 +266,12 @@ MyError pdf_begin_page(const Rect<PDF::Point>& mediaBox,
         return err;
     if ((err = output.num(pdf.resourcesObject().value())) != nullptr)
         return err;
+    if (annotations.value() != 0) {
+        if ((err = output.str(" 0 R /Annots ")) != nullptr)
+            return err;
+        if ((err = output.num(annotations.value())) != nullptr)
+            return err;
+    }
     if ((err = output.str(" 0 R >>\n")) != nullptr)
         return err;
     if ((err = pdf_end_obj(output)) != nullptr)
@@ -524,12 +534,24 @@ MyError pdf_end_document(JobWS& job)
     if ((err = pdf_end_obj(output)) != nullptr)
         return err;
 
+    PDF::ObjectId outlines;
+    if ((err = job.m_outline.write(job, outlines)) != nullptr)
+        return err;
+    if ((err = job.m_links.write(job)) != nullptr)
+        return err;
+
     if ((err = pdf_begin_obj(job, pdf.catalogObject().objectId())) != nullptr)
         return err;
     if ((err = output.str("<< /Type /Catalog /Pages ")) != nullptr)
         return err;
     if ((err = output.num(pdf.pagesRootObject().value())) != nullptr)
         return err;
+    if (outlines.value() != 0) {
+        if ((err = output.str(" 0 R /Outlines ")) != nullptr)
+            return err;
+        if ((err = output.num(outlines.value())) != nullptr)
+            return err;
+    }
     if ((err = output.str(" 0 R >>\n")) != nullptr)
         return err;
     if ((err = pdf_end_obj(output)) != nullptr)

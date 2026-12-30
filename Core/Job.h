@@ -34,6 +34,14 @@ public:
 
     JobWS& jobWS(); // Cast to subclass.
 
+    virtual MyError addBookmark(uint32_t id, uint32_t rectangleId, uint32_t flags,
+                                const Rect<OS::Unit>* box, const char* title,
+                                uint32_t parentId, uint32_t order);
+    virtual MyError addLink(uint32_t targetId, uint32_t rectangleId, uint32_t flags,
+                            const Rect<OS::Unit>* box, const char* url);
+    virtual MyError addLinkTarget(uint32_t id, uint32_t rectangleId, uint32_t flags,
+                                  const Rect<OS::Unit>* box);
+
     bool hasPersistentError() const { return m_persistentError; }
     MyError getPersistentError() const { return checkPersistentError(); }
 

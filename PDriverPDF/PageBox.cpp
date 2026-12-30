@@ -76,7 +76,6 @@ MyError pagebox_setup(int32_t copies,
 {
     CoreWS& ws = CoreWS::instance();
     JobWS& jobWS = (JobWS&)coreJob;
-    (void)copies;
     (void)page_sequence;
     (void)page_number;
 
@@ -98,7 +97,7 @@ MyError pagebox_setup(int32_t copies,
     return pdf_begin_page(Rect<PDF::Point>(0, 0,
                                            coreJob.pageSize.size.width,
                                            coreJob.pageSize.size.height),
-                          jobWS);
+                          jobWS, copies != 0);
 }
 
 MyError pagebox_nextbox(uint32_t& copies,

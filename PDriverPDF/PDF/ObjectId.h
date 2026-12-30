@@ -1,4 +1,5 @@
-#pragma once
+#ifndef PDRIVERPDF_PDF_OBJECTID_H
+#define PDRIVERPDF_PDF_OBJECTID_H
 
 #include "RLibX/JPEG.h"
 
@@ -109,3 +110,5 @@ private:
 };
 
 } // namespace PDF
+
+#endif

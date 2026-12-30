@@ -11,6 +11,10 @@ class PDriverWS;
 class JobWS;
 class Output;
 
+namespace PDF {
+class ObjectId;
+}
+
 using namespace riscos::Geometry;
 
 /* Private subroutines only needed for the PDF printer driver. */
@@ -52,10 +56,12 @@ MyError output_rgbvalue(uint32_t bbGGRR00, Output& output);
 MyError output_variable(const char *name, Output& output);
 
 /* ---- PDF writer helpers ---- */
+MyError pdf_begin_obj(JobWS& job, PDF::ObjectId objectId);
+MyError pdf_end_obj(Output& output);
 MyError pdf_begin_document(JobWS& jobWS, const char *title);
 MyError pdf_end_document(JobWS& jobWS);
 MyError pdf_begin_page(const Rect<PDF::Point>& mediaBox,
-                       JobWS& jobWS);
+                       JobWS& jobWS, bool bindMetadata = true);
 MyError pdf_end_page(JobWS& jobWS);
 
 /* Arithmetic helpers used by PageBox. */

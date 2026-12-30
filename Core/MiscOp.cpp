@@ -16,6 +16,29 @@ static FontNameMap& fontList(CoreWS& ws)
 
 namespace MiscOp {
 
+MyError printMetadata(const OS::Regs& regs, CoreWS& ws)
+{
+    CoreJobWS* job = ws.currentJob();
+    if (job == nullptr)
+        return ws.messages.lookupError(ErrorBlock_PrintNoJobSelected);
+
+    const uint32_t id = regs[1];
+    const uint32_t rectangleId = regs[2];
+    const uint32_t flags = regs[3];
+    const Rect<OS::Unit>* box = regs.as<const Rect<OS::Unit>*>(4);
+    switch (regs[0]) {
+    case PDriverMiscOp_AddBookmark:
+        return job->addBookmark(id, rectangleId, flags, box, regs.as<const char*>(5),
+                                regs[6], regs[7]);
+    case PDriverMiscOp_AddLink:
+        return job->addLink(id, rectangleId, flags, box, regs.as<const char*>(5));
+    case PDriverMiscOp_AddLinkTarget:
+        return job->addLinkTarget(id, rectangleId, flags, box);
+    default:
+        return ws.messages.lookupError(ErrorBlock_PrintBadMiscOp);
+    }
+}
+
 MyError addFont(const OS::Regs& regs)
 {
     Utils::CtrlStringView riscosName(regs.as<const char*>(1));

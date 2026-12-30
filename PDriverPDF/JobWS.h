@@ -8,6 +8,8 @@
 #include "FontChunkPainter.h"
 #include "Output.h"
 #include "PDF/Document.h"
+#include "PDF/Links.h"
+#include "PDF/Outline.h"
 
 #include "Common/Ascii85.h"
 #include "Common/ColTrans.h"
@@ -26,6 +28,13 @@ public:
     virtual ~JobWS(); // Norcroft warns if not explicitly virtual.
 
     MyError init(const char* title);
+    virtual MyError addBookmark(uint32_t id, uint32_t rectangleId, uint32_t flags,
+                                const Rect<OS::Unit>* box, const char* title,
+                                uint32_t parentId, uint32_t order);
+    virtual MyError addLink(uint32_t targetId, uint32_t rectangleId, uint32_t flags,
+                            const Rect<OS::Unit>* box, const char* url);
+    virtual MyError addLinkTarget(uint32_t id, uint32_t rectangleId, uint32_t flags,
+                                  const Rect<OS::Unit>* box);
 
     PDFFontChunkPainter& chunkPainter() { return m_chunkPainter; }
     const PDFFontChunkPainter& chunkPainter() const { return m_chunkPainter; }
@@ -66,6 +75,8 @@ public:
     int32_t sourceclip_y;
 
     PDF::Document m_pdfDocument;
+    PDF::Links    m_links;
+    PDF::Outline  m_outline;
 
 private:
     JobWS(const JobWS&) = delete;
