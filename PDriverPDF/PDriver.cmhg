@@ -2,7 +2,7 @@
 
 title-string: PDriverPDF
 
-help-string:  Printer driver 0.01 
+help-string:  Printer driver 0.02
 
 initialisation-code: Module_Initialisation
 
